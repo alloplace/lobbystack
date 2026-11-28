@@ -23,7 +23,11 @@ From then on, signing in takes you straight to the dashboard instead of setup.
 - **Finish**: Saves your answer, completes setup and opens the dashboard. It stays off until you choose an answer, and says **Finishing...** while it works. A problem with finishing shows just above it.
 - **Skip**: The link under **Finish**. It completes setup without an answer and opens the dashboard. An answer you selected isn't saved.
 - **Progress dots**: The dots at the bottom show where you are in setup: the first is sign-up, and this step is the last: the eighth, or the seventh where setup has no plan step. From the second dot on, the dot of an earlier step opens that step.
+- **All businesses**: At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it.
 - **Sign out**: At the top right, signs you out. When you sign in again, setup opens at this step until you finish it.
+
+## What you see on the setup step "How did you hear about the app?" (continued)
+
 - **Terms and Privacy**: At the bottom, open the terms of service and the privacy policy in a new tab.
 
 ## How to answer and finish setup, on the setup step "How did you hear about the app?"
