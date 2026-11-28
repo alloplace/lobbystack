@@ -21,6 +21,7 @@ const article: HelpArticle = {
     { name: "Continue", description: "Saves the name and logo and opens the next step, where you name your business. It stays off until you type a name or choose a logo, and says **Saving...** while it works. A problem with the name, the logo or the saving shows just above it." },
     { name: "Skip and keep", description: "The link under **Continue**, followed by the app's current name. It keeps the current name and logo, ends the choice for good and opens the next step." },
     { name: "Progress dots", description: "The dots at the bottom show where you are in setup: the first is sign-up, and this step shares the second with the business name step that follows it. None of them opens a step yet, because your business doesn't exist yet." },
+    { name: "All businesses", description: "At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it." },
     { name: "Sign out", description: "At the top right, signs you out. When you sign in again, setup opens at this step until someone makes the choice." },
     { name: "Terms and Privacy", description: "At the bottom, open the terms of service and the privacy policy in a new tab." },
   ],
@@ -92,7 +93,7 @@ const article: HelpArticle = {
       answer: "The dashboard has no screen for it, because the choice is made once, on this step. If it has to change, contact support.",
     },
   ],
-  related: ["sign-up", "onboarding-business", "log-in"],
+  related: ["sign-up", "onboarding-business", "log-in", "all-businesses"],
   keywords: ["app name", "app logo", "logo", "branding", "rename the app", "white label", "custom logo", "browser tab icon", "favicon", "skip branding", "first setup"],
 };
 

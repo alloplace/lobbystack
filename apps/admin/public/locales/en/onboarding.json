@@ -1,6 +1,7 @@
 {
   "shell": {
     "signOut": "Sign out",
+    "allBusinesses": "All businesses",
     "terms": "Terms",
     "privacy": "Privacy"
   },
