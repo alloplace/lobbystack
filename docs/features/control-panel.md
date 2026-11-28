@@ -135,7 +135,7 @@ With them, `node devops/bootstrap.mjs up .env.bootstrap-realinfobot-dev2` sets t
 
 ## Set it up by hand
 
-For a deployment the script didn't make, on Railway. The dashboard labels below come from Cloudflare's and Railway's documentation and haven't been checked on a real setup.
+For a deployment the script didn't make, on Railway. The dashboard labels below come from Cloudflare's and Railway's documentation, Cloudflare's as read on 28 November 2026, and haven't been checked on a real setup.
 
 1. **Give the role a login.** Pick a password of 32 or more letters and digits, set it on the `migrate` service as `LOBBYSTACK_CONTROL_PASSWORD`, and deploy `migrate`: `db bootstrap` gives `lobbystack_control` a login with it. The deploy must include migration 0153.
 2. **Add the panel's service,** named `control`, from the repository and branch the admin builds, with these variables, and no public domain (**Settings > Networking** stays empty):
@@ -151,8 +151,8 @@ For a deployment the script didn't make, on Railway. The dashboard labels below 
    | `FLEET_STATUS_TOKEN` | `${{admin.FLEET_STATUS_TOKEN}}`, the admin's own token. Give the admin one of 32 characters or more first ([guide 7.10](../deployment/guide/part-7-operations.md#710-health-checks-and-uptime-monitoring)); without it the page lists no copies |
 
    Set its health check path to `/api/health/live`.
-3. **Make the tunnel:** in Zero Trust, **Networks > Tunnels > Create a tunnel**, type **Cloudflared**, named after the deployment. Copy its token, and add a public hostname: the panel's address, service type **HTTP**, URL `control.railway.internal:3000`. Then add a service named `cloudflared` from the Docker image `cloudflare/cloudflared:latest`, with the start command `cloudflared tunnel --no-autoupdate run` and the variable `TUNNEL_TOKEN=<the token>`.
-4. **Put Access in front:** in Zero Trust, **Access > Applications > Add an application > Self-hosted**, for the panel's address, with a policy that allows the same emails. Copy the application's **Audience (AUD) tag** into `CONTROL_ACCESS_AUD`, and the team domain (`<team name>.cloudflareaccess.com`, under **Settings**) into `CONTROL_ACCESS_TEAM_DOMAIN`. Deploy `control`.
+3. **Make the tunnel:** in Cloudflare, **Networking > Tunnels > Create a tunnel**, named after the deployment. Copy its token from the install command it shows, and on its **Routes** tab add a **Published application** route: the panel's address, service type **HTTP**, URL `control.railway.internal:3000`. Then add a service named `cloudflared` from the Docker image `cloudflare/cloudflared:latest`, with the start command `cloudflared tunnel --no-autoupdate run` and the variable `TUNNEL_TOKEN=<the token>`.
+4. **Put Access in front:** in Cloudflare, **Zero Trust > Access controls > Applications > Create new application > Self-hosted and private**, with the panel's address as its public hostname and a policy that allows the same emails. Copy the application's **Audience (AUD) tag** into `CONTROL_ACCESS_AUD`, and the team domain (`<team name>.cloudflareaccess.com`, under **Zero Trust > Settings**) into `CONTROL_ACCESS_TEAM_DOMAIN`. Deploy `control`.
 5. **Check it:** the address asks for Cloudflare's sign-in in a private window, and lets you in after it.
 
 ## Run it on your computer
@@ -171,7 +171,7 @@ Both lists must hold an email: Access's policy lets the person reach the panel, 
 
 - **Taking someone off** stops them at the next request, since the panel checks every one, even while Access's 24 hours last.
 - **Signing out** is the link at the top right, Access's own `/cdn-cgi/access/logout`.
-- **Another way to sign in,** such as Google, is a login method added in Zero Trust under **Settings > Authentication**; the policy still decides which emails get in. `up` says when Zero Trust has no one-time code login, which suits any email.
+- **Another way to sign in,** such as Google, is a login method added under **Zero Trust > Integrations > Identity providers**; the policy still decides which emails get in. `up` says when Zero Trust has no one-time code login, which suits any email.
 
 ## Show something more
 

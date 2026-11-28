@@ -148,9 +148,9 @@ DEPLOYMENT_MODE=self_hosted_standard
 # The operator's email: the platform key's owner, and DMARC reports.
 OPERATOR_EMAIL=
 # The ID of the Railway workspace the project goes in. Railway refuses to make a project without
-# one, so fill it in unless the project already exists. Find it in Railway under the workspace's
-# Settings, General tab (Workspace ID, with a copy button), or run doctor, which lists the
-# workspaces your token can reach. A workspace token reaches only its own workspace.
+# one, so fill it in unless the project already exists. In Railway, pick the workspace in the menu
+# at the top left, press Ctrl+K (Cmd+K on a Mac) and click Copy Active Workspace ID, or run doctor,
+# which lists the workspaces your token can reach. A workspace token reaches only its own workspace.
 RAILWAY_WORKSPACE_ID=
 # Optional: the code of a private Railway template made by the template command (it prints the code).
 # With it, up makes the services, volumes and settings from the template in one call, instead
@@ -1824,6 +1824,7 @@ const Q = {
   triggers: "query deploymentTriggers($projectId: String!, $environmentId: String!, $serviceId: String!) { deploymentTriggers(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId) { edges { node { id repository branch } } } }",
   workflowStatus: "query workflowStatus($workflowId: String!) { workflowStatus(workflowId: $workflowId) { status error } }",
   instance: "query serviceInstance($serviceId: String!, $environmentId: String!) { serviceInstance(serviceId: $serviceId, environmentId: $environmentId) { id } }",
+  instanceSource: "query serviceInstance($serviceId: String!, $environmentId: String!) { serviceInstance(serviceId: $serviceId, environmentId: $environmentId) { id source { image repo } } }",
   deployService: "mutation serviceInstanceDeployV2($serviceId: String!, $environmentId: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId) }",
   redeploy: "mutation serviceInstanceRedeploy($environmentId: String!, $serviceId: String!) { serviceInstanceRedeploy(environmentId: $environmentId, serviceId: $serviceId) }",
   deploymentRemove: "mutation deploymentRemove($id: String!) { deploymentRemove(id: $id) }",
@@ -1850,6 +1851,35 @@ async function latestDeployment(run, serviceId) {
 }
 
 /**
+ * Gives an image service its image if it has no source yet. Railway starts a service made from an image at once,
+ * before its variables, volume and settings are in, so up makes Postgres, Redis and cloudflared without one
+ * (railway.services, control.services) and their deploy steps call this first: made from its image, Postgres
+ * restarted without its password until deploy.databases replaced it (seen on a first install), and cloudflared
+ * would without its tunnel token. A service with a source keeps it, whether a template, an older run of this script
+ * or someone in the dashboard gave it, so an existing database is never moved to another image. Setting the image
+ * deploys nothing; the caller deploys.
+ */
+async function attachImage(run, name, image) {
+  const serviceId = v(run, "RAILWAY_SERVICE_IDS")?.[name];
+  const environmentId = v(run, "RAILWAY_ENVIRONMENT_ID");
+  const hasSource = async () => {
+    const source = (await railway(Q.instanceSource, { serviceId, environmentId })).serviceInstance?.source;
+    return Boolean(source?.image || source?.repo);
+  };
+  if (await hasSource()) return;
+  try {
+    await railway(Q.instanceUpdate, { serviceId, environmentId, input: { source: { image } } });
+    if (await hasSource()) return console.log(`  ${name}: ${image}`);
+  } catch (error) {
+    if (!error.graphql) throw error;
+  }
+  // Railway refused the image as a setting, or didn't keep it: connecting the service to the image gives it the image
+  // too, but deploys it at once, so the caller replaces that deployment with its own.
+  await railway(Q.connect, { id: serviceId, input: { image } });
+  console.log(`  ${name}: connected to ${image}, since Railway didn't take it as a setting`);
+}
+
+/**
  * Waits for a service's deployment to succeed: the one with the id given, or else the first one newer than
  * `after` (the newest before the change, so a slow or wrong clock doesn't matter). A failed deployment throws
  * an error marked `deployFailed`, so callers can tell it from a call Railway refused.
@@ -1869,9 +1899,10 @@ async function waitForDeployment(run, service, serviceId, { id, after } = {}) {
 }
 
 // The database's image: PostgreSQL 18 with pgvector, on Debian trixie, which the tag fixes so that a newer minor
-// version never brings another Debian's text sorting. Only a new Postgres service is made from it (railway.services,
-// and the template's deploy below): Railway keeps an existing service's image, and a database that PostgreSQL 16 wrote
-// won't start on 18, so a deployment made before keeps 16 until its database is copied across (guide 7.22).
+// version never brings another Debian's text sorting. Only a new Postgres service gets it (railway.services makes it and
+// deploy.databases gives it the image, or the template's deploy below): Railway keeps an existing service's image, and
+// attachImage never replaces one, and a database that PostgreSQL 16 wrote won't start on 18, so a deployment made
+// before keeps 16 until its database is copied across (guide 7.22).
 const POSTGRES_IMAGE = "pgvector/pgvector:pg18-trixie";
 
 const SERVICES = [
@@ -1904,6 +1935,9 @@ async function projectView(run, id = v(run, "RAILWAY_PROJECT_ID")) {
   };
 }
 
+/** Where Railway shows a workspace's ID: its settings pages don't. */
+const WORKSPACE_ID_HELP = "In Railway, pick the workspace in the menu at the top left, press Ctrl+K (Cmd+K on a Mac) and click Copy Active Workspace ID.";
+
 /** The workspaces the Railway token can reach, as a sentence for an error or doctor. */
 async function workspaceList(auth) {
   try {
@@ -1914,7 +1948,7 @@ async function workspaceList(auth) {
     if (list.length === 1) return `Put RAILWAY_WORKSPACE_ID=${list[0].id} (${list[0].name}) in the settings file.`;
     if (list.length) return `Put one of these in the settings file as RAILWAY_WORKSPACE_ID: ${list.map((item) => `${item.id} (${item.name})`).join(", ")}.`;
   } catch {}
-  return "Copy it from the workspace's Settings, General tab in Railway (Workspace ID).";
+  return WORKSPACE_ID_HELP;
 }
 
 /** This run's Railway project if it exists, by its saved ID or by name; never creates it. */
@@ -2082,8 +2116,12 @@ async function railwaySteps(run) {
         console.log(`  = ${service.name}`);
         continue;
       }
-      const input = { projectId: v(run, "RAILWAY_PROJECT_ID"), name: service.name, ...(service.image ? { source: { image: service.image } } : {}) };
-      ids[service.name] = (await railway(Q.serviceCreate, { input })).serviceCreate.id;
+      // Postgres and Redis are made without their images, which deploy.databases gives them once their passwords,
+      // volumes and settings are in (attachImage): made from them, Railway would start them at once, without their
+      // passwords. A run past that step makes them from their images, and so does the template's project, which never
+      // gets their passwords and whose template was always made that way.
+      const image = service.image && (run.template || run.state.done["deploy.databases"]) ? { source: { image: service.image } } : {};
+      ids[service.name] = (await railway(Q.serviceCreate, { input: { projectId: v(run, "RAILWAY_PROJECT_ID"), name: service.name, ...image } })).serviceCreate.id;
     }
     return { RAILWAY_SERVICE_IDS: ids };
   });
@@ -2534,14 +2572,18 @@ async function cloudflareList(pathname) {
 
 const notFound = (error) => (error.status === 404 ? null : Promise.reject(error));
 
+/** How Cloudflare refuses every Access call, whatever the token may do, until Zero Trust is set up for the account. */
+const accessNotEnabled = (error) => /access\.api\.error\.not_enabled/.test(String(error?.message));
+
 /** Zero Trust's settings for the account, or null while Zero Trust isn't set up there. */
 async function accessOrganization(run) {
   let organization;
   try {
     organization = await cloudflare(`/accounts/${run.settings.CLOUDFLARE_ACCOUNT_ID}/access/organizations`);
   } catch (error) {
-    // A token without the permission is refused; an account without Zero Trust has no organization to show.
-    if (!error.status || error.status === 401 || error.status === 403) throw error;
+    // A token without the permission is refused. An account without Zero Trust has no organization to show,
+    // or Cloudflare refuses with access.api.error.not_enabled, whatever the token may do.
+    if (!accessNotEnabled(error) && (!error.status || error.status === 401 || error.status === 403)) throw error;
     trace(`no Zero Trust organization: ${error.message}`);
     return null;
   }
@@ -2584,8 +2626,9 @@ async function controlSteps(run) {
         console.log(`  = ${service.name}`);
         continue;
       }
-      const input = { projectId: v(run, "RAILWAY_PROJECT_ID"), name: service.name, ...(service.image ? { source: { image: service.image } } : {}) };
-      ids[service.name] = (await railway(Q.serviceCreate, { input })).serviceCreate.id;
+      // cloudflared is made without its image, which deploy.cloudflared gives it once its tunnel token is in (attachImage).
+      const image = service.image && run.state.done["deploy.cloudflared"] ? { source: { image: service.image } } : {};
+      ids[service.name] = (await railway(Q.serviceCreate, { input: { projectId: v(run, "RAILWAY_PROJECT_ID"), name: service.name, ...image } })).serviceCreate.id;
       console.log(`  + ${service.name}`);
     }
     return { RAILWAY_SERVICE_IDS: ids };
@@ -2613,7 +2656,7 @@ async function controlSteps(run) {
       tunnel = await cloudflare(tunnels, { method: "POST", body: { name, config_src: "cloudflare" } });
       console.log(`  + the tunnel "${name}"`);
     }
-    if (tunnel.config_src === "local") throw new Error(`the tunnel "${tunnel.name}" is run from a configuration file, so Cloudflare can't send ${host} down it. Rename or delete it in Cloudflare (Zero Trust > Networks > Tunnels), then run again`);
+    if (tunnel.config_src === "local") throw new Error(`the tunnel "${tunnel.name}" is run from a configuration file, so Cloudflare can't send ${host} down it. Rename or delete it in Cloudflare (Networking > Tunnels), then run again`);
     // The panel's address goes down the tunnel to the control service, and any other gets 404. Routes added by hand for
     // other addresses stay; one to the panel from an address it has moved from doesn't.
     const ingress = (await cloudflare(`${tunnels}/${tunnel.id}/configurations`).catch(notFound))?.config?.ingress ?? [];
@@ -2667,13 +2710,13 @@ async function controlSteps(run) {
       console.log(`  = the application "${appName}"`);
     } else if (!(app.policies ?? []).some((item) => item.id === policyId)) {
       await byHand([`Cloudflare Access has an application for ${host} that the script didn't make, "${app.name}", which it leaves as it is.`,
-        `In Zero Trust > Access > Applications, give it the policy "${policyName}", or delete it so the script makes its own.`]);
+        `In Zero Trust > Access controls > Applications, give it the policy "${policyName}", or delete it so the script makes its own.`]);
     } else console.log(`  = the application "${app.name}", which has the policy "${policyName}"`);
     if (!app.aud) throw new Error(`Cloudflare gave no audience (AUD) tag for the application "${app.name}"`);
     // Who can sign in depends on the login methods Zero Trust has. A one-time code by email suits any address.
     const methods = await cloudflare(`${access}/identity_providers`).catch(() => null);
     if (Array.isArray(methods) && !methods.some((method) => method.type === "onetimepin")) {
-      console.log(`  Zero Trust has no One-time PIN login${methods.length ? `, only ${methods.map((method) => method.name).join(", ")}` : ""}: if an email in CONTROL_ADMIN_EMAILS can't sign in, add One-time PIN under Zero Trust > Settings > Authentication.`);
+      console.log(`  Zero Trust has no One-time PIN login${methods.length ? `, only ${methods.map((method) => method.name).join(", ")}` : ""}: if an email in CONTROL_ADMIN_EMAILS can't sign in, add One-time PIN under Zero Trust > Integrations > Identity providers.`);
     }
     return {
       CONTROL_ACCESS_TEAM_DOMAIN: organization.auth_domain, CONTROL_ACCESS_AUD: app.aud, CONTROL_ACCESS_POLICY_ID: policyId, CONTROL_ACCESS_POLICY_NAME: policyName,
@@ -2917,12 +2960,15 @@ async function deploySteps(run) {
   const ids = () => v(run, "RAILWAY_SERVICE_IDS");
   const source = { repo: s.REPO, branch: s.BRANCH };
   const environmentId = () => v(run, "RAILWAY_ENVIRONMENT_ID");
-  // Deployed through the API: with a template, Postgres and Redis were deployed before their passwords were set
-  // (Postgres refused to start), and nothing is staged for a Deploy banner, since the variables went in with
-  // skipDeploys. Railway reports an image service's deployment SUCCESS once it's running.
+  // Deployed through the API: nothing is staged for a Deploy banner, since the variables went in with skipDeploys.
+  // A template's deploy started Postgres and Redis already, and in a project an older run of this script made, they
+  // started without their passwords (Postgres refused to start). Railway reports an image service's deployment SUCCESS
+  // once it's running.
   await step(run, "deploy.databases", "Deploy Postgres and Redis with their passwords", async () => {
     try {
       for (const service of ["Postgres", "Redis"]) {
+        // One that railway.services made without its image gets it now, with its password, volume and settings in.
+        await attachImage(run, service, SERVICES.find((item) => item.name === service).image);
         // A deployment that isn't running, such as one that started without its password, is removed first:
         // its restarts must not overlap the new deployment on the same volume.
         const previous = await latestDeployment(run, ids()[service]);
@@ -2939,7 +2985,11 @@ async function deploySteps(run) {
       // Only a call Railway refused falls back to the dashboard; a failed deployment or an unreachable Railway stops.
       if (!error.graphql) throw error;
       console.log(`  Railway didn't deploy them through its API (${String(error.message).split("\n")[0]}).`);
-      await byHand(["Deploy Postgres and Redis in the project's canvas (the Deploy banner, or each service's Deployments > Redeploy).", "Then check that Postgres's and Redis's logs say they're ready to accept connections (guide 4.4, step 13)."]);
+      await byHand([
+        `If Postgres or Redis has no image yet, connect it to its image first, in its Settings under Source (Postgres: ${POSTGRES_IMAGE}, Redis: redis:7-alpine).`,
+        "Deploy Postgres and Redis in the project's canvas (the Deploy banner, or each service's Deployments > Redeploy).",
+        "Then check that Postgres's and Redis's logs say they're ready to accept connections (guide 4.4, step 13).",
+      ]);
     }
   });
   await step(run, "deploy.migrate", `Connect migrate to ${s.REPO}@${s.BRANCH}, which deploys it`, async () => {
@@ -2970,6 +3020,8 @@ async function deploySteps(run) {
   });
   await step(run, "deploy.cloudflared", "Deploy cloudflared, which connects the tunnel to Cloudflare", async () => {
     try {
+      // control.services made it without its image, so that it didn't start before its tunnel token: it gets it now.
+      await attachImage(run, "cloudflared", CONTROL_SERVICES.find((item) => item.name === "cloudflared").image);
       const id = (await railway(Q.deployService, { serviceId: ids().cloudflared, environmentId: environmentId() })).serviceInstanceDeployV2;
       console.log("  cloudflared: deploying");
       await waitForDeployment(run, "cloudflared", ids().cloudflared, typeof id === "string" && id ? { id } : {});
@@ -2977,7 +3029,11 @@ async function deploySteps(run) {
     } catch (error) {
       if (!error.graphql) throw error;
       console.log(`  Railway didn't deploy it through its API (${String(error.message).split("\n")[0]}).`);
-      await byHand(["Deploy cloudflared in the project's canvas (the Deploy banner, or its Deployments > Redeploy).", "Its log then says it registered the tunnel's connections."]);
+      await byHand([
+        "If cloudflared has no image yet, connect it to cloudflare/cloudflared:latest first, in its Settings under Source.",
+        "Deploy cloudflared in the project's canvas (the Deploy banner, or its Deployments > Redeploy).",
+        "Its log then says it registered the tunnel's connections.",
+      ]);
     }
   });
 }
@@ -3788,7 +3844,7 @@ function hints(error) {
   } else if (error.status >= 500 || (!error.status && /problem processing request|internal server error|timed? ?out/i.test(message))) {
     tips.push(`${error.service ?? "The service"} had a problem on its side. Run the same command again in a few minutes${provider ? `, and check ${provider.status}` : ""}.`);
   }
-  if (/workspace/i.test(message) && error.service === "Railway") tips.push("Set RAILWAY_WORKSPACE_ID in the settings file to the workspace's ID (Railway: the workspace's Settings, General tab, Workspace ID; doctor lists them), and use a token that can reach it.");
+  if (/workspace/i.test(message) && error.service === "Railway") tips.push(`Set RAILWAY_WORKSPACE_ID in the settings file to the workspace's ID, and use a token that can reach it. ${WORKSPACE_ID_HELP} doctor lists the workspaces the token reaches.`);
   if (/no valid value given/.test(message)) tips.push("The script needed a value and got none. Put it in the secrets file (see init), or run in a terminal where you can type it.");
   if (currentStep === "resend.key") tips.push("If Resend won't make a key limited to one domain, make a Sending access key for the domain at https://resend.com/api-keys, put it as SMTP_PASSWORD in the secrets file, and run again.");
   if (currentStep === "railway.domain") tips.push("Railway may not give an address before the service's first deploy. Run up again once the admin has deployed once (guide 4.6).");
@@ -3811,7 +3867,7 @@ async function doctorControl(run, { ok, note, fix, quietGiven, bearer }) {
     const location = response.headers.get("location") ?? "";
     trace(`The control panel GET / -> ${response.status}`);
     if ([301, 302, 303, 307, 308].includes(response.status) && /^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com\//i.test(location)) ok(`https://${host} answers with Cloudflare Access's sign-in`);
-    else if (response.ok) fix(`https://${host} answers ${response.status} without a sign-in: Cloudflare Access isn't in front of it. Check the Access application for ${host} in Zero Trust > Access > Applications`);
+    else if (response.ok) fix(`https://${host} answers ${response.status} without a sign-in: Cloudflare Access isn't in front of it. Check the Access application for ${host} in Zero Trust > Access controls > Applications`);
     else note(`https://${host} answers ${response.status}${location ? `, to ${location.split("?")[0]}` : ""}: normal until the DNS record has spread and cloudflared runs`);
   } catch (error) {
     note(`https://${host} doesn't answer yet (${error.cause?.code ?? error.message}): normal until the DNS record has spread and cloudflared runs`);
@@ -3915,7 +3971,7 @@ async function doctor(run) {
   });
   if (!s.RAILWAY_WORKSPACE_ID && !run.state.done["railway.project"]) {
     const value = quietGiven("RAILWAY_API_TOKEN");
-    fix(`RAILWAY_WORKSPACE_ID is empty, and Railway needs it to make a project. ${value ? await workspaceList(value) : "Copy it from the workspace's Settings, General tab in Railway (Workspace ID)."}`);
+    fix(`RAILWAY_WORKSPACE_ID is empty, and Railway needs it to make a project. ${value ? await workspaceList(value) : WORKSPACE_ID_HELP}`);
   }
   const openaiGiven = config?.flat.OPENAI_API_KEY || config?.flat.OPENAI_PROJECT_ID;
   if (s.STEP_OPENAI && !openaiGiven && !run.state.done["openai.key"]) {
@@ -3974,6 +4030,7 @@ async function doctor(run) {
     const value = quietGiven("CLOUDFLARE_API_TOKEN");
     const account = `${URLS.cloudflare}/accounts/${s.CLOUDFLARE_ACCOUNT_ID}`;
     const reads = [];
+    let accessOff = false;
     for (const [label, pathname, permission] of [
       ["tunnels", "/cfd_tunnel?per_page=1", "Account > Cloudflare Tunnel > Edit"],
       ["Access applications", "/access/apps?per_page=1", "Account > Access: Apps and Policies > Edit"],
@@ -3983,7 +4040,8 @@ async function doctor(run) {
         await http("Cloudflare", `${account}${pathname}`, { headers: bearer(value) });
         reads.push(label);
       } catch (error) {
-        fix(`Cloudflare: CLOUDFLARE_API_TOKEN can't read ${label} (${error.message}). For the control panel it needs ${permission}`);
+        if (accessNotEnabled(error)) accessOff = true;
+        else fix(`Cloudflare: CLOUDFLARE_API_TOKEN can't read ${label} (${error.message}). For the control panel it needs ${permission}`);
       }
     }
     if (reads.length) ok(`Cloudflare: CLOUDFLARE_API_TOKEN reads ${reads.join(", ")} (up needs Edit on them)`);
@@ -3992,9 +4050,11 @@ async function doctor(run) {
       if (organization?.auth_domain) ok(`Cloudflare: Zero Trust is set up, team domain ${organization.auth_domain}`);
       else note("Cloudflare: Zero Trust isn't set up for the account yet: up says how, and waits");
     } catch (error) {
-      if (error.status === 401 || error.status === 403) fix(`Cloudflare: CLOUDFLARE_API_TOKEN can't read Zero Trust's settings (${error.message}). For the control panel it needs Account > Access: Organizations, Identity Providers, and Groups > Read`);
+      if (accessNotEnabled(error)) accessOff = true;
+      else if (error.status === 401 || error.status === 403) fix(`Cloudflare: CLOUDFLARE_API_TOKEN can't read Zero Trust's settings (${error.message}). For the control panel it needs Account > Access: Organizations, Identity Providers, and Groups > Read`);
       else note(`Cloudflare: Zero Trust doesn't seem set up for the account yet (${error.message}): up says how, and waits`);
     }
+    if (accessOff) note("Cloudflare: Zero Trust isn't set up for the account yet, so Cloudflare shows no token its Access applications, policies or settings. Set it up before up (devops/bootstrap.md, the control panel), then run doctor again to check the token's Access permissions. Otherwise up says how, and waits");
   }
   if (s.DEPLOYMENT_MODE === "cloud" && s.BILLING_PROVIDER === "stripe") {
     // Each key's mode, then its account, which the two must share.
