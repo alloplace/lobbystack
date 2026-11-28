@@ -95,7 +95,7 @@ const article: HelpArticle = {
     },
     {
       question: "The calls here don't match the number on a business's Home screen. Which is right?",
-      answer: "Both count the calls that started in the last 30 days, but this page counts them every five minutes while **Home** counts when it loads. Wait a few minutes and reload. A message above the list says so when the numbers are still being counted or were last counted a while ago.",
+      answer: "Both are right. They count slightly different days. This page counts whole days by the business's calendar: today and the 29 days before. **Home** counts back 30 days from the minute it loads, so it can show a few more calls, those from the same hours 30 days ago. This page also counts every five minutes, so a call that just ended can take a few minutes to show. A message above the list says so when the numbers are still being counted or were last counted a while ago.",
     },
     {
       question: "Why does a business show Not set up?",
