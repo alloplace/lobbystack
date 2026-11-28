@@ -170,8 +170,8 @@ describe("compileBrands", () => {
     expect(compiled.billingHashes).toEqual(without.billingHashes);
     expect(compiled.billingPlans).toEqual(without.billingPlans);
     expect(brandsModuleSource(compiled)).toContain(`export const BRAND_ACCOUNT_LIMITS: Record<string, BrandAccountLimits> = ${JSON.stringify({ alloplace: { maxBusinesses: 3 } }, null, 2)};`);
-    // A number outside 1 to 100 stops the build, naming the file.
-    withBilling.brands.alloplace!.billing = { ...billing, accounts: { maxBusinesses: 101 } };
+    // A number outside 1 to 500 stops the build, naming the file.
+    withBilling.brands.alloplace!.billing = { ...billing, accounts: { maxBusinesses: 501 } };
     expect(() => compileBrands(withBilling)).toThrow("brands/alloplace/billing.json accounts.maxBusinesses");
     // A number for each plan comes along, and a code no plan of the file has stops the build.
     const byPlan = { maxBusinesses: 3, maxBusinessesByPlan: { free_cloud: 1, starter: 5, prepaid: 2 } };

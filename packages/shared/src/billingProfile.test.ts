@@ -551,9 +551,9 @@ describe("the accounts section", () => {
   const withAccounts = (accounts: unknown, plans: Record<string, unknown> = {}) => ({ ...withPlans(plans), accounts });
   const accountProblems = (file: unknown) => problems(file).filter((problem) => problem.startsWith("accounts"));
 
-  it("takes how many businesses one account may own, from 1 to 100, and nothing else", () => {
-    for (const maxBusinesses of [1, 3, 10, 100]) expect(accountProblems(withAccounts({ maxBusinesses }))).toEqual([]);
-    for (const maxBusinesses of [0, 101, 2.5, "3", null]) expect(accountProblems(withAccounts({ maxBusinesses }))).not.toEqual([]);
+  it("takes how many businesses one account may own, from 1 to 500, and nothing else", () => {
+    for (const maxBusinesses of [1, 3, 10, 100, 500]) expect(accountProblems(withAccounts({ maxBusinesses }))).toEqual([]);
+    for (const maxBusinesses of [0, 501, 2.5, "3", null]) expect(accountProblems(withAccounts({ maxBusinesses }))).not.toEqual([]);
     // Both numbers may be left out, which gives every account 10.
     expect(accountProblems(withAccounts({}))).toEqual([]);
     expect(accountProblems(withAccounts({ maxBusinesses: 3, maxFreeBusinesses: 1 }))).not.toEqual([]);
@@ -561,11 +561,11 @@ describe("the accounts section", () => {
     expect(problems(without)).toEqual([]);
   });
 
-  it("takes a number from 1 to 100 for each plan of the file, and for prepaid", () => {
-    const caps = { free_cloud: 1, starter: 3, pro: 10, enterprise: 100, prepaid: 2 };
+  it("takes a number from 1 to 500 for each plan of the file, and for prepaid", () => {
+    const caps = { free_cloud: 1, starter: 3, pro: 10, enterprise: 500, prepaid: 2 };
     expect(accountProblems(withAccounts({ maxBusinessesByPlan: caps }))).toEqual([]);
     expect(accountProblems(withAccounts({ maxBusinesses: 5, maxBusinessesByPlan: { "pro-plus": 20 } }, { "pro-plus": examples["pro-plus"] }))).toEqual([]);
-    for (const cap of [0, 101, 2.5, "3", null]) expect(accountProblems(withAccounts({ maxBusinessesByPlan: { starter: cap } }))).not.toEqual([]);
+    for (const cap of [0, 501, 2.5, "3", null]) expect(accountProblems(withAccounts({ maxBusinessesByPlan: { starter: cap } }))).not.toEqual([]);
     // A code no plan has, such as a misspelling or a pack's code, stops the build.
     expect(accountProblems(withAccounts({ maxBusinessesByPlan: { starterr: 3, pack_250_90: 2, self_host: 4 } }))).toEqual([
       "accounts.maxBusinessesByPlan.pack_250_90: not a plan in this file: use a code under plans, or prepaid for a business with a live pack",

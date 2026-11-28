@@ -159,6 +159,7 @@ export const SCHEMA_MIGRATIONS = [
   "0153_control_panel_role.sql",
   "0154_billing_top_ups.sql",
   "0155_billing_top_up_sales.sql",
+  "0156_workspace_list_linear.sql",
 ] as const;
 
 const CONCURRENT_INDEX_DIRECTIVE = /^-- lobbystack:concurrent-index ([a-z][a-z0-9_]*)$/m;
