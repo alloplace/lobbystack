@@ -148,9 +148,9 @@ DEPLOYMENT_MODE=self_hosted_standard
 # The operator's email: the platform key's owner, and DMARC reports.
 OPERATOR_EMAIL=
 # The ID of the Railway workspace the project goes in. Railway refuses to make a project without
-# one, so fill it in unless the project already exists. Find it in Railway under the workspace's
-# Settings, General tab (Workspace ID, with a copy button), or run doctor, which lists the
-# workspaces your token can reach. A workspace token reaches only its own workspace.
+# one, so fill it in unless the project already exists. In Railway, pick the workspace in the menu
+# at the top left, press Ctrl+K (Cmd+K on a Mac) and click Copy Active Workspace ID, or run doctor,
+# which lists the workspaces your token can reach. A workspace token reaches only its own workspace.
 RAILWAY_WORKSPACE_ID=
 # Optional: the code of a private Railway template made by the template command (it prints the code).
 # With it, up makes the services, volumes and settings from the template in one call, instead
@@ -1904,6 +1904,9 @@ async function projectView(run, id = v(run, "RAILWAY_PROJECT_ID")) {
   };
 }
 
+/** Where Railway shows a workspace's ID: its settings pages don't. */
+const WORKSPACE_ID_HELP = "In Railway, pick the workspace in the menu at the top left, press Ctrl+K (Cmd+K on a Mac) and click Copy Active Workspace ID.";
+
 /** The workspaces the Railway token can reach, as a sentence for an error or doctor. */
 async function workspaceList(auth) {
   try {
@@ -1914,7 +1917,7 @@ async function workspaceList(auth) {
     if (list.length === 1) return `Put RAILWAY_WORKSPACE_ID=${list[0].id} (${list[0].name}) in the settings file.`;
     if (list.length) return `Put one of these in the settings file as RAILWAY_WORKSPACE_ID: ${list.map((item) => `${item.id} (${item.name})`).join(", ")}.`;
   } catch {}
-  return "Copy it from the workspace's Settings, General tab in Railway (Workspace ID).";
+  return WORKSPACE_ID_HELP;
 }
 
 /** This run's Railway project if it exists, by its saved ID or by name; never creates it. */
@@ -3788,7 +3791,7 @@ function hints(error) {
   } else if (error.status >= 500 || (!error.status && /problem processing request|internal server error|timed? ?out/i.test(message))) {
     tips.push(`${error.service ?? "The service"} had a problem on its side. Run the same command again in a few minutes${provider ? `, and check ${provider.status}` : ""}.`);
   }
-  if (/workspace/i.test(message) && error.service === "Railway") tips.push("Set RAILWAY_WORKSPACE_ID in the settings file to the workspace's ID (Railway: the workspace's Settings, General tab, Workspace ID; doctor lists them), and use a token that can reach it.");
+  if (/workspace/i.test(message) && error.service === "Railway") tips.push(`Set RAILWAY_WORKSPACE_ID in the settings file to the workspace's ID, and use a token that can reach it. ${WORKSPACE_ID_HELP} doctor lists the workspaces the token reaches.`);
   if (/no valid value given/.test(message)) tips.push("The script needed a value and got none. Put it in the secrets file (see init), or run in a terminal where you can type it.");
   if (currentStep === "resend.key") tips.push("If Resend won't make a key limited to one domain, make a Sending access key for the domain at https://resend.com/api-keys, put it as SMTP_PASSWORD in the secrets file, and run again.");
   if (currentStep === "railway.domain") tips.push("Railway may not give an address before the service's first deploy. Run up again once the admin has deployed once (guide 4.6).");
@@ -3915,7 +3918,7 @@ async function doctor(run) {
   });
   if (!s.RAILWAY_WORKSPACE_ID && !run.state.done["railway.project"]) {
     const value = quietGiven("RAILWAY_API_TOKEN");
-    fix(`RAILWAY_WORKSPACE_ID is empty, and Railway needs it to make a project. ${value ? await workspaceList(value) : "Copy it from the workspace's Settings, General tab in Railway (Workspace ID)."}`);
+    fix(`RAILWAY_WORKSPACE_ID is empty, and Railway needs it to make a project. ${value ? await workspaceList(value) : WORKSPACE_ID_HELP}`);
   }
   const openaiGiven = config?.flat.OPENAI_API_KEY || config?.flat.OPENAI_PROJECT_ID;
   if (s.STEP_OPENAI && !openaiGiven && !run.state.done["openai.key"]) {

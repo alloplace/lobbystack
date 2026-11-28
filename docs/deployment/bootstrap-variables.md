@@ -64,7 +64,7 @@ The settings file `.env.bootstrap-<name>` holds nothing secret, one `KEY=value` 
 | `BRANCH` | No | `main` | Railway's GitHub app must reach `REPO`, or pushes won't redeploy (`up` warns) | The branch every push redeploys |
 | `DEPLOYMENT_MODE` | No | `self_hosted_standard` | `self_hosted_standard` or `cloud` | `cloud` turns on billing and the Polar or Stripe values |
 | `OPERATOR_EMAIL` | Yes | None | Not empty (no format check) | Owns the platform key, signs up first, gets DMARC reports |
-| `RAILWAY_WORKSPACE_ID` | Yes, until the project exists | None | No format check. `doctor` says FIX when it is empty and lists the workspaces the token reaches | The workspace the project is made in |
+| `RAILWAY_WORKSPACE_ID` | Yes, until the project exists | None | No format check. `doctor` says FIX when it is empty and lists the workspaces the token reaches | The workspace the project is made in. In Railway, pick the workspace at the top left, press **Ctrl+K** and click **Copy Active Workspace ID**: the workspace's settings pages don't show it |
 | `RAILWAY_TEMPLATE` | No | Empty | The code `template` printed | `up` makes the services, volumes and settings in one call |
 | `TEMPLATE_PROJECT` | No | `lobbystack-template` | Read only by `template` | The project the template is built from |
 | `TEMPLATE_REPO` | No | `REPO` | `owner/name` | The repository that project's services point at |
