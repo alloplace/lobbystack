@@ -175,7 +175,7 @@ main().then((code) => {
 
 type Vars = Record<string, string>;
 type Service = keyof typeof serviceIds | keyof typeof controlServiceIds;
-type Deployment = { id: string; status: "DEPLOYING" | "SUCCESS"; polls: number };
+type Deployment = { id: string; status: "DEPLOYING" | "SUCCESS" | "REMOVED"; polls: number };
 type Webhook = { id: string; url: string; secret: string; organization_id: string };
 type PostHogProject = { id: number; name: string; api_token: string; is_demo: boolean; ingested_event: boolean; session_recording_opt_in: boolean; recording_domains: string[] };
 type Ingress = { hostname?: string; service: string };
@@ -194,6 +194,8 @@ type CloudflareWorld = {
   identityProviders: Array<{ id: string; name: string; type: string }>;
   /** Paths under the account that the token may not use: they answer 403. */
   forbidden: string[];
+  /** Access isn't enabled for the account, as before Zero Trust is set up: every Access call is refused, whatever the token may do. */
+  accessOff?: boolean;
   calls: string[];
 };
 type World = {
@@ -219,6 +221,12 @@ type World = {
   /** The control panel's services that the project has, the image of one made from an image, and each service's settings. */
   made: Set<Service>;
   images: Partial<Record<Service, string>>;
+  /**
+   * The services made without a source (an image or a repository), which have none until they're given an image or connected; any
+   * other service has one. And what Railway does with an image given as a setting: keeps it, refuses it, or answers yes and drops it.
+   */
+  sourceless: Set<Service>;
+  imageSetting: "kept" | "refused" | "dropped";
   /** The deployment's own services (Postgres to worker) that the project doesn't have yet, which up then makes. */
   absent: Set<Service>;
   /** The private template RAILWAY_TEMPLATE names, if any, and the layout each deploy of it sent. */
@@ -256,6 +264,8 @@ function freshWorld(): World {
     posthog: { limit: 6, membershipLevel: 15, projects: [], calls: [] },
     made: new Set(),
     images: {},
+    sourceless: new Set(),
+    imageSetting: "kept",
     absent: new Set(),
     template: null,
     templateDeploys: [],
@@ -277,7 +287,7 @@ type GraphQL = {
   query?: string;
   variables?: {
     id?: string; serviceId?: string; code?: string;
-    input?: { serviceId?: string; variables?: Vars; skipDeploys?: boolean; name?: string; source?: { image?: string }; serializedConfig?: TemplateConfig } & Record<string, unknown>;
+    input?: { serviceId?: string; variables?: Vars; skipDeploys?: boolean; name?: string; source?: { image?: string; repo?: string }; serializedConfig?: TemplateConfig } & Record<string, unknown>;
   };
 };
 
@@ -302,7 +312,12 @@ function railwayAnswer(body: GraphQL | null): unknown {
     if (!name || !missing) return { errors: [{ message: `the stand-in doesn't make a service named ${name ?? "?"}` }] };
     if (isControlService(name)) world.made.add(name);
     else world.absent.delete(name);
-    if (variables.input?.source?.image) world.images[name] = variables.input.source.image;
+    // A new service has no deployments, and Railway starts one made from an image at once, with no variables yet.
+    world.deployments[name] = [];
+    if (variables.input?.source?.image) {
+      world.images[name] = variables.input.source.image;
+      deploy(name);
+    } else world.sourceless.add(name);
     return { data: { serviceCreate: { id: allServiceIds[name], name } } };
   }
   // A private template: deploying it makes the services it lists, each image service from its image.
@@ -319,11 +334,23 @@ function railwayAnswer(body: GraphQL | null): unknown {
     return { data: { templateDeployV2: { projectId: "proj-1", workflowId: "workflow-1" } } };
   }
   if (operation === "workflowStatus") return { data: { workflowStatus: { status: "Complete", error: null } } };
+  if (operation === "deploymentRemove") {
+    const removed = Object.values(world.deployments).flat().find((item) => item.id === variables.id);
+    if (!removed) return { errors: [{ message: "Deployment not found" }] };
+    removed.status = "REMOVED";
+    return { data: { deploymentRemove: true } };
+  }
   const service = serviceOf(variables.serviceId ?? variables.input?.serviceId ?? variables.id);
   if (!service) return { errors: [{ message: `the stand-in has no ${operation ?? "such call"} for that service` }] };
   if (operation === "variables") return { data: { variables: { ...world.variables[service] } } };
-  if (operation === "serviceInstance") return { data: { serviceInstance: { id: `${service}-instance` } } };
+  if (operation === "serviceInstance") {
+    const source = world.sourceless.has(service) ? null : { image: world.images[service] ?? `${service}'s own image`, repo: null };
+    return { data: { serviceInstance: { id: `${service}-instance`, source } } };
+  }
   if (operation === "serviceConnect") {
+    const image = variables.input?.image;
+    if (typeof image === "string") world.images[service] = image;
+    world.sourceless.delete(service);
     deploy(service);
     return { data: { serviceConnect: { id: allServiceIds[service] } } };
   }
@@ -335,7 +362,15 @@ function railwayAnswer(body: GraphQL | null): unknown {
     return { data: { variableCollectionUpsert: true } };
   }
   if (operation === "serviceInstanceUpdate") {
-    Object.assign(world.settings[service], variables.input);
+    // An image given as the source is kept with the images, not the settings; setting it deploys nothing.
+    const { source, ...input } = variables.input ?? {};
+    if (source?.image && world.imageSetting === "refused") return { errors: [{ message: "Problem processing request" }] };
+    if (source?.image && world.imageSetting === "kept") {
+      world.images[service] = source.image;
+      world.sourceless.delete(service);
+    }
+    if (source?.repo) world.sourceless.delete(service);
+    Object.assign(world.settings[service], source?.image ? input : variables.input);
     return { data: { serviceInstanceUpdate: true } };
   }
   if (operation === "serviceInstanceRedeploy") {
@@ -466,6 +501,8 @@ function cloudflareAnswer(method: string, url: URL, token: string, body: Cloudfl
   if (!path.startsWith(prefix)) return refuse(404, 7003, "Could not route to the path");
   const rest = path.slice(prefix.length);
   if (cf.forbidden.some((denied) => rest.startsWith(denied))) return refuse(403, 10000, "Authentication error");
+  // The message is the one Cloudflare sent on a real run; the code is a stand-in, which the script doesn't read.
+  if (cf.accessOff && rest.startsWith("/access/")) return refuse(403, 12000, "access.api.error.not_enabled: Access is not enabled. Visit the Access dashboard at https://dash.cloudflare.com/ and click the 'Enable Access' button.");
   const tunnelPath = /^\/cfd_tunnel(?:\/([\w-]+)(?:\/(configurations|token))?)?$/.exec(rest);
   if (tunnelPath) {
     const [, id, part] = tunnelPath;
@@ -1442,6 +1479,42 @@ describe.skipIf(process.platform === "win32")("devops/bootstrap.mjs", { timeout:
     for (const service of services) expect(world.settings[service], service).not.toHaveProperty("source");
   });
 
+  it("starts a new deployment's Postgres and Redis only with their passwords: they get their images in deploy.databases", async () => {
+    writeSettings();
+    // A new project: up makes every service, then sets the variables and deploys.
+    world.absent = new Set(["Postgres", "Redis", "migrate", "admin", "worker"]);
+    const state = stateAfterUp();
+    for (const id of ["railway.services", "variables", "deploy.databases", "deploy.migrate", "deploy.admin", "deploy.worker"]) delete state.done[id];
+    writeState(state);
+    const result = await bootstrap(["up", settings(), "--yes"]);
+    expect(result.code, result.out).toBe(0);
+    expect(world.images).toEqual({ Postgres: postgres18, Redis: "redis:7-alpine" });
+    // Railway starts an image service the moment it's made, so made empty, each database deployed once, already with
+    // its password: no deployment started without it, so none had to be removed first.
+    for (const service of ["Postgres", "Redis"] as const) expect(world.deployments[service], service).toHaveLength(1);
+    expect(world.running.Postgres.POSTGRES_PASSWORD).toBe(platformSecrets.POSTGRES_PASSWORD);
+    expect(world.running.Redis.REDIS_PASSWORD).toBe(platformSecrets.REDIS_PASSWORD);
+    expect(result.out).not.toContain("deployment first");
+    expect(world.sourceless.size).toBe(0);
+  });
+
+  it.each(["refused", "dropped"] as const)("connects a new Postgres and Redis to their images if Railway %s the image as a setting", async (imageSetting) => {
+    writeSettings();
+    world.absent = new Set(["Postgres", "Redis", "migrate", "admin", "worker"]);
+    world.imageSetting = imageSetting;
+    const state = stateAfterUp();
+    for (const id of ["railway.services", "variables", "deploy.databases", "deploy.migrate", "deploy.admin", "deploy.worker"]) delete state.done[id];
+    writeState(state);
+    const result = await bootstrap(["up", settings(), "--yes"]);
+    expect(result.code, result.out).toBe(0);
+    expect(world.images).toEqual({ Postgres: postgres18, Redis: "redis:7-alpine" });
+    expect(result.out).toContain(`Postgres: connected to ${postgres18}`);
+    // Connecting deployed each at once, already with its password; the step replaced that deployment with its own.
+    for (const service of ["Postgres", "Redis"] as const) expect(world.deployments[service].map((item) => item.status), service).toEqual(["SUCCESS", "REMOVED"]);
+    expect(world.running.Postgres.POSTGRES_PASSWORD).toBe(platformSecrets.POSTGRES_PASSWORD);
+    expect(world.running.Redis.REDIS_PASSWORD).toBe(platformSecrets.REDIS_PASSWORD);
+  });
+
   it("deploys a template's Postgres from PostgreSQL 18's image, even from a template made with 16", async () => {
     writeSettings({ RAILWAY_TEMPLATE: "tmpl01" });
     const repo = { repo: "https://github.com/acme/lobbystack" };
@@ -2201,6 +2274,33 @@ describe.skipIf(process.platform === "win32")("devops/bootstrap.mjs", { timeout:
     expect(world.variables.control.CONTROL_ACCESS_TEAM_DOMAIN).toBe(teamDomain);
     expect(world.variables.migrate.LOBBYSTACK_CONTROL_PASSWORD).toBe("${{control.LOBBYSTACK_CONTROL_PASSWORD}}");
     expect(second.out).not.toContain("Still to do by hand");
+  });
+
+  it("takes Cloudflare's \"Access is not enabled\" for Zero Trust not set up, in doctor and in up", async () => {
+    world.cloudflare.organization = null;
+    world.cloudflare.accessOff = true;
+    await upWithoutControl();
+    writeSettings(withControl());
+    const doctor = await bootstrap(["doctor", settings()]);
+    expect(doctor.out).toContain("ok     Cloudflare: CLOUDFLARE_API_TOKEN reads tunnels (up needs Edit on them)");
+    expect(doctor.out).toContain("note   Cloudflare: Zero Trust isn't set up for the account yet, so Cloudflare shows no token its Access applications, policies or settings.");
+    expect(doctor.out).not.toContain("can't read Access");
+    expect(doctor.out).not.toContain("can't read Zero Trust's settings");
+
+    // up waits for it by hand, as when Cloudflare shows no organization, instead of stopping at control.access.
+    const first = await bootstrap(["up", settings(), "--yes"]);
+    expect(first.code, first.out).toBe(0);
+    expect(first.out).toContain("Cloudflare Zero Trust isn't set up for the account yet.");
+    expect(readState().done["control.access"]).toBeUndefined();
+    expect(world.cloudflare.apps).toEqual([]);
+
+    world.cloudflare.accessOff = false;
+    world.cloudflare.organization = { name: "Acme", auth_domain: teamDomain };
+    const second = await bootstrap(["up", settings(), "--yes"]);
+    expect(second.code, second.out).toBe(0);
+    const state = readState();
+    for (const id of panelSteps) expect(state.done[id], id).toBeTruthy();
+    expect(world.variables.control.CONTROL_ACCESS_TEAM_DOMAIN).toBe(teamDomain);
   });
 
   it("keeps the panel at its address when CONTROL_HOST changes, until control.tunnel is redone, which moves it", async () => {
