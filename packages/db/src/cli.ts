@@ -356,18 +356,7 @@ async function main(): Promise<void> {
         if (widgetResolverGrantFailures.rows.length > 0) {
           throw new Error(`Widget resolver grant verification failed for: ${widgetResolverGrantFailures.rows.map((row) => `${row.role_name}:${row.function_name}`).join(", ")}`);
         }
-        const receptionistFailures = await verifyReceptionistGrants(migrator);
-        if (receptionistFailures.length > 0) {
-          throw new Error(`Receptionist grant verification failed for: ${receptionistFailures.join(", ")}`);
-        }
-        const topUpFailures = await verifyTopUpGrants(migrator);
-        if (topUpFailures.length > 0) {
-          throw new Error(`Top-up grant verification failed for: ${topUpFailures.join(", ")}`);
-        }
-        const activityFailures = await verifyActivityGrants(migrator);
-        if (activityFailures.length > 0) {
-          throw new Error(`Business activity grant verification failed for: ${activityFailures.join(", ")}`);
-        }
+        await assertFeatureGrants(migrator);
         const controlFailures = await controlRoleFailures(migrator.db);
         if (controlFailures.length > 0) {
           throw new Error(`Control panel role verification failed for: ${controlFailures.join(", ")}`);
@@ -583,6 +572,15 @@ async function verifyTopUpGrants(client: ReturnType<typeof createDatabaseClient>
       and has_function_privilege(role_name, function_name, 'EXECUTE') <> (role_name = 'lobbystack_app')
   `);
   return result.rows.map((row) => row.failure);
+}
+
+/** The grant checks that features brought with them, each under the name its failures are reported by. */
+async function assertFeatureGrants(client: ReturnType<typeof createDatabaseClient>): Promise<void> {
+  const checks = [["Receptionist", verifyReceptionistGrants], ["Top-up", verifyTopUpGrants], ["Business activity", verifyActivityGrants]] as const;
+  for (const [feature, verify] of checks) {
+    const failures = await verify(client);
+    if (failures.length > 0) throw new Error(`${feature} grant verification failed for: ${failures.join(", ")}`);
+  }
 }
 
 /**
