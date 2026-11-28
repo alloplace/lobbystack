@@ -207,7 +207,7 @@ function NavigationGroup({ items, pathname, title }: { items: NavigationItem[]; 
 function UserMenu({ user }: Pick<DashboardShellProps, "user">) {
   const openUpgradePlanDialog = useOpenUpgradePlanDialog();
   const signOut = useSignOut();
-  const { business } = useActiveBusiness();
+  const { businesses, business } = useActiveBusiness();
   const billing = useQuery({ queryKey: ["billing", business?.businessId], enabled: Boolean(business?.businessId), queryFn: () => requestJson<{ account: { plan: string | null } | null; effectivePlan?: string; permissions: BillingPermissions; availableCheckoutPlans: Array<"starter" | "pro">; availableCheckoutIntervals: Record<"starter" | "pro", string[]>; packOffers?: Array<{ checkoutAvailable: boolean }> }>(`/api/billing?businessId=${encodeURIComponent(business!.businessId)}`) });
   // A business on a pack can start a plan too, even beside the subscription the pack replaced.
   const onFreeOrPack = billing.data?.effectivePlan === "prepaid" || (billing.data?.account?.plan ?? "free_cloud") === "free_cloud";
@@ -215,7 +215,7 @@ function UserMenu({ user }: Pick<DashboardShellProps, "user">) {
   // Packs are bought as plans are, from the Upgrade plan dialog, so where only packs are on sale it opens for them.
   const packsOnSale = (billing.data?.packOffers ?? []).some((offer) => offer.checkoutAvailable);
   const showUpgradeToPro = Boolean(billing.data) && onFreeOrPack && (plansOnSale || packsOnSale);
-  return <NavUser user={user} onSignOut={() => void signOut()} onUpgradeToPro={openUpgradePlanDialog} showUpgradeToPro={showUpgradeToPro} upgradeLabel={plansOnSale ? "pro" : "plan"} />;
+  return <NavUser businessCount={businesses.data?.businesses.length} user={user} onSignOut={() => void signOut()} onUpgradeToPro={openUpgradePlanDialog} showUpgradeToPro={showUpgradeToPro} upgradeLabel={plansOnSale ? "pro" : "plan"} />;
 }
 
 // The commit the build came from (next.config.ts), so anyone signed in can tell
