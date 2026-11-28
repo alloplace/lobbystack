@@ -23,6 +23,7 @@ export * from "./billingVerify";
 export * from "./branding";
 export * from "./analytics";
 export * from "./booking";
+export * from "./businessActivity";
 export * from "./businessCancellation";
 export * from "./businessDeletion";
 export * from "./businessHours";

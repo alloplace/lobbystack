@@ -151,6 +151,8 @@
   "0154_billing_top_ups.sql": "c28c89e610b42b0eb694196c1db3145f1a322dd4c4679bbf99e0608a90dc2236",
   "0155_billing_top_up_sales.sql": "60de3d3c812909e0c3e5834bbdd0ed31b752433439ed604aa19f89a67a15f3f5",
   "0156_workspace_list_linear.sql": "3c132b9704f69bc61fb143b8c2cfd20a47b543032f4b51987cad90f823e841b6",
+  "0157_business_activity.sql": "cd20984b4dd5cda74688f86428df9717cdb3f0bb38af820b75a87b9775736a5d",
+  "0158_conversations_business_waiting_index.sql": "fe42b9831088c3f2681c2dc1ff3874aa15f6145f13c173cd74223d1c80f700f9",
   "generated/0000_noisy_weapon_omega.sql": "faf67061a09ff1ea18aa3f660e71d4e00e3ba6fb4ef97c91d5881b44df4a7af9",
   "generated/0001_wet_mauler.sql": "02548b98bde85f9358272d1a996b5523d708c5899468e50ba906e8dc7c1a3886"
 }

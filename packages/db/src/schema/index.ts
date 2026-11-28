@@ -22,6 +22,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { topUpCheckoutColumns, topUpCodeColumns, topUpPackPlanColumns, topUpTables, topUpUsageColumns } from "./billingTopUps";
 export * from "./billingTopUps";
+import { businessActivityTables } from "./businessActivity";
+export * from "./businessActivity";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -636,6 +638,7 @@ export const conversations = pgTable(
     index("conversations_contact_idx").on(table.businessId, table.contactId),
     index("conversations_business_widget_visitor_idx").on(table.businessId, table.widgetVisitorId),
     index("conversations_business_receptionist_updated_idx").on(table.businessId, table.receptionistId, table.updatedAt.desc()),
+    index("conversations_business_waiting_idx").on(table.businessId).where(sql`${table.automationState} = 'human_handoff' and ${table.status} = 'open' and ${table.archivedAt} is null`),
   ],
 );
 
@@ -2622,6 +2625,7 @@ export const schema = {
   billingCodes,
   billingCodeRedemptions,
   ...topUpTables,
+  ...businessActivityTables,
   complianceRecords,
   feedbackSubmissions,
   affiliateProfiles,
