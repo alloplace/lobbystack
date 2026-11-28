@@ -194,6 +194,8 @@ type CloudflareWorld = {
   identityProviders: Array<{ id: string; name: string; type: string }>;
   /** Paths under the account that the token may not use: they answer 403. */
   forbidden: string[];
+  /** Access isn't enabled for the account, as before Zero Trust is set up: every Access call is refused, whatever the token may do. */
+  accessOff?: boolean;
   calls: string[];
 };
 type World = {
@@ -466,6 +468,8 @@ function cloudflareAnswer(method: string, url: URL, token: string, body: Cloudfl
   if (!path.startsWith(prefix)) return refuse(404, 7003, "Could not route to the path");
   const rest = path.slice(prefix.length);
   if (cf.forbidden.some((denied) => rest.startsWith(denied))) return refuse(403, 10000, "Authentication error");
+  // The message is the one Cloudflare sent on a real run; the code is a stand-in, which the script doesn't read.
+  if (cf.accessOff && rest.startsWith("/access/")) return refuse(403, 12000, "access.api.error.not_enabled: Access is not enabled. Visit the Access dashboard at https://dash.cloudflare.com/ and click the 'Enable Access' button.");
   const tunnelPath = /^\/cfd_tunnel(?:\/([\w-]+)(?:\/(configurations|token))?)?$/.exec(rest);
   if (tunnelPath) {
     const [, id, part] = tunnelPath;
@@ -2201,6 +2205,33 @@ describe.skipIf(process.platform === "win32")("devops/bootstrap.mjs", { timeout:
     expect(world.variables.control.CONTROL_ACCESS_TEAM_DOMAIN).toBe(teamDomain);
     expect(world.variables.migrate.LOBBYSTACK_CONTROL_PASSWORD).toBe("${{control.LOBBYSTACK_CONTROL_PASSWORD}}");
     expect(second.out).not.toContain("Still to do by hand");
+  });
+
+  it("takes Cloudflare's \"Access is not enabled\" for Zero Trust not set up, in doctor and in up", async () => {
+    world.cloudflare.organization = null;
+    world.cloudflare.accessOff = true;
+    await upWithoutControl();
+    writeSettings(withControl());
+    const doctor = await bootstrap(["doctor", settings()]);
+    expect(doctor.out).toContain("ok     Cloudflare: CLOUDFLARE_API_TOKEN reads tunnels (up needs Edit on them)");
+    expect(doctor.out).toContain("note   Cloudflare: Zero Trust isn't set up for the account yet, so Cloudflare shows no token its Access applications, policies or settings.");
+    expect(doctor.out).not.toContain("can't read Access");
+    expect(doctor.out).not.toContain("can't read Zero Trust's settings");
+
+    // up waits for it by hand, as when Cloudflare shows no organization, instead of stopping at control.access.
+    const first = await bootstrap(["up", settings(), "--yes"]);
+    expect(first.code, first.out).toBe(0);
+    expect(first.out).toContain("Cloudflare Zero Trust isn't set up for the account yet.");
+    expect(readState().done["control.access"]).toBeUndefined();
+    expect(world.cloudflare.apps).toEqual([]);
+
+    world.cloudflare.accessOff = false;
+    world.cloudflare.organization = { name: "Acme", auth_domain: teamDomain };
+    const second = await bootstrap(["up", settings(), "--yes"]);
+    expect(second.code, second.out).toBe(0);
+    const state = readState();
+    for (const id of panelSteps) expect(state.done[id], id).toBeTruthy();
+    expect(world.variables.control.CONTROL_ACCESS_TEAM_DOMAIN).toBe(teamDomain);
   });
 
   it("keeps the panel at its address when CONTROL_HOST changes, until control.tunnel is redone, which moves it", async () => {

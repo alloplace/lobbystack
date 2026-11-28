@@ -2537,14 +2537,18 @@ async function cloudflareList(pathname) {
 
 const notFound = (error) => (error.status === 404 ? null : Promise.reject(error));
 
+/** How Cloudflare refuses every Access call, whatever the token may do, until Zero Trust is set up for the account. */
+const accessNotEnabled = (error) => /access\.api\.error\.not_enabled/.test(String(error?.message));
+
 /** Zero Trust's settings for the account, or null while Zero Trust isn't set up there. */
 async function accessOrganization(run) {
   let organization;
   try {
     organization = await cloudflare(`/accounts/${run.settings.CLOUDFLARE_ACCOUNT_ID}/access/organizations`);
   } catch (error) {
-    // A token without the permission is refused; an account without Zero Trust has no organization to show.
-    if (!error.status || error.status === 401 || error.status === 403) throw error;
+    // A token without the permission is refused. An account without Zero Trust has no organization to show,
+    // or Cloudflare refuses with access.api.error.not_enabled, whatever the token may do.
+    if (!accessNotEnabled(error) && (!error.status || error.status === 401 || error.status === 403)) throw error;
     trace(`no Zero Trust organization: ${error.message}`);
     return null;
   }
@@ -3977,6 +3981,7 @@ async function doctor(run) {
     const value = quietGiven("CLOUDFLARE_API_TOKEN");
     const account = `${URLS.cloudflare}/accounts/${s.CLOUDFLARE_ACCOUNT_ID}`;
     const reads = [];
+    let accessOff = false;
     for (const [label, pathname, permission] of [
       ["tunnels", "/cfd_tunnel?per_page=1", "Account > Cloudflare Tunnel > Edit"],
       ["Access applications", "/access/apps?per_page=1", "Account > Access: Apps and Policies > Edit"],
@@ -3986,7 +3991,8 @@ async function doctor(run) {
         await http("Cloudflare", `${account}${pathname}`, { headers: bearer(value) });
         reads.push(label);
       } catch (error) {
-        fix(`Cloudflare: CLOUDFLARE_API_TOKEN can't read ${label} (${error.message}). For the control panel it needs ${permission}`);
+        if (accessNotEnabled(error)) accessOff = true;
+        else fix(`Cloudflare: CLOUDFLARE_API_TOKEN can't read ${label} (${error.message}). For the control panel it needs ${permission}`);
       }
     }
     if (reads.length) ok(`Cloudflare: CLOUDFLARE_API_TOKEN reads ${reads.join(", ")} (up needs Edit on them)`);
@@ -3995,9 +4001,11 @@ async function doctor(run) {
       if (organization?.auth_domain) ok(`Cloudflare: Zero Trust is set up, team domain ${organization.auth_domain}`);
       else note("Cloudflare: Zero Trust isn't set up for the account yet: up says how, and waits");
     } catch (error) {
-      if (error.status === 401 || error.status === 403) fix(`Cloudflare: CLOUDFLARE_API_TOKEN can't read Zero Trust's settings (${error.message}). For the control panel it needs Account > Access: Organizations, Identity Providers, and Groups > Read`);
+      if (accessNotEnabled(error)) accessOff = true;
+      else if (error.status === 401 || error.status === 403) fix(`Cloudflare: CLOUDFLARE_API_TOKEN can't read Zero Trust's settings (${error.message}). For the control panel it needs Account > Access: Organizations, Identity Providers, and Groups > Read`);
       else note(`Cloudflare: Zero Trust doesn't seem set up for the account yet (${error.message}): up says how, and waits`);
     }
+    if (accessOff) note("Cloudflare: Zero Trust isn't set up for the account yet, so Cloudflare shows no token its Access applications, policies or settings. Set it up before up (devops/bootstrap.md, the control panel), then run doctor again to check the token's Access permissions. Otherwise up says how, and waits");
   }
   if (s.DEPLOYMENT_MODE === "cloud" && s.BILLING_PROVIDER === "stripe") {
     // Each key's mode, then its account, which the two must share.
