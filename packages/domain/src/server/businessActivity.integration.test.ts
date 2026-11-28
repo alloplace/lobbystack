@@ -30,6 +30,51 @@ async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   }
 }
 
+/**
+ * The businesses this transaction did not write, as a value that changes when
+ * another transaction adds, changes or removes one.
+ */
+async function others(tx: DatabaseTransaction) {
+  const result = await tx.execute<{ mark: string }>(sql`
+    select count(*) || ':' || coalesce(sum(hashtextextended(business.id::text || business.xmin::text, 0)), 0) as mark
+    from public.businesses business
+    where business.xmin::text <> pg_current_xact_id()::xid::text
+  `);
+  return result.rows[0]!.mark;
+}
+
+/**
+ * A pass counts every business there is, so its numbers are the whole test
+ * database's, and other test files commit businesses of their own while this
+ * one runs. A test here first counts what the database holds, so the numbers
+ * after that are its own, and is run again when another file added, changed or
+ * removed a business in the meantime.
+ */
+async function countingTest(run: (tx: DatabaseTransaction) => Promise<void>) {
+  for (let attempt = 1; ; attempt += 1) {
+    let disturbed = false;
+    try {
+      await rollbackTest(async (tx) => {
+        const before = await others(tx);
+        for (let pass = 1; (await count(tx)).waiting > 0; pass += 1) {
+          // A pass leaves a business another transaction holds at that moment for the next one.
+          if (pass === 40) throw new Error("The test database's other businesses could not all be counted.");
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        try {
+          await run(tx);
+        } finally {
+          // After a statement failed there is nothing left to compare: the transaction is over.
+          disturbed = await others(tx).then((after) => after !== before, () => false);
+        }
+      });
+      return;
+    } catch (error) {
+      if (!disturbed || attempt === 5) throw error;
+    }
+  }
+}
+
 /** Counts as the worker's own login does, which is the only one allowed to. */
 async function count(tx: DatabaseTransaction, options: Parameters<typeof refreshBusinessActivity>[1] = {}) {
   await tx.execute(sql`set local session authorization lobbystack_worker`);
@@ -99,9 +144,7 @@ const VANCOUVER = "America/Vancouver";
 
 describe.skipIf(!client)("counting business activity by day", () => {
   it("counts a business's days on its own calendar, as Home and Analytics count them", async () => {
-    await rollbackTest(async (tx) => {
-      // Whatever else the test database holds is counted first, so the numbers below are this test's.
-      await count(tx);
+    await countingTest(async (tx) => {
       const clock = await clockOf(tx);
       const businessId = await business(tx, VANCOUVER);
 
@@ -132,8 +175,7 @@ describe.skipIf(!client)("counting business activity by day", () => {
   });
 
   it("counts the last days again on a regular pass, and drops a day that holds nothing any more", async () => {
-    await rollbackTest(async (tx) => {
-      await count(tx);
+    await countingTest(async (tx) => {
       const clock = await clockOf(tx);
       const businessId = await business(tx, VANCOUVER);
       const early = await call(tx, businessId, clock.at(VANCOUVER, 1, "09:00:00"), { endedAt: clock.at(VANCOUVER, 1, "09:01:00") });
@@ -151,8 +193,7 @@ describe.skipIf(!client)("counting business activity by day", () => {
   });
 
   it("catches businesses up a batch at a time, and says how many still wait", async () => {
-    await rollbackTest(async (tx) => {
-      await count(tx);
+    await countingTest(async (tx) => {
       const clock = await clockOf(tx);
       const ids = [await business(tx, "UTC"), await business(tx, "UTC"), await business(tx, "UTC")];
       for (const businessId of ids) await call(tx, businessId, clock.at("UTC", 0, "00:00:01"));
@@ -170,8 +211,7 @@ describe.skipIf(!client)("counting business activity by day", () => {
   });
 
   it("counts a business's days again when its time zone changes", async () => {
-    await rollbackTest(async (tx) => {
-      await count(tx);
+    await countingTest(async (tx) => {
       const clock = await clockOf(tx);
       const businessId = await business(tx, VANCOUVER);
       // Three in the afternoon in Vancouver is the next morning in Tokyo.
@@ -190,8 +230,7 @@ describe.skipIf(!client)("counting business activity by day", () => {
   });
 
   it("counts in UTC for a time zone name PostgreSQL does not know, instead of stopping the count", async () => {
-    await rollbackTest(async (tx) => {
-      await count(tx);
+    await countingTest(async (tx) => {
       const clock = await clockOf(tx);
       const businessId = await business(tx, "Nowhere/Unknown");
       await call(tx, businessId, clock.at("UTC", 1, "23:59:00"));
@@ -205,8 +244,7 @@ describe.skipIf(!client)("counting business activity by day", () => {
   });
 
   it("catches a business up from where the count stopped, and lets days older than 400 go", async () => {
-    await rollbackTest(async (tx) => {
-      await count(tx);
+    await countingTest(async (tx) => {
       const clock = await clockOf(tx);
       const businessId = await business(tx, "UTC");
       await call(tx, businessId, clock.at("UTC", 6, "12:00:00"));
@@ -230,8 +268,7 @@ describe.skipIf(!client)("counting business activity by day", () => {
   });
 
   it("leaves a closed business alone", async () => {
-    await rollbackTest(async (tx) => {
-      await count(tx);
+    await countingTest(async (tx) => {
       const clock = await clockOf(tx);
       const businessId = await business(tx, "UTC");
       await call(tx, businessId, clock.at("UTC", 0, "00:00:01"));
@@ -240,6 +277,63 @@ describe.skipIf(!client)("counting business activity by day", () => {
       expect(await count(tx)).toMatchObject({ caughtUp: 0, waiting: 0 });
       expect(await days(tx, businessId)).toEqual([]);
     });
+  });
+
+  it("leaves a business that is being deleted for the next pass, and doesn't wait for it", async () => {
+    const businessId = randomUUID();
+    // Two transactions must both see it, so this one is saved for real and removed at the end.
+    await client!.db.insert(businesses).values({ id: businessId, slug: businessId, name: "Activity test", timezone: "UTC", businessType: "test", telemetryEnabled: false });
+    try {
+      await rollbackTest(async (deletion) => {
+        // Deleting a business takes its row first (businessDeletion.ts).
+        await deletion.select({ id: businesses.id }).from(businesses).where(eq(businesses.id, businessId)).for("update");
+        await rollbackTest(async (tx) => {
+          // A pass that waited for the deletion would fail here instead of holding the test up.
+          await tx.execute(sql`set local lock_timeout = '2s'`);
+          expect((await count(tx)).waiting).toBeGreaterThanOrEqual(1);
+          expect(await coverage(tx, businessId)).toBeUndefined();
+        });
+      });
+      // The deletion was given up, so the next pass counts the business.
+      await rollbackTest(async (tx) => {
+        await count(tx);
+        expect(await coverage(tx, businessId)).toEqual({ timezone: "UTC" });
+      });
+    } finally {
+      await client!.db.delete(businesses).where(eq(businesses.id, businessId));
+    }
+  });
+
+  it("keeps a business it counts from being deleted until the pass ends", async () => {
+    const businessId = randomUUID();
+    await client!.db.insert(businesses).values({ id: businessId, slug: businessId, name: "Activity test", timezone: "UTC", businessType: "test", telemetryEnabled: false });
+    const deleting = async (tx: DatabaseTransaction) => {
+      let code: unknown;
+      try {
+        // A savepoint, so a refusal doesn't end the transaction around it.
+        await tx.transaction(async (inner) => {
+          await inner.execute(sql`set local lock_timeout = '200ms'`);
+          await inner.delete(businesses).where(eq(businesses.id, businessId));
+          // Only tried: the fixture stays for the rest of the test.
+          throw new Error("undo the deletion");
+        });
+      } catch (error) {
+        code = (error as { cause?: { code?: unknown }; code?: unknown }).cause?.code ?? (error as { code?: unknown }).code ?? (error as Error).message;
+      }
+      return code;
+    };
+    try {
+      await rollbackTest(async (tx) => {
+        await count(tx);
+        expect(await coverage(tx, businessId)).toEqual({ timezone: "UTC" });
+        // The days the pass wrote are not saved yet, so a deletion now would leave them behind or fail on them. It waits instead: lock_not_available once its patience runs out.
+        await rollbackTest(async (other) => { expect(await deleting(other)).toBe("55P03"); });
+      });
+      // The pass is over, and the business can go.
+      await rollbackTest(async (other) => { expect(await deleting(other)).toBe("undo the deletion"); });
+    } finally {
+      await client!.db.delete(businesses).where(eq(businesses.id, businessId));
+    }
   });
 
   it("lets only the worker count", async () => {

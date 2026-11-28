@@ -16,6 +16,10 @@ import type { DomainContext } from "./context";
 // back, which reads every call and message it has from then on. Those go a
 // batch at a time, each batch in a transaction of its own, so a deployment
 // with thousands of businesses is caught up in steps and a failure loses one.
+//
+// A pass never waits for another transaction: it holds each business it
+// counts until it ends, and leaves one that is held at that moment, as a
+// business being deleted is, for the next pass.
 
 /** Businesses one catch-up statement counts from the start. */
 export const ACTIVITY_CATCH_UP_BATCH = 100;
@@ -46,7 +50,8 @@ async function refreshPass(context: DomainContext, catchUp: boolean, batch: numb
 /**
  * Brings business_activity_daily up to date for the whole deployment: one
  * regular pass, then catch-up batches until no business waits, a batch counts
- * none (another worker holds the count) or the time is spent.
+ * none (another worker holds the count, or every business still waiting is
+ * held by another transaction) or the time is spent.
  */
 export async function refreshBusinessActivity(context: DomainContext, options: { batch?: number; budgetMs?: number; clock?: () => number } = {}): Promise<BusinessActivityRefresh> {
   const clock = options.clock ?? Date.now;

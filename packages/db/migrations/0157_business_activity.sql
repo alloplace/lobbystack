@@ -95,6 +95,15 @@ $$;
 -- than 400 days. A time zone name PostgreSQL does not know, which the
 -- dashboard can accept since it asks the browser's list, counts in UTC
 -- rather than stop the count for every business.
+--
+-- A pass never waits for another transaction. It holds the row of each
+-- business it counts until it ends, so none of them is deleted while its
+-- days are written, and it leaves a business that another transaction holds
+-- at that moment, as one being deleted, for the next pass. Without that, a
+-- pass and a deletion of the same business could each wait for the other
+-- (the pass for the business's row, the deletion for a day the pass had
+-- written), and PostgreSQL would stop one of them with a deadlock. Deleting
+-- a business waits for a pass that counts it, which is short.
 CREATE FUNCTION app.refresh_business_activity(p_catch_up boolean DEFAULT false, p_limit integer DEFAULT 100)
 RETURNS TABLE (counted integer, waiting integer)
 LANGUAGE plpgsql
@@ -105,6 +114,7 @@ DECLARE
   v_ids uuid[];
   v_zones text[];
   v_from date[];
+  v_moved_flags boolean[];
   v_moved uuid[];
   v_gone_ids uuid[];
   v_gone_days date[];
@@ -145,12 +155,27 @@ BEGIN
     ORDER BY due.counted_at NULLS FIRST, due.id
     LIMIT CASE WHEN p_catch_up THEN GREATEST(coalesce(p_limit, 0), 0) END
   )
-  SELECT array_agg(picked.id), array_agg(picked.tz), array_agg(picked.from_day),
-    array_agg(picked.id) FILTER (WHERE picked.moved),
-    count(*)::int,
-    (SELECT count(*)::int FROM due WHERE NOT due.up_to_date) - CASE WHEN p_catch_up THEN count(*)::int ELSE 0 END
-  INTO v_ids, v_zones, v_from, v_moved, counted, waiting
+  SELECT array_agg(picked.id), array_agg(picked.tz), array_agg(picked.from_day), array_agg(picked.moved),
+    (SELECT count(*)::int FROM due WHERE NOT due.up_to_date)
+  INTO v_ids, v_zones, v_from, v_moved_flags, waiting
   FROM picked;
+
+  -- Holds each picked business until the pass ends, and goes on with those
+  -- it could hold: one deleted since it was picked is gone, and one another
+  -- transaction holds right now is skipped rather than waited for.
+  SELECT array_agg(held.id), array_agg(held.tz), array_agg(held.from_day),
+    array_agg(held.id) FILTER (WHERE held.moved),
+    count(*)::int
+  INTO v_ids, v_zones, v_from, v_moved, counted
+  FROM (
+    SELECT picked.id, picked.tz, picked.from_day, picked.moved
+    FROM unnest(v_ids, v_zones, v_from, v_moved_flags) AS picked(id, tz, from_day, moved)
+    INNER JOIN public.businesses business ON business.id = picked.id AND business.status = 'active'
+    FOR KEY SHARE OF business SKIP LOCKED
+  ) held;
+  IF p_catch_up THEN
+    waiting := waiting - counted;
+  END IF;
 
   IF counted = 0 THEN
     RETURN NEXT;
