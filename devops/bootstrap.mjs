@@ -2620,7 +2620,7 @@ async function controlSteps(run) {
       tunnel = await cloudflare(tunnels, { method: "POST", body: { name, config_src: "cloudflare" } });
       console.log(`  + the tunnel "${name}"`);
     }
-    if (tunnel.config_src === "local") throw new Error(`the tunnel "${tunnel.name}" is run from a configuration file, so Cloudflare can't send ${host} down it. Rename or delete it in Cloudflare (Zero Trust > Networks > Tunnels), then run again`);
+    if (tunnel.config_src === "local") throw new Error(`the tunnel "${tunnel.name}" is run from a configuration file, so Cloudflare can't send ${host} down it. Rename or delete it in Cloudflare (Networking > Tunnels), then run again`);
     // The panel's address goes down the tunnel to the control service, and any other gets 404. Routes added by hand for
     // other addresses stay; one to the panel from an address it has moved from doesn't.
     const ingress = (await cloudflare(`${tunnels}/${tunnel.id}/configurations`).catch(notFound))?.config?.ingress ?? [];
@@ -2674,13 +2674,13 @@ async function controlSteps(run) {
       console.log(`  = the application "${appName}"`);
     } else if (!(app.policies ?? []).some((item) => item.id === policyId)) {
       await byHand([`Cloudflare Access has an application for ${host} that the script didn't make, "${app.name}", which it leaves as it is.`,
-        `In Zero Trust > Access > Applications, give it the policy "${policyName}", or delete it so the script makes its own.`]);
+        `In Zero Trust > Access controls > Applications, give it the policy "${policyName}", or delete it so the script makes its own.`]);
     } else console.log(`  = the application "${app.name}", which has the policy "${policyName}"`);
     if (!app.aud) throw new Error(`Cloudflare gave no audience (AUD) tag for the application "${app.name}"`);
     // Who can sign in depends on the login methods Zero Trust has. A one-time code by email suits any address.
     const methods = await cloudflare(`${access}/identity_providers`).catch(() => null);
     if (Array.isArray(methods) && !methods.some((method) => method.type === "onetimepin")) {
-      console.log(`  Zero Trust has no One-time PIN login${methods.length ? `, only ${methods.map((method) => method.name).join(", ")}` : ""}: if an email in CONTROL_ADMIN_EMAILS can't sign in, add One-time PIN under Zero Trust > Settings > Authentication.`);
+      console.log(`  Zero Trust has no One-time PIN login${methods.length ? `, only ${methods.map((method) => method.name).join(", ")}` : ""}: if an email in CONTROL_ADMIN_EMAILS can't sign in, add One-time PIN under Zero Trust > Integrations > Identity providers.`);
     }
     return {
       CONTROL_ACCESS_TEAM_DOMAIN: organization.auth_domain, CONTROL_ACCESS_AUD: app.aud, CONTROL_ACCESS_POLICY_ID: policyId, CONTROL_ACCESS_POLICY_NAME: policyName,
@@ -3818,7 +3818,7 @@ async function doctorControl(run, { ok, note, fix, quietGiven, bearer }) {
     const location = response.headers.get("location") ?? "";
     trace(`The control panel GET / -> ${response.status}`);
     if ([301, 302, 303, 307, 308].includes(response.status) && /^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com\//i.test(location)) ok(`https://${host} answers with Cloudflare Access's sign-in`);
-    else if (response.ok) fix(`https://${host} answers ${response.status} without a sign-in: Cloudflare Access isn't in front of it. Check the Access application for ${host} in Zero Trust > Access > Applications`);
+    else if (response.ok) fix(`https://${host} answers ${response.status} without a sign-in: Cloudflare Access isn't in front of it. Check the Access application for ${host} in Zero Trust > Access controls > Applications`);
     else note(`https://${host} answers ${response.status}${location ? `, to ${location.split("?")[0]}` : ""}: normal until the DNS record has spread and cloudflared runs`);
   } catch (error) {
     note(`https://${host} doesn't answer yet (${error.cause?.code ?? error.message}): normal until the DNS record has spread and cloudflared runs`);
