@@ -48,6 +48,8 @@ export async function configureSchedulers(
     { queue: "maintenance", name: "billing-verify", type: "billing.verifyCatalog", every: 24 * 60 * 60_000, businessId: null },
     // Queues billing work whose job ran out of tries or died: Polar events, usage and checkouts.
     { queue: "maintenance", name: "billing-sweep", type: "billing.sweep", every: 5 * 60_000, businessId: null },
+    // Counts each business's calls and chats by day, which the All businesses page reads instead of the calls themselves.
+    { queue: "maintenance", name: "activity-refresh", type: "activity.refresh", every: 5 * 60_000, businessId: null },
     // A call whose worker died keeps talking with nobody answering, so look every minute.
     { queue: "critical", name: "live-orphan-recovery", type: "live.recoverOrphans", every: 60_000, businessId: null },
     // Keeps each phone business's opening recorded, so calls after a quiet week still open with it.

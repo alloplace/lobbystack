@@ -23,6 +23,7 @@ const article: HelpArticle = {
     { name: "I'll add a number later", description: "The link at the bottom. It goes on to the last step without a number, and says **Skipping...** while it works. It's turned off while a number is being set up." },
     { name: "Selected number", description: "When the business already has its number, for example when you come back to this step later in setup, the title reads **Your AI's phone number** and the step shows the number under **Selected number**, with **Continue** to go on to the last step." },
     { name: "Progress dots", description: "The dots at the bottom show where you are in setup: the first is sign-up, and this step is the seventh of eight. Where setup has no plan step, it's the sixth of seven. From the second dot on, the dot of a step your business has already reached opens that step." },
+    { name: "All businesses", description: "At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it." },
     { name: "Sign out", description: "At the top right, signs you out. When you sign in again, setup opens at the step your business is on." },
     { name: "Terms and Privacy", description: "At the bottom, open the terms of service and the privacy policy in a new tab." },
   ],
@@ -131,7 +132,7 @@ const article: HelpArticle = {
       answer: "Check your connection and select **I'll add a number later** again. Only owners and admins of the business can skip the step.",
     },
   ],
-  related: ["onboarding-plan", "onboarding-attribution", "phone-number", "plan", "calls"],
+  related: ["onboarding-plan", "onboarding-attribution", "phone-number", "plan", "calls", "all-businesses"],
   keywords: ["phone number", "business number", "local number", "area code", "choose a number", "dedicated number", "skip number", "country", "number for calls"],
 };
 

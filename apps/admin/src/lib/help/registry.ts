@@ -44,6 +44,7 @@ import publicProfile from "./articles/en/public-profile";
 import qrCode from "./articles/en/qr-code";
 import connectedApps from "./articles/en/connected-apps";
 import apiKeys from "./articles/en/api-keys";
+import allBusinesses from "./articles/en/all-businesses";
 import account from "./articles/en/account";
 import setupGuide from "./articles/en/setup-guide";
 import affiliateProgram from "./articles/en/affiliate-program";
@@ -154,6 +155,7 @@ const englishArticles: readonly HelpArticle[] = [
   qrCode,
   connectedApps,
   apiKeys,
+  allBusinesses,
   account,
   setupGuide,
   affiliateProgram,

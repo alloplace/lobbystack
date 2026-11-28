@@ -13,8 +13,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => route.pathname, useRouter
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en" }, t: (key: string, values?: { commit?: string }) => values?.commit ? `${key} ${values.commit}` : key }) }));
 vi.mock("./live-upgrade-plan-provider", () => ({ LiveUpgradePlanProvider: ({ children }: { children: ReactNode }) => <UpgradePlanDialogProvider onOpen={vi.fn()}>{children}</UpgradePlanDialogProvider> }));
 vi.mock("./dashboard-utility-bar", () => ({ DashboardUtilityBar: () => null }));
-const navUser = vi.hoisted(() => ({ showUpgradeToPro: undefined as boolean | undefined, upgradeLabel: undefined as string | undefined }));
-vi.mock("./nav-user", () => ({ NavUser: ({ showUpgradeToPro, upgradeLabel }: { showUpgradeToPro?: boolean; upgradeLabel?: string }) => { navUser.showUpgradeToPro = showUpgradeToPro; navUser.upgradeLabel = upgradeLabel; return null; } }));
+const navUser = vi.hoisted(() => ({ showUpgradeToPro: undefined as boolean | undefined, upgradeLabel: undefined as string | undefined, businessCount: undefined as number | undefined }));
+vi.mock("./nav-user", () => ({ NavUser: ({ showUpgradeToPro, upgradeLabel, businessCount }: { showUpgradeToPro?: boolean; upgradeLabel?: string; businessCount?: number }) => { navUser.showUpgradeToPro = showUpgradeToPro; navUser.upgradeLabel = upgradeLabel; navUser.businessCount = businessCount; return null; } }));
 const clients: QueryClient[] = [];
 beforeEach(() => {
   route.pathname = "/"; window.innerWidth = 1440;
@@ -126,5 +126,12 @@ describe("the user menu's upgrade", () => {
     cleanup();
     setup("business_owner", { permissions: { hasCheckoutAccess: true }, availableCheckoutPlans: [], availableCheckoutIntervals: { starter: [], pro: [] }, effectivePlan: "free_cloud", account: null, packOffers: [{ checkoutAvailable: false }] });
     expect(navUser.showUpgradeToPro).toBe(false);
+  });
+});
+
+describe("the user menu's way to the All businesses page", () => {
+  it("is told how many businesses the account belongs to", () => {
+    setup();
+    expect(navUser.businessCount).toBe(1);
   });
 });

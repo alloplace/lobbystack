@@ -32,6 +32,9 @@
     "businessLimitReached": "That's the most businesses one account can own.",
     "businessLimitUpgrade": "Upgrade one of your businesses to a higher plan to add more.",
     "seePlans": "See plans",
+    "allBusinesses": "All businesses",
+    "searchBusinesses": "Search businesses",
+    "noBusinessesFound": "No businesses found",
     "setupGuide": {
       "title": "Getting started",
       "open": "Open setup guide",

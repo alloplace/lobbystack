@@ -22,6 +22,7 @@ const article: HelpArticle = {
     { name: "Continue", description: "Saves any text on the **Paste text** tab and opens the next step, where you set the greeting. You can select it without adding anything. It says **Saving...** while it works, and while a file uploads. A problem with continuing or skipping shows just above it." },
     { name: "Skip for now", description: "The link under **Continue**. It opens the next step without saving the text on the **Paste text** tab, and says **Skipping...** while it works. Files you've already uploaded stay." },
     { name: "Progress dots", description: "The dots at the bottom show where you are in setup: the first is sign-up, and this step is the fifth of eight. Where setup has no plan step, it's the fourth of seven. From the second dot on, the dot of a step your business has already reached opens that step." },
+    { name: "All businesses", description: "At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it." },
     { name: "Sign out", description: "At the top right, signs you out. When you sign in again, setup opens at the step your business is on." },
     { name: "Terms and Privacy", description: "At the bottom, open the terms of service and the privacy policy in a new tab." },
   ],
@@ -102,7 +103,7 @@ const article: HelpArticle = {
       answer: "No. The box starts empty each time. Your text was saved as **Onboarding notes** on the **Knowledge** screen, where you can edit it after setup.",
     },
   ],
-  related: ["onboarding-website", "onboarding-greeting", "knowledge", "ai-settings", "setup-guide"],
+  related: ["onboarding-website", "onboarding-greeting", "knowledge", "ai-settings", "setup-guide", "all-businesses"],
   keywords: ["training documents", "upload files", "knowledge base", "documents", "FAQ", "price list", "paste text", "train the AI", "onboarding notes"],
 };
 

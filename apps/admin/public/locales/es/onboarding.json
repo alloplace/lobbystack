@@ -1,6 +1,7 @@
 {
   "shell": {
     "signOut": "Cerrar sesión",
+    "allBusinesses": "Todos los negocios",
     "terms": "Términos",
     "privacy": "Privacidad"
   },

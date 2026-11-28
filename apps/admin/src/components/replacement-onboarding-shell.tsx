@@ -19,19 +19,24 @@ type OnboardingShellProps = {
   children: React.ReactNode;
   legalFooter?: React.ReactNode;
   onSignOut?: () => void;
+  /** Opens the All businesses page, for an account with other businesses to go back to. */
+  onAllBusinesses?: (() => void) | undefined;
 };
 
 const widths = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-lg", xl: "max-w-xl", wide: "max-w-7xl" } as const;
+const topButton = "rounded-full px-4 py-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-export function ReplacementOnboardingShell({ eyebrow, title, description, progress, width = "md", children, legalFooter, onSignOut }: OnboardingShellProps) {
+export function ReplacementOnboardingShell({ eyebrow, title, description, progress, width = "md", children, legalFooter, onSignOut, onAllBusinesses }: OnboardingShellProps) {
   const { t, i18n } = useTranslation("onboarding");
   const marketingLocale = resolveLocale(i18n.resolvedLanguage, i18n.language);
   return (
     <div className="relative flex min-h-svh w-full flex-col bg-background text-foreground">
-      {/* The screen's help at the top right, after Sign out where a step has it. */}
-      <div className="absolute right-6 top-6 flex h-11 items-center gap-1">
+      {/* The screen's help at the top right, after Sign out where a step has it, and after the way back to the account's other businesses where it has any. */}
+      <div className="absolute right-6 top-6 flex h-11 max-w-[calc(100%-3rem)] items-center gap-1">
+        {/* Two buttons sit closer on a phone, and on a narrow one in a language of long words this is the one that gives way. */}
+        {onAllBusinesses ? <button className={cn(topButton, "min-w-0 truncate px-2 sm:px-4")} onClick={onAllBusinesses} type="button">{t("shell.allBusinesses")}</button> : null}
         {onSignOut ? (
-          <button className="rounded-full px-4 py-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background" onClick={onSignOut} type="button">
+          <button className={cn(topButton, onAllBusinesses && "px-2 sm:px-4")} onClick={onSignOut} type="button">
             {t("shell.signOut")}
           </button>
         ) : null}

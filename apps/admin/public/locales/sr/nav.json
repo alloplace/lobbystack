@@ -32,6 +32,9 @@
     "businessLimitReached": "To je najviše firmi za jedan nalog.",
     "businessLimitUpgrade": "Prebacite jednu od svojih firmi na viši paket da biste dodali još.",
     "seePlans": "Pogledajte pakete",
+    "allBusinesses": "Sve firme",
+    "searchBusinesses": "Pretraga firmi",
+    "noBusinessesFound": "Nije pronađena nijedna firma",
     "setupGuide": {
       "title": "Prvi koraci",
       "open": "Otvori vodič za podešavanje",
