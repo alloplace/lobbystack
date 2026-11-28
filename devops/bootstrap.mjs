@@ -1824,6 +1824,7 @@ const Q = {
   triggers: "query deploymentTriggers($projectId: String!, $environmentId: String!, $serviceId: String!) { deploymentTriggers(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId) { edges { node { id repository branch } } } }",
   workflowStatus: "query workflowStatus($workflowId: String!) { workflowStatus(workflowId: $workflowId) { status error } }",
   instance: "query serviceInstance($serviceId: String!, $environmentId: String!) { serviceInstance(serviceId: $serviceId, environmentId: $environmentId) { id } }",
+  instanceSource: "query serviceInstance($serviceId: String!, $environmentId: String!) { serviceInstance(serviceId: $serviceId, environmentId: $environmentId) { id source { image repo } } }",
   deployService: "mutation serviceInstanceDeployV2($serviceId: String!, $environmentId: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId) }",
   redeploy: "mutation serviceInstanceRedeploy($environmentId: String!, $serviceId: String!) { serviceInstanceRedeploy(environmentId: $environmentId, serviceId: $serviceId) }",
   deploymentRemove: "mutation deploymentRemove($id: String!) { deploymentRemove(id: $id) }",
@@ -1850,6 +1851,35 @@ async function latestDeployment(run, serviceId) {
 }
 
 /**
+ * Gives an image service its image if it has no source yet. Railway starts a service made from an image at once,
+ * before its variables, volume and settings are in, so up makes Postgres, Redis and cloudflared without one
+ * (railway.services, control.services) and their deploy steps call this first: made from its image, Postgres
+ * restarted without its password until deploy.databases replaced it (seen on a first install), and cloudflared
+ * would without its tunnel token. A service with a source keeps it, whether a template, an older run of this script
+ * or someone in the dashboard gave it, so an existing database is never moved to another image. Setting the image
+ * deploys nothing; the caller deploys.
+ */
+async function attachImage(run, name, image) {
+  const serviceId = v(run, "RAILWAY_SERVICE_IDS")?.[name];
+  const environmentId = v(run, "RAILWAY_ENVIRONMENT_ID");
+  const hasSource = async () => {
+    const source = (await railway(Q.instanceSource, { serviceId, environmentId })).serviceInstance?.source;
+    return Boolean(source?.image || source?.repo);
+  };
+  if (await hasSource()) return;
+  try {
+    await railway(Q.instanceUpdate, { serviceId, environmentId, input: { source: { image } } });
+    if (await hasSource()) return console.log(`  ${name}: ${image}`);
+  } catch (error) {
+    if (!error.graphql) throw error;
+  }
+  // Railway refused the image as a setting, or didn't keep it: connecting the service to the image gives it the image
+  // too, but deploys it at once, so the caller replaces that deployment with its own.
+  await railway(Q.connect, { id: serviceId, input: { image } });
+  console.log(`  ${name}: connected to ${image}, since Railway didn't take it as a setting`);
+}
+
+/**
  * Waits for a service's deployment to succeed: the one with the id given, or else the first one newer than
  * `after` (the newest before the change, so a slow or wrong clock doesn't matter). A failed deployment throws
  * an error marked `deployFailed`, so callers can tell it from a call Railway refused.
@@ -1869,9 +1899,10 @@ async function waitForDeployment(run, service, serviceId, { id, after } = {}) {
 }
 
 // The database's image: PostgreSQL 18 with pgvector, on Debian trixie, which the tag fixes so that a newer minor
-// version never brings another Debian's text sorting. Only a new Postgres service is made from it (railway.services,
-// and the template's deploy below): Railway keeps an existing service's image, and a database that PostgreSQL 16 wrote
-// won't start on 18, so a deployment made before keeps 16 until its database is copied across (guide 7.22).
+// version never brings another Debian's text sorting. Only a new Postgres service gets it (railway.services makes it and
+// deploy.databases gives it the image, or the template's deploy below): Railway keeps an existing service's image, and
+// attachImage never replaces one, and a database that PostgreSQL 16 wrote won't start on 18, so a deployment made
+// before keeps 16 until its database is copied across (guide 7.22).
 const POSTGRES_IMAGE = "pgvector/pgvector:pg18-trixie";
 
 const SERVICES = [
@@ -2085,8 +2116,12 @@ async function railwaySteps(run) {
         console.log(`  = ${service.name}`);
         continue;
       }
-      const input = { projectId: v(run, "RAILWAY_PROJECT_ID"), name: service.name, ...(service.image ? { source: { image: service.image } } : {}) };
-      ids[service.name] = (await railway(Q.serviceCreate, { input })).serviceCreate.id;
+      // Postgres and Redis are made without their images, which deploy.databases gives them once their passwords,
+      // volumes and settings are in (attachImage): made from them, Railway would start them at once, without their
+      // passwords. A run past that step makes them from their images, and so does the template's project, which never
+      // gets their passwords and whose template was always made that way.
+      const image = service.image && (run.template || run.state.done["deploy.databases"]) ? { source: { image: service.image } } : {};
+      ids[service.name] = (await railway(Q.serviceCreate, { input: { projectId: v(run, "RAILWAY_PROJECT_ID"), name: service.name, ...image } })).serviceCreate.id;
     }
     return { RAILWAY_SERVICE_IDS: ids };
   });
@@ -2591,8 +2626,9 @@ async function controlSteps(run) {
         console.log(`  = ${service.name}`);
         continue;
       }
-      const input = { projectId: v(run, "RAILWAY_PROJECT_ID"), name: service.name, ...(service.image ? { source: { image: service.image } } : {}) };
-      ids[service.name] = (await railway(Q.serviceCreate, { input })).serviceCreate.id;
+      // cloudflared is made without its image, which deploy.cloudflared gives it once its tunnel token is in (attachImage).
+      const image = service.image && run.state.done["deploy.cloudflared"] ? { source: { image: service.image } } : {};
+      ids[service.name] = (await railway(Q.serviceCreate, { input: { projectId: v(run, "RAILWAY_PROJECT_ID"), name: service.name, ...image } })).serviceCreate.id;
       console.log(`  + ${service.name}`);
     }
     return { RAILWAY_SERVICE_IDS: ids };
@@ -2924,12 +2960,15 @@ async function deploySteps(run) {
   const ids = () => v(run, "RAILWAY_SERVICE_IDS");
   const source = { repo: s.REPO, branch: s.BRANCH };
   const environmentId = () => v(run, "RAILWAY_ENVIRONMENT_ID");
-  // Deployed through the API: with a template, Postgres and Redis were deployed before their passwords were set
-  // (Postgres refused to start), and nothing is staged for a Deploy banner, since the variables went in with
-  // skipDeploys. Railway reports an image service's deployment SUCCESS once it's running.
+  // Deployed through the API: nothing is staged for a Deploy banner, since the variables went in with skipDeploys.
+  // A template's deploy started Postgres and Redis already, and in a project an older run of this script made, they
+  // started without their passwords (Postgres refused to start). Railway reports an image service's deployment SUCCESS
+  // once it's running.
   await step(run, "deploy.databases", "Deploy Postgres and Redis with their passwords", async () => {
     try {
       for (const service of ["Postgres", "Redis"]) {
+        // One that railway.services made without its image gets it now, with its password, volume and settings in.
+        await attachImage(run, service, SERVICES.find((item) => item.name === service).image);
         // A deployment that isn't running, such as one that started without its password, is removed first:
         // its restarts must not overlap the new deployment on the same volume.
         const previous = await latestDeployment(run, ids()[service]);
@@ -2946,7 +2985,11 @@ async function deploySteps(run) {
       // Only a call Railway refused falls back to the dashboard; a failed deployment or an unreachable Railway stops.
       if (!error.graphql) throw error;
       console.log(`  Railway didn't deploy them through its API (${String(error.message).split("\n")[0]}).`);
-      await byHand(["Deploy Postgres and Redis in the project's canvas (the Deploy banner, or each service's Deployments > Redeploy).", "Then check that Postgres's and Redis's logs say they're ready to accept connections (guide 4.4, step 13)."]);
+      await byHand([
+        `If Postgres or Redis has no image yet, connect it to its image first, in its Settings under Source (Postgres: ${POSTGRES_IMAGE}, Redis: redis:7-alpine).`,
+        "Deploy Postgres and Redis in the project's canvas (the Deploy banner, or each service's Deployments > Redeploy).",
+        "Then check that Postgres's and Redis's logs say they're ready to accept connections (guide 4.4, step 13).",
+      ]);
     }
   });
   await step(run, "deploy.migrate", `Connect migrate to ${s.REPO}@${s.BRANCH}, which deploys it`, async () => {
@@ -2977,6 +3020,8 @@ async function deploySteps(run) {
   });
   await step(run, "deploy.cloudflared", "Deploy cloudflared, which connects the tunnel to Cloudflare", async () => {
     try {
+      // control.services made it without its image, so that it didn't start before its tunnel token: it gets it now.
+      await attachImage(run, "cloudflared", CONTROL_SERVICES.find((item) => item.name === "cloudflared").image);
       const id = (await railway(Q.deployService, { serviceId: ids().cloudflared, environmentId: environmentId() })).serviceInstanceDeployV2;
       console.log("  cloudflared: deploying");
       await waitForDeployment(run, "cloudflared", ids().cloudflared, typeof id === "string" && id ? { id } : {});
@@ -2984,7 +3029,11 @@ async function deploySteps(run) {
     } catch (error) {
       if (!error.graphql) throw error;
       console.log(`  Railway didn't deploy it through its API (${String(error.message).split("\n")[0]}).`);
-      await byHand(["Deploy cloudflared in the project's canvas (the Deploy banner, or its Deployments > Redeploy).", "Its log then says it registered the tunnel's connections."]);
+      await byHand([
+        "If cloudflared has no image yet, connect it to cloudflare/cloudflared:latest first, in its Settings under Source.",
+        "Deploy cloudflared in the project's canvas (the Deploy banner, or its Deployments > Redeploy).",
+        "Its log then says it registered the tunnel's connections.",
+      ]);
     }
   });
 }
