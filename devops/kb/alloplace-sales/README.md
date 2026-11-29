@@ -17,7 +17,7 @@ Together that's about 150 KB of text, which the knowledge base cuts into about 2
 ## Before you load it
 
 1. **Use the operator's platform key.** On ca.alloplace.com it's the key bootstrap's `connect` step made for the operator's account, which signed the command line in as the profile `alloplace-ca`. `pnpm -s lobbystack whoami --profile alloplace-ca` should show a platform key with access to every business. Only that key can create the business and give it the managed plan.
-2. **Check the name and time zone.** With no state file, the run creates a business named `AlloPlace Sales` in `America/Vancouver`, owned by the operator's account. If a business by that name already exists, the run stops and prints its ID: put it under `business` as `id: <business id>` to load into it instead.
+2. **Check the name and time zone.** With no state file, the run creates a business named `AlloPlace Sales` in `America/Vancouver`, owned by the operator's account. It looks for that name only among the businesses the operator's key created: if it finds it there, the run stops and prints the business's ID. A business made in the dashboard isn't among them, so the run would make a second one beside it. To load into an existing business, put its ID under `business` as `id: <business id>`, with its name letter for letter.
 3. **Plan room.** `plan: managed: true` puts the business on the managed Enterprise plan, which has no allowances to run out. Free answers only 5 website chats a month, too few for a sales chat on alloplace.com.
 
 ## Load it
