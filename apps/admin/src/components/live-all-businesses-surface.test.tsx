@@ -98,6 +98,8 @@ function setup({ answer = () => list([business(), oak()]), switchStatus = 200, b
 
 const table = async () => within(await screen.findByRole("table"));
 const lastRequest = (requests: URLSearchParams[]) => Object.fromEntries(requests.at(-1) ?? []);
+// A select opens on the animation frame after the press, so its options show a moment after the click, later on a busy machine.
+const openSelect = async (user: ReturnType<typeof userEvent.setup>, name: string) => { await user.click(screen.getByRole("combobox", { name })); return screen.findAllByRole("option"); };
 
 describe("the All businesses page", () => {
   it("asks for the first page of every business, those that need attention first", async () => {
@@ -238,8 +240,7 @@ describe("searching, filtering and ordering", () => {
   it("orders the list by the choice made", async () => {
     const { address, requests, user } = setup();
     await table();
-    await user.click(screen.getByRole("combobox", { name: "Sort by" }));
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Needs attention", "Name", "Most calls", "Most minutes used", "Latest activity"]);
+    expect((await openSelect(user, "Sort by")).map((option) => option.textContent)).toEqual(["Needs attention", "Name", "Most calls", "Most minutes used", "Latest activity"]);
     await user.click(screen.getByRole("option", { name: "Most calls" }));
     await waitFor(() => expect(lastRequest(requests)).toEqual({ filter: "all", sort: "calls", limit: "50" }));
     expect(address()).toBe("/businesses?sort=calls");
@@ -289,7 +290,7 @@ describe("pages of the list", () => {
   it("holds as many rows as chosen", async () => {
     const { address, requests, user } = setup();
     await table();
-    await user.click(screen.getByRole("combobox", { name: "Rows per page" }));
+    await openSelect(user, "Rows per page");
     await user.click(screen.getByRole("option", { name: "100" }));
     await waitFor(() => expect(lastRequest(requests)).toEqual({ filter: "all", sort: "attention", limit: "100" }));
     expect(address()).toBe("/businesses?limit=100");
