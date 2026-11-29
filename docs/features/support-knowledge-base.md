@@ -7,13 +7,18 @@ RealInfoBot's are the first, both from fork PR #250 on `develop/r2`:
 - **Support,** in [`devops/kb/realinfobot/`](../../devops/kb/realinfobot/README.md), from the maintainer's request of 2026-11-28 for a knowledge base that answers RealInfoBot customers' questions about the software, the service, its features and its billing.
 - **Sales,** in [`devops/kb/realinfobot-sales/`](../../devops/kb/realinfobot-sales/README.md), from the maintainer's request the same day for a separate, sales-only knowledge base that powers a front-facing assistant helping to sell the app: how to sell each feature, why it helps, and use-case scenarios ([below](#sell-the-app-with-a-sales-assistant)).
 
-Checked against `develop/r2` at `1b75c1f`.
+AlloPlace's followed, from fork PR #259 on `develop/r3`, where the maintainer chose to put them on 2026-11-29 rather than on `develop/r2` ([decisions](../project/decisions.md#run-the-project)):
+
+- **Support,** in [`devops/kb/alloplace/`](../../devops/kb/alloplace/README.md), from the maintainer's request of 2026-11-29 for a knowledge base that supports alloplace.com's customers, reusing RealInfoBot's in part: the dashboard, setup and onboarding, and questions about the technology, AI assistants and PDF parsing. It has 47 screen guides from `develop/r3`'s help pages, the All businesses page's among them, and 22 topic guides, among them call forwarding codes for common carriers, the terms in plain words and the affiliate program.
+- **Sales,** in [`devops/kb/alloplace-sales/`](../../devops/kb/alloplace-sales/README.md), from the same request, for an assistant that answers business owners the way a salesperson on alloplace.com's phone line would: the problems AlloPlace solves, scenarios and industries, AI assistants explained, plans, concerns and comparisons ([below](#sell-the-app-with-a-sales-assistant)).
+
+RealInfoBot's were checked against `develop/r2` at `1b75c1f`, and AlloPlace's against `develop/r3` at `1b4395b`.
 
 ## Know what a folder holds
 
 | File | What it is |
 | --- | --- |
-| The manifest, such as `realinfobot-kb.yaml` | The import file for `lobbystack onboard`: the documents, the FAQs, and the default AI agent's greeting, summary, instructions and booking mode. `help-kb.json` names it; a folder without screen guides holds one named `<name>-kb.yaml` |
+| The manifest, such as `realinfobot-kb.yaml` | The import file for `lobbystack onboard`: the documents, the FAQs, and the default AI agent's greeting, summary, instructions and booking mode, and in AlloPlace's the managed plan and finished setup steps. `help-kb.json` names it; a folder without screen guides holds one named `<name>-kb.yaml` |
 | `guides/` | Topic guides written by hand for the brand, from the app, its `billing.json`, its website and its legal pages |
 | `screens/` | Support only: one screen guide for each help page, which `pnpm help:kb` writes |
 | `help-kb.json` | Support only: the brand's name and dashboard address for the screen guides, the manifest and folder they go in, and the help pages left out under `skip`, each with why |
@@ -37,22 +42,24 @@ A screen guide is made for the knowledge base, which cuts a document at each hea
 
 ## Write documents the search finds
 
-The topic guides follow the rules in [the RealInfoBot folder's README](../../devops/kb/realinfobot/README.md#how-its-written): one question per section, in the words a customer would use, each section standing alone with full links, "Also asked as" lines with other words for the subject, and no section over 1,500 characters. Where the website or the legal pages differ from the app, the guides follow the app, as the maintainer chose on 2026-11-28 ([decisions](../project/decisions.md#choose-what-to-build)).
+The topic guides follow the rules in [the RealInfoBot folder's README](../../devops/kb/realinfobot/README.md#how-its-written): one question per section, in the words a customer would use, each section standing alone with full links, "Also asked as" lines with other words for the subject, and no section over 1,500 characters. Where the website or the legal pages differ from the app, the guides follow the app, as the maintainer chose on 2026-11-28 ([decisions](../project/decisions.md#choose-what-to-build)). AlloPlace's guides do the same, and their READMEs list where alloplace.com and its legal pages differ ([support](../../devops/kb/alloplace/README.md#where-the-website-and-the-app-differ)).
 
-The knowledge search runs a keyword search and a meaning-based search together ([knowledge](../knowledge/architecture.md)). A keyword-only run of RealInfoBot's 86 test questions, with the app's own passage cutting and ranking on a local PostgreSQL, found a document that answers 85 of them among the first 6 passages, after "Also asked as" lines were added for the 14 it first missed.
+The knowledge search runs a keyword search and a meaning-based search together ([knowledge](../knowledge/architecture.md)). A keyword-only run of RealInfoBot's 86 test questions, with the app's own passage cutting and ranking on a local PostgreSQL, found a document that answers 85 of them among the first 6 passages, after "Also asked as" lines were added for the 14 it first missed. The same run found one for each of AlloPlace's 129 support questions and 126 sales questions, after the same kind of lines were added for the ones it first missed.
 
 ## Rank the FAQs every call keeps ready
 
-Every chat and call has a business's FAQs and text entries with the highest priority ready in its instructions, 8 at most, without a search, and uses the others only when a search leaves room. Since fork PR #250 a manifest gives each entry under `knowledge.faqs` and `knowledge.texts` a `priority`, from -100 to 100, and `tags`, its labels. `lobbystack onboard` sets them with `PATCH /knowledge/{entry_id}` right after it creates the entry, since `POST /knowledge` takes neither, and on a rerun changes only the answer, priority or labels that differ. A run that stops between the two sends them on the next run. An entry whose manifest leaves either out keeps what it has, and the `faq` label that marks an FAQ is never compared or sent. RealInfoBot's manifest has 8 FAQs, at 100 down to 93.
+Every chat and call has a business's FAQs and text entries with the highest priority ready in its instructions, 8 at most, without a search, and uses the others only when a search leaves room. Since fork PR #250 a manifest gives each entry under `knowledge.faqs` and `knowledge.texts` a `priority`, from -100 to 100, and `tags`, its labels. `lobbystack onboard` sets them with `PATCH /knowledge/{entry_id}` right after it creates the entry, since `POST /knowledge` takes neither, and on a rerun changes only the answer, priority or labels that differ. A run that stops between the two sends them on the next run. An entry whose manifest leaves either out keeps what it has, and the `faq` label that marks an FAQ is never compared or sent. Each of the four manifests has 8 FAQs, at 100 down to 93.
 
 ## Load it
 
 The [support README](../../devops/kb/realinfobot/README.md#load-it) and the [sales README](../../devops/kb/realinfobot-sales/README.md#load-it) have the steps: an API key with `business:read`, `business:write`, `knowledge:read` and `knowledge:write`, `lobbystack login`, then `lobbystack onboard <manifest> --plan` and the run. Four things to know first:
 
 - **A business of its own.** The documents are for every AI agent of the business, and the manifest's `receptionist:` section rewrites the default agent's settings. Leave that section out to load the knowledge alone.
-- **Room on its plan.** RealInfoBot's free plan has 5 website chats and 30 voice minutes a month and 1 MB of knowledge; the support documents take about 0.6 MB, and the sales ones about 0.1 MB. A managed plan, which an operator's platform key sets with `lobbystack billing managed-plan`, has no allowances.
+- **Room on its plan.** RealInfoBot's free plan has 5 website chats and 30 voice minutes a month and 1 MB of knowledge; the support documents take about 0.6 MB, and the sales ones about 0.1 MB. AlloPlace's free plan has the same allowances, and its support documents take about 0.7 MB and its sales ones about 0.15 MB. A managed plan, which an operator's platform key sets with `lobbystack billing managed-plan`, or with `plan: managed: true` in the manifest, has no allowances.
 - **The business's own name and time zone in the manifest.** With a business key, a different name stops the run before anything changes, but a different time zone, or the name in other capitals, changes the business.
 - **The state file.** Without it, a run uploads every document again as a second copy.
+
+AlloPlace's manifests are loaded the other way, with the operator's platform key that bootstrap's `connect` step makes on `ca.alloplace.com`: with no state file, the first run creates the business, owned by the operator's account, gives it the managed plan from `plan: managed: true`, and finishes its setup steps with `onboarding: complete: true` and `skip_number: true`. Their READMEs say how to load into an existing business with its own key instead, without the `plan:` section.
 
 The digest of documents that a chat or call names as what it can look up holds the 40 added or changed last, so a manifest lists its screen guides first and its topic guides last, which uploads the topic guides last.
 
@@ -67,6 +74,15 @@ RealInfoBot's sales knowledge base is for prospects only: 12 guides, about 90 KB
 
 The [sales README](../../devops/kb/realinfobot-sales/README.md) has the steps to load it, put its chat on realinfobot.com and keep it current.
 
+AlloPlace's sales knowledge base is larger, since AlloPlace sells to many kinds of business: 17 guides, about 150 KB, with the same selling notes and a business of its own, `AlloPlace Sales`. Beyond the pitch, the benefits, the features, the plans, concerns with honest answers, comparisons, trust and getting started, it has what callers hear, everyday scenarios, a guide for trades and home services and one for auto shops, property, personal services, restaurants and offices, AI assistants explained for owners, integrations, what missed calls cost, and sample sales conversations.
+
+- **Statistics with their sources.** The missed-call, survey and wage figures come from research of November 2026, and each names its source and year, such as Quo's 2026 data on 16.7 million missed calls. Widely repeated figures with no traceable study are named only to say AlloPlace doesn't use them, and the instructions forbid any number the knowledge doesn't give.
+- **Honest about limits.** The instructions list what AlloPlace doesn't do, such as replying to texts, calling out or booking outside Google Calendar, for the assistant to say whenever it matters.
+- **The conversation is the demo.** The instructions tell the assistant it's an AlloPlace receptionist itself, and the guides suggest saying so to a curious owner.
+- **Checked the same way:** its 126 test questions all have an answering document among the first 6 passages.
+
+The [AlloPlace sales README](../../devops/kb/alloplace-sales/README.md) has the steps to load it into `ca.alloplace.com`, put its chat on alloplace.com and keep it current.
+
 ## Add a brand
 
 1. Make `devops/kb/<brand>/` with a `help-kb.json`: `appName`, `appUrl` (the dashboard's address), `manifest`, `folder` and `skip`.
@@ -79,4 +95,4 @@ A knowledge base without screen guides, such as a sales one, is a folder under `
 
 - `scripts/help-kb.ts`: the screen guides, the manifest's list and the drift check, run by `pnpm help:kb`.
 - `scripts/help-kb.test.ts`: the guides' format, each folder's manifest as `lobbystack onboard` reads it, and the screen guides kept current.
-- `packages/cli/src/manifest.ts` and `packages/cli/src/onboard.ts`: `priority` and `tags` on FAQs and text entries.
+- `packages/cli/src/manifest.ts` and `packages/cli/src/onboard.ts`: `priority` and `tags` on FAQs and text entries, and the `plan` and `onboarding` sections AlloPlace's manifests use.

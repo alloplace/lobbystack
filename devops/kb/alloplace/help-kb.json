@@ -1,0 +1,10 @@
+{
+  "appName": "AlloPlace",
+  "appUrl": "https://ca.alloplace.com",
+  "manifest": "alloplace-kb.yaml",
+  "folder": "screens",
+  "skip": {
+    "onboarding-brand": "The white-label step for a deployment's operator. AlloPlace comes with its own name and logo, so its customers never see it.",
+    "prospect-demos": "The demo operator's own screen, which only AlloPlace's team can open."
+  }
+}

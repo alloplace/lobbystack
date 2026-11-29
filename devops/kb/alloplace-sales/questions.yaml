@@ -1,0 +1,298 @@
+# Sales questions to try once the knowledge base is loaded, worded the way
+# business owners ask them before they buy, each with the documents that
+# answer it. An entry with faq is also answered by that FAQ, which every chat
+# and call has ready.
+#
+# Try one with: pnpm lobbystack knowledge search "<question>"
+# The documents under answered_by should be among the passages it finds.
+
+# The pitch
+- question: what is alloplace exactly?
+  answered_by: [guides/01-why-alloplace.md, guides/17-quick-facts.md]
+  faq: What is AlloPlace?
+- question: Give me the short version, I'm busy
+  answered_by: [guides/16-sales-conversation-scripts.md, guides/01-why-alloplace.md]
+- question: Why would I need an AI receptionist?
+  answered_by: [guides/01-why-alloplace.md, guides/02-benefits.md]
+- question: What kind of businesses use this?
+  answered_by: [guides/01-why-alloplace.md]
+- question: Who shouldn't use AlloPlace?
+  answered_by: [guides/01-why-alloplace.md]
+- question: Why should I pick you over the others?
+  answered_by: [guides/01-why-alloplace.md, guides/10-comparisons.md]
+- question: Who owns AlloPlace, is it a Canadian company?
+  answered_by: [guides/01-why-alloplace.md, guides/17-quick-facts.md]
+- question: Am I talking to a robot right now?
+  answered_by: [guides/01-why-alloplace.md, guides/16-sales-conversation-scripts.md]
+
+# Benefits and what callers hear
+- question: Will this stop me missing calls when I'm on a job?
+  answered_by: [guides/02-benefits.md, guides/05-everyday-scenarios.md]
+- question: Can it book appointments while I'm working?
+  answered_by: [guides/02-benefits.md, guides/04-features-owners-use.md]
+- question: Will I know who called and what they wanted?
+  answered_by: [guides/02-benefits.md]
+- question: How do urgent calls get to me?
+  answered_by: [guides/02-benefits.md, guides/03-what-callers-experience.md]
+- question: Is it cheaper than hiring a receptionist?
+  answered_by: [guides/02-benefits.md, guides/10-comparisons.md, guides/15-cost-of-missed-calls.md]
+- question: Can it deal with all the spam calls I get?
+  answered_by: [guides/02-benefits.md, guides/05-everyday-scenarios.md]
+- question: What will my customers hear when it picks up?
+  answered_by: [guides/03-what-callers-experience.md]
+- question: Can you show me what a call sounds like?
+  answered_by: [guides/03-what-callers-experience.md]
+- question: What does it do if it doesn't know the answer?
+  answered_by: [guides/03-what-callers-experience.md, guides/09-concerns-and-honest-answers.md]
+- question: What if a caller wants to speak to a human?
+  answered_by: [guides/03-what-callers-experience.md]
+- question: What happens if two customers call at the same time?
+  answered_by: [guides/03-what-callers-experience.md]
+- question: Does it speak French? Half my customers are francophone
+  answered_by: [guides/02-benefits.md, guides/03-what-callers-experience.md, guides/17-quick-facts.md]
+- question: What does it do with an emergency call?
+  answered_by: [guides/03-what-callers-experience.md, guides/09-concerns-and-honest-answers.md]
+
+# Features
+- question: What features do I get?
+  answered_by: [guides/04-features-owners-use.md]
+- question: How does it learn about my business?
+  answered_by: [guides/04-features-owners-use.md]
+- question: Can it answer the chat on my website too?
+  answered_by: [guides/04-features-owners-use.md, guides/13-setup-and-going-live.md]
+- question: Can my office manager have her own login?
+  answered_by: [guides/04-features-owners-use.md]
+- question: Does it reply to text messages?
+  answered_by: [guides/04-features-owners-use.md, guides/09-concerns-and-honest-answers.md]
+- question: We have three locations, can it handle that?
+  answered_by: [guides/04-features-owners-use.md, guides/05-everyday-scenarios.md, guides/16-sales-conversation-scripts.md]
+- question: What reports do I get?
+  answered_by: [guides/04-features-owners-use.md]
+
+# Scenarios
+- question: What happens when someone calls at 8 at night?
+  answered_by: [guides/05-everyday-scenarios.md]
+- question: I want to keep answering my own phone and just catch the ones I miss
+  answered_by: [guides/05-everyday-scenarios.md, guides/09-concerns-and-honest-answers.md, guides/13-setup-and-going-live.md]
+- question: We're closed over Christmas, what will it tell people?
+  answered_by: [guides/05-everyday-scenarios.md]
+- question: My business is seasonal, busy in summer only
+  answered_by: [guides/05-everyday-scenarios.md, guides/08-plans-and-choosing.md]
+- question: I'm just starting my business, is it worth it?
+  answered_by: [guides/05-everyday-scenarios.md]
+- question: I already have a receptionist, why would I need this?
+  answered_by: [guides/05-everyday-scenarios.md, guides/09-concerns-and-honest-answers.md]
+
+# Industries
+- question: Does this work for plumbers?
+  answered_by: [guides/06-trades-and-home-services.md]
+- question: I run an HVAC company, would it help?
+  answered_by: [guides/06-trades-and-home-services.md]
+- question: We're a roofing company and storms flood our phones
+  answered_by: [guides/06-trades-and-home-services.md, guides/05-everyday-scenarios.md]
+- question: Is it good for a cleaning company?
+  answered_by: [guides/06-trades-and-home-services.md]
+- question: Would a moving company use this?
+  answered_by: [guides/06-trades-and-home-services.md]
+- question: I'm a locksmith, lots of late night calls
+  answered_by: [guides/06-trades-and-home-services.md]
+- question: Can it work for my auto repair shop?
+  answered_by: [guides/07-auto-property-and-other-industries.md]
+- question: I manage rental buildings, tenants call at all hours with maintenance requests
+  answered_by: [guides/07-auto-property-and-other-industries.md]
+- question: I host an airbnb, can it answer guests?
+  answered_by: [guides/07-auto-property-and-other-industries.md]
+- question: Does it work for a hair salon?
+  answered_by: [guides/07-auto-property-and-other-industries.md]
+- question: Can a restaurant use it for reservations?
+  answered_by: [guides/07-auto-property-and-other-industries.md]
+- question: I'm an accountant, tax season is crazy
+  answered_by: [guides/07-auto-property-and-other-industries.md]
+- question: Can my law office use this?
+  answered_by: [guides/07-auto-property-and-other-industries.md]
+- question: We're a dental clinic, can we use it?
+  answered_by: [guides/07-auto-property-and-other-industries.md, guides/12-trust-privacy-and-compliance.md]
+
+# Plans and prices
+- question: How much does it cost?
+  answered_by: [guides/08-plans-and-choosing.md, guides/17-quick-facts.md]
+  faq: How much does AlloPlace cost?
+- question: Which plan do you recommend for me?
+  answered_by: [guides/08-plans-and-choosing.md, guides/16-sales-conversation-scripts.md]
+  faq: Which AlloPlace plan should I choose?
+- question: How many minutes will I need?
+  answered_by: [guides/08-plans-and-choosing.md]
+- question: Starter or Pro, what's the difference?
+  answered_by: [guides/08-plans-and-choosing.md]
+- question: Is there a free trial?
+  answered_by: [guides/08-plans-and-choosing.md, guides/13-setup-and-going-live.md]
+  faq: How do I try AlloPlace or get started?
+- question: Can I pay once instead of a monthly subscription?
+  answered_by: [guides/08-plans-and-choosing.md]
+- question: What happens if I go over my minutes?
+  answered_by: [guides/08-plans-and-choosing.md]
+- question: Do I have to sign a contract?
+  answered_by: [guides/08-plans-and-choosing.md]
+  faq: Is there a contract, and can I cancel or get a refund?
+- question: Can I get my money back if it doesn't work for me?
+  answered_by: [guides/08-plans-and-choosing.md]
+  faq: Is there a contract, and can I cancel or get a refund?
+- question: Is that in US dollars or Canadian?
+  answered_by: [guides/08-plans-and-choosing.md]
+- question: Do you have any discounts or promo codes?
+  answered_by: [guides/08-plans-and-choosing.md]
+- question: What's your enterprise plan?
+  answered_by: [guides/08-plans-and-choosing.md]
+- question: Will the price go up later?
+  answered_by: [guides/08-plans-and-choosing.md]
+
+# Concerns
+- question: My customers want to talk to a real person, not a machine
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: People will just hang up on a robot
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: What if it makes up a price or tells my customer something wrong?
+  answered_by: [guides/09-concerns-and-honest-answers.md, guides/11-ai-assistants-explained.md]
+  faq: What will AlloPlace's AI say to my callers, and what won't it?
+- question: It's too expensive for me right now
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: I don't get that many calls
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: Voicemail works fine for me
+  answered_by: [guides/09-concerns-and-honest-answers.md, guides/10-comparisons.md]
+- question: I don't have time to set this up
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: I'm not very good with computers
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: Can you set it up for me?
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: I don't want to change my phone number
+  answered_by: [guides/09-concerns-and-honest-answers.md, guides/13-setup-and-going-live.md]
+  faq: Can I keep my business phone number with AlloPlace?
+- question: Is AI going to replace my staff?
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: I tried another AI receptionist and it was terrible
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: Does it work with Jobber?
+  answered_by: [guides/09-concerns-and-honest-answers.md, guides/10-comparisons.md]
+- question: Can I pick the voice?
+  answered_by: [guides/09-concerns-and-honest-answers.md]
+- question: Let me think about it, can you send me some info?
+  answered_by: [guides/09-concerns-and-honest-answers.md, guides/16-sales-conversation-scripts.md]
+
+# Comparisons
+- question: How is this better than voicemail?
+  answered_by: [guides/10-comparisons.md]
+- question: How does it compare to an answering service?
+  answered_by: [guides/10-comparisons.md, guides/15-cost-of-missed-calls.md]
+- question: Why not just use ChatGPT?
+  answered_by: [guides/10-comparisons.md, guides/11-ai-assistants-explained.md]
+- question: Another AI receptionist is only 25 dollars a month
+  answered_by: [guides/10-comparisons.md, guides/16-sales-conversation-scripts.md]
+- question: Can't I just build my own bot?
+  answered_by: [guides/10-comparisons.md]
+- question: Is it like a phone menu, press 1 for this?
+  answered_by: [guides/10-comparisons.md]
+
+# AI explained
+- question: What's the difference between an AI assistant and an AI receptionist?
+  answered_by: [guides/11-ai-assistants-explained.md]
+- question: How does the AI actually understand what people say?
+  answered_by: [guides/11-ai-assistants-explained.md]
+- question: Do people actually like talking to AI?
+  answered_by: [guides/11-ai-assistants-explained.md, guides/09-concerns-and-honest-answers.md]
+- question: Is it even legal to have AI answer the phone?
+  answered_by: [guides/11-ai-assistants-explained.md, guides/12-trust-privacy-and-compliance.md]
+- question: Which AI model do you use?
+  answered_by: [guides/11-ai-assistants-explained.md]
+- question: Can it actually do things or just talk?
+  answered_by: [guides/11-ai-assistants-explained.md]
+- question: I heard Google's AI calls businesses now
+  answered_by: [guides/11-ai-assistants-explained.md]
+
+# Trust and privacy
+- question: Are calls recorded? Do people know?
+  answered_by: [guides/12-trust-privacy-and-compliance.md, guides/03-what-callers-experience.md]
+- question: Do I have to tell callers they're talking to an AI?
+  answered_by: [guides/12-trust-privacy-and-compliance.md]
+- question: Is my data stored in Canada?
+  answered_by: [guides/12-trust-privacy-and-compliance.md]
+- question: Do you sell my customers' information?
+  answered_by: [guides/12-trust-privacy-and-compliance.md]
+- question: Is it HIPAA compliant?
+  answered_by: [guides/12-trust-privacy-and-compliance.md, guides/07-auto-property-and-other-industries.md]
+- question: We're in Quebec, does it follow Bill 96?
+  answered_by: [guides/12-trust-privacy-and-compliance.md]
+- question: Do you use my calls to train your AI?
+  answered_by: [guides/11-ai-assistants-explained.md, guides/12-trust-privacy-and-compliance.md]
+- question: What happens to my data if I cancel?
+  answered_by: [guides/12-trust-privacy-and-compliance.md]
+
+# Getting started
+- question: How do I sign up?
+  answered_by: [guides/13-setup-and-going-live.md]
+  faq: How do I try AlloPlace or get started?
+- question: Can I get a demo?
+  answered_by: [guides/13-setup-and-going-live.md, guides/16-sales-conversation-scripts.md]
+- question: What do I need to have ready to set it up?
+  answered_by: [guides/13-setup-and-going-live.md]
+- question: How soon can it be answering my calls?
+  answered_by: [guides/13-setup-and-going-live.md]
+- question: Should it answer all my calls or just after hours?
+  answered_by: [guides/13-setup-and-going-live.md]
+- question: Is there an app for my iPhone?
+  answered_by: [guides/13-setup-and-going-live.md, guides/17-quick-facts.md]
+- question: Can someone from your team call me back?
+  answered_by: [guides/13-setup-and-going-live.md, guides/16-sales-conversation-scripts.md]
+  faq: How do I talk to a person at AlloPlace?
+- question: How do I switch from my answering service?
+  answered_by: [guides/13-setup-and-going-live.md]
+
+# Integrations and technology
+- question: Will it work with my VoIP phone system?
+  answered_by: [guides/14-integrations-and-technology.md]
+- question: Can I get a toll free number?
+  answered_by: [guides/14-integrations-and-technology.md]
+- question: Does it sync with Outlook?
+  answered_by: [guides/14-integrations-and-technology.md, guides/09-concerns-and-honest-answers.md]
+- question: Can it connect to HubSpot?
+  answered_by: [guides/14-integrations-and-technology.md]
+- question: Can it read my price list PDF?
+  answered_by: [guides/14-integrations-and-technology.md]
+- question: Can it take credit card payments over the phone?
+  answered_by: [guides/14-integrations-and-technology.md]
+- question: Does it understand strong accents?
+  answered_by: [guides/14-integrations-and-technology.md]
+- question: Do you have an API?
+  answered_by: [guides/14-integrations-and-technology.md]
+
+# Missed calls and value
+- question: How many calls do small businesses actually miss?
+  answered_by: [guides/15-cost-of-missed-calls.md]
+- question: Do people leave voicemails anymore?
+  answered_by: [guides/15-cost-of-missed-calls.md, guides/10-comparisons.md]
+- question: How do I know if it will pay for itself?
+  answered_by: [guides/15-cost-of-missed-calls.md]
+- question: Is it true 85% of callers never call back?
+  answered_by: [guides/15-cost-of-missed-calls.md]
+- question: Can you guarantee more customers?
+  answered_by: [guides/15-cost-of-missed-calls.md]
+
+# Talking to a person, partners and facts
+- question: I want to talk to a salesperson
+  answered_by: [guides/16-sales-conversation-scripts.md, guides/13-setup-and-going-live.md]
+  faq: How do I talk to a person at AlloPlace?
+- question: I run an agency, can I resell this to my clients?
+  answered_by: [guides/16-sales-conversation-scripts.md]
+- question: Do you have an affiliate program?
+  answered_by: [guides/17-quick-facts.md, guides/08-plans-and-choosing.md]
+- question: I'm already a customer and my receptionist stopped answering
+  answered_by: [guides/16-sales-conversation-scripts.md]
+- question: What languages does it speak?
+  answered_by: [guides/17-quick-facts.md]
+- question: What can't it do? Any limitations?
+  answered_by: [guides/17-quick-facts.md, guides/01-why-alloplace.md]
+- question: Is AlloPlace open source?
+  answered_by: [guides/17-quick-facts.md, guides/10-comparisons.md]
+- question: Does it work in the US?
+  answered_by: [guides/17-quick-facts.md]

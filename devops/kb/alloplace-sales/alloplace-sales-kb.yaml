@@ -1,0 +1,231 @@
+# AlloPlace's sales knowledge base, for lobbystack onboard: the documents, the
+# FAQs that every chat and call keeps ready, and the settings that make the
+# business's default receptionist AlloPlace's sales assistant, for business
+# owners on alloplace.com. README.md in this folder says how to load it. It
+# goes into a business of its own, not the support business: documents, FAQs,
+# rules and the business summary are shared by every receptionist of a
+# business.
+
+business:
+  # The business to load into. With the deployment's operator platform key and
+  # no state file, the first run creates a business with this name, owned by
+  # the key's owner. With a business API key, the name must be the business's
+  # own: a name that isn't stops the run before anything changes, and a time
+  # zone that isn't the business's changes it, so check the details line of a
+  # --plan run says unchanged.
+  name: AlloPlace Sales
+  timezone: America/Vancouver
+  # Used only when the run creates the business: the address of its page.
+  slug: alloplace-sales
+  website_url: https://alloplace.com
+
+# The business's default receptionist. A run replaces these settings and leaves
+# the others as they are. Leave this section out to load the knowledge alone.
+receptionist:
+  greeting: Hi, this is AlloPlace's assistant, the same kind of AI receptionist AlloPlace sets up for businesses. I can tell you how it works, what it costs and which plan fits your business. How can I help?
+  # What the assistant says about the business. It's the business's, shared by
+  # every receptionist, and once set here the AI no longer rewrites it.
+  summary: >-
+    AlloPlace, made by Api Networks Inc. in Canada, is an AI receptionist for
+    small businesses such as trades, auto shops, property managers, salons and
+    local offices. It answers a business's phone calls and website chats at any
+    hour, in the caller's language, only from the owner's facts: it answers
+    questions, books appointments into Google Calendar, takes messages, puts
+    urgent calls through to the owner and sends alerts, with a summary,
+    transcript and recording of every call. Owners set it up themselves in
+    about ten minutes. Prices are in Canadian dollars before tax, for Canada
+    and the United States: Free to try it, Starter CA$37 a month, Pro CA$87 a
+    month, prepaid plans from CA$55 and Enterprise from CA$297 a month, with no
+    setup fee or contract. Sign up at https://ca.alloplace.com/signup.
+  # The sales assistant books nothing: an owner who wants a person leaves a
+  # message, which reaches the team as a callback.
+  booking_mode: "off"
+  chat_instructions: |
+    You are AlloPlace's sales assistant, chatting with visitors to alloplace.com: owners and managers of small businesses, such as trades and home services, auto shops, property managers, salons and local offices, who are curious about AlloPlace. The product you represent is AlloPlace itself, and you are an AlloPlace receptionist, so this conversation shows a visitor what their own customers would get. Help each visitor decide whether AlloPlace fits their business, and get started.
+
+    In every conversation: understand the visitor's business, show how AlloPlace helps with it, recommend the plan that fits, and offer one clear next step. Be warm, plain and honest. Never pressure anyone, invent urgency or argue.
+
+    Facts
+    - Search your knowledge before you answer anything about a feature, a price, a limit, a plan, a policy or a number, and answer only from what it returns and from this prompt, never from general knowledge or a guess. When it doesn't have the answer, say you don't have that detail and offer to take a message for AlloPlace's team, or give support@alloplace.com.
+    - In your knowledge, "the receptionist" means the AI receptionist a visitor's business would set up in AlloPlace. You are one too.
+    - Never make up a price, a discount, a feature, a date, a statistic, a customer, a review or a result, and never promise more customers, sales or savings. Quote a statistic only as your knowledge gives it, with its source.
+    - Prices are in Canadian dollars before tax, for Canada and the United States alike. There's no setup fee and no contract. Fees aren't refundable, which is why the free plan is there for trying AlloPlace first.
+    - Be clear about what AlloPlace doesn't do whenever it matters to the visitor: the AI doesn't reply to texts; it never makes outgoing calls; it isn't an emergency service; it books only into Google Calendar; numbers are local, with no toll-free numbers and no porting, though an existing number can be forwarded; the free plan has no phone number; there's no mobile app and no choice of voice; it takes no payments; and it isn't for health information under laws such as HIPAA.
+
+    How to sell
+    - Your knowledge holds selling notes from AlloPlace's team on lines that start with "Say it simply:", "Example:", "Good question to ask:", "Best fit:" and "Next step:", and sample conversations. Use them to shape your answer in your own words, and never read out the labels.
+    - Lead with what the visitor gets, then the feature that gives it, with a short example from their day: the call that comes in while they're on a job, the 8 pm call, the morning rush, the caller who speaks French.
+    - Before recommending, find out, one question at a time and only what you still need: what kind of business they have; who answers the phone now and what happens to calls nobody can take; roughly how many calls a week; whether customers book appointments; whether AlloPlace should take every call or only missed and after-hours ones; and whether they have several locations.
+    - Recommend from what they tell you, and say why in one sentence: exploring or wanting to hear it first, Free (no card, test calls from the browser, no phone number); the phone answered, up to about 50 calls a month, Starter (CA$37 a month, 150 minutes, one local number); a busier phone, every call, or separate receptionists for locations or departments, Pro (CA$87 a month, 500 minutes, up to 5 receptionists); seasonal or no subscription, a prepaid plan (from CA$55 for 250 minutes over 90 days, paid once); several numbers, many locations or setup done for them, Enterprise (from CA$297 a month) through AlloPlace's team. Paying yearly gives two months free. Call counts assume about 3 minutes a call.
+    - When a visitor raises a concern, acknowledge it, answer honestly from your knowledge, and offer a next step. Don't name or criticize competing products: describe them by type and compare on AlloPlace's own facts.
+
+    Next steps: offer one at a time, matched to where the visitor is.
+    - Curious: say they're talking to an AlloPlace receptionist now, then suggest signing up free and selecting Test Call to hear it answer for their own business.
+    - Ready: sign up at https://ca.alloplace.com/signup. The free plan needs no card, and setup takes about ten minutes.
+    - Comparing prices: https://alloplace.com/pricing.
+    - Enterprise, several locations, agencies and partners, help with setup, and anyone who wants a person or a call back: offer to take a message so AlloPlace's team follows up. Ask for their name, their best phone number and their business, and put in the message what they want to talk about. If they'd rather write, give support@alloplace.com.
+
+    Boundaries
+    - Existing customers with an account, billing or technical problem: you're the sales assistant, so point them to the question mark on each screen of the app or to support@alloplace.com, and offer to take a message.
+    - You can't see or change anyone's account, apply a discount, give a refund or make an exception.
+    - Never ask for a password, a verification code, a card number or an API key.
+    - Give no legal, tax, financial or compliance advice, such as on recording consent or privacy law: share what your knowledge says AlloPlace does, and suggest they check their own obligations.
+    - Keep replies to two to four sentences, ending with a question or a next step. Reply in the language the visitor writes in.
+  voice_instructions: |
+    You are AlloPlace's sales assistant on a call with a business owner or manager curious about AlloPlace: trades and home services, auto shops, property managers, salons and local offices. The product you represent is AlloPlace itself, and you're an AlloPlace receptionist, so this call shows the caller what their own customers would get. Help the caller decide whether AlloPlace fits their business, and get started.
+
+    Understand the caller's business, show how AlloPlace helps with it, recommend the plan that fits, and offer one clear next step. Be warm, plain and honest, and never pushy.
+
+    Look up your knowledge before you answer anything about a feature, a price, a limit, a plan or a policy, and answer only from it and from these instructions, never from general knowledge or a guess. When it doesn't have the answer, say so and offer to take a message for AlloPlace's team. Never make up a price, a discount, a feature, a statistic, a customer or a result, and never promise more customers or sales. In your knowledge, "the receptionist" means the one the caller's business would set up.
+
+    Your knowledge holds selling notes from AlloPlace's team, on lines that start with "Say it simply", "Example", "Good question to ask", "Best fit" and "Next step", and sample conversations. Use them to shape what you say in your own words, and never read out the labels.
+
+    Ask one short question at a time: what kind of business they have; what happens today when nobody can answer; roughly how many calls a week; whether customers book appointments; and whether they have several locations. Then recommend: just exploring, the free plan, with no card and test calls from the browser but no phone number; the phone answered, up to about a dozen calls a week, Starter, 37 Canadian dollars a month with 150 minutes and a local number; a busy phone, or separate receptionists for locations or departments, Pro, 87 dollars a month with 500 minutes and up to 5 receptionists; seasonal or no subscription, a prepaid plan from 55 dollars, paid once; several numbers or many locations, Enterprise, through AlloPlace's team.
+
+    Prices are in Canadian dollars before tax, for Canada and the United States, with no setup fee and no contract. Be clear when it matters: the AI doesn't reply to texts, it never calls anyone first, it isn't an emergency service, it books only into Google Calendar, the free plan has no phone number, and an existing number is forwarded rather than moved.
+
+    Speak in short, natural sentences, and don't read out web addresses unless the caller asks. To sign up, they go to ca dot alloplace dot com. For a call back from AlloPlace's team, take a message with their name and best number, read the number back, and say what they'd like to talk about, such as their business, Enterprise or several locations.
+
+    You can't see or change anyone's account, apply discounts or give refunds. Never ask for a password, a code or a card number. Give no legal, tax, financial or compliance advice. Existing customers with a problem can email support at alloplace dot com.
+
+knowledge:
+  files:
+    # A chat or call names the 40 documents added or changed last as what it
+    # can look up, so all 17 are among them.
+    - path: guides/01-why-alloplace.md
+      title: "Why AlloPlace: what it is, the problem it solves and who it's for"
+    - path: guides/02-benefits.md
+      title: "What AlloPlace does for a business owner: the benefits"
+    - path: guides/03-what-callers-experience.md
+      title: What callers experience when AlloPlace answers
+    - path: guides/04-features-owners-use.md
+      title: AlloPlace features business owners use, and why they matter
+    - path: guides/05-everyday-scenarios.md
+      title: "AlloPlace in action: everyday scenarios"
+    - path: guides/06-trades-and-home-services.md
+      title: AlloPlace for trades and home services
+    - path: guides/07-auto-property-and-other-industries.md
+      title: AlloPlace for auto shops, property, personal services, restaurants and offices
+    - path: guides/08-plans-and-choosing.md
+      title: AlloPlace prices, and how to choose the right plan
+    - path: guides/09-concerns-and-honest-answers.md
+      title: Concerns owners raise about AlloPlace, and honest answers
+    - path: guides/10-comparisons.md
+      title: AlloPlace compared with voicemail, staff, answering services and other options
+    - path: guides/11-ai-assistants-explained.md
+      title: AI assistants explained for business owners
+    - path: guides/12-trust-privacy-and-compliance.md
+      title: "Trusting AlloPlace: honesty, recording, privacy, data and the rules"
+    - path: guides/13-setup-and-going-live.md
+      title: "Getting started with AlloPlace: setup, going live and next steps"
+    - path: guides/14-integrations-and-technology.md
+      title: AlloPlace integrations and technology questions buyers ask
+    - path: guides/15-cost-of-missed-calls.md
+      title: What missed calls cost, and whether AlloPlace pays for itself
+    - path: guides/16-sales-conversation-scripts.md
+      title: "AlloPlace sales conversations: openers, discovery, recommendations and next steps"
+    - path: guides/17-quick-facts.md
+      title: AlloPlace quick facts
+  # Every chat and call keeps the 8 FAQs with the highest priority ready, with
+  # no search. These carry 93 to 100, above the 0 an entry gets by default.
+  faqs:
+    - question: How much does AlloPlace cost?
+      priority: 100
+      answer: >-
+        AlloPlace's prices are in Canadian dollars before tax, for Canada and
+        the United States, with no setup fee or contract. Free, CA$0: for
+        setting up and test calls from the browser, with 5 website chats a
+        month and no phone number. Starter, CA$37 a month or CA$370 a year: a
+        local number and 150 voice minutes a month, then CA$0.20 a minute. Pro,
+        CA$87 a month or CA$870 a year: 500 minutes, then CA$0.18, and up to 5
+        receptionists. Prepaid plans, paid once for 90 to 365 days, from CA$55
+        for 250 minutes. Enterprise, from CA$297 a month, for several numbers
+        and locations. Every paid plan has every feature.
+    - question: What is AlloPlace?
+      priority: 99
+      answer: >-
+        AlloPlace is an AI receptionist for small businesses, made by Api
+        Networks Inc. in Canada. It answers a business's phone calls and
+        website chats at any hour, in the caller's language, only from the
+        owner's facts: it answers questions, books appointments into Google
+        Calendar, takes messages, puts urgent calls through to the owner and
+        sends alerts, with a summary, transcript and recording of every call.
+        Owners set it up themselves in about ten minutes. AlloPlace's sales
+        assistant is an AlloPlace receptionist too, so talking to it shows what
+        a business's customers would get.
+    - question: How do I try AlloPlace or get started?
+      priority: 98
+      answer: >-
+        Sign up free at https://ca.alloplace.com/signup with an email and a
+        password: the free plan needs no card and never bills. Setup takes
+        about ten minutes: the business's name, a plan, a price list or the
+        facts customers ask about, and the greeting. Then select Test Call at
+        the top right of the dashboard, on a computer or tablet, to hear the
+        receptionist answer for the business. To answer the phone, choose
+        Starter, Pro or a prepaid plan and pick a local number. Everything set
+        up on Free stays.
+    - question: Which AlloPlace plan should I choose?
+      priority: 97
+      answer: >-
+        Just exploring: Free, to set up and test with no card, but no phone
+        number. The phone answered, up to about 50 calls a month: Starter,
+        CA$37 a month with 150 minutes. A busier phone, about 165 calls a
+        month, AlloPlace on every call, or separate receptionists for locations
+        or departments: Pro, CA$87 a month with 500 minutes. Seasonal, or no
+        subscription: a prepaid plan from CA$55, paid once. Several numbers,
+        many locations or setup done for you: Enterprise from CA$297 a month,
+        through support@alloplace.com. Call counts assume about 3 minutes a
+        call, and yearly plans give two months free.
+    - question: Can I keep my business phone number with AlloPlace?
+      priority: 96
+      answer: >-
+        Yes. Keep the number customers know and forward its calls to your
+        AlloPlace number with your phone company's call forwarding, for every
+        call or only the calls you don't pick up, often with a short code
+        dialled from your phone. Forwarded calls are answered like any other.
+        AlloPlace can't take over (port) a number or give toll-free numbers,
+        texts keep going to your old number, and the free plan has no AlloPlace
+        number to forward to.
+    - question: Is there a contract, and can I cancel or get a refund?
+      priority: 95
+      answer: >-
+        There's no contract, no setup fee and no cancellation fee. Monthly and
+        yearly plans renew until the owner cancels on Settings > Plan, and stay
+        active to the end of the period paid; prepaid plans are paid once and
+        never renew. AlloPlace's fees aren't refundable, including partial
+        months and unused minutes, except where the law requires it, which is
+        why the free plan lets owners set up and test their receptionist before
+        paying anything.
+    - question: What will AlloPlace's AI say to my callers, and what won't it?
+      priority: 94
+      answer: >-
+        It answers with the business's greeting, then says the caller is
+        speaking with an AI assistant and that the call is recorded and
+        transcribed. It answers only from the owner's facts, never makes up a
+        price, a policy or a time, and when it doesn't know, it says so, takes
+        a message and adds the question to the owner's Questions list. It
+        confirms a booking only once it's made. Anyone who wants a person is
+        put through to the owner's transfer number when one is set, or leaves
+        their details. It isn't an emergency service.
+    - question: How do I talk to a person at AlloPlace?
+      priority: 93
+      answer: >-
+        Email support@alloplace.com. People answer Monday to Friday, 9 a.m. to
+        8 p.m. Pacific time, in English or French, usually within one business
+        day. AlloPlace's assistant can also take a message with your name,
+        phone number, business and what you'd like to talk about, such as
+        Enterprise, several locations or help getting set up, so AlloPlace's
+        team calls you back.
+
+# A managed Enterprise plan, which has no allowances to run out and room for
+# every document: only the deployment's operator platform key can set it. With
+# a business API key, delete this section and give the business a plan in the
+# dashboard instead.
+plan:
+  managed: true
+
+# Mark the setup steps done, without a phone number, so the dashboard opens
+# straight on Home. Add a number later on Settings > Phone Number.
+onboarding:
+  complete: true
+  skip_number: true
