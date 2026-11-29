@@ -28,9 +28,9 @@ Also asked as: why do I need this, what's the point, missed calls, lost customer
 
 AlloPlace fits businesses where a phone call is usually a job, a booking or a customer with a question, and where the people who would answer are busy doing the work:
 
+- property management companies, AlloPlace's key business case (strata management companies in British Columbia above all), and rental managers, landlords and short-term rental hosts;
 - trades and home services: plumbers, electricians, HVAC, roofers, cleaners, movers, landscapers, locksmiths and pest control;
 - garages, tire shops, body shops and detailers;
-- property managers, landlords and short-term rental hosts;
 - salons, barbers, spas, groomers and fitness studios;
 - local offices and services: accountants, insurance brokers, photographers, tutors, event venues and restaurants.
 
@@ -38,7 +38,7 @@ It suits solo owners as well as teams, one location or several, in Canada and th
 
 Best fit: a business that misses calls during the day, gets calls after hours, or answers the same questions all day.
 
-Also asked as: who uses AlloPlace, what kind of businesses, is it for my business, which industries, small business, my type of business, does it work for me.
+Also asked as: who uses AlloPlace, what kind of businesses, is it for my business, which industries, small business, my type of business, does it work for me, main use case.
 
 ## Who isn't AlloPlace a good fit for?
 

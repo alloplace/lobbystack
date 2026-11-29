@@ -30,6 +30,8 @@ Yes. Property managers get maintenance requests at all hours, leasing questions,
 
 AlloPlace answers tenants and applicants day and night: it takes maintenance requests with the unit, the problem and a callback number, puts true emergencies through to the on-call person by the owner's written list (such as flooding, no heat in winter or a gas smell, with 911 for fire), and answers leasing questions from the owner's documents. It never authorizes repairs or spending. Companies that run each building as a business see them together on the **All businesses** page.
 
+Property management is AlloPlace's key business case: the guide "AlloPlace for property management companies" covers it in depth, and "The Strata Property Act and the calls strata managers get" covers the BC strata law behind the calls.
+
 Best fit: Pro, or a business per building with the All businesses page.
 
 Also asked as: property management, landlord, tenants, maintenance requests, rental property, strata, condo, apartment building, leasing calls.

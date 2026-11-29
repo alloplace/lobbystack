@@ -5,6 +5,7 @@ Short facts about AlloPlace that buyers ask for: the company and how to reach it
 ## AlloPlace at a glance
 
 - **What:** an AI receptionist for small businesses, answering calls and website chats at any hour.
+- **Key business case:** property management companies, strata management in British Columbia above all.
 - **Made by:** Api Networks Inc., based in Canada.
 - **Website:** https://alloplace.com. **App:** https://ca.alloplace.com. **Sign up:** https://ca.alloplace.com/signup.
 - **Prices:** Free CA$0; Starter CA$37 a month; Pro CA$87 a month; prepaid plans from CA$55; Enterprise from CA$297 a month. Canadian dollars, before tax, for Canada and the US.

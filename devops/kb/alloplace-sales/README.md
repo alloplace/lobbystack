@@ -1,6 +1,6 @@
 # AlloPlace's sales knowledge base
 
-Everything AlloPlace's sales assistant needs to talk with business owners thinking of buying AlloPlace: what it is and the problem it solves, the benefits, what callers hear, the features, everyday scenarios, trades and other industries, plans and prices, owners' concerns with honest answers, comparisons, AI assistants explained, trust and privacy, getting started, integrations, what missed calls cost, sample sales conversations and quick facts. One command loads it into a business through the API and makes that business's receptionist AlloPlace's sales assistant, for the chat on alloplace.com and, if wanted, a sales phone line.
+Everything AlloPlace's sales assistant needs to talk with business owners thinking of buying AlloPlace: what it is and the problem it solves, the benefits, what callers hear, the features, everyday scenarios, trades and other industries, plans and prices, owners' concerns with honest answers, comparisons, AI assistants explained, trust and privacy, getting started, integrations, what missed calls cost, sample sales conversations and quick facts. Property management companies, strata management companies in British Columbia above all, are its key business case, with a guide of their own and one on British Columbia's Strata Property Act. One command loads it into a business through the API and makes that business's receptionist AlloPlace's sales assistant, for the chat on alloplace.com and, if wanted, a sales phone line.
 
 For AlloPlace's customers, the support knowledge base in [`../alloplace/`](../alloplace/README.md) goes into a business of its own.
 
@@ -8,11 +8,11 @@ For AlloPlace's customers, the support knowledge base in [`../alloplace/`](../al
 
 | Path | What it is |
 | --- | --- |
-| `alloplace-sales-kb.yaml` | The import file for `lobbystack onboard`: the business, the 17 documents, 8 FAQs, the sales assistant's greeting, summary and instructions, a managed plan and finished setup steps. |
-| `guides/` | 17 sales guides, written for this knowledge base from the app, its billing settings, alloplace.com, the legal pages and market research done in November 2026. Edit them by hand. |
-| `questions.yaml` | 126 questions worded the way business owners ask them before they buy, each with the documents that answer it. |
+| `alloplace-sales-kb.yaml` | The import file for `lobbystack onboard`: the business, the 19 documents, 8 FAQs, the sales assistant's greeting, summary and instructions, a managed plan and finished setup steps. |
+| `guides/` | 19 sales guides, written for this knowledge base from the app, its billing settings, alloplace.com, the legal pages, market research done in November 2026 and the Strata Property Act. Edit them by hand. |
+| `questions.yaml` | 153 questions worded the way business owners and property managers ask them before they buy, each with the documents that answer it. |
 
-Together that's about 150 KB of text, which the knowledge base cuts into about 230 passages.
+Together that's about 180 KB of text, which the knowledge base cuts into about 255 passages.
 
 ## Before you load it
 
@@ -37,7 +37,7 @@ Check the `--plan` output before the real run. Before the business exists, it sa
 - `business found`, with the business's name and ID, and `details unchanged`.
 - `plan would set the managed enterprise plan`, or `plan unchanged managed`.
 - `receptionist would update` lists greeting, summary, voice_instructions, chat_instructions and booking_mode.
-- 17 `files would upload` lines and 8 `FAQs would add` lines, or `unchanged` for those already loaded.
+- 19 `files would upload` lines and 8 `FAQs would add` lines, or `unchanged` for those already loaded.
 - `onboarding would finish`, or `onboarding unchanged complete`.
 
 The run prints the new business's ID: keep it, and pass it as `--business <id>` to later commands with the same profile. The app reads each document soon after it's uploaded. `pnpm -s lobbystack knowledge sources --business <id> --profile alloplace-ca` shows each document's status, and they're all ready once every one says `indexed`.
@@ -52,6 +52,10 @@ The run writes `alloplace-sales-kb.state.json` next to the manifest, with the bu
 
 A state file belongs to one dashboard. To load the same knowledge into a test deployment too, give each its own with `--state`, such as `--state devops/kb/alloplace-sales/dev3.state.json`.
 
+### Load it again after a change
+
+Run the same commands, with the same profile, manifest and state file as the first load. `--plan` then shows `would replace` for each document that changed, `would upload` for each new one, `would update` for changed FAQs and receptionist settings, and `unchanged` for the rest; the real run uploads only those and deletes the old copies. A business key's copy of the manifest, without the `plan:` section, needs making again from the new manifest, keeping its name and file name so it keeps its state file.
+
 ### Knowledge only
 
 To load the documents and FAQs without changing the receptionist, delete the `receptionist:` section from the manifest before you run it.
@@ -65,7 +69,7 @@ To load the documents and FAQs without changing the receptionist, delete the `re
 ## Check it
 
 - **Search:** `pnpm -s lobbystack knowledge search "Does this work for plumbers?" --business <id> --profile alloplace-ca` runs the search a chat or call runs and shows the passages it finds. Try the questions in `questions.yaml`: the documents under `answered_by` should be among the passages.
-- **Talk to it:** select **Test Call** at the top right of the dashboard, or chat in the widget once it's on a page. Try the owner who misses calls on the job, the price shopper, "is this a real person?" and "can I get a demo?".
+- **Talk to it:** select **Test Call** at the top right of the dashboard, or chat in the widget once it's on a page. Try the strata manager with 30 buildings and a leak at 2 a.m., the owner who misses calls on the job, the price shopper, "is this a real person?" and "can I get a demo?".
 - **Fill the gaps:** **Agent** > **Questions** lists what the assistant couldn't answer. Answer a question there, or add the answer to the guide it belongs in and run the import again.
 
 ## How it's written
@@ -77,18 +81,21 @@ The knowledge base cuts every document at each Markdown heading, then into passa
 - **"Also asked as" lines** list other words for a section's subject, for the keyword half of the search.
 - **Selling notes** start with "Say it simply:", "Example:", "Good question to ask:", "Best fit:" and "Next step:". The instructions tell the assistant to use them and never read the labels out. `guides/16-sales-conversation-scripts.md` holds sample conversations that set the tone.
 - **Honest about limits:** the guides say what AlloPlace doesn't do wherever it matters, such as replying to texts, booking outside Google Calendar or handling health information, and the instructions repeat the list.
+- **Property management leads.** The instructions make property management, strata management in British Columbia above all, the key business case: the assistant uses it for its first example when a visitor hasn't said what they do, and `guides/18-property-management.md` covers the calls, an emergency at night, many buildings, Form B requests, plans and limits.
+- **The Strata Property Act, as general information.** `guides/19-strata-property-act-for-managers.md` gives what the Act, as current to September 22, 2026, and its Standard Bylaws say about the questions strata managers get, with section numbers, written from the Act's text. Amounts the Strata Property Regulation sets, such as certificate fees, aren't quoted. The guide and the instructions say it's general information, never legal advice, and send a strata owner with a problem of their own to their council or manager, the Civil Resolution Tribunal or a lawyer.
 - **Statistics come with their source and year,** such as Quo's 2026 data on 16.7 million missed calls, and the instructions forbid any number the knowledge doesn't give. Widely repeated figures with no traceable study, such as "85% of callers never call back", are named only to say AlloPlace doesn't use them.
 - **No competitor names.** Other answering services and AI receptionists are described by type and compared on AlloPlace's own facts; software an owner may already use, such as Jobber or Outlook, is named only to say how AlloPlace works with it.
 - **The 8 FAQs** carry priorities 93 to 100, so every chat and call has them ready without a search.
 - **"The receptionist"** in the guides is the one a prospect's business would set up. The instructions say the assistant is one too, which is the pitch: the conversation is the demo.
 
-A keyword-only run of the 126 questions in `questions.yaml`, with the app's own passage cutting and keyword ranking, found a document that answers each of them among the first 6 passages. The meaning-based half of the search, which needs the deployment's embeddings, runs alongside it in the app.
+A keyword-only run of the 153 questions in `questions.yaml`, with the app's own passage cutting and keyword ranking, found a document that answers each of them among the first 6 passages. The meaning-based half of the search, which needs the deployment's embeddings, runs alongside it in the app.
 
 ## Keep it current
 
 - **A price changed:** edit `guides/08-plans-and-choosing.md`, the other guides that give prices (`02`, `03`, `05`, `09`, `10`, `15`, `16` and `17`), the first and fourth FAQs, and the summary and both instructions in the manifest. Then run the import again: only the changed documents are uploaded, and their old copies deleted.
 - **A feature changed:** the support knowledge base's guides in `../alloplace/guides/` are the reference for what the app does; update both.
 - **Statistics and market prices** date from November 2026: the missed-call and survey figures in `guides/15-cost-of-missed-calls.md` and `guides/09-concerns-and-honest-answers.md`, and the price ranges for answering services and other AI receptionists in `guides/10-comparisons.md`. Check them once a year.
+- **The Strata Property Act changed:** `guides/19-strata-property-act-for-managers.md` follows the Act as current to September 22, 2026. After an amendment, check the sections it names against the Act's current text on BC Laws, and update the date in that guide's opening and in both instructions.
 - **A document left the manifest:** the import never deletes, so delete the document on the **Knowledge** screen.
 
 ## Where the website and the app differ
