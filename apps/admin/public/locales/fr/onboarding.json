@@ -1,6 +1,7 @@
 {
   "shell": {
     "signOut": "Déconnexion",
+    "allBusinesses": "Toutes les entreprises",
     "terms": "Conditions",
     "privacy": "Confidentialité"
   },

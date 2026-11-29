@@ -20,6 +20,7 @@ const article: HelpArticle = {
     { name: "Greeting", description: "The box for the words your receptionist opens each call with. It holds the greeting saved for your business, which you can change. When it's empty, it shows an example." },
     { name: "Continue", description: "Saves the greeting and opens the next step: the one where you pick a phone number when your plan includes one, else the last step. It stays off until the box has some text and the page has finished loading, and says **Saving...** while it works. A problem with saving shows just above it." },
     { name: "Progress dots", description: "The dots at the bottom show where you are in setup: the first is sign-up, and this step is the sixth of eight. Where setup has no plan step, it's the fifth of seven. From the second dot on, the dot of a step your business has already reached opens that step." },
+    { name: "All businesses", description: "At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it." },
     { name: "Sign out", description: "At the top right, signs you out. When you sign in again, setup opens at the step your business is on." },
     { name: "Terms and Privacy", description: "At the bottom, open the terms of service and the privacy policy in a new tab." },
   ],
@@ -90,7 +91,7 @@ const article: HelpArticle = {
       answer: "Yes. Turn off **Tell callers about AI and recording** on the **AI settings** screen. Do this only if you tell callers another way, because many places require it.",
     },
   ],
-  related: ["onboarding-knowledge", "onboarding-number", "onboarding-attribution", "ai-settings", "ai-agents", "website-widget"],
+  related: ["onboarding-knowledge", "onboarding-number", "onboarding-attribution", "ai-settings", "ai-agents", "website-widget", "all-businesses"],
   keywords: ["greeting", "welcome message", "opening line", "call greeting", "first words", "how calls start", "suggested greeting", "change greeting", "call language", "AI notice", "recording notice"],
 };
 

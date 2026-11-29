@@ -24000,7 +24000,7 @@
                   "maxBusinesses": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 100
+                    "maximum": 500
                   },
                   "maxBusinessesByPlan": {
                     "type": "object",
@@ -24010,7 +24010,7 @@
                     "additionalProperties": {
                       "type": "integer",
                       "minimum": 1,
-                      "maximum": 100
+                      "maximum": 500
                     }
                   }
                 },

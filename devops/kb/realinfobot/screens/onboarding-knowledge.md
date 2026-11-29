@@ -29,6 +29,7 @@ The app also reads what you add to fill in your **Business summary** and **Openi
 - **Continue**: Saves any text on the **Paste text** tab and opens the next step, where you set the greeting. You can select it without adding anything. It says **Saving...** while it works, and while a file uploads. A problem with continuing or skipping shows just above it.
 - **Skip for now**: The link under **Continue**. It opens the next step without saving the text on the **Paste text** tab, and says **Skipping...** while it works. Files you've already uploaded stay.
 - **Progress dots**: The dots at the bottom show where you are in setup: the first is sign-up, and this step is the fifth of eight. Where setup has no plan step, it's the fourth of seven. From the second dot on, the dot of a step your business has already reached opens that step.
+- **All businesses**: At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it.
 - **Sign out**: At the top right, signs you out. When you sign in again, setup opens at the step your business is on.
 - **Terms and Privacy**: At the bottom, open the terms of service and the privacy policy in a new tab.
 

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { onboardingStepPaths } from "@/lib/onboarding-steps";
@@ -83,5 +84,27 @@ describe("OnboardingShell", () => {
       screen.getByRole("link", { name: "Go to onboarding step 6" }).getAttribute("href"),
     ).toBe("/onboarding/number");
     expect(screen.queryAllByRole("link").map((link) => link.getAttribute("href"))).not.toContain("/onboarding/plan");
+  });
+});
+
+describe("the buttons at the top right of a step", () => {
+  const shell = (handlers: { onSignOut?: () => void; onAllBusinesses?: (() => void) | undefined }) => render(<OnboardingShell title="Step title" {...handlers}><div>Step body</div></OnboardingShell>);
+
+  it("offers the way back to the account's other businesses before Sign out", async () => {
+    const onAllBusinesses = vi.fn();
+    const onSignOut = vi.fn();
+    shell({ onAllBusinesses, onSignOut });
+
+    expect(screen.getAllByRole("button").slice(0, 2).map((button) => button.textContent)).toEqual(["shell.allBusinesses", "shell.signOut"]);
+    await userEvent.click(screen.getByRole("button", { name: "shell.allBusinesses" }));
+    expect(onAllBusinesses).toHaveBeenCalledOnce();
+    expect(onSignOut).not.toHaveBeenCalled();
+  });
+
+  it("leaves it out for an account with nowhere else to go", () => {
+    shell({ onSignOut: vi.fn(), onAllBusinesses: undefined });
+
+    expect(screen.queryByRole("button", { name: "shell.allBusinesses" })).toBeNull();
+    expect(screen.getByRole("button", { name: "shell.signOut" })).toBeTruthy();
   });
 });

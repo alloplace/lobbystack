@@ -565,6 +565,12 @@
       "comparison": "frozen-main"
     },
     {
+      "path": "/businesses",
+      "fixtureState": "operator",
+      "state": "default",
+      "comparison": "port-baseline"
+    },
+    {
       "path": "/calls/[callId]",
       "fixtureState": "operator",
       "state": "default",

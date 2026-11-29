@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, Contrast, Crown, LogOut, User as UserIcon } from "lucide-react";
+import { Building2, ChevronsUpDown, Contrast, Crown, LogOut, User as UserIcon } from "lucide-react";
 import { useTheme } from "./theme-provider";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,9 +21,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { intlLocale } from "@/lib/locale";
 type User = { email: string; name: string };
 
 type NavUserProps = {
+  /** How many businesses the account belongs to. With two or more, the menu leads to the page that shows them all. */
+  businessCount?: number | undefined;
   onSignOut: () => void;
   onUpgradeToPro?: () => void;
   showUpgradeToPro?: boolean;
@@ -33,13 +36,14 @@ type NavUserProps = {
 };
 
 export function NavUser({
+  businessCount,
   onSignOut,
   onUpgradeToPro,
   showUpgradeToPro = false,
   upgradeLabel = "pro",
   user,
 }: NavUserProps) {
-  const { t } = useTranslation("nav");
+  const { i18n, t } = useTranslation("nav");
   const [open, setOpen] = useState(false);
   const { isMobile } = useSidebar();
   const { resolvedTheme, setTheme } = useTheme();
@@ -93,6 +97,15 @@ export function NavUser({
               </>
             ) : null}
             <DropdownMenuGroup>
+              {businessCount !== undefined && businessCount > 1 ? (
+                <DropdownMenuItem
+                  render={<Link href="/businesses" />}
+                >
+                  <Building2 />
+                  {t("sidebar.allBusinesses")}
+                  <span className="ml-auto pl-3 text-xs text-muted-foreground tabular-nums">{businessCount.toLocaleString(intlLocale(i18n.language))}</span>
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem
                 render={<Link href="/settings/account" />}
               >

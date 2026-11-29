@@ -23,7 +23,11 @@ If your business has no website, select **I don't have a website** and go on to 
 - **Continue**: Saves the address and opens the next step, where you add documents. It stays off until you type an address, and says **Saving...** while it works. Any problem, with the address, the saving or the skipping, shows just above it.
 - **I don't have a website**: The link under **Continue**. It goes on to the next step without saving an address, and says **Skipping...** while it works. An address saved earlier stays as it is.
 - **Progress dots**: The dots at the bottom show where you are in setup: the first is sign-up, and this step is the fourth of eight. Where setup has no plan step, it's the third of seven. From the second dot on, the dot of a step your business has already reached opens that step.
+- **All businesses**: At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it.
 - **Sign out**: At the top right, signs you out. When you sign in again, setup opens at the step your business is on.
+
+## What you see on the setup step "What is your business's website?" (continued)
+
 - **Terms and Privacy**: At the bottom, open the terms of service and the privacy policy in a new tab.
 
 ## The fields on the setup step "What is your business's website?"

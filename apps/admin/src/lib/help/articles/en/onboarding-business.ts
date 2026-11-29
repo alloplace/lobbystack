@@ -18,6 +18,7 @@ const article: HelpArticle = {
     { name: "Business name", description: "The one box on this step. For a new business it's empty, with an example name as a hint. When the business already exists, for example when you come back to this step or your business started as a demo, it shows the current name." },
     { name: "Continue", description: "Creates the business, or saves the new name of the existing one, and opens the next step: the plan step, or the website step where setup has no plan step. It stays off until you type a name, while the page is loading, and when your account can't own another business. It says **Saving...** while it works, and a problem shows just above it." },
     { name: "Progress dots", description: "The dots at the bottom show where you are in setup: the first is sign-up, and this step is the second. There are eight, or seven where setup has no plan step. From the second dot on, the dot of a step your business has already reached opens that step." },
+    { name: "All businesses", description: "At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it." },
     { name: "Sign out", description: "At the top right, signs you out. When you sign in again, setup opens at the step your business is on." },
     { name: "Terms and Privacy", description: "At the bottom, open the terms of service and the privacy policy in a new tab." },
   ],
@@ -102,7 +103,7 @@ const article: HelpArticle = {
       answer: "Nothing is created until you select **Continue**. Use your browser's back button to return to the dashboard, where you're still working in the same business.",
     },
   ],
-  related: ["onboarding-brand", "onboarding-plan", "onboarding-website", "team", "ai-settings", "plan"],
+  related: ["onboarding-brand", "onboarding-plan", "onboarding-website", "team", "ai-settings", "plan", "all-businesses"],
   keywords: ["business name", "create business", "new business", "add a business", "second business", "multiple businesses", "business menu", "workspace", "workspace menu", "company name", "business limit", "rename business", "time zone"],
 };
 

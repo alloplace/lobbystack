@@ -32,6 +32,9 @@
     "businessLimitReached": "C'est le nombre maximal d'entreprises pour un compte.",
     "businessLimitUpgrade": "Passez l'une de vos entreprises à un forfait supérieur pour en ajouter d'autres.",
     "seePlans": "Voir les forfaits",
+    "allBusinesses": "Toutes les entreprises",
+    "searchBusinesses": "Rechercher des entreprises",
+    "noBusinessesFound": "Aucune entreprise trouvée",
     "setupGuide": {
       "title": "Premiers pas",
       "open": "Ouvrir le guide de configuration",

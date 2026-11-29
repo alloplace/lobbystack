@@ -295,6 +295,7 @@ export const queueForJobType = {
   "affiliate.generatePayoutRun": "maintenance",
   "billing.verifyCatalog": "maintenance",
   "billing.sweep": "maintenance",
+  "activity.refresh": "maintenance",
   "telemetry.flush": "maintenance",
   "outbox.backlogSample": "maintenance",
   "realtime.publish": "default",

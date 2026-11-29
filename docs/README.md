@@ -52,6 +52,7 @@ This folder is the project's source of truth: what the fork is and how it got he
 | [Public page and QR code](features/public-profile-and-qr.md) | `/profile/<slug>` and the printable QR code |
 | [Time zones and calendars](features/timezone-and-calendar.md) | A business's time zone and Google Calendar, and what each symptom means |
 | [Many businesses on one deployment](features/multitenancy.md) | What each business has to itself and what the deployment shares |
+| [See all your businesses on one page](features/all-businesses.md) | The **All businesses** page for an account with many businesses, up to 500, such as a company with a business for each building: every business with what waits for a person there, its calls, chats and minutes, a search, filters and a button that opens it, read with one statement from a daily count the worker keeps; on `develop/r3` |
 | [Set up a business in onboarding](features/onboarding.md) | The steps from sign-up to the dashboard, and the website step, which since fork PR #127 saves the address and reads nothing |
 | [Delete a business](features/business-deletion.md) | An owner deleting one of their businesses for good, never an account's first, and what goes with it |
 | [Cancel an account](features/account-cancellation.md) | An owner closing their account's last business without deleting anything, confirmed by email, and bringing it back |

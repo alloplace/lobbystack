@@ -34,6 +34,7 @@ import { isLivePrototypeEnabled, type LiveRecoveryOutcome } from "./liveCalls";
 import { reconcileBusinessCalendar, syncAppointmentCalendar, type CalendarOperations } from "./calendarJobs";
 import { getMeter, logEvent, reportError, reportWarning, withCallContext } from "@lobbystack/telemetry/node";
 import { bucketOutboxBacklog, getPostHogDistinctIdForBusinessSystem, redactTelemetryProperties, type TelemetryProperties } from "@lobbystack/telemetry";
+import { refreshActivity } from "./activity";
 import { billingJobs } from "./billing";
 import { businessIdOrThrow } from "./jobInput";
 
@@ -1022,6 +1023,8 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
       const expired = await expireProspectDemos(dependencies.domain);
       return { status: expired > 0 ? "completed" : "skipped", entityId: String(expired) };
     }
+    case "activity.refresh":
+      return await refreshActivity(dependencies);
     case "onboarding.sendFollowup": {
       const businessId = businessIdOrThrow(job);
       if (!dependencies.email || !dependencies.onboardingFollowupSender) return { status: "skipped" };

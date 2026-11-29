@@ -6,12 +6,12 @@ import { NavUser } from "./nav-user";
 import { SidebarProvider } from "./ui/sidebar";
 const theme = vi.hoisted(() => ({ resolvedTheme: "light", setTheme: vi.fn() }));
 vi.mock("./theme-provider", () => ({ useTheme: () => theme }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en" }, t: (key: string) => key }) }));
 beforeEach(() => { window.innerWidth = 1440; theme.resolvedTheme = "light"; vi.stubGlobal("matchMedia", vi.fn(query => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }))); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
-async function setup(upgrade = false) {
+async function setup(upgrade = false, businessCount?: number) {
   const onUpgrade = vi.fn(); const onSignOut = vi.fn();
-  render(<SidebarProvider><NavUser user={{ email: "operator@example.invalid", name: "Operator" }} onSignOut={onSignOut} showUpgradeToPro={upgrade} onUpgradeToPro={onUpgrade} /></SidebarProvider>);
+  render(<SidebarProvider><NavUser businessCount={businessCount} user={{ email: "operator@example.invalid", name: "Operator" }} onSignOut={onSignOut} showUpgradeToPro={upgrade} onUpgradeToPro={onUpgrade} /></SidebarProvider>);
   await userEvent.click(screen.getByRole("button", { name: /operator@example.invalid/ }));
   await screen.findByRole("menu");
   return { onUpgrade, onSignOut };
@@ -31,5 +31,18 @@ describe("original account menu interactions", () => {
     const { onSignOut } = await setup();
     expect(screen.getByRole("menuitem", { name: "sidebar.account" }).getAttribute("href")).toBe("/settings/account");
     await userEvent.click(screen.getByRole("menuitem", { name: "sidebar.signOut" })); expect(onSignOut).toHaveBeenCalledOnce();
+  });
+});
+describe("the way to the All businesses page", () => {
+  it("opens the menu's Account group for an account with two businesses or more, with how many it has", async () => {
+    await setup(false, 1_250);
+    const items = screen.getAllByRole("menuitem").map(item => item.textContent);
+    expect(items).toEqual(["sidebar.allBusinesses1,250", "sidebar.account", "sidebar.toggleTheme", "sidebar.signOut"]);
+    expect(screen.getByRole("menuitem", { name: /sidebar\.allBusinesses/ }).getAttribute("href")).toBe("/businesses");
+  });
+  it.each([undefined, 0, 1])("is left out while the count is %s", async count => {
+    await setup(false, count);
+    expect(screen.queryByRole("menuitem", { name: /sidebar\.allBusinesses/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "sidebar.account" })).toBeTruthy();
   });
 });

@@ -42,6 +42,7 @@ SKIP_BUILD=0
 OWN_SERVER_JOURNEYS=1
 TESTS=(
   e2e/affiliate-program.e2e.ts
+  e2e/all-businesses.e2e.ts
   e2e/auth-pages.e2e.ts
   e2e/auth-return-to.e2e.ts
   e2e/business-cancellation.e2e.ts

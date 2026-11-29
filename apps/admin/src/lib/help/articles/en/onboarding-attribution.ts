@@ -19,6 +19,7 @@ const article: HelpArticle = {
     { name: "Finish", description: "Saves your answer, completes setup and opens the dashboard. It stays off until you choose an answer, and says **Finishing...** while it works. A problem with finishing shows just above it." },
     { name: "Skip", description: "The link under **Finish**. It completes setup without an answer and opens the dashboard. An answer you selected isn't saved." },
     { name: "Progress dots", description: "The dots at the bottom show where you are in setup: the first is sign-up, and this step is the last: the eighth, or the seventh where setup has no plan step. From the second dot on, the dot of an earlier step opens that step." },
+    { name: "All businesses", description: "At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it." },
     { name: "Sign out", description: "At the top right, signs you out. When you sign in again, setup opens at this step until you finish it." },
     { name: "Terms and Privacy", description: "At the bottom, open the terms of service and the privacy policy in a new tab." },
   ],
@@ -75,7 +76,7 @@ const article: HelpArticle = {
       answer: "Before you finish, select the right answer instead. Your answer doesn't affect anything in the app, so there's nothing to fix after you finish.",
     },
   ],
-  related: ["onboarding-number", "onboarding-greeting", "home", "setup-guide", "affiliate-program"],
+  related: ["onboarding-number", "onboarding-greeting", "home", "setup-guide", "affiliate-program", "all-businesses"],
   keywords: ["how did you hear about us", "referral source", "survey", "finish setup", "complete setup", "last step", "skip", "source", "referral link"],
 };
 

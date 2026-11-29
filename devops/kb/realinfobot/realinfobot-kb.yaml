@@ -132,6 +132,8 @@ knowledge:
       title: "Screen guide: Connected apps"
     - path: screens/api-keys.md
       title: "Screen guide: API keys"
+    - path: screens/all-businesses.md
+      title: "Screen guide: All businesses"
     - path: screens/account.md
       title: "Screen guide: Account"
     - path: screens/setup-guide.md

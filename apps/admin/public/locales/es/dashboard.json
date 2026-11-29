@@ -228,5 +228,147 @@
       "description": "Ya ha comprobado que funciona. Con un número propio puede atender a sus clientes reales, de día y de noche.",
       "cta": "Elegir un plan"
     }
+  },
+  "allBusinesses": {
+    "title": "Todos los negocios",
+    "description_one": "Puede abrir {{total}} negocio. La actividad se actualiza cada 5 minutos; los pendientes se muestran en tiempo real.",
+    "description_many": "Puede abrir {{total}} de negocios. La actividad se actualiza cada 5 minutos; los pendientes se muestran en tiempo real.",
+    "description_other": "Puede abrir {{total}} negocios. La actividad se actualiza cada 5 minutos; los pendientes se muestran en tiempo real.",
+    "createBusiness": "Crear negocio",
+    "totals": {
+      "label": "Totales de todos sus negocios",
+      "businesses": "Negocios",
+      "businessesDetail": "{{ready}} en servicio · {{notSetUp}} sin configurar",
+      "attention": "Requieren atención",
+      "attentionDetail_one": "{{total}} pendiente en total",
+      "attentionDetail_many": "{{total}} de pendientes en total",
+      "attentionDetail_other": "{{total}} pendientes en total",
+      "calls": "Llamadas, últimos 30 días",
+      "messages": "Chats y SMS, 30 días",
+      "live": "En vivo",
+      "liveNone": "Ninguna llamada en curso",
+      "liveOne": "llamada en curso en 1 negocio",
+      "liveDetail_one": "llamadas en curso en {{total}} negocio",
+      "liveDetail_many": "llamadas en curso en {{total}} de negocios",
+      "liveDetail_other": "llamadas en curso en {{total}} negocios"
+    },
+    "trend": {
+      "from": "respecto a los 30 días anteriores",
+      "up": "Aumento de {{value}} respecto a los 30 días anteriores",
+      "down": "Descenso de {{value}} respecto a los 30 días anteriores",
+      "flat": "Igual que en los 30 días anteriores",
+      "none": "Nada en los 30 días anteriores"
+    },
+    "search": {
+      "label": "Buscar negocios",
+      "placeholder": "Nombre o número",
+      "clear": "Borrar la búsqueda"
+    },
+    "filters": {
+      "label": "Mostrar",
+      "all": "Todos",
+      "attention": "Requieren atención",
+      "minutes": "Cerca del límite de minutos",
+      "setup": "Sin configurar",
+      "live": "En vivo"
+    },
+    "sort": {
+      "label": "Ordenar por",
+      "value": "Orden: {{order}}",
+      "attention": "Requieren atención",
+      "name": "Nombre",
+      "calls": "Más llamadas",
+      "minutes": "Más minutos usados",
+      "activity": "Actividad más reciente"
+    },
+    "columns": {
+      "business": "Negocio",
+      "attention": "Requiere atención",
+      "calls": "Llamadas",
+      "messages": "Chats y SMS",
+      "messagesHint": "Mensajes de chat y SMS en los últimos 30 días.",
+      "last30Days": "en 30 días",
+      "minutes": "Minutos usados",
+      "activity": "Última actividad",
+      "actions": "Abrir"
+    },
+    "row": {
+      "noNumber": "aún sin número",
+      "moreNumbers": "y {{count}} más",
+      "counting": "Aún se está contando",
+      "none": "Nada",
+      "open": "Abrir",
+      "openBusiness": "Abrir {{name}}",
+      "finishSetup": "Configurar",
+      "finishSetupBusiness": "Configurar {{name}}",
+      "more": "Abrir una página de {{name}}",
+      "liveCall": "Llamada en curso",
+      "liveCalls_one": "{{count}} llamada en curso",
+      "liveCalls_many": "{{count}} de llamadas en curso",
+      "liveCalls_other": "{{count}} llamadas en curso",
+      "noActivity": "Sin actividad aún"
+    },
+    "chips": {
+      "chats_one": "{{total}} chat en espera",
+      "chats_many": "{{total}} de chats en espera",
+      "chats_other": "{{total}} chats en espera",
+      "followUps_one": "{{total}} seguimiento",
+      "followUps_many": "{{total}} de seguimientos",
+      "followUps_other": "{{total}} seguimientos",
+      "questions_one": "{{total}} pregunta",
+      "questions_many": "{{total}} de preguntas",
+      "questions_other": "{{total}} preguntas",
+      "setup": "Sin configurar",
+      "setupOnboarding": "Su configuración no está terminada.",
+      "setupNumber": "Aún no tiene número de teléfono.",
+      "more": "+{{count}}"
+    },
+    "minutes": {
+      "of": "{{used}} de {{included}}",
+      "limitReached": "Límite alcanzado",
+      "custom": "{{used}} usados",
+      "noLimit": "Sin límite",
+      "extra": "+{{minutes}} min en recargas",
+      "planHint": "Minutos usados este mes, de los que incluye el plan.",
+      "packHint": "Minutos usados, de los que tienen los paquetes del negocio.",
+      "blockedHint": "Los minutos se agotaron, así que no pueden iniciarse llamadas."
+    },
+    "plan": {
+      "prepaid": "Prepagado"
+    },
+    "notices": {
+      "counting_one": "Aún se está contando {{total}} negocio. Sus cifras de 30 días aparecerán en unos minutos.",
+      "counting_many": "Aún se están contando {{total}} de negocios. Sus cifras de 30 días aparecerán en unos minutos.",
+      "counting_other": "Aún se están contando {{total}} negocios. Sus cifras de 30 días aparecerán en unos minutos.",
+      "stale": "Las cifras de 30 días se contaron por última vez {{when}}, así que pueden estar atrasadas."
+    },
+    "empty": {
+      "noMatchTitle": "Ningún negocio coincide",
+      "noMatchSearch": "Nada coincide con «{{query}}». Revise la ortografía o busque por una parte del nombre o del número de teléfono.",
+      "noMatchFilter": "Ninguno de sus negocios está en este grupo por ahora.",
+      "clearSearch": "Borrar la búsqueda",
+      "showAll": "Mostrar todos los negocios",
+      "noneTitle": "Aún no hay negocios",
+      "noneDescription": "Cree su primer negocio para verlo aquí."
+    },
+    "error": {
+      "title": "No se pudieron cargar sus negocios.",
+      "retry": "Reintentar"
+    },
+    "openFailed": "No se pudo abrir ese negocio. Inténtelo de nuevo.",
+    "footer": {
+      "label": "Páginas",
+      "showing_one": "{{from}}–{{to}} de {{total}} negocio",
+      "showing_many": "{{from}}–{{to}} de {{total}} de negocios",
+      "showing_other": "{{from}}–{{to}} de {{total}} negocios",
+      "rowsPerPage": "Filas por página",
+      "previous": "Anterior",
+      "next": "Siguiente"
+    },
+    "cards": {
+      "calls": "Llamadas · 30 días",
+      "messages": "Chats · 30 días",
+      "minutes": "Minutos usados"
+    }
   }
 }

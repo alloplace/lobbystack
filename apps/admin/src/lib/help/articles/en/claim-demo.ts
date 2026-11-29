@@ -74,7 +74,7 @@ const article: HelpArticle = {
     "Once you claim it, the demo's link says the demo has already been claimed, and nobody else can claim it. The person who prepared it sees it as claimed on their **Prospect demos** screen.",
     "Calls made from the demo page stay with the business and can show on the **Calls** screen. They don't add to **Questions**, and they don't count toward your plan's usage.",
     "Messages the receptionist took on demo calls stay with the business too and can show on the **Messages** screen. People trying a demo often give sample names and numbers, so check the details before you call anyone back.",
-    "If you already use the app for other businesses, they don't change. Until the claimed business's setup is done, though, the app opens on its setup steps instead of the dashboard, so finish setup to get back to your other businesses.",
+    "If you already use the app for other businesses, they don't change. Until the claimed business's setup is done, though, the app opens on its setup steps instead of the dashboard. To get back to your other businesses before that, select **All businesses** at the top right of a setup screen.",
     "The business keeps the time zone it was given when the demo was prepared, which may not be yours. Check **Business timezone** on the **AI settings** screen once setup is done.",
   ],
   troubleshooting: [
@@ -108,10 +108,10 @@ const article: HelpArticle = {
     },
     {
       question: "I already use the app for another business. Where does the claimed one go?",
-      answer: "It's added to your account beside your other businesses, and the app switches to it and opens its setup. Your other businesses don't change, but the dashboard opens again only once the claimed business's setup is done. After that, use the business menu at the top of the sidebar to move between them.",
+      answer: "It's added to your account beside your other businesses, and the app switches to it and opens its setup. Your other businesses don't change. Until the claimed business's setup is done, the app opens on its setup: select **All businesses** at the top right of a setup screen to open another business. After that, use the business menu at the top of the sidebar to move between them.",
     },
   ],
-  related: ["prospect-demo", "sign-up", "log-in", "onboarding-business", "calls", "messages", "team", "plan", "ai-settings", "prospect-demos"],
+  related: ["prospect-demo", "sign-up", "log-in", "onboarding-business", "calls", "messages", "team", "plan", "ai-settings", "prospect-demos", "all-businesses"],
   keywords: ["claim demo", "claim this receptionist", "keep the demo", "own the receptionist", "turn a demo into an account", "demo to business", "business limit", "setting up your workspace", "demo link unavailable"],
 };
 

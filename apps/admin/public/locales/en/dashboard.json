@@ -227,5 +227,138 @@
       "description": "You have heard it work. A dedicated number lets it answer your real customers, day and night.",
       "cta": "Choose a plan"
     }
+  },
+  "allBusinesses": {
+    "title": "All businesses",
+    "description_one": "The {{total}} business you can open. Activity updates every 5 minutes; open items are live.",
+    "description_other": "The {{total}} businesses you can open. Activity updates every 5 minutes; open items are live.",
+    "createBusiness": "Create business",
+    "totals": {
+      "label": "Totals for all your businesses",
+      "businesses": "Businesses",
+      "businessesDetail": "{{ready}} answering · {{notSetUp}} not set up",
+      "attention": "Needs attention",
+      "attentionDetail_one": "{{total}} open item in all",
+      "attentionDetail_other": "{{total}} open items in all",
+      "calls": "Calls, last 30 days",
+      "messages": "Chats and texts, 30 days",
+      "live": "Live now",
+      "liveNone": "No calls in progress",
+      "liveOne": "call in progress in 1 business",
+      "liveDetail_one": "calls in progress in {{total}} business",
+      "liveDetail_other": "calls in progress in {{total}} businesses"
+    },
+    "trend": {
+      "from": "from the 30 days before",
+      "up": "Up {{value}} from the 30 days before",
+      "down": "Down {{value}} from the 30 days before",
+      "flat": "Same as the 30 days before",
+      "none": "None in the 30 days before"
+    },
+    "search": {
+      "label": "Search businesses",
+      "placeholder": "Search by name or number",
+      "clear": "Clear search"
+    },
+    "filters": {
+      "label": "Show",
+      "all": "All",
+      "attention": "Needs attention",
+      "minutes": "Near minutes limit",
+      "setup": "Not set up",
+      "live": "Live now"
+    },
+    "sort": {
+      "label": "Sort by",
+      "value": "Sort: {{order}}",
+      "attention": "Needs attention",
+      "name": "Name",
+      "calls": "Most calls",
+      "minutes": "Most minutes used",
+      "activity": "Latest activity"
+    },
+    "columns": {
+      "business": "Business",
+      "attention": "Needs attention",
+      "calls": "Calls",
+      "messages": "Chats and texts",
+      "messagesHint": "Messages in chats and texts over the last 30 days.",
+      "last30Days": "last 30 days",
+      "minutes": "Minutes used",
+      "activity": "Last activity",
+      "actions": "Open"
+    },
+    "row": {
+      "noNumber": "no number yet",
+      "moreNumbers": "and {{count}} more",
+      "counting": "Still being counted",
+      "none": "None",
+      "open": "Open",
+      "openBusiness": "Open {{name}}",
+      "finishSetup": "Finish setup",
+      "finishSetupBusiness": "Finish setup for {{name}}",
+      "more": "Open a page of {{name}}",
+      "liveCall": "Live call",
+      "liveCalls_one": "{{count}} live call",
+      "liveCalls_other": "{{count}} live calls",
+      "noActivity": "No activity yet"
+    },
+    "chips": {
+      "chats_one": "{{total}} chat waiting",
+      "chats_other": "{{total}} chats waiting",
+      "followUps_one": "{{total}} follow-up",
+      "followUps_other": "{{total}} follow-ups",
+      "questions_one": "{{total}} question",
+      "questions_other": "{{total}} questions",
+      "setup": "Not set up",
+      "setupOnboarding": "Its setup isn't finished.",
+      "setupNumber": "It has no phone number yet.",
+      "more": "+{{count}}"
+    },
+    "minutes": {
+      "of": "{{used}} of {{included}}",
+      "limitReached": "Limit reached",
+      "custom": "{{used}} used",
+      "noLimit": "No limit",
+      "extra": "+{{minutes}} min in top-ups",
+      "planHint": "Minutes used this month, of the minutes the plan includes.",
+      "packHint": "Minutes used, of the minutes the business's packs hold.",
+      "blockedHint": "The minutes are used up, so calls can't start."
+    },
+    "plan": {
+      "prepaid": "Prepaid"
+    },
+    "notices": {
+      "counting_one": "{{total}} business is still being counted. Its 30-day numbers show within a few minutes.",
+      "counting_other": "{{total}} businesses are still being counted. Their 30-day numbers show within a few minutes.",
+      "stale": "The 30-day numbers were last counted {{when}}, so they may be behind."
+    },
+    "empty": {
+      "noMatchTitle": "No businesses match",
+      "noMatchSearch": "Nothing matches “{{query}}”. Check the spelling, or search by part of a name or phone number.",
+      "noMatchFilter": "None of your businesses are in this group right now.",
+      "clearSearch": "Clear search",
+      "showAll": "Show all businesses",
+      "noneTitle": "No businesses yet",
+      "noneDescription": "Create your first business to see it here."
+    },
+    "error": {
+      "title": "Your businesses couldn't be loaded.",
+      "retry": "Try again"
+    },
+    "openFailed": "That business couldn't be opened. Try again.",
+    "footer": {
+      "label": "Pages",
+      "showing_one": "Showing {{from}}–{{to}} of {{total}} business",
+      "showing_other": "Showing {{from}}–{{to}} of {{total}} businesses",
+      "rowsPerPage": "Rows per page",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "cards": {
+      "calls": "Calls · 30 days",
+      "messages": "Chats · 30 days",
+      "minutes": "Minutes used"
+    }
   }
 }

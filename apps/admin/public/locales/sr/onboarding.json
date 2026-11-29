@@ -1,6 +1,7 @@
 {
   "shell": {
     "signOut": "Odjavi se",
+    "allBusinesses": "Sve firme",
     "terms": "Uslovi",
     "privacy": "Privatnost"
   },

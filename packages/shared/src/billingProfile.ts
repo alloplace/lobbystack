@@ -36,8 +36,12 @@ export const MAX_BILLING_PACKS = 30;
 export const MAX_BILLING_TOP_UPS = 10;
 /** How many businesses one account may own when its brand's billing.json leaves accounts out: the limit from before the file could set one. */
 export const DEFAULT_MAX_BUSINESSES_PER_ACCOUNT = 10;
-/** The most businesses a billing.json may let one account own, since each business adds recurring worker jobs. */
-export const MAX_BUSINESSES_PER_ACCOUNT_CEILING = 100;
+/**
+ * The most businesses a billing.json may let one account own, since each
+ * business adds recurring worker jobs. 500 is what the All businesses page is
+ * built and measured for: one company with a business for each building it manages.
+ */
+export const MAX_BUSINESSES_PER_ACCOUNT_CEILING = 500;
 
 const BYTES_PER_MB = 1_048_576;
 

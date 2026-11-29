@@ -32,6 +32,9 @@
     "businessLimitReached": "Es el máximo de negocios para una cuenta.",
     "businessLimitUpgrade": "Cambie uno de sus negocios a un plan superior para agregar más.",
     "seePlans": "Ver planes",
+    "allBusinesses": "Todos los negocios",
+    "searchBusinesses": "Buscar negocios",
+    "noBusinessesFound": "No se encontró ningún negocio",
     "setupGuide": {
       "title": "Primeros pasos",
       "open": "Abrir la guía de configuración",

@@ -228,5 +228,147 @@
       "description": "Čuli ste kako radi. Uz namenski broj može da se javlja Vašim pravim klijentima, danju i noću.",
       "cta": "Izaberi paket"
     }
+  },
+  "allBusinesses": {
+    "title": "Sve firme",
+    "description_one": "Možete da otvorite {{total}} firmu. Aktivnost se osvežava na svakih 5 minuta, a otvorene stavke su uživo.",
+    "description_few": "Možete da otvorite {{total}} firme. Aktivnost se osvežava na svakih 5 minuta, a otvorene stavke su uživo.",
+    "description_other": "Možete da otvorite {{total}} firmi. Aktivnost se osvežava na svakih 5 minuta, a otvorene stavke su uživo.",
+    "createBusiness": "Kreiraj firmu",
+    "totals": {
+      "label": "Zbir za sve Vaše firme",
+      "businesses": "Firme",
+      "businessesDetail": "{{ready}} radi · {{notSetUp}} nije podešeno",
+      "attention": "Traži pažnju",
+      "attentionDetail_one": "ukupno {{total}} otvorena stavka",
+      "attentionDetail_few": "ukupno {{total}} otvorene stavke",
+      "attentionDetail_other": "ukupno {{total}} otvorenih stavki",
+      "calls": "Pozivi, poslednjih 30 dana",
+      "messages": "Četovi i SMS, 30 dana",
+      "live": "Uživo",
+      "liveNone": "Nema poziva u toku",
+      "liveOne": "poziv u toku u 1 firmi",
+      "liveDetail_one": "poziva u toku u {{total}} firmi",
+      "liveDetail_few": "poziva u toku u {{total}} firme",
+      "liveDetail_other": "poziva u toku u {{total}} firmi"
+    },
+    "trend": {
+      "from": "u odnosu na prethodnih 30 dana",
+      "up": "Rast od {{value}} u odnosu na prethodnih 30 dana",
+      "down": "Pad od {{value}} u odnosu na prethodnih 30 dana",
+      "flat": "Isto kao prethodnih 30 dana",
+      "none": "Ništa u prethodnih 30 dana"
+    },
+    "search": {
+      "label": "Pretraga firmi",
+      "placeholder": "Naziv ili broj",
+      "clear": "Obriši pretragu"
+    },
+    "filters": {
+      "label": "Prikaži",
+      "all": "Sve",
+      "attention": "Traži pažnju",
+      "minutes": "Blizu limita minuta",
+      "setup": "Nije podešeno",
+      "live": "Uživo"
+    },
+    "sort": {
+      "label": "Sortiraj po",
+      "value": "Sortiranje: {{order}}",
+      "attention": "Traži pažnju",
+      "name": "Naziv",
+      "calls": "Najviše poziva",
+      "minutes": "Najviše iskorišćenih minuta",
+      "activity": "Najnovija aktivnost"
+    },
+    "columns": {
+      "business": "Firma",
+      "attention": "Traži pažnju",
+      "calls": "Pozivi",
+      "messages": "Četovi i SMS",
+      "messagesHint": "Poruke u četu i SMS poruke tokom poslednjih 30 dana.",
+      "last30Days": "za 30 dana",
+      "minutes": "Iskorišćeni minuti",
+      "activity": "Poslednja aktivnost",
+      "actions": "Otvori"
+    },
+    "row": {
+      "noNumber": "još nema broj",
+      "moreNumbers": "i još {{count}}",
+      "counting": "Brojanje je u toku",
+      "none": "Ništa",
+      "open": "Otvori",
+      "openBusiness": "Otvori {{name}}",
+      "finishSetup": "Podesi",
+      "finishSetupBusiness": "Podesi {{name}}",
+      "more": "Otvori stranicu za {{name}}",
+      "liveCall": "Poziv u toku",
+      "liveCalls_one": "{{count}} poziv u toku",
+      "liveCalls_few": "{{count}} poziva u toku",
+      "liveCalls_other": "{{count}} poziva u toku",
+      "noActivity": "Još nema aktivnosti"
+    },
+    "chips": {
+      "chats_one": "{{total}} čet na čekanju",
+      "chats_few": "{{total}} četa na čekanju",
+      "chats_other": "{{total}} četova na čekanju",
+      "followUps_one": "{{total}} praćenje",
+      "followUps_few": "{{total}} praćenja",
+      "followUps_other": "{{total}} praćenja",
+      "questions_one": "{{total}} pitanje",
+      "questions_few": "{{total}} pitanja",
+      "questions_other": "{{total}} pitanja",
+      "setup": "Nije podešeno",
+      "setupOnboarding": "Podešavanje nije završeno.",
+      "setupNumber": "Još nema broj telefona.",
+      "more": "+{{count}}"
+    },
+    "minutes": {
+      "of": "{{used}} od {{included}}",
+      "limitReached": "Limit dostignut",
+      "custom": "Iskorišćeno: {{used}}",
+      "noLimit": "Bez limita",
+      "extra": "+{{minutes}} min u bonusima",
+      "planHint": "Minuti iskorišćeni ovog meseca, od onih koje paket uključuje.",
+      "packHint": "Iskorišćeni minuti, od onih koje imaju pripejd paketi firme.",
+      "blockedHint": "Minuti su potrošeni, pa pozivi ne mogu da počnu."
+    },
+    "plan": {
+      "prepaid": "Pripejd"
+    },
+    "notices": {
+      "counting_one": "Brojanje za {{total}} firmu je još u toku. Njeni brojevi za 30 dana pojaviće se za nekoliko minuta.",
+      "counting_few": "Brojanje za {{total}} firme je još u toku. Njihovi brojevi za 30 dana pojaviće se za nekoliko minuta.",
+      "counting_other": "Brojanje za {{total}} firmi je još u toku. Njihovi brojevi za 30 dana pojaviće se za nekoliko minuta.",
+      "stale": "Brojevi za 30 dana su poslednji put izbrojani {{when}}, pa možda kasne."
+    },
+    "empty": {
+      "noMatchTitle": "Nijedna firma ne odgovara",
+      "noMatchSearch": "Ništa ne odgovara pretrazi „{{query}}“. Proverite pravopis ili pretražite po delu naziva ili broja telefona.",
+      "noMatchFilter": "Nijedna Vaša firma trenutno nije u ovoj grupi.",
+      "clearSearch": "Obriši pretragu",
+      "showAll": "Prikaži sve firme",
+      "noneTitle": "Još nema firmi",
+      "noneDescription": "Kreirajte svoju prvu firmu da biste je videli ovde."
+    },
+    "error": {
+      "title": "Vaše firme nisu mogle da se učitaju.",
+      "retry": "Pokušaj ponovo"
+    },
+    "openFailed": "Ta firma nije mogla da se otvori. Pokušajte ponovo.",
+    "footer": {
+      "label": "Stranice",
+      "showing_one": "{{from}}–{{to}} od {{total}} firme",
+      "showing_few": "{{from}}–{{to}} od {{total}} firme",
+      "showing_other": "{{from}}–{{to}} od {{total}} firmi",
+      "rowsPerPage": "Redova po stranici",
+      "previous": "Prethodna",
+      "next": "Sledeća"
+    },
+    "cards": {
+      "calls": "Pozivi · 30 dana",
+      "messages": "Četovi · 30 dana",
+      "minutes": "Iskorišćeni minuti"
+    }
   }
 }

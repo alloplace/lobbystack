@@ -356,14 +356,7 @@ async function main(): Promise<void> {
         if (widgetResolverGrantFailures.rows.length > 0) {
           throw new Error(`Widget resolver grant verification failed for: ${widgetResolverGrantFailures.rows.map((row) => `${row.role_name}:${row.function_name}`).join(", ")}`);
         }
-        const receptionistFailures = await verifyReceptionistGrants(migrator);
-        if (receptionistFailures.length > 0) {
-          throw new Error(`Receptionist grant verification failed for: ${receptionistFailures.join(", ")}`);
-        }
-        const topUpFailures = await verifyTopUpGrants(migrator);
-        if (topUpFailures.length > 0) {
-          throw new Error(`Top-up grant verification failed for: ${topUpFailures.join(", ")}`);
-        }
+        await assertFeatureGrants(migrator);
         const controlFailures = await controlRoleFailures(migrator.db);
         if (controlFailures.length > 0) {
           throw new Error(`Control panel role verification failed for: ${controlFailures.join(", ")}`);
@@ -577,6 +570,57 @@ async function verifyTopUpGrants(client: ReturnType<typeof createDatabaseClient>
     cross join unnest(array['app.billing_top_up_code(text)', 'app.redeem_billing_top_up_code(text)']) as function_name
     where exists (select 1 from pg_roles where rolname = role_name)
       and has_function_privilege(role_name, function_name, 'EXECUTE') <> (role_name = 'lobbystack_app')
+  `);
+  return result.rows.map((row) => row.failure);
+}
+
+/** The grant checks that features brought with them, each under the name its failures are reported by. */
+async function assertFeatureGrants(client: ReturnType<typeof createDatabaseClient>): Promise<void> {
+  const checks = [["Receptionist", verifyReceptionistGrants], ["Top-up", verifyTopUpGrants], ["Business activity", verifyActivityGrants]] as const;
+  for (const [feature, verify] of checks) {
+    const failures = await verify(client);
+    if (failures.length > 0) throw new Error(`${feature} grant verification failed for: ${failures.join(", ")}`);
+  }
+}
+
+/**
+ * The All businesses page's tables and functions (migration 0157). The
+ * rollup and its coverage are written only by app.refresh_business_activity,
+ * as its owner, so every role reads them and none writes them. Only the
+ * worker may run the count, and only the app may run the read, which answers
+ * the signed-in account alone.
+ */
+async function verifyActivityGrants(client: ReturnType<typeof createDatabaseClient>): Promise<string[]> {
+  const result = await client.db.execute<{ failure: string }>(sql`
+    with roles as (
+      select role_name from unnest(array['lobbystack_app', 'lobbystack_worker', 'lobbystack_dispatcher', 'lobbystack_readonly']) as role_name
+      where exists (select 1 from pg_roles where rolname = role_name)
+    ), tables as (
+      select table_name from unnest(array['business_activity_daily', 'business_activity_coverage']) as table_name
+    ), functions as (
+      select * from (values
+        ('app.refresh_business_activity(boolean, integer)', 'lobbystack_worker'),
+        ('app.list_account_business_stats(uuid, varchar)', 'lobbystack_app')
+      ) as expected(function_name, runner)
+    )
+    select role_name || ':' || table_name || ':SELECT' as failure
+    from roles cross join tables
+    where role_name <> 'lobbystack_dispatcher' and not has_table_privilege(role_name, 'public.' || table_name, 'SELECT')
+    union all
+    select role_name || ':' || table_name || ':' || privilege_type
+    from roles cross join tables cross join unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) as privilege_type
+    where has_table_privilege(role_name, 'public.' || table_name, privilege_type)
+    union all
+    select role_name || ':' || function_name || ':EXECUTE'
+    from roles cross join functions
+    where has_function_privilege(role_name, function_name, 'EXECUTE') <> (role_name = runner)
+    union all
+    select 'PUBLIC:' || function_name || ':EXECUTE'
+    from functions
+    where exists (
+      select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+      where p.oid = to_regprocedure(function_name) and acl.grantee = 0 and acl.privilege_type = 'EXECUTE'
+    )
   `);
   return result.rows.map((row) => row.failure);
 }

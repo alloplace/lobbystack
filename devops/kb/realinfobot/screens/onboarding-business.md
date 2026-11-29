@@ -22,7 +22,11 @@ You also come here to add another business to your account. **Create Business** 
 - **Business name**: The one box on this step. For a new business it's empty, with an example name as a hint. When the business already exists, for example when you come back to this step or your business started as a demo, it shows the current name.
 - **Continue**: Creates the business, or saves the new name of the existing one, and opens the next step: the plan step, or the website step where setup has no plan step. It stays off until you type a name, while the page is loading, and when your account can't own another business. It says **Saving...** while it works, and a problem shows just above it.
 - **Progress dots**: The dots at the bottom show where you are in setup: the first is sign-up, and this step is the second. There are eight, or seven where setup has no plan step. From the second dot on, the dot of a step your business has already reached opens that step.
+- **All businesses**: At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it.
 - **Sign out**: At the top right, signs you out. When you sign in again, setup opens at the step your business is on.
+
+## What you see on the setup step "First, what is the name of your business?" (continued)
+
 - **Terms and Privacy**: At the bottom, open the terms of service and the privacy policy in a new tab.
 
 ## The fields on the setup step "First, what is the name of your business?"

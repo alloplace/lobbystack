@@ -38,7 +38,7 @@ function cleanSlug(slug: string): string {
  * plan: its brand's billing.json accounts section, as the build carries it.
  * It is empty when the file leaves the section out, and every account may
  * then own 10. Each business adds recurring worker jobs, so the file can't
- * allow more than 100.
+ * allow more than 500.
  */
 export function deploymentBusinessCaps(): BillingAccounts {
   return brandAccountLimits(currentBrand().id);

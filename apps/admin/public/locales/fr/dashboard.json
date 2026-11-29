@@ -228,5 +228,147 @@
       "description": "Vous l'avez entendu travailler. Un numéro dédié lui permet de répondre à vos vrais clients, jour et nuit.",
       "cta": "Choisir un forfait"
     }
+  },
+  "allBusinesses": {
+    "title": "Toutes les entreprises",
+    "description_one": "Vous pouvez ouvrir {{total}} entreprise. L'activité est mise à jour toutes les 5 minutes. Les éléments à traiter sont en temps réel.",
+    "description_many": "Vous pouvez ouvrir {{total}} d'entreprises. L'activité est mise à jour toutes les 5 minutes. Les éléments à traiter sont en temps réel.",
+    "description_other": "Vous pouvez ouvrir {{total}} entreprises. L'activité est mise à jour toutes les 5 minutes. Les éléments à traiter sont en temps réel.",
+    "createBusiness": "Créer une entreprise",
+    "totals": {
+      "label": "Totaux pour toutes vos entreprises",
+      "businesses": "Entreprises",
+      "businessesDetail": "{{ready}} en service · {{notSetUp}} à configurer",
+      "attention": "À traiter",
+      "attentionDetail_one": "{{total}} élément à traiter en tout",
+      "attentionDetail_many": "{{total}} d'éléments à traiter en tout",
+      "attentionDetail_other": "{{total}} éléments à traiter en tout",
+      "calls": "Appels, 30 derniers jours",
+      "messages": "Clavardages et textos, 30 jours",
+      "live": "En direct",
+      "liveNone": "Aucun appel en cours",
+      "liveOne": "appel en cours dans 1 entreprise",
+      "liveDetail_one": "appels en cours dans {{total}} entreprise",
+      "liveDetail_many": "appels en cours dans {{total}} d'entreprises",
+      "liveDetail_other": "appels en cours dans {{total}} entreprises"
+    },
+    "trend": {
+      "from": "par rapport aux 30 jours précédents",
+      "up": "En hausse de {{value}} par rapport aux 30 jours précédents",
+      "down": "En baisse de {{value}} par rapport aux 30 jours précédents",
+      "flat": "Comme les 30 jours précédents",
+      "none": "Rien dans les 30 jours précédents"
+    },
+    "search": {
+      "label": "Rechercher des entreprises",
+      "placeholder": "Nom ou numéro",
+      "clear": "Effacer la recherche"
+    },
+    "filters": {
+      "label": "Afficher",
+      "all": "Toutes",
+      "attention": "À traiter",
+      "minutes": "Près de la limite de minutes",
+      "setup": "Non configurées",
+      "live": "En direct"
+    },
+    "sort": {
+      "label": "Trier par",
+      "value": "Tri : {{order}}",
+      "attention": "À traiter",
+      "name": "Nom",
+      "calls": "Le plus d'appels",
+      "minutes": "Le plus de minutes utilisées",
+      "activity": "Activité la plus récente"
+    },
+    "columns": {
+      "business": "Entreprise",
+      "attention": "À traiter",
+      "calls": "Appels",
+      "messages": "Clavardages et textos",
+      "messagesHint": "Messages échangés par clavardage et par texto au cours des 30 derniers jours.",
+      "last30Days": "sur 30 jours",
+      "minutes": "Minutes utilisées",
+      "activity": "Dernière activité",
+      "actions": "Ouvrir"
+    },
+    "row": {
+      "noNumber": "pas encore de numéro",
+      "moreNumbers": "et {{count}} de plus",
+      "counting": "Décompte en cours",
+      "none": "Rien",
+      "open": "Ouvrir",
+      "openBusiness": "Ouvrir {{name}}",
+      "finishSetup": "Configurer",
+      "finishSetupBusiness": "Configurer {{name}}",
+      "more": "Ouvrir une page de {{name}}",
+      "liveCall": "Appel en cours",
+      "liveCalls_one": "{{count}} appel en cours",
+      "liveCalls_many": "{{count}} d'appels en cours",
+      "liveCalls_other": "{{count}} appels en cours",
+      "noActivity": "Aucune activité"
+    },
+    "chips": {
+      "chats_one": "{{total}} clavardage en attente",
+      "chats_many": "{{total}} de clavardages en attente",
+      "chats_other": "{{total}} clavardages en attente",
+      "followUps_one": "{{total}} suivi",
+      "followUps_many": "{{total}} de suivis",
+      "followUps_other": "{{total}} suivis",
+      "questions_one": "{{total}} question",
+      "questions_many": "{{total}} de questions",
+      "questions_other": "{{total}} questions",
+      "setup": "Non configurée",
+      "setupOnboarding": "Sa configuration n'est pas terminée.",
+      "setupNumber": "Elle n'a pas encore de numéro de téléphone.",
+      "more": "+{{count}}"
+    },
+    "minutes": {
+      "of": "{{used}} sur {{included}}",
+      "limitReached": "Limite atteinte",
+      "custom": "{{used}} utilisées",
+      "noLimit": "Sans limite",
+      "extra": "+{{minutes}} min en recharges",
+      "planHint": "Minutes utilisées ce mois-ci, sur celles que le forfait comprend.",
+      "packHint": "Minutes utilisées, sur celles que contiennent les forfaits prépayés de l'entreprise.",
+      "blockedHint": "Les minutes sont épuisées, donc aucun appel ne peut commencer."
+    },
+    "plan": {
+      "prepaid": "Prépayé"
+    },
+    "notices": {
+      "counting_one": "Le décompte de {{total}} entreprise est encore en cours. Ses chiffres sur 30 jours s'afficheront d'ici quelques minutes.",
+      "counting_many": "Le décompte de {{total}} d'entreprises est encore en cours. Leurs chiffres sur 30 jours s'afficheront d'ici quelques minutes.",
+      "counting_other": "Le décompte de {{total}} entreprises est encore en cours. Leurs chiffres sur 30 jours s'afficheront d'ici quelques minutes.",
+      "stale": "Les chiffres sur 30 jours ont été comptés pour la dernière fois {{when}}. Ils peuvent donc être en retard."
+    },
+    "empty": {
+      "noMatchTitle": "Aucune entreprise ne correspond",
+      "noMatchSearch": "Rien ne correspond à « {{query}} ». Vérifiez l'orthographe, ou cherchez une partie d'un nom ou d'un numéro de téléphone.",
+      "noMatchFilter": "Aucune de vos entreprises n'est dans ce groupe pour l'instant.",
+      "clearSearch": "Effacer la recherche",
+      "showAll": "Afficher toutes les entreprises",
+      "noneTitle": "Aucune entreprise pour l'instant",
+      "noneDescription": "Créez votre première entreprise pour la voir ici."
+    },
+    "error": {
+      "title": "Impossible de charger vos entreprises.",
+      "retry": "Réessayer"
+    },
+    "openFailed": "Impossible d'ouvrir cette entreprise. Réessayez.",
+    "footer": {
+      "label": "Pages",
+      "showing_one": "{{from}} à {{to}} sur {{total}} entreprise",
+      "showing_many": "{{from}} à {{to}} sur {{total}} d'entreprises",
+      "showing_other": "{{from}} à {{to}} sur {{total}} entreprises",
+      "rowsPerPage": "Lignes par page",
+      "previous": "Précédent",
+      "next": "Suivant"
+    },
+    "cards": {
+      "calls": "Appels · 30 jours",
+      "messages": "Clavardages · 30 jours",
+      "minutes": "Minutes utilisées"
+    }
   }
 }
