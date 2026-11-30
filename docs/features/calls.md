@@ -66,7 +66,7 @@ There's no list of archived calls yet: reach one from its contact or a link to i
 
 ## Block a caller's number
 
-On `develop/r3`, an owner or admin can block the number a phone call came from, on the call's page. **Block number**, beside **Archive**, asks first in a dialog that names the number, and **Unblock number** undoes it the same way. A phone contact is one number per business, so the block is the caller's contact's `operator_blocked_at`, the same one **Contacts** sets. Checked against `develop/r3` at `ad80484`.
+Since fork PR #262, on `develop/r3`, an owner or admin can block the number a phone call came from, on the call's page. **Block number**, beside **Archive**, asks first in a dialog that names the number, and **Unblock number** undoes it the same way. A phone contact is one number per business, so the block is the caller's contact's `operator_blocked_at`, the same one **Contacts** sets. Checked against `develop/r3` at `ad80484`.
 
 - **What a block does:** from the number's next call, its calls are declined with SIP 603 before the receptionist answers and show in **Calls** as **Blocked**, at 0 seconds. Its texts are saved but get no keyword reply and no team alert, and texts to it are held, appointment texts included. A call that's still running goes on.
 - **Minutes:** a blocked caller reserves no minutes and is never billed (`startCall` in `packages/domain/src/server/voice.ts`), so the caller is declined, not told the line is busy, even when the plan has no minutes left. Before, the call reserved minutes first and gave them back.

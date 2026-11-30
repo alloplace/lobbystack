@@ -1,6 +1,6 @@
 # Take number blocking further
 
-Since 2026-11-30, on `develop/r3`, an owner or admin can block the number a phone call came from on the call's page, and **Contacts** lists the blocked numbers ([block a caller's number](../features/calls.md#block-a-callers-number)). The plan of the same day left these extras for later, each its own pull request. The efforts are the plan's estimates for one developer. Checked against `develop/r3` at `ad80484`.
+Since fork PR #262 of 2026-11-30, on `develop/r3`, an owner or admin can block the number a phone call came from on the call's page, and **Contacts** lists the blocked numbers ([block a caller's number](../features/calls.md#block-a-callers-number)). The plan of the same day left these extras for later, each its own pull request. The efforts are the plan's estimates for one developer. Checked against `develop/r3` at `ad80484`.
 
 - **Status:** ready when needed. Declining calls with no caller ID waits on the spam settings' decisions.
 - **Effort:** a quarter of a day to a day each.
