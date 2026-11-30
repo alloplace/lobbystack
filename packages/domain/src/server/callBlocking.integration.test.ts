@@ -3,11 +3,12 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditLogs, billingUsageEvents, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, outboxMessages, phoneNumbers, receptionistProfiles, smsConsentEvents, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
+import { setCallCallerBlocked } from "./callBlocking";
 import { listContacts } from "./contacts";
 import { blockLiveCaller, finishLiveCall, startLivePhoneCall } from "./liveCalls";
 import { setContactSmsManualBlock } from "./sms";
 import { periodKeyFor } from "./usage";
-import { getCallDetail, setCallCallerBlocked } from "./voice";
+import { getCallDetail } from "./voice";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
 const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
