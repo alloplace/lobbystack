@@ -53,7 +53,10 @@ export async function setContactBlockInTransaction(
     await tx.insert(smsConsentEvents).values({ businessId: input.businessId, contactId: contact.id, phone: contact.phone, recipientType: "contact", action: input.blocked ? "manual_blocked" : "manual_unblocked", source: `operator:${input.userId}` });
   }
   // The number stays out of the payload: audit rows outlive the business.
-  await tx.insert(auditLogs).values({ businessId: input.businessId, ...(input.userId !== null ? { actorUserId: input.userId } : {}), eventType: input.blocked ? "contact.blocked" : "contact.unblocked", entityType: "contact", entityId: contact.id, payload: { source: input.source, ...(input.callId ? { callId: input.callId } : {}) } });
+  // The row takes the block's own time, not the transaction's start, so the
+  // block in force finds its row (getCallDetail) and rows sort in the order
+  // their row locks were taken.
+  await tx.insert(auditLogs).values({ businessId: input.businessId, ...(input.userId !== null ? { actorUserId: input.userId } : {}), eventType: input.blocked ? "contact.blocked" : "contact.unblocked", entityType: "contact", entityId: contact.id, payload: { source: input.source, ...(input.callId ? { callId: input.callId } : {}) }, createdAt: now, updatedAt: now });
   const change = `${input.blocked ? "blocked" : "unblocked"}:${now.getTime()}`;
   // Contact lists refresh on conversation.updated, as when a contact is deleted.
   await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "contact", aggregateId: contact.id, dedupeKey: `contact:${contact.id}:${change}`, payload: { type: "conversation.updated", entityId: contact.id } });

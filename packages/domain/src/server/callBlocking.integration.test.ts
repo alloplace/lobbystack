@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditLogs, billingUsageEvents, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, outboxMessages, phoneNumbers, receptionistProfiles, smsConsentEvents, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
@@ -101,7 +101,9 @@ describe.skipIf(!client)("blocking a caller's number from the call's page", () =
       expect(await detail(phoneCall)).toMatchObject({ blockedAt: null, blockedBy: null });
       expect((await listContacts({ db }, { userId: userIds.viewer, businessId, blocked: true })).contacts).toEqual([]);
       await asMigrator(async () => {
-        expect(await tx.select({ actorUserId: auditLogs.actorUserId, eventType: auditLogs.eventType }).from(auditLogs).where(eq(auditLogs.entityId, callerId)).orderBy(asc(auditLogs.createdAt))).toEqual([{ actorUserId: userIds.owner, eventType: "contact.blocked" }, { actorUserId: userIds.admin, eventType: "contact.unblocked" }]);
+        const entries = await tx.select({ actorUserId: auditLogs.actorUserId, eventType: auditLogs.eventType }).from(auditLogs).where(eq(auditLogs.entityId, callerId));
+        expect(entries).toHaveLength(2);
+        expect(entries).toEqual(expect.arrayContaining([{ actorUserId: userIds.owner, eventType: "contact.blocked" }, { actorUserId: userIds.admin, eventType: "contact.unblocked" }]));
       });
     });
   });

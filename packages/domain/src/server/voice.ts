@@ -579,9 +579,11 @@ export async function getCallDetail(
       .where(and(eq(calls.id, input.callId), eq(calls.businessId, input.businessId)))
       .limit(1))[0];
     if (!row) return null;
-    // Who blocked the caller's number, from the audit row of the block in force. Blocks from before these rows say nothing.
+    // Who blocked the caller's number, from the audit row of the block in force,
+    // which has the block's own time (setContactBlockInTransaction). Blocks from
+    // before these rows say nothing.
     const block = row.contactId && row.contactBlockedAt
-      ? (await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, input.businessId), eq(auditLogs.entityType, "contact"), eq(auditLogs.entityId, row.contactId), eq(auditLogs.eventType, "contact.blocked"))).orderBy(desc(auditLogs.createdAt)).limit(1))[0]
+      ? (await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, input.businessId), eq(auditLogs.entityType, "contact"), eq(auditLogs.entityId, row.contactId), eq(auditLogs.eventType, "contact.blocked"), eq(auditLogs.createdAt, row.contactBlockedAt))).limit(1))[0]
       : undefined;
     const blockedBy: "team" | "receptionist" | null = block ? (block.payload?.source === "receptionist" ? "receptionist" : "team") : null;
 
