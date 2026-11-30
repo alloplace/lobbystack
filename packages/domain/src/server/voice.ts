@@ -113,6 +113,8 @@ export async function startCall(
       throw new Error("Call contact could not be created.");
     }
     if (caller?.created) await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "contact.created", resourceId: contactId });
+    // A blocked caller is declined before anyone answers, so the call reserves
+    // no minutes and is never billed, even when the plan has none left.
     const blocked = Boolean(caller?.contact.operatorBlockedAt);
     const receptionist = input.receptionistId && isUuid(input.receptionistId) ? { receptionistId: input.receptionistId } : {};
     const conversationId = existing[0]?.conversationId ?? (await tx.insert(conversations).values({ businessId: input.businessId, contactId, channel: "voice", status: "open", automationState: "ai_active", ...receptionist }).returning({ id: conversations.id }))[0]?.id;
@@ -132,7 +134,7 @@ export async function startCall(
       sessionPurpose: input.sessionPurpose,
       prospectDemoId: input.prospectDemoId,
       ...(input.transport === "web_voice" ? { webCallMaxDurationMs: normalizeWebCallMaxDurationMs(input.maxDurationMs) } : {}),
-      ...(input.billable === false ? { billingExcluded: true } : {}),
+      ...(input.billable === false || blocked ? { billingExcluded: true } : {}),
       ...(blocked ? { status: "blocked", disposition: "blocked_contact" } : {}),
       gatewaySessionId: input.gatewaySessionId,
       ...(input.twilioCallSid ? { twilioCallSid: input.twilioCallSid } : {}),
@@ -144,7 +146,7 @@ export async function startCall(
     }
     let webCallMaxDurationMs = input.transport === "web_voice" ? normalizeWebCallMaxDurationMs(input.maxDurationMs) : undefined;
     let reservedSeconds: number | undefined;
-    if (input.billable !== false) {
+    if (input.billable !== false && !blocked) {
       if (input.transport === "web_voice") {
         const allowance = await reserveWebVoiceUsageInTransaction(tx, { businessId: input.businessId, callId, ...(input.maxDurationMs !== undefined ? { maxDurationMs: input.maxDurationMs } : {}) });
         if (!allowance.allowed) {
@@ -577,6 +579,13 @@ export async function getCallDetail(
       .where(and(eq(calls.id, input.callId), eq(calls.businessId, input.businessId)))
       .limit(1))[0];
     if (!row) return null;
+    // Who blocked the caller's number, from the audit row of the block in force,
+    // which has the block's own time (setContactBlockInTransaction). Blocks from
+    // before these rows say nothing.
+    const block = row.contactId && row.contactBlockedAt
+      ? (await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, input.businessId), eq(auditLogs.entityType, "contact"), eq(auditLogs.entityId, row.contactId), eq(auditLogs.eventType, "contact.blocked"), eq(auditLogs.createdAt, row.contactBlockedAt))).limit(1))[0]
+      : undefined;
+    const blockedBy: "team" | "receptionist" | null = block ? (block.payload?.source === "receptionist" ? "receptionist" : "team") : null;
 
     const transcript = await tx.select({ id: transcripts.id, sequence: transcripts.sequence, speaker: transcripts.speaker, text: transcripts.text, confidence: transcripts.confidence, final: transcripts.final, createdAt: transcripts.createdAt, translation: transcripts.translation, translationLocale: transcripts.translationLocale, sourceLocale: transcripts.sourceLocale }).from(transcripts).where(and(eq(transcripts.callId, input.callId), eq(transcripts.businessId, input.businessId))).orderBy(asc(transcripts.sequence));
     // Translate is offered once the call's summary job has run, which translates the call first.
@@ -610,7 +619,7 @@ export async function getCallDetail(
         archivedAt: row.archivedAt,
         receptionist: row.receptionistId ? { id: row.receptionistId, name: row.receptionistName } : null,
       },
-      contact: row.contactId ? { id: row.contactId, name: row.contactName, phone: row.contactPhone, email: row.contactEmail, blockedAt: row.contactBlockedAt } : null,
+      contact: row.contactId ? { id: row.contactId, name: row.contactName, phone: row.contactPhone, email: row.contactEmail, blockedAt: row.contactBlockedAt, blockedBy } : null,
       outcome: row.reason === row.disposition ? null : row.reason,
       timeline,
       transcript,

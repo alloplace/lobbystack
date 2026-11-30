@@ -265,7 +265,7 @@ Since fork PR #84, right after the greeting every call says "You're speaking wit
 
 **A caller is turned away at once**
 
-The call shows "Blocked" and "Call was blocked before the assistant answered.": the caller's contact is blocked, and the receptionist blocks an abusive caller by itself. Open **Contacts**, then the contact, and click **Unblock contact**.
+The call shows "Blocked" and "Call was blocked before the assistant answered.": the caller's number is blocked. Someone on the team blocked it, or the receptionist did after an abusive call, which the call's page then says: "Blocked by your receptionist on" the date. Open **Contacts**, then the contact, and click **Unblock contact**. Since `develop/r3`, the call's page has **Unblock number** too, and **Contacts** lists every blocked number under **Show** > **Blocked** ([calls](../../features/calls.md#block-a-callers-number)).
 
 ## 8.6 Calls from the browser
 

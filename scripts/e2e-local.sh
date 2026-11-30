@@ -49,6 +49,7 @@ TESTS=(
   e2e/business-deletion.e2e.ts
   e2e/business-timezone.e2e.ts
   e2e/call-archive.e2e.ts
+  e2e/call-block.e2e.ts
   e2e/help-pages.e2e.ts
   e2e/message-archive.e2e.ts
   e2e/onboarding-flow.e2e.ts

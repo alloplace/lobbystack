@@ -237,7 +237,8 @@ async function answerCall(client: LiveClient, input: { sessionId: string; busine
   addToCallContext({ callId: call.callId });
   if (call.blocked) {
     await client.live.sessions.reject(input.sessionId, { status_code: 603 });
-    // Closes the record so the minute reservation doesn't stay open.
+    // Closes the record at 0 seconds. A blocked caller reserved no minutes
+    // (startCall), so a plan with none left still declines rather than says busy.
     await finishLiveCall(domain, { businessId: input.businessId, callId: call.callId, seconds: 0, end: "blocked_contact" });
     return new NextResponse(null, { status: 200 });
   }

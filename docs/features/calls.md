@@ -64,6 +64,19 @@ Since fork PR #100, an owner or admin can archive a call from its page in the da
 
 There's no list of archived calls yet: reach one from its contact or a link to it.
 
+## Block a caller's number
+
+Since fork PR #262, on `develop/r3`, an owner or admin can block the number a phone call came from, on the call's page. **Block number**, beside **Archive**, asks first in a dialog that names the number, and **Unblock number** undoes it the same way. A phone contact is one number per business, so the block is the caller's contact's `operator_blocked_at`, the same one **Contacts** sets. Checked against `develop/r3` at `ad80484`.
+
+- **What a block does:** from the number's next call, its calls are declined with SIP 603 before the receptionist answers and show in **Calls** as **Blocked**, at 0 seconds. Its texts are saved but get no keyword reply and no team alert, and texts to it are held, appointment texts included. A call that's still running goes on.
+- **Minutes:** a blocked caller reserves no minutes and is never billed (`startCall` in `packages/domain/src/server/voice.ts`), so the caller is declined, not told the line is busy, even when the plan has no minutes left. Before, the call reserved minutes first and gave them back.
+- **Where there's no button:** a website or test call, a call from a hidden number, which has no number to block, and schedulers and viewers. The server refuses them too (`setCallCallerBlocked`), and refuses to block one of the business's own numbers or a staff member's or receptionist's transfer number, with 409 `own_number`.
+- **Who blocked it:** each block and unblock, from the call's page, **Contacts** or the receptionist, goes in `audit_logs` as `contact.blocked` or `contact.unblocked`, with its `source` (`call_page`, `contacts` or `receptionist`) and the call, but not the number, since audit rows outlive the business. When the receptionist hung up on an abusive caller, the call's page says **Blocked by your receptionist on** the date, so the owner can unblock a customer who was only upset. Other open dashboards show the change at once.
+- **A declined call keeps its mark:** the header's **Blocked** badge and the button follow the number as it is now, and a call that was declined keeps a **Blocked call** mark after the number is unblocked.
+- **Contacts** has a **Show** filter, **All contacts** or **Blocked**, which lists every blocked number to unblock.
+
+A block covers one business. Blocking a number that hasn't called yet, or in all of an account's businesses, is for later ([take number blocking further](../roadmap/number-blocking-next.md)).
+
 ## Keep the end of the call in its summary
 
 Before fork PR #84, the worker saved each finished turn without waiting for it, and the summary job could start before the last turns were saved, so a summary could miss how a call ended. Now the worker finishes a call once its turn writes are saved, after 5 seconds at most. A write that takes longer logs `live.transcript_save_slow`, and the call finishes without it. The summary job (`conversation.finalizeSession`) also retries for about 3 hours, like alert deliveries, where it used to give up after about 15 seconds.

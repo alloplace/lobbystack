@@ -6,7 +6,7 @@ See everyone who has called, texted, chatted with or booked through your AI rece
 - Who can use it: Everyone on the team can see the contacts and open them. Only owners and admins can block, unblock or delete a contact.
 - Address: https://ca.alloplace.com/contacts
 
-Also known as: customers, callers, clients, people, address book, customer list, block a caller, blocked numbers, delete contact, duplicate contacts, CRM.
+Also known as: customers, callers, clients, people, address book, customer list, block a caller, blocked numbers, blocked filter, delete contact, duplicate contacts, CRM.
 
 ## What the Contacts screen is for
 
@@ -14,11 +14,12 @@ Contacts lists the people your AI receptionist has talked to. A contact is added
 
 Use it to find a customer, see how they reach you and how often, and open their page with their whole history, their answer about texts and their keypad PIN. The contacts with the most recent activity come first.
 
-Owners and admins can also block a contact, which stops texts to them and hangs up their phone calls, and delete a contact that has no history.
+Owners and admins can also block a contact, which stops texts to them and hangs up their phone calls, see every blocked contact at once, and delete a contact that has no history.
 
 ## What you see on the Contacts screen
 
 - **Search contacts...**: Finds contacts whose name, phone number or email contains what you type.
+- **Show**: Choose **Blocked** to list only blocked contacts, whose calls are declined and whose texts get no replies, or **All contacts** to see everyone. It works with the search.
 - **Contacts table**: One row per contact, most recent activity first. Select a row to open the contact's page. The columns are described below.
 - **More options**: The menu at the end of each row: **Block contact**, or **Unblock contact** for a blocked contact, and **Delete contact**. Only owners and admins can use them. For everyone else they are turned off.
 - **Pages**: When there are more than 10 contacts, choose how many show at once, from 10 to 50, under **Rows per page**, and move between pages with the arrows or the page numbers.
@@ -50,6 +51,12 @@ The columns of the list. They show what is on record and can't be edited.
 1. Open **More options** at the end of the contact's row and select **Unblock contact**.
 2. In the **Unblock contact?** dialog, confirm with **Unblock contact**. Their calls go through again, and your team can reply to their texts.
 
+## How to see every blocked contact, on the Contacts screen
+
+1. Open **Contacts** in the sidebar.
+2. Under **Show**, choose **Blocked**. The list keeps only the blocked contacts, or says **No blocked contacts.**
+3. To unblock one, open **More options** at the end of its row and select **Unblock contact**.
+
 ## How to delete a contact, on the Contacts screen
 
 1. Open **More options** at the end of the contact's row and select **Delete contact**.
@@ -59,11 +66,15 @@ The columns of the list. They show what is on record and can't be edited.
 ## Good to know about the Contacts screen
 
 - Blocking stops every text to the contact, your team's replies and appointment confirmations and reminders included, and hangs up their phone calls at once. Their texts still arrive in **Messages**, but your team isn't alerted. Blocking doesn't stop website chats or calls from a browser.
-- The receptionist can block a caller by itself when it ends a phone call because the caller was abusive. Unblock the contact if that was a mistake.
+- The receptionist can block a caller by itself when it ends a phone call because the caller was abusive, and the call's page then says **Blocked by your receptionist**. Unblock the contact if that was a mistake.
+- Owners and admins can also block or unblock a caller's number from a call's page, with **Block number** and **Unblock number**. It blocks the same contact.
 - A contact can only be deleted when it has no calls, conversations or appointments, so your history stays complete. Contacts that came from a call, a text or a booking always have one.
 - One phone number belongs to one contact, so calls and texts from the same number are grouped together. A call from a browser, or from a hidden number, has no number to group by, so each one adds its own contact.
 - Contact details can't be changed on this screen. They come from calls, texts, chats and bookings: for example, the receptionist saves a caller's name after the call when the contact had none.
 - The list updates by itself when a call ends or a message comes in.
+
+## Good to know about the Contacts screen (continued)
+
 - With several AI agents, the list shows the contacts of every receptionist together. It has no receptionist filter, and a contact doesn't say which receptionist it talked to.
 
 ## Deleting shows This contact can't be deleted because it still has linked conversations or appointments. (Contacts screen)
@@ -89,6 +100,10 @@ Each phone number is its own contact, so a person who calls or texts from two nu
 ## Search doesn't find a phone number I typed. (Contacts screen)
 
 Phone numbers are saved in international form: a plus sign, the country code and the number, with no spaces. Type a few digits in a row, without spaces, brackets or dashes.
+
+## The list says No blocked contacts. (Contacts screen)
+
+No contact is blocked. Choose **All contacts** under **Show** to see everyone.
 
 ## The list says No contacts match the current search. (Contacts screen)
 

@@ -151,7 +151,24 @@
     },
     "blocking": {
       "badge": "Blocked",
-      "blockedAtInline": "Blocked on {{time}}"
+      "blockedAtInline": "Blocked on {{time}}",
+      "blockedByReceptionistInline": "Blocked by your receptionist on {{time}}",
+      "callBadge": "Blocked call",
+      "callBlockedInline": "This number was blocked when the call came in.",
+      "blockAction": "Block number",
+      "unblockAction": "Unblock number",
+      "blockTitle": "Block this number?",
+      "blockDescription": "Calls from {{number}} will be declined before your receptionist answers, and its texts won't get replies or alerts. You can unblock it here or in Contacts.",
+      "blockConfirm": "Block number",
+      "blockSuccess": "Number blocked.",
+      "unblockTitle": "Unblock this number?",
+      "unblockDescription": "Calls from {{number}} will reach your receptionist again, and its texts will reach your team.",
+      "unblockConfirm": "Unblock number",
+      "unblockSuccess": "Number unblocked.",
+      "cancel": "Cancel",
+      "updateFailed": "Couldn't update the block.",
+      "ownNumber": "This is one of your business's own numbers, so it can't be blocked.",
+      "noNumber": "This call has no phone number to block."
     },
     "archive": {
       "action": "Archive",

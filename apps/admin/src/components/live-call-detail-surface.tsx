@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { CallRecordingPlayer } from "@/components/audio/call-recording-player";
+import { CallerBlockButton, CallerBlockStatus } from "@/components/caller-block";
 import { SurfaceErrorBoundary } from "@/components/surface-error-boundary";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { useReceptionistChoices } from "@/components/receptionists/receptionist-choices";
@@ -88,7 +89,7 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
   const { copiedField, copy } = useCopiedField();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const { businesses, business } = useActiveBusiness();
-  // Archiving hides the call from the whole team, so the server lets only owners and admins do it.
+  // Archiving hides the call from the whole team, and blocking stops a number's calls for it, so the server lets only owners and admins do either.
   const canArchive = business ? ["business_owner", "business_admin"].includes(business.role) : false;
   // With several receptionists the call says which one answered.
   const several = useReceptionistChoices(business?.businessId).receptionists.length > 1;
@@ -152,7 +153,8 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
   const callerName = getContactDisplayName({ name: contact?.name, phone: contact?.phone, email: contact?.email, channels: [call.transport] }, i18n.language, t);
   const hasPhone = hasDisplayablePhone(contact?.phone);
   const callerPhone = hasPhone ? formatPhoneNumberDisplay(contact?.phone, i18n.language) : normalizeChannel(call.transport) === "web_call" ? getChannelLabel(call.transport, t) : t("detail.noNumber");
-  const blocked = Boolean(contact?.blockedAt) || call.disposition?.includes("blocked");
+  // Only a phone call from a number the page can show has a number to block: not a website or test call, nor a hidden number.
+  const canBlockCaller = canArchive && hasPhone && normalizeChannel(call.transport) !== "web_call";
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -161,12 +163,7 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
           <h1 className="type-page-title ph-mask">{callerName}</h1>
-          {blocked ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="destructive">{t("detail.blocking.badge")}</Badge>
-              <span className="type-body-muted">{t("detail.blocking.blockedAtInline", { time: formatDate(contact?.blockedAt ?? call.endedAt ?? call.startedAt, i18n.language) })}</span>
-            </div>
-          ) : null}
+          <CallerBlockStatus blockedAt={contact?.blockedAt ?? null} blockedBy={contact?.blockedBy ?? null} declined={call.disposition?.includes("blocked") ?? false} />
           {call.archivedAt ? (
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{t("detail.archive.badge")}</Badge>
@@ -174,10 +171,14 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
             </div>
           ) : null}
         </div>
-        {canArchive ? call.archivedAt
-          ? <Button className="self-start" disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
-          : <Button className="self-start" onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>
-          : null}
+        {canArchive ? (
+          <div className="flex flex-wrap gap-2 self-start">
+            {canBlockCaller && business ? <CallerBlockButton blocked={Boolean(contact?.blockedAt)} businessId={business.businessId} callId={callId} number={callerPhone} /> : null}
+            {call.archivedAt
+              ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
+              : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>}
+          </div>
+        ) : null}
       </div>
 
       <div className={cn("grid grid-cols-2 gap-4", several && call.receptionist?.name ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4")}>
