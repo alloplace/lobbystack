@@ -17709,6 +17709,32 @@
             ],
             "description": "What that email holds. summary: the call's summary and a link to it, the default. transcript: the summary and the whole conversation. Card and ID numbers are taken out of it either way."
           },
+          "translation_locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "es",
+                  "fr",
+                  "de",
+                  "hi",
+                  "ja",
+                  "ko",
+                  "pt",
+                  "zh",
+                  "it",
+                  "uk",
+                  "ru",
+                  "ar"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The language the team reads conversations in: en, es, fr, de, hi, ja, ko, pt, zh, it, uk, ru or ar. Each call turn and chat or text message in another language gets a translation into it, shown under it on the dashboard and in the email after each call. null: translation is off. en unless changed."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -17735,6 +17761,7 @@
           "ai_traces_enabled",
           "call_transcript_recipients",
           "call_transcript_content",
+          "translation_locale",
           "created_at",
           "updated_at"
         ],
@@ -17847,6 +17874,32 @@
             "enum": [
               "summary",
               "transcript"
+            ]
+          },
+          "translation_locale": {
+            "description": "The language conversations are translated into: en, es, fr, de, hi, ja, ko, pt, zh, it, uk, ru or ar. null turns translation off. Conversations already translated keep their translations; new ones use the new language.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "es",
+                  "fr",
+                  "de",
+                  "hi",
+                  "ja",
+                  "ko",
+                  "pt",
+                  "zh",
+                  "it",
+                  "uk",
+                  "ru",
+                  "ar"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -18515,12 +18568,28 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "ISO 8601 timestamp in UTC."
+                },
+                "language": {
+                  "description": "The language the turn was spoken in, as an ISO 639 code such as es, once it has been through translation. null before that, or when it couldn't be told.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "translation": {
+                  "description": "The turn translated into the business's translation_locale. null when it was already in that language, isn't translated yet, or translation is off.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
                 "speaker",
                 "text",
-                "at"
+                "at",
+                "language",
+                "translation"
               ],
               "additionalProperties": false
             }

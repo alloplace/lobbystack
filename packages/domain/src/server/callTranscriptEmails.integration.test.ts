@@ -7,6 +7,7 @@ import { DASHBOARD_TEST_CALL_WIDGET_ID, PROSPECT_DEMO_WIDGET_ID } from "@lobbyst
 
 import { loadCallTranscriptEmail, queueCallTranscriptEmailsInTransaction, saveCallTranscriptSettingsInTransaction, type CallTranscriptSettings } from "./callTranscriptEmails";
 import { finalizeConversationSession } from "./conversations";
+import { loadCallTranslationInput } from "./conversationTranslations";
 import { defaultOperatorNotificationEventPreferences, getNotificationPreferences, setNotificationPreferences } from "./notifications";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
@@ -170,6 +171,28 @@ describe.skipIf(!testUrl)("emails after a call against PostgreSQL under worker R
           { speaker: "caller", text: "Hi, are you open on Friday afternoon?", atSeconds: 3 },
         ],
       });
+    });
+  });
+
+  it("hold each turn's translation into the language the team reads, saved with the summary, unless the business turned translation off", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx, { settings: { content: "transcript" }, turns: [["assistant", "Thanks for calling Maple Dental, how can I help?"], ["caller", "Hola, ¿abren el viernes por la tarde?"], ["assistant", "Yes, until 5."]] });
+      await asWorker(tx);
+      const pending = await loadCallTranslationInput({ db: fixture.db }, { businessId: fixture.businessId, callId: fixture.callId, unlessFinalized: true });
+      // Only the caller's turn was in another language.
+      const translations = { targetLocale: "en" as const, turns: pending!.turns.map((turn) => ({ id: turn.id, revision: turn.revision!, language: turn.speaker === "customer" ? "es" : "en", translation: turn.speaker === "customer" ? "Hi, are you open on Friday afternoon?" : null })) };
+      await finalizeConversationSession({ db: fixture.db }, { businessId: fixture.businessId, callId: fixture.callId, generated: { summary: "Asked about Friday hours." }, translations });
+      const sent = await fixture.email(fixture.owner.userId);
+      expect("email" in sent && sent.email.turns).toEqual([
+        { speaker: "assistant", text: "Thanks for calling Maple Dental, how can I help?", atSeconds: 0 },
+        { speaker: "caller", text: "Hola, ¿abren el viernes por la tarde?", atSeconds: 5, translation: "Hi, are you open on Friday afternoon?" },
+        { speaker: "assistant", text: "Yes, until 5.", atSeconds: 10 },
+      ]);
+
+      await asOwner(tx);
+      await tx.update(businesses).set({ translationLocale: null }).where(eq(businesses.id, fixture.businessId));
+      const off = await fixture.email(fixture.admin.userId);
+      expect("email" in off && off.email.turns?.some((turn) => "translation" in turn)).toBe(false);
     });
   });
 

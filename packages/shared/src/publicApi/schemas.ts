@@ -103,6 +103,7 @@ export const apiBusinessSchema = z.object({
   ai_traces_enabled: z.boolean().describe("Whether each AI turn on calls and website chats keeps a debug trace, read with GET /ai-traces. Off by default."),
   call_transcript_recipients: callTranscriptRecipients.describe("Who on the team can get an email after each call the caller spoke on. nobody: no one. owners_and_admins: owners and admins only, the default. team: everyone on the team. Each person also turns it on for themselves: the call_transcript event in GET /notification-preferences."),
   call_transcript_content: callTranscriptContent.describe("What that email holds. summary: the call's summary and a link to it, the default. transcript: the summary and the whole conversation. Card and ID numbers are taken out of it either way."),
+  translation_locale: locale.nullable().describe(`The language the team reads conversations in: ${localeChoices}. Each call turn and chat or text message in another language gets a translation into it, shown under it on the dashboard and in the email after each call. null: translation is off. en unless changed.`),
   created_at: timestamp,
   updated_at: timestamp,
 });
@@ -117,6 +118,7 @@ export const apiBusinessUpdateSchema = z.strictObject({
   ai_traces_enabled: z.boolean().optional().describe("true keeps a debug trace of each AI turn from now on, for the ai_traces retention period. Traces hold what callers and visitors said. false stops new ones; existing ones expire as usual."),
   call_transcript_recipients: callTranscriptRecipients.optional().describe("Who on the team can get an email after each call. People it leaves out stop getting it from the next call, and their own setting stays as it was."),
   call_transcript_content: callTranscriptContent.optional().describe("transcript sends the whole conversation, and copies stay in people's mailboxes after the call's transcript expires. summary sends the summary and a link."),
+  translation_locale: locale.nullable().optional().describe(`The language conversations are translated into: ${localeChoices}. null turns translation off. Conversations already translated keep their translations; new ones use the new language.`),
 });
 
 const appointmentChangePolicyFields = {
@@ -1138,6 +1140,8 @@ export const apiTranscriptEntrySchema = z.object({
   speaker: z.enum(["caller", "receptionist", "other"]),
   text: z.string(),
   at: timestamp,
+  language: z.string().nullable().describe("The language the turn was spoken in, as an ISO 639 code such as es, once it has been through translation. null before that, or when it couldn't be told."),
+  translation: z.string().nullable().describe("The turn translated into the business's translation_locale. null when it was already in that language, isn't translated yet, or translation is off."),
 });
 
 export const apiCallDetailSchema = apiCallSchema.extend({

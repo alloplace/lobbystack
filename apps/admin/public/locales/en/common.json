@@ -238,5 +238,16 @@
     "perDays_other": "/{{amount}} days",
     "paidOnce": "paid once",
     "noEndDate": "No end date"
+  },
+  "translations": {
+    "translatedFrom": "Translated from {{sources}} into {{target}} by AI.",
+    "translatedInto": "Translated into {{target}} by AI.",
+    "notTranslated": "No translation into {{target}} yet.",
+    "partly": "Some of it isn't translated into {{target}} yet.",
+    "show": "Show translations",
+    "translate": "Translate",
+    "translating": "Translating…",
+    "byAi": "AI translation",
+    "failed": "The translation couldn't be requested. Please try again."
   }
 }

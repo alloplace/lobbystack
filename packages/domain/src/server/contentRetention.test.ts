@@ -102,10 +102,10 @@ describe("approved content retention", () => {
     await appendMessage(context, { businessId: "business", conversationId: "conversation", body: "test", direction: "inbound", channel: "sms" });
     expect(inserts.find((entry) => entry.table === messages)?.values.contentExpiresAt).toEqual(new Date("2030-01-31T00:00:00Z"));
   });
-  it("scrubs body and media together and resets the expiry marker", async () => {
+  it("scrubs body, media and translation together and resets the expiry marker", async () => {
     await runPrivacyRetentionSweep(context, { businessId: "business", now });
     const scrub = updates.find((entry) => entry.table === messages)!;
-    expect(scrub.values).toMatchObject({ body: "[content expired]", media: null, contentExpiresAt: null });
+    expect(scrub.values).toMatchObject({ body: "[content expired]", media: null, translation: null, contentExpiresAt: null });
     const query = new PgDialect().sqlToQuery(scrub.where!);
     expect(query.sql).toContain('"messages"."business_id"');
     expect(query.sql).toContain('"messages"."content_expires_at" <');

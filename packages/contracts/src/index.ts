@@ -95,6 +95,9 @@ export const realtimeEventTypes = [
   "recording.available",
   "message.upserted",
   "message.deliveryUpdated",
+  // A call's turns, or a chat's or text conversation's messages, got their translations.
+  "transcript.translated",
+  "message.translated",
   "conversation.updated",
   "appointment.updated",
   "knowledge.progressed",
@@ -280,6 +283,7 @@ export const queueForJobType = {
   "notification.dispatch": "default",
   "notification.dailySummary": "maintenance",
   "conversation.finalizeSession": "default",
+  "conversation.translate": "default",
   "conversation.expireTeamRequest": "default",
   "privacy.scrubMessage": "maintenance",
   "privacy.deleteRecording": "maintenance",

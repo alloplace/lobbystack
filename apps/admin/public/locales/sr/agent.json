@@ -365,6 +365,11 @@
       "placeholder": "Izaberite podrazumevani jezik",
       "hint": "Pozivi počinju na ovom jeziku i prelaze na jezik pozivaoca ako govori neki drugi. Napišite i pozdrav na ovom jeziku. Rezimei poziva se pišu na njemu."
     },
+    "translationLocale": {
+      "label": "Prevodi razgovore na",
+      "hint": "Pozivi, četovi sa sajta i SMS poruke na drugom jeziku prikazuju AI prevod ispod svake poruke, za vaš tim. Klijenti ga ne vide. Novi jezik važi za nove razgovore.",
+      "off": "Isključeno"
+    },
     "timezone": {
       "label": "Vremenska zona firme",
       "hint": "Recepcioner koristi ovu vremensku zonu za radno vreme i termine koje nudi klijentima.",

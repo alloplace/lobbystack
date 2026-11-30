@@ -187,6 +187,9 @@ export const businesses = pgTable(
     // an AI and the call is recorded and transcribed.
     recordingNotice: boolean("recording_notice").default(true).notNull(),
     appointmentChangePolicy: jsonb("appointment_change_policy").$type<Record<string, unknown>>(),
+    // The language the team reads conversations in: call turns and messages in another one get a translation
+    // into it. Null turns translation off. See migration 0159.
+    translationLocale: varchar("translation_locale", { length: 8 }).default("en"),
     ...legacyId,
     ...timestamps,
   },
@@ -688,6 +691,11 @@ export const messages = pgTable(
     media: jsonb("media").$type<Array<Record<string, unknown>>>(),
     revision: integer("revision").default(0).notNull(),
     contentExpiresAt: timestamp("content_expires_at", { withTimezone: true }),
+    // The message in the business's translation language, the language that is (set once translated, so another
+    // value means "not yet") and the one it was written in. See migration 0159.
+    translation: text("translation"),
+    translationLocale: varchar("translation_locale", { length: 8 }),
+    sourceLocale: varchar("source_locale", { length: 8 }),
     ...legacyId,
     ...timestamps,
   },
@@ -788,6 +796,10 @@ export const transcripts = pgTable(
     final: boolean("final").default(false).notNull(),
     revision: integer("revision").default(0).notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
+    // The turn in the business's translation language, as on messages. See migration 0159.
+    translation: text("translation"),
+    translationLocale: varchar("translation_locale", { length: 8 }),
+    sourceLocale: varchar("source_locale", { length: 8 }),
     ...timestamps,
   },
   (table) => [

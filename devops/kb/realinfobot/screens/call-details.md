@@ -3,10 +3,10 @@
 Open one call to read the transcript, play or download the recording, follow the steps the call went through and close the follow-ups your AI receptionist took.
 
 - Where to find it: Sidebar > General > Calls > Select a call
-- Who can use it: Everyone on the team can open a call, read its transcript and play or download its recording. Owners, admins and schedulers can mark follow-ups done, and only owners and admins can archive and restore calls.
+- Who can use it: Everyone on the team can open a call, read its transcript and play or download its recording. Owners, admins and schedulers can mark follow-ups done and select **Translate**, and only owners and admins can archive and restore calls.
 - Address: `/calls/{callId}`
 
-Also known as: call page, transcript, call recording, download recording, follow-up, mark done, archive call, restore call, call events, callback, call ID, copy phone number, keypad.
+Also known as: call page, transcript, call recording, download recording, follow-up, mark done, archive call, restore call, call events, callback, call ID, copy phone number, keypad, translation, translate call.
 
 ## What the Call details screen is for
 
@@ -25,7 +25,7 @@ Use it to check how the receptionist handled a caller, to follow up on a message
 
 ## What you see on the Call details screen (continued)
 
-- **Transcript**: The tab that opens first. It shows the conversation turn by turn: the caller's words on the left, marked **Caller**, and the receptionist's on the right, marked **Assistant**. Keys pressed on a phone keypad show in square brackets, such as `[pressed 1]`. When the business takes keypad PINs, the keys are hidden and show as `[pressed a key]` or `[typed a PIN]`. A key pressed in the first moment of a phone call can show as `[pressed a key]` too.
+- **Transcript**: The tab that opens first. It shows the conversation turn by turn: the caller's words on the left, marked **Caller**, and the receptionist's on the right, marked **Assistant**. Keys pressed on a phone keypad show in square brackets, such as `[pressed 1]`. When the business takes keypad PINs, the keys are hidden and show as `[pressed a key]` or `[typed a PIN]`. A key pressed in the first moment of a phone call can show as `[pressed a key]` too. When the call was in another language than the one your team reads, each turn has a translation by the AI under it, marked **AI translation**, and a line above the conversation says which language it was translated from and into, beside **Show translations**.
 - **Recording**: A player for the call's audio: **Play** and **Pause**, a bar to move through the call, the time left, and **Download audio** to save the file. Until the recording is ready, or when there is none, the tab says **No recording is available for this call**.
 - **Details**: The call's open follow-ups, each with **Mark done**, and **Call information**: the call's technical references, which support may ask for, and its **Duration**.
 
@@ -50,6 +50,16 @@ The third tab of the page.
 
 1. Open **Calls** in the sidebar and select the call.
 2. Read the conversation on the **Transcript** tab, which opens first.
+
+## How to read a call in another language, on the Call details screen
+
+1. Open the call. On the **Transcript** tab, each turn's translation shows under it, marked **AI translation**.
+2. To read the conversation without them, turn off **Show translations**. The choice is kept in this browser, for calls and messages alike.
+
+## How to translate an older call, on the Call details screen
+
+1. Open a call from before translations started, or one whose translation didn't finish. Above its transcript, owners, admins and schedulers see **Translate**.
+2. Select **Translate**. It reads **Translating…** until the translation arrives, usually within seconds, and the transcript fills in by itself.
 
 ## How to listen to or download the recording, on the Call details screen
 
@@ -93,6 +103,7 @@ The third tab of the page.
 - Transcripts, recordings and follow-ups are kept for a limited time that depends on your plan. After that, the call's page stays without them, and a follow-up still open shows as **Expired voice message**, without what the caller said.
 - Every call tells the caller, right after the greeting, that they're speaking with an AI and that the call is recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.
 - Times show in your device's time zone, in the **Time format** chosen on the **Preferences** screen.
+- A call is translated right after it ends, with its summary, so its translation shows when the summary does. The language your team reads is set in **Translate conversations into** on the **AI settings** screen. A turn already in that language, or one that is only a name or a number, gets no translation.
 
 ## The page says Call not found. Why? (Call details screen)
 
@@ -101,6 +112,10 @@ The call doesn't exist, or it belongs to another business. If you belong to seve
 ## Why is there no transcript? (Call details screen)
 
 The tab says **No transcript segments are available for this call yet** when nothing was said, for example on a call that never connected or came from a blocked contact. A transcript is also removed once it is older than your plan keeps it.
+
+## Why is there no translation under a turn? (Call details screen)
+
+The turn is already in the language your team reads, or it is too short to tell its language, such as a name or a number. A call from before translations started, or one whose translation didn't finish, shows **Translate** above the transcript to owners, admins and schedulers. When **Translate conversations into** is **Off** on the **AI settings** screen, new calls aren't translated, and when **Show translations** is off, translations are hidden.
 
 ## Why is there no recording? (Call details screen)
 

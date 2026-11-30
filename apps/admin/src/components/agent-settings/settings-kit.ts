@@ -49,7 +49,7 @@ export type SettingsChange = {
 };
 
 /** The setting web.agent.settings_saved names. */
-export type SavedSetting = "greeting" | "summary" | "summary_regenerated" | "recording_notice" | "default_locale" | "receptionist_locale" | "timezone" | "transfer_number" | "booking_mode" | "appointment_change_policy";
+export type SavedSetting = "greeting" | "summary" | "summary_regenerated" | "recording_notice" | "default_locale" | "receptionist_locale" | "translation_locale" | "timezone" | "transfer_number" | "booking_mode" | "appointment_change_policy";
 
 /**
  * Saves one change and says whether it saved; a failed save has already

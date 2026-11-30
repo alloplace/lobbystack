@@ -38,6 +38,7 @@ export * from "./contactPasscodes";
 export * from "./contactSmsConsent";
 export * from "./context";
 export * from "./conversations";
+export * from "./conversationTranslations";
 export * from "./demos";
 export * from "./feedback";
 export * from "./email";

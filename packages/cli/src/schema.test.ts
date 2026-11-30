@@ -10,7 +10,8 @@ import { tempDir } from "./testing";
 describe("request schemas as flags", () => {
   it("reads each field's type, whether it can be left out or null, and its description", () => {
     const fields = objectFields(apiComponentSchemas.BusinessUpdate)!;
-    expect(fields.map((field) => field.name)).toEqual(["name", "timezone", "locale", "website_url", "business_type", "hours", "ai_traces_enabled", "call_transcript_recipients", "call_transcript_content"]);
+    expect(fields.map((field) => field.name)).toEqual(["name", "timezone", "locale", "website_url", "business_type", "hours", "ai_traces_enabled", "call_transcript_recipients", "call_transcript_content", "translation_locale"]);
+    expect(fields.find((field) => field.name === "translation_locale")).toMatchObject({ kind: "string", optional: true, nullable: true, choices: [...runtimeLocales] });
     expect(fields.find((field) => field.name === "locale")).toMatchObject({ kind: "string", optional: true, choices: [...runtimeLocales] });
     expect(fields.find((field) => field.name === "website_url")).toMatchObject({ kind: "string", optional: true, nullable: true });
     expect(fields.find((field) => field.name === "hours")).toMatchObject({ kind: "array", element: "object", description: expect.stringContaining("Replaces the whole week") });

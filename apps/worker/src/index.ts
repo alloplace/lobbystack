@@ -1,5 +1,5 @@
 import { assertDatabaseRole, businesses, createDatabaseClient, databaseHealthCheck, enqueueOutbox, listReembedBusinesses, listSchedulerBusinesses, listSummaryBackfillBusinesses, registerPoolMetrics, withBusinessTransaction, withDispatcherTransaction } from "@lobbystack/db";
-import { createBusinessHoursExtractor, createBusinessSummarizer, createCallSummarizer, recordedGreetingEnabled } from "@lobbystack/agent-core";
+import { createBusinessHoursExtractor, createBusinessSummarizer, createCallSummarizer, createConversationTranslator, recordedGreetingEnabled } from "@lobbystack/agent-core";
 import { assertProductionSecrets, booleanSettingErrors, brandEmailLogo, brandStartupReport, currentBrand, emailSender, envFlag, isMaintenanceMode, liveModelSettingErrors } from "@lobbystack/shared";
 import type { OnboardingFollowupSender } from "@lobbystack/domain";
 import { createQueue, createRedisConnection, createWorkerOptions, enqueueJob, jobQueues, type FleetQueueCounts, type JobEnvelope, type JobQueue } from "@lobbystack/jobs";
@@ -155,6 +155,7 @@ async function main(): Promise<void> {
   // A Stripe key of another account than STRIPE_ACCOUNT_ID leaves the worker without billing.
   const billing = await checkedBilling(createBillingProvider(process.env), productAnalytics);
   const callSummarizer = createCallSummarizer();
+  const conversationTranslator = createConversationTranslator();
   const businessSummarizer = createBusinessSummarizer();
   const businessHoursExtractor = createBusinessHoursExtractor();
   await storage.ensureReady();
@@ -167,6 +168,7 @@ async function main(): Promise<void> {
     ...(crawler ? { crawler } : {}),
     ...(productAnalytics ? { productAnalytics } : {}),
     ...(callSummarizer ? { callSummarizer } : {}),
+    ...(conversationTranslator ? { conversationTranslator } : {}),
     ...(businessSummarizer ? { businessSummarizer } : {}),
     ...(businessHoursExtractor ? { businessHoursExtractor } : {}),
     ...(email ? { email } : {}),

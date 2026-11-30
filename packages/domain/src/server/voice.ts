@@ -19,6 +19,7 @@ import { recordingListState, recordingState, type RecordingState } from "./recor
 import { recordProductEventBestEffort } from "./productEvents";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { recordReceptionistJoin } from "./receptionistRecords";
+import { loadCallTranslationStateInTransaction } from "./conversationTranslations";
 
 /** Live calls run over either the phone carrier or the browser; only the transport is durable. */
 function voiceChannelForTransport(transport: string): "voice" | "web_voice" {
@@ -223,6 +224,10 @@ export async function upsertTranscript(
         final: input.final,
         ...(input.confidence !== undefined ? { confidence: Math.round(input.confidence * 100) } : {}),
         revision: sql`${transcripts.revision} + 1`,
+        // A changed turn needs a translation of its own.
+        translation: null,
+        translationLocale: null,
+        sourceLocale: null,
         updatedAt: new Date(),
       },
     }).returning({ id: transcripts.id, revision: transcripts.revision });
@@ -573,7 +578,10 @@ export async function getCallDetail(
       .limit(1))[0];
     if (!row) return null;
 
-    const transcript = await tx.select({ id: transcripts.id, sequence: transcripts.sequence, speaker: transcripts.speaker, text: transcripts.text, confidence: transcripts.confidence, final: transcripts.final, createdAt: transcripts.createdAt }).from(transcripts).where(and(eq(transcripts.callId, input.callId), eq(transcripts.businessId, input.businessId))).orderBy(asc(transcripts.sequence));
+    const transcript = await tx.select({ id: transcripts.id, sequence: transcripts.sequence, speaker: transcripts.speaker, text: transcripts.text, confidence: transcripts.confidence, final: transcripts.final, createdAt: transcripts.createdAt, translation: transcripts.translation, translationLocale: transcripts.translationLocale, sourceLocale: transcripts.sourceLocale }).from(transcripts).where(and(eq(transcripts.callId, input.callId), eq(transcripts.businessId, input.businessId))).orderBy(asc(transcripts.sequence));
+    // Translate is offered once the call's summary job has run, which translates the call first.
+    const session = (await tx.select({ summaryGeneratedAt: conversationSessions.summaryGeneratedAt }).from(conversationSessions).where(and(eq(conversationSessions.callId, input.callId), eq(conversationSessions.businessId, input.businessId))).limit(1))[0];
+    const translation = await loadCallTranslationStateInTransaction(tx, { businessId: input.businessId, callId: input.callId, finalized: Boolean(session?.summaryGeneratedAt) });
     const appointmentRows = row.contactId
       ? await tx.select({ id: appointments.id, startsAt: appointments.startsAt, endsAt: appointments.endsAt, timezone: appointments.timezone, status: appointments.status, serviceName: services.name, staffName: staff.name }).from(appointments).innerJoin(services, eq(appointments.serviceId, services.id)).innerJoin(staff, eq(appointments.staffId, staff.id)).where(and(eq(appointments.businessId, input.businessId), eq(appointments.contactId, row.contactId))).orderBy(asc(appointments.startsAt))
       : [];
@@ -606,6 +614,7 @@ export async function getCallDetail(
       outcome: row.reason === row.disposition ? null : row.reason,
       timeline,
       transcript,
+      translation,
       recording: {
         state,
         ...(row.recordingObjectId ? { objectId: row.recordingObjectId } : {}),

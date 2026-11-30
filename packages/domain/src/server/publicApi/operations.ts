@@ -133,6 +133,7 @@ import { deleteServiceInTransaction, insertServiceInTransaction, replaceBusiness
 import { NUMBER_BEING_REPLACED_MESSAGE, schedulePhoneNumberReleaseInTransaction } from "../compliance";
 import { hashContactPasscodes, removeContactPasscodesInTransaction, saveContactPasscodesInTransaction } from "../contactPasscodes";
 import type { DomainContext } from "../context";
+import { saveTranslationLocaleInTransaction } from "../conversationTranslations";
 import { cancelKnowledgeDocumentInTransaction, createKnowledgeDocumentInTransaction, createKnowledgeSnippetInTransaction, deleteKnowledgeDocumentInTransaction, deleteKnowledgeSnippetInTransaction, expandWebsiteCrawlInTransaction, KnowledgeStorageLimitError, ONBOARDING_CRAWL_PAGE_LIMIT, retryKnowledgeDocumentInTransaction, setKnowledgeDocumentActiveInTransaction, updateKnowledgeSnippetInTransaction } from "../knowledge";
 import { changeKnowledgeAudienceInTransaction, createWebsiteRuleInTransaction, deleteWebsiteRuleInTransaction, listWebsiteRulesInTransaction, setKnowledgeArticleAudienceInTransaction, type KnowledgeArticleKind, type KnowledgeAudienceChoice, type WebsiteRule } from "../knowledgeAudience";
 import { normalizeWebsiteSourceUrl } from "../knowledgeUrl";
@@ -350,13 +351,13 @@ export async function updateBusinessForApi(context: DomainContext, caller: ApiCa
   if (input.timezone !== undefined) assertTimeZone(input.timezone, "timezone");
   const fields = { ...(input.name !== undefined ? { name: input.name } : {}), ...(input.timezone !== undefined ? { timezone: input.timezone } : {}), ...(input.locale !== undefined ? { defaultLocale: input.locale } : {}), ...(input.website_url !== undefined ? { websiteUrl: input.website_url } : {}), ...(input.business_type !== undefined ? { businessType: input.business_type } : {}) };
   const callEmails = { ...(input.call_transcript_recipients !== undefined ? { callTranscriptRecipients: input.call_transcript_recipients } : {}), ...(input.call_transcript_content !== undefined ? { callTranscriptContent: input.call_transcript_content } : {}) };
-  if (!Object.keys(fields).length && input.hours === undefined && input.ai_traces_enabled === undefined && !Object.keys(callEmails).length) throw invalidRequest("Send at least one field to update.");
+  if (!Object.keys(fields).length && input.hours === undefined && input.ai_traces_enabled === undefined && !Object.keys(callEmails).length && input.translation_locale === undefined) throw invalidRequest("Send at least one field to update.");
   return await inBusiness(context, caller, async (tx) => {
     if (Object.keys(fields).length) await updateBusinessInTransaction(tx, { businessId: caller.businessId, ...fields, audit: callerAudit(caller) });
-    // Read when each AI turn finishes, so no snapshot refresh is needed.
+    // These three are read when used, by each AI turn, each call's email as it's queued and sent, and each translation, so they need no snapshot refresh.
     if (input.ai_traces_enabled !== undefined) await tx.update(businesses).set({ aiTracesEnabled: input.ai_traces_enabled, updatedAt: new Date() }).where(eq(businesses.id, caller.businessId));
-    // Read when each call's email is queued and again when it's sent.
     if (Object.keys(callEmails).length) await tx.update(businesses).set({ ...callEmails, updatedAt: new Date() }).where(eq(businesses.id, caller.businessId));
+    if (input.translation_locale !== undefined) await saveTranslationLocaleInTransaction(tx, { businessId: caller.businessId, locale: input.translation_locale, audit: callerAudit(caller) });
     if (input.hours !== undefined) {
       await tx.update(businesses).set({ updatedAt: new Date() }).where(eq(businesses.id, caller.businessId));
       try {

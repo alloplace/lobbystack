@@ -7,7 +7,7 @@ const article: HelpArticle = {
   summary: "Open one call to read the transcript, play or download the recording, follow the steps the call went through and close the follow-ups your AI receptionist took.",
   screenPaths: ["/calls/{callId}"],
   location: ["Sidebar", "General", "Calls", "Select a call"],
-  access: "Everyone on the team can open a call, read its transcript and play or download its recording. Owners, admins and schedulers can mark follow-ups done, and only owners and admins can archive and restore calls.",
+  access: "Everyone on the team can open a call, read its transcript and play or download its recording. Owners, admins and schedulers can mark follow-ups done and select **Translate**, and only owners and admins can archive and restore calls.",
   purpose: [
     "A call's page shows one call: who called, when and for how long, which receptionist answered when the business has several AI agents, what was said, the recording, and any message or request the receptionist took for your team that is still open.",
     "You reach it by selecting a call on the **Calls** screen, the title of a callback or cancellation request that came from a call in **Action required** on **Home**, or a call on a contact's **Activity** tab. The email your team can get after a call the caller spoke on links to it too.",
@@ -18,7 +18,7 @@ const article: HelpArticle = {
     { name: "Caller", description: "The caller's name as the page title. Without a saved name, it shows their number or email address, or **Phone caller** or **Web caller** when the caller left no details. **Blocked** shows, with a date, when the caller is blocked or the call was blocked. **Archived** shows, with the date, when the call has been archived." },
     { name: "Archive and Restore", description: "Owners and admins see **Archive** beside the caller's name, or **Restore** on an archived call." },
     { name: "Call events", description: "The steps the call went through, from left to right, each with its time when known: **Received**, **Connected**, **Transferred** when the receptionist tried to transfer the call, then **Completed** or **Failed**. **Failed** marks a call that was missed, busy, cancelled or couldn't start because of a technical problem, and **Transferred** has a red cross when the transfer didn't go through. A call from a blocked contact goes from **Received** straight to **Blocked**. A green check marks a step the call reached, a red cross a step that failed, and a grey circle a step not reached yet, such as **Completed** while the call is still going." },
-    { name: "Transcript", description: "The tab that opens first. It shows the conversation turn by turn: the caller's words on the left, marked **Caller**, and the receptionist's on the right, marked **Assistant**. Keys pressed on a phone keypad show in square brackets, such as `[pressed 1]`. When the business takes keypad PINs, the keys are hidden and show as `[pressed a key]` or `[typed a PIN]`. A key pressed in the first moment of a phone call can show as `[pressed a key]` too." },
+    { name: "Transcript", description: "The tab that opens first. It shows the conversation turn by turn: the caller's words on the left, marked **Caller**, and the receptionist's on the right, marked **Assistant**. Keys pressed on a phone keypad show in square brackets, such as `[pressed 1]`. When the business takes keypad PINs, the keys are hidden and show as `[pressed a key]` or `[typed a PIN]`. A key pressed in the first moment of a phone call can show as `[pressed a key]` too. When the call was in another language than the one your team reads, each turn has a translation by the AI under it, marked **AI translation**, and a line above the conversation says which language it was translated from and into, beside **Show translations**." },
     { name: "Recording", description: "A player for the call's audio: **Play** and **Pause**, a bar to move through the call, the time left, and **Download audio** to save the file. Until the recording is ready, or when there is none, the tab says **No recording is available for this call**." },
     { name: "Details", description: "The call's open follow-ups, each with **Mark done**, and **Call information**: the call's technical references, which support may ask for, and its **Duration**." },
   ],
@@ -49,6 +49,20 @@ const article: HelpArticle = {
       steps: [
         "Open **Calls** in the sidebar and select the call.",
         "Read the conversation on the **Transcript** tab, which opens first.",
+      ],
+    },
+    {
+      title: "Read a call in another language",
+      steps: [
+        "Open the call. On the **Transcript** tab, each turn's translation shows under it, marked **AI translation**.",
+        "To read the conversation without them, turn off **Show translations**. The choice is kept in this browser, for calls and messages alike.",
+      ],
+    },
+    {
+      title: "Translate an older call",
+      steps: [
+        "Open a call from before translations started, or one whose translation didn't finish. Above its transcript, owners, admins and schedulers see **Translate**.",
+        "Select **Translate**. It reads **Translating…** until the translation arrives, usually within seconds, and the transcript fills in by itself.",
       ],
     },
     {
@@ -100,6 +114,7 @@ const article: HelpArticle = {
     "Transcripts, recordings and follow-ups are kept for a limited time that depends on your plan. After that, the call's page stays without them, and a follow-up still open shows as **Expired voice message**, without what the caller said.",
     "Every call tells the caller, right after the greeting, that they're speaking with an AI and that the call is recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.",
     "Times show in your device's time zone, in the **Time format** chosen on the **Preferences** screen.",
+    "A call is translated right after it ends, with its summary, so its translation shows when the summary does. The language your team reads is set in **Translate conversations into** on the **AI settings** screen. A turn already in that language, or one that is only a name or a number, gets no translation.",
   ],
   troubleshooting: [
     {
@@ -109,6 +124,10 @@ const article: HelpArticle = {
     {
       question: "Why is there no transcript?",
       answer: "The tab says **No transcript segments are available for this call yet** when nothing was said, for example on a call that never connected or came from a blocked contact. A transcript is also removed once it is older than your plan keeps it.",
+    },
+    {
+      question: "Why is there no translation under a turn?",
+      answer: "The turn is already in the language your team reads, or it is too short to tell its language, such as a name or a number. A call from before translations started, or one whose translation didn't finish, shows **Translate** above the transcript to owners, admins and schedulers. When **Translate conversations into** is **Off** on the **AI settings** screen, new calls aren't translated, and when **Show translations** is off, translations are hidden.",
     },
     {
       question: "Why is there no recording?",
@@ -132,7 +151,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["calls", "home", "contact-details", "contacts", "messages", "appointments", "ai-settings", "notifications", "team"],
-  keywords: ["call page", "transcript", "call recording", "download recording", "follow-up", "mark done", "archive call", "restore call", "call events", "callback", "call ID", "copy phone number", "keypad"],
+  keywords: ["call page", "transcript", "call recording", "download recording", "follow-up", "mark done", "archive call", "restore call", "call events", "callback", "call ID", "copy phone number", "keypad", "translation", "translate call"],
 };
 
 export default article;

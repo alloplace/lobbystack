@@ -35,6 +35,7 @@ function setup(followUpTasks: FollowUp[] = [followUp("inbox-1")]) {
       outcome: null,
       timeline: [],
       transcript: [],
+      translation: { locale: "en", pending: 0, requestable: false },
       recording: { state: "missing" },
       appointments: [],
       followUpTasks,
@@ -77,9 +78,9 @@ describe("several follow-ups on one call", () => {
 });
 
 describe("live updates", () => {
-  it("refreshes the call as it ends and gets its summary, caller name and recording", async () => {
+  it("refreshes the call as it ends and gets its summary, caller name, recording and translations", async () => {
     setup();
     await screen.findByRole("tab", { name: "detail.tabs.details" });
-    expect(realtime.subscribe).toHaveBeenCalledWith(expect.anything(), "business", ["call", "business", "call-1"], ["call.updated", "call.completed", "recording.available", "conversation.updated"]);
+    expect(realtime.subscribe).toHaveBeenCalledWith(expect.anything(), "business", ["call", "business", "call-1"], ["call.updated", "call.completed", "recording.available", "conversation.updated", "transcript.translated"]);
   });
 });

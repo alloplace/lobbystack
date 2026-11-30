@@ -3,10 +3,10 @@
 Read and answer texts, website chats and the messages your AI receptionist took on calls, and join a website chat when a visitor asks for a person.
 
 - Where to find it: Sidebar > General > Messages
-- Who can use it: Everyone on the team can read conversations. Owners, admins and schedulers can reply, take over a website chat and hand it back to the receptionist. Viewers see the reply box and the chat buttons, but their replies and take-overs are refused. Only owners and admins can archive and restore conversations.
+- Who can use it: Everyone on the team can read conversations. Owners, admins and schedulers can reply, take over a website chat, hand it back to the receptionist and select **Translate**. Viewers see the reply box and the chat buttons, but their replies and take-overs are refused. Only owners and admins can archive and restore conversations.
 - Address: https://ca.realinfobot.com/messages
 
-Also known as: inbox, texts, SMS, text messages, website chat, live chat, conversations, reply to customers, take over chat, human handoff, archive conversation, voice messages, callback requests, opt out, unsubscribe.
+Also known as: inbox, texts, SMS, text messages, website chat, live chat, conversations, reply to customers, take over chat, human handoff, archive conversation, voice messages, callback requests, opt out, unsubscribe, translation, translate messages.
 
 ## What the Messages screen is for
 
@@ -32,7 +32,8 @@ When the business has several AI agents, each conversation names its receptionis
 
 ## What you see on the Messages screen (continued)
 
-- **Thread**: The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed. Until you open a conversation, this side reads **Select a conversation to review the thread**.
+- **Translation line**: A line above the thread when the conversation is in another language than the one your team reads: which language it was translated from and into, **Show translations** to show or hide the translations, and **Translate** when some messages still wait for a translation.
+- **Thread**: The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**.
 - **Reply box**: At the bottom of an open conversation. Type your reply and select **Send**, the arrow button. The box reads **Reply via SMS...** in a text conversation or a call, and **Reply via Web...** in a website chat. When a reply can't reach the person, the box is turned off and reads **This chat is closed** or **You can't text this contact**.
 
 ## Reply box, on the Messages screen
@@ -70,6 +71,12 @@ At the bottom of an open conversation. The box you see depends on the kind of co
 3. Write to the visitor in **Reply via Web...** and select **Send**.
 4. Select **Resume AI** when the receptionist should answer again.
 
+## How to read a conversation in another language, on the Messages screen
+
+1. Open the conversation. Each message's translation shows under it, marked **AI translation**.
+2. To read the conversation without them, turn off **Show translations** in the line above the thread. The choice is kept in this browser, for messages and calls alike.
+3. If some messages have no translation after a few minutes, select **Translate** in the same line.
+
 ## How to archive a conversation, on the Messages screen
 
 1. Open the conversation and select **Archive** at the right of its header.
@@ -104,6 +111,7 @@ At the bottom of an open conversation. The box you see depends on the kind of co
 - The list and the open conversation update by themselves as messages come in. A conversation shows its newest 500 messages.
 - On a phone, the list fills the screen. Open a conversation to read it, and use the back arrow to return to the list.
 - After a while, the text of old messages may be cleared, and how long it's kept can depend on your plan. A cleared message reads **[content expired]**, and the conversation stays.
+- Translations are for your team only. The person sees their own words, and your replies reach them as you typed them. The language your team reads is set in **Translate conversations into** on the **AI settings** screen.
 
 ## The reply box says You can't text this contact. Why? (Messages screen)
 
@@ -124,6 +132,10 @@ The receptionist didn't reply to it, for example because your business has used 
 ## Take over or Join chat shows Couldn't update the handoff state. Why? (Messages screen)
 
 Viewers can read conversations but can't take over chats or reply, and a reply from a viewer shows **Couldn't send your message**. Ask an owner, admin or scheduler to take over the chat, or ask an owner or admin to change your role on the **Team** screen. If your role allows it, try again in a moment. When the chat closed in the meantime, the message reads **This chat is closed, so it can't be taken over** instead.
+
+## Why is there no translation under a message? (Messages screen)
+
+The message is already in the language your team reads, or it is too short to tell its language, such as a name or a number. A conversation from before translations started, or a message whose translation didn't arrive within two minutes, shows **Translate** above the thread to owners, admins and schedulers. When **Translate conversations into** is **Off** on the **AI settings** screen, new messages aren't translated, and when **Show translations** is off, translations are hidden.
 
 ## Why don't I see Archive? (Messages screen)
 
