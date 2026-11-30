@@ -7,7 +7,7 @@ const article: HelpArticle = {
   summary: "Read and answer texts, website chats and the messages your AI receptionist took on calls, and join a website chat when a visitor asks for a person.",
   screenPaths: ["/messages"],
   location: ["Sidebar", "General", "Messages"],
-  access: "Everyone on the team can read conversations. Owners, admins and schedulers can reply, take over a website chat and hand it back to the receptionist. Viewers see the reply box and the chat buttons, but their replies and take-overs are refused. Only owners and admins can archive and restore conversations.",
+  access: "Everyone on the team can read conversations. Owners, admins and schedulers can reply, take over a website chat, hand it back to the receptionist and select **Translate**. Viewers see the reply box and the chat buttons, but their replies and take-overs are refused. Only owners and admins can archive and restore conversations.",
   purpose: [
     "Messages is your team's inbox. Each row is one conversation with one person: a text thread with your business number, a chat from the website widget, or a call on which the receptionist took a message for your team, such as a callback, an appointment request or a request to cancel an appointment. The conversation with the newest message is at the top.",
     "Your AI receptionist answers website chats, but it never answers texts. When someone texts your business number, a person on your team reads the text here and replies by hand. Replies to texts, and to messages the receptionist took on calls, go out as texts from your business number.",
@@ -21,7 +21,8 @@ const article: HelpArticle = {
     { name: "Conversation list", description: "Each row shows the person's name or, when no name is known, their phone number, the email a website visitor gave, or a label such as **Website visitor** or **Phone caller**. It also shows when the latest message came (the time for today, **Yesterday**, or the date) and the start of that message. A small robot icon marks a website chat, **Closed** marks a website chat that has ended, and **Wants a person** marks a visitor waiting for your team. With several AI agents and **All receptionists** chosen, the row also names the receptionist. **Load more** at the bottom shows the next 50 conversations." },
     { name: "Conversation header", description: "The person's name and, under it, their phone number, the email a website visitor gave, or **No contact channel saved**. With several AI agents, it also shows **Receptionist:** followed by its name. In an open website chat, a badge shows who is answering, beside the buttons that apply. **AI Active** means the receptionist answers, and **Take over** lets you step in. **Visitor waiting** means a visitor asked for a person: **Join chat** gives you the chat, and **Resume AI** hands it back to the receptionist without joining. **Pause AI** is a status, not a button: your team has the chat and the receptionist stays quiet there, and **Resume AI** hands it back. A website chat that has ended shows **Closed** instead, without these buttons. Owners and admins also see **Archive**, or **Restore** in an archived conversation." },
     { name: "Notice line", description: "A line under the header explains anything that affects replies: the chat is closed, with **Open new chat** when the visitor has started another one, a visitor is waiting for a person, or the person can't get texts, with the reason. An archived conversation also says **Archived on** and the date, and that a new message brings it back." },
-    { name: "Thread", description: "The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed. Until you open a conversation, this side reads **Select a conversation to review the thread**." },
+    { name: "Translation line", description: "A line above the thread when the conversation is in another language than the one your team reads: which language it was translated from and into, **Show translations** to show or hide the translations, and **Translate** when some messages still wait for a translation." },
+    { name: "Thread", description: "The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**." },
     { name: "Reply box", description: "At the bottom of an open conversation. Type your reply and select **Send**, the arrow button. The box reads **Reply via SMS...** in a text conversation or a call, and **Reply via Web...** in a website chat. When a reply can't reach the person, the box is turned off and reads **This chat is closed** or **You can't text this contact**." },
   ],
   fields: [
@@ -72,6 +73,14 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "Read a conversation in another language",
+      steps: [
+        "Open the conversation. Each message's translation shows under it, marked **AI translation**.",
+        "To read the conversation without them, turn off **Show translations** in the line above the thread. The choice is kept in this browser, for messages and calls alike.",
+        "If some messages have no translation after a few minutes, select **Translate** in the same line.",
+      ],
+    },
+    {
       title: "Archive a conversation",
       steps: [
         "Open the conversation and select **Archive** at the right of its header.",
@@ -103,6 +112,7 @@ const article: HelpArticle = {
     "The list and the open conversation update by themselves as messages come in. A conversation shows its newest 500 messages.",
     "On a phone, the list fills the screen. Open a conversation to read it, and use the back arrow to return to the list.",
     "After a while, the text of old messages may be cleared, and how long it's kept can depend on your plan. A cleared message reads **[content expired]**, and the conversation stays.",
+    "Translations are for your team only. The person sees their own words, and your replies reach them as you typed them. The language your team reads is set in **Translate conversations into** on the **AI settings** screen.",
   ],
   troubleshooting: [
     {
@@ -126,6 +136,10 @@ const article: HelpArticle = {
       answer: "Viewers can read conversations but can't take over chats or reply, and a reply from a viewer shows **Couldn't send your message**. Ask an owner, admin or scheduler to take over the chat, or ask an owner or admin to change your role on the **Team** screen. If your role allows it, try again in a moment. When the chat closed in the meantime, the message reads **This chat is closed, so it can't be taken over** instead.",
     },
     {
+      question: "Why is there no translation under a message?",
+      answer: "The message is already in the language your team reads, or it is too short to tell its language, such as a name or a number. A conversation from before translations started, or a message whose translation didn't arrive within two minutes, shows **Translate** above the thread to owners, admins and schedulers. When **Translate conversations into** is **Off** on the **AI settings** screen, new messages aren't translated, and when **Show translations** is off, translations are hidden.",
+    },
+    {
       question: "Why don't I see Archive?",
       answer: "Only owners and admins can archive and restore conversations, because archiving hides a conversation from the whole team.",
     },
@@ -147,7 +161,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["contacts", "contact-details", "website-widget", "notifications", "home", "calls", "call-details", "ai-settings", "plan"],
-  keywords: ["inbox", "texts", "SMS", "text messages", "website chat", "live chat", "conversations", "reply to customers", "take over chat", "human handoff", "archive conversation", "voice messages", "callback requests", "opt out", "unsubscribe"],
+  keywords: ["inbox", "texts", "SMS", "text messages", "website chat", "live chat", "conversations", "reply to customers", "take over chat", "human handoff", "archive conversation", "voice messages", "callback requests", "opt out", "unsubscribe", "translation", "translate messages"],
 };
 
 export default article;

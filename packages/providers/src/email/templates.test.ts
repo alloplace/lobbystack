@@ -506,6 +506,27 @@ describe("emails after a call", () => {
     expect(attachments?.[0]?.content).not.toContain("4444");
   });
 
+  it("put each turn's translation under it in grey, without its card numbers, in the reader's words", () => {
+    const { text, html } = send(call({
+      turns: [
+        { speaker: "assistant", text: "Gracias por llamar a Maple Dental.", atSeconds: 0, translation: "Thanks for calling Maple Dental." },
+        { speaker: "caller", text: "Mi tarjeta es 4111 1111 1111 1111.", atSeconds: 4, translation: "My card is 4111 1111 1111 1111." },
+        { speaker: "assistant", text: "OK", atSeconds: 9, translation: null },
+        { speaker: "caller", text: "Vale", atSeconds: 12, translation: "  " },
+      ],
+    }));
+    expect(text).toContain("\n\n0:00 Assistant: Gracias por llamar a Maple Dental.\nAI translation: Thanks for calling Maple Dental.\n\n");
+    expect(text).toContain("\n\n0:04 Caller: Mi tarjeta es [card number removed].\nAI translation: My card is [card number removed].\n\n");
+    // A turn without a translation is shown as it was said.
+    expect(text).toContain("\n\n0:09 Assistant: OK\n\n0:12 Caller: Vale\n\n");
+    expect(html).toContain('<span dir="auto">Gracias por llamar a Maple Dental.</span><br /><small><i>AI translation:</i> <span dir="auto">Thanks for calling Maple Dental.</span></small></p>');
+    expect(html).toContain(".t small { font-size: 14px; color: #6B7280; }");
+    expect(`${text}${html}`).not.toMatch(/4111/);
+    const french = send(call({ locale: "fr", turns: [{ speaker: "caller", text: "Hola, quisiera una limpieza.", atSeconds: 0, translation: "Hello, I'd like a cleaning." }] }));
+    expect(french.text).toContain("0:00 Appelant : Hola, quisiera una limpieza.\nTraduction par l'IA : Hello, I'd like a cleaning.");
+    expect(french.html).toContain("<small><i>Traduction par l&#39;IA&nbsp;:</i>");
+  });
+
   it("stop a long call's turns before Gmail clips the email, and attach the whole conversation", () => {
     const turns = Array.from({ length: 900 }, (_, index) => ({ speaker: index % 2 ? "caller" as const : "assistant" as const, text: `Turn ${index}, about as long as what a person says in one go.`, atSeconds: index * 4 }));
     // 10:30 PM in Toronto, the day before UTC's.

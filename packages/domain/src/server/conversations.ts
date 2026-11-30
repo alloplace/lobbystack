@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, ilike, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { auditLogs, businesses, calls, contacts, conversations, conversationSessions, enqueueOutbox, messages, receptionistProfiles, searchPattern, transcripts, widgetVisitors, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, PROSPECT_DEMO_WIDGET_ID } from "@lobbystack/shared";
+import { isUuid, PROSPECT_DEMO_WIDGET_ID, type RuntimeLocale } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
@@ -10,6 +10,7 @@ import { resolveCallOutcome } from "./callOutcome";
 import { queueCallTranscriptEmailsInTransaction } from "./callTranscriptEmails";
 import { findOrCreateContactByPhone } from "./contacts";
 import { buildConversationSessionSummary, extractCallerContext, normalizeCallSummaryLocale, sanitizeGeneratedCallerName, type CallSummaryLocale, type ConversationTranscriptTurn, type GeneratedCallSummary } from "./conversationSummary";
+import { queueMessageTranslationInTransaction, queueTranslationInTransaction, saveCallTranslationsInTransaction, type TranslationOutcome } from "./conversationTranslations";
 import type { DomainContext } from "./context";
 import { queueOperatorAlertInTransaction, type OperatorAlertEventKey } from "./notifications";
 import { recordProductEventBestEffort } from "./productEvents";
@@ -94,9 +95,17 @@ export async function loadCallSummaryInput(
   });
 }
 
+/** The translations of a call's turns the summary job brought back, each for the revision of the turn it translates. */
+export type CallTurnTranslations = { targetLocale: RuntimeLocale; turns: Array<TranslationOutcome & { revision: number }> };
+
+/**
+ * Closes a call's conversation with its summary. With translations, saves
+ * them with it, so the team's emails after the call hold them; with
+ * translateLater, queues a job for the turns still waiting for one.
+ */
 export async function finalizeConversationSession(
   context: DomainContext,
-  input: { businessId: string; callId: string; generated?: GeneratedCallSummary | undefined },
+  input: { businessId: string; callId: string; generated?: GeneratedCallSummary | undefined; translations?: CallTurnTranslations | undefined; translateLater?: boolean | undefined },
 ): Promise<{ sessionId?: string; finalized: boolean }> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const call = (await tx.select({ conversationId: calls.conversationId, contactId: calls.contactId, disposition: calls.disposition, startedAt: calls.startedAt, endedAt: calls.endedAt }).from(calls).where(and(eq(calls.id, input.callId), eq(calls.businessId, input.businessId))).limit(1).for("update"))[0];
@@ -122,6 +131,9 @@ export async function finalizeConversationSession(
     await tx.update(conversations).set({ ...closedConversation(new Date()), ...(summaryText ? { summary: summaryText } : {}), revision: sql`${conversations.revision} + 1` }).where(and(eq(conversations.id, call.conversationId), eq(conversations.businessId, input.businessId)));
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "conversation", aggregateId: call.conversationId, dedupeKey: `conversation:${call.conversationId}:finalized:${session.id}`, payload: { type: "conversation.updated", entityId: call.conversationId } });
     await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "call.completed", resourceId: input.callId });
+    // conversation.updated above refreshes the call's page, translations and all.
+    if (input.translations?.turns.length) await saveCallTranslationsInTransaction(tx, { businessId: input.businessId, callId: input.callId, ...input.translations, publish: false });
+    if (input.translateLater) await queueTranslationInTransaction(tx, { businessId: input.businessId, target: { callId: input.callId }, key: "after-call" });
     // The team's emails after the call go out once its summary is saved.
     await queueCallTranscriptEmailsInTransaction(tx, { businessId: input.businessId, callId: input.callId, transcript });
     return { sessionId: session.id, finalized: true };
@@ -184,6 +196,7 @@ export async function insertMessageInTransaction(tx: DatabaseTransaction, input:
     // Who wrote it, so the website chat's live updates can pick out a team member's reply.
     payload: { type: "message.upserted", entityId: message.id, conversationId: input.conversationId, direction: input.direction, aiGenerated: input.aiGenerated ?? false },
   });
+  await queueMessageTranslationInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, messageId: message.id });
   if (input.direction === "outbound" && input.channel === "sms") {
     await enqueueOutbox(tx, {
       topic: "sms.send",
@@ -595,11 +608,12 @@ export async function listConversationsInTransaction(tx: DatabaseTransaction, fi
 }
 
 /**
- * One thread, archived or not, oldest message first.
+ * One thread, archived or not, oldest message first, each message with its
+ * translation (docs/features/translations.md) and when retention blanks it.
  * shortcut: returns the newest 500 messages; add "load older" paging if threads grow past that.
  */
 export async function readConversationThreadInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }) {
-  const thread = await tx.select({ id: messages.id, ...conversationFields, messageChannel: messages.channel, body: messages.body, direction: messages.direction, status: messages.status, providerStatus: messages.providerStatus, createdAt: messages.createdAt })
+  const thread = await tx.select({ id: messages.id, ...conversationFields, messageChannel: messages.channel, body: messages.body, direction: messages.direction, status: messages.status, providerStatus: messages.providerStatus, createdAt: messages.createdAt, contentExpiresAt: messages.contentExpiresAt, translation: messages.translation, translationLocale: messages.translationLocale, sourceLocale: messages.sourceLocale })
     .from(messages).innerJoin(conversations, eq(messages.conversationId, conversations.id))
     .leftJoin(contacts, eq(conversations.contactId, contacts.id))
     .leftJoin(widgetVisitors, eq(conversations.widgetVisitorId, widgetVisitors.id))

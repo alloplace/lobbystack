@@ -180,7 +180,7 @@ describe.skipIf(!testUrl)("reliability against dedicated PostgreSQL roles", () =
         await tx.insert(businesses).values({ id: businessId, slug: businessId, name: "Retention test", timezone: "UTC", businessType: "test" });
         await tx.insert(conversations).values({ id: conversationId, businessId, channel: "voice" });
         await tx.insert(calls).values({ id: callId, businessId, conversationId, providerCallId: randomUUID(), transport: "web", status: "completed", startedAt: now });
-        const [expired] = await tx.insert(messages).values({ businessId, conversationId, direction: "inbound", channel: "sms", body: "expired", media: [{ url: "https://example.invalid/test" }], contentExpiresAt: new Date(0) }).returning();
+        const [expired] = await tx.insert(messages).values({ businessId, conversationId, direction: "inbound", channel: "sms", body: "caducado", media: [{ url: "https://example.invalid/test" }], translation: "expired", translationLocale: "en", sourceLocale: "es", contentExpiresAt: new Date(0) }).returning();
         await tx.insert(transcripts).values([
           { businessId, callId, sequence: 1, speaker: "caller", text: "expired", expiresAt: new Date(0) },
           { businessId, callId, sequence: 2, speaker: "caller", text: "retained", expiresAt: new Date(now.getTime() + 86400000) },
@@ -193,7 +193,8 @@ describe.skipIf(!testUrl)("reliability against dedicated PostgreSQL roles", () =
         expect(await runPrivacyRetentionSweep(context, { businessId, now })).toMatchObject({ scrubbedMessages: 0, deletedTranscripts: 0 });
         await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (workerTx) => {
           const [message] = await workerTx.select().from(messages).where(eq(messages.id, expired!.id));
-          expect(message).toMatchObject({ body: "[content expired]", media: null, contentExpiresAt: null });
+          // Its translation said what it said, so it goes too.
+          expect(message).toMatchObject({ body: "[content expired]", media: null, translation: null, contentExpiresAt: null });
           const remaining = await workerTx.select().from(transcripts).where(eq(transcripts.callId, callId));
           expect(remaining.map((row) => row.text)).toEqual(["retained"]);
         });

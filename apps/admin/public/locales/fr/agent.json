@@ -365,6 +365,11 @@
       "placeholder": "Choisir une langue par défaut",
       "hint": "Les appels commencent dans cette langue, puis passent à celle de l'appelant s'il en parle une autre. Rédigez aussi votre message d'accueil dans cette langue. Les résumés d'appel y sont écrits."
     },
+    "translationLocale": {
+      "label": "Traduire les conversations en",
+      "hint": "Les appels, chats du site web et SMS dans une autre langue affichent une traduction par l’IA sous chaque message, pour votre équipe. Les clients ne la voient pas. Une nouvelle langue s’applique aux nouvelles conversations.",
+      "off": "Désactivé"
+    },
     "timezone": {
       "label": "Fuseau horaire de l’entreprise",
       "hint": "Votre réceptionniste utilise ce fuseau horaire pour vos heures d’ouverture et les créneaux qu’il propose aux clients.",

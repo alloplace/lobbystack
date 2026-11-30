@@ -7,6 +7,7 @@ import { deploymentAppName } from "./branding";
 import { findOrCreateContactByPhone } from "./contacts";
 import type { DomainContext } from "./context";
 import { contentExpiryForPlan, isContentRetentionEnabled, resolveBusinessBillingPlan } from "./contentRetentionPolicy";
+import { queueMessageTranslationInTransaction } from "./conversationTranslations";
 import { queueOperatorAlertInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { businessSmsNumber } from "./smsSender";
@@ -167,6 +168,8 @@ export async function receiveInboundSms(
     // A customer's text brings an archived conversation back to the Messages list.
     await tx.update(conversations).set({ updatedAt: new Date(), archivedAt: null }).where(and(eq(conversations.id, conversation.id), eq(conversations.businessId, input.businessId)));
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "message", aggregateId: message.id, dedupeKey: `message:${message.id}:created`, payload: { type: "message.upserted", entityId: message.id, conversationId: conversation.id } });
+    // Translated into the business's language like every message, with the keyword reply below.
+    await queueMessageTranslationInTransaction(tx, { businessId: input.businessId, conversationId: conversation.id, messageId: message.id });
     const optOutType = typeof input.payload?.OptOutType === "string" && input.payload.OptOutType ? input.payload.OptOutType : undefined;
     const consentUpdate = classifySmsConsentUpdate({ body: input.body, ...(optOutType !== undefined ? { optOutType } : {}) });
     const keywordReply = classifySmsKeywordReply({ body: input.body, ...(optOutType !== undefined ? { optOutType } : {}) }, appName);

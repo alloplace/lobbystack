@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const fixture = vi.hoisted(() => ({ detail: vi.fn(), complete: vi.fn(), archive: vi.fn() }));
+const fixture = vi.hoisted(() => ({ detail: vi.fn(), complete: vi.fn(), archive: vi.fn(), translate: vi.fn() }));
 vi.mock("@/lib/api-helpers", async (original) => ({
   ...await original<typeof import("@/lib/api-helpers")>(),
   requireOperatorBusiness: async () => ({ session: { user: { id: "user_1" } }, businessId: "business_1" }),
 }));
 vi.mock("@/lib/domain-context", () => ({ createDomainContext: () => ({ db: "app" }) }));
 vi.mock("@/lib/storage", () => ({ getStorageProvider: () => ({}) }));
-vi.mock("@lobbystack/domain", () => ({ getCallDetail: fixture.detail, completeVoiceFollowUpTasks: fixture.complete, setCallArchived: fixture.archive, createObjectDownload: vi.fn() }));
+vi.mock("@lobbystack/domain", () => ({ getCallDetail: fixture.detail, completeVoiceFollowUpTasks: fixture.complete, setCallArchived: fixture.archive, requestCallTranslation: fixture.translate, createObjectDownload: vi.fn() }));
 
 import { GET as getRecording } from "./recording/route";
 import { GET, PATCH } from "./route";
@@ -23,6 +23,7 @@ describe("call detail API with a malformed call id", () => {
       await getRecording(new Request("http://localhost:3000/api/calls/abc/recording"), params),
       await PATCH(new Request("http://localhost:3000/api/calls/abc", { method: "PATCH", body: JSON.stringify({ action: "complete_follow_up" }) }), params),
       await PATCH(new Request("http://localhost:3000/api/calls/abc", { method: "PATCH", body: JSON.stringify({ action: "archive" }) }), params),
+      await PATCH(new Request("http://localhost:3000/api/calls/abc", { method: "PATCH", body: JSON.stringify({ action: "translate" }) }), params),
     ];
     for (const response of responses) {
       expect(response.status).toBe(404);
@@ -31,6 +32,27 @@ describe("call detail API with a malformed call id", () => {
     expect(fixture.detail).not.toHaveBeenCalled();
     expect(fixture.complete).not.toHaveBeenCalled();
     expect(fixture.archive).not.toHaveBeenCalled();
+    expect(fixture.translate).not.toHaveBeenCalled();
+  });
+});
+
+describe("translating a call", () => {
+  const callId = "5050b922-84a8-4b5e-9d55-1f2a3b4c5d6e";
+  const patch = () => PATCH(new Request(`http://localhost:3000/api/calls/${callId}`, { method: "PATCH", body: JSON.stringify({ action: "translate" }) }), { params: Promise.resolve({ callId }) });
+
+  it("queues the turns still waiting, and says when none were", async () => {
+    fixture.translate.mockResolvedValueOnce({ queued: true }).mockResolvedValueOnce({ queued: false });
+    expect(await (await patch()).json()).toEqual({ queued: true });
+    expect(await (await patch()).json()).toEqual({ queued: false });
+    expect(fixture.translate).toHaveBeenCalledWith({ db: "app" }, { userId: "user_1", businessId: "business_1", callId });
+    expect(fixture.archive).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a call the business doesn't have", async () => {
+    fixture.translate.mockResolvedValue(null);
+    const response = await patch();
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "Call not found.", code: "not_found" });
   });
 });
 

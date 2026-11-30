@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { appendMessage, findNewerWidgetChatInTransaction, listConversationsInTransaction, loadSmsReachInTransaction, readConversationThreadInTransaction, setAutomationState, setConversationArchived, type ConversationChannelFilter } from "@lobbystack/domain";
+import { appendMessage, findNewerWidgetChatInTransaction, listConversationsInTransaction, loadSmsReachInTransaction, loadThreadTranslationStateInTransaction, readConversationThreadInTransaction, requestConversationTranslation, setAutomationState, setConversationArchived, type ConversationChannelFilter } from "@lobbystack/domain";
 import { isUuid, smsFailureReason } from "@lobbystack/shared";
 import { asApiResponse, businessIdFromRequest, jsonError, readJson, withOperatorTransaction } from "@/lib/api-helpers";
 import { createDomainContext } from "@/lib/domain-context";
@@ -14,6 +14,8 @@ export const dynamic = "force-dynamic";
  * answered. With it: that thread, archived or not,
  * each text with why it failed when it never went out, and where a reply goes: for a website chat that closed, the
  * visitor's newer chat; for any other conversation, which takes replies by text, why a text can't reach the contact.
+ * Each message carries its translation and whether one is on its way, and translation says the business's
+ * language and whether Translate is worth offering (docs/features/translations.md).
  */
 export async function GET(request: Request) {
   try {
@@ -27,10 +29,12 @@ export async function GET(request: Request) {
         const conversation = thread[0];
         const closedChat = conversation?.channel === "web_chat" && conversation.conversationStatus !== "open";
         const smsReach = conversation && conversation.channel !== "web_chat" ? await loadSmsReachInTransaction(tx, { businessId, conversationId }) : null;
+        const translation = await loadThreadTranslationStateInTransaction(tx, { businessId, messages: thread });
         return {
-          messages: thread.map(({ providerStatus, ...message }) => ({ ...message, failureReason: message.status === "failed" ? smsFailureReason(providerStatus) : null })),
+          messages: thread.map(({ providerStatus, contentExpiresAt: _expiresAt, ...message }) => ({ ...message, failureReason: message.status === "failed" ? smsFailureReason(providerStatus) : null, translationPending: translation.translating.has(message.id) })),
           newerConversationId: closedChat ? await findNewerWidgetChatInTransaction(tx, { businessId, conversationId }) : null,
           smsReplyHold: smsReach && !smsReach.ok ? smsReach.reason : null,
+          translation: { locale: translation.locale, requestable: translation.requestable },
         };
       }
       const limit = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("limit")) || 50), 1), 100);
@@ -61,6 +65,13 @@ export async function PATCH(request: Request) {
   try {
     const body = await readJson(request) as { conversationId?: string; automationState?: "ai_active" | "human_handoff"; action?: string };
     const businessId = businessIdFromRequest(request);
+    if (body?.action === "translate") {
+      if (!businessId || !isUuid(body.conversationId)) return jsonError("businessId and a conversationId UUID are required.", 400);
+      const session = await (await import("@/lib/api-helpers")).requireApiSession(request);
+      // Translates the messages still waiting into the business's language, in a job; queued is false when none wait.
+      const requested = await requestConversationTranslation(createDomainContext(), { userId: session.user.id, businessId, conversationId: body.conversationId });
+      return requested ? NextResponse.json(requested) : jsonError("Conversation not found.", 404, "not_found");
+    }
     if (body?.action === "archive" || body?.action === "restore") {
       if (!businessId || !isUuid(body.conversationId)) return jsonError("businessId and a conversationId UUID are required.", 400);
       const session = await (await import("@/lib/api-helpers")).requireApiSession(request);

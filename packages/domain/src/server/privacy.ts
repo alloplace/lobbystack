@@ -18,8 +18,9 @@ export async function runPrivacyRetentionSweep(
       .set({ title: EXPIRED_FOLLOW_UP_TITLE, body: EXPIRED_FOLLOW_UP_BODY, metadata: null, contentRetentionStatus: "scrubbed", updatedAt: now })
       .where(and(eq(inboxItems.businessId, input.businessId), eq(inboxItems.contentRetentionStatus, "active"), isNotNull(inboxItems.contentExpiresAt), lt(inboxItems.contentExpiresAt, now)))
       .returning({ id: inboxItems.id });
+    // A translation says what the body said, so it goes with it.
     const scrubbedMessages = !contentRetentionEnabled ? [] : await tx.update(messages)
-      .set({ body: "[content expired]", media: null, contentExpiresAt: null, updatedAt: now })
+      .set({ body: "[content expired]", media: null, translation: null, contentExpiresAt: null, updatedAt: now })
       .where(and(eq(messages.businessId, input.businessId), isNotNull(messages.contentExpiresAt), lt(messages.contentExpiresAt, now)))
       .returning({ id: messages.id });
     const deletedTranscripts = !contentRetentionEnabled ? [] : await tx.delete(transcripts)

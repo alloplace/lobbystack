@@ -316,6 +316,7 @@ The admin and worker read these variables:
 | `AI_CHAT_MODEL`, `AI_CHAT_REASONING_EFFORT` | admin, worker | The agent's model and, on OpenAI, its reasoning effort. Leave both blank for `gpt-6-luna` on `high`. |
 | `AI_DELEGATION_MODEL`, `AI_DELEGATION_REASONING_EFFORT`, `AI_DELEGATION_SERVICE_TIER` | worker | The model, reasoning effort and OpenAI processing tier for answering GPT-Live's delegated requests during a call. Leave them blank to use the agent's model on `low` reasoning and the `priority` tier. |
 | `AI_SUMMARY_MODEL`, `AI_SUMMARY_REASONING_EFFORT` | worker | The model and reasoning effort for the one-line summary written after each call. Leave both blank to use the agent's model on `low`. |
+| `AI_TRANSLATION_MODEL`, `AI_TRANSLATION_REASONING_EFFORT`, `AI_TRANSLATION_SERVICE_TIER` | worker | The model, reasoning effort and OpenAI processing tier for translating each call after it ends, beside its summary, and each chat and text message, on `develop/r3`. Leave them blank to use the summary's model on `low` reasoning and OpenAI's default tier ([translations](../features/translations.md)). |
 
 The worker listens on its health port for `/internal/live/attach`. Keep that port on the private network.
 

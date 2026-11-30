@@ -110,7 +110,7 @@ export async function loadCallTranscriptEmail(context: DomainContext, input: { b
     const delivery = (await tx.select({ userId: operatorNotificationDeliveries.userId, eventKey: operatorNotificationDeliveries.eventKey }).from(operatorNotificationDeliveries).where(and(eq(operatorNotificationDeliveries.id, input.deliveryId), eq(operatorNotificationDeliveries.businessId, input.businessId), eq(operatorNotificationDeliveries.eventKind, CALL_TRANSCRIPT_EVENT), eq(operatorNotificationDeliveries.status, "processing"))).limit(1))[0];
     const callId = delivery?.eventKey.startsWith(`${CALL_TRANSCRIPT_EVENT}:`) ? delivery.eventKey.slice(CALL_TRANSCRIPT_EVENT.length + 1) : undefined;
     if (!delivery || !callId) return { skip: "The delivery is not a call email." };
-    const business = (await tx.select({ name: businesses.name, timezone: businesses.timezone, recipients: businesses.callTranscriptRecipients, content: businesses.callTranscriptContent }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1))[0];
+    const business = (await tx.select({ name: businesses.name, timezone: businesses.timezone, recipients: businesses.callTranscriptRecipients, content: businesses.callTranscriptContent, translationLocale: businesses.translationLocale }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1))[0];
     if (!business) return { skip: "The business was deleted." };
     const members = await loadRecipients(tx, input.businessId);
     const recipient = members.find((member) => member.userId === delivery.userId);
@@ -141,7 +141,7 @@ export async function loadCallTranscriptEmail(context: DomainContext, input: { b
     if (business.content === "transcript") {
       // Turns past their retention date are gone from the dashboard, so they stay out of the email too.
       const now = new Date();
-      const rows = await tx.select({ speaker: transcripts.speaker, text: transcripts.text, createdAt: transcripts.createdAt }).from(transcripts).where(and(eq(transcripts.businessId, input.businessId), eq(transcripts.callId, callId), eq(transcripts.final, true), or(isNull(transcripts.expiresAt), gt(transcripts.expiresAt, now)))).orderBy(asc(transcripts.sequence));
+      const rows = await tx.select({ speaker: transcripts.speaker, text: transcripts.text, createdAt: transcripts.createdAt, translation: transcripts.translation, translationLocale: transcripts.translationLocale }).from(transcripts).where(and(eq(transcripts.businessId, input.businessId), eq(transcripts.callId, callId), eq(transcripts.final, true), or(isNull(transcripts.expiresAt), gt(transcripts.expiresAt, now)))).orderBy(asc(transcripts.sequence));
       if (callerCharacters(rows) < MIN_CALLER_CHARACTERS) return { skip: "The call's transcript was deleted." };
       // A turn is saved as it ends, so the one before it ending is about when it began.
       const start = (call.mediaStartedAt ?? call.startedAt).getTime();
@@ -149,6 +149,8 @@ export async function loadCallTranscriptEmail(context: DomainContext, input: { b
         speaker: row.speaker === "caller" || row.speaker === "user" ? "caller" as const : "assistant" as const,
         text: row.text,
         atSeconds: index === 0 ? 0 : Math.max(0, Math.floor((rows[index - 1]!.createdAt.getTime() - start) / 1_000)),
+        // Each turn's translation into the language the team reads, saved with the summary (docs/features/translations.md).
+        ...(row.translation && business.translationLocale && row.translationLocale === business.translationLocale ? { translation: row.translation } : {}),
       }));
     }
     const owner = members.find((member) => member.role === "business_owner");
