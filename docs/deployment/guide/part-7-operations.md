@@ -812,7 +812,7 @@ A phone call goes from Twilio, over the SIP trunk, to OpenAI. OpenAI asks the ad
 | The number is out of service, or the carrier's own message | Twilio: the number isn't on the trunk, or not on the account any more | The number in Twilio (below) |
 | Ringing, then silence or a fast busy signal | Between Twilio and OpenAI, or OpenAI refused the call | Twilio's call log (step 2) |
 | A busy signal | The admin: the business used up its plan's minutes, on an instance that sells plans | [8.5](part-8-troubleshooting.md#85-phone-calls) |
-| A refusal straight away | The admin: the caller is blocked, on the contact's page | The contact |
+| A refusal straight away | The admin: the caller is blocked, on the contact's page, or since `develop/r3` the call's | The contact, or the call |
 | An answer, then the line hangs up after a moment | The worker didn't take the call | [7.16](#716-worker-crash-and-stuck-calls) |
 | The receptionist, then the call drops partway | A worker deploy, a crash, or the 30-minute limit | [7.4](#74-deploy-without-cutting-off-calls), [7.16](#716-worker-crash-and-stuck-calls) |
 
