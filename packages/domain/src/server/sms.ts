@@ -4,7 +4,7 @@ import { contacts, conversationSessions, conversations, enqueueOutbox, messages,
 import { brandLinks, contactEmailFor, failedSmsProviderStatus, isTerminalTwilioMessageStatus, mapTwilioStatusToMessageStatus, normalizeTwilioMessageStatus, shouldApplyMessageStatusTransition, type SmsFailure, type SmsHoldReason } from "@lobbystack/shared";
 
 import { deploymentAppName } from "./branding";
-import { findOrCreateContactByPhone } from "./contacts";
+import { findOrCreateContactByPhone, setContactBlockInTransaction } from "./contacts";
 import type { DomainContext } from "./context";
 import { contentExpiryForPlan, isContentRetentionEnabled, resolveBusinessBillingPlan } from "./contentRetentionPolicy";
 import { queueMessageTranslationInTransaction } from "./conversationTranslations";
@@ -279,22 +279,18 @@ export async function loadSmsDeliveryTarget(db: Database, input: { businessId: s
   });
 }
 
+/**
+ * Blocks or unblocks a contact from Contacts or its page, which blocks its
+ * calls as well as its texts (setContactBlockInTransaction). Owners and
+ * admins only. False when the business has no such contact.
+ */
 export async function setContactSmsManualBlock(
   context: DomainContext,
   input: { userId: string; businessId: string; contactId: string; blocked: boolean },
 ): Promise<boolean> {
   return await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: "operator" }, async (tx) => {
-     await requireBusinessAdmin(tx, input);
-    const now = new Date();
-    const [contact] = await tx.update(contacts)
-      .set({ operatorBlockedAt: input.blocked ? now : null, updatedAt: now })
-      .where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId)))
-      .returning({ id: contacts.id, phone: contacts.phone });
-    if (!contact) return false;
-    if (contact.phone !== null) {
-      await tx.insert(smsConsentEvents).values({ businessId: input.businessId, contactId: contact.id, phone: contact.phone, recipientType: "contact", action: input.blocked ? "manual_blocked" : "manual_unblocked", source: `operator:${input.userId}` });
-    }
-    return true;
+    await requireBusinessAdmin(tx, input);
+    return (await setContactBlockInTransaction(tx, { businessId: input.businessId, contactId: input.contactId, blocked: input.blocked, userId: input.userId, source: "contacts" })) !== null;
   });
 }
 

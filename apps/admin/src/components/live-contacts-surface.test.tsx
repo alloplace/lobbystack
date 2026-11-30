@@ -110,3 +110,33 @@ describe("contact names and channels", () => {
     expect(cells[1]!.textContent).not.toContain("555");
   });
 });
+describe("the Blocked filter", () => {
+  function renderFiltered(blocked: Array<Record<string, unknown>>) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
+    client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true, role: "business_owner" }] });
+    const everyone = { id: "contact-1", name: "Everyone's contact", phone: "+14155550100", email: null, operatorBlockedAt: null, createdAt: "2026-09-01T12:00:00Z", updatedAt: "2026-09-04T12:00:00Z", lastInteractionAt: "2026-09-02T12:00:00Z", callCount: 1, messageCount: 0, appointmentCount: 0 };
+    const fetchMock = vi.fn(async (url: string) => {
+      const rows = new URL(url, "https://example.invalid").searchParams.get("blocked") === "true" ? blocked : [everyone];
+      return Response.json({ contacts: rows, pagination: { total: rows.length } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<QueryClientProvider client={client}><LiveContactsSurface /></QueryClientProvider>);
+    return { fetchMock };
+  }
+  it("asks the server for blocked contacts only, from the first page", async () => {
+    const { fetchMock } = renderFiltered([{ id: "contact-2", name: "Blocked caller", phone: "+14155550123", email: null, operatorBlockedAt: "2026-10-30T06:30:00Z", createdAt: "2026-09-01T12:00:00Z", updatedAt: "2026-09-04T12:00:00Z", lastInteractionAt: "2026-09-02T12:00:00Z", callCount: 3, messageCount: 0, appointmentCount: 0 }]);
+    await screen.findByText("Everyone's contact");
+    expect(fetchMock.mock.calls.some(([url]) => url.includes("blocked=true"))).toBe(false);
+
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "page.filterLabel" }), "blocked");
+    expect(await screen.findByText("Blocked caller")).toBeTruthy();
+    expect(screen.queryByText("Everyone's contact")).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => url.includes("offset=0") && url.endsWith("&blocked=true"))).toBe(true);
+  });
+  it("says when no number is blocked", async () => {
+    renderFiltered([]);
+    await screen.findByText("Everyone's contact");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "page.filterLabel" }), "blocked");
+    expect(await screen.findByText("page.emptyBlocked")).toBeTruthy();
+  });
+});

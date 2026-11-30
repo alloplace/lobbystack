@@ -150,8 +150,25 @@
       "pending": "La grabación aún se está procesando."
     },
     "blocking": {
-      "badge": "Bloqueada",
-      "blockedAtInline": "Bloqueada el {{time}}"
+      "badge": "Bloqueado",
+      "blockedAtInline": "Bloqueado el {{time}}",
+      "blockedByReceptionistInline": "Bloqueado por su recepcionista el {{time}}",
+      "callBadge": "Llamada bloqueada",
+      "callBlockedInline": "Este número estaba bloqueado cuando entró la llamada.",
+      "blockAction": "Bloquear número",
+      "unblockAction": "Desbloquear número",
+      "blockTitle": "¿Bloquear este número?",
+      "blockDescription": "Las llamadas del número {{number}} se rechazarán antes de que su recepcionista conteste, y sus SMS no recibirán respuestas ni avisos. Puede desbloquearlo aquí o en Contactos.",
+      "blockConfirm": "Bloquear número",
+      "blockSuccess": "Número bloqueado.",
+      "unblockTitle": "¿Desbloquear este número?",
+      "unblockDescription": "Las llamadas del número {{number}} volverán a llegar a su recepcionista, y sus SMS, a su equipo.",
+      "unblockConfirm": "Desbloquear número",
+      "unblockSuccess": "Número desbloqueado.",
+      "cancel": "Cancelar",
+      "updateFailed": "No se pudo actualizar el bloqueo.",
+      "ownNumber": "Este es uno de los números de su negocio, así que no se puede bloquear.",
+      "noNumber": "Esta llamada no tiene un número de teléfono que bloquear."
     },
     "archive": {
       "action": "Archivar",

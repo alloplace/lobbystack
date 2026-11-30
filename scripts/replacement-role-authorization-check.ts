@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
 
-import { businesses, businessMemberships, contacts, conversations, createDatabaseClient, users, withBusinessTransaction } from "@lobbystack/db";
-import { appendMessage, completeVoiceFollowUpTasks, listContacts, setAutomationState, setContactSmsManualBlock } from "@lobbystack/domain";
+import { businesses, businessMemberships, calls, contacts, conversations, createDatabaseClient, users, withBusinessTransaction } from "@lobbystack/db";
+import { appendMessage, completeVoiceFollowUpTasks, listContacts, setAutomationState, setCallCallerBlocked, setContactSmsManualBlock } from "@lobbystack/domain";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -19,6 +19,7 @@ async function main(): Promise<void> {
   const viewerId = randomUUID();
   let contactId = "";
   let conversationId = "";
+  let callId = "";
 
   try {
     await auth.db.insert(users).values([
@@ -35,8 +36,10 @@ async function main(): Promise<void> {
       ]);
       contactId = (await tx.insert(contacts).values({ businessId, phone: "+14165550100", name: "Role test contact" }).returning({ id: contacts.id }))[0]?.id ?? "";
       conversationId = (await tx.insert(conversations).values({ businessId, contactId, channel: "sms", status: "open", automationState: "ai_active" }).returning({ id: conversations.id }))[0]?.id ?? "";
+      const callConversationId = (await tx.insert(conversations).values({ businessId, contactId, channel: "voice", status: "open", automationState: "ai_active" }).returning({ id: conversations.id }))[0]?.id ?? "";
+      callId = (await tx.insert(calls).values({ businessId, conversationId: callConversationId, contactId, provider: "openai_live", providerCallId: `roles_${businessId}`, transport: "voice", status: "completed", startedAt: new Date() }).returning({ id: calls.id }))[0]?.id ?? "";
     });
-    assert(contactId && conversationId, "Role certification contact was not created.");
+    assert(contactId && conversationId && callId, "Role certification contact was not created.");
 
     const viewerList = await listContacts({ db: app.db }, { userId: viewerId, businessId });
     assert(viewerList.contacts.length === 1, "Viewers could not read contacts.");
@@ -47,6 +50,14 @@ async function main(): Promise<void> {
       try { await setContactSmsManualBlock({ db: app.db }, { userId, businessId, contactId, blocked: false }); } catch { denied = true; }
       assert(denied, `Role ${userId === schedulerId ? "scheduler" : "viewer"} could mutate an admin-only contact action.`);
     }
+
+    // Blocking a caller's number from the call's page is admin-only too.
+    for (const userId of [schedulerId, viewerId]) {
+      let denied = false;
+      try { await setCallCallerBlocked({ db: app.db }, { userId, businessId, callId, blocked: false }); } catch (error) { denied = (error as { status?: number }).status === 403; }
+      assert(denied, `Role ${userId === schedulerId ? "scheduler" : "viewer"} could unblock a caller's number from a call.`);
+    }
+    assert((await setCallCallerBlocked({ db: app.db }, { userId: ownerId, businessId, callId, blocked: false }))?.blockedAt === null, "Owners could not unblock a caller's number from a call.");
 
     // Viewers are read-only: no operator replies, AI pause or follow-up completion. Schedulers can.
     const operatorActions = (userId: string) => [
@@ -61,7 +72,7 @@ async function main(): Promise<void> {
       assert(denied, "A viewer could reply, pause the AI or complete a follow-up.");
     }
 
-    console.log(JSON.stringify({ viewerRead: true, ownerMutation: true, schedulerMutationDenied: true, viewerMutationDenied: true, schedulerOperatorActions: true, viewerOperatorActionsDenied: true }));
+    console.log(JSON.stringify({ viewerRead: true, ownerMutation: true, schedulerMutationDenied: true, viewerMutationDenied: true, callerBlockAdminOnly: true, schedulerOperatorActions: true, viewerOperatorActionsDenied: true }));
   } finally {
     await withBusinessTransaction(worker.db, { businessId, actorType: "worker" }, async (tx) => tx.delete(businesses).where(eq(businesses.id, businessId))).catch(() => undefined);
     await auth.db.delete(users).where(eq(users.id, ownerId)).catch(() => undefined);

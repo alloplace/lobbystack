@@ -12,6 +12,8 @@ import {
   Headphones,
   Info,
   Phone,
+  ShieldBan,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -87,9 +89,13 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
   const queryClient = useQueryClient();
   const { copiedField, copy } = useCopiedField();
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
+  // Whether the open dialog blocks or unblocks, fixed when it opens so its words don't flip once the change lands.
+  const [blockIntent, setBlockIntent] = useState(true);
   const { businesses, business } = useActiveBusiness();
-  // Archiving hides the call from the whole team, so the server lets only owners and admins do it.
+  // Archiving hides the call from the whole team, and blocking stops a number's calls for it, so the server lets only owners and admins do either.
   const canArchive = business ? ["business_owner", "business_admin"].includes(business.role) : false;
+  const canBlock = canArchive;
   // With several receptionists the call says which one answered.
   const several = useReceptionistChoices(business?.businessId).receptionists.length > 1;
   const detail = useQuery({
@@ -119,6 +125,23 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
       ]);
     },
     onError: (_, archived) => { toast.error(t(archived ? "detail.archive.failed" : "detail.archive.restoreFailed")); },
+  });
+  // Blocks the number the call came from: its next calls are declined and its texts get no replies. The server refuses a call with no number, or one of the business's own.
+  const setCallerBlocked = useMutation({
+    mutationFn: (blocked: boolean) => requestJson<{ contactId: string; blockedAt: string | null }>(`/api/calls/${encodeURIComponent(callId)}?businessId=${encodeURIComponent(business!.businessId)}`, { method: "PATCH", body: JSON.stringify({ action: blocked ? "block_caller" : "unblock_caller" }) }),
+    onSuccess: async (_, blocked) => {
+      toast.success(t(blocked ? "detail.blocking.blockSuccess" : "detail.blocking.unblockSuccess"));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["call", business?.businessId, callId] }),
+        queryClient.invalidateQueries({ queryKey: ["calls", business?.businessId] }),
+        queryClient.invalidateQueries({ queryKey: ["contact", business?.businessId] }),
+        queryClient.invalidateQueries({ queryKey: ["contacts", business?.businessId] }),
+      ]);
+    },
+    onError: (error) => {
+      const code = error instanceof Error && "code" in error ? error.code : undefined;
+      toast.error(t(code === "own_number" ? "detail.blocking.ownNumber" : code === "caller_has_no_number" ? "detail.blocking.noNumber" : "detail.blocking.updateFailed"));
+    },
   });
   // Translate, for a call from before translation or one whose translation didn't finish.
   const translate = useTranslateRequest(
@@ -152,7 +175,11 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
   const callerName = getContactDisplayName({ name: contact?.name, phone: contact?.phone, email: contact?.email, channels: [call.transport] }, i18n.language, t);
   const hasPhone = hasDisplayablePhone(contact?.phone);
   const callerPhone = hasPhone ? formatPhoneNumberDisplay(contact?.phone, i18n.language) : normalizeChannel(call.transport) === "web_call" ? getChannelLabel(call.transport, t) : t("detail.noNumber");
-  const blocked = Boolean(contact?.blockedAt) || call.disposition?.includes("blocked");
+  // The number blocked now, which the button follows, apart from this call having been declined, which stays true after an unblock.
+  const numberBlocked = Boolean(contact?.blockedAt);
+  const callWasBlocked = call.disposition?.includes("blocked") ?? false;
+  // Only a phone call from a number the page can show has a number to block: not a website or test call, nor a hidden number.
+  const canBlockCaller = canBlock && hasPhone && normalizeChannel(call.transport) !== "web_call";
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -161,10 +188,15 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
           <h1 className="type-page-title ph-mask">{callerName}</h1>
-          {blocked ? (
+          {contact?.blockedAt ? (
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="destructive">{t("detail.blocking.badge")}</Badge>
-              <span className="type-body-muted">{t("detail.blocking.blockedAtInline", { time: formatDate(contact?.blockedAt ?? call.endedAt ?? call.startedAt, i18n.language) })}</span>
+              <span className="type-body-muted">{t(contact.blockedBy === "receptionist" ? "detail.blocking.blockedByReceptionistInline" : "detail.blocking.blockedAtInline", { time: formatDate(contact.blockedAt, i18n.language) })}</span>
+            </div>
+          ) : callWasBlocked ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">{t("detail.blocking.callBadge")}</Badge>
+              <span className="type-body-muted">{t("detail.blocking.callBlockedInline")}</span>
             </div>
           ) : null}
           {call.archivedAt ? (
@@ -174,10 +206,17 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
             </div>
           ) : null}
         </div>
-        {canArchive ? call.archivedAt
-          ? <Button className="self-start" disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
-          : <Button className="self-start" onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>
-          : null}
+        {canArchive || canBlockCaller ? (
+          <div className="flex flex-wrap gap-2 self-start">
+            {canBlockCaller
+              ? <Button disabled={setCallerBlocked.isPending} onClick={() => { setBlockIntent(!numberBlocked); setBlockOpen(true); }} size="sm" variant="outline">{numberBlocked ? <ShieldCheck data-icon="inline-start" /> : <ShieldBan data-icon="inline-start" />}{t(numberBlocked ? "detail.blocking.unblockAction" : "detail.blocking.blockAction")}</Button>
+              : null}
+            {canArchive ? call.archivedAt
+              ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
+              : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>
+              : null}
+          </div>
+        ) : null}
       </div>
 
       <div className={cn("grid grid-cols-2 gap-4", several && call.receptionist?.name ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4")}>
@@ -211,6 +250,7 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
         </TabsContent>
       </Tabs>
 
+      <ConfirmActionDialog cancelLabel={t("detail.blocking.cancel")} confirmLabel={t(blockIntent ? "detail.blocking.blockConfirm" : "detail.blocking.unblockConfirm")} confirmVariant={blockIntent ? "destructive" : "default"} description={t(blockIntent ? "detail.blocking.blockDescription" : "detail.blocking.unblockDescription", { number: callerPhone })} descriptionClassName="ph-mask" onConfirm={async () => { await setCallerBlocked.mutateAsync(blockIntent); }} onOpenChange={(open) => { if (!setCallerBlocked.isPending) setBlockOpen(open); }} open={blockOpen} pending={setCallerBlocked.isPending} title={t(blockIntent ? "detail.blocking.blockTitle" : "detail.blocking.unblockTitle")} />
       <ConfirmActionDialog cancelLabel={t("detail.archive.cancel")} confirmLabel={t("detail.archive.confirm")} description={t("detail.archive.description")} onConfirm={async () => { await setArchived.mutateAsync(true); }} onOpenChange={(open) => { if (!setArchived.isPending) setArchiveOpen(open); }} open={archiveOpen} pending={setArchived.isPending} title={t("detail.archive.title")} />
     </div>
   );

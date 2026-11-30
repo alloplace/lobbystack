@@ -1,6 +1,6 @@
-import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
 
-import { appointments, calls, contacts, conversations, enqueueOutbox, messages, searchPattern, services, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, auditLogs, calls, contacts, conversations, enqueueOutbox, messages, searchPattern, services, smsConsentEvents, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import { contactPasscodeStatusInTransaction } from "./contactPasscodes";
@@ -22,6 +22,45 @@ export async function findOrCreateContactByPhone(tx: DatabaseTransaction, input:
   const raced = await find();
   if (!raced) throw new Error("Contact could not be created.");
   return { contact: raced, created: false };
+}
+
+/** Where a block or unblock came from, kept in its audit row. */
+export type ContactBlockSource = "call_page" | "contacts" | "receptionist";
+
+/**
+ * Blocks or unblocks a contact in the caller's transaction, for a person on
+ * the team (`userId`) or the receptionist (`userId` null). A phone contact is
+ * one number per business, so this blocks the number: its calls are declined
+ * before anyone answers (startCall) and its texts get no replies or alerts
+ * (receiveInboundSms). Blocking again keeps the first time, and a request
+ * that changes nothing writes nothing. A change writes an audit row naming
+ * who and from where, an SMS consent event when a person changed a contact
+ * with a number, as before, and refreshes other open dashboards: the contact
+ * lists, and the call the block came from. Null when the business has no
+ * such contact.
+ */
+export async function setContactBlockInTransaction(
+  tx: DatabaseTransaction,
+  input: { businessId: string; contactId: string; blocked: boolean; userId: string | null; source: ContactBlockSource; callId?: string | undefined },
+): Promise<{ contactId: string; blockedAt: Date | null; changed: boolean } | null> {
+  const contact = (await tx.select({ id: contacts.id, phone: contacts.phone, blockedAt: contacts.operatorBlockedAt }).from(contacts).where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId))).limit(1).for("update"))[0];
+  if (!contact) return null;
+  if (input.blocked === (contact.blockedAt !== null)) return { contactId: contact.id, blockedAt: contact.blockedAt, changed: false };
+  const now = new Date();
+  const blockedAt = input.blocked ? now : null;
+  await tx.update(contacts).set({ operatorBlockedAt: blockedAt, updatedAt: now }).where(and(eq(contacts.id, contact.id), eq(contacts.businessId, input.businessId)));
+  if (input.userId !== null && contact.phone !== null) {
+    await tx.insert(smsConsentEvents).values({ businessId: input.businessId, contactId: contact.id, phone: contact.phone, recipientType: "contact", action: input.blocked ? "manual_blocked" : "manual_unblocked", source: `operator:${input.userId}` });
+  }
+  // The number stays out of the payload: audit rows outlive the business.
+  await tx.insert(auditLogs).values({ businessId: input.businessId, ...(input.userId !== null ? { actorUserId: input.userId } : {}), eventType: input.blocked ? "contact.blocked" : "contact.unblocked", entityType: "contact", entityId: contact.id, payload: { source: input.source, ...(input.callId ? { callId: input.callId } : {}) } });
+  const change = `${input.blocked ? "blocked" : "unblocked"}:${now.getTime()}`;
+  // Contact lists refresh on conversation.updated, as when a contact is deleted.
+  await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "contact", aggregateId: contact.id, dedupeKey: `contact:${contact.id}:${change}`, payload: { type: "conversation.updated", entityId: contact.id } });
+  if (input.callId) {
+    await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "call", aggregateId: input.callId, dedupeKey: `call:${input.callId}:caller:${change}`, payload: { type: "call.updated", entityId: input.callId } });
+  }
+  return { contactId: contact.id, blockedAt, changed: true };
 }
 
 /**
@@ -50,14 +89,14 @@ function contactConversationIdsSql(businessId: string, contactId: SQL) {
 
 export async function listContacts(
   context: DomainContext,
-  input: { userId: string; businessId: string; search?: string; limit?: number; offset?: number },
+  input: { userId: string; businessId: string; search?: string; limit?: number; offset?: number; /** Only blocked contacts. */ blocked?: boolean },
 ) {
   return await withBusinessTransaction(context.db, { ...input, actorType: "operator" }, async (tx) => {
     await requireBusinessMembership(tx, input);
     const limit = Math.min(Math.max(Math.trunc(input.limit ?? 50), 1), 100);
     const offset = Math.max(Math.trunc(input.offset ?? 0), 0);
     const search = input.search?.trim();
-    const filter = and(eq(contacts.businessId, input.businessId), ...(search ? [or(...[contacts.name, contacts.phone, contacts.email].map((column) => ilike(column, searchPattern(search))))!] : []));
+    const filter = and(eq(contacts.businessId, input.businessId), ...(search ? [or(...[contacts.name, contacts.phone, contacts.email].map((column) => ilike(column, searchPattern(search))))!] : []), ...(input.blocked ? [isNotNull(contacts.operatorBlockedAt)] : []));
     const contactConversationIds = contactConversationIdsSql(input.businessId, sql`"contacts"."id"`);
     // Match the original contact activity order; profile edits are not interactions.
     const lastInteractionAt = sql<Date>`greatest(

@@ -151,7 +151,24 @@
     },
     "blocking": {
       "badge": "Blokiran",
-      "blockedAtInline": "Blokiran {{time}}"
+      "blockedAtInline": "Blokiran {{time}}",
+      "blockedByReceptionistInline": "Blokirao Vaš recepcioner {{time}}",
+      "callBadge": "Blokiran poziv",
+      "callBlockedInline": "Ovaj broj je bio blokiran kada je poziv stigao.",
+      "blockAction": "Blokiraj broj",
+      "unblockAction": "Odblokiraj broj",
+      "blockTitle": "Blokirati ovaj broj?",
+      "blockDescription": "Pozivi sa broja {{number}} biće odbijeni pre nego što se Vaš recepcioner javi, a SMS poruke sa njega neće dobiti odgovore ni obaveštenja. Možete ga odblokirati ovde ili u Kontaktima.",
+      "blockConfirm": "Blokiraj broj",
+      "blockSuccess": "Broj je blokiran.",
+      "unblockTitle": "Odblokirati ovaj broj?",
+      "unblockDescription": "Pozivi sa broja {{number}} ponovo će stizati do Vašeg recepcionera, a SMS poruke sa njega do Vašeg tima.",
+      "unblockConfirm": "Odblokiraj broj",
+      "unblockSuccess": "Broj je odblokiran.",
+      "cancel": "Otkaži",
+      "updateFailed": "Nije moguće ažurirati blokadu.",
+      "ownNumber": "Ovo je jedan od brojeva Vašeg preduzeća, pa ne može da se blokira.",
+      "noNumber": "Ovaj poziv nema broj telefona koji bi se blokirao."
     },
     "archive": {
       "action": "Arhiviraj",
