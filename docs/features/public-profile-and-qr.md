@@ -51,4 +51,5 @@ The code is in `apps/admin/src/lib/qr-code*.ts` and `apps/admin/src/components/q
 
 - A business needs a published page and a widget key for the page's chat. For the call button it also needs its phone number in its context snapshot ([website widget](website-widget.md#switch-it-on)).
 - On a deployment with a long domain, check that the page's address is 58 bytes or less if you want the brand's mark in the code, or print a QR link's sign, whose address is shorter.
+- On the branch `develop/survey`, a QR link of a receptionist that runs a survey opens the receptionist's page with the link's code in the address, `?via=<code>`, and a survey's response that starts on that page names the sign ([surveys](surveys.md#know-which-qr-sign-a-response-came-from)). The page's **Share** button gives the address without the code.
 - A QR link counts a scan only when a phone opens it with `GET` while the page is published. Link previews that ask with `HEAD` aren't counted, nor are scans while the page isn't published, which answer 404, and the business page's own address is never counted.
