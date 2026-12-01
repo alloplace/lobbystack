@@ -1223,3 +1223,89 @@ describe("the chat's Turnstile check (AUDIT-004)", () => {
     client.clear();
   });
 });
+
+// What the thread shows before the first message is widget-chat-start.tsx, tested beside it with the widget's real words.
+describe("a chat whose receptionist runs a survey", () => {
+  const openings = { en: "Thanks for taking our visit survey. Shall we start?", fr: "Thanks for taking our visit survey. Pouvons-nous commencer ?", es: "Thanks for taking our visit survey. ¿Empezamos?", sr: "Thanks for taking our visit survey. Da počnemo?" };
+  const survey = { purpose: "How your visit went", audience: "the store's manager", minutes: 2, questions: 2, openings };
+  const card = () => screen.queryByRole("region", { name: "survey.label" });
+
+  function openSurveyChat(settings: object, history: object, chatRequests: unknown[] = []) {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    Element.prototype.scrollTo = () => {};
+    vi.stubGlobal("fetch", vi.fn(async (url: URL | string, init?: RequestInit) => {
+      const path = String(url);
+      if (path.includes("/api/widget/history")) return Response.json(history);
+      if (path.includes("/api/widget/chat")) {
+        chatRequests.push(JSON.parse(String(init?.body)));
+        return streamedReply("Sur une échelle de 0 à 10, nous recommanderiez-vous ?");
+      }
+      if (path.includes("/api/widget/stream")) return new Response(null, { status: 404 });
+      return Response.json({ ...config, ...settings });
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>);
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: "https://business.test", data: { type: "session", token: "token", parentOrigin: "https://business.test", visitorId } }));
+    });
+    return client;
+  }
+
+  it("opens on the survey's card and its opening in the widget's language, and keeps the opening above the visitor's answer", async () => {
+    widgetLanguage.current = "fr-CA";
+    const chatRequests: unknown[] = [];
+    const client = openSurveyChat({ survey, config: { greeting: "Welcome to Acme!" } }, { messages: [] }, chatRequests);
+
+    const opening = await screen.findByText(openings.fr);
+    expect(card()).toBeTruthy();
+    expect(card()!.textContent).toContain("How your visit went");
+    // The survey takes the place of the welcome and the greeting, and the chat has no call button to name.
+    expect(screen.queryByText("chat.welcome")).toBeNull();
+    expect(screen.queryByText("Welcome to Acme!")).toBeNull();
+    expect(screen.queryByText("survey.voiceHint")).toBeNull();
+
+    const composer = screen.getByRole("textbox", { name: "chat.composerPlaceholder" });
+    await vi.waitFor(() => expect((composer as HTMLInputElement).disabled).toBe(false));
+    fireEvent.change(composer, { target: { value: "Oui" } });
+    await act(async () => { fireEvent.submit(composer.closest("form")!); });
+
+    const question = await screen.findByText("Sur une échelle de 0 à 10, nous recommanderiez-vous ?");
+    // The server is told the language the opening was read in.
+    expect(chatRequests).toEqual([expect.objectContaining({ visitorId, content: "Oui", locale: "fr" })]);
+    expect(card()).toBeNull();
+    const answer = screen.getByText("Oui");
+    expect(opening.isConnected).toBe(true);
+    expect(opening.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(answer.compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    client.clear();
+  });
+
+  it("shows a returning visitor's chat as it is saved, with neither the card nor the opening", async () => {
+    const client = openSurveyChat({ survey }, { automationState: "ai_active", conversationId: "chat-1", messages: [{ id: "m1", role: "user", content: "Yes, go ahead" }, { id: "m2", role: "assistant", content: "How likely are you to recommend us?" }] });
+
+    expect(await screen.findByText("How likely are you to recommend us?")).toBeTruthy();
+    expect(card()).toBeNull();
+    expect(screen.queryByText(openings.en)).toBeNull();
+    client.clear();
+  });
+
+  it("says how to answer by voice when the chat has its call button, and leaves the thread to the call's captions during one", async () => {
+    const call = { status: "idle", errorKey: null, remoteAudioRef: { current: null }, transcript: [] as Array<{ speaker: string; text: string }>, startCall: vi.fn(), endCall: vi.fn() };
+    vi.mocked(useWebVoiceCall).mockImplementation(() => ({ ...call }) as unknown as ReturnType<typeof useWebVoiceCall>);
+    const client = openSurveyChat({ survey, businessSlug: "acme", voiceEnabled: true }, { messages: [] });
+
+    expect(await screen.findByText(openings.en)).toBeTruthy();
+    expect(screen.getByText("survey.voiceHint")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "chat.voiceStart" })).toBeTruthy();
+
+    // The visitor starts the call: the receptionist says the opening itself.
+    call.status = "connected";
+    call.transcript = [{ speaker: "assistant", text: "Thanks for taking our visit survey. This call is with an AI assistant and is recorded. Shall we start?" }];
+    await act(async () => { fireEvent.change(screen.getByRole("textbox", { name: "chat.composerPlaceholder" }), { target: { value: "y" } }); });
+
+    expect(await screen.findByText(/This call is with an AI assistant/)).toBeTruthy();
+    expect(card()).toBeNull();
+    expect(screen.queryByText(openings.en)).toBeNull();
+    client.clear();
+  });
+});
