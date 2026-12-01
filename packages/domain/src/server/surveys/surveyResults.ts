@@ -6,6 +6,9 @@ import {
   isUuid,
   normalizeSpokenLanguage,
   readSurveyDefinition,
+  SURVEY_RESPONSES_MAX_PAGE_SIZE,
+  SURVEY_RESULTS_MAX_DAYS,
+  SURVEY_RESULTS_NONE,
   surveyAnswerModes,
   surveyAnswerSources,
   surveyAnswerStatuses,
@@ -62,15 +65,10 @@ export type SurveyResultsFilter = {
   includeTests?: boolean | undefined;
 };
 
-/** What a filter names for the responses that came without a sign, or whose language isn't known. */
-export const SURVEY_RESULTS_NONE = "none";
-/** The longest period a request may name: ten years of days. */
-export const SURVEY_RESULTS_MAX_DAYS = 3660;
 /** How many of an open question's latest answers come with the results. */
 export const SURVEY_RESULTS_LATEST_ANSWERS = 5;
-/** Responses on a page of the list, unless the request says, and at most. */
+/** Responses on a page of the list, unless the request says. SURVEY_RESPONSES_MAX_PAGE_SIZE is the most. */
 export const SURVEY_RESPONSES_PAGE_SIZE = 50;
-export const SURVEY_RESPONSES_MAX_PAGE_SIZE = 200;
 
 const invalid = (message: string, code: string) => failure(message, 400, code);
 

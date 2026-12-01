@@ -28,6 +28,13 @@ export type SurveyResponseChannel = (typeof surveyResponseChannels)[number];
 export const surveyAnswerModes = ["spoken", "typed"] as const;
 export type SurveyAnswerMode = (typeof surveyAnswerModes)[number];
 
+/** What a results filter names for the responses that came without a sign, or whose language isn't known. */
+export const SURVEY_RESULTS_NONE = "none";
+/** The longest period a results request may name: ten years of days. */
+export const SURVEY_RESULTS_MAX_DAYS = 3660;
+/** The most responses one page of a survey's list holds. */
+export const SURVEY_RESPONSES_MAX_PAGE_SIZE = 200;
+
 /** How a channel's answers are given: typed in a chat, spoken on either kind of call. */
 export function surveyAnswerModeOf(channel: SurveyResponseChannel): SurveyAnswerMode {
   return channel === "web_chat" ? "typed" : "spoken";

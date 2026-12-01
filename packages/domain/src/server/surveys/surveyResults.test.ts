@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { readSurveyResponsesPage, readSurveyResultsFilter, SURVEY_RESPONSES_MAX_PAGE_SIZE, SURVEY_RESULTS_MAX_DAYS } from "./surveyResults";
+import { SURVEY_RESPONSES_MAX_PAGE_SIZE, SURVEY_RESULTS_MAX_DAYS } from "@lobbystack/shared";
+
+import { readSurveyResponsesPage, readSurveyResultsFilter } from "./surveyResults";
 
 const filter = (query: string) => readSurveyResultsFilter(new URLSearchParams(query));
 const refused = (read: () => unknown) => {
