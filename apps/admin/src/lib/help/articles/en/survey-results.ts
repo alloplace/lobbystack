@@ -86,7 +86,7 @@ const article: HelpArticle = {
         { name: "Question", description: "The question a condition is about, by its short name." },
         { name: "Comparison", description: "How the answer is compared. A score, a rating and a number take **is**, **is not**, **is at least** and **is at most**. Yes or no and one choice take **is** and **is not**. Several choices take **includes** and **doesn't include**. A date takes **is on or after**, **is on or before** and **is within the next (days)**, which counts from the day the response started. Every question also takes **was answered** and **wasn't answered**, and an open answer takes only those two." },
         { name: "Answer and Days", description: "What the answer is compared with: a number, yes or no, one of the question's choices, a date, or a number of days." },
-        { name: "Alert the team", description: "A switch that starts off. While it is on, each new response that joins the cohort sends an email or a text message to everyone on the team who takes this alert. The alert names the survey and the cohort and holds none of the answers. The responses already in the cohort send nothing." },
+        { name: "Alert the team", description: "A switch that starts off. While it is on, each new response that joins the cohort sends an email or a text message to everyone on the team who takes this alert. The alert names the survey and the cohort and holds none of the answers. An alert by email has a button that opens the response on this page. The responses already in the cohort send nothing." },
       ],
     },
     {
@@ -145,6 +145,7 @@ const article: HelpArticle = {
         "Turn on **Alert the team** and select **Save**. **Alerts the team** now shows beside the cohort.",
         "Each person on the team chooses whether they get the alert. Open **Settings**, select the **Notifications** tab and find **Survey response joined a cohort**, which starts ticked for email.",
         "To try it, choose the receptionist that runs the survey in the dropdown beside **Test Call**, make a test call and give answers that meet the cohort's rule. The alert comes shortly after the call ends and says that it is a test.",
+        "Select the button in the alert's email to read the response. It opens beside the survey's results, which show the cohort's responses.",
       ],
     },
     {
@@ -182,6 +183,7 @@ const article: HelpArticle = {
     "A condition counts only for responses that were asked its question with the type of answer it had when the rule was saved. A new name or description leaves a cohort's responses as they are.",
     "A cohort's alert is sent once for a response, when the response joins the cohort after its conversation is over. Sorting earlier responses by a new or changed rule sends no alert, and neither does turning **Alert the team** on.",
     "Every response that joins a cohort with **Alert the team** on sends an alert, so the switch suits a cohort that few responses join.",
+    "The button in an alert's email opens its response even when the results leave it out, as they do a test conversation. When the survey no longer has the response, the page says so in its place.",
     "A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.",
     "Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.",
     "An export holds the newest 20,000 responses in view at most. For more, export one period at a time.",

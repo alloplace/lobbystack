@@ -96,7 +96,7 @@ The window that **Add cohort** opens, and that **Edit** in a cohort's menu opens
 ## New cohort and Edit cohort, on the Survey results screen (continued)
 
 - **Answer and Days**: What the answer is compared with: a number, yes or no, one of the question's choices, a date, or a number of days.
-- **Alert the team**: A switch that starts off. While it is on, each new response that joins the cohort sends an email or a text message to everyone on the team who takes this alert. The alert names the survey and the cohort and holds none of the answers. The responses already in the cohort send nothing.
+- **Alert the team**: A switch that starts off. While it is on, each new response that joins the cohort sends an email or a text message to everyone on the team who takes this alert. The alert names the survey and the cohort and holds none of the answers. An alert by email has a button that opens the response on this page. The responses already in the cohort send nothing.
 
 ## Export CSV, on the Survey results screen
 
@@ -142,6 +142,7 @@ The columns of the file, in order. The headings and the file's own words are in 
 2. Turn on **Alert the team** and select **Save**. **Alerts the team** now shows beside the cohort.
 3. Each person on the team chooses whether they get the alert. Open **Settings**, select the **Notifications** tab and find **Survey response joined a cohort**, which starts ticked for email.
 4. To try it, choose the receptionist that runs the survey in the dropdown beside **Test Call**, make a test call and give answers that meet the cohort's rule. The alert comes shortly after the call ends and says that it is a test.
+5. Select the button in the alert's email to read the response. It opens beside the survey's results, which show the cohort's responses.
 
 ## How to read one person's answers, on the Survey results screen
 
@@ -172,10 +173,11 @@ The columns of the file, in order. The headings and the file's own words are in 
 - A condition counts only for responses that were asked its question with the type of answer it had when the rule was saved. A new name or description leaves a cohort's responses as they are.
 - A cohort's alert is sent once for a response, when the response joins the cohort after its conversation is over. Sorting earlier responses by a new or changed rule sends no alert, and neither does turning **Alert the team** on.
 - Every response that joins a cohort with **Alert the team** on sends an alert, so the switch suits a cohort that few responses join.
-- A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.
 
 ## Good to know about the Survey results screen (continued)
 
+- The button in an alert's email opens its response even when the results leave it out, as they do a test conversation. When the survey no longer has the response, the page says so in its place.
+- A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.
 - Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.
 - An export holds the newest 20,000 responses in view at most. For more, export one period at a time.
 - In the file, a text that starts with a plus, minus, equals or at sign gets an apostrophe in front, so a spreadsheet shows it as text and never runs it as a formula. A phone number is such a text.
