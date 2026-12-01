@@ -55,8 +55,16 @@ function factValue(facts: StarterFacts, name: string): string | undefined {
   return text || undefined;
 }
 
-/** Fills a managed answer's placeholders with the business's facts. */
-export function renderStarterText(template: string, facts: StarterFacts, industryPhrase: string): string {
+// The punctuation a space left by a dropped section goes before. French sets a
+// space before : ; ! and ?, as its templates write them, so only the space
+// before a full stop or a comma goes there.
+const SPACE_BEFORE: Record<StarterTemplateLocale, RegExp> = { en: / ([.,;:!?])/g, fr: / ([.,])/g };
+
+/**
+ * Fills a managed answer's placeholders with the business's facts. A tag may
+ * have spaces inside its braces, as the build's check reads it.
+ */
+export function renderStarterText(template: string, facts: StarterFacts, industryPhrase: string, locale: StarterTemplateLocale = "en"): string {
   const parts = pieces(template);
   // Whether a section's end comes later, found from the back: a tag that opens
   // a section that never ends is left as written.
@@ -65,9 +73,9 @@ export function renderStarterText(template: string, facts: StarterFacts, industr
   for (let index = parts.length - 1; index >= 0; index -= 1) {
     const part = parts[index]!;
     if (!("tag" in part)) continue;
-    const open = OPEN.exec(part.tag);
+    const open = OPEN.exec(part.tag.trim());
     if (open) ended[index] = ends.has(open[2]!);
-    const close = CLOSE.exec(part.tag);
+    const close = CLOSE.exec(part.tag.trim());
     if (close) ends.add(close[1]!);
   }
   let filled = "";
@@ -79,13 +87,13 @@ export function renderStarterText(template: string, facts: StarterFacts, industr
       return;
     }
     if (section) {
-      if (CLOSE.exec(part.tag)?.[1] === section.name) {
+      if (CLOSE.exec(part.tag.trim())?.[1] === section.name) {
         section = undefined;
         return;
       }
       if (!section.keep) return;
     } else {
-      const open = OPEN.exec(part.tag);
+      const open = OPEN.exec(part.tag.trim());
       if (open && ended[index]) {
         const known = factValue(facts, open[2]!) !== undefined;
         section = { name: open[2]!, keep: (open[1] === "#") === known };
@@ -100,7 +108,7 @@ export function renderStarterText(template: string, facts: StarterFacts, industr
   // A section left out can leave two spaces or a space before a full stop behind.
   // Each run of spaces and tabs becomes one space first, so the next two need
   // only look for a single space, which takes no backtracking.
-  return filled.replace(/[ \t]{2,}/g, " ").replace(/ ([.,;:!?])/g, "$1").replace(/ \n/g, "\n").trim();
+  return filled.replace(/[ \t]{2,}/g, " ").replace(SPACE_BEFORE[locale], "$1").replace(/ \n/g, "\n").trim();
 }
 
 /** Every placeholder a text uses, as written, such as business.phone or #business.city. */

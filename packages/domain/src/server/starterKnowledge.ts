@@ -91,8 +91,8 @@ export function renderStarterItems(resolved: ResolvedStarterTemplate, facts: Sta
   return [
     ...template.rules.map((rule): RenderedStarterItem => ({ key: rule.key, kind: "rule", title: rule.title.trim(), content: rule.content.trim(), managed: false, sha256: starterHashes.rule(rule.title, rule.content) })),
     ...template.entries.map((entry): RenderedStarterItem => {
-      const title = entry.managed ? renderStarterText(entry.title, facts, phrase) : entry.title.trim();
-      const content = entry.managed ? renderStarterText(entry.content, facts, phrase) : entry.content.trim();
+      const title = entry.managed ? renderStarterText(entry.title, facts, phrase, resolved.locale) : entry.title.trim();
+      const content = entry.managed ? renderStarterText(entry.content, facts, phrase, resolved.locale) : entry.content.trim();
       const tags = entry.kind === "faq" ? [FAQ_TAG, STARTER_TAG] : [STARTER_TAG];
       return { key: entry.key, kind: "snippet", title, content, tags, priority: entry.priority, managed: entry.managed, sha256: starterHashes.snippet(title, content, entry.priority) };
     }),
@@ -240,18 +240,15 @@ export type StarterKnowledgeRequest = {
   industry: string;
   origin: StarterKnowledgeOrigin;
   requestedByUserId?: string | null | undefined;
-  /** When the worker may start, to spread an operator's upgrade over time. */
-  availableAt?: Date | undefined;
 };
 
-async function queueStarterLoad(tx: DatabaseTransaction, load: StarterKnowledgeLoad, attempt: string, availableAt?: Date): Promise<void> {
+async function queueStarterLoad(tx: DatabaseTransaction, load: StarterKnowledgeLoad, attempt: string): Promise<void> {
   await enqueueOutbox(tx, {
     topic: "knowledge.loadStarter",
     businessId: load.businessId,
     aggregateType: "starter_knowledge_load",
     aggregateId: load.id,
     dedupeKey: `starter-knowledge:${load.id}:${attempt}`,
-    ...(availableAt ? { availableAt } : {}),
     payload: { loadId: load.id },
   });
 }
@@ -276,13 +273,13 @@ export async function requestStarterKnowledgeInTransaction(tx: DatabaseTransacti
   if (live && live.industry === industry.key && live.version === industry.version && live.locale === locale) {
     if (live.status !== "failed" && live.status !== "partial") return { load: live, queued: false };
     const [retried] = await tx.update(starterKnowledgeLoads).set({ status: "queued", error: null, updatedAt: new Date() }).where(eq(starterKnowledgeLoads.id, live.id)).returning();
-    await queueStarterLoad(tx, retried!, `retry:${Date.now()}`, input.availableAt);
+    await queueStarterLoad(tx, retried!, `retry:${Date.now()}`);
     return { load: retried!, queued: true };
   }
   if (live) await tx.update(starterKnowledgeLoads).set({ status: "replaced", updatedAt: new Date() }).where(eq(starterKnowledgeLoads.id, live.id));
   const [load] = await tx.insert(starterKnowledgeLoads).values({ businessId: input.businessId, industry: industry.key, version: industry.version, locale, origin: input.origin, requestedByUserId: input.requestedByUserId ?? null }).returning();
   if (!load) throw new Error("The starter knowledge load could not be recorded.");
-  await queueStarterLoad(tx, load, "first", input.availableAt);
+  await queueStarterLoad(tx, load, "first");
   return { load, queued: true };
 }
 
@@ -353,9 +350,9 @@ export type StarterKnowledgeUpgradePlan = {
 
 /**
  * Compares the live load with the industry's current template in the call
- * language, with today's facts: an untouched item is updated or removed, one
- * the owner changed stays theirs, and new keys are added. Null without
- * starter knowledge.
+ * language, with today's facts, as the loader will: an untouched item is
+ * updated or removed, one the owner changed or deleted stays as they left it,
+ * and new keys are added. Null without starter knowledge.
  */
 export async function planStarterKnowledgeUpgradeInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<StarterKnowledgeUpgradePlan | null> {
   const live = await liveStarterLoadInTransaction(tx, input.businessId);
@@ -373,9 +370,10 @@ export async function planStarterKnowledgeUpgradeInTransaction(tx: DatabaseTrans
   const states = await starterTargetStatesInTransaction(tx, input.businessId, items);
   const rendered = renderStarterItems(resolved, facts);
   const planned: StarterKnowledgeUpgradePlan["items"] = rendered.map((next) => {
-    const current = items.find((item) => item.itemKey === next.key);
+    // The live load's record of the key, else one a load it replaced left before it stopped.
+    const current = items.find((item) => item.itemKey === next.key && item.loadId === live.id) ?? items.find((item) => item.itemKey === next.key);
     const state = current ? states.get(current.id) : undefined;
-    const action: StarterUpgradeAction = !current || !state?.exists ? "add" : !state.untouched ? "owner_keeps" : current.contentSha256 === next.sha256 ? "unchanged" : "update";
+    const action: StarterUpgradeAction = !current ? "add" : !state?.untouched ? "owner_keeps" : current.contentSha256 === next.sha256 ? "unchanged" : "update";
     // One the owner changed goes by the title they gave it.
     return { key: next.key, kind: next.kind, title: action === "owner_keeps" ? state?.title ?? next.title : next.title, action };
   });
@@ -387,18 +385,51 @@ export async function planStarterKnowledgeUpgradeInTransaction(tx: DatabaseTrans
   return { ...base, upToDate, blocked: null, items: planned };
 }
 
-/**
- * Queues the industry's current template for a business whose starter
- * knowledge is on an older version or another language, from availableAt.
- * What the owner changed stays theirs. For an operator's platform key only.
- */
-export async function upgradeStarterKnowledgeInTransaction(tx: DatabaseTransaction, input: { businessId: string; availableAt?: Date | undefined }): Promise<{ queued: boolean; reason: "queued" | "up_to_date" | NonNullable<StarterKnowledgeUpgradePlan["blocked"]>; load: StarterKnowledgeLoad | null; plan: StarterKnowledgeUpgradePlan | null }> {
-  // The business row's lock first, as every other change to its starter knowledge takes it.
-  await lockStarterBusinessInTransaction(tx, input.businessId);
-  const plan = await planStarterKnowledgeUpgradeInTransaction(tx, input);
+export type StarterKnowledgeUpgradeResult = { queued: boolean; reason: "queued" | "up_to_date" | NonNullable<StarterKnowledgeUpgradePlan["blocked"]>; load: StarterKnowledgeLoad | null; plan: StarterKnowledgeUpgradePlan | null };
+
+/** Plans the upgrade with the business row locked, as every other change to its starter knowledge takes it, and says why there's nothing to queue, if so. */
+async function lockAndPlanUpgrade(tx: DatabaseTransaction, businessId: string): Promise<StarterKnowledgeUpgradeResult> {
+  await lockStarterBusinessInTransaction(tx, businessId);
+  const plan = await planStarterKnowledgeUpgradeInTransaction(tx, { businessId });
   if (!plan) return { queued: false, reason: "no_starter_knowledge", load: null, plan };
-  if (plan.blocked) return { queued: false, reason: plan.blocked, load: await liveStarterLoadInTransaction(tx, input.businessId), plan };
-  if (plan.upToDate) return { queued: false, reason: "up_to_date", load: await liveStarterLoadInTransaction(tx, input.businessId), plan };
-  const { load } = await requestStarterKnowledgeInTransaction(tx, { businessId: input.businessId, industry: plan.industry, origin: "upgrade", availableAt: input.availableAt });
+  const load = await liveStarterLoadInTransaction(tx, businessId);
+  if (plan.blocked) return { queued: false, reason: plan.blocked, load, plan };
+  if (plan.upToDate) return { queued: false, reason: "up_to_date", load, plan };
   return { queued: true, reason: "queued", load, plan };
+}
+
+/**
+ * Queues the industry's current template now for a business whose starter
+ * knowledge is on an older version or another language, as the
+ * knowledge.upgradeStarter job does when the business's turn in an operator's
+ * upgrade comes. What the owner changed or deleted stays as they left it.
+ */
+export async function upgradeStarterKnowledgeInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<StarterKnowledgeUpgradeResult> {
+  const result = await lockAndPlanUpgrade(tx, input.businessId);
+  if (!result.queued || !result.plan) return result;
+  const { load } = await requestStarterKnowledgeInTransaction(tx, { businessId: input.businessId, industry: result.plan.industry, origin: "upgrade" });
+  return { ...result, load };
+}
+
+/**
+ * An operator's upgrade, for one business: when its starter knowledge is on an
+ * older version or another language, queues knowledge.upgradeStarter for
+ * availableAt. Until then it stays as it is, on the Knowledge page too, and
+ * the job plans the upgrade again when it runs, so whatever the owner does in
+ * between wins. The load the result names is the live one the upgrade will
+ * replace. For an operator's platform key only.
+ */
+export async function scheduleStarterKnowledgeUpgradeInTransaction(tx: DatabaseTransaction, input: { businessId: string; availableAt: Date }): Promise<StarterKnowledgeUpgradeResult> {
+  const result = await lockAndPlanUpgrade(tx, input.businessId);
+  if (!result.queued || !result.load || !result.plan) return result;
+  await enqueueOutbox(tx, {
+    topic: "knowledge.upgradeStarter",
+    businessId: input.businessId,
+    aggregateType: "starter_knowledge_load",
+    aggregateId: result.load.id,
+    dedupeKey: `starter-upgrade:${result.load.id}:${input.availableAt.getTime()}`,
+    availableAt: input.availableAt,
+    payload: { industry: result.plan.industry },
+  });
+  return result;
 }

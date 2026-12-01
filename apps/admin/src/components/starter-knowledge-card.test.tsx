@@ -116,9 +116,16 @@ describe("the Knowledge page's starter knowledge card", () => {
     await waitFor(() => expect(writes()).toEqual([{ url: "/api/knowledge/starter?businessId=business", method: "POST", body: { industry: "strata_management" } }]));
   });
 
-  it("shows why a load failed", async () => {
-    setup({ industry: "strata_management", load: load({ status: "failed", error: "The starter knowledge couldn't be added. Try again from the Knowledge page.", items: [] }) });
-    expect(await screen.findByText("The starter knowledge couldn't be added. Try again from the Knowledge page.")).toBeTruthy();
+  it("says some items couldn't be added for another reason, and offers to try again", async () => {
+    setup({ industry: "strata_management", load: load({ status: "partial", error: "1 of the starter items couldn't be added.", outcome: { failed: [{ key: "service:move-booking", reason: "unknown" }] } }) });
+    expect(await screen.findByText("sections.knowledge.starter.partial")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "sections.knowledge.starter.retry" })).toBeTruthy();
+  });
+
+  it("says a load stopped before the end in the dashboard's language, not the API's English error", async () => {
+    setup({ industry: "strata_management", load: load({ status: "failed", error: "The worker gave up after repeated errors.", items: [] }) });
+    expect(await screen.findByText("sections.knowledge.starter.failed")).toBeTruthy();
+    expect(screen.queryByText("The worker gave up after repeated errors.")).toBeNull();
     expect(screen.getByText("sections.knowledge.starter.status.failed")).toBeTruthy();
     expect(screen.getByRole("button", { name: "sections.knowledge.starter.retry" })).toBeTruthy();
   });

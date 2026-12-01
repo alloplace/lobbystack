@@ -9,11 +9,12 @@ import { loadSetupGuideInTransaction } from "./activation";
 import { loadBusinessSummaryInput } from "./businessSummary";
 import { updateService } from "./catalog";
 import { deleteKnowledgeSnippet, updateKnowledgeSnippet } from "./knowledge";
+import { reorderAgentRules } from "./rules";
 import { submitOnboardingIndustry } from "./onboardingIndustry";
 import { PublicApiError } from "./publicApi/errors";
 import { applyStarterKnowledgeForApi, getStarterKnowledgeForApi, removeStarterKnowledgeForApi, upgradeStarterKnowledgeForApi } from "./publicApi/starterKnowledgeApi";
-import { applyStarterKnowledge, getStarterKnowledge, markStarterKnowledgeReviewed, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledge, upgradeStarterKnowledgeInTransaction } from "./starterKnowledge";
-import { loadStarterKnowledge, refreshStarterFacts } from "./starterKnowledgeLoader";
+import { applyStarterKnowledge, getStarterKnowledge, markStarterKnowledgeReviewed, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledge, scheduleStarterKnowledgeUpgradeInTransaction, upgradeStarterKnowledgeInTransaction } from "./starterKnowledge";
+import { loadStarterKnowledge, refreshStarterFacts, runStarterKnowledgeUpgrade } from "./starterKnowledgeLoader";
 import type { BinaryStorageProvider } from "./storage";
 import { updateBusiness } from "./tenancy";
 import { loadBusinessPlanLimits } from "./usage";
@@ -187,6 +188,12 @@ describe.skipIf(!client)("industry starter knowledge", () => {
       expect(await asWorker(() => refreshStarterFacts({ db }, { businessId }))).toBe(0);
       const view = await getStarterKnowledge({ db }, { userId: ownerId, businessId });
       expect(view.load!.items.filter((item) => item.changed).map((item) => item.key)).toEqual(["faq:hours"]);
+
+      // What a load wrote before the worker gave up on it follows the facts too, while it waits for a retry.
+      await asMigrator(() => tx.update(starterKnowledgeLoads).set({ status: "failed" }).where(eq(starterKnowledgeLoads.businessId, businessId)));
+      await updateBusiness({ db }, { userId: ownerId, businessId, name: "Main Street Strata" });
+      expect(await asWorker(() => refreshStarterFacts({ db }, { businessId }))).toBe(3);
+      expect((await snippet((await target("faq:contact"))!.targetId))!.title).toBe("How can I reach Main Street Strata?");
     });
   });
 
@@ -227,6 +234,61 @@ describe.skipIf(!client)("industry starter knowledge", () => {
         expect(await tx.select({ id: starterKnowledgeItems.id }).from(starterKnowledgeItems).where(and(eq(starterKnowledgeItems.businessId, businessId), eq(starterKnowledgeItems.loadId, first)))).toEqual([]);
       });
       expect((await snippet(feesId))!.content).toBe("Pay at the office on Main Street.");
+    });
+  });
+
+  it("keeps an answer the owner changed or deleted as theirs through every later load, and never adds it again", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, load, target, snippet, asMigrator } = await seed(tx);
+      await load((await apply("strata_management")).load!.id);
+      // Every industry shares the contact and location answers.
+      const contactId = (await target("faq:contact"))!.targetId;
+      const locationId = (await target("faq:location"))!.targetId;
+      await updateKnowledgeSnippet({ db }, { userId: ownerId, businessId, snippetId: contactId, content: "Call the front desk." });
+      await deleteKnowledgeSnippet({ db }, { userId: ownerId, businessId, snippetId: locationId });
+
+      // To another industry and back: the second load after the change used to add both again.
+      const other = (await apply("other")).load!.id;
+      await load(other);
+      const back = (await apply("strata_management")).load!.id;
+      expect(await load(back)).toMatchObject({ status: "loaded", failed: 0 });
+
+      expect((await snippet(contactId))!.content).toBe("Call the front desk.");
+      await asMigrator(async () => {
+        const answers = await tx.select({ id: knowledgeSnippets.id, title: knowledgeSnippets.title }).from(knowledgeSnippets).where(eq(knowledgeSnippets.businessId, businessId));
+        expect(answers.filter((answer) => answer.title === "How can I reach Harbour Strata?").map((answer) => answer.id)).toEqual([contactId]);
+        expect(answers.filter((answer) => answer.title.startsWith("Where is Harbour Strata"))).toEqual([]);
+        // Each stays recorded once, with the live load, so it still reads as the owner's.
+        const records = await tx.select({ itemKey: starterKnowledgeItems.itemKey, loadId: starterKnowledgeItems.loadId, targetId: starterKnowledgeItems.targetId }).from(starterKnowledgeItems).where(and(eq(starterKnowledgeItems.businessId, businessId), sql`${starterKnowledgeItems.itemKey} in ('faq:contact', 'faq:location')`)).orderBy(asc(starterKnowledgeItems.itemKey));
+        expect(records).toEqual([{ itemKey: "faq:contact", loadId: back, targetId: contactId }, { itemKey: "faq:location", loadId: back, targetId: locationId }]);
+      });
+      const view = await getStarterKnowledge({ db }, { userId: ownerId, businessId });
+      expect(view.load!.items.find((item) => item.key === "faq:contact")).toMatchObject({ changed: true });
+      expect(view.load!.items.some((item) => item.key === "faq:location")).toBe(false);
+    });
+  });
+
+  it("puts each starter rule in its template place as it's added, and a load started again leaves the order the owner gave", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, ownRuleId, apply, load, target, asMigrator } = await seed(tx);
+      const loadId = (await apply("strata_management")).load!.id;
+      await load(loadId);
+      const order = async () => asMigrator(async () => (await tx.select({ id: agentRules.id }).from(agentRules).where(eq(agentRules.businessId, businessId)).orderBy(asc(agentRules.sortOrder))).map((rule) => rule.id));
+      const ruleIds = await Promise.all(strata.template.rules.map(async (rule) => (await target(rule.key))!.targetId));
+      expect(await order()).toEqual([...ruleIds, ownRuleId]);
+
+      // The owner puts their own rule first; then the load starts again, as after a crash, one rule short.
+      await reorderAgentRules({ db }, { userId: ownerId, businessId, ruleIds: [ownRuleId, ...ruleIds] });
+      const [first, second, third] = ruleIds;
+      await asMigrator(async () => {
+        await tx.delete(starterKnowledgeItems).where(and(eq(starterKnowledgeItems.businessId, businessId), eq(starterKnowledgeItems.targetId, second!)));
+        await tx.delete(agentRules).where(eq(agentRules.id, second!));
+        await tx.update(starterKnowledgeLoads).set({ status: "loading" }).where(eq(starterKnowledgeLoads.id, loadId));
+      });
+      expect(await load(loadId)).toMatchObject({ status: "loaded", written: 1 });
+      const again = (await target(strata.template.rules[1]!.key))!.targetId;
+      // The rule added again goes after the one before it in the template; nothing else moves.
+      expect(await order()).toEqual([ownRuleId, first, again, third]);
     });
   });
 
@@ -315,6 +377,7 @@ describe.skipIf(!client)("industry starter knowledge", () => {
       const { db, businessId, ownerId, apply, load, target, asMigrator, inTransaction } = await seed(tx);
       await load((await apply("strata_management")).load!.id);
       await updateKnowledgeSnippet({ db }, { userId: ownerId, businessId, snippetId: (await target("faq:pay-fees"))!.targetId, content: "Pay at the office." });
+      await deleteKnowledgeSnippet({ db }, { userId: ownerId, businessId, snippetId: (await target("faq:noise-complaint"))!.targetId });
       // As if an earlier version had written another answer about the fob.
       const fob = (await target("faq:fobs-keys"))!;
       await asMigrator(async () => {
@@ -327,8 +390,10 @@ describe.skipIf(!client)("industry starter knowledge", () => {
       expect(plan).toMatchObject({ industry: "strata_management", upToDate: true, blocked: null });
       const actions = Object.fromEntries(plan.items.map((item) => [item.key, item.action]));
       expect(actions["faq:pay-fees"]).toBe("owner_keeps");
+      // One the owner deleted stays deleted, as the loader leaves it.
+      expect(actions["faq:noise-complaint"]).toBe("owner_keeps");
       expect(actions["faq:fobs-keys"]).toBe("update");
-      expect(plan.items.filter((item) => item.action === "unchanged")).toHaveLength(itemCount(strata) - 2);
+      expect(plan.items.filter((item) => item.action === "unchanged")).toHaveLength(itemCount(strata) - 3);
       expect(await inTransaction((inner) => upgradeStarterKnowledgeInTransaction(inner, { businessId }))).toMatchObject({ queued: false, reason: "up_to_date" });
     });
   });
@@ -399,15 +464,30 @@ describe.skipIf(!client)("industry starter knowledge in the v1 API", () => {
       // per_hour 60 starts one a minute, in the order they were queued.
       const times = run.businesses.filter((business) => business.status === "queued").map((business) => Date.parse(business.available_at!));
       times.forEach((time, index) => expect(time - times[0]!).toBe(index * 60_000));
+      const upgradeJob = await asMigrator(async () => {
+        // Until its turn the starter knowledge stays as it is: the upgrade is a job of its own, for available_at.
+        expect(await tx.select({ id: starterKnowledgeLoads.id, status: starterKnowledgeLoads.status }).from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.businessId, businessId))).toEqual([{ id: first, status: "loaded" }]);
+        const jobs = await tx.select().from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "knowledge.upgradeStarter")));
+        expect(jobs).toMatchObject([{ aggregateId: first, payload: { industry: "strata_management" }, availableAt: new Date(queued.available_at!) }]);
+        const audited = await tx.select({ entityId: auditLogs.entityId, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, businessId), eq(auditLogs.eventType, "api.starter_knowledge.upgrade_queued")));
+        expect(audited).toEqual([{ entityId: first, payload: expect.objectContaining({ actor: "platform_key", platformKeyId: "operator", partnerId: "lobbystack", industry: "strata_management", fromLocale: "fr", locale: "en", availableAt: queued.available_at }) }]);
+        return jobs[0]!.id;
+      });
+      expect((await getStarterKnowledge({ db }, { userId: ownerId, businessId })).load).toMatchObject({ id: first, status: "loaded", items: expect.arrayContaining([expect.objectContaining({ key: "faq:contact" })]) });
+      // The next run takes the businesses after it.
+      expect(await listed(strata.version)).not.toContain(businessId);
+      expect(ours(await upgrade(true))).toBeUndefined();
+
+      // Its turn: the job plans it again and queues the load, which starts at once.
+      expect(await asWorker(() => runStarterKnowledgeUpgrade({ db }, { businessId, industry: "strata_management" }))).toEqual({ queued: true, reason: "queued" });
       const next = await asMigrator(async () => {
+        await tx.update(outboxMessages).set({ publishedAt: new Date() }).where(eq(outboxMessages.id, upgradeJob));
         const loads = await tx.select().from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.businessId, businessId));
         expect(loads.find((row) => row.id === first)).toMatchObject({ status: "replaced", locale: "fr" });
         const added = loads.find((row) => row.id !== first)!;
         expect(added).toMatchObject({ status: "queued", origin: "upgrade", locale: "en", version: strata.version });
         const jobs = await tx.select({ payload: outboxMessages.payload, availableAt: outboxMessages.availableAt }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "knowledge.loadStarter")));
-        expect(jobs.find((job) => job.payload.loadId === added.id)?.availableAt).toEqual(new Date(queued.available_at!));
-        const audited = await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, businessId), eq(auditLogs.eventType, "api.starter_knowledge.upgrade_queued")));
-        expect(audited).toEqual([{ payload: expect.objectContaining({ actor: "platform_key", platformKeyId: "operator", partnerId: "lobbystack", industry: "strata_management", fromLocale: "fr", locale: "en", availableAt: queued.available_at }) }]);
+        expect(jobs.find((job) => job.payload.loadId === added.id)?.availableAt.getTime()).toBeLessThanOrEqual(Date.now());
         return added.id;
       });
 
@@ -416,6 +496,32 @@ describe.skipIf(!client)("industry starter knowledge in the v1 API", () => {
       expect((await snippet(fees.targetId))!.content).toBe("Pay at the office.");
       expect(await listed(strata.version)).not.toContain(businessId);
       expect(ours(await upgrade(true))).toBeUndefined();
+    });
+  });
+
+  it("leaves starter knowledge the owner moved to another industry or removed before the upgrade's turn as it is", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, load, asMigrator, asWorker, inTransaction } = await seed(tx);
+      const scheduled = async () => {
+        const first = (await apply("strata_management")).load!.id;
+        await load(first);
+        // As if it had been added in French, and the business's calls now open in English.
+        await asMigrator(() => tx.update(starterKnowledgeLoads).set({ locale: "fr" }).where(eq(starterKnowledgeLoads.id, first)));
+        expect(await inTransaction((inner) => scheduleStarterKnowledgeUpgradeInTransaction(inner, { businessId, availableAt: new Date(Date.now() + 3_600_000) }))).toMatchObject({ queued: true, reason: "queued", load: { id: first } });
+        return first;
+      };
+      const upgradeNow = () => asWorker(() => runStarterKnowledgeUpgrade({ db }, { businessId, industry: "strata_management" }));
+
+      await scheduled();
+      const otherLoad = (await apply("other")).load!.id;
+      expect(await upgradeNow()).toEqual({ queued: false, reason: "industry_changed" });
+      expect((await getStarterKnowledge({ db }, { userId: ownerId, businessId })).load).toMatchObject({ id: otherLoad, industry: "other", status: "queued" });
+
+      await removeStarterKnowledge({ db }, { userId: ownerId, businessId });
+      await scheduled();
+      await removeStarterKnowledge({ db }, { userId: ownerId, businessId });
+      expect(await upgradeNow()).toEqual({ queued: false, reason: "no_starter_knowledge" });
+      expect((await getStarterKnowledge({ db }, { userId: ownerId, businessId })).load).toBeNull();
     });
   });
 });

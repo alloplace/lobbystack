@@ -23,6 +23,20 @@ describe("renderStarterText", () => {
     expect(renderStarterText("Hello {{#business.city}}from {{business.city}}{{/business.city}} .", { name: "A" }, "")).toBe("Hello.");
   });
 
+  it("keeps the space French sets before : ; ! and ?, and drops one before a full stop or comma", () => {
+    const french = "Comment joindre {{business.name}} ? Heures : {{business.hours}} Bureau{{#business.city}} à {{business.city}}{{/business.city}} .";
+    expect(renderStarterText(french, { name: "Harbour", hours: "du lundi au vendredi, de 9 h à 17 h. Fermé : samedi et dimanche." }, "", "fr"))
+      .toBe("Comment joindre Harbour ? Heures : du lundi au vendredi, de 9 h à 17 h. Fermé : samedi et dimanche. Bureau.");
+    expect(renderStarterText("Where is {{business.name}} ?", { name: "Harbour" }, "")).toBe("Where is Harbour?");
+  });
+
+  it("reads a section's tags with spaces inside the braces, as the build's check does", () => {
+    const spaced = "{{ #business.phone }}Call {{ business.phone }}.{{ /business.phone }}{{ ^business.phone }}Leave a message.{{ /business.phone }}";
+    expect(invalidStarterPlaceholders(spaced)).toEqual([]);
+    expect(renderStarterText(spaced, { name: "A", phone: "555" }, "")).toBe("Call 555.");
+    expect(renderStarterText(spaced, { name: "A" }, "")).toBe("Leave a message.");
+  });
+
   it("leaves a section that never ends as written, in time that grows with the text's length alone", () => {
     // Searching for an end from every opening tag took seconds at these sizes, growing with the square of the length.
     const unended = "{{#business.city}}a".repeat(20_000);

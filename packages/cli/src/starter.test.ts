@@ -59,6 +59,12 @@ describe("lobbystack starter", () => {
     expect(stopped.code).toBe(exitCodes.failed);
     expect(stopped.err).toContain("Some items couldn't be added: file:guides/01-what-the-strata-team-helps-with.md (knowledge_storage_full). Run the same command again to try them again.");
 
+    // A failed load stopped partway: what it added stays.
+    const failed = fakeApi({ "POST /api/v1/starter-knowledge": { status: 202, ...starter(queued) }, "GET /api/v1/starter-knowledge": starter({ ...load, status: "failed", error: "The worker gave up after repeated errors." }) });
+    const gaveUp = await runCli(["starter", "apply", "strata_management", "--wait"], { fetch: failed.fetch });
+    expect(gaveUp.code).toBe(exitCodes.failed);
+    expect(gaveUp.err).toContain("Adding it stopped before the end. The worker gave up after repeated errors. What was added stays: run the same command again to add the rest.");
+
     // Without --wait it answers at once, with the load queued.
     const quick = fakeApi({ "POST /api/v1/starter-knowledge": { status: 202, ...starter(queued) } });
     expect((await runCli(["starter", "apply", "strata_management"], { fetch: quick.fetch })).out).toContain("Status:     queued: the worker adds it within a minute or two");

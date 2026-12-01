@@ -5,7 +5,7 @@ import type { ApiStarterIndustry, ApiStarterKnowledge, ApiStarterKnowledgeApply,
 import { findStarterIndustry, STARTER_INDUSTRIES } from "@lobbystack/starter-knowledge";
 
 import type { DomainContext } from "../context";
-import { getStarterKnowledgeInTransaction, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledgeInTransaction, requestStarterKnowledgeInTransaction, upgradeStarterKnowledgeInTransaction, type StarterKnowledgeUpgradePlan, type StarterKnowledgeView } from "../starterKnowledge";
+import { getStarterKnowledgeInTransaction, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledgeInTransaction, requestStarterKnowledgeInTransaction, scheduleStarterKnowledgeUpgradeInTransaction, type StarterKnowledgeUpgradePlan, type StarterKnowledgeView } from "../starterKnowledge";
 import { invalidRequest, notFound } from "./errors";
 import { audit, inBusiness, type ApiCaller, type PlatformKeyCaller } from "./operations";
 
@@ -111,9 +111,11 @@ const HOUR_MS = 3_600_000;
  * industry is on an older template version, or in another language than their
  * calls now open in, oldest first, up to limit. Each one is planned or queued
  * in a transaction of its own, so one that fails is reported and the rest go
- * on, and the next run tries it again. Queued loads start per_hour an hour,
+ * on, and the next run tries it again. Queued upgrades start per_hour an hour,
  * spread evenly, so the worker's queue and the embedding provider see a
- * trickle. Callers check that an operator's platform key asked.
+ * trickle; until its turn, a business's starter knowledge stays as it is, and
+ * the listing leaves it out of the next run. Callers check that an operator's
+ * platform key asked.
  */
 export async function upgradeStarterKnowledgeForApi(
   context: DomainContext,
@@ -140,7 +142,7 @@ export async function upgradeStarterKnowledgeForApi(
           return { ...base, to_language: plan?.latestLocale ?? candidate.locale, status: reason ? "skipped" : "would_queue", reason, available_at: null, ...planChanges(reason ? null : plan) };
         }
         const availableAt = new Date(started + Math.floor((queued * HOUR_MS) / perHour));
-        const result = await upgradeStarterKnowledgeInTransaction(tx, { businessId: caller.businessId, availableAt });
+        const result = await scheduleStarterKnowledgeUpgradeInTransaction(tx, { businessId: caller.businessId, availableAt });
         const toLanguage = result.plan?.latestLocale ?? candidate.locale;
         if (!result.queued || !result.load) return { ...base, to_language: toLanguage, status: "skipped", reason: result.reason, available_at: null, ...planChanges(null) };
         await audit(tx, caller, { eventType: "api.starter_knowledge.upgrade_queued", entityType: "starter_knowledge_load", entityId: result.load.id, payload: { industry: industry.key, fromVersion: base.from_version, version: industry.version, fromLocale: base.from_language, locale: toLanguage, availableAt: availableAt.toISOString() } });

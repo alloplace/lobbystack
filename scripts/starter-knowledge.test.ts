@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { readManifest, readManifestFiles } from "../packages/cli/src/manifest";
 import { renderStarterText, type StarterFacts } from "../packages/starter-knowledge/src/render";
-import { STARTER_TEMPLATE_LOCALES, type StarterTemplate } from "../packages/starter-knowledge/src/types";
+import { STARTER_TEMPLATE_LOCALES, type StarterTemplate, type StarterTemplateLocale } from "../packages/starter-knowledge/src/types";
 import { checkStarterTemplates, nextLock, readStarterTemplates, starterDrift, templatesRoot } from "./starter-knowledge";
 
 const loaded = readStarterTemplates();
@@ -31,12 +31,12 @@ const businesses: Array<[string, StarterFacts]> = [
 ];
 
 /** A template rendered for a business as the manifest lobbystack onboard reads, with its guides beside it. */
-function writeManifest(folder: string, template: StarterTemplate, facts: StarterFacts, phrase: string): string {
+function writeManifest(folder: string, template: StarterTemplate, facts: StarterFacts, phrase: string, locale: StarterTemplateLocale): string {
   for (const file of template.files) {
     mkdirSync(dirname(join(folder, file.path)), { recursive: true });
     writeFileSync(join(folder, file.path), file.content);
   }
-  const render = (value: string) => renderStarterText(value, facts, phrase);
+  const render = (value: string) => renderStarterText(value, facts, phrase, locale);
   const entries = (kind: "faq" | "text") => template.entries.filter((entry) => entry.kind === kind);
   const manifest = {
     business: { name: facts.name, timezone: "America/Vancouver" },
@@ -73,16 +73,24 @@ describe("the starter knowledge templates", () => {
 
     it.each(businesses)("renders for a business with %s as a manifest lobbystack onboard reads", async (_case, facts) => {
       const folder = scratch();
-      const path = writeManifest(folder, template, facts, entry.industry.phrases[locale]);
+      const path = writeManifest(folder, template, facts, entry.industry.phrases[locale], locale);
       const manifest = await readManifest(path);
       const files = await readManifestFiles(manifest, folder);
       expect(files.map((file) => file.path)).toEqual(template.files.map((file) => file.path));
       for (const faq of manifest.knowledge?.faqs ?? []) expect(faq.question + faq.answer).not.toMatch(/\{\{|\}\}/);
     });
 
+    it("asks each managed answer's question with the spacing of its language", () => {
+      for (const managed of template.entries.filter((item) => item.managed)) {
+        const question = renderStarterText(managed.title, businesses[0]![1], entry.industry.phrases[locale], locale);
+        // French sets a space before the question mark; English doesn't.
+        expect(question).toMatch(locale === "fr" ? /\S \?$/ : /\S\?$/);
+      }
+    });
+
     it("says the business's name in every managed answer, and no fact it lacks", () => {
       for (const managed of template.entries.filter((item) => item.managed)) {
-        const text = renderStarterText(`${managed.title}\n${managed.content}`, { name: "Solo" }, entry.industry.phrases[locale]);
+        const text = renderStarterText(`${managed.title}\n${managed.content}`, { name: "Solo" }, entry.industry.phrases[locale], locale);
         expect(text).toContain("Solo");
         expect(text).not.toMatch(/undefined|null|\{\{/);
       }

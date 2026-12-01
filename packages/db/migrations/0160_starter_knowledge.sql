@@ -112,9 +112,12 @@ $$;
 -- lobbystack starter upgrade): those whose live starter knowledge for the
 -- industry is on an older template version, or in another language than the
 -- template now gives their calls, oldest first. A load still being added waits
--- for the next run. Row security keeps each business to its own rows, so the
--- API reads across them only through this function, which only
--- lobbystack_worker may run, as with the platform's business listing (0093).
+-- for the next run, and so does a business whose upgrade an earlier run queued
+-- for later (its knowledge.upgradeStarter job not yet sent to the worker), so
+-- the next run takes the businesses after it. Row security keeps each
+-- business to its own rows, so the API reads across them only through this
+-- function, which only lobbystack_worker may run, as with the platform's
+-- business listing (0093).
 CREATE OR REPLACE FUNCTION app.list_starter_knowledge_upgrades(p_industry text, p_version integer, p_languages text[], p_limit integer)
 RETURNS TABLE (business_id uuid, name text, version integer, locale varchar, default_locale varchar)
 LANGUAGE sql
@@ -132,6 +135,13 @@ AS $$
     AND current_setting('app.actor_type', true) = 'worker'
     -- The template's language for the business's calls: its own where the template has it, else English.
     AND (load.version < p_version OR load.locale <> CASE WHEN lower(left(business.default_locale, 2)) = ANY (p_languages) THEN lower(left(business.default_locale, 2)) ELSE 'en' END)
+    AND NOT EXISTS (
+      SELECT 1 FROM public.outbox_messages message
+      WHERE message.business_id = load.business_id
+        AND message.topic = 'knowledge.upgradeStarter'
+        AND message.published_at IS NULL
+        AND message.dead_lettered_at IS NULL
+    )
   ORDER BY load.created_at, load.business_id
   -- The API bounds the run; this only refuses a zero or negative limit.
   LIMIT GREATEST(p_limit, 1)

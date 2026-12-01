@@ -36,7 +36,7 @@ export const apiStarterKnowledgeSchema = z.object({
     version: z.number().int().describe("The template version it applied."),
     latest_version: z.number().int().nullable().describe("The industry's template version now, higher than version when an upgrade is waiting. Null for an industry no longer offered."),
     language: z.string().describe("The template's language: en or fr."),
-    status: z.enum(["queued", "loading", "loaded", "partial", "failed"]).describe("queued and loading while the worker adds it, which takes a minute or two. loaded once all of it is in place. partial when some items couldn't be added, which failed lists, and failed when none could. POST /starter-knowledge with the same industry tries again from where it stopped."),
+    status: z.enum(["queued", "loading", "loaded", "partial", "failed"]).describe("queued and loading while the worker adds it, which takes a minute or two. loaded once all of it is in place. partial when some items couldn't be added, which failed lists. failed when the worker stopped before the end, as after repeated errors: what it added before stays, and error says why. POST /starter-knowledge with the same industry tries again from where it stopped."),
     origin: z.enum(["onboarding", "knowledge_page", "api", "upgrade"]).describe("Where it was asked for: onboarding's industry step, the Knowledge page, the API, or an operator's upgrade."),
     error: z.string().nullable().describe("Why it is partial or failed."),
     failed: z.array(z.object({ key: z.string(), reason: z.string() })).describe("The items it couldn't add, with the reason, such as knowledge_storage_full when the plan's knowledge storage is full."),
@@ -71,7 +71,7 @@ const upgradeChangesSchema = z.object({
   remove: z.number().int(),
   unchanged: z.number().int(),
   owner_keeps: z.number().int(),
-}).describe("What the current template does to the business's starter items: adds, rewrites, deletes, leaves as they are, and leaves because someone changed them.");
+}).describe("What the current template does to the business's starter items: adds, rewrites, deletes, leaves as they are, and leaves because someone changed or deleted them.");
 
 export const apiStarterKnowledgeUpgradeSchema = z.object({
   industry: z.string(),
@@ -83,11 +83,11 @@ export const apiStarterKnowledgeUpgradeSchema = z.object({
     from_version: z.number().int(),
     from_language: z.string(),
     to_language: z.string(),
-    status: z.enum(["queued", "would_queue", "skipped"]).describe("queued: the worker applies the current template from available_at. would_queue: what a run without dry_run would do. skipped: reason says why."),
+    status: z.enum(["queued", "would_queue", "skipped"]).describe("queued: the worker applies the current template at available_at, planned again then; until that time the business's starter knowledge stays as it is. would_queue: what a run without dry_run would do. skipped: reason says why."),
     reason: z.string().nullable().describe("Why it was skipped: loading while its starter knowledge is still being added, up_to_date, no_starter_knowledge once it was removed, or error, which the next run tries again."),
     available_at: nullableTimestamp.describe("When the worker may start it. Null unless queued."),
     changes: upgradeChangesSchema,
-    owner_kept: z.array(z.string()).describe("Titles of the items someone changed, which the upgrade leaves as they are."),
+    owner_kept: z.array(z.string()).describe("Titles of the items someone changed or deleted, which the upgrade leaves as they are."),
   })),
   has_more: z.boolean().describe("true when more businesses wait than limit took. A run without dry_run takes the next ones the next time."),
 }).describe("What an upgrade run did, or on a dry run would do, business by business.");

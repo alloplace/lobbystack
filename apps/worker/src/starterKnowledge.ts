@@ -1,15 +1,15 @@
 // The worker's industry starter knowledge jobs (docs/features/starter-knowledge.md).
 // handlers.ts sends each of them here.
 import type { JobEnvelope } from "@lobbystack/contracts";
-import { loadStarterKnowledge, markStarterKnowledgeLoadFailed, refreshStarterFacts } from "@lobbystack/domain";
+import { loadStarterKnowledge, markStarterKnowledgeLoadFailed, refreshStarterFacts, runStarterKnowledgeUpgrade } from "@lobbystack/domain";
 import type { JobExecution, JobResult, WorkerDependencies } from "./handlers";
 import { businessIdOrThrow } from "./jobInput";
 
-export type StarterKnowledgeJobType = "knowledge.loadStarter" | "knowledge.refreshStarterFacts";
+export type StarterKnowledgeJobType = "knowledge.loadStarter" | "knowledge.refreshStarterFacts" | "knowledge.upgradeStarter";
 type StarterKnowledgeJob = (job: JobEnvelope, dependencies: WorkerDependencies, execution: JobExecution) => Promise<JobResult>;
 
-/** What the Knowledge page shows when the worker gives up, which offers to try again. */
-export const STARTER_LOAD_FAILED = "The starter knowledge couldn't be added. Try again from the Knowledge page.";
+/** Why a load is failed once the worker gives up on it: the API and lobbystack starter show it, and the Knowledge page offers to try again. */
+export const STARTER_LOAD_FAILED = "The worker gave up after repeated errors.";
 
 /**
  * Writes a load's guides, entries, rules and suggested services. An attempt
@@ -38,7 +38,21 @@ async function refreshFacts(job: JobEnvelope, dependencies: WorkerDependencies):
   return { status: updated ? "completed" : "skipped", entityId: businessId };
 }
 
+/**
+ * Starts an operator's upgrade when the business's turn comes: queues the
+ * industry's current template, unless the starter knowledge was removed,
+ * moved to another industry or brought up to date since.
+ */
+async function upgradeStarter(job: JobEnvelope, dependencies: WorkerDependencies): Promise<JobResult> {
+  const businessId = businessIdOrThrow(job);
+  const industry = typeof job.payload.industry === "string" ? job.payload.industry : "";
+  if (!industry) return { status: "skipped", entityId: businessId };
+  const result = await runStarterKnowledgeUpgrade(dependencies.domain, { businessId, industry });
+  return { status: result.queued ? "completed" : "skipped", entityId: businessId };
+}
+
 export const starterKnowledgeJobs: Record<StarterKnowledgeJobType, StarterKnowledgeJob> = {
   "knowledge.loadStarter": loadStarter,
   "knowledge.refreshStarterFacts": refreshFacts,
+  "knowledge.upgradeStarter": upgradeStarter,
 };

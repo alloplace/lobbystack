@@ -3,13 +3,14 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { JobEnvelope } from "@lobbystack/contracts";
-import { loadStarterKnowledge, markStarterKnowledgeLoadFailed, refreshStarterFacts } from "@lobbystack/domain";
+import { loadStarterKnowledge, markStarterKnowledgeLoadFailed, refreshStarterFacts, runStarterKnowledgeUpgrade } from "@lobbystack/domain";
 
 vi.mock("@lobbystack/domain", async (importOriginal) => ({
   ...await importOriginal<typeof import("@lobbystack/domain")>(),
   loadStarterKnowledge: vi.fn(),
   markStarterKnowledgeLoadFailed: vi.fn(async () => undefined),
   refreshStarterFacts: vi.fn(),
+  runStarterKnowledgeUpgrade: vi.fn(),
 }));
 
 import { handleJob } from "./handlers";
@@ -19,8 +20,8 @@ afterEach(() => vi.clearAllMocks());
 
 const storage = { putObject: vi.fn() } as never;
 
-function job(type: "knowledge.loadStarter" | "knowledge.refreshStarterFacts", businessId: string, payload: Record<string, unknown>): JobEnvelope {
-  return { jobId: randomUUID(), type, queue: type === "knowledge.loadStarter" ? "bulk" : "default", businessId, payload, trace: {}, idempotencyKey: `${type}:${businessId}`, scheduled: false };
+function job(type: "knowledge.loadStarter" | "knowledge.refreshStarterFacts" | "knowledge.upgradeStarter", businessId: string, payload: Record<string, unknown>): JobEnvelope {
+  return { jobId: randomUUID(), type, queue: type === "knowledge.refreshStarterFacts" ? "default" : "bulk", businessId, payload, trace: {}, idempotencyKey: `${type}:${businessId}`, scheduled: false };
 }
 
 describe("knowledge.loadStarter", () => {
@@ -59,5 +60,17 @@ describe("knowledge.refreshStarterFacts", () => {
     vi.mocked(refreshStarterFacts).mockResolvedValueOnce(2).mockResolvedValueOnce(null);
     expect(await handleJob(job("knowledge.refreshStarterFacts", businessId, { businessId }), { domain: { db: {} as never } })).toEqual({ status: "completed", entityId: businessId });
     expect(await handleJob(job("knowledge.refreshStarterFacts", businessId, { businessId }), { domain: { db: {} as never } })).toEqual({ status: "skipped", entityId: businessId });
+  });
+});
+
+describe("knowledge.upgradeStarter", () => {
+  it("queues the industry's current template when the business's turn comes, and is skipped when there's nothing to upgrade", async () => {
+    const businessId = randomUUID();
+    vi.mocked(runStarterKnowledgeUpgrade).mockResolvedValueOnce({ queued: true, reason: "queued" }).mockResolvedValueOnce({ queued: false, reason: "industry_changed" });
+    expect(await handleJob(job("knowledge.upgradeStarter", businessId, { industry: "strata_management" }), { domain: { db: {} as never } })).toEqual({ status: "completed", entityId: businessId });
+    expect(runStarterKnowledgeUpgrade).toHaveBeenCalledWith(expect.anything(), { businessId, industry: "strata_management" });
+    expect(await handleJob(job("knowledge.upgradeStarter", businessId, { industry: "strata_management" }), { domain: { db: {} as never } })).toEqual({ status: "skipped", entityId: businessId });
+    expect(await handleJob(job("knowledge.upgradeStarter", businessId, {}), { domain: { db: {} as never } })).toEqual({ status: "skipped", entityId: businessId });
+    expect(runStarterKnowledgeUpgrade).toHaveBeenCalledTimes(2);
   });
 });

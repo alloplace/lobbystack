@@ -126,10 +126,11 @@ export function StarterKnowledgeCard({ businessId, canManage, onChanged }: { bus
   const ownerKept = load.outcome.ownerKept?.length ?? 0;
   const storageFull = load.outcome.failed?.some((failure) => failure.reason === "knowledge_storage_full") ?? false;
   const reviewable = !load.reviewedAt && (load.status === "loaded" || load.status === "partial");
+  // In the dashboard's language: the load's error is the API's English.
   const message = inProgress(load.status) ? t("sections.knowledge.starter.adding")
-    : load.status === "failed" ? load.error ?? t("sections.knowledge.starter.failed")
+    : load.status === "failed" ? t("sections.knowledge.starter.failed")
     : storageFull ? t("sections.knowledge.starter.storageFull")
-    : load.status === "partial" ? load.error ?? t("sections.knowledge.starter.failed")
+    : load.status === "partial" ? t("sections.knowledge.starter.partial")
     : t("sections.knowledge.starter.ready", { count: load.items.length });
   return (
     <>

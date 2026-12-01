@@ -402,6 +402,7 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
     }
     case "knowledge.loadStarter":
     case "knowledge.refreshStarterFacts":
+    case "knowledge.upgradeStarter":
       return await starterKnowledgeJobs[job.type](job, dependencies, execution);
     case "knowledge.crawlWebsite": {
       const url = String(job.payload.url ?? job.payload.websiteUrl ?? "").trim();

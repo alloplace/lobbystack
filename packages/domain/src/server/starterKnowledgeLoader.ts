@@ -11,14 +11,15 @@ import type { DomainContext } from "./context";
 import { createKnowledgeSnippetInTransaction, deleteKnowledgeDocumentInTransaction, KnowledgeStorageLimitError, updateKnowledgeSnippetInTransaction } from "./knowledge";
 import { recordProductEventInTransaction } from "./productEvents";
 import { insertAgentRuleInTransaction, listAgentRulesInTransaction, reorderAgentRulesInTransaction, updateAgentRuleInTransaction } from "./rules";
-import { loadStarterFactsInTransaction, releaseStarterItemsInTransaction, renderStarterItems, STARTER_TAG, starterTargetStatesInTransaction, type RenderedStarterItem, type StarterKnowledgeItem, type StarterKnowledgeLoad, type StarterTargetState } from "./starterKnowledge";
+import { loadStarterFactsInTransaction, releaseStarterItemsInTransaction, renderStarterItems, STARTER_TAG, starterTargetStatesInTransaction, upgradeStarterKnowledgeInTransaction, type RenderedStarterItem, type StarterKnowledgeItem, type StarterKnowledgeLoad, type StarterKnowledgeUpgradeResult, type StarterTargetState } from "./starterKnowledge";
 import { liveStarterLoadInTransaction, lockStarterBusinessInTransaction } from "./starterKnowledgeTracking";
 import { completeUploadInTransaction, insertPendingUploadInTransaction, planUpload, type BinaryStorageProvider } from "./storage";
 
 // The worker's side of industry starter knowledge (starterKnowledge.ts): the
 // knowledge.loadStarter job writes a load's items one transaction at a time,
-// and knowledge.refreshStarterFacts rewrites the managed answers when a fact
-// they're written from changes.
+// knowledge.refreshStarterFacts rewrites the managed answers when a fact
+// they're written from changes, and knowledge.upgradeStarter starts an
+// operator's upgrade when the business's turn comes.
 //
 // A guide is stored and completed as an upload, so knowledge.extractDocument
 // reads, chunks and embeds it as it does any Markdown file an owner uploads.
@@ -33,11 +34,11 @@ import { completeUploadInTransaction, insertPendingUploadInTransaction, planUplo
 export type StarterLoadResult = { status: "loaded" | "partial" | "stopped" | "skipped"; written: number; kept: number; deleted: number; failed: number };
 
 type ItemStep =
-  | { outcome: "written"; ruleId?: string }
-  | { outcome: "kept" | "owner_keeps" | "stopped" }
+  | { outcome: "written" | "kept" | "owner_keeps" | "stopped" }
   | { outcome: "skipped" | "failed"; reason: string };
 
-type ItemInput = { businessId: string; loadId: string; item: RenderedStarterItem };
+/** An item to write, and the keys of the template's rules in its order, which places a new rule. */
+type ItemInput = { businessId: string; loadId: string; item: RenderedStarterItem; ruleKeys: readonly string[] };
 type GuideItem = Extract<RenderedStarterItem, { kind: "document" }>;
 type RowItem = Exclude<RenderedStarterItem, { kind: "document" }>;
 
@@ -73,6 +74,18 @@ async function adoptItem(tx: DatabaseTransaction, load: StarterKnowledgeLoad, it
 }
 
 /**
+ * Moves an earlier load's record of an item the owner changed or deleted to
+ * this load as it is, its SHA-256 still that of what was written, so it still
+ * reads as theirs. Left with the earlier load, it would be let go when this
+ * one finishes, and the next load would add the item again beside the
+ * owner's, or bring back the one they deleted.
+ */
+async function keepOwnersItem(tx: DatabaseTransaction, load: StarterKnowledgeLoad, item: StarterKnowledgeItem): Promise<ItemStep> {
+  await tx.update(starterKnowledgeItems).set({ loadId: load.id, updatedAt: new Date() }).where(eq(starterKnowledgeItems.id, item.id));
+  return { outcome: "owner_keeps" };
+}
+
+/**
  * What an earlier load's record decides before anything is written: an item
  * this load has is kept; one the owner changed or deleted stays as they left
  * it; an untouched one with the same content moves to this load. Undefined
@@ -81,10 +94,33 @@ async function adoptItem(tx: DatabaseTransaction, load: StarterKnowledgeLoad, it
 async function settleExistingItem(tx: DatabaseTransaction, found: Extract<FoundKey, { stopped: false }>, item: RenderedStarterItem): Promise<ItemStep | undefined> {
   if (found.mine) return { outcome: "kept" };
   if (!found.older) return undefined;
-  if (!found.olderState?.untouched) return { outcome: "owner_keeps" };
+  if (!found.olderState?.untouched) return await keepOwnersItem(tx, found.load, found.older);
   if (found.older.contentSha256 !== item.sha256) return undefined;
   await adoptItem(tx, found.load, found.older, item);
   return { outcome: "kept" };
+}
+
+/**
+ * Puts a rule this load just added in its place in the template's order: right
+ * after the nearest rule before it in the template that the business has from
+ * this load, or ahead of all the business's rules when there's none, so the
+ * safety rule is the first the receptionist reads. No other rule moves, so a
+ * load started again, or one that keeps an earlier load's rules, leaves the
+ * order the owner gave the rest. It runs as the rule is added, never again.
+ */
+async function placeNewStarterRule(tx: DatabaseTransaction, input: { businessId: string; load: StarterKnowledgeLoad; ruleKeys: readonly string[]; key: string; ruleId: string }): Promise<void> {
+  const earlierKeys = input.ruleKeys.slice(0, Math.max(input.ruleKeys.indexOf(input.key), 0));
+  const earlier = earlierKeys.length
+    ? await tx.select({ itemKey: starterKnowledgeItems.itemKey, targetId: starterKnowledgeItems.targetId }).from(starterKnowledgeItems)
+      .where(and(eq(starterKnowledgeItems.businessId, input.businessId), eq(starterKnowledgeItems.loadId, input.load.id), eq(starterKnowledgeItems.targetKind, "rule"), inArray(starterKnowledgeItems.itemKey, earlierKeys)))
+    : [];
+  const rules = (await listAgentRulesInTransaction(tx, { businessId: input.businessId })).map((rule) => rule.id);
+  const others = rules.filter((id) => id !== input.ruleId);
+  // Where the nearest earlier one still is, or -1.
+  const after = [...earlierKeys].reverse().map((key) => others.indexOf(earlier.find((item) => item.itemKey === key)?.targetId ?? "")).find((index) => index >= 0) ?? -1;
+  const order = [...others.slice(0, after + 1), input.ruleId, ...others.slice(after + 1)];
+  if (order.every((id, index) => rules[index] === id)) return;
+  await reorderAgentRulesInTransaction(tx, { businessId: input.businessId, ruleIds: order });
 }
 
 async function writeStarterRow(tx: DatabaseTransaction, input: ItemInput & { item: RowItem }, found: Extract<FoundKey, { stopped: false }>): Promise<ItemStep> {
@@ -103,6 +139,7 @@ async function writeStarterRow(tx: DatabaseTransaction, input: ItemInput & { ite
     targetId = (await createKnowledgeSnippetInTransaction(tx, { businessId, title: item.title, content: item.content, tags: item.tags, priority: item.priority, active: true })).id;
   } else if (item.kind === "rule") {
     targetId = (await insertAgentRuleInTransaction(tx, { businessId, title: item.title, content: item.content, active: true })).id;
+    await placeNewStarterRule(tx, { businessId, load: found.load, ruleKeys: input.ruleKeys, key: item.key, ruleId: targetId });
   } else {
     // A suggestion never takes the place of a service the business already has.
     const [clash] = await tx.select({ id: services.id }).from(services)
@@ -111,7 +148,7 @@ async function writeStarterRow(tx: DatabaseTransaction, input: ItemInput & { ite
     targetId = (await insertServiceInTransaction(tx, { businessId, name: item.title, slug: item.slug, durationMinutes: item.durationMinutes, description: item.description, active: false })).id;
   }
   await tx.insert(starterKnowledgeItems).values({ businessId, loadId: found.load.id, itemKey: item.key, targetKind: item.kind, targetId, managed: item.managed, version: found.load.version, contentSha256: item.sha256 });
-  return item.kind === "rule" ? { outcome: "written", ruleId: targetId } : { outcome: "written" };
+  return { outcome: "written" };
 }
 
 /**
@@ -142,7 +179,7 @@ async function writeStarterGuide(context: DomainContext, input: ItemInput & { it
       const found = await findItemKey(tx, input);
       if (found.stopped) return { outcome: "stopped" };
       if (found.mine) return { outcome: "kept" };
-      if (found.older && !found.olderState?.untouched) return { outcome: "owner_keeps" };
+      if (found.older && !found.olderState?.untouched) return await keepOwnersItem(tx, found.load, found.older);
       // The old copy goes first, so the plan's storage check counts the new one in its place.
       if (found.older) {
         await deleteKnowledgeDocumentInTransaction(tx, { businessId, documentId: found.older.targetId });
@@ -195,25 +232,9 @@ export async function refreshManagedStarterItemsInTransaction(tx: DatabaseTransa
   return updated;
 }
 
-/**
- * Puts the rules this load added ahead of the business's own, in the
- * template's order, so the safety rule is the first the receptionist reads.
- * Rules an earlier load wrote keep the place the owner gave them.
- */
-async function putNewStarterRulesFirst(tx: DatabaseTransaction, load: StarterKnowledgeLoad, ruleKeys: readonly string[]): Promise<void> {
-  const ruleItems = await tx.select().from(starterKnowledgeItems).where(and(eq(starterKnowledgeItems.businessId, load.businessId), eq(starterKnowledgeItems.loadId, load.id), eq(starterKnowledgeItems.targetKind, "rule")));
-  const added = ruleKeys.flatMap((key) => ruleItems.filter((item) => item.itemKey === key && item.createdAt >= load.createdAt).map((item) => item.targetId));
-  if (!added.length) return;
-  const rules = await listAgentRulesInTransaction(tx, { businessId: load.businessId });
-  const first = added.filter((id) => rules.some((rule) => rule.id === id));
-  const order = [...first, ...rules.map((rule) => rule.id).filter((id) => !first.includes(id))];
-  if (order.every((id, index) => rules[index]?.id === id)) return;
-  await reorderAgentRulesInTransaction(tx, { businessId: load.businessId, ruleIds: order });
-}
-
 type Tally = { written: number; kept: number; failed: Array<{ key: string; reason: string }>; skipped: Array<{ key: string; reason: string }> };
 
-async function finishStarterLoad(context: DomainContext, input: { businessId: string; loadId: string; tally: Tally; ruleKeys: string[] }): Promise<StarterLoadResult> {
+async function finishStarterLoad(context: DomainContext, input: { businessId: string; loadId: string; tally: Tally }): Promise<StarterLoadResult> {
   const { tally } = input;
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const load = await lockLoad(tx, input);
@@ -222,7 +243,6 @@ async function finishStarterLoad(context: DomainContext, input: { businessId: st
     const released = await releaseStarterItemsInTransaction(tx, { businessId: input.businessId, exceptLoadId: load.id });
     // A fact that changed while the load ran.
     await refreshManagedStarterItemsInTransaction(tx, load);
-    await putNewStarterRulesFirst(tx, load, input.ruleKeys);
     const status = tally.failed.length ? "partial" : "loaded";
     const outcome: StarterKnowledgeOutcome = { written: tally.written, kept: tally.kept, deleted: released.deleted, ownerKept: released.ownerKept, ...(tally.failed.length ? { failed: tally.failed } : {}), ...(tally.skipped.length ? { skipped: tally.skipped } : {}) };
     await tx.update(starterKnowledgeLoads).set({ status, outcome, error: tally.failed.length ? `${tally.failed.length} of the starter items couldn't be added.` : null, loadedAt: new Date(), updatedAt: new Date() }).where(eq(starterKnowledgeLoads.id, load.id));
@@ -256,15 +276,16 @@ export async function loadStarterKnowledge(context: DomainContext, input: { busi
   });
   if (!start) return none;
   const tally: Tally = { written: 0, kept: 0, failed: [], skipped: [] };
+  const ruleKeys = start.filter((item) => item.kind === "rule").map((item) => item.key);
   for (const item of start) {
-    const step = await writeStarterItem(context, { businessId: input.businessId, loadId: input.loadId, item }, storage);
+    const step = await writeStarterItem(context, { businessId: input.businessId, loadId: input.loadId, item, ruleKeys }, storage);
     if (step.outcome === "stopped") return { ...none, status: "stopped", written: tally.written, kept: tally.kept };
     if (step.outcome === "written") tally.written += 1;
     else if (step.outcome === "kept") tally.kept += 1;
     else if (step.outcome === "failed") tally.failed.push({ key: item.key, reason: step.reason });
     else if (step.outcome === "skipped") tally.skipped.push({ key: item.key, reason: step.reason });
   }
-  return await finishStarterLoad(context, { ...input, tally, ruleKeys: start.filter((item) => item.kind === "rule").map((item) => item.key) });
+  return await finishStarterLoad(context, { ...input, tally });
 }
 
 /** Marks a load failed once the worker gives up on it, so the Knowledge page offers to try again. */
@@ -277,15 +298,32 @@ export async function markStarterKnowledgeLoadFailed(context: DomainContext, inp
 
 /**
  * The knowledge.refreshStarterFacts job: rewrites the untouched managed
- * answers of a loaded business from its facts. The number rewritten, or null
- * without loaded starter knowledge; a load still running reads the facts
- * again as it finishes.
+ * answers of the business's starter knowledge from its facts, including those
+ * a failed load wrote before it stopped. The number rewritten, or null without
+ * starter knowledge or while a load is queued or running, which reads the
+ * facts again as it finishes.
  */
 export async function refreshStarterFacts(context: DomainContext, input: { businessId: string }): Promise<number | null> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     await lockStarterBusinessInTransaction(tx, input.businessId);
     const load = await liveStarterLoadInTransaction(tx, input.businessId, { lock: true });
-    if (!load || (load.status !== "loaded" && load.status !== "partial")) return null;
+    if (!load || load.status === "queued" || load.status === "loading") return null;
     return await refreshManagedStarterItemsInTransaction(tx, load);
+  });
+}
+
+/**
+ * The knowledge.upgradeStarter job, which an operator's upgrade queues for the
+ * business's turn: queues the industry's current template, planned as things
+ * stand now. Starter knowledge removed, moved to another industry, being added
+ * or already current is left as it is.
+ */
+export async function runStarterKnowledgeUpgrade(context: DomainContext, input: { businessId: string; industry: string }): Promise<{ queued: boolean; reason: StarterKnowledgeUpgradeResult["reason"] | "industry_changed" }> {
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
+    await lockStarterBusinessInTransaction(tx, input.businessId);
+    const live = await liveStarterLoadInTransaction(tx, input.businessId);
+    if (live && live.industry !== input.industry) return { queued: false, reason: "industry_changed" };
+    const { queued, reason } = await upgradeStarterKnowledgeInTransaction(tx, { businessId: input.businessId });
+    return { queued, reason };
   });
 }

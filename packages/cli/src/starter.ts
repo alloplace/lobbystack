@@ -25,7 +25,11 @@ export const starterWait: WaitSpec = {
   failed: (data) => {
     const load = loadOf(data);
     if (!load) return "The starter knowledge was removed before it was all added.";
-    if (load.status === "failed") return `None of it could be added: ${text(load.error) || failedItems(load)}. Run the same command again to try again from where it stopped.`;
+    if (load.status === "failed") {
+      // A load fails when the worker gives up partway: what it added before stays.
+      const why = text(load.error) || (failedItems(load) ? `Couldn't add: ${failedItems(load)}.` : "");
+      return `Adding it stopped before the end.${why ? ` ${why}` : ""} What was added stays: run the same command again to add the rest.`;
+    }
     if (load.status === "partial") return `Some items couldn't be added: ${failedItems(load)}. Run the same command again to try them again.`;
     return undefined;
   },
@@ -36,7 +40,7 @@ const statusText: Record<string, string> = {
   loading: "being added",
   loaded: "in place",
   partial: "partly in place: some items couldn't be added",
-  failed: "not added: none of it could be",
+  failed: "stopped before it was all added",
 };
 
 /** A business's starter knowledge, for people: what it is, how it went, and each item. */
