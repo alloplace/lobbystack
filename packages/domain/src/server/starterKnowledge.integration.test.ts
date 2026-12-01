@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { agentRules, businesses, businessHours, businessMemberships, businessPublicProfiles, createDatabaseClient, knowledgeChunks, knowledgeDocuments, knowledgeSnippets, outboxMessages, phoneNumbers, services, starterKnowledgeItems, starterKnowledgeLoads, storageObjects, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { agentRules, businesses, businessHours, businessMemberships, businessPublicProfiles, createDatabaseClient, knowledgeChunks, knowledgeDocuments, knowledgeSnippets, outboxMessages, phoneNumbers, productEvents, services, starterKnowledgeItems, starterKnowledgeLoads, storageObjects, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { resolveStarterTemplate } from "@lobbystack/starter-knowledge";
 
 import { loadSetupGuideInTransaction } from "./activation";
 import { loadBusinessSummaryInput } from "./businessSummary";
 import { updateService } from "./catalog";
 import { deleteKnowledgeSnippet, updateKnowledgeSnippet } from "./knowledge";
+import { submitOnboardingIndustry } from "./onboardingIndustry";
 import { applyStarterKnowledge, getStarterKnowledge, markStarterKnowledgeReviewed, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledge, upgradeStarterKnowledgeInTransaction } from "./starterKnowledge";
 import { loadStarterKnowledge, refreshStarterFacts } from "./starterKnowledgeLoader";
 import type { BinaryStorageProvider } from "./storage";
@@ -236,8 +237,13 @@ describe.skipIf(!client)("industry starter knowledge", () => {
       await updateService({ db }, { userId: ownerId, businessId, serviceId: meetingId, active: true });
 
       const meeting = strata.template.services.find((service) => service.key === "service:manager-meeting")!;
+      // With the business's product analytics on, the removal is counted for the rollout's measures.
+      await asMigrator(() => tx.update(businesses).set({ telemetryEnabled: true }).where(eq(businesses.id, businessId)));
       expect(await removeStarterKnowledge({ db }, { userId: ownerId, businessId })).toEqual({ deleted: itemCount(strata) - 1, ownerKept: [meeting.name] });
       await asMigrator(async () => {
+        expect((await tx.select({ properties: productEvents.properties }).from(productEvents).where(and(eq(productEvents.businessId, businessId), eq(productEvents.name, "knowledge.starter_removed")))).map((row) => row.properties)).toEqual([
+          expect.objectContaining({ industry: "strata_management", version: strata.version, status: "loaded", deleted: itemCount(strata) - 1, ownerKept: 1 }),
+        ]);
         expect((await tx.select({ industry: businesses.industry }).from(businesses).where(eq(businesses.id, businessId)))[0]?.industry).toBe("strata_management");
         expect((await tx.select({ status: starterKnowledgeLoads.status }).from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.id, loadId)))[0]?.status).toBe("removed");
         expect(await tx.select({ id: starterKnowledgeItems.id }).from(starterKnowledgeItems).where(eq(starterKnowledgeItems.businessId, businessId))).toEqual([]);
@@ -313,6 +319,70 @@ describe.skipIf(!client)("industry starter knowledge", () => {
       expect(actions["faq:fobs-keys"]).toBe("update");
       expect(plan.items.filter((item) => item.action === "unchanged")).toHaveLength(itemCount(strata) - 2);
       expect(await inTransaction((inner) => upgradeStarterKnowledgeInTransaction(inner, { businessId }))).toMatchObject({ queued: false, reason: "up_to_date" });
+    });
+  });
+});
+
+describe.skipIf(!client)("onboarding's industry step", () => {
+  /** A business on onboarding's last step, and what the step changes. */
+  async function onLastStep(tx: DatabaseTransaction) {
+    const seeded = await seed(tx);
+    await seeded.asMigrator(() => tx.update(businesses).set({ onboardingStage: "attribution" }).where(eq(businesses.id, seeded.businessId)));
+    const read = () => seeded.asMigrator(async () => ({
+      business: (await tx.select({ stage: businesses.onboardingStage, industry: businesses.industry, attribution: businesses.onboardingAttribution }).from(businesses).where(eq(businesses.id, seeded.businessId)))[0],
+      loads: await tx.select().from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.businessId, seeded.businessId)),
+      topics: (await tx.select({ topic: outboxMessages.topic }).from(outboxMessages).where(eq(outboxMessages.businessId, seeded.businessId))).map((row) => row.topic),
+    }));
+    return { ...seeded, read };
+  }
+
+  it("finishes onboarding with the industry and queues its starter knowledge in the same transaction", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, read } = await onLastStep(tx);
+      expect(await submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: "strata_management", starterKnowledge: true, source: "google" })).toEqual({ industry: "strata_management", starterKnowledge: true });
+      const { business, loads, topics } = await read();
+      expect(business).toEqual({ stage: "complete", industry: "strata_management", attribution: "google" });
+      expect(loads).toMatchObject([{ industry: "strata_management", status: "queued", origin: "onboarding", requestedByUserId: ownerId }]);
+      expect(topics).toEqual(expect.arrayContaining(["knowledge.loadStarter", "onboarding.sendFollowup"]));
+    });
+  });
+
+  it("saves the industry without its starter answers when the owner leaves them out, and Skip saves none", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, read } = await onLastStep(tx);
+      expect(await submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: "strata_management", starterKnowledge: false })).toEqual({ industry: "strata_management", starterKnowledge: false });
+      const { business, loads, topics } = await read();
+      expect(business).toEqual({ stage: "complete", industry: "strata_management", attribution: null });
+      expect(loads).toEqual([]);
+      expect(topics).toContain("onboarding.sendFollowup");
+      expect(topics).not.toContain("knowledge.loadStarter");
+    });
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, read } = await onLastStep(tx);
+      expect(await submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: null, starterKnowledge: true })).toEqual({ industry: null, starterKnowledge: false });
+      const { business, loads } = await read();
+      expect(business).toEqual({ stage: "complete", industry: null, attribution: null });
+      expect(loads).toEqual([]);
+    });
+  });
+
+  it("lets only an owner or admin finish, refuses an unknown industry, and saves nothing on a step the business hasn't reached", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, read, asMigrator } = await onLastStep(tx);
+      const viewerId = randomUUID();
+      await asMigrator(async () => {
+        await tx.insert(users).values({ id: viewerId, email: `${viewerId}@example.invalid`, normalizedEmail: `${viewerId}@example.invalid` });
+        await tx.insert(businessMemberships).values({ businessId, userId: viewerId, role: "viewer" });
+      });
+      await expect(submitOnboardingIndustry({ db }, { userId: viewerId, businessId, industry: "strata_management", starterKnowledge: true })).rejects.toMatchObject({ status: 403 });
+      await expect(submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: "no_such_industry", starterKnowledge: true })).rejects.toMatchObject({ status: 400, code: "unknown_industry" });
+      expect((await read()).business).toEqual({ stage: "attribution", industry: null, attribution: null });
+      await asMigrator(() => tx.update(businesses).set({ onboardingStage: "greeting" }).where(eq(businesses.id, businessId)));
+      await expect(submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: "strata_management", starterKnowledge: true })).rejects.toMatchObject({ status: 409, code: "onboarding_stage_conflict" });
+      const { business, loads, topics } = await read();
+      expect(business).toEqual({ stage: "greeting", industry: null, attribution: null });
+      expect(loads).toEqual([]);
+      expect(topics).not.toContain("knowledge.loadStarter");
     });
   });
 });

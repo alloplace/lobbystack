@@ -197,6 +197,19 @@
     "failed": "Impossible de terminer la configuration.",
     "submitFailed": "Impossible d'enregistrer maintenant. Réessayez."
   },
+  "industry": {
+    "title": "Quel type d'entreprise est {{name}} ?",
+    "titleWithoutName": "Quel type d'entreprise est-ce ?",
+    "description": "Nous ajouterons des réponses de départ pour les appelants de votre secteur. Vous pourrez les vérifier, les modifier ou les retirer sur la page Connaissances.",
+    "starterKnowledge": "Ajouter les réponses de départ de ce secteur",
+    "starterKnowledgeHint": "Des guides, des questions fréquentes et des règles de sécurité écrits pour les entreprises comme la vôtre. Décochez pour ne garder que ce que vous ajoutez vous-même.",
+    "sourceLabel": "Comment avez-vous connu {{appName}} ? (facultatif)",
+    "sourcePlaceholder": "Choisissez une réponse",
+    "finish": "Terminer",
+    "finishing": "Finalisation...",
+    "skip": "Ignorer",
+    "submitFailed": "Impossible d'enregistrer maintenant. Réessayez."
+  },
   "plan": {
     "title": "Choisissez votre forfait",
     "checkoutSuccess": "Paiement effectué avec succès.",

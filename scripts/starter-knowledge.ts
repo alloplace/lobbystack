@@ -10,6 +10,7 @@ import { z } from "zod";
 import { invalidStarterPlaceholders } from "../packages/starter-knowledge/src/render";
 import {
   STARTER_INDUSTRY_GROUPS,
+  STARTER_INDUSTRY_ICONS,
   STARTER_INTERFACE_LOCALES,
   STARTER_TEMPLATE_LOCALES,
   type StarterCommonSet,
@@ -52,7 +53,7 @@ const industrySchema = z.strictObject({
   version: z.number().int().min(1),
   order: z.number().int().min(1),
   group: z.enum(STARTER_INDUSTRY_GROUPS),
-  icon: z.string().regex(/^[a-z0-9-]+$/, "Use a Lucide icon name, such as wrench."),
+  icon: z.enum(STARTER_INDUSTRY_ICONS, `Use one of the icons the picker draws: ${STARTER_INDUSTRY_ICONS.join(", ")}.`),
   names: z.strictObject(Object.fromEntries(STARTER_INTERFACE_LOCALES.map((locale) => [locale, z.string().trim().min(1).max(80)])) as Record<(typeof STARTER_INTERFACE_LOCALES)[number], z.ZodString>),
   phrases: z.strictObject(Object.fromEntries(STARTER_TEMPLATE_LOCALES.map((locale) => [locale, z.string().trim().min(1).max(120)])) as Record<StarterTemplateLocale, z.ZodString>),
   keywords: z.array(z.string().trim().min(1).max(60)).max(40).default([]),

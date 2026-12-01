@@ -318,9 +318,15 @@ export async function saveOnboardingWebsite(
   });
 }
 
+/**
+ * Finishes onboarding from its last step. alsoInTransaction runs in the
+ * transaction that completes the business, after the stage is checked, so the
+ * industry step's pick and the completion are saved together or not at all.
+ */
 export async function submitOnboardingAttribution(
   context: DomainContext,
   input: { userId: string; businessId: string; source?: string | null; referralCode?: string | null },
+  options: { alsoInTransaction?: (tx: DatabaseTransaction) => Promise<void> } = {},
 ): Promise<void> {
   if (input.referralCode) {
     // Attribute before the stage moves to complete, so a retry after a failed
@@ -350,6 +356,7 @@ export async function submitOnboardingAttribution(
       error.code = "onboarding_stage_conflict";
       throw error;
     }
+    await options.alsoInTransaction?.(tx);
     await scheduleOnboardingFollowupInTransaction(tx, input.businessId, new Date());
   });
 }

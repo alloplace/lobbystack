@@ -14,6 +14,7 @@
     "e2e:access-gate": "playwright test --config playwright.access-gate.config.ts",
     "e2e:script-nonce": "playwright test --config playwright.script-nonce.config.ts",
     "e2e:plan-step": "playwright test --config playwright.plan-step.config.ts",
+    "e2e:starter-knowledge": "playwright test --config playwright.starter-knowledge.config.ts",
     "e2e:parity": "playwright test --config playwright.parity.config.ts",
     "e2e:parity:certify": "node ../../scripts/admin-ui-visual-certify.mjs"
   },

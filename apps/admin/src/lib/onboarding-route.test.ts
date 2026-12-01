@@ -68,8 +68,16 @@ describe("onboarding pages, with the plan step right after the name", () => {
     fixture.state = { businessId: "business-1", stage: "greeting" };
     expect(await visit("/onboarding/number")).toBe("/onboarding/greeting");
     expect(await visit("/onboarding/attribution")).toBe("/onboarding/greeting");
+    expect(await visit("/onboarding/industry")).toBe("/onboarding/greeting");
     fixture.state = { businessId: "business-1", stage: "phone_number" };
     expect(await visit("/onboarding/number")).toBe("opens");
+  });
+
+  it("opens the industry step on the attribution stage, which it shares with the step it replaces", async () => {
+    fixture.state = { businessId: "business-1", stage: "attribution" };
+    expect(await visit("/onboarding/industry")).toBe("opens");
+    fixture.state = { businessId: "business-1", stage: "complete" };
+    expect(await visit("/onboarding/industry")).toBe("opens");
   });
 
   it("lets a person without a business, or one adding another, open the name step", async () => {

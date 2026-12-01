@@ -15,6 +15,13 @@ export type StarterTemplateLocale = (typeof STARTER_TEMPLATE_LOCALES)[number];
 export const STARTER_INDUSTRY_GROUPS = ["property", "home_services", "auto", "personal_services", "other"] as const;
 export type StarterIndustryGroup = (typeof STARTER_INDUSTRY_GROUPS)[number];
 
+/**
+ * The Lucide icons an industry may name, the ones the picker draws. A new one
+ * is added here and in the admin's starter-industry-grid.tsx together.
+ */
+export const STARTER_INDUSTRY_ICONS = ["building-2", "building", "droplets", "fan", "zap", "house", "sparkles", "trees", "bug", "key-round", "car", "scissors", "store"] as const;
+export type StarterIndustryIcon = (typeof STARTER_INDUSTRY_ICONS)[number];
+
 /** What the picker and the API know about an industry, without its template. */
 export type StarterIndustry = {
   /** The key stored in businesses.industry, such as plumbing. */
@@ -24,8 +31,8 @@ export type StarterIndustry = {
   /** Where it sits in the picker: 1 first. */
   order: number;
   group: StarterIndustryGroup;
-  /** A Lucide icon name, such as wrench. */
-  icon: string;
+  /** A Lucide icon name from STARTER_INDUSTRY_ICONS, such as droplets. */
+  icon: StarterIndustryIcon;
   /** Its name in each interface language. */
   names: Record<StarterInterfaceLocale, string>;
   /** How a sentence names a business of this kind, such as "a plumbing business", in each template language. */

@@ -50,6 +50,7 @@ export * from "./unansweredQuestions";
 export * from "./liveCalls";
 export * from "./notifications";
 export * from "./onboarding";
+export * from "./onboardingIndustry";
 export * from "./operatorActivity";
 export * from "./outbox";
 export * from "./phoneVerification";

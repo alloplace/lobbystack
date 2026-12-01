@@ -4,11 +4,13 @@ import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 
 import { agentRules, businesses, businessHours, businessPublicProfiles, enqueueOutbox, knowledgeDocuments, knowledgeSnippets, phoneNumbers, services, starterKnowledgeItems, starterKnowledgeLoads, withBusinessTransaction, type DatabaseTransaction, type StarterKnowledgeLoadStatus, type StarterKnowledgeOrigin, type StarterKnowledgeOutcome, type StarterKnowledgeTargetKind } from "@lobbystack/db";
 import { findStarterIndustry, formatStarterHours, formatStarterPhone, renderStarterText, resolveStarterTemplate, starterTemplateLocale, type ResolvedStarterTemplate, type StarterFacts, type StarterTemplateLocale } from "@lobbystack/starter-knowledge";
+import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import { deleteServiceInTransaction } from "./catalog";
 import type { DomainContext } from "./context";
 import { deleteKnowledgeDocumentInTransaction, deleteKnowledgeSnippetInTransaction } from "./knowledge";
+import { recordProductEventInTransaction } from "./productEvents";
 import { FAQ_TAG } from "./publicApi/resources";
 import { deleteAgentRuleInTransaction } from "./rules";
 import { liveStarterLoadInTransaction, lockStarterBusinessInTransaction } from "./starterKnowledgeTracking";
@@ -304,6 +306,7 @@ export async function removeStarterKnowledgeInTransaction(tx: DatabaseTransactio
   if (!live) return null;
   const released = await releaseStarterItemsInTransaction(tx, { businessId: input.businessId });
   const [load] = await tx.update(starterKnowledgeLoads).set({ status: "removed", outcome: { ...live.outcome, deleted: released.deleted, ownerKept: released.ownerKept }, updatedAt: new Date() }).where(eq(starterKnowledgeLoads.id, live.id)).returning();
+  await recordProductEventInTransaction(tx, { name: "knowledge.starter_removed", distinctId: getPostHogDistinctIdForBusinessSystem(input.businessId), businessId: input.businessId, actorType: "system", properties: { industry: live.industry, version: live.version, status: live.status, deleted: released.deleted, ownerKept: released.ownerKept.length } });
   return { load: load!, ...released };
 }
 

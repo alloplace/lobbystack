@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { STARTER_INDUSTRIES } from "@lobbystack/starter-knowledge/catalog";
+
+import { OnboardingIndustrySurface } from "./onboarding-industry-surface";
+import { starterIndustryIcons } from "./starter-industry-grid";
+import { createRecordedBrowserTelemetry } from "@/lib/telemetry-testing";
+
+const route = vi.hoisted(() => ({ router: { push: vi.fn(), refresh: vi.fn() } }));
+const telemetryRef = vi.hoisted(() => ({ current: null as ReturnType<typeof createRecordedBrowserTelemetry> | null }));
+const language = vi.hoisted(() => ({ current: "en" }));
+vi.mock("@/components/product-analytics", () => ({ useTelemetry: () => telemetryRef.current!.telemetry }));
+vi.mock("next/navigation", () => ({ useRouter: () => route.router }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { resolvedLanguage: language.current }, t: (key: string) => key }) }));
+
+const referral = vi.hoisted(() => ({ code: null as string | null }));
+vi.mock("@/lib/affiliate-referral", () => ({ getStoredAffiliateReferralCode: () => referral.code, clearAffiliateReferralCode: vi.fn() }));
+
+const clients: QueryClient[] = [];
+beforeEach(() => {
+  telemetryRef.current = createRecordedBrowserTelemetry();
+  route.router.push.mockReset();
+  route.router.refresh.mockReset();
+  referral.code = null;
+});
+afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); language.current = "en"; });
+
+function setup(answer: () => Response = () => Response.json({ ok: true, stage: "complete" })) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  clients.push(client);
+  client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Harbour Strata", active: true }] });
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => answer());
+  vi.stubGlobal("fetch", fetchMock);
+  render(<QueryClientProvider client={client}><OnboardingIndustrySurface /></QueryClientProvider>);
+  return fetchMock;
+}
+
+/** The body of the step's one request, which finishes onboarding. */
+function sent(fetchMock: ReturnType<typeof setup>) {
+  const call = fetchMock.mock.calls.find(([url]) => String(url) === "/api/onboarding/industry?businessId=business");
+  expect(call?.[1]?.method).toBe("POST");
+  return JSON.parse(String(call?.[1]?.body));
+}
+
+const industryButtons = () => screen.getAllByRole("button", { pressed: false }).concat(screen.queryAllByRole("button", { pressed: true })).filter((button) => button.hasAttribute("aria-pressed"));
+
+describe("onboarding's industry step", () => {
+  it("lists every industry, grouped, with strata property management first", async () => {
+    setup();
+    const groups = await screen.findAllByRole("region");
+    expect(groups.map((group) => within(group).getByRole("heading").textContent)[0]).toBe("starterKnowledge.groups.property");
+    expect(within(groups[0]!).getAllByRole("button")[0]?.textContent).toBe("Strata property management");
+    expect(industryButtons()).toHaveLength(STARTER_INDUSTRIES.length);
+    // Other local business closes the list.
+    expect(within(groups.at(-1)!).getAllByRole("button").at(-1)?.textContent).toBe("Other local business");
+  });
+
+  it("finishes with the industry picked and its starter answers, and opens the dashboard", async () => {
+    referral.code = "FRIEND";
+    const fetchMock = setup();
+    const finish = await screen.findByRole("button", { name: "industry.finish" });
+    expect(finish).toHaveProperty("disabled", true);
+    await userEvent.click(screen.getByRole("button", { name: "Strata property management" }));
+    expect(screen.getByRole("button", { name: "Strata property management" }).getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(finish);
+    await waitFor(() => expect(route.router.push).toHaveBeenCalledWith("/"));
+    expect(sent(fetchMock)).toEqual({ industry: "strata_management", starterKnowledge: true, source: null, referralCode: "FRIEND" });
+    telemetryRef.current!.expectEvent("web.onboarding.industry_selected", { businessId: "business", industry: "strata_management" });
+    expect(telemetryRef.current!.events.some((event) => event.name === "web.onboarding.attribution_submitted")).toBe(false);
+  });
+
+  it("lets the owner keep the industry but leave its starter answers out", async () => {
+    const fetchMock = setup();
+    await userEvent.click(await screen.findByRole("button", { name: "Strata property management" }));
+    const starter = screen.getByRole("checkbox", { name: "industry.starterKnowledge" });
+    expect(starter.getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(starter);
+    expect(starter.getAttribute("aria-checked")).toBe("false");
+    await userEvent.click(screen.getByRole("button", { name: "industry.finish" }));
+    await waitFor(() => expect(route.router.push).toHaveBeenCalledWith("/"));
+    expect(sent(fetchMock)).toMatchObject({ industry: "strata_management", starterKnowledge: false });
+  });
+
+  it("skips without an industry", async () => {
+    const fetchMock = setup();
+    await userEvent.click(await screen.findByRole("button", { name: "industry.skip" }));
+    await waitFor(() => expect(route.router.push).toHaveBeenCalledWith("/"));
+    expect(sent(fetchMock)).toEqual({ industry: null, starterKnowledge: false, source: null, referralCode: null });
+    telemetryRef.current!.expectEvent("web.onboarding.industry_skipped", { businessId: "business" });
+    expect(telemetryRef.current!.events.some((event) => event.name === "web.onboarding.industry_selected")).toBe(false);
+  });
+
+  it("sends the optional answer to how they heard about the product", async () => {
+    const fetchMock = setup();
+    await userEvent.selectOptions(await screen.findByLabelText("industry.sourceLabel"), "google");
+    await userEvent.click(screen.getByRole("button", { name: "Other local business" }));
+    await userEvent.click(screen.getByRole("button", { name: "industry.finish" }));
+    await waitFor(() => expect(route.router.push).toHaveBeenCalledWith("/"));
+    expect(sent(fetchMock)).toMatchObject({ industry: "other", source: "google" });
+    telemetryRef.current!.expectEvent("web.onboarding.attribution_submitted", { businessId: "business", source: "google" });
+  });
+
+  it("picks an industry from the keyboard", async () => {
+    setup();
+    await screen.findByRole("button", { name: "Strata property management" });
+    await userEvent.tab();
+    expect(document.activeElement?.textContent).toBe("Strata property management");
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Strata property management" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it.each([
+    ["fr", "Gestion de copropriétés (strata)"],
+    ["es", "Administración de condominios (strata)"],
+    ["sr", "Upravljanje stambenim zajednicama (strata)"],
+    ["en", "Strata property management"],
+  ])("names the industries in the interface's language: %s", async (locale, name) => {
+    language.current = locale;
+    setup();
+    expect((await screen.findAllByRole("region"))[0]?.querySelector("button")?.textContent).toBe(name);
+  });
+
+  it("shows the server's refusal and stays on the step", async () => {
+    setup(() => Response.json({ error: "Attribution cannot be submitted at this onboarding stage." }, { status: 409 }));
+    await userEvent.click(await screen.findByRole("button", { name: "Strata property management" }));
+    await userEvent.click(screen.getByRole("button", { name: "industry.finish" }));
+    expect(await screen.findByText("Attribution cannot be submitted at this onboarding stage.")).toBeTruthy();
+    expect(route.router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe("the industry grid's icons", () => {
+  it("has an icon for every industry", () => {
+    for (const industry of STARTER_INDUSTRIES) expect(starterIndustryIcons[industry.icon], industry.key).toBeTruthy();
+  });
+});

@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { StarterKnowledgeCard, starterKnowledgeQueryKey, type StarterKnowledgeState } from "./starter-knowledge-card";
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ i18n: { resolvedLanguage: "en" }, t: (key: string, options?: Record<string, unknown>) => options ? `${key} ${JSON.stringify(options)}` : key }),
+}));
+
+const clients: QueryClient[] = [];
+afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
+
+type Load = NonNullable<StarterKnowledgeState["load"]>;
+const load = (overrides: Partial<Load> = {}): Load => ({
+  id: "load-1",
+  industry: "strata_management",
+  status: "loaded",
+  error: null,
+  outcome: {},
+  reviewedAt: null,
+  items: [
+    { key: "file:guides/01-what-the-strata-team-helps-with.md", kind: "document", title: "What the strata team helps with", changed: false },
+    { key: "faq:contact", kind: "snippet", title: "How can I reach you?", changed: true },
+    { key: "rule:safety", kind: "rule", title: "Emergencies first", changed: false },
+    { key: "service:manager-meeting", kind: "service", title: "Meeting with the strata manager", changed: false },
+  ],
+  ...overrides,
+});
+
+/** answers: what each request gets, by method; GET answers with the state. */
+function setup(state: StarterKnowledgeState | null, options: { canManage?: boolean; answers?: Partial<Record<"POST" | "DELETE" | "REVIEW", unknown>> } = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  // The server's state, which a write's answer replaces, as the server's own reads would show it.
+  let current = state;
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    if (method === "GET") return current ? Response.json(current) : Response.json({ error: "Not found.", code: "not_found" }, { status: 404 });
+    const answer = String(url).startsWith("/api/knowledge/starter/review") ? options.answers?.REVIEW : options.answers?.[method as "POST" | "DELETE"];
+    if (method === "DELETE") current = { industry: current?.industry ?? null, load: null };
+    else if (answer) current = answer as StarterKnowledgeState;
+    return Response.json(answer ?? current);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const onChanged = vi.fn(async () => {});
+  const view = render(<QueryClientProvider client={client}><StarterKnowledgeCard businessId="business" canManage={options.canManage ?? true} onChanged={onChanged} /></QueryClientProvider>);
+  const writes = () => fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== "GET").map(([url, init]) => ({ url: String(url), method: init!.method, body: init!.body ? JSON.parse(String(init!.body)) : undefined }));
+  return { client, fetchMock, onChanged, view, writes };
+}
+
+describe("the Knowledge page's starter knowledge card", () => {
+  it("offers an owner an industry's starter knowledge when the business has none", async () => {
+    const { onChanged, writes } = setup({ industry: null, load: null }, { answers: { POST: { industry: "strata_management", load: load({ status: "queued", items: [] }) } } });
+    await userEvent.click(await screen.findByRole("button", { name: "sections.knowledge.starter.choose" }));
+    const dialog = await screen.findByRole("dialog");
+    const add = within(dialog).getByRole("button", { name: "sections.knowledge.starter.add" });
+    expect(add).toHaveProperty("disabled", true);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Strata property management" }));
+    await userEvent.click(add);
+    await waitFor(() => expect(writes()).toEqual([{ url: "/api/knowledge/starter?businessId=business", method: "POST", body: { industry: "strata_management" } }]));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  it("starts the picker on the industry picked at onboarding when its answers were left out", async () => {
+    setup({ industry: "other", load: null });
+    await userEvent.click(await screen.findByRole("button", { name: "sections.knowledge.starter.choose" }));
+    expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Other local business" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("shows nothing to a viewer of a business without starter knowledge, or where it is switched off", async () => {
+    const viewer = setup({ industry: null, load: null }, { canManage: false });
+    await waitFor(() => expect(viewer.fetchMock).toHaveBeenCalled());
+    expect(viewer.view.container.textContent).toBe("");
+    cleanup();
+    const off = setup(null);
+    await waitFor(() => expect(off.fetchMock).toHaveBeenCalled());
+    expect(off.view.container.textContent).toBe("");
+  });
+
+  it("shows a load in progress, and refreshes the list once it is done", async () => {
+    const { client, onChanged } = setup({ industry: "strata_management", load: load({ status: "loading", items: [] }) });
+    expect(await screen.findByText("sections.knowledge.starter.adding")).toBeTruthy();
+    expect(screen.getByText("sections.knowledge.starter.status.loading")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "sections.knowledge.starter.markReviewed" })).toBeNull();
+    client.setQueryData(starterKnowledgeQueryKey("business"), { industry: "strata_management", load: load() });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(`sections.knowledge.starter.ready ${JSON.stringify({ count: 4 })}`)).toBeTruthy();
+  });
+
+  it("lists what a ready load added, marks what the owner changed, and records the review", async () => {
+    const reviewed = { industry: "strata_management", load: load({ reviewedAt: "2026-12-01T12:00:00.000Z" }) };
+    const { writes } = setup({ industry: "strata_management", load: load() }, { answers: { REVIEW: reviewed } });
+    expect(await screen.findByText(`sections.knowledge.starter.title ${JSON.stringify({ industry: "Strata property management" })}`)).toBeTruthy();
+    expect(screen.getByText("sections.knowledge.starter.reviewPrompt")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "sections.knowledge.starter.showItems" }));
+    expect(screen.getByText("sections.knowledge.starter.kinds.document")).toBeTruthy();
+    expect(screen.getByText("Meeting with the strata manager")).toBeTruthy();
+    const changed = screen.getByText("How can I reach you?").closest("li")!;
+    expect(within(changed).getByText("sections.knowledge.starter.changed")).toBeTruthy();
+    expect(within(screen.getByText("Emergencies first").closest("li")!).queryByText("sections.knowledge.starter.changed")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "sections.knowledge.starter.markReviewed" }));
+    await waitFor(() => expect(writes()).toEqual([{ url: "/api/knowledge/starter/review?businessId=business", method: "POST", body: undefined }]));
+    expect(await screen.findByText(/^sections\.knowledge\.starter\.reviewedOn/)).toBeTruthy();
+    expect(screen.queryByText("sections.knowledge.starter.reviewPrompt")).toBeNull();
+  });
+
+  it("explains a load stopped by the plan's knowledge storage, and tries it again", async () => {
+    const { writes } = setup({ industry: "strata_management", load: load({ status: "partial", error: "3 of the starter items couldn't be added.", outcome: { failed: [{ key: "file:guides/01.md", reason: "knowledge_storage_full" }] } }) });
+    expect(await screen.findByText("sections.knowledge.starter.storageFull")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "sections.knowledge.starter.retry" }));
+    await waitFor(() => expect(writes()).toEqual([{ url: "/api/knowledge/starter?businessId=business", method: "POST", body: { industry: "strata_management" } }]));
+  });
+
+  it("shows why a load failed", async () => {
+    setup({ industry: "strata_management", load: load({ status: "failed", error: "The starter knowledge couldn't be added. Try again from the Knowledge page.", items: [] }) });
+    expect(await screen.findByText("The starter knowledge couldn't be added. Try again from the Knowledge page.")).toBeTruthy();
+    expect(screen.getByText("sections.knowledge.starter.status.failed")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "sections.knowledge.starter.retry" })).toBeTruthy();
+  });
+
+  it("changes the industry to another one", async () => {
+    const { writes } = setup({ industry: "strata_management", load: load() });
+    await userEvent.click(await screen.findByRole("button", { name: "sections.knowledge.starter.changeIndustry" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("sections.knowledge.starter.changeDescription")).toBeTruthy();
+    const change = within(dialog).getByRole("button", { name: "sections.knowledge.starter.change" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Strata property management" }));
+    // The industry it already has changes nothing.
+    expect(change).toHaveProperty("disabled", true);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Other local business" }));
+    await userEvent.click(change);
+    await waitFor(() => expect(writes()).toEqual([{ url: "/api/knowledge/starter?businessId=business", method: "POST", body: { industry: "other" } }]));
+  });
+
+  it("removes it once confirmed, and says what stays the owner's", async () => {
+    const { onChanged, writes } = setup({ industry: "strata_management", load: load() }, { answers: { DELETE: { deleted: 3, ownerKept: ["How can I reach you?"] } } });
+    await userEvent.click(await screen.findByRole("button", { name: "sections.knowledge.starter.remove" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(within(confirm).getByText("sections.knowledge.starter.removeDescription")).toBeTruthy();
+    await userEvent.click(within(confirm).getByRole("button", { name: "sections.knowledge.starter.remove" }));
+    await waitFor(() => expect(writes()).toEqual([{ url: "/api/knowledge/starter?businessId=business", method: "DELETE", body: undefined }]));
+    expect(toast.success).toHaveBeenCalledWith(`sections.knowledge.starter.removedKept ${JSON.stringify({ count: 1 })}`);
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  it("gives a viewer the state without the owner's actions", async () => {
+    setup({ industry: "strata_management", load: load() }, { canManage: false });
+    expect(await screen.findByRole("button", { name: "sections.knowledge.starter.showItems" })).toBeTruthy();
+    for (const action of ["markReviewed", "changeIndustry", "remove", "retry"]) expect(screen.queryByRole("button", { name: `sections.knowledge.starter.${action}` })).toBeNull();
+  });
+});

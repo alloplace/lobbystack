@@ -1,0 +1,167 @@
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { and, eq, sql } from "drizzle-orm";
+
+import { createDatabaseClient, outboxMessages, starterKnowledgeLoads } from "@lobbystack/db";
+import { loadStarterKnowledge, type BinaryStorageProvider } from "@lobbystack/domain";
+
+import { respectingAuthRateLimit } from "./fixtures/auth-rate-limit";
+import { completeSignupEmailVerification, isolateAuthRateLimit } from "./fixtures/email-verification";
+
+// Runs against a server started with industry starter knowledge on, by
+// playwright.starter-knowledge.config.ts (docs/features/starter-knowledge.md):
+// onboarding's last step asks what kind of business it is, and the Knowledge
+// page shows the industry's starter knowledge. The other journeys' server has
+// it off, so operator-auth.e2e.ts finishes onboarding on the attribution step.
+
+const password = "Replacement-E2E-Password-123!";
+const prefix = "starter-e2e";
+
+function databaseUrl(): string {
+  const url = process.env.REPLACEMENT_E2E_DATABASE_URL;
+  if (!url) throw new Error("REPLACEMENT_E2E_DATABASE_URL is required.");
+  return url;
+}
+
+/**
+ * Best effort only. The isolated runner builds a fresh database per run, so
+ * leftovers are not a correctness concern, and a tidy-up that cannot reach the
+ * schema must not fail the assertion it exists to support. The business's
+ * starter knowledge goes with it.
+ */
+async function cleanup(): Promise<void> {
+  const url = process.env.REPLACEMENT_E2E_DATABASE_URL;
+  if (!url) return;
+  const database = createDatabaseClient("lobbystack_migrator", { DATABASE_URL: url });
+  try {
+    await database.db.execute(sql`delete from public.businesses where id in (select b.business_id from public.business_memberships b join public.users u on u.id = b.user_id where u.email like ${`${prefix}-%@example.invalid`})`);
+    await database.db.execute(sql`delete from public.outbox_messages where aggregate_id in (select id from public.users where email like ${`${prefix}-%@example.invalid`})`);
+    await database.db.execute(sql`delete from public.verifications where identifier like ${`email-verification-otp-${prefix}-%@example.invalid`}`);
+    await database.db.execute(sql`delete from public.users where email like ${`${prefix}-%@example.invalid`}`);
+  } catch {
+    // A database this spec cannot reach holds nothing it created.
+  } finally {
+    await database.pool.end().catch(() => undefined);
+  }
+}
+
+test.beforeAll(cleanup);
+test.afterAll(cleanup);
+
+const emailOf = (identity: string, testInfo: TestInfo) => `${prefix}-${identity}-${testInfo.retry}@example.invalid`;
+
+async function signUp(page: Page, email: string, testInfo: TestInfo): Promise<void> {
+  await isolateAuthRateLimit(page, email, testInfo);
+  await page.goto("/en/signup");
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill(password);
+  const response = await respectingAuthRateLimit(async () => {
+    const submitted = page.waitForResponse(response => response.url().endsWith("/api/auth/sign-up/email") && response.request().method() === "POST");
+    await page.locator('button[type="submit"]').click();
+    return await submitted;
+  });
+  expect(response.ok()).toBe(true);
+  await completeSignupEmailVerification(page, email, password);
+  await expect(page).toHaveURL(/\/onboarding\/business$/);
+}
+
+/** The person's business as onboarding left it, its starter knowledge loads and the worker's queued jobs for them. */
+async function stored(email: string) {
+  const database = createDatabaseClient("lobbystack_migrator", { DATABASE_URL: databaseUrl() });
+  try {
+    const result = await database.db.execute<{ id: string; industry: string | null; onboarding_stage: string; onboarding_attribution: string | null }>(sql`
+      select b.id, b.industry, b.onboarding_stage, b.onboarding_attribution
+      from public.users u
+      join public.businesses b on b.id = u.active_business_id
+      where u.email = ${email}
+      limit 1
+    `);
+    const business = result.rows[0];
+    if (!business) throw new Error("The person has no business.");
+    const loads = await database.db.select().from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.businessId, business.id));
+    const jobs = await database.db.select({ payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.businessId, business.id), eq(outboxMessages.topic, "knowledge.loadStarter")));
+    return { business, loads, jobs };
+  } finally {
+    await database.pool.end();
+  }
+}
+
+/** Where the worker would put the starter guides; nothing in this journey reads them back. */
+function memoryStorage(): BinaryStorageProvider {
+  const objects = new Map<string, Uint8Array>();
+  return {
+    putObject: async ({ key, body }) => { objects.set(key, body); },
+    createUpload: async () => ({ url: "https://storage.invalid/upload" }),
+    headObject: async () => null,
+    deleteObject: async ({ key }) => { objects.delete(key); },
+    createDownloadUrl: async () => "https://storage.invalid/download",
+  };
+}
+
+test("a new owner picks the industry at the end of onboarding and finds its starter knowledge on the Knowledge page", async ({ page }, testInfo) => {
+  // Signup runs a full email round trip, and the walk opens every step.
+  test.setTimeout(240_000);
+  const email = emailOf("owner", testInfo);
+  const name = `Harbour Strata ${testInfo.retry}`;
+  await signUp(page, email, testInfo);
+  await page.getByLabel("Business name").fill(name);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page).toHaveURL("/onboarding/website");
+  await page.getByRole("button", { name: "I don't have a website" }).click();
+  await expect(page).toHaveURL("/onboarding/knowledge");
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page).toHaveURL("/onboarding/greeting");
+  await page.getByLabel("Greeting").fill("Thanks for calling. How can we help?");
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  // Free has no number to pick, so the last step follows the greeting: the
+  // industry step, in the attribution step's place and on its dot.
+  await expect(page).toHaveURL("/onboarding/industry");
+  await expect(page.getByRole("heading", { name: `What kind of business is ${name}?` })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Onboarding progress: step 7 of 7" })).toBeVisible();
+  await page.goto("/onboarding/attribution");
+  await expect(page).toHaveURL("/onboarding/industry");
+
+  // Strata property management is the first industry offered.
+  await expect(page.locator("button[aria-pressed]").first()).toHaveText("Strata property management");
+  const finish = page.getByRole("button", { name: "Finish", exact: true });
+  await expect(finish).toBeDisabled();
+  await page.getByRole("button", { name: "Strata property management" }).click();
+  await expect(page.getByRole("checkbox", { name: "Add starter answers for this industry" })).toBeChecked();
+  await page.getByLabel(/How did you hear about/).selectOption("google");
+  await finish.click();
+  await expect(page).toHaveURL("/");
+
+  // Finishing saved the industry and the answer, and queued the starter knowledge for the worker.
+  const finished = await stored(email);
+  expect(finished.business).toMatchObject({ industry: "strata_management", onboarding_stage: "complete", onboarding_attribution: "google" });
+  expect(finished.loads).toEqual([expect.objectContaining({ industry: "strata_management", status: "queued", origin: "onboarding" })]);
+  const loadId = finished.loads[0]!.id;
+  expect(finished.jobs).toEqual([{ payload: { loadId } }]);
+
+  // The worker's job, run here with the worker's role and code, as no worker runs beside this server.
+  const worker = createDatabaseClient("lobbystack_worker");
+  try {
+    expect(await loadStarterKnowledge({ db: worker.db }, { businessId: finished.business.id, loadId }, memoryStorage())).toMatchObject({ status: "loaded", failed: 0 });
+  } finally {
+    await worker.pool.end();
+  }
+
+  await page.goto("/agent/knowledge");
+  const card = page.locator("[data-slot=card]").filter({ hasText: "Starter knowledge: Strata property management" });
+  await expect(card.getByText("Ready", { exact: true })).toBeVisible();
+  await expect(card.getByText("Callers already get these answers.", { exact: false })).toBeVisible();
+  // Each starter guide and answer in the list carries the badge.
+  const list = page.getByRole("table");
+  await expect(list.getByText("Starter", { exact: true }).first()).toBeVisible();
+  await card.getByRole("button", { name: "Mark as reviewed" }).click();
+  await expect(card.getByText(/^Reviewed on /)).toBeVisible();
+
+  // Removing it deletes what the owner hadn't changed, and the card offers it again.
+  await card.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Add starter knowledge for your industry")).toBeVisible();
+  // The owner skipped the knowledge step, so nothing is left in the list.
+  await expect(list.getByText("No knowledge added yet.")).toBeVisible();
+  await expect(list.getByText("Starter", { exact: true })).toHaveCount(0);
+  expect((await stored(email)).loads).toEqual([expect.objectContaining({ id: loadId, status: "removed" })]);
+});

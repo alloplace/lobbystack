@@ -98,6 +98,7 @@ export const KNOWLEDGE_EVENT_NAMES = [
   "knowledge.document_indexed",
   "knowledge.search_executed",
   "knowledge.starter_loaded",
+  "knowledge.starter_removed",
 ] as const;
 
 export const AI_EVENT_NAMES = ["$ai_generation"] as const;
@@ -533,6 +534,7 @@ export const TELEMETRY_REQUIRED_PROPERTIES_BY_EVENT = {
   "knowledge.document_indexed": ["businessId", "deploymentMode"],
   "knowledge.search_executed": ["businessId", "deploymentMode"],
   "knowledge.starter_loaded": ["businessId", "deploymentMode", "industry", "status"],
+  "knowledge.starter_removed": ["businessId", "deploymentMode", "industry"],
   "$ai_generation": [],
   "integration.calendar_connected": [
     "businessId",
