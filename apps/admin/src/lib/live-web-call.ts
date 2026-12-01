@@ -58,6 +58,8 @@ export type LiveWebCallAccess = {
    * default receptionist does (snapshotForReceptionist); none means the default.
    */
   receptionistId?: string;
+  /** The QR link whose sign brought the caller to the page the call starts from, when the widget's session names one: a survey's response names it (docs/features/surveys.md). */
+  entryLinkId?: string;
 };
 
 export type LiveWebCallDenied = { status: number; code: string };
@@ -124,7 +126,7 @@ export async function resolveLiveWebCallAccess(request: Request, body: LiveWebCa
     if (!key || key.status !== "active" || !allowed) return { status: 403, code: "widget_origin_denied" };
     // The receptionist the page named when the chat's session started, else the key's: never one the request names.
     const receptionistId = token.receptionistId ?? key.receptionistId;
-    return { businessId: token.businessId, origin: token.origin, widgetId: WIDGET_VOICE_ID, visitorId: token.visitorId, dashboardTestCall: false, ...(receptionistId ? { receptionistId } : {}) };
+    return { businessId: token.businessId, origin: token.origin, widgetId: WIDGET_VOICE_ID, visitorId: token.visitorId, dashboardTestCall: false, ...(receptionistId ? { receptionistId } : {}), ...(token.entryLinkId ? { entryLinkId: token.entryLinkId } : {}) };
   }
 
   if (body.prospectDemoToken && body.businessSlug) {

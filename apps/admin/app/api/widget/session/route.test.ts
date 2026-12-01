@@ -107,10 +107,17 @@ describe("widget session admission", () => {
     beforeEach(() => mocks.limit.mockResolvedValue({ allowed: true }));
 
     it("puts the receptionist the page's signed token names in the session", async () => {
-      mocks.pageReceptionist.mockResolvedValue(kitsilano);
+      mocks.pageReceptionist.mockResolvedValue({ receptionistId: kitsilano });
       expect((await POST(request({ receptionistToken: "page-token" }))).status).toBe(200);
       expect(mocks.pageReceptionist).toHaveBeenCalledExactlyOnceWith("page-token", { businessId: "business", widgetKeyId: "key" });
       expect(mocks.mint).toHaveBeenCalledExactlyOnceWith({ widgetKeyId: "key", businessId: "business", visitorId, origin: "https://business.test", receptionistId: kitsilano });
+    });
+
+    it("puts the QR sign the token names beside its receptionist, for a survey's response", async () => {
+      const sign = "00000000-0000-4000-8000-0000000000c1";
+      mocks.pageReceptionist.mockResolvedValue({ receptionistId: kitsilano, entryLinkId: sign });
+      expect((await POST(request({ receptionistToken: "page-token" }))).status).toBe(200);
+      expect(mocks.mint).toHaveBeenCalledExactlyOnceWith({ widgetKeyId: "key", businessId: "business", visitorId, origin: "https://business.test", receptionistId: kitsilano, entryLinkId: sign });
     });
 
     it("leaves the session to the widget's key when the token doesn't check out", async () => {

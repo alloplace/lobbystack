@@ -25,14 +25,25 @@ export async function loadWidgetReceptionist(
   return { snapshot, receptionistId: snapshot ? snapshotForReceptionist(snapshot, session.receptionistId).receptionist?.id : undefined };
 }
 
+/** What a page's signed token names for its chat's session. */
+export type PageTokenNames = {
+  /** The receptionist that answers the page. */
+  receptionistId: string;
+  /** The QR link whose sign brought the visitor to the page, when the page signed one (docs/features/surveys.md). */
+  entryLinkId?: string;
+};
+
 /**
  * The receptionist a page's signed token names, for the chat's session: only
  * when the token was signed for this business and this widget key, and the
  * receptionist isn't archived. A paused one is kept, and the default
  * receptionist answers for it until it resumes. Anything else is left out,
  * and the widget's key decides, as on any website.
+ *
+ * The QR sign the page signed with it comes along, and never without the
+ * receptionist: the page checked that the sign opens that receptionist.
  */
-export async function receptionistFromPageToken(token: string, session: Pick<WidgetSession, "businessId" | "widgetKeyId">): Promise<string | undefined> {
+export async function receptionistFromPageToken(token: string, session: Pick<WidgetSession, "businessId" | "widgetKeyId">): Promise<PageTokenNames | undefined> {
   const payload = verifyReceptionistPageToken(token);
   if (!payload || payload.businessId !== session.businessId || payload.widgetKeyId !== session.widgetKeyId) {
     logEvent("warn", "widget.receptionist_token_rejected", { businessId: session.businessId, widgetKeyId: session.widgetKeyId, reason: payload ? "other_widget" : "invalid" });
@@ -43,6 +54,9 @@ export async function receptionistFromPageToken(token: string, session: Pick<Wid
       .where(and(eq(receptionistProfiles.businessId, session.businessId), eq(receptionistProfiles.id, payload.receptionistId), isNull(receptionistProfiles.archivedAt)))
       .limit(1)
   )[0]);
-  if (!found) logEvent("info", "widget.receptionist_token_archived", { businessId: session.businessId, widgetKeyId: session.widgetKeyId });
-  return found?.id;
+  if (!found) {
+    logEvent("info", "widget.receptionist_token_archived", { businessId: session.businessId, widgetKeyId: session.widgetKeyId });
+    return undefined;
+  }
+  return { receptionistId: found.id, ...(payload.entryLinkId ? { entryLinkId: payload.entryLinkId } : {}) };
 }
