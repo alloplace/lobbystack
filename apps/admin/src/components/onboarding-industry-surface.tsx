@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Surface } from "@/components/ui/surface";
 import { useTelemetry } from "@/components/product-analytics";
 import { attributionSources, type AttributionSource } from "@/components/onboarding-attribution-surface";
 import { StarterIndustryGrid } from "@/components/starter-industry-grid";
@@ -65,13 +66,13 @@ export function OnboardingIndustrySurface() {
   return (
     <div className="flex flex-col gap-6">
       <StarterIndustryGrid disabled={finish.isPending} onChange={setIndustry} value={industry} />
-      <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+      <Surface className="flex items-start gap-3 p-4">
         <Checkbox aria-describedby={`${starterId}-hint`} checked={starterKnowledge} disabled={finish.isPending} id={starterId} onCheckedChange={(checked) => setStarterKnowledge(checked === true)} />
         <div className="flex min-w-0 flex-col gap-1">
           <label className="text-sm font-medium leading-none text-foreground" htmlFor={starterId}>{t("industry.starterKnowledge")}</label>
           <p className="text-sm text-muted-foreground" id={`${starterId}-hint`}>{t("industry.starterKnowledgeHint")}</p>
         </div>
-      </div>
+      </Surface>
       <div className="flex flex-col gap-2">
         <label className="text-sm font-medium text-foreground" htmlFor={sourceId}>{t("industry.sourceLabel")}</label>
         <NativeSelect className="w-full sm:w-80" disabled={finish.isPending} id={sourceId} onChange={(event) => setSource(event.target.value as AttributionSource | "")} value={source}>
