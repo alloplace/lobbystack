@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   auditLogs,
   billingAccounts,
+  businessContextSnapshots,
   businessMemberships,
   businesses,
   createDatabaseClient,
@@ -18,11 +19,14 @@ import {
   type Database,
   type DatabaseTransaction,
 } from "@lobbystack/db";
-import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
+import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORMAT, type BusinessContextSnapshot, type SurveyDefinition } from "@lobbystack/shared";
 
+import { snapshotForReceptionist } from "../../snapshot";
 import { deleteBusiness } from "../businessDeletion";
-import { archiveReceptionistInTransaction, createReceptionistInTransaction, makeDefaultReceptionistInTransaction, restoreReceptionistInTransaction } from "../receptionists";
+import { loadLatestBusinessSnapshot, refreshBusinessSnapshot } from "../knowledge";
+import { archiveReceptionistInTransaction, createReceptionistInTransaction, makeDefaultReceptionistInTransaction, restoreReceptionistInTransaction, setReceptionistStatusInTransaction } from "../receptionists";
 import { createBusiness } from "../tenancy";
+import { loadSnapshotSurveys } from "./surveySnapshot";
 import {
   archiveSurveyInTransaction,
   createSurveyInTransaction,
@@ -535,6 +539,174 @@ describe.skipIf(!testUrl)("surveys, against PostgreSQL under RLS", () => {
       expect(await tx.select({ id: surveys.id }).from(surveys).where(eq(surveys.businessId, cafe.businessId))).toEqual([]);
       expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.businessId, cafe.businessId))).toEqual([]);
       expect(await tx.select({ id: surveyPlacements.id }).from(surveyPlacements).where(eq(surveyPlacements.businessId, cafe.businessId))).toEqual([]);
+    });
+  });
+});
+
+/** The business's snapshot built afresh by the worker, as a snapshot.refresh job builds it. */
+async function refreshedSnapshot(tx: DatabaseTransaction, cafe: Cafe): Promise<BusinessContextSnapshot> {
+  // Refreshes in one test transaction share a generated_at, so the older snapshot goes first.
+  await as(tx, null);
+  await tx.delete(businessContextSnapshots).where(eq(businessContextSnapshots.businessId, cafe.businessId));
+  await as(tx, "lobbystack_worker");
+  try {
+    await refreshBusinessSnapshot(cafe.context, { businessId: cafe.businessId });
+    return (await loadLatestBusinessSnapshot(cafe.context, { businessId: cafe.businessId }))!;
+  } finally {
+    await as(tx, null);
+  }
+}
+
+/** Which survey each receptionist in a snapshot runs, by receptionist id; null for one that runs none. */
+function surveyByReceptionist(snapshot: BusinessContextSnapshot): Record<string, string | null> {
+  return Object.fromEntries((snapshot.receptionists ?? []).map((entry) => [entry.id, entry.surveyId ?? null]));
+}
+
+describe.skipIf(!testUrl)("a running survey in the business's snapshot, against PostgreSQL under RLS", () => {
+  it("gives the survey's receptionist the published version, never the draft, and says the notice on its conversations", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      // The business turned the notice off for its own calls.
+      await tx.update(businesses).set({ recordingNotice: false }).where(eq(businesses.id, cafe.businessId));
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId], draft: { definition: longerDraft(), revision: 1 } } }));
+
+      const snapshot = await refreshedSnapshot(tx, cafe);
+      const running = { id: survey.id, versionId: survey.currentVersion!.id, version: 1, definition: visitDraft() };
+      expect(snapshot.surveys).toEqual([running]);
+      expect(surveyByReceptionist(snapshot)).toEqual({ [cafe.mainId]: null, [cafe.visitsId]: survey.id, [cafe.eventsId]: null });
+
+      const view = snapshotForReceptionist(snapshot, cafe.visitsId);
+      expect(view.survey).toEqual(running);
+      expect(view.recordingNotice).toBe(true);
+      // The business's own calls and its other receptionists are what they were.
+      for (const id of [null, cafe.mainId, cafe.eventsId]) {
+        const other = snapshotForReceptionist(snapshot, id);
+        expect(other).not.toHaveProperty("survey");
+        expect(other.recordingNotice).toBe(false);
+        expect(JSON.stringify(other)).not.toContain(survey.id);
+      }
+
+      // Publishing the edit is what changes the questions people are asked.
+      const again = await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: survey.id, draftRevision: 2 }));
+      const later = await refreshedSnapshot(tx, cafe);
+      expect(later.surveys).toEqual([{ id: survey.id, versionId: again.currentVersion!.id, version: 2, definition: longerDraft() }]);
+      expect(again.currentVersion!.id).not.toBe(survey.currentVersion!.id);
+    });
+  });
+
+  it("stores a survey once for the receptionists that share it, and each survey for its own, oldest first", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const visits = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: visits.id, patch: { receptionistIds: [cafe.visitsId, cafe.eventsId] } }));
+      const shared = await refreshedSnapshot(tx, cafe);
+      expect(shared.surveys?.map((entry) => entry.id)).toEqual([visits.id]);
+      expect(surveyByReceptionist(shared)).toEqual({ [cafe.mainId]: null, [cafe.visitsId]: visits.id, [cafe.eventsId]: visits.id });
+
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: visits.id, patch: { receptionistIds: [cafe.visitsId] } }));
+      const events = await publishedSurvey(tx, cafe, "Events");
+      // One transaction stamps both surveys with the same time, so the order is told apart here.
+      await tx.update(surveys).set({ createdAt: new Date(Date.now() + 60_000) }).where(eq(surveys.id, events.id));
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: events.id, patch: { receptionistIds: [cafe.eventsId] } }));
+      const both = await refreshedSnapshot(tx, cafe);
+      expect(both.surveys?.map((entry) => [entry.id, entry.versionId])).toEqual([[visits.id, visits.currentVersion!.id], [events.id, events.currentVersion!.id]]);
+      expect(surveyByReceptionist(both)).toEqual({ [cafe.mainId]: null, [cafe.visitsId]: visits.id, [cafe.eventsId]: events.id });
+      expect(snapshotForReceptionist(both, cafe.eventsId).survey?.id).toBe(events.id);
+    });
+  });
+
+  it("runs for no one while it is a draft, paused or archived, or has no receptionist", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const none = { [cafe.mainId]: null, [cafe.visitsId]: null, [cafe.eventsId]: null };
+      const expectNone = async () => {
+        const snapshot = await refreshedSnapshot(tx, cafe);
+        expect(snapshot).not.toHaveProperty("surveys");
+        expect(surveyByReceptionist(snapshot)).toEqual(none);
+        expect(snapshotForReceptionist(snapshot, cafe.visitsId)).not.toHaveProperty("survey");
+      };
+      // A draft with a receptionist chosen, before it is ever published.
+      const draft = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Visit feedback", draft: visitDraft() } }));
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: draft.id, patch: { receptionistIds: [cafe.visitsId] } }));
+      await expectNone();
+
+      await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: draft.id, draftRevision: draft.draftRevision }));
+      expect(surveyByReceptionist(await refreshedSnapshot(tx, cafe))).toEqual({ ...none, [cafe.visitsId]: draft.id });
+
+      await owner(tx, cafe, (actor) => setSurveyStatusInTransaction(tx, { ...actor, surveyId: draft.id, status: "paused" }));
+      await expectNone();
+      await owner(tx, cafe, (actor) => setSurveyStatusInTransaction(tx, { ...actor, surveyId: draft.id, status: "active" }));
+      expect(surveyByReceptionist(await refreshedSnapshot(tx, cafe))).toEqual({ ...none, [cafe.visitsId]: draft.id });
+
+      // Running, with every receptionist taken off it.
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: draft.id, patch: { receptionistIds: [] } }));
+      await expectNone();
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: draft.id, patch: { receptionistIds: [cafe.visitsId] } }));
+
+      await owner(tx, cafe, (actor) => archiveSurveyInTransaction(tx, { ...actor, surveyId: draft.id }));
+      await expectNone();
+    });
+  });
+
+  it("follows the receptionist: none while it is archived or the default one, and a paused one's conversations go to the default", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId] } }));
+
+      // Paused: the snapshot still knows its survey, and its conversations are answered as the default, without one.
+      await owner(tx, cafe, (actor) => setReceptionistStatusInTransaction(tx, { ...actor, receptionistId: cafe.visitsId, status: "paused" }));
+      const paused = await refreshedSnapshot(tx, cafe);
+      expect(surveyByReceptionist(paused)[cafe.visitsId]).toBe(survey.id);
+      expect(snapshotForReceptionist(paused, cafe.visitsId)).toMatchObject({ receptionist: { id: cafe.mainId } });
+      expect(snapshotForReceptionist(paused, cafe.visitsId)).not.toHaveProperty("survey");
+      await owner(tx, cafe, (actor) => setReceptionistStatusInTransaction(tx, { ...actor, receptionistId: cafe.visitsId, status: "active" }));
+      expect(snapshotForReceptionist(await refreshedSnapshot(tx, cafe), cafe.visitsId).survey?.id).toBe(survey.id);
+
+      // Archived: it leaves the snapshot, and its survey with it.
+      await owner(tx, cafe, (actor) => archiveReceptionistInTransaction(tx, { ...actor, receptionistId: cafe.visitsId }));
+      const archived = await refreshedSnapshot(tx, cafe);
+      expect(archived).not.toHaveProperty("surveys");
+      expect(surveyByReceptionist(archived)).toEqual({ [cafe.mainId]: null, [cafe.eventsId]: null });
+      await owner(tx, cafe, (actor) => restoreReceptionistInTransaction(tx, { ...actor, receptionistId: cafe.visitsId }));
+      expect(surveyByReceptionist(await refreshedSnapshot(tx, cafe))[cafe.visitsId]).toBe(survey.id);
+
+      // Made the default one: it answers the business's own calls, so its survey stops for it.
+      await owner(tx, cafe, (actor) => makeDefaultReceptionistInTransaction(tx, { ...actor, receptionistId: cafe.visitsId }));
+      const promoted = await refreshedSnapshot(tx, cafe);
+      expect(promoted).not.toHaveProperty("surveys");
+      expect(surveyByReceptionist(promoted)).toEqual({ [cafe.mainId]: null, [cafe.visitsId]: null, [cafe.eventsId]: null });
+      expect(snapshotForReceptionist(promoted, cafe.visitsId)).not.toHaveProperty("survey");
+    });
+  });
+
+  it("reads only the receptionists it is asked about, and only its own business's surveys", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const bakery = await seedCafe(tx, "Granville Bakery");
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId, cafe.eventsId] } }));
+      const other = await publishedSurvey(tx, bakery);
+      await owner(tx, bakery, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: other.id, patch: { receptionistIds: [bakery.visitsId] } }));
+
+      const load = async (businessId: string, receptionistIds: string[]) => {
+        await as(tx, "lobbystack_worker");
+        await tx.execute(rlsContextStatement({ businessId, actorType: "worker" }));
+        try {
+          return await loadSnapshotSurveys(tx, { businessId, receptionistIds });
+        } finally {
+          await as(tx, null);
+        }
+      };
+      const running = { id: survey.id, versionId: survey.currentVersion!.id, version: 1, definition: visitDraft() };
+      expect(await load(cafe.businessId, [cafe.visitsId, cafe.eventsId])).toEqual({ surveys: [running], byReceptionist: new Map([[cafe.visitsId, survey.id], [cafe.eventsId, survey.id]]) });
+      expect(await load(cafe.businessId, [cafe.eventsId])).toEqual({ surveys: [running], byReceptionist: new Map([[cafe.eventsId, survey.id]]) });
+      expect(await load(cafe.businessId, [cafe.mainId])).toEqual({ surveys: [], byReceptionist: new Map() });
+      expect(await load(cafe.businessId, [])).toEqual({ surveys: [], byReceptionist: new Map() });
+      // Another business's receptionist, even named, brings nothing of that business.
+      expect(await load(cafe.businessId, [bakery.visitsId])).toEqual({ surveys: [], byReceptionist: new Map() });
+      expect((await load(bakery.businessId, [bakery.visitsId])).surveys.map((entry) => entry.id)).toEqual([other.id]);
     });
   });
 });

@@ -7,6 +7,7 @@ export type { InterfaceLocale, RuntimeLocale } from "./locales";
 import { interfaceLocales, type InterfaceLocale, type RuntimeLocale } from "./locales";
 import { appointmentChangeVerificationModes, bookingModes, transferModes } from "./receptionist";
 import type { KnowledgeAudience, ReceptionistKnowledgeScope, ReceptionistStatus } from "./receptionists";
+import type { SurveyDefinition } from "./surveys";
 import { widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
 export * from "./receptionists";
@@ -174,6 +175,20 @@ export type SnapshotReceptionist = {
   transferPolicy: TransferPolicy;
   /** Its text entries, best first: ids from knowledgeSnippets and extraKnowledgeSnippets. */
   snippetIds: Array<string>;
+  /** The survey its conversations run, when one is running: an id from the snapshot's surveys. Never set on the default receptionist. */
+  surveyId?: string;
+};
+
+/**
+ * A running survey as the snapshot keeps it: the published version its
+ * conversations ask, never the draft. The version's id and number go on each
+ * response, so an answer always names the questions the person was asked.
+ */
+export type SnapshotSurvey = {
+  id: string;
+  versionId: string;
+  version: number;
+  definition: SurveyDefinition;
 };
 
 /** Another listed receptionist the agent can send a visitor to. */
@@ -244,6 +259,8 @@ export type BusinessContextSnapshot = {
   extraKnowledgeSnippets?: Array<KnowledgeSnippet>;
   /** In a stored snapshot: the documents the receptionists' digests list, newest first. */
   knowledgeDocuments?: Array<SnapshotKnowledgeDocument>;
+  /** In a stored snapshot: the surveys receptionists run, each once. Absent when none is running. */
+  surveys?: Array<SnapshotSurvey>;
   /** The business page, /profile/<slug>, when it is published. */
   publicPageUrl?: string;
   /** In a cut view: the receptionist it is for. */
@@ -252,6 +269,8 @@ export type BusinessContextSnapshot = {
   otherReceptionists?: Array<OtherReceptionist>;
   /** In a cut view: listed receptionists beyond otherReceptionists, which the business page lists. */
   moreReceptionists?: number;
+  /** In a cut view: the survey this receptionist's conversations run. Such a view always says the recording notice. */
+  survey?: SnapshotSurvey;
 };
 
 export type AvailabilitySlot = {
