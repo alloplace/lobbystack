@@ -20,9 +20,18 @@ import { meanSummary, npsGroup, npsSummary, surveyGroupIsSmall, surveyShare, typ
 /** One published version of a survey: its number and the questions it asked. */
 export type SurveyResultsVersion = { id: string; version: number; definition: SurveyDefinition };
 
+/** How a response came in: a phone call, a call from a browser, or a website chat. */
+export const surveyResponseChannels = ["voice", "web_voice", "web_chat"] as const;
+export type SurveyResponseChannel = (typeof surveyResponseChannels)[number];
+
 /** How an answer was given: aloud on a call, the keypad included, or typed in a chat. */
 export const surveyAnswerModes = ["spoken", "typed"] as const;
 export type SurveyAnswerMode = (typeof surveyAnswerModes)[number];
+
+/** How a channel's answers are given: typed in a chat, spoken on either kind of call. */
+export function surveyAnswerModeOf(channel: SurveyResponseChannel): SurveyAnswerMode {
+  return channel === "web_chat" ? "typed" : "spoken";
+}
 
 /** How many responses to one version, given one way, left a question answered, unclear or skipped. */
 export type SurveyStatusCount = { versionId: string; questionKey: string; mode: SurveyAnswerMode; status: "answered" | "unclear" | "declined"; count: number };
@@ -279,4 +288,51 @@ export function surveyResponseFigures(counts: SurveyResponseCounts): SurveyRespo
     tookPartShare: surveyShare(tookPart, tookPart + counts.declined),
     completedShare: surveyShare(counts.completed, tookPart),
   };
+}
+
+/** One day's responses, spoken and typed. The day is a date as YYYY-MM-DD where the business is. */
+export type SurveyDayCount = { day: string; spoken: number; typed: number };
+
+/** What one point of the trend covers. A week starts on its Sunday, as on the Analytics page. */
+export type SurveyTrendStep = "day" | "week" | "month";
+
+/** The responses over time as a chart draws them: one point for each step, named by its first day. */
+export type SurveyTrend = { step: SurveyTrendStep; points: Array<{ start: string; spoken: number; typed: number }> };
+
+/** The longest stretch drawn day by day, in days, and week by week, in weeks. A longer one is drawn month by month. */
+export const SURVEY_TREND_MAX_DAYS = 92;
+export const SURVEY_TREND_MAX_WEEKS = 104;
+
+const DAY_MS = 86_400_000;
+const dayNumber = (day: string): number => (/^\d{4}-\d{2}-\d{2}$/.test(day) ? Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS) : Number.NaN);
+const dayOf = (number: number): string => new Date(number * DAY_MS).toISOString().slice(0, 10);
+// Day 0, the first of January 1970, was a Thursday.
+const daysSinceSunday = (number: number): number => (((number + 4) % 7) + 7) % 7;
+
+/**
+ * The days with responses as a series for a chart, from `from` to `to`: every
+ * day, week or month between them, with zeros where nothing came in, so a
+ * quiet stretch shows as one and isn't closed up. Days outside the two are
+ * left out. A first week or month that starts before `from` holds only the
+ * days from `from` on.
+ */
+export function surveyTrend(days: readonly SurveyDayCount[], range: { from: string; to: string }): SurveyTrend {
+  const first = dayNumber(range.from);
+  const last = Math.max(first, dayNumber(range.to));
+  const span = last - first + 1;
+  const step: SurveyTrendStep = !(span > SURVEY_TREND_MAX_DAYS) ? "day" : span <= SURVEY_TREND_MAX_WEEKS * 7 ? "week" : "month";
+  const startOf = (day: number): string => (step === "day" ? dayOf(day) : step === "week" ? dayOf(day - daysSinceSunday(day)) : `${dayOf(day).slice(0, 7)}-01`);
+  const points = new Map<string, { start: string; spoken: number; typed: number }>();
+  for (let day = first; day <= last; day += 1) {
+    const start = startOf(day);
+    if (!points.has(start)) points.set(start, { start, spoken: 0, typed: 0 });
+  }
+  for (const entry of days) {
+    const day = dayNumber(entry.day);
+    const point = day >= first && day <= last ? points.get(startOf(day)) : undefined;
+    if (!point) continue;
+    point.spoken += entry.spoken;
+    point.typed += entry.typed;
+  }
+  return { step, points: [...points.values()] };
 }

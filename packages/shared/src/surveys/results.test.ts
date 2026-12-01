@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SurveyDefinition } from "./definition";
-import { surveyQuestionResults, surveyResponseFigures, type SurveyAnswerMode, type SurveyResultsVersion, type SurveyStatusCount, type SurveyValueCount } from "./results";
+import { surveyAnswerModeOf, surveyQuestionResults, surveyResponseChannels, surveyResponseFigures, surveyTrend, type SurveyAnswerMode, type SurveyResultsVersion, type SurveyStatusCount, type SurveyValueCount } from "./results";
 import { meanSummary, npsSummary } from "./stats";
 import { visitSurvey } from "./testing";
 
@@ -214,5 +214,74 @@ describe("how far the responses got", () => {
     // 31 are over, so the share that took part is given; 29 took part, too few to say how many of them finished.
     expect(surveyResponseFigures({ completed: 20, partial: 9, declined: 2, started: 0 })).toMatchObject({ tookPartShare: 94, completedShare: null });
     expect(surveyResponseFigures({ completed: 0, partial: 0, declined: 0, started: 0 })).toEqual({ completed: 0, partial: 0, declined: 0, started: 0, total: 0, tookPart: 0, tookPartShare: null, completedShare: null });
+  });
+});
+
+describe("how a channel's answers are given", () => {
+  it("is typed in a website chat and spoken on either kind of call", () => {
+    expect(surveyResponseChannels.map(surveyAnswerModeOf)).toEqual(["spoken", "spoken", "typed"]);
+  });
+});
+
+describe("the responses over time", () => {
+  const days = [
+    { day: "2026-11-03", spoken: 2, typed: 1 },
+    { day: "2026-11-05", spoken: 0, typed: 4 },
+  ];
+
+  it("has a point for every day in view, with zeros where nothing came in", () => {
+    expect(surveyTrend(days, { from: "2026-11-02", to: "2026-11-06" })).toEqual({
+      step: "day",
+      points: [
+        { start: "2026-11-02", spoken: 0, typed: 0 },
+        { start: "2026-11-03", spoken: 2, typed: 1 },
+        { start: "2026-11-04", spoken: 0, typed: 0 },
+        { start: "2026-11-05", spoken: 0, typed: 4 },
+        { start: "2026-11-06", spoken: 0, typed: 0 },
+      ],
+    });
+  });
+
+  it("leaves out a day outside the days in view", () => {
+    expect(surveyTrend(days, { from: "2026-11-04", to: "2026-11-05" }).points).toEqual([
+      { start: "2026-11-04", spoken: 0, typed: 0 },
+      { start: "2026-11-05", spoken: 0, typed: 4 },
+    ]);
+  });
+
+  it("is one point for a single day, and for an end before the start", () => {
+    expect(surveyTrend(days, { from: "2026-11-03", to: "2026-11-03" }).points).toEqual([{ start: "2026-11-03", spoken: 2, typed: 1 }]);
+    expect(surveyTrend(days, { from: "2026-11-03", to: "2026-11-01" }).points).toEqual([{ start: "2026-11-03", spoken: 2, typed: 1 }]);
+  });
+
+  it("draws up to 92 days day by day, and a longer stretch week by week from each Sunday", () => {
+    expect(surveyTrend([], { from: "2026-08-01", to: "2026-10-31" })).toMatchObject({ step: "day", points: { length: 92 } });
+    // The first of November 2026 is a Sunday.
+    const weeks = surveyTrend([{ day: "2026-08-01", spoken: 1, typed: 0 }, { day: "2026-11-01", spoken: 0, typed: 2 }, { day: "2026-11-07", spoken: 3, typed: 0 }, { day: "2026-11-08", spoken: 5, typed: 0 }], { from: "2026-08-01", to: "2026-11-08" });
+    expect(weeks.step).toBe("week");
+    // The first of August was a Saturday, so its week started on the Sunday before, outside the days in view.
+    expect(weeks.points[0]).toEqual({ start: "2026-07-26", spoken: 1, typed: 0 });
+    expect(weeks.points.slice(-2)).toEqual([{ start: "2026-11-01", spoken: 3, typed: 2 }, { start: "2026-11-08", spoken: 5, typed: 0 }]);
+    expect(weeks.points).toHaveLength(16);
+  });
+
+  it("draws more than 104 weeks month by month", () => {
+    expect(surveyTrend([], { from: "2024-11-10", to: "2026-11-07" }).step).toBe("week");
+    const months = surveyTrend([{ day: "2024-11-09", spoken: 1, typed: 0 }, { day: "2024-11-30", spoken: 1, typed: 1 }, { day: "2026-02-28", spoken: 0, typed: 7 }], { from: "2024-11-09", to: "2026-11-07" });
+    expect(months.step).toBe("month");
+    expect(months.points).toHaveLength(25);
+    expect(months.points[0]).toEqual({ start: "2024-11-01", spoken: 2, typed: 1 });
+    expect(months.points.find((point) => point.start === "2026-02-01")).toEqual({ start: "2026-02-01", spoken: 0, typed: 7 });
+    expect(months.points.at(-1)).toEqual({ start: "2026-11-01", spoken: 0, typed: 0 });
+  });
+
+  it("crosses a leap day and a year's end", () => {
+    expect(surveyTrend([], { from: "2027-12-30", to: "2028-01-02" }).points.map((point) => point.start)).toEqual(["2027-12-30", "2027-12-31", "2028-01-01", "2028-01-02"]);
+    expect(surveyTrend([], { from: "2028-02-28", to: "2028-03-01" }).points.map((point) => point.start)).toEqual(["2028-02-28", "2028-02-29", "2028-03-01"]);
+  });
+
+  it("is empty for a day that isn't one", () => {
+    expect(surveyTrend(days, { from: "soon", to: "2026-11-05" })).toEqual({ step: "day", points: [] });
+    expect(surveyTrend([{ day: "", spoken: 1, typed: 1 }], { from: "2026-11-05", to: "2026-11-05" }).points).toEqual([{ start: "2026-11-05", spoken: 0, typed: 0 }]);
   });
 });
