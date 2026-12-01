@@ -41,7 +41,7 @@ Three things are not part of the draft and apply as soon as you save: the survey
 
 ## Opening and closing, on the Survey editor screen
 
-- **Opening** (Sometimes required): What the receptionist says first. It then says that it is an AI and that the conversation is recorded. Up to 400 characters. Publishing needs it.
+- **Opening** (Sometimes required): What the receptionist says first. It then says that it is an AI and that the conversation is recorded, and asks whether to start, so don't end your words with a question. Up to 400 characters. Publishing needs it.
 - **Closing** (Sometimes required): What the receptionist says after the last question. Up to 300 characters. Publishing needs it.
 
 ## Questions, on the Survey editor screen
@@ -52,16 +52,19 @@ The fields on each question's card. Some show only for certain types of answer.
 - **Short name** (Sometimes required): What results and exports call the question, such as "Recommend" or "Wait time". Up to 80 characters. Publishing needs it.
 - **Type of answer**: What counts as an answer: **Open answer**, **Number**, **Yes or no**, **One choice**, **Several choices**, **Rating from 1 to 5**, **Score from 0 to 10** or **Date**. Every answer is checked against it. Changing the type clears what the new type doesn't use, such as the choices.
 - **Choices** (Sometimes required): For **One choice** and **Several choices**: the answers people can give, from 2 to 10. Each choice has a name of up to 60 characters, which the receptionist reads, and up to 8 other words of up to 40 characters each, typed with commas between them, that count as the same choice. **Add choice** adds one, and the button at the end of a choice removes it.
-- **Read the choices in a different order each time**: For **One choice** and **Several choices**. Turn it on for choices with no natural order, because on the phone people favour the last one they hear.
+- **Read the choices in a different order each time**: For **One choice** and **Several choices**. Turn it on for choices with no natural order, because on the phone people favour the last one they hear. A choice that takes the keypad keeps its own key in every order, so a caller may hear the keys out of order, such as 3, then 1, then 2.
 
 ## Questions, on the Survey editor screen (continued)
 
 - **Lowest number and Highest number** (Optional): For **Number**: the lowest and the highest answer taken. Leave either one empty for no limit. The lowest can't be above the highest.
 - **What 0 means and What 10 means** (Optional): For **Score from 0 to 10**: what the lowest and the highest number stand for, such as "Not at all likely" and "Extremely likely". On **Rating from 1 to 5** the two fields are **What 1 means** and **What 5 means**. Up to 60 characters each.
 - **Ask again when the answer is unclear**: The receptionist asks once more, then moves on. Nobody is made to answer. A rating or a score starts with this turned on.
-- **Take the answer on the phone keypad**: A caller can press the answer instead of saying it. It shows for **Number**, **Yes or no**, **Rating from 1 to 5**, **Score from 0 to 10** and **One choice** with up to 9 choices.
+- **Take the answer on the phone keypad**: A caller can press the answer instead of saying it, and the receptionist says which keys to use: the rating or the score itself, a number followed by the pound key, 1 for yes and 2 for no, or a choice's key, from 1 for the first choice on the card. It shows for **Number**, **Yes or no**, **Rating from 1 to 5**, **Score from 0 to 10** and **One choice** with up to 9 choices. Only phone calls take keys, and saying the answer always works too.
 - **Don't read the answer back**: For an answer people may not want to hear repeated aloud.
 - **This question asks whether you may follow up**: For **Yes or no** only, and for one question of the survey. Without a yes, the response counts in the totals only.
+
+## Questions, on the Survey editor screen (continued)
+
 - **Only ask if**: Asks the question only of people who gave a certain answer to an earlier question. Turn it on, then choose the **Question**, the **Comparison**, such as **is at most**, and the **Answer**. The first question has no earlier answer to depend on.
 
 ## Closings by answer, on the Survey editor screen
@@ -117,6 +120,8 @@ What you choose here applies as soon as you save, with nothing to publish.
 - When you move or remove a question, or change its type, a later question or a closing that depended on its answer may no longer fit. The list above the cards names each one until you fix it.
 - The browser asks before you reload or close the page with unsaved changes, and so do the **Surveys** link and **Add a receptionist**. The sidebar doesn't ask, so save before you open another screen.
 - A paused receptionist can be chosen for a survey. The survey reaches people on its calls and chats once the receptionist resumes on the **AI agents** screen.
+- On a call, the receptionist starts the questions once the caller agrees to start, and ends the call itself after the closing.
+- When **Caller verification** on the **AI settings** screen is set to **Keypad PIN**, calls keep every key a caller presses private. A survey's answers are then spoken only, whatever its questions say about the keypad.
 - Archiving a survey frees its receptionists. After **Restore**, choose them again.
 
 ## Why is Publish changes greyed out? (Survey editor screen)
@@ -126,6 +131,10 @@ The draft on the page is the same as the published version, so there is nothing 
 ## Publishing says to finish what the list at the top names. What do I do? (Survey editor screen)
 
 Go to the top of the page. The list names each thing the draft still needs, with the question or closing it is about. After you select **Publish** once, each field that needs something says so too. Fix them and select **Publish** again.
+
+## Publishing says the survey is too long for a call. What do I do? (Survey editor screen)
+
+The receptionist is given the whole survey at the start of each call, and this one doesn't fit. Shorten its questions and choices, or remove some, then select **Publish** again. A survey written in Chinese, Japanese, Russian or a similar script reaches the limit sooner.
 
 ## A message says someone else saved this survey while I was editing it. What now? (Survey editor screen)
 

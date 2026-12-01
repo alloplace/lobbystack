@@ -167,7 +167,7 @@ A phone or browser call of a receptionist that runs a survey is the survey from 
 
 Each step lands on `develop/survey` as its own tested commits:
 
-1. Running a survey on a call. The survey is in the receptionist's snapshot, the call says it, and a phone caller can press an answer. Still to build: a response row for each conversation, a survey scenario for `pnpm voice:eval`, and the help pages' words on the opening and the keypad.
+1. Running a survey on a call. The survey is in the receptionist's snapshot, the call says it, and a phone caller can press an answer. Still to build: a response row for each conversation, and a survey scenario for `pnpm voice:eval`.
 2. QR codes, the website widget and chat as ways in.
 3. Typed answers after each conversation: a worker job reads the whole transcript, and the code checks every quote and type.
 4. The results page with its charts, and CSV export.
@@ -175,4 +175,4 @@ Each step lands on `develop/survey` as its own tested commits:
 6. A first draft of a survey written by AI from a description.
 7. The v1 API and CLI, retention of responses, and a last check of the help pages against real calls.
 
-Until step 1 is whole, the help pages for the two screens describe how a survey runs as it is designed: they don't say that the opening ends by asking whether to start, or that a business that takes PINs on the keypad gets spoken answers only. Nothing here has been tried on a real call yet: the branch is checked by tests only.
+The help pages for the two screens describe a survey on a call as it is built: the opening that ends by asking whether to start, the keys a caller can press, spoken answers only for a business that takes PINs on the keypad, and the survey too long for a call. They also say that a receptionist's chats become the survey, which comes with step 2. After a change to either page, `pnpm help:kb` rewrites the brands' screen guides in `devops/kb/`. Nothing here has been tried on a real call yet: the branch is checked by tests only.
