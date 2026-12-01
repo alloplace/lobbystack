@@ -21,6 +21,7 @@ import {
 
 import type { DomainContext } from "../context";
 import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
+import { alertSurveyBurstInTransaction } from "./surveyBursts";
 import { sortSurveyResponseInTransaction } from "./surveyCohorts";
 import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 import { queueSurveyFillInTransaction, surveyResponseEndedAt, surveyResponseEntryLinkId } from "./surveyResponses";
@@ -136,7 +137,8 @@ export type ChatSurveyOpen = {
  * version it started with: a survey published again in the middle of a chat
  * doesn't change the questions that chat is asked. A response names the
  * chat's contact and visitor, and starts as a repeat when an earlier one of
- * theirs still counts (surveyRepeats.ts).
+ * theirs still counts (surveyRepeats.ts). One that a QR sign brought tells
+ * the team when it is the newest of many from that sign (surveyBursts.ts).
  *
  * Null when the chat isn't one of the business's website chats, and for a
  * chat that the receptionist or the team had already replied in before it had
@@ -161,6 +163,7 @@ export async function openChatSurveyResponseInTransaction(tx: DatabaseTransactio
       .returning({ ...fields, startedAt: surveyResponses.startedAt });
     if (started) {
       await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: started.id });
+      if (entryLinkId) await alertSurveyBurstInTransaction(tx, { businessId: input.businessId, responseId: started.id });
       // Nothing says when a visitor has left, so the response is looked at once the chat is over.
       await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: started.id, availableAt: chatSurveySettleAt(started.startedAt) });
       return { responseId: started.id, status: started.status, surveyVersionId: started.surveyVersionId, definition: input.survey.definition, answers: {} };

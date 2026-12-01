@@ -409,7 +409,7 @@ export async function saveNotificationPreferencesInTransaction(tx: DatabaseTrans
 }
 
 /** The alerts: each tells the team something happened, and the daily summary counts them. */
-export const operatorAlertEventKeys = ["voiceMessage", "pausedSms", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "widgetChat", "widgetChatLimit", "liveChatRequest", "surveyCohort", "webhookDisabled"] as const;
+export const operatorAlertEventKeys = ["voiceMessage", "pausedSms", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "widgetChat", "widgetChatLimit", "liveChatRequest", "surveyCohort", "surveyBurst", "webhookDisabled"] as const;
 export type OperatorAlertEventKey = (typeof operatorAlertEventKeys)[number];
 /** Everything a person turns on or off for themselves: the alerts, and the email after each call (callTranscripts.ts). */
 export const operatorNotificationEventKeys = [...operatorAlertEventKeys, "callTranscript"] as const;
@@ -444,6 +444,8 @@ const dailySummaryLabels: Record<OperatorAlertEventKey, string> = {
   liveChatRequest: "Website visitors asking for a person",
   // Counts alerts: a response that joined two cohorts was told of twice.
   surveyCohort: "Survey cohort alerts",
+  // One alert for a sign and a survey on a day (surveys/surveyBursts.ts).
+  surveyBurst: "QR signs with many survey responses",
   webhookDisabled: "Webhook endpoints turned off",
 };
 

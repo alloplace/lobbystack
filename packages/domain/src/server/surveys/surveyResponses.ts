@@ -1,11 +1,14 @@
 import { and, eq, sql } from "drizzle-orm";
-import { DateTime } from "luxon";
 
 import { calls, enqueueOutbox, entryLinks, surveyResponses, widgetVisitors, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { isUuid } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
+import { alertSurveyBurstInTransaction } from "./surveyBursts";
 import { markSurveyRepeatInTransaction } from "./surveyRepeats";
+
+// The day of a moment at the business has a module of its own, which the alert for a burst reads without reading this one.
+export { surveyDayAt } from "./surveyDay";
 
 // A conversation's response to the survey it ran (migration 0161,
 // docs/features/surveys.md). The row starts with the conversation and names
@@ -63,12 +66,6 @@ export async function surveyResponseVisitorId(tx: DatabaseTransaction, input: { 
   return visitor?.id ?? null;
 }
 
-/** The day of a moment at the business, as YYYY-MM-DD, or in UTC when its time zone can't be read: what a condition that counts days counts from. */
-export function surveyDayAt(moment: Date, timezone: string | null | undefined): string {
-  const local = DateTime.fromJSDate(moment, { zone: timezone || "utc" });
-  return (local.isValid ? local.toISODate() : null) ?? moment.toISOString().slice(0, 10);
-}
-
 /**
  * When a response ended, as it is written: `at`, or the response's start when
  * that is later. A response never ends before it started, whatever the clocks
@@ -116,7 +113,9 @@ export async function queueCallSurveyFillInTransaction(tx: DatabaseTransaction, 
  * delivered twice, returns the response the call already has and changes
  * nothing. The call's conversation and contact come from its own record.
  * A response of someone whose earlier one still counts starts as a repeat of
- * it (surveyRepeats.ts). Null when the call isn't one of the business's.
+ * it (surveyRepeats.ts), and one that a QR sign brought tells the team when
+ * it is the newest of many from that sign (surveyBursts.ts). Null when the
+ * call isn't one of the business's.
  *
  * The call isn't waiting for its response, so it can be over before the
  * response is there, and the write that ended it then found none to queue a
@@ -143,9 +142,10 @@ export async function startSurveyResponseInTransaction(tx: DatabaseTransaction, 
       widgetVisitorId: await surveyResponseVisitorId(tx, input),
     })
     .onConflictDoNothing({ target: surveyResponses.callId, where: sql`${surveyResponses.callId} is not null` })
-    .returning({ id: surveyResponses.id });
+    .returning({ id: surveyResponses.id, entryLinkId: surveyResponses.entryLinkId });
   if (started) {
     await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: started.id });
+    if (started.entryLinkId) await alertSurveyBurstInTransaction(tx, { businessId: input.businessId, responseId: started.id });
     if (call.endedAt) await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: started.id, callId: input.callId });
     return started.id;
   }

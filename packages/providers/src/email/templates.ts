@@ -1,4 +1,4 @@
-import { billingProviderNames, intlLocale, normalizeInterfaceLocale, readSurveyCohortAlertKey, SURVEY_COHORT_ALERT_KIND, surveyResultsPath, withoutCardAndIdNumbers, type BrandImage, type InterfaceLocale } from "@lobbystack/shared";
+import { billingProviderNames, intlLocale, normalizeInterfaceLocale, readSurveyBurstAlertKey, readSurveyCohortAlertKey, SURVEY_BURST_ALERT_KIND, SURVEY_COHORT_ALERT_KIND, surveyResultsPath, withoutCardAndIdNumbers, type BrandImage, type InterfaceLocale } from "@lobbystack/shared";
 
 import { CALL_EMAIL_COPY, type CallEmailCopy } from "./callEmailCopy";
 
@@ -765,6 +765,8 @@ const ALERTS: Record<string, { path: string; label: string; about: string }> = {
   liveChatRequest: { path: "/messages", label: "Open Messages", about: "visitors asking for a person" },
   // The button opens the response itself when the alert's key comes with it (operatorAlert), and the list of surveys without.
   surveyCohort: { path: "/agent/surveys", label: "Open Surveys", about: "survey responses that join a cohort" },
+  // The button opens the survey's results at the sign when the alert's key comes with it, and the list of surveys without.
+  surveyBurst: { path: "/agent/surveys", label: "Open Surveys", about: "many survey responses from one QR sign" },
   transferFailed: { path: "/calls", label: "Open Calls", about: "failed call transfers" },
   calendarSync: { path: "/integrations", label: "Open Integrations", about: "calendar sync issues" },
   webhookDisabled: { path: "/integrations/webhooks", label: "Open Webhooks", about: "webhook endpoints turned off" },
@@ -783,9 +785,12 @@ function operatorAlert({ app, heading }: { app: string; heading: string }, varia
   const business = variables.businessName?.trim();
   const kind = variables.eventKind ?? "";
   const alert = ALERTS[kind];
-  // A survey response's alert is keyed by what its page needs: the survey's results, at the cohort, with the response open.
+  // A survey's alerts are keyed by what their page needs: the survey's results at the cohort with the response open, or at the sign.
   const response = kind === SURVEY_COHORT_ALERT_KIND ? readSurveyCohortAlertKey(variables.eventKey) : undefined;
-  const button = response ? { label: "Open the response", path: surveyResultsPath(response.surveyId, response) } : alert;
+  const burst = kind === SURVEY_BURST_ALERT_KIND ? readSurveyBurstAlertKey(variables.eventKey) : undefined;
+  const button = response
+    ? { label: "Open the response", path: surveyResultsPath(response.surveyId, response) }
+    : burst ? { label: "Open the sign's responses", path: surveyResultsPath(burst.surveyId, { signId: burst.signId }) } : alert;
   const base = variables.appUrl ? withoutTrailingSlashes(variables.appUrl) : undefined;
   const paragraphs = paragraphsOf(message);
   const blocks: Block[] = kind === "widgetChat"

@@ -1,23 +1,29 @@
 import { isUuid } from "../publicApi/constants";
 
-// Links to a survey's results page, and the key of the alert that leads there.
+// Links to a survey's results page, and the keys of the alerts that lead there.
 //
 // The results page opens as its address asks: `cohort` narrows it to one of
-// the survey's cohorts, and `response` opens one response beside the page.
-// The alert for a response that joins a cohort (docs/features/surveys.md) is
-// keyed by the three ids such an address needs, so its email's button is
-// built from the key alone, with no look in the database when it is sent.
+// the survey's cohorts, `sign` to the responses one QR sign brought, and
+// `response` opens one response beside the page. The alert for a response
+// that joins a cohort (docs/features/surveys.md) is keyed by the three ids
+// such an address needs, and the alert for many responses from one sign by
+// its survey and its sign, so an email's button is built from the key alone,
+// with no look in the database when it is sent.
 
 /** The kind of the alert for a response that joins a cohort, as a person's notification settings name it, and the first part of its key. */
 export const SURVEY_COHORT_ALERT_KIND = "surveyCohort";
 
-/** What a link to a survey's results asks the page to open at. */
-export type SurveyResultsLink = { cohortId?: string | undefined; responseId?: string | undefined };
+/** The kind of the alert for many responses that one QR sign brought in a short time, as a person's notification settings name it, and the first part of its key. */
+export const SURVEY_BURST_ALERT_KIND = "surveyBurst";
 
-/** The dashboard page of a survey's results: as it opens by itself, or narrowed to a cohort and with a response open. */
+/** What a link to a survey's results asks the page to open at. */
+export type SurveyResultsLink = { cohortId?: string | undefined; signId?: string | undefined; responseId?: string | undefined };
+
+/** The dashboard page of a survey's results: as it opens by itself, or narrowed to a cohort or a QR sign and with a response open. */
 export function surveyResultsPath(surveyId: string, link: SurveyResultsLink = {}): string {
   const query = new URLSearchParams();
   if (link.cohortId) query.set("cohort", link.cohortId);
+  if (link.signId) query.set("sign", link.signId);
   if (link.responseId) query.set("response", link.responseId);
   const asked = query.toString();
   return `/agent/surveys/${encodeURIComponent(surveyId)}/results${asked ? `?${asked}` : ""}`;
@@ -30,8 +36,9 @@ export function readSurveyResultsLink(query: { get(name: string): string | null 
     return isUuid(value) ? value : undefined;
   };
   const cohortId = id("cohort");
+  const signId = id("sign");
   const responseId = id("response");
-  return { ...(cohortId ? { cohortId } : {}), ...(responseId ? { responseId } : {}) };
+  return { ...(cohortId ? { cohortId } : {}), ...(signId ? { signId } : {}), ...(responseId ? { responseId } : {}) };
 }
 
 /** The response an alert is about, the cohort it joined and their survey. */
@@ -47,4 +54,19 @@ export function readSurveyCohortAlertKey(key: string | null | undefined): Survey
   const [kind, surveyId, cohortId, responseId, ...more] = (key ?? "").split(":");
   if (kind !== SURVEY_COHORT_ALERT_KIND || more.length || !isUuid(surveyId) || !isUuid(cohortId) || !isUuid(responseId)) return undefined;
   return { surveyId, cohortId, responseId };
+}
+
+/** The sign an alert is about, the survey its responses answered, and the day at the business on which they came, as YYYY-MM-DD. */
+export type SurveyBurstAlertSubject = { surveyId: string; signId: string; day: string };
+
+/** What makes an alert the only one for a sign and a survey on one day. It names the two, which a link to the sign's responses needs. */
+export function surveyBurstAlertKey(subject: SurveyBurstAlertSubject): string {
+  return `${SURVEY_BURST_ALERT_KIND}:${subject.surveyId}:${subject.signId}:${subject.day}`;
+}
+
+/** What an alert's key names, or nothing for the key of another kind of alert or one that isn't two ids and a day. */
+export function readSurveyBurstAlertKey(key: string | null | undefined): SurveyBurstAlertSubject | undefined {
+  const [kind, surveyId, signId, day, ...more] = (key ?? "").split(":");
+  if (kind !== SURVEY_BURST_ALERT_KIND || more.length || !isUuid(surveyId) || !isUuid(signId) || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  return { surveyId, signId, day };
 }

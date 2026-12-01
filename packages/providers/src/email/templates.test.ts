@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { surveyCohortAlertKey } from "@lobbystack/shared";
+import { surveyBurstAlertKey, surveyCohortAlertKey } from "@lobbystack/shared";
 
 import { callTranscriptSubject, cancellationSubject, invitationSubject, packReminderSubject, promoEndingSubject, renderEmail, type CallTranscriptEmail, type RenderEmailInput, type TemplateName } from "./templates";
 
@@ -170,6 +170,35 @@ describe("alerts", () => {
     }
     // Another kind of alert never reads its key as a response's.
     expect(alert({ message: "A caller left a message.", eventKind: "voiceMessage", eventKey: key, businessName: "Maple Dental", appUrl: base }).text).toContain(`Open the dashboard:\n${base}/\n\n`);
+  });
+
+  it("open a survey's results at the sign for many responses from one QR sign, and Surveys when the alert's key doesn't name one", () => {
+    const message = [
+      'The QR sign "Waiting room" brought 10 responses to the survey "Stay feedback" within an hour, which is many for one sign.',
+      "If you expected that, as at an event, there is nothing to do. If not, someone may be answering again and again: read these responses before you trust the survey's numbers.",
+      "To read them, open the survey's results in Surveys and choose the sign. This alert comes once a day for a sign.",
+    ];
+    const of = { surveyId: "11111111-1111-4111-8111-111111111111", signId: "44444444-4444-4444-8444-444444444444", day: "2026-11-30" };
+    const key = surveyBurstAlertKey(of);
+    const subject = 'Many survey responses from the QR sign "Waiting room"';
+    const sent = (eventKey?: string, eventKind = "surveyBurst") => alert({ message: message.join("\n\n"), eventKind, ...(eventKey ? { eventKey } : {}), businessName: "Maple Dental", appUrl: base }, subject);
+    const reason = `You're receiving this email because your AlloPlace account has email alerts on for many survey responses from one QR sign at Maple Dental. To choose which alerts you get, go to Settings > Notifications:\n${base}/settings/notifications`;
+    expect(sent(key).text).toBe([
+      `Maple Dental\n${subject}`,
+      ...message,
+      `Open the sign's responses:\n${base}/agent/surveys/${of.surveyId}/results?sign=${of.signId}`,
+      reason,
+    ].join("\n\n"));
+    expect(sent(key).html).toContain(`href="${base}/agent/surveys/${of.surveyId}/results?sign=${of.signId}"`);
+    // The sign's label is the business's own words, and is escaped like any other.
+    expect(alert({ message: 'The QR sign "<b>Door</b>" brought 10 responses.', eventKind: "surveyBurst", eventKey: key, businessName: "Maple Dental", appUrl: base }).html).not.toContain("<b>Door</b>");
+    // Without the key, or with one that names no sign and day, the button opens the list of surveys.
+    for (const eventKey of [undefined, "surveyBurst:not-a-key", `surveyBurst:${of.surveyId}:${of.signId}`, `surveyBurst:${of.surveyId}:${of.signId}:today`]) {
+      expect(sent(eventKey).text).toBe([`Maple Dental\n${subject}`, ...message, `Open Surveys:\n${base}/agent/surveys`, reason].join("\n\n"));
+    }
+    // Neither survey alert reads the other's key: each opens the list of surveys with it.
+    expect(sent(surveyCohortAlertKey({ surveyId: of.surveyId, cohortId: of.signId, responseId: of.signId })).text).toContain(`Open Surveys:\n${base}/agent/surveys\n\n`);
+    expect(sent(key, "surveyCohort").text).toContain(`Open Surveys:\n${base}/agent/surveys\n\n`);
   });
 
   it("keep a daily summary's list on separate lines", () => {
