@@ -60,6 +60,7 @@ TESTS=(
   e2e/qr-code-settings.e2e.ts
   e2e/receptionists.e2e.ts
   e2e/supported-journeys.e2e.ts
+  e2e/survey-results.e2e.ts
   e2e/surveys.e2e.ts
   e2e/unanswered-questions.e2e.ts
   e2e/widget-settings.e2e.ts
