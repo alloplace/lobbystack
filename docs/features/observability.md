@@ -40,6 +40,8 @@ On the same branch, the worker's `survey.fill` job, which settles a survey's res
 
 Each carries `businessId` and `responseId`, a call's its `callId` and `conversationId` too, and never an answer or anything a caller said. Each request to the model is also an AI generation event with the operation `survey.fill`.
 
+The worker's `survey.sortCohorts` job, which sorts a survey's earlier responses into its cohorts after a cohort is added or its rule changes ([surveys](surveys.md#know-how-responses-are-sorted-into-cohorts)), writes `survey.cohorts_sorted` for each page of 500 responses that had something to do: `businessId`, `surveyId`, how many `cohorts` the page sorted by, the `responses` it looked at, the rows of membership it added as `joined`, and whether the job is `done`. It never carries a rule, an answer or the reason a response is in a cohort. A page that fails is a `job.failed` line and is tried again for about 3 hours; its last failure is a reported error with the operation `job.survey.sortCohorts`.
+
 Since fork PR #174, three more lines watch the website chat's protection against scripts ([website widget](website-widget.md#stop-scripts-from-spending-a-businesss-chats)):
 
 - `widget.turnstile_off`, a warning as a production admin starts and the chat would answer without Turnstile's check, with the `reason`: `keys_missing` (no `NEXT_PUBLIC_TURNSTILE_SITE_KEY` or `TURNSTILE_SECRET_KEY`) or `turned_off` (`WIDGET_TURNSTILE=false`).

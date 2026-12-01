@@ -43,7 +43,7 @@ Measuring parses every file the budget covers: about 2 seconds on an idle machin
 **When a change wants more room than a ceiling allows, take the seam instead of raising the number.** The audit named four that already exist:
 
 - `packages/domain/src/server/publicApi/operations.ts` and `packages/shared/src/publicApi/schemas.ts` split by v1 resource, behind an index file, as the operator's billing calls (`operatorBilling.ts`) and the pack and top-up checkouts (`packCheckouts.ts`, fork PR #244) already are;
-- `dispatchJob` in `apps/worker/src/handlers.ts` into a map from job type to a handler module;
+- `dispatchJob` in `apps/worker/src/handlers.ts` into a map from job type to a handler module. On the branch `develop/survey` the map is there: `jobModules` in `apps/worker/src/jobModules.ts`, with the three jobs whose handler was a module of its own already, which translate a conversation, settle a survey's response and sort a survey's responses into its cohorts. `dispatchJob` only names their types, so the drift check still finds every job type in `handlers.ts`. A new job gets its module and an entry in the map, and an older one moves there when a change touches it;
 - billing reconciliation in `packages/domain/src/server/billing.ts` into one handler per event type;
 - `createReceptionistTools` in `packages/agent-core/src/tools.ts` by tool.
 
