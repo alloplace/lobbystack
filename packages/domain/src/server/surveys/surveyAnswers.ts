@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { conversations, entryLinks, messages, surveyAnswers, surveyResponses, surveyVersions, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { conversations, messages, surveyAnswers, surveyResponses, surveyVersions, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import {
   isUuid,
   nextSurveyQuestion,
@@ -20,6 +20,7 @@ import {
 } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
+import { surveyResponseEntryLinkId } from "./surveyResponses";
 
 // A response's answers (migration 0162, docs/features/surveys.md), and the
 // response of a website chat, whose tools save each answer as the visitor
@@ -135,10 +136,7 @@ export async function openChatSurveyResponseInTransaction(tx: DatabaseTransactio
     const [replied] = await tx.select({ id: messages.id }).from(messages)
       .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.direction, "outbound"))).limit(1);
     if (replied) return null;
-    // A sign that isn't the business's, as from a token signed before a link changed hands, never keeps the chat from its survey.
-    const entryLinkId = input.entryLinkId && isUuid(input.entryLinkId)
-      ? (await tx.select({ id: entryLinks.id }).from(entryLinks).where(and(eq(entryLinks.businessId, input.businessId), eq(entryLinks.id, input.entryLinkId))).limit(1))[0]?.id ?? null
-      : null;
+    const entryLinkId = await surveyResponseEntryLinkId(tx, input);
     const [started] = await tx.insert(surveyResponses)
       .values({ businessId: input.businessId, surveyId: input.survey.id, surveyVersionId: input.survey.versionId, receptionistId: input.receptionistId ?? null, channel: "web_chat", conversationId: input.conversationId, contactId: chat.contactId, entryLinkId })
       .onConflictDoNothing({ target: [surveyResponses.conversationId, surveyResponses.surveyId], where: sql`${surveyResponses.channel} = 'web_chat' and ${surveyResponses.conversationId} is not null` })

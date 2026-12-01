@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { calls, surveyResponses, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { calls, entryLinks, surveyResponses, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { isUuid } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
 
@@ -22,7 +23,21 @@ export type SurveyResponseStart = {
   callId: string;
   /** A call from the dashboard's test button: the team trying its own survey. */
   test?: boolean | undefined;
+  /** The QR link whose sign brought the caller to the page they call from, when the page said so. Kept only when it is one of the business's. */
+  entryLinkId?: string | null | undefined;
 };
+
+/**
+ * The QR link a response names as the sign that brought its respondent: the
+ * one given when it is one of the business's own, else none. A sign that
+ * isn't, as from a token signed before a link changed hands, never keeps a
+ * conversation from its survey.
+ */
+export async function surveyResponseEntryLinkId(tx: DatabaseTransaction, input: { businessId: string; entryLinkId?: string | null | undefined }): Promise<string | null> {
+  if (!input.entryLinkId || !isUuid(input.entryLinkId)) return null;
+  const [link] = await tx.select({ id: entryLinks.id }).from(entryLinks).where(and(eq(entryLinks.businessId, input.businessId), eq(entryLinks.id, input.entryLinkId))).limit(1);
+  return link?.id ?? null;
+}
 
 /**
  * Starts the response of a call that runs a survey, and returns its id. A
@@ -46,6 +61,7 @@ export async function startSurveyResponseInTransaction(tx: DatabaseTransaction, 
       conversationId: call.conversationId,
       contactId: call.contactId,
       isTest: input.test === true,
+      entryLinkId: await surveyResponseEntryLinkId(tx, input),
     })
     .onConflictDoNothing({ target: surveyResponses.callId, where: sql`${surveyResponses.callId} is not null` })
     .returning({ id: surveyResponses.id });

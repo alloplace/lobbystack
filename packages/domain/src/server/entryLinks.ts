@@ -19,6 +19,7 @@ import {
 import type { DomainContext } from "./context";
 import { receptionistSearchPattern } from "./receptionists";
 import { failure, isRecord } from "./requestHelpers";
+import { receptionistRunsSurveyInTransaction } from "./surveys/surveySnapshot";
 
 // QR short links, /q/<code> (migration 0140). A printed sign carries one: it
 // opens one receptionist's page, or the business page when the link or its
@@ -292,10 +293,14 @@ export async function listEntryLinkScansInTransaction(tx: DatabaseTransaction, i
 export type EntryLinkDestination = {
   businessId: string;
   entryLinkId: string;
+  /** The link's code as it is stored: what the scan sent, trimmed and lower-cased. */
+  code: string;
   /** The receptionist it opens now. */
   receptionistId: string;
   /** /profile/<slug>/<handle>, or /profile/<slug> for the default receptionist. */
   path: string;
+  /** Whether that receptionist's conversations are a survey now, whose response can name the sign that brought its respondent (docs/features/surveys.md). */
+  survey: boolean;
 };
 
 /**
@@ -327,10 +332,11 @@ export async function followEntryLink(context: DomainContext, input: { code: str
       await tx.insert(entryLinkDailyScans).values({ businessId, entryLinkId, day, scans: 1 })
         .onConflictDoUpdate({ target: [entryLinkDailyScans.entryLinkId, entryLinkDailyScans.day], set: { scans: sql`${entryLinkDailyScans.scans} + 1` } });
     }
-    return row;
+    // The default receptionist never runs a survey.
+    return { ...row, survey: !row.isDefault && await receptionistRunsSurveyInTransaction(tx, { businessId, receptionistId }) };
   });
   if (!target) return null;
-  return { businessId, entryLinkId, receptionistId, path: receptionistPagePath(target.slug, target.isDefault ? null : target.handle) };
+  return { businessId, entryLinkId, code, receptionistId, path: receptionistPagePath(target.slug, target.isDefault ? null : target.handle), survey: target.survey };
 }
 
 /** Scan days older than the 13 months kept, for the privacy sweep. */

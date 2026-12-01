@@ -6,6 +6,7 @@ import {
   auditLogs,
   billingAccounts,
   businessContextSnapshots,
+  businessPublicProfiles,
   businessMemberships,
   businesses,
   calls,
@@ -31,6 +32,7 @@ import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORM
 
 import { snapshotForReceptionist } from "../../snapshot";
 import { deleteBusiness } from "../businessDeletion";
+import { followEntryLink } from "../entryLinks";
 import { loadLatestBusinessSnapshot, refreshBusinessSnapshot } from "../knowledge";
 import { archiveReceptionistInTransaction, createReceptionistInTransaction, makeDefaultReceptionistInTransaction, restoreReceptionistInTransaction, setReceptionistStatusInTransaction } from "../receptionists";
 import { createBusiness } from "../tenancy";
@@ -638,6 +640,28 @@ describe.skipIf(!testUrl)("a call's response to its survey, against PostgreSQL u
     });
   });
 
+  it("names the sign that brought the caller to the page they call from, when it is one of the business's own", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const bakery = await seedCafe(tx, "Granville Bakery");
+      const survey = await publishedSurvey(tx, cafe);
+      const [sign] = await tx.insert(entryLinks).values({ businessId: cafe.businessId, receptionistId: cafe.visitsId, code: "tst2a3", label: "Front window" }).returning({ id: entryLinks.id });
+      const [theirSign] = await tx.insert(entryLinks).values({ businessId: bakery.businessId, receptionistId: bakery.visitsId, code: "tst4b5", label: "Counter" }).returning({ id: entryLinks.id });
+      const start = async (phone: string, entryLinkId: string | undefined) => {
+        const call = await surveyCall(tx, cafe, phone);
+        const id = await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, receptionistId: cafe.visitsId, channel: "web_voice", callId: call.callId, entryLinkId });
+        const [row] = await tx.select({ entryLinkId: surveyResponses.entryLinkId, channel: surveyResponses.channel }).from(surveyResponses).where(eq(surveyResponses.id, id!));
+        return row;
+      };
+      expect(await start("+16045550101", sign!.id)).toEqual({ entryLinkId: sign!.id, channel: "web_voice" });
+      // Another business's sign, or something that isn't an id, is left out, and the call still gets its response.
+      expect(await start("+16045550102", theirSign!.id)).toEqual({ entryLinkId: null, channel: "web_voice" });
+      expect(await start("+16045550103", "front-window")).toEqual({ entryLinkId: null, channel: "web_voice" });
+      expect(await start("+16045550104", undefined)).toEqual({ entryLinkId: null, channel: "web_voice" });
+      expect(await tx.select({ id: surveyResponses.id }).from(surveyResponses).where(eq(surveyResponses.businessId, cafe.businessId))).toHaveLength(4);
+    });
+  });
+
   it("is one response for a call: a second start returns the first, and it keeps the version the call was given", async () => {
     await rollbackTest(async (tx) => {
       const cafe = await seedCafe(tx);
@@ -1185,6 +1209,56 @@ describe.skipIf(!testUrl)("a running survey in the business's snapshot, against 
       // Another business's receptionist, even named, brings nothing of that business.
       expect(await load(cafe.businessId, [bakery.visitsId])).toEqual({ surveys: [], byReceptionist: new Map() });
       expect((await load(bakery.businessId, [bakery.visitsId])).surveys.map((entry) => entry.id)).toEqual([other.id]);
+    });
+  });
+});
+
+describe.skipIf(!testUrl)("a QR sign of a receptionist that runs a survey, against PostgreSQL under RLS", () => {
+  it("says on a scan whether the receptionist it opens runs a survey now", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      await tx.insert(businessPublicProfiles).values({ businessId: cafe.businessId, published: true, publishedAt: new Date() });
+      const [sign] = await tx.insert(entryLinks).values({ businessId: cafe.businessId, receptionistId: cafe.visitsId, code: "tst2a3", label: "Front window" }).returning({ id: entryLinks.id });
+      await tx.insert(entryLinks).values([
+        { businessId: cafe.businessId, receptionistId: cafe.eventsId, code: "tst4b5", label: "Events board" },
+        { businessId: cafe.businessId, receptionistId: cafe.mainId, code: "tst6c7", label: "Counter" },
+      ]);
+      // As the public /q/<code> route follows it: the worker's role, with no business context.
+      const scan = async (code: string) => await asWorker(tx, () => followEntryLink(cafe.context, { code, count: false }));
+      const runsSurvey = async (code: string) => (await scan(code))?.survey;
+
+      // No survey yet, then one that is published with nobody to ask it.
+      expect(await scan("tst2a3")).toMatchObject({ businessId: cafe.businessId, entryLinkId: sign!.id, code: "tst2a3", receptionistId: cafe.visitsId, survey: false });
+      const survey = await publishedSurvey(tx, cafe);
+      expect(await runsSurvey("tst2a3")).toBe(false);
+
+      // Its receptionist's sign says so, however the code is typed; the other receptionists' signs don't.
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId] } }));
+      expect(await scan(" TST2A3 ")).toMatchObject({ code: "tst2a3", receptionistId: cafe.visitsId, survey: true });
+      expect(await runsSurvey("tst4b5")).toBe(false);
+      expect(await runsSurvey("tst6c7")).toBe(false);
+
+      // A paused survey runs for no one, and a resumed one runs again.
+      await owner(tx, cafe, (actor) => setSurveyStatusInTransaction(tx, { ...actor, surveyId: survey.id, status: "paused" }));
+      expect(await runsSurvey("tst2a3")).toBe(false);
+      await owner(tx, cafe, (actor) => setSurveyStatusInTransaction(tx, { ...actor, surveyId: survey.id, status: "active" }));
+      expect(await runsSurvey("tst2a3")).toBe(true);
+
+      // A paused receptionist's sign opens the business page, which the default receptionist answers without a survey.
+      await owner(tx, cafe, (actor) => setReceptionistStatusInTransaction(tx, { ...actor, receptionistId: cafe.visitsId, status: "paused" }));
+      expect(await scan("tst2a3")).toMatchObject({ receptionistId: cafe.mainId, survey: false });
+      await owner(tx, cafe, (actor) => setReceptionistStatusInTransaction(tx, { ...actor, receptionistId: cafe.visitsId, status: "active" }));
+      expect(await runsSurvey("tst2a3")).toBe(true);
+
+      // Made the default one, it answers the business's own conversations, and its survey stops for it.
+      await owner(tx, cafe, (actor) => makeDefaultReceptionistInTransaction(tx, { ...actor, receptionistId: cafe.visitsId }));
+      expect(await scan("tst2a3")).toMatchObject({ receptionistId: cafe.visitsId, survey: false });
+
+      // An archived survey runs for no one.
+      await owner(tx, cafe, (actor) => makeDefaultReceptionistInTransaction(tx, { ...actor, receptionistId: cafe.mainId }));
+      expect(await runsSurvey("tst2a3")).toBe(true);
+      await owner(tx, cafe, (actor) => archiveSurveyInTransaction(tx, { ...actor, surveyId: survey.id }));
+      expect(await runsSurvey("tst2a3")).toBe(false);
     });
   });
 });

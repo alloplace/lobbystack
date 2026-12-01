@@ -53,3 +53,20 @@ export async function loadSnapshotSurveys(tx: DatabaseTransaction, input: { busi
   }
   return { surveys: [...found.values()], byReceptionist };
 }
+
+/**
+ * Whether this receptionist's conversations are a survey now: loadSnapshotSurveys'
+ * rule for one receptionist, without reading the survey. For a receptionist a
+ * survey may run for, so not the default one and none that is archived. The
+ * database keeps an active survey from having no version
+ * (surveys_running_has_version).
+ */
+export async function receptionistRunsSurveyInTransaction(tx: DatabaseTransaction, input: { businessId: string; receptionistId: string }): Promise<boolean> {
+  const [running] = await tx
+    .select({ surveyId: surveys.id })
+    .from(surveyPlacements)
+    .innerJoin(surveys, and(eq(surveys.businessId, surveyPlacements.businessId), eq(surveys.id, surveyPlacements.surveyId)))
+    .where(and(eq(surveyPlacements.businessId, input.businessId), eq(surveyPlacements.receptionistId, input.receptionistId), eq(surveyPlacements.mode, "conversation"), eq(surveys.status, "active")))
+    .limit(1);
+  return Boolean(running);
+}
