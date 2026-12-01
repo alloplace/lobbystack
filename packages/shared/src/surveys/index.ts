@@ -6,6 +6,7 @@ export * from "./script";
 export * from "./chat";
 export * from "./fill";
 export * from "./editing";
+export * from "./firstDraft";
 export * from "./cohorts";
 export * from "./stats";
 export * from "./results";
