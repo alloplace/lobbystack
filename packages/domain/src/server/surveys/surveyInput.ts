@@ -1,8 +1,11 @@
 import {
   isUuid,
   readSurveyDefinition,
+  readSurveyFirstDraftSource,
   MAX_RECEPTIONISTS_PER_REQUEST,
   SURVEY_DEFINITION_MAX_CHARS,
+  SURVEY_FIRST_DRAFT_SOURCE_MAX_LENGTH,
+  SURVEY_FIRST_DRAFT_SOURCE_MIN_LENGTH,
   SURVEY_NAME_MAX_LENGTH,
   SURVEY_REPEAT_DAYS_MAX,
   type SurveyDefinition,
@@ -24,6 +27,9 @@ export type SurveyDraftEdit = { definition: SurveyDefinition; revision: number }
 
 /** What the editor changes on a survey: its name, its repeat window, its draft and the receptionists that run it. */
 export type SurveyPatch = { name?: string; repeatDays?: number; draft?: SurveyDraftEdit; receptionistIds?: string[] };
+
+/** What a first draft is written from: its owner's words, and the survey's name when it has one, which says what the survey is about. */
+export type SurveyFirstDraftInput = { source: string; name?: string };
 
 function readName(value: unknown): string {
   if (typeof value !== "string") throw failure("name must be a string.", 400, "invalid_name");
@@ -87,4 +93,23 @@ export function readSurveyPatch(body: unknown): SurveyPatch {
 export function readSurveyPublishInput(body: unknown): { draftRevision: number } {
   if (!isRecord(body)) throw failure("A survey object is required.", 400, "invalid_body");
   return { draftRevision: readRevision(body.draftRevision) };
+}
+
+/**
+ * Reads the body that asks for a survey's first draft (surveys/firstDraft.ts
+ * in the shared package). The owner's words are read as they are sent to the
+ * model: a pasted list keeps its lines. The name is only a hint to the model,
+ * so one that is empty is left out and one that is too long is cut, where a
+ * save would refuse it. Throws a 400 error for words that are missing, too
+ * few or too many.
+ */
+export function readSurveyFirstDraftInput(body: unknown): SurveyFirstDraftInput {
+  if (!isRecord(body)) throw failure("A description is required.", 400, "invalid_body");
+  if (typeof body.source !== "string") throw failure("source must be text.", 400, "invalid_source");
+  const source = readSurveyFirstDraftSource(body.source);
+  if (source.length < SURVEY_FIRST_DRAFT_SOURCE_MIN_LENGTH) throw failure("Say what the survey should ask about, in a sentence or more.", 400, "invalid_source");
+  if (source.length > SURVEY_FIRST_DRAFT_SOURCE_MAX_LENGTH) throw failure(`A description can be up to ${SURVEY_FIRST_DRAFT_SOURCE_MAX_LENGTH} characters.`, 400, "invalid_source");
+  if (body.name !== undefined && typeof body.name !== "string") throw failure("name must be a string.", 400, "invalid_name");
+  const name = (body.name ?? "").replace(/\s+/g, " ").trim().slice(0, SURVEY_NAME_MAX_LENGTH).trim();
+  return { source, ...(name ? { name } : {}) };
 }
