@@ -1,5 +1,4 @@
 import { and, asc, desc, eq, gt, isNull, ne, or } from "drizzle-orm";
-import { DateTime } from "luxon";
 
 import { businesses, calls, conversations, messages, surveyResponses, surveyVersions, transcripts, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { isUuid, normalizeSpokenLanguage, readSurveyDefinition, type SurveyDefinition, type SurveyFillEntry, type SurveyFillTurn } from "@lobbystack/shared";
@@ -7,7 +6,8 @@ import { isUuid, normalizeSpokenLanguage, readSurveyDefinition, type SurveyDefin
 import type { DomainContext } from "../context";
 import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
 import { chatSurveySettleAt, finishChatSurveyResponseInTransaction, writeSurveyAnswersInTransaction, type SurveyResponseStatus } from "./surveyAnswers";
-import { queueSurveyFillInTransaction, surveyResponseEndedAt } from "./surveyResponses";
+import { sortSurveyResponseInTransaction } from "./surveyCohorts";
+import { queueSurveyFillInTransaction, surveyDayAt, surveyResponseEndedAt } from "./surveyResponses";
 
 // Settling a response once its conversation is over (docs/features/surveys.md):
 // what the worker's survey.fill job reads and writes (apps/worker/src/surveyFill.ts).
@@ -42,12 +42,6 @@ export type CallSurveyFillInput = {
 /** A response the job has something to do for: a call's, whose answers are still to read, or a chat's, to settle if its visitor left. */
 export type SurveyFillInput = CallSurveyFillInput | { kind: "chat"; responseId: string };
 
-/** The day of a moment at the business, as YYYY-MM-DD, or in UTC when its time zone can't be read. */
-function dayAt(moment: Date, timezone: string | null | undefined): string {
-  const local = DateTime.fromJSDate(moment, { zone: timezone || "utc" });
-  return (local.isValid ? local.toISODate() : null) ?? moment.toISOString().slice(0, 10);
-}
-
 /**
  * What the survey.fill job works on. Undefined when the response isn't one of
  * the business's, and for a call's response that has been read already, as a
@@ -76,7 +70,7 @@ export async function loadSurveyFillInput(context: DomainContext, input: { busin
       conversationId: call.conversationId,
       definition: readSurveyDefinition(version.definition),
       turns: turns.map((turn) => ({ respondent: turn.speaker === "caller" || turn.speaker === "user", text: turn.text })),
-      callDay: dayAt(call.startedAt, call.timezone),
+      callDay: surveyDayAt(call.startedAt, call.timezone),
     };
   });
 }
@@ -99,7 +93,8 @@ export type CallSurveyFill = {
  * is read once: true when this call saved it, false when it was settled
  * already, as by the same job delivered twice, or isn't a call's response of
  * this business. A response without a person takes the call's, which a call
- * can learn after it has started.
+ * can learn after it has started. The response is then sorted into its
+ * survey's cohorts (surveyCohorts.ts).
  */
 export async function saveCallSurveyFillInTransaction(tx: DatabaseTransaction, input: CallSurveyFill): Promise<boolean> {
   if (!isUuid(input.responseId)) return false;
@@ -120,6 +115,7 @@ export async function saveCallSurveyFillInTransaction(tx: DatabaseTransaction, i
       updatedAt: now,
     })
     .where(and(eq(surveyResponses.id, response.id), eq(surveyResponses.businessId, input.businessId)));
+  await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
   return true;
 }
 
@@ -177,7 +173,7 @@ export async function settleChatSurveyResponseInTransaction(tx: DatabaseTransact
     businessId: input.businessId,
     responseId: response.id,
     definition: readSurveyDefinition(version?.definition),
-    context: { today: dayAt(lastActiveAt, chat?.timezone) },
+    context: { today: surveyDayAt(lastActiveAt, chat?.timezone) },
     now,
     endedAt: lastActiveAt,
   });

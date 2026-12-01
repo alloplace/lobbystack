@@ -1,5 +1,7 @@
 export * from "./surveyAnswers";
 export * from "./surveyCallLength";
+export * from "./surveyCohortInput";
+export * from "./surveyCohorts";
 export * from "./surveyFill";
 export * from "./surveyInput";
 export * from "./surveyResponses";

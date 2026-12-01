@@ -21,6 +21,7 @@ import {
 
 import type { DomainContext } from "../context";
 import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
+import { sortSurveyResponseInTransaction } from "./surveyCohorts";
 import { queueSurveyFillInTransaction, surveyResponseEndedAt, surveyResponseEntryLinkId } from "./surveyResponses";
 
 // A response's answers (migration 0162, docs/features/surveys.md), and the
@@ -212,8 +213,10 @@ async function setResponseStatus(tx: DatabaseTransaction, response: { id: string
  * it, and an answer whose question stops applying because an earlier one
  * changed is removed, so what is saved is always what the survey would have
  * asked. The response is completed once every question that applies has come
- * up, and started again when a visitor who had stopped goes on. Null when the
- * response isn't a website chat's response of this business.
+ * up, and started again when a visitor who had stopped goes on. A response
+ * that is over is sorted into its survey's cohorts by its answers as they now
+ * stand, and one that is started again is in none (surveyCohorts.ts). Null
+ * when the response isn't a website chat's response of this business.
  */
 export async function saveChatSurveyAnswersInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange & { answers: readonly ChatSurveyAnswer[] }): Promise<ChatSurveySaved | null> {
   const response = await lockChatResponse(tx, input);
@@ -261,6 +264,9 @@ export async function saveChatSurveyAnswersInTransaction(tx: DatabaseTransaction
   // Nothing saved leaves the response as it was: a refused answer doesn't reopen a survey the visitor stopped.
   const status: SurveyResponseStatus = !entries.length && !removed.length ? response.status : nextSurveyQuestion(input.definition, answers, input.context) ? "started" : "completed";
   if (status !== response.status) await setResponseStatus(tx, response, { businessId: input.businessId, status, now });
+  // A response under way is in no cohort. One that is over, or was until this save, is sorted by its answers as they now stand.
+  const changed = entries.length > 0 || removed.length > 0 || status !== response.status;
+  if (changed && (status !== "started" || response.status !== "started")) await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
   return { saved: entries.map((entry) => entry.key), refused, answers, status };
 }
 
@@ -275,7 +281,8 @@ export async function saveChatSurveyAnswers(context: DomainContext, input: ChatS
  * when some did. A survey with no question left is completed whatever the
  * visitor says next. The answers stay, and saving another one later starts
  * the response again. `endedAt` is when the survey ended, when that was
- * before now, as for a visitor who left a day ago. Null when the response
+ * before now, as for a visitor who left a day ago. A response this ends is
+ * sorted into its survey's cohorts (surveyCohorts.ts). Null when the response
  * isn't a website chat's response of this business.
  */
 export async function finishChatSurveyResponseInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange & { endedAt?: Date | undefined }): Promise<{ status: SurveyResponseStatus; answers: SurveyAnswers } | null> {
@@ -283,7 +290,10 @@ export async function finishChatSurveyResponseInTransaction(tx: DatabaseTransact
   if (!response) return null;
   const answers = await loadSurveyAnswersInTransaction(tx, input);
   const status: SurveyResponseStatus = !nextSurveyQuestion(input.definition, answers, input.context) ? "completed" : Object.keys(answers).length ? "partial" : "declined";
-  if (status !== response.status) await setResponseStatus(tx, response, { businessId: input.businessId, status, now: input.now ?? new Date(), endedAt: input.endedAt });
+  if (status !== response.status) {
+    await setResponseStatus(tx, response, { businessId: input.businessId, status, now: input.now ?? new Date(), endedAt: input.endedAt });
+    await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+  }
   return { status, answers };
 }
 
