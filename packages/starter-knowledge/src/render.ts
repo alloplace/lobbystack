@@ -18,9 +18,34 @@ export type StarterFact = (typeof STARTER_FACTS)[number];
 /** The business's facts, as the loader reads them. A missing or blank fact counts as unknown. */
 export type StarterFacts = { name: string } & Partial<Record<Exclude<StarterFact, "name">, string | null | undefined>>;
 
-const SECTION = /\{\{([#^])business\.([a-z]+)\}\}([\s\S]*?)\{\{\/business\.\2\}\}/g;
-const VARIABLE = /\{\{\s*(business\.[a-z]+|industry\.phrase)\s*\}\}/g;
-const ANY_TAG = /\{\{[^}]*\}\}/g;
+const OPEN = /^([#^])business\.([a-z]+)$/;
+const CLOSE = /^\/business\.([a-z]+)$/;
+const VARIABLE = /^\s*(business\.[a-z]+|industry\.phrase)\s*$/;
+
+type Piece = { text: string } | { tag: string; raw: string };
+
+/**
+ * The text cut at its tags in one pass: a tag runs from "{{" to the next
+ * "}}". Regular expressions that looked for a section's end from each tag
+ * that opens one took time growing with the square of the text's length on
+ * text full of tags that never close.
+ */
+function pieces(text: string): Piece[] {
+  const parts: Piece[] = [];
+  let from = 0;
+  while (from < text.length) {
+    const start = text.indexOf("{{", from);
+    const end = start < 0 ? -1 : text.indexOf("}}", start + 2);
+    if (end < 0) {
+      parts.push({ text: text.slice(from) });
+      break;
+    }
+    if (start > from) parts.push({ text: text.slice(from, start) });
+    parts.push({ tag: text.slice(start + 2, end), raw: text.slice(start, end + 2) });
+    from = end + 2;
+  }
+  return parts;
+}
 
 function factValue(facts: StarterFacts, name: string): string | undefined {
   if (!(STARTER_FACTS as readonly string[]).includes(name)) return undefined;
@@ -32,13 +57,45 @@ function factValue(facts: StarterFacts, name: string): string | undefined {
 
 /** Fills a managed answer's placeholders with the business's facts. */
 export function renderStarterText(template: string, facts: StarterFacts, industryPhrase: string): string {
-  const sections = template.replace(SECTION, (_match, kind: string, name: string, body: string) => {
-    const known = factValue(facts, name) !== undefined;
-    return (kind === "#") === known ? body : "";
-  });
-  const filled = sections.replace(VARIABLE, (_match, path: string) => {
-    if (path === "industry.phrase") return industryPhrase;
-    return factValue(facts, path.slice("business.".length)) ?? "";
+  const parts = pieces(template);
+  // Whether a section's end comes later, found from the back: a tag that opens
+  // a section that never ends is left as written.
+  const ends = new Set<string>();
+  const ended = parts.map(() => false);
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index]!;
+    if (!("tag" in part)) continue;
+    const open = OPEN.exec(part.tag);
+    if (open) ended[index] = ends.has(open[2]!);
+    const close = CLOSE.exec(part.tag);
+    if (close) ends.add(close[1]!);
+  }
+  let filled = "";
+  // The open section, if any. Sections don't nest: until its end, every other tag in it is text.
+  let section: { name: string; keep: boolean } | undefined;
+  parts.forEach((part, index) => {
+    if (!("tag" in part)) {
+      if (section?.keep !== false) filled += part.text;
+      return;
+    }
+    if (section) {
+      if (CLOSE.exec(part.tag)?.[1] === section.name) {
+        section = undefined;
+        return;
+      }
+      if (!section.keep) return;
+    } else {
+      const open = OPEN.exec(part.tag);
+      if (open && ended[index]) {
+        const known = factValue(facts, open[2]!) !== undefined;
+        section = { name: open[2]!, keep: (open[1] === "#") === known };
+        return;
+      }
+    }
+    const path = VARIABLE.exec(part.tag)?.[1];
+    if (!path) filled += part.raw;
+    else if (path === "industry.phrase") filled += industryPhrase;
+    else filled += factValue(facts, path.slice("business.".length)) ?? "";
   });
   // A section left out can leave two spaces or a space before a full stop behind.
   return filled.replace(/[ \t]{2,}/g, " ").replace(/ +([.,;:!?])/g, "$1").replace(/ +\n/g, "\n").trim();
@@ -46,7 +103,7 @@ export function renderStarterText(template: string, facts: StarterFacts, industr
 
 /** Every placeholder a text uses, as written, such as business.phone or #business.city. */
 export function starterPlaceholders(text: string): string[] {
-  return [...text.matchAll(ANY_TAG)].map((match) => match[0].slice(2, -2).trim());
+  return pieces(text).flatMap((part) => ("tag" in part ? [part.tag.trim()] : []));
 }
 
 /** Placeholders that aren't facts the renderer knows, or sections that don't close: what the build refuses. */

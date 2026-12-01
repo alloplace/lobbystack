@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { findStarterIndustry, offeredStarterIndustries, starterTemplateLocale, STARTER_INDUSTRIES } from "./catalog";
 import { resolveStarterTemplate } from "./index";
-import { formatStarterHours, formatStarterPhone, invalidStarterPlaceholders, renderStarterText } from "./render";
+import { formatStarterHours, formatStarterPhone, invalidStarterPlaceholders, renderStarterText, starterPlaceholders } from "./render";
 
 describe("renderStarterText", () => {
   const template = "{{#business.phone}}Call {{business.name}} at {{business.phone}}.{{/business.phone}}{{^business.phone}}Leave a message for {{business.name}}.{{/business.phone}} {{business.name}} is {{industry.phrase}}.";
@@ -21,6 +21,15 @@ describe("renderStarterText", () => {
 
   it("leaves no double space or space before punctuation where a section dropped out", () => {
     expect(renderStarterText("Hello {{#business.city}}from {{business.city}}{{/business.city}} .", { name: "A" }, "")).toBe("Hello.");
+  });
+
+  it("leaves a section that never ends as written, in time that grows with the text's length alone", () => {
+    // Searching for an end from every opening tag took seconds at these sizes, growing with the square of the length.
+    const unended = "{{#business.city}}a".repeat(20_000);
+    expect(renderStarterText(unended, { name: "A", city: "Vancouver" }, "")).toBe(unended);
+    const braces = "{{".repeat(100_000);
+    expect(renderStarterText(braces, { name: "A" }, "")).toBe(braces);
+    expect(starterPlaceholders(braces)).toEqual([]);
   });
 });
 
