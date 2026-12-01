@@ -1,3 +1,4 @@
+export * from "./surveyAnswers";
 export * from "./surveyCallLength";
 export * from "./surveyInput";
 export * from "./surveyResponses";

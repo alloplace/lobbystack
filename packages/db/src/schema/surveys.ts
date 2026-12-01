@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migrations 0160 and 0161 add for surveys (docs/features/surveys.md).
+// The tables migrations 0160 to 0162 add for surveys (docs/features/surveys.md).
 // index.ts imports this module, through featureTables.ts, before it defines
 // its own tables, so nothing here may read one of them while this module
 // loads: only the references' callbacks, which Drizzle calls later, do.
@@ -88,9 +88,10 @@ export const surveyPlacements = pgTable(
 /**
  * One conversation's response to a survey (migration 0161): the version it
  * was given, where it came from and how far it got. A row starts with the
- * conversation, and the answers are read from the conversation afterwards.
- * The survey's version and the receptionist must be the business's own
- * (survey_responses_version_fk, survey_responses_receptionist_fk).
+ * conversation. A website chat saves its answers as they are given; a call's
+ * are read from the call afterwards. The survey's version, the receptionist
+ * and the QR link must be the business's own (survey_responses_version_fk,
+ * survey_responses_receptionist_fk, survey_responses_entry_link_fk).
  */
 export const surveyResponses = pgTable(
   "survey_responses",
@@ -107,22 +108,57 @@ export const surveyResponses = pgTable(
     conversationId: uuid("conversation_id").references(() => conversations.id, { onDelete: "set null" }),
     /** The person, when the conversation knows one. Their responses go with them. */
     contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "cascade" }),
+    /** The QR link whose sign brought the respondent, when the conversation came from one (migration 0162). */
+    entryLinkId: uuid("entry_link_id"),
     /** A call from the dashboard's test button: the team trying its own survey. */
     isTest: boolean("is_test").default(false).notNull(),
     language: varchar("language", { length: 16 }),
-    /** started until the conversation's answers are read; then partial, completed or declined. */
+    /** started while the conversation runs; then partial, completed or declined. A chat's tools set it as they go, a call's when its answers are read. */
     status: varchar("status", { length: 16 }).$type<"started" | "partial" | "completed" | "declined">().default("started").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
+    uniqueIndex("survey_responses_business_id_unique").on(table.businessId, table.id),
     uniqueIndex("survey_responses_call_unique").on(table.callId).where(sql`${table.callId} is not null`),
+    /** A website chat is one response to a survey at most. */
+    uniqueIndex("survey_responses_chat_unique").on(table.conversationId, table.surveyId).where(sql`${table.channel} = 'web_chat' and ${table.conversationId} is not null`),
     index("survey_responses_survey_started_idx").on(table.businessId, table.surveyId, table.startedAt.desc()),
     index("survey_responses_conversation_idx").on(table.conversationId).where(sql`${table.conversationId} is not null`),
     index("survey_responses_contact_idx").on(table.contactId).where(sql`${table.contactId} is not null`),
+    index("survey_responses_entry_link_idx").on(table.businessId, table.entryLinkId, table.startedAt.desc()).where(sql`${table.entryLinkId} is not null`),
+  ],
+);
+
+/**
+ * One question's place in one response (migration 0162): whether it was
+ * answered, its value in the question's type, and the respondent's own words
+ * when they were kept. One row for a question in a response; a new answer
+ * replaces it. The response must be the business's own
+ * (survey_answers_response_fk), and an answer goes with it.
+ */
+export const surveyAnswers = pgTable(
+  "survey_answers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    responseId: uuid("response_id").notNull(),
+    /** The question, by its key in the version the response was asked. */
+    questionKey: varchar("question_key", { length: 40 }).notNull(),
+    status: varchar("status", { length: 16 }).$type<"answered" | "unclear" | "declined" | "not_asked">().notNull(),
+    /** Text, a number, true or false, a choice's key, several choices' keys, or a date as YYYY-MM-DD. Null unless answered. */
+    value: jsonb("value").$type<string | number | boolean | string[]>(),
+    /** The respondent's own words, up to 500 characters, when they were kept. */
+    quote: text("quote"),
+    source: varchar("source", { length: 16 }).$type<"voice" | "keypad" | "chat" | "edit">().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("survey_answers_response_question_unique").on(table.responseId, table.questionKey),
+    index("survey_answers_business_response_idx").on(table.businessId, table.responseId),
   ],
 );
 
 /** The survey tables, for the schema object. */
-export const surveyTables = { surveys, surveyVersions, surveyPlacements, surveyResponses };
+export const surveyTables = { surveys, surveyVersions, surveyPlacements, surveyResponses, surveyAnswers };
