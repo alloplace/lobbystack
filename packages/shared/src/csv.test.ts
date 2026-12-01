@@ -52,10 +52,10 @@ describe("a cell of a CSV file", () => {
 
 describe("a CSV file", () => {
   it("starts with a byte order mark and ends every row with a carriage return and a line feed", () => {
-    expect(csvDocument([["Recommend", "Why"], [9, "Friendly staff, quick"], [3, null]])).toBe('﻿Recommend,Why\r\n9,"Friendly staff, quick"\r\n3,\r\n');
+    expect(csvDocument([["Recommend", "Why"], [9, "Friendly staff, quick"], [3, null]])).toBe('\uFEFFRecommend,Why\r\n9,"Friendly staff, quick"\r\n3,\r\n');
   });
 
   it("is only the mark without rows", () => {
-    expect(csvDocument([])).toBe("﻿");
+    expect(csvDocument([])).toBe("\uFEFF");
   });
 });

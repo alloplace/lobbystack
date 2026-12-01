@@ -31,5 +31,5 @@ export function csvCell(value: CsvCell): string {
  * outside Latin-1 opens as two wrong characters there.
  */
 export function csvDocument(rows: ReadonlyArray<ReadonlyArray<CsvCell>>): string {
-  return `﻿${rows.map((row) => `${row.map(csvCell).join(",")}\r\n`).join("")}`;
+  return `\uFEFF${rows.map((row) => `${row.map(csvCell).join(",")}\r\n`).join("")}`;
 }
