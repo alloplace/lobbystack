@@ -32,6 +32,8 @@ overrides:
   "brace-expansion@>=4.0.0": ^5.0.12
   "fflate@>=0.8.0 <0.8.3": ^0.8.3
   browserslist: ^4.28.7
+  # GHSA-ghv9-86vm-4v8m (7.1.0): command injection on Windows when spawning batch files. Review 2027-03.
+  cross-spawn: ^7.1.0
   devalue: ^5.9.3
   dompurify: ^3.4.17
   drizzle-orm: ^0.45.3
@@ -74,7 +76,8 @@ overrides:
   # GHSA-2m5v-pch6-74hx, GHSA-4w7w-5xrc-9h26, GHSA-qrxm-fqhp-jwvm, GHSA-xjj6-f33q-929c and four Moderate (7.30.1). Review 2027-02.
   undici: ^7.30.1
   uuid: ^14.0.0
-  ws: ^8.22.0
+  # GHSA-37g9-w4hg-h9qr (8.23.0): memory exhaustion from unbounded automatic pong responses. Review 2027-03.
+  ws: ^8.23.0
   yaml: ^2.9.0
 
 supportedArchitectures:
