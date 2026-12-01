@@ -38,7 +38,8 @@ const ALL = [VISIT, WAITLIST, EXIT, IDEAS, OLD, ABANDONED];
 const openPage = (options: Parameters<typeof openSurveyPage>[1] = {}) => openSurveyPage(<AgentLayout><AgentSurveysPage /></AgentLayout>, options);
 
 const rowOf = (name: string) => screen.getByRole("link", { name }).closest("tr")!;
-const names = () => screen.getAllByRole("row").slice(1).map((row) => within(row).queryByRole("link")?.textContent);
+// A row's first link is its survey's name. A published survey's row has a second one, to its results.
+const names = () => screen.getAllByRole("row").slice(1).map((row) => within(row).queryAllByRole("link")[0]?.textContent);
 async function openMenu(name: string) {
   await userEvent.click(await screen.findByRole("button", { name: `More options for ${name}` }));
   return await screen.findByRole("menu");
@@ -60,6 +61,9 @@ describe("the Surveys page at /agent/surveys", () => {
     expect(await visit.findByText("Survey line")).toBeTruthy();
     expect(visit.getByText("Version 2, Nov 20, 2026")).toBeTruthy();
     expect(visit.getByText("Unpublished changes")).toBeTruthy();
+    // A published survey links to its results, under a name that says whose they are.
+    expect(visit.getByRole("link", { name: "Results: Visit survey" }).getAttribute("href")).toBe(`/agent/surveys/${VISIT.id}/results`);
+    expect(visit.getByRole("link", { name: "Results: Visit survey" }).textContent).toBe("Results");
 
     const waitlist = within(rowOf("Waitlist survey"));
     expect(waitlist.getByText("No receptionist")).toBeTruthy();
@@ -71,6 +75,8 @@ describe("the Surveys page at /agent/surveys", () => {
     expect(ideas.getByText("1 question")).toBeTruthy();
     expect(ideas.getByText("Draft")).toBeTruthy();
     expect(ideas.getByText("Not published yet")).toBeTruthy();
+    // Nobody was asked a survey that was never published, so it has no results to open.
+    expect(ideas.getAllByRole("link")).toHaveLength(1);
     expect(api.requests("GET", "/api/surveys").map((call) => call.query.toString())).toEqual(["businessId=business"]);
   });
 
@@ -93,6 +99,9 @@ describe("the Surveys page at /agent/surveys", () => {
     expect(old.getByText("Archived")).toBeTruthy();
     expect(old.getByText("Archived Nov 25, 2026")).toBeTruthy();
     expect(old.getByText("None")).toBeTruthy();
+    // An archived survey keeps its responses, and its results stay a link away.
+    expect(old.getByRole("link", { name: "Results: Old survey" }).getAttribute("href")).toBe(`/agent/surveys/${OLD.id}/results`);
+    expect(within(rowOf("Abandoned draft")).getAllByRole("link")).toHaveLength(1);
     expect(api.requests("GET", "/api/surveys").at(-1)!.query.toString()).toBe("businessId=business&view=archived");
   });
 

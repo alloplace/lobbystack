@@ -19,6 +19,7 @@ import { ReceptionistNames } from "./receptionists/receptionist-names";
 import { NewSurveyDialog } from "./surveys/new-survey-dialog";
 import { surveyErrorMessage } from "./surveys/survey-errors";
 import { fetchSurveys, surveyEditorPath, surveyListQueryKey, surveyListsQueryKey, surveyState, surveyUrl, type SurveyAction, type SurveyDetail, type SurveyListView, type SurveyRow, type SurveyState } from "./surveys/survey-queries";
+import { surveyResultsPath } from "./surveys/survey-results-queries";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -27,7 +28,8 @@ import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRo
 
 // The Surveys page, /agent/surveys: the business's surveys in use, or its
 // archived ones, each with what it is doing, who runs it and what was last
-// published. Everyone on the team reads the list; owners and admins add a
+// published. A survey that was ever published links to its results. Everyone
+// on the team reads the list and the results; owners and admins add a
 // survey, open one to edit it, pause, resume, archive and restore it, and
 // delete one that was never published.
 
@@ -159,7 +161,15 @@ function SurveysTable({ surveys, receptionists, view, canManage, busyId, onActio
                 <TableCell className="max-w-0">
                   <div className="flex min-w-0 flex-col">
                     <Link className="truncate font-medium underline-offset-4 hover:underline" href={surveyEditorPath(survey.id)} title={survey.name}>{survey.name}</Link>
-                    <span className="truncate text-sm text-muted-foreground">{t("table.questions", { count: survey.questionCount })}</span>
+                    <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                      <span className="truncate">{t("table.questions", { count: survey.questionCount })}</span>
+                      {survey.currentVersion ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <Link aria-label={t("results.heading", { name: survey.name })} className="shrink-0 font-medium text-foreground underline-offset-4 hover:underline" href={surveyResultsPath(survey.id)}>{t("results.open")}</Link>
+                        </>
+                      ) : null}
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell>

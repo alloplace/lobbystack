@@ -85,6 +85,7 @@ function SurveyEditor({ businessId, canManage, survey }: { businessId: string; c
             busy={editor.busy}
             canManage={canManage}
             canSave={editor.canSave}
+            guard={leave.guard}
             onAction={editor.onAction}
             onDelete={editor.onDelete}
             onPublish={() => void editor.onPublish()}

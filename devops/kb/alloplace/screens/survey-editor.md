@@ -20,12 +20,13 @@ Three things are not part of the draft and apply as soon as you save: the survey
 
 - **Surveys**: The link at the top goes back to the **Surveys** list. With unsaved changes, it asks before it leaves.
 - **Name and status**: The survey's name with what it is doing: **Draft**, **Running**, **No receptionist**, **Paused** or **Archived**. **Unpublished changes** shows beside it when the draft on the page differs from the published version. The line under the name gives the published version and the day it was published.
+- **Results**: The button at the top of a survey that was published, for everyone on the team. It opens what people answered. With unsaved changes, it asks before it leaves.
 - **Save and Publish**: For owners and admins. **Save** keeps your changes, and is greyed out when there is nothing to save or when the name or the days field can't be saved as typed. **Publish** saves first, then publishes the draft. On a survey that already has a published version it reads **Publish changes**, and is greyed out while the draft is the same as that version.
 - **More options**: The menu beside **Publish**, for owners and admins: **Pause** on a published survey that isn't paused or **Resume** on a paused one, **Archive**, and **Delete** on a survey that was never published. An archived survey shows **Restore** in place of the buttons.
-- **Things to finish before publishing**: A list above the cards of what the draft still needs before it can be published, such as an opening or a question's short name. It shows up to 8 lines and counts the rest, and it goes away when nothing is left. A draft can be saved with things still to finish.
 
 ## What you see on the Survey editor screen (continued)
 
+- **Things to finish before publishing**: A list above the cards of what the draft still needs before it can be published, such as an opening or a question's short name. It shows up to 8 lines and counts the rest, and it goes away when nothing is left. A draft can be saved with things still to finish.
 - **About the survey**: The card with the survey's name, what it is for, who reads the answers and how long it takes.
 - **Opening and closing**: The card with what the receptionist says before the first question and after the last.
 - **Questions**: One card for each question, numbered in the order asked. The arrows at the top of a card move the question up or down, and the button beside them removes it. Below the cards, choose a **Type of answer** and select **Add question** to add a question at the end. A survey can have up to 20 questions.
@@ -120,7 +121,7 @@ What you choose here applies as soon as you save, with nothing to publish.
 - **Save** never changes what people are asked. Only **Publish** does, and only for conversations that start after it.
 - Once a question or a choice has been published, you can rename it and it stays the same question or choice. A question you add later is always a new one, even under a name that was used before.
 - When you move or remove a question, or change its type, a later question or a closing that depended on its answer may no longer fit. The list above the cards names each one until you fix it.
-- The browser asks before you reload or close the page with unsaved changes, and so do the **Surveys** link and **Add a receptionist**. The sidebar doesn't ask, so save before you open another screen.
+- The browser asks before you reload or close the page with unsaved changes, and so do the **Surveys** link, **Results** and **Add a receptionist**. The sidebar doesn't ask, so save before you open another screen.
 - A paused receptionist can be chosen for a survey. The survey reaches people on its calls and chats once the receptionist resumes on the **AI agents** screen.
 - On a call, the receptionist starts the questions once the caller agrees to start, and ends the call itself after the closing.
 - When **Caller verification** on the **AI settings** screen is set to **Keypad PIN**, calls keep every key a caller presses private. A survey's answers are then spoken only, whatever its questions say about the keypad.

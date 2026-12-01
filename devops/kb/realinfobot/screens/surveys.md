@@ -20,7 +20,7 @@ This screen lists your surveys with what each one is doing, who asks it and what
 
 - **Show**: Chooses which surveys the list shows: **In use**, the surveys that aren't archived, or **Archived**.
 - **New survey**: Opens the form for a new survey. Only owners and admins see this button.
-- **Surveys table**: One row for each survey, the newest first, or the most recently archived first under **Archived**. **Survey** shows its name, which opens the survey, and how many questions its draft has. **Status** shows **Draft** for a survey that was never published, **Running** for a published survey with a receptionist, **No receptionist** for a published survey that waits for one, **Paused**, or **Archived** with the day it was archived. **Receptionists** names who asks it, or says that none is chosen. **Published** shows the version that conversations get and the day it was published, or **Not published yet**, with **Unpublished changes** under it when the saved draft differs from that version. Before any survey is added, the table says "No surveys yet. Add one to start asking your questions."
+- **Surveys table**: One row for each survey, the newest first, or the most recently archived first under **Archived**. **Survey** shows its name, which opens the survey, and how many questions its draft has, with **Results** beside that on a survey that was published, which opens what people answered. **Status** shows **Draft** for a survey that was never published, **Running** for a published survey with a receptionist, **No receptionist** for a published survey that waits for one, **Paused**, or **Archived** with the day it was archived. **Receptionists** names who asks it, or says that none is chosen. **Published** shows the version that conversations get and the day it was published, or **Not published yet**, with **Unpublished changes** under it when the saved draft differs from that version. Before any survey is added, the table says "No surveys yet. Add one to start asking your questions."
 - **More options**: The menu at the end of each row, for owners and admins: **Edit**, which opens the survey, **Pause** on a published survey that isn't paused or **Resume** on a paused one, and **Archive**. A survey that was never published also has **Delete**. An archived survey's menu has **Restore**.
 
 ## New survey, on the Surveys screen
@@ -34,6 +34,11 @@ The form that opens from **New survey**.
 1. Open **Surveys** in the sidebar and select **New survey**.
 2. Enter a **Name** and select **Add survey**.
 3. The survey opens as a draft that no conversation uses. Write its questions there, choose who asks it and publish it.
+
+## How to read what people answered, on the Surveys screen
+
+1. Find the survey in the list. A survey that was published has **Results** under its name.
+2. Select **Results**. The survey's results open, with every response so far.
 
 ## How to pause a survey and start it again, on the Surveys screen
 
@@ -60,7 +65,7 @@ The form that opens from **New survey**.
 
 - A business can keep up to 50 surveys, not counting archived ones.
 - A receptionist asks one survey at a time, and the default receptionist none. How many receptionists you can have depends on your plan.
-- A survey that was published can't be deleted, only archived. Archiving keeps every version that was published.
+- A survey that was published can't be deleted, only archived. Archiving keeps every version that was published and every response, and **Results** still opens them from the **Archived** list.
 - While a survey is paused, its receptionists stay chosen, and they answer calls and chats as they would without a survey.
 - Nobody is asked a draft's questions. A survey starts with its first publication.
 

@@ -268,6 +268,50 @@ describe("saving a draft", () => {
     expect(testNavigation.router.push).toHaveBeenCalledWith("/agent/surveys");
   });
 
+  it("links a published survey to its results, and asks first when something is unsaved", async () => {
+    fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor();
+    const results = await screen.findByRole("link", { name: "Results" });
+    expect(results.getAttribute("href")).toBe(`/agent/surveys/${ID}/results`);
+
+    fill(field("What the survey is for"), "To hear how your appointment went");
+    await userEvent.click(screen.getByRole("link", { name: "Results" }));
+    const question = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    expect(testNavigation.router.push).not.toHaveBeenCalled();
+    await userEvent.click(within(question).getByRole("button", { name: "Leave" }));
+    expect(testNavigation.router.push).toHaveBeenCalledWith(`/agent/surveys/${ID}/results`);
+    expect(testNavigation.router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the results at once when nothing is unsaved, also for someone who can't change the survey", async () => {
+    for (const role of ["business_owner", "viewer"]) {
+      fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+      await openEditor({ role });
+      await userEvent.click(await screen.findByRole("link", { name: "Results" }));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(testNavigation.router.push).toHaveBeenCalledWith(`/agent/surveys/${ID}/results`);
+      cleanup();
+      closeSurveyPages();
+      vi.unstubAllGlobals();
+      vi.clearAllMocks();
+    }
+  });
+
+  it("has no results to open for a survey that was never published, and keeps them for an archived one", async () => {
+    fakeSurveyApi({ surveys: [draftSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor();
+    await screen.findByRole("heading", { level: 2, name: "Visit survey" });
+    expect(screen.queryByRole("link", { name: "Results" })).toBeNull();
+    cleanup();
+    closeSurveyPages();
+    vi.unstubAllGlobals();
+
+    fakeSurveyApi({ surveys: [runningSurvey({ status: "archived", archivedAt: "2026-11-25T12:00:00Z", receptionistIds: [] })], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor();
+    expect((await screen.findByRole("link", { name: "Results" })).getAttribute("href")).toBe(`/agent/surveys/${ID}/results`);
+    expect(button("Restore").disabled).toBe(false);
+  });
+
   it("keeps what was typed while a save was under way, for the next save", async () => {
     let answer: (reply: { status: number; body: unknown }) => void = () => undefined;
     const saved = draftSurvey({ draftRevision: 2, draft: { ...visitDraft(), purpose: "First" } });

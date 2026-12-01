@@ -1,6 +1,7 @@
 "use client";
 
 import { Archive, MoreHorizontal, Pause, Play, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,13 +10,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/lib/locale";
+import type { SurveyLeaveGuard } from "./survey-leave-guard";
 import { surveyState, type SurveyAction, type SurveyDetail, type SurveyState } from "./survey-queries";
+import { surveyResultsPath } from "./survey-results-queries";
 
 // The top of the survey editor: the survey's name, what it is doing now, and
 // what its owner can do with it. Save keeps what was typed: the draft, which
 // no conversation sees, and the name, who asks and the days before a person
 // counts again, which apply at once. Publish makes the draft the questions
-// that new conversations get.
+// that new conversations get. A survey that was ever published links to its
+// results, which everyone on the team reads.
 
 type Props = {
   survey: SurveyDetail;
@@ -30,11 +34,13 @@ type Props = {
   onAction: (action: Exclude<SurveyAction, "publish">) => Promise<boolean>;
   /** Rejects when the survey couldn't be deleted. */
   onDelete: () => Promise<void>;
+  /** Asks before a link leaves unsaved changes. */
+  guard: SurveyLeaveGuard["guard"];
 };
 
 const badgeVariants: Record<SurveyState, "default" | "secondary" | "outline"> = { draft: "outline", running: "default", unassigned: "secondary", paused: "outline", archived: "outline" };
 
-export function SurveyEditorHeader({ survey, canManage, unpublished, canSave, saving, busy, onPublish, onAction, onDelete }: Props) {
+export function SurveyEditorHeader({ survey, canManage, unpublished, canSave, saving, busy, onPublish, onAction, onDelete, guard }: Props) {
   const { i18n, t } = useTranslation("surveys");
   // The dialog keeps what it asked about while it closes, so its words don't change on the way out.
   const [confirming, setConfirming] = useState<{ what: "archive" | "delete"; open: boolean }>({ what: "archive", open: false });
@@ -46,6 +52,8 @@ export function SurveyEditorHeader({ survey, canManage, unpublished, canSave, sa
     ? t("editor.state.archived", { date: date(survey.archivedAt) })
     : version ? t(`editor.state.${state}`, { version: version.version, date: date(version.publishedAt) }) : t("editor.state.draft");
   const changed = Boolean(version) && unpublished;
+  const resultsPath = surveyResultsPath(survey.id);
+  const leaving = guard(resultsPath);
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -58,9 +66,10 @@ export function SurveyEditorHeader({ survey, canManage, unpublished, canSave, sa
         <p className="text-sm text-muted-foreground">{stateLine}</p>
         {canManage ? null : <p className="text-sm text-muted-foreground">{t("editor.viewOnly")}</p>}
       </div>
-      {canManage ? (
+      {version || canManage ? (
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {state === "archived" ? (
+          {version ? <Button nativeButton={false} render={<Link href={resultsPath} {...(leaving ? { onNavigate: leaving } : {})} />} role="link" variant="outline">{t("results.open")}</Button> : null}
+          {!canManage ? null : state === "archived" ? (
             <Button disabled={busy} onClick={() => void onAction("restore")} type="button">{t("actions.restore")}</Button>
           ) : (
             <>
