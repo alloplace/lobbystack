@@ -1,5 +1,8 @@
-import { startSurveyResponse } from "@lobbystack/domain";
-import type { BusinessContextSnapshot } from "@lobbystack/shared";
+import { DateTime } from "luxon";
+
+import type { SurveyChat } from "@lobbystack/agent-core/surveyChat";
+import { openChatSurveyResponse, startSurveyResponse } from "@lobbystack/domain";
+import { surveyChatOpening, surveyChatRotation, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
 
 import type { createWorkerDomainContext } from "@/lib/domain-context";
 import { reportServerError } from "@/lib/error-reporting";
@@ -29,4 +32,46 @@ export function startCallSurveyResponse(
     callId: input.callId,
     test: input.test === true,
   }).catch((error: unknown) => reportServerError(error, { operation: "survey.response_start", channel: input.channel }));
+}
+
+/**
+ * The survey of a website chat whose receptionist runs one, as this message
+ * finds it, for the chat's agent (packages/agent-core/src/surveyChat.ts): the
+ * chat's response, started with the chat, and the answers saved so far.
+ * `snapshot` is the view of the receptionist that answers the chat, and
+ * `locale` the widget's language, which the opening the visitor read was in.
+ *
+ * Nothing for a chat that runs no survey, and for one the receptionist or the
+ * team had replied in before its receptionist was given the survey. A
+ * failure is reported, not thrown: the visitor still gets an answer, as in
+ * any chat.
+ */
+export async function openChatSurvey(
+  domain: ReturnType<typeof createWorkerDomainContext>,
+  input: { snapshot: Pick<BusinessContextSnapshot, "businessId" | "survey" | "receptionist" | "timezone">; conversationId: string; locale: InterfaceLocale },
+): Promise<SurveyChat | undefined> {
+  const survey = input.snapshot.survey;
+  if (!survey) return undefined;
+  try {
+    const response = await openChatSurveyResponse(domain, {
+      businessId: input.snapshot.businessId,
+      conversationId: input.conversationId,
+      survey: { id: survey.id, versionId: survey.versionId, definition: survey.definition },
+      receptionistId: input.snapshot.receptionist?.id,
+    });
+    if (!response) return undefined;
+    const now = DateTime.now().setZone(input.snapshot.timezone);
+    return {
+      responseId: response.responseId,
+      definition: response.definition,
+      status: response.status,
+      answers: response.answers,
+      opening: surveyChatOpening(response.definition, input.locale),
+      rotation: surveyChatRotation(response.responseId),
+      today: (now.isValid ? now : DateTime.utc()).toISODate(),
+    };
+  } catch (error) {
+    void reportServerError(error, { operation: "survey.chat_open", conversationId: input.conversationId });
+    return undefined;
+  }
 }

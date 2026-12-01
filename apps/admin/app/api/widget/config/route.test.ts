@@ -106,6 +106,32 @@ describe("GET /api/widget/config", () => {
     expect(await read()).toMatchObject({ config: { greeting: "Welcome to Acme!" }, greeting: "Welcome to Acme!" });
   });
 
+  it("sends what the survey's card says when the receptionist runs a survey, and nothing of its questions", async () => {
+    const kitsilano = "00000000-0000-4000-8000-0000000000a2";
+    mocks.receptionistId = kitsilano;
+    const definition = {
+      format: 1, purpose: "How your visit went", opening: "Thanks for taking our visit survey.", audience: "the store's manager", closing: "Thank you.", closings: [], maxMinutes: 2,
+      questions: [{ key: "recommend", label: "Recommend", ask: "How likely are you to recommend us?", type: "nps", required: true }, { key: "why", label: "Why", ask: "Why is that?", type: "text", required: false }],
+    };
+    mocks.snapshot.mockResolvedValueOnce({ greeting: "Hi, Kitsilano store!", contactChannels: {}, recordingNotice: true, receptionist: { id: kitsilano, name: "Kitsilano", isDefault: false }, survey: { id: "survey-1", versionId: "version-3", version: 3, definition } });
+
+    const body = await (await GET(new Request("http://localhost/api/widget/config", { headers: { authorization: "Bearer token" } }))).json();
+
+    expect(body.survey).toEqual({
+      purpose: "How your visit went",
+      audience: "the store's manager",
+      minutes: 2,
+      questions: 2,
+      openings: {
+        en: "Thanks for taking our visit survey. Shall we start?",
+        fr: "Thanks for taking our visit survey. Pouvons-nous commencer ?",
+        es: "Thanks for taking our visit survey. ¿Empezamos?",
+        sr: "Thanks for taking our visit survey. Da počnemo?",
+      },
+    });
+    expect(JSON.stringify(body)).not.toMatch(/How likely|Why is that|Thank you\.|survey-1|version-3/);
+  });
+
   it("offers a call only when one can start", async () => {
     expect((await config()).voiceEnabled).toBe(true);
     // The business is out of minutes, as the call's start would say.

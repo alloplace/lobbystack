@@ -7,7 +7,7 @@ import { createWorkerDomainContext } from "@/lib/domain-context";
 import { resolveWidgetSessionAccess } from "@/lib/widget-access";
 import { requestIpHash } from "@/lib/widget-keys";
 import { enforceWidgetRateLimits } from "@/lib/widget-policy";
-import { envFlag } from "@lobbystack/shared";
+import { envFlag, surveyChatCard } from "@lobbystack/shared";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,6 +46,8 @@ export async function GET(request: Request) {
       greeting: (keyGreetingFits ? keyGreeting : undefined) ?? snapshot?.greeting ?? undefined,
       // Who answers: the widget's receptionist, or the default one for a paused or archived one.
       ...(snapshot?.receptionist ? { receptionist: { id: snapshot.receptionist.id, name: snapshot.receptionist.name, isDefault: snapshot.receptionist.isDefault } } : {}),
+      // A receptionist that runs a survey: what the chat shows of it before the visitor starts, never its questions.
+      ...(snapshot?.survey ? { survey: surveyChatCard(snapshot.survey.definition) } : {}),
       snapshotPresent: snapshot !== null,
       businessSlug: session.businessSlug,
       // A call button shows only when a call can start: the business has a
