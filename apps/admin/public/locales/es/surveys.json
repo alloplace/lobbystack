@@ -322,6 +322,9 @@
     "emptyTests_one": "Se deja fuera {{count}} conversación de prueba. Active el interruptor de arriba para contarla.",
     "emptyTests_many": "Se dejan fuera {{count}} conversaciones de prueba. Active el interruptor de arriba para contarlas.",
     "emptyTests_other": "Se dejan fuera {{count}} conversaciones de prueba. Active el interruptor de arriba para contarlas.",
+    "emptyRepeats_one": "Se deja fuera {{count}} respuesta repetida. Active el interruptor de arriba para contarla.",
+    "emptyRepeats_many": "Se dejan fuera {{count}} respuestas repetidas. Active el interruptor de arriba para contarlas.",
+    "emptyRepeats_other": "Se dejan fuera {{count}} respuestas repetidas. Active el interruptor de arriba para contarlas.",
     "spoken": "Habladas",
     "typed": "Escritas",
     "yes": "Sí",
@@ -355,6 +358,9 @@
       "tests_one": "Contar {{count}} conversación de prueba",
       "tests_many": "Contar {{count}} conversaciones de prueba",
       "tests_other": "Contar {{count}} conversaciones de prueba",
+      "repeats_one": "Contar {{count}} respuesta repetida",
+      "repeats_many": "Contar {{count}} respuestas repetidas",
+      "repeats_other": "Contar {{count}} respuestas repetidas",
       "clear": "Quitar filtros"
     },
     "summary": {
@@ -454,12 +460,14 @@
       "status": "Estado",
       "answers": "Respuestas",
       "test": "Prueba",
+      "repeat": "Repetida",
       "empty": "No hay respuestas.",
       "more": "Mostrar más"
     },
     "response": {
       "title": "Respuesta",
       "version": "Versión",
+      "repeatOf": "La respuesta de la misma persona del {{when}} es la que cuenta. Esta es una respuesta repetida.",
       "openCall": "Abrir la llamada",
       "answers": "Respuestas",
       "noVersion": "No se pudieron leer las preguntas que se hicieron en esta respuesta.",
@@ -502,6 +510,7 @@
         "receptionist": "Recepcionista",
         "sign": "Cartel QR",
         "test": "Prueba",
+        "repeat": "Repetida",
         "cohorts": "Cohortes",
         "followUp": "Aceptó seguimiento",
         "contactName": "Nombre del contacto",

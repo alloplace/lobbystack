@@ -18,9 +18,10 @@ import { shiftSurveyDay, surveyPeriodRange, surveyResultsPeriods, surveyViewIsNa
 
 // The row above a survey's results that says which responses are in view:
 // the period, then what a response can be told apart by, then one of the
-// survey's cohorts, then the team's own test conversations. Everything below
-// the row counts the same responses. A choice is offered only where there is
-// something to choose between.
+// survey's cohorts, then the responses the results leave out until they are
+// asked for: the team's own test conversations, and the repeats of people who
+// already count. Everything below the row counts the same responses. A choice
+// is offered only where there is something to choose between.
 
 type Props = {
   view: SurveyResultsView;
@@ -36,7 +37,6 @@ type Choice = { value: string; label: string };
 export function SurveyResultsFilters({ view, onView, results, children }: Props) {
   const { i18n, t } = useTranslation(["surveys", "common"]);
   const locale = i18n.resolvedLanguage ?? i18n.language;
-  const testsId = useId();
   const set = (change: Partial<SurveyResultsView>) => onView({ ...view, ...change });
   const range = surveyPeriodRange(view, results.today);
 
@@ -62,14 +62,25 @@ export function SurveyResultsFilters({ view, onView, results, children }: Props)
       <Choose all={t("results.filters.allLanguages")} choices={languages} label={t("results.filters.language")} onValue={(language) => set({ language })} value={view.language} />
       {/* One cohort is already a choice: its responses, or all of them. */}
       <Choose all={t("cohorts.all")} choices={cohorts} label={t("cohorts.filter")} offer={cohorts.length > 0} onValue={(cohortId) => set({ cohortId })} value={view.cohortId} />
-      {results.tests > 0 || view.includeTests ? (
-        <div className="flex items-center gap-2">
-          <Switch checked={view.includeTests} id={testsId} onCheckedChange={(includeTests) => set({ includeTests })} />
-          <label className="text-sm" htmlFor={testsId}>{t("results.filters.tests", { count: results.tests })}</label>
-        </div>
-      ) : null}
-      {surveyViewIsNarrowed(view) ? <Button onClick={() => onView({ ...SURVEY_RESULTS_EVERYTHING, includeTests: view.includeTests })} size="sm" type="button" variant="ghost"><X data-icon="inline-start" />{t("results.filters.clear")}</Button> : null}
+      {results.tests > 0 || view.includeTests ? <CountToo label={t("results.filters.tests", { count: results.tests })} on={view.includeTests} onChange={(includeTests) => set({ includeTests })} /> : null}
+      {results.repeats > 0 || view.includeRepeats ? <CountToo label={t("results.filters.repeats", { count: results.repeats })} on={view.includeRepeats} onChange={(includeRepeats) => set({ includeRepeats })} /> : null}
+      {surveyViewIsNarrowed(view) ? <Button onClick={() => onView({ ...SURVEY_RESULTS_EVERYTHING, includeTests: view.includeTests, includeRepeats: view.includeRepeats })} size="sm" type="button" variant="ghost"><X data-icon="inline-start" />{t("results.filters.clear")}</Button> : null}
       {children ? <div className="ms-auto flex items-center gap-2">{children}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * A switch that counts responses the results otherwise leave out. The row
+ * shows it when the period has some, or while it is on, so that it can
+ * always be turned off.
+ */
+function CountToo({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <Switch checked={on} id={id} onCheckedChange={onChange} />
+      <label className="text-sm" htmlFor={id}>{label}</label>
     </div>
   );
 }

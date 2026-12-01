@@ -16,9 +16,11 @@ import { completeSignupEmailVerification, isolateAuthRateLimit } from "./fixture
 // the Surveys page links a published survey to its results, the page counts
 // the responses the database holds, the choices at its top narrow every
 // figure and the list together, a response opens with its answers, and the
-// responses in view are saved as a CSV file. The responses are written
-// straight into the database as a settled conversation leaves them; how a
-// call or a chat makes them is the other survey journeys' subject.
+// responses in view are saved as a CSV file. A person's repeat within the
+// survey's days is left out until the page is asked to count it. The
+// responses are written straight into the database as a settled conversation
+// leaves them; how a call or a chat makes them is the other survey journeys'
+// subject, and which response is a repeat is surveyRepeats.integration.test.ts's.
 
 const password = "Survey-Results-Password-123!";
 const copy = surveysCopy.results;
@@ -86,14 +88,15 @@ const visitSurvey: SurveyDefinition = {
   ],
 };
 
-type Seeded = { surveyId: string; contactId: string; callId: string; newestId: string };
+type Seeded = { surveyId: string; contactId: string; callId: string; newestId: string; repeatId: string };
 
 /**
  * The clinic's visit survey, published for a receptionist of its own, with
  * ten days of responses, today included:
  * - 30 finished phone calls, three a day: 15 gave a 10, 9 an 8 and 6 a 4;
  * - 10 finished website chats from the waiting room's sign, one a day: 5 gave a 9, 1 a 7 and 4 a 2;
- * - 2 phone calls that declined, 1 browser call still under way, and 2 test calls from the dashboard that gave a 0.
+ * - 2 phone calls that declined, 1 browser call still under way, and 2 test calls from the dashboard that gave a 0;
+ * - 1 repeat: the visitor of the oldest chat called today, within the survey's 30 days, and gave a 0.
  * The newest call is a caller the clinic knows, who agreed to a follow-up.
  * Only a call that was read has a language: a chat, a call under way and a
  * caller who said nothing have none.
@@ -114,7 +117,7 @@ async function seedResults(database: Database, businessId: string, email: string
 
     // Each response starts a few milliseconds before this moment on its day, so none is in the future and the list has one order.
     let made = 0;
-    type Seed = { daysAgo: number; channel: SurveyResponseChannel; status?: "completed" | "declined" | "started"; score?: number; visit?: string; mayContact?: boolean; wrong?: string; test?: boolean; caller?: "with_call" | "known"; language?: string };
+    type Seed = { daysAgo: number; channel: SurveyResponseChannel; status?: "completed" | "declined" | "started"; score?: number; visit?: string; mayContact?: boolean; wrong?: string; test?: boolean; caller?: "with_call" | "known"; language?: string; repeatOf?: string };
     // A reading names the language a caller spoke, so only a call with answers has one.
     const spokenIn = (seed: Seed): string | null => (seed.channel === "web_chat" || seed.score === undefined ? null : seed.language ?? "en");
     const respond = async (seed: Seed): Promise<string> => {
@@ -130,6 +133,7 @@ async function seedResults(database: Database, businessId: string, email: string
         channel: seed.channel,
         status,
         isTest: seed.test === true,
+        repeatOf: seed.repeatOf ?? null,
         language: spokenIn(seed),
         entryLinkId: typed ? sign.id : null,
         contactId: seed.caller ? contact!.id : null,
@@ -163,15 +167,18 @@ async function seedResults(database: Database, businessId: string, email: string
     }
     const chatScores = [9, 9, 9, 9, 9, 7, 2, 2, 2, 2];
     const chatVisits = ["check_up", "check_up", "treatment", "treatment", "treatment", "treatment", "treatment", "treatment", "something_else", "something_else"];
+    const chatIds: string[] = [];
     for (const [index, score] of chatScores.entries()) {
-      await respond({ daysAgo: index, channel: "web_chat", score, visit: chatVisits[index]!, mayContact: false, ...(score <= 6 ? { wrong: `Nobody told me the price (${index}).` } : {}) });
+      chatIds.push(await respond({ daysAgo: index, channel: "web_chat", score, visit: chatVisits[index]!, mayContact: false, ...(score <= 6 ? { wrong: `Nobody told me the price (${index}).` } : {}) }));
     }
     await respond({ daysAgo: 1, channel: "voice", status: "declined" });
     await respond({ daysAgo: 3, channel: "voice", status: "declined" });
     // The team tries a survey from the dashboard, in the browser.
     await respond({ daysAgo: 2, channel: "web_voice", score: 0, test: true });
     await respond({ daysAgo: 2, channel: "web_voice", score: 0, test: true });
-    return { surveyId: published.id, contactId: contact!.id, callId: call!.id, newestId };
+    // The visitor whose chat nine days ago gave a 2 called today and gave a 0. They count by the chat, and the call repeats it.
+    const repeatId = await respond({ daysAgo: 0, channel: "voice", score: 0, visit: "treatment", mayContact: false, repeatOf: chatIds.at(-1)! });
+    return { surveyId: published.id, contactId: contact!.id, callId: call!.id, newestId, repeatId };
   });
 }
 
@@ -198,7 +205,7 @@ test("an owner reads a survey's results, narrows them, opens a response and save
     await expect(page).toHaveURL(new RegExp(`/agent/surveys/${seeded.surveyId}/results$`));
     await expect(page.getByRole("heading", { level: 2, name: fill(copy.heading, { name: "Visit survey" }), exact: true })).toBeVisible();
 
-    // Every response but the team's two test calls: 40 finished, 2 declined, 1 still under way.
+    // Every response but the team's two test calls and the repeat: 40 finished, 2 declined, 1 still under way.
     await expect(tile(copy.summary.responses)).toContainText("43");
     await expect(tile(copy.summary.responses)).toContainText(fill(copy.summary.responsesDetail, { spoken: 33, typed: 10 }));
     await expect(tile(copy.summary.tookPart)).toContainText("40");
@@ -281,6 +288,37 @@ test("an owner reads a survey's results, narrows them, opens a response and save
     await settled();
     await expect(card("recommend").getByText("+25", { exact: true })).toBeVisible();
 
+    // A person counts once within the survey's days. The repeat counts only when asked: its zero is an 11th detractor of 41.
+    const repeats = page.getByRole("switch", { name: fill(copy.filters.repeats_one, { count: 1 }), exact: true });
+    await expect(repeats).toHaveAttribute("aria-checked", "false");
+    await expect(list.locator("tbody tr")).toHaveCount(43);
+    await expect(list.locator(`tbody tr[data-response="${seeded.repeatId}"]`)).toHaveCount(0);
+    read = viewed("results");
+    await repeats.click();
+    expect(new URL((await read).url()).searchParams.get("repeats")).toBe("1");
+    await settled();
+    await expect(tile(copy.summary.responses)).toContainText("44");
+    await expect(card("recommend").getByText("+22", { exact: true })).toBeVisible();
+    // The list marks it, and its panel says that the same person's other response is the one that counts.
+    await expect(list.locator("tbody tr")).toHaveCount(44);
+    const repeat = list.locator(`tbody tr[data-response="${seeded.repeatId}"]`);
+    await expect(repeat.getByText(copy.responses.repeat, { exact: true })).toBeVisible();
+    await expect(list.locator("tbody").getByText(copy.responses.repeat, { exact: true })).toHaveCount(1);
+    await repeat.getByRole("button").click();
+    const repeatPanel = page.getByRole("dialog", { name: copy.response.title, exact: true });
+    await expect(repeatPanel.getByText(copy.responses.repeat, { exact: true })).toBeVisible();
+    const [before, after] = copy.response.repeatOf.split("{{when}}");
+    await expect(repeatPanel).toContainText(before!);
+    await expect(repeatPanel).toContainText(after!);
+    await expect(repeatPanel.locator('[data-question="recommend"]')).toContainText("0");
+    await page.screenshot({ path: testInfo.outputPath("survey-response-repeat.png") });
+    await page.keyboard.press("Escape");
+    await expect(repeatPanel).toHaveCount(0);
+    await repeats.click();
+    await settled();
+    await expect(tile(copy.summary.responses)).toContainText("43");
+    await expect(card("recommend").getByText("+25", { exact: true })).toBeVisible();
+
     // The newest response opens beside the list: its answers, the caller who agreed to a follow-up, and its call.
     await expect(list.locator("tbody tr")).toHaveCount(43);
     await expect(list.locator("tbody tr").first()).toHaveAttribute("data-response", seeded.newestId);
@@ -324,6 +362,12 @@ test("an owner reads a survey's results, narrows them, opens a response and save
     expect(newest).toContain(",Yes,Ada Park,'+13065550100,ada@example.invalid,10,,Check-up,Yes");
     expect(lines.filter((line) => line.includes("Ada Park"))).toHaveLength(1);
     expect(lines.slice(1, -1).filter((line) => line.includes(",Website chat,"))).toHaveLength(10);
+    // The repeat isn't in view, so it isn't in the file, and no response in the file is marked as one.
+    expect(lines.some((line) => line.startsWith(`${seeded.repeatId},`))).toBe(false);
+    const repeatColumn = lines[0]!.split(",").indexOf(copy.export.columns.repeat);
+    expect(repeatColumn).toBe(10);
+    // A response's time is written with commas, in quotes: it is read here as one cell, like the others.
+    expect(new Set(lines.slice(1, -1).map((line) => line.replace(/"[^"]*"/g, "quoted").split(",")[repeatColumn]))).toEqual(new Set([copy.no]));
 
     // The same page in the dark theme, for the chart's colours.
     await page.evaluate(() => localStorage.setItem("theme", "dark"));

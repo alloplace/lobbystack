@@ -484,9 +484,9 @@ describe("saving the responses as a file", () => {
     // The mark that tells Excel the file is UTF-8, which reading it as text takes off.
     expect(file.start).toEqual([0xef, 0xbb, 0xbf]);
     expect(file.text.split("\r\n").map(plain)).toEqual([
-      "Response,Started (America/Regina),Started (UTC),Status,Channel,Language,Version,Receptionist,QR sign,Test,May follow up,Contact name,Contact phone,Contact email,Recommend,What went wrong,Visit type",
-      `${surveyId("a3")},"Nov 30, 2026, 3:15 PM",2026-11-30T21:15:00.000Z,Finished,Phone call,English,2,Survey line,,No,,,,,9,,Check-up`,
-      `${surveyId("a2")},"Nov 30, 2026, 3:15 PM",2026-11-30T21:15:00.000Z,Finished,Website chat,French,2,Survey line,,No,Yes,Ada Park,'+13065550100,ada@example.com,,"Too slow, too dear",`,
+      "Response,Started (America/Regina),Started (UTC),Status,Channel,Language,Version,Receptionist,QR sign,Test,Repeat,May follow up,Contact name,Contact phone,Contact email,Recommend,What went wrong,Visit type",
+      `${surveyId("a3")},"Nov 30, 2026, 3:15 PM",2026-11-30T21:15:00.000Z,Finished,Phone call,English,2,Survey line,,No,No,,,,,9,,Check-up`,
+      `${surveyId("a2")},"Nov 30, 2026, 3:15 PM",2026-11-30T21:15:00.000Z,Finished,Website chat,French,2,Survey line,,No,No,Yes,Ada Park,'+13065550100,ada@example.com,,"Too slow, too dear",`,
       "",
     ]);
     expect(toast.error).not.toHaveBeenCalled();

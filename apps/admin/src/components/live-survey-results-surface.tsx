@@ -35,7 +35,9 @@ import { Surface } from "./ui/surface";
 // responses themselves, which can be saved as a CSV file. Everyone on the
 // team reads them; owners and admins also add, change and remove cohorts.
 // One row of choices at the top says which responses are in view, and
-// everything below it counts those. The server counts
+// everything below it counts those. A person counts once within the days
+// their survey sets, so the other responses they give in those days, the
+// repeats, are left out until the row's switch counts them. The server counts
 // (GET /api/surveys/<id>/results) in the business's time zone and says which
 // day is today there, so the page never reads the browser's clock. The
 // people who answer choose to, so the numbers describe them and not everyone
@@ -171,6 +173,7 @@ function SurveyResultsPage({ businessId, surveyId, canManage, results, view, onV
                 <Surface className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
                   <p>{t(surveyViewIsNarrowed(view) ? "results.emptyNarrowed" : "results.empty")}</p>
                   {results.tests && !view.includeTests ? <p>{t("results.emptyTests", { count: results.tests })}</p> : null}
+                  {results.repeats && !view.includeRepeats ? <p>{t("results.emptyRepeats", { count: results.repeats })}</p> : null}
                 </Surface>
                 {/* A cohort can be set up before the first response, and a view narrowed to an empty one shows which it is. */}
                 {survey.currentVersionId === null ? null : cohortsCard}

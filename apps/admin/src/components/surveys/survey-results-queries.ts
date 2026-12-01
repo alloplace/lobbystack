@@ -38,10 +38,12 @@ export type SurveyResultsView = {
   cohortId: string | null;
   /** Whether the team's own test conversations count. */
   includeTests: boolean;
+  /** Whether repeats count: the other responses of a person within the days their survey counts them once. */
+  includeRepeats: boolean;
 };
 
-/** Every response but the team's tests. */
-export const SURVEY_RESULTS_EVERYTHING: SurveyResultsView = { period: "all", custom: null, channel: null, receptionistId: null, signId: null, language: null, cohortId: null, includeTests: false };
+/** Every response but the team's tests and the repeats. */
+export const SURVEY_RESULTS_EVERYTHING: SurveyResultsView = { period: "all", custom: null, channel: null, receptionistId: null, signId: null, language: null, cohortId: null, includeTests: false, includeRepeats: false };
 
 const DAY_MS = 86_400_000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -88,10 +90,11 @@ export function surveyResultsQuery(view: SurveyResultsView, today: string | unde
   if (view.language) query.set("language", view.language);
   if (view.cohortId) query.set("cohort", view.cohortId);
   if (view.includeTests) query.set("tests", "1");
+  if (view.includeRepeats) query.set("repeats", "1");
   return query;
 }
 
-/** Whether a view leaves any response out, other than the team's tests. */
+/** Whether a view leaves any response out, other than the team's tests and the repeats. */
 export function surveyViewIsNarrowed(view: SurveyResultsView): boolean {
   return view.period !== "all" || Boolean(view.channel || view.receptionistId || view.signId || view.language || view.cohortId);
 }
@@ -131,7 +134,8 @@ export async function fetchSurveyResponses(businessId: string, surveyId: string,
 /**
  * One response of a survey by its id, with the version it answered, or null
  * when the survey has none with that id. The view doesn't matter to it: a
- * test conversation or a response from before the period is given too.
+ * test conversation, a repeat or a response from before the period is given
+ * too.
  */
 export async function fetchSurveyResponse(businessId: string, surveyId: string, responseId: string): Promise<{ response: SurveyResponseData; version: SurveyResponsePageData["versions"][number] | undefined } | null> {
   const page = await requestJson<SurveyResponsePageData>(address(businessId, surveyId, "responses", new URLSearchParams({ response: responseId })));

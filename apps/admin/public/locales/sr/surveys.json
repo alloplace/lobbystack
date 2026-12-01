@@ -322,6 +322,9 @@
     "emptyTests_one": "{{count}} probni razgovor je izostavljen. Uključite prekidač iznad da ga ubrojite.",
     "emptyTests_few": "{{count}} probna razgovora su izostavljena. Uključite prekidač iznad da ih ubrojite.",
     "emptyTests_other": "{{count}} probnih razgovora je izostavljeno. Uključite prekidač iznad da ih ubrojite.",
+    "emptyRepeats_one": "{{count}} ponovljen odgovor je izostavljen. Uključite prekidač iznad da ga ubrojite.",
+    "emptyRepeats_few": "{{count}} ponovljena odgovora su izostavljena. Uključite prekidač iznad da ih ubrojite.",
+    "emptyRepeats_other": "{{count}} ponovljenih odgovora je izostavljeno. Uključite prekidač iznad da ih ubrojite.",
     "spoken": "Izgovoreno",
     "typed": "Otkucano",
     "yes": "Da",
@@ -355,6 +358,9 @@
       "tests_one": "Ubroji {{count}} probni razgovor",
       "tests_few": "Ubroji {{count}} probna razgovora",
       "tests_other": "Ubroji {{count}} probnih razgovora",
+      "repeats_one": "Ubroji {{count}} ponovljen odgovor",
+      "repeats_few": "Ubroji {{count}} ponovljena odgovora",
+      "repeats_other": "Ubroji {{count}} ponovljenih odgovora",
       "clear": "Ukloni filtere"
     },
     "summary": {
@@ -454,12 +460,14 @@
       "status": "Status",
       "answers": "Odgovori",
       "test": "Proba",
+      "repeat": "Ponovljen",
       "empty": "Nema odgovora.",
       "more": "Prikaži još"
     },
     "response": {
       "title": "Odgovor",
       "version": "Verzija",
+      "repeatOf": "Računa se odgovor iste osobe od {{when}}. Ovaj odgovor je ponovljen.",
       "openCall": "Otvori poziv",
       "answers": "Odgovori",
       "noVersion": "Pitanja postavljena u ovom odgovoru ne mogu da se pročitaju.",
@@ -502,6 +510,7 @@
         "receptionist": "Recepcioner",
         "sign": "QR znak",
         "test": "Proba",
+        "repeat": "Ponovljen",
         "cohorts": "Kohorte",
         "followUp": "Pristanak na kontakt",
         "contactName": "Ime kontakta",

@@ -19,7 +19,9 @@ import { fetchSurveyResponses, surveyResponsesQueryKey, type SurveyResponseData,
 // A response opens beside the list with its answers. The list shows the same
 // responses the figures above it count, and the columns that tell responses
 // apart show only where the period's responses differ in them. A survey with
-// cohorts gets a column that names the ones each response is in.
+// cohorts gets a column that names the ones each response is in. A test
+// conversation and a repeat, which the list holds only when the view counts
+// them, are marked as what they are.
 
 type Props = {
   businessId: string;
@@ -84,6 +86,7 @@ export function SurveyResponsesList({ businessId, surveyId, query, results, coho
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant={surveyResponseBadges[response.status]}>{t(`results.status.${response.status}`)}</Badge>
                       {response.test ? <Badge variant="outline">{t("results.responses.test")}</Badge> : null}
+                      {response.repeatOf ? <Badge variant="outline">{t("results.responses.repeat")}</Badge> : null}
                     </div>
                   </TableCell>
                   <TableCell className="text-end tabular-nums">{formatSurveyNumber(response.answers.filter((answer) => answer.status === "answered").length, locale)}</TableCell>

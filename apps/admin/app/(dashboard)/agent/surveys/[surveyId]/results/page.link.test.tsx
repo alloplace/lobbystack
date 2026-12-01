@@ -50,13 +50,15 @@ const scored = (suffix: string, score: number, values: Partial<SurveyResponseDat
 const RESPONSES = [scored("a4", 3), scored("a3", 5), scored("a2", 9), scored("a1", 10)];
 /** A test call that gave a 2: the survey has it, and no view shows it until the team's tests are asked for. */
 const TEST_CALL = scored("a9", 2, { test: true, channel: "web_voice" });
+/** A second call of the person who gave a 3, an hour later: a repeat, which no view shows until the repeats are asked for. */
+const REPEAT_CALL = scored("a8", 1, { startedAt: "2026-11-30T22:15:00.000Z", repeatOf: { id: surveyId("a4"), startedAt: "2026-11-30T21:15:00.000Z" } });
 
 type Refusal = { status: number; body: unknown };
 type Options = {
   cohorts?: SurveyCohortData[];
   /** The responses that count, which the list shows. */
   responses?: SurveyResponseData[];
-  /** Responses the survey has and the view leaves out, as it does the team's tests. */
+  /** Responses the survey has and the view leaves out, as it does the team's tests and the repeats. */
   leftOut?: SurveyResponseData[];
   /** Answers a request itself, for the refusals a test is about. */
   refuse?: (call: SurveyApiCall) => Refusal | undefined;
@@ -90,7 +92,8 @@ function linkApi(options: Options = {}) {
         const view = inView(call.query);
         const counted = cohorts.map((entry) => ({ id: entry.id, name: entry.name, responses: view.filter((response) => isIn(entry, response).member).length }));
         const tests = leftOut.filter((response) => response.test).length;
-        return { status: 200, body: { results: view.length ? visitResults({ cohorts: counted, tests }) : surveyResults({ cohorts: counted, tests }) } };
+        const repeats = leftOut.filter((response) => response.repeatOf).length;
+        return { status: 200, body: { results: view.length ? visitResults({ cohorts: counted, tests, repeats }) : surveyResults({ cohorts: counted, tests, repeats }) } };
       }
       if (call.path === `${PATH}/responses`) {
         const only = call.query.get("response");
@@ -187,6 +190,21 @@ describe("a link to a survey's results that names a cohort and a response", () =
     expect(screen.getByText("No responses match what you chose.")).toBeTruthy();
     expect(screen.getByText("1 test conversation is left out. Turn on the switch above to count it.")).toBeTruthy();
     expect(listed()).toEqual([]);
+  });
+
+  it("opens a repeat's response, which the page leaves out until its repeats are asked for", async () => {
+    const api = linkApi({ leftOut: [REPEAT_CALL] });
+    await openAt(`cohort=${DETRACTORS.id}&response=${REPEAT_CALL.id}`);
+    const response = await panel();
+    expect(response.getByText("Repeat")).toBeTruthy();
+    expect((response.getByText(/is the one that counts/).textContent ?? "").replace(/\s/g, " ")).toBe("The same person's response of Nov 30, 2026, 3:15 PM is the one that counts. This one is a repeat.");
+    // A repeat is sorted into cohorts like any response.
+    expect(panelCohorts()).toEqual([["Detractors", "Recommend is at most 6"]]);
+    await closePanel();
+    // The page behind it still counts no repeats, and offers to.
+    expect(api.asked("results")).toEqual([{ cohort: DETRACTORS.id }]);
+    await waitFor(() => expect(listed()).toEqual([surveyId("a4"), surveyId("a3")]));
+    expect(screen.getByRole("switch", { name: "Count 1 repeat response" }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("opens for everyone on the team, as the results do", async () => {

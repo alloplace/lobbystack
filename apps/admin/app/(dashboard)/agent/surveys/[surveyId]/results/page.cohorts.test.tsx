@@ -818,8 +818,8 @@ describe("the cohorts a response is in", () => {
     await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
     const [headings, ...lines] = (await saveFile.mock.calls[0]![0].text()).split("\r\n");
-    expect(headings!.split(",").slice(9, 12)).toEqual(["Test", "Cohorts", "May follow up"]);
-    // The cell after the test mark, which is "No" for each of these.
-    expect(lines.slice(0, 4).map((line) => /,No,([^,]*),/.exec(line)?.[1])).toEqual(["Detractors; Treatments", "Detractors", "Treatments", ""]);
+    expect(headings!.split(",").slice(9, 13)).toEqual(["Test", "Repeat", "Cohorts", "May follow up"]);
+    // The cell after the test and repeat marks, which are "No" for each of these.
+    expect(lines.slice(0, 4).map((line) => /,No,No,([^,]*),/.exec(line)?.[1])).toEqual(["Detractors; Treatments", "Detractors", "Treatments", ""]);
   });
 });

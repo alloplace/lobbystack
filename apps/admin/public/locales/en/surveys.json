@@ -316,6 +316,8 @@
     "emptyNarrowed": "No responses match what you chose.",
     "emptyTests_one": "{{count}} test conversation is left out. Turn on the switch above to count it.",
     "emptyTests_other": "{{count}} test conversations are left out. Turn on the switch above to count them.",
+    "emptyRepeats_one": "{{count}} repeat response is left out. Turn on the switch above to count it.",
+    "emptyRepeats_other": "{{count}} repeat responses are left out. Turn on the switch above to count them.",
     "spoken": "Spoken",
     "typed": "Typed",
     "yes": "Yes",
@@ -348,6 +350,8 @@
       "notInPeriod": "Not in this period",
       "tests_one": "Count {{count}} test conversation",
       "tests_other": "Count {{count}} test conversations",
+      "repeats_one": "Count {{count}} repeat response",
+      "repeats_other": "Count {{count}} repeat responses",
       "clear": "Clear filters"
     },
     "summary": {
@@ -443,12 +447,14 @@
       "status": "Status",
       "answers": "Answers",
       "test": "Test",
+      "repeat": "Repeat",
       "empty": "No responses.",
       "more": "Show more"
     },
     "response": {
       "title": "Response",
       "version": "Version",
+      "repeatOf": "The same person's response of {{when}} is the one that counts. This one is a repeat.",
       "openCall": "Open the call",
       "answers": "Answers",
       "noVersion": "The questions this response was asked couldn't be read.",
@@ -490,6 +496,7 @@
         "receptionist": "Receptionist",
         "sign": "QR sign",
         "test": "Test",
+        "repeat": "Repeat",
         "cohorts": "Cohorts",
         "followUp": "May follow up",
         "contactName": "Contact name",

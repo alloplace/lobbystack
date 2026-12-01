@@ -24,8 +24,9 @@ import type { SurveyResponseData, SurveyResponsePageData } from "./survey-result
 // respondent's contact details arrive only when they said yes to a
 // follow-up, so the panel shows them when it has them and says so when the
 // respondent said no. A response in one of the survey's cohorts names it,
-// with the comparison that put it there. Answers, words, contact details and
-// those comparisons stay out of session replays.
+// with the comparison that put it there, and a repeat says which response
+// of the same person counts in its place. Answers, words, contact details
+// and those comparisons stay out of session replays.
 
 type Version = SurveyResponsePageData["versions"][number];
 
@@ -67,9 +68,11 @@ function ResponseBody({ response, version, timezone, cohorts }: { response: Surv
         <div className="flex flex-wrap gap-2 pt-1">
           <Badge variant={surveyResponseBadges[response.status]}>{t(`results.status.${response.status}`)}</Badge>
           {response.test ? <Badge variant="outline">{t("results.responses.test")}</Badge> : null}
+          {response.repeatOf ? <Badge variant="outline">{t("results.responses.repeat")}</Badge> : null}
         </div>
       </SheetHeader>
       <div className="flex flex-col gap-6 p-6">
+        {response.repeatOf ? <p className="text-sm text-muted-foreground">{t("results.response.repeatOf", { when: formatSurveyMoment(response.repeatOf.startedAt, locale, timezone) })}</p> : null}
         <div className="grid grid-cols-2 gap-4">
           <MetadataField label={t("results.filters.channel")} value={getChannelLabel(response.channel, t)} />
           {response.receptionist ? <MetadataField label={t("results.filters.receptionist")} value={response.receptionist.name} /> : null}

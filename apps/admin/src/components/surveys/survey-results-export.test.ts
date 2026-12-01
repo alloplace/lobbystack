@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 // The headings of a survey without cohorts, in the file's order.
-const fixed = { response: "Response", started: "Started (America/Regina)", startedUtc: "Started (UTC)", status: "Status", channel: "Channel", language: "Language", version: "Version", receptionist: "Receptionist", sign: "QR sign", test: "Test", followUp: "May follow up", contactName: "Contact name", contactPhone: "Contact phone", contactEmail: "Contact email" };
+const fixed = { response: "Response", started: "Started (America/Regina)", startedUtc: "Started (UTC)", status: "Status", channel: "Channel", language: "Language", version: "Version", receptionist: "Receptionist", sign: "QR sign", test: "Test", repeat: "Repeat", followUp: "May follow up", contactName: "Contact name", contactPhone: "Contact phone", contactEmail: "Contact email" };
 const columns = { ...fixed, cohorts: "Cohorts" };
 const words: SurveyExportWords = {
   columns,
@@ -33,7 +33,7 @@ describe("an export's rows", () => {
 
   it("hold one row to a response, with its answers under their questions", () => {
     const [, row] = visitRows([visitResponse("a1", { sign: WAITING_ROOM_SIGN, channel: "web_voice" })]);
-    expect(row).toEqual([surveyId("a1"), "at 2026-11-30T21:15:00.000Z", "2026-11-30T21:15:00.000Z", "status:completed", "channel:web_voice", "language:en", 2, SURVEY_LINE.name, "Waiting room", "No", "", "", "", "", 9, "", "Check-up"]);
+    expect(row).toEqual([surveyId("a1"), "at 2026-11-30T21:15:00.000Z", "2026-11-30T21:15:00.000Z", "status:completed", "channel:web_voice", "language:en", 2, SURVEY_LINE.name, "Waiting room", "No", "No", "", "", "", "", 9, "", "Check-up"]);
   });
 
   it("keep a number a number, so a spreadsheet can average the column", () => {
@@ -65,9 +65,18 @@ describe("an export's rows", () => {
       visitResponse("a2", { followUp: false }),
       visitResponse("a3", { test: true, language: null, receptionist: null, version: null }),
     ]);
-    expect(agreed!.slice(9, FIXED)).toEqual(["No", "Yes", "Ada Park", "+13065550100", "ada@example.com"]);
-    expect(refused!.slice(9, FIXED)).toEqual(["No", "No", "", "", ""]);
-    expect(unasked!.slice(5, FIXED)).toEqual(["", null, "", "", "Yes", "", "", "", ""]);
+    expect(agreed!.slice(11, FIXED)).toEqual(["Yes", "Ada Park", "+13065550100", "ada@example.com"]);
+    expect(refused!.slice(11, FIXED)).toEqual(["No", "", "", ""]);
+    expect(unasked!.slice(5, FIXED)).toEqual(["", null, "", "", "Yes", "No", "", "", "", ""]);
+  });
+
+  it("say whether a response is a repeat of one the same person gave before, beside the test mark", () => {
+    const [headings, counted, repeat] = visitRows([visitResponse("a1"), visitResponse("a2", { repeatOf: { id: surveyId("a1"), startedAt: "2026-11-30T21:15:00.000Z" } })]);
+    expect(headings!.slice(9, 11)).toEqual(["Test", "Repeat"]);
+    expect(counted!.slice(9, 11)).toEqual(["No", "No"]);
+    expect(repeat!.slice(9, 11)).toEqual(["No", "Yes"]);
+    // The file says that a response is a repeat, and not of which: the response it stands behind may not be in the file.
+    expect(repeat).not.toContain(surveyId("a1"));
   });
 
   describe("of a survey with cohorts", () => {
@@ -75,15 +84,15 @@ describe("an export's rows", () => {
     const detractors = { id: surveyId("c1"), name: "Detractors", reason: "recommend ≤ 6" };
     const firstVisits = { id: surveyId("c2"), name: "First visits, new patients", reason: "visit_type = new" };
 
-    it("name the cohorts each response is in, in one column between the test mark and the follow-up", () => {
+    it("name the cohorts each response is in, in one column between the repeat mark and the follow-up", () => {
       const [headings, both, one, none] = withCohorts([visitResponse("a1", { cohorts: [detractors, firstVisits] }), visitResponse("a2", { cohorts: [detractors] }), visitResponse("a3")]);
-      expect(headings).toEqual([...Object.values(fixed).slice(0, 10), "Cohorts", ...Object.values(fixed).slice(10), "Recommend", "What went wrong", "Visit type"]);
+      expect(headings).toEqual([...Object.values(fixed).slice(0, 11), "Cohorts", ...Object.values(fixed).slice(11), "Recommend", "What went wrong", "Visit type"]);
       // A name may hold a comma, so the names are set apart by a semicolon.
-      expect(both![10]).toBe("Detractors; First visits, new patients");
-      expect(one![10]).toBe("Detractors");
-      expect(none![10]).toBe("");
+      expect(both![11]).toBe("Detractors; First visits, new patients");
+      expect(one![11]).toBe("Detractors");
+      expect(none![11]).toBe("");
       // The columns after it are the same ones, one place on.
-      expect(both!.slice(11)).toEqual(["", "", "", "", 9, "", "Check-up"]);
+      expect(both!.slice(12)).toEqual(["", "", "", "", 9, "", "Check-up"]);
     });
 
     it("never write why a response is in a cohort", () => {

@@ -14,7 +14,7 @@ import { readSurveyExport, SURVEY_EXPORT_MAX_RESPONSES, surveyExportFileName, su
 import { formatSurveyMoment, formatSurveyNumber, surveyLanguageName } from "./survey-results-format";
 import type { SurveyResultsData } from "./survey-results-queries";
 
-const columns = ["response", "started", "startedUtc", "status", "channel", "language", "version", "receptionist", "sign", "test", "cohorts", "followUp", "contactName", "contactPhone", "contactEmail"] as const;
+const columns = ["response", "started", "startedUtc", "status", "channel", "language", "version", "receptionist", "sign", "test", "repeat", "cohorts", "followUp", "contactName", "contactPhone", "contactEmail"] as const;
 
 type Props = {
   businessId: string;

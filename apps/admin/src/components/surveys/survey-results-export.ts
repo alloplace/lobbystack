@@ -15,7 +15,7 @@ type Version = SurveyResponsePageData["versions"][number];
 
 /** The words an export is written in: its headings, and the values that aren't a respondent's own. */
 export type SurveyExportWords = {
-  columns: Record<"response" | "started" | "startedUtc" | "status" | "channel" | "language" | "version" | "receptionist" | "sign" | "test" | "cohorts" | "followUp" | "contactName" | "contactPhone" | "contactEmail", string>;
+  columns: Record<"response" | "started" | "startedUtc" | "status" | "channel" | "language" | "version" | "receptionist" | "sign" | "test" | "repeat" | "cohorts" | "followUp" | "contactName" | "contactPhone" | "contactEmail", string>;
   yes: string;
   no: string;
   status: (status: SurveyResponseData["status"]) => string;
@@ -88,7 +88,7 @@ export function surveyExportRows(input: { questions: readonly SurveyResultsQuest
   const yesNo = (value: boolean | null) => (value === null ? "" : value ? words.yes : words.no);
   const cohorts = (cell: CsvCell) => (input.cohorts ? [cell] : []);
   return [
-    [columns.response, columns.started, columns.startedUtc, columns.status, columns.channel, columns.language, columns.version, columns.receptionist, columns.sign, columns.test, ...cohorts(columns.cohorts), columns.followUp, columns.contactName, columns.contactPhone, columns.contactEmail, ...questionHeadings(questions)],
+    [columns.response, columns.started, columns.startedUtc, columns.status, columns.channel, columns.language, columns.version, columns.receptionist, columns.sign, columns.test, columns.repeat, ...cohorts(columns.cohorts), columns.followUp, columns.contactName, columns.contactPhone, columns.contactEmail, ...questionHeadings(questions)],
     ...responses.map((response) => [
       response.id,
       words.started(response.startedAt),
@@ -100,6 +100,7 @@ export function surveyExportRows(input: { questions: readonly SurveyResultsQuest
       response.receptionist?.name ?? "",
       response.sign?.label ?? "",
       yesNo(response.test),
+      yesNo(response.repeatOf !== null),
       ...cohorts(response.cohorts.map((cohort) => cohort.name).join(COHORT_SEPARATOR)),
       yesNo(response.followUp),
       response.contact?.name ?? "",

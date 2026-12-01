@@ -74,15 +74,23 @@ describe("the query a view asks the routes with", () => {
     expect(Object.fromEntries(query)).toEqual({ from: "2026-11-24", to: "2026-11-30", channel: "web_chat", receptionist: "r-1", sign: "none", language: "fr", cohort: "c-1", tests: "1" });
   });
 
+  it("asks for the team's tests and for repeats apart, each only when it counts them", () => {
+    expect(surveyResultsQuery(view({ includeRepeats: true }), "2026-11-30").toString()).toBe("repeats=1");
+    expect(surveyResultsQuery(view({ includeTests: true }), "2026-11-30").toString()).toBe("tests=1");
+    expect(Object.fromEntries(surveyResultsQuery(view({ includeTests: true, includeRepeats: true }), "2026-11-30"))).toEqual({ tests: "1", repeats: "1" });
+  });
+
   it("names no days for a period that can't be worked out yet", () => {
     expect(surveyResultsQuery(view({ period: "last7", channel: "voice" }), undefined).toString()).toBe("channel=voice");
   });
 });
 
 describe("whether a view leaves responses out", () => {
-  it("is no for everything, with or without the team's tests", () => {
+  it("is no for everything, with or without the team's tests and the repeats", () => {
     expect(surveyViewIsNarrowed(SURVEY_RESULTS_EVERYTHING)).toBe(false);
     expect(surveyViewIsNarrowed(view({ includeTests: true }))).toBe(false);
+    expect(surveyViewIsNarrowed(view({ includeRepeats: true }))).toBe(false);
+    expect(surveyViewIsNarrowed(view({ includeTests: true, includeRepeats: true }))).toBe(false);
   });
 
   it("is yes for a period or any choice", () => {

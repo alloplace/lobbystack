@@ -322,6 +322,9 @@
     "emptyTests_one": "{{count}} conversation de test est exclue. Activez l'interrupteur ci-dessus pour la compter.",
     "emptyTests_many": "{{count}} conversations de test sont exclues. Activez l'interrupteur ci-dessus pour les compter.",
     "emptyTests_other": "{{count}} conversations de test sont exclues. Activez l'interrupteur ci-dessus pour les compter.",
+    "emptyRepeats_one": "{{count}} réponse répétée est exclue. Activez l'interrupteur ci-dessus pour la compter.",
+    "emptyRepeats_many": "{{count}} réponses répétées sont exclues. Activez l'interrupteur ci-dessus pour les compter.",
+    "emptyRepeats_other": "{{count}} réponses répétées sont exclues. Activez l'interrupteur ci-dessus pour les compter.",
     "spoken": "À voix haute",
     "typed": "Par écrit",
     "yes": "Oui",
@@ -355,6 +358,9 @@
       "tests_one": "Compter {{count}} conversation de test",
       "tests_many": "Compter {{count}} conversations de test",
       "tests_other": "Compter {{count}} conversations de test",
+      "repeats_one": "Compter {{count}} réponse répétée",
+      "repeats_many": "Compter {{count}} réponses répétées",
+      "repeats_other": "Compter {{count}} réponses répétées",
       "clear": "Effacer les filtres"
     },
     "summary": {
@@ -454,12 +460,14 @@
       "status": "État",
       "answers": "Réponses",
       "test": "Test",
+      "repeat": "Répétée",
       "empty": "Aucune réponse.",
       "more": "Afficher plus"
     },
     "response": {
       "title": "Réponse",
       "version": "Version",
+      "repeatOf": "La réponse de la même personne du {{when}} est celle qui compte. Celle-ci est une réponse répétée.",
       "openCall": "Ouvrir l'appel",
       "answers": "Réponses",
       "noVersion": "Impossible de lire les questions posées pour cette réponse.",
@@ -502,6 +510,7 @@
         "receptionist": "Réceptionniste",
         "sign": "Affiche QR",
         "test": "Test",
+        "repeat": "Répétée",
         "cohorts": "Cohortes",
         "followUp": "Suivi accepté",
         "contactName": "Nom du contact",
