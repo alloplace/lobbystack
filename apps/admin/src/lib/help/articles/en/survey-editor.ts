@@ -28,6 +28,7 @@ const article: HelpArticle = {
   fields: [
     {
       title: "About the survey",
+      description: "A website chat also shows what the survey is for, who reads the answers and how long it takes on a card, before the visitor's first message.",
       fields: [
         { name: "Name", requirement: "required", description: "What your team calls the survey. The people who answer never hear it. Up to 80 characters. A change applies as soon as you save." },
         { name: "What the survey is for", requirement: "conditional", description: "One line the receptionist can say, such as \"To hear how your visit went\". Up to 200 characters. A draft saves without it, and publishing needs it." },
@@ -38,7 +39,7 @@ const article: HelpArticle = {
     {
       title: "Opening and closing",
       fields: [
-        { name: "Opening", requirement: "conditional", description: "What the receptionist says first. It then says that it is an AI and that the conversation is recorded, and asks whether to start, so don't end your words with a question. Up to 400 characters. Publishing needs it." },
+        { name: "Opening", requirement: "conditional", description: "What the receptionist says first. It then says that it is an AI and that the conversation is recorded, and asks whether to start, so don't end your words with a question. A website chat shows the opening as its first message, with the same question after it. Up to 400 characters. Publishing needs it." },
         { name: "Closing", requirement: "conditional", description: "What the receptionist says after the last question. Up to 300 characters. Publishing needs it." },
       ],
     },
