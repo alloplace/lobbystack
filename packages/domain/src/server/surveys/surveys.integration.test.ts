@@ -29,13 +29,14 @@ import {
   type Database,
   type DatabaseTransaction,
 } from "@lobbystack/db";
-import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORMAT, SURVEY_QUOTE_MAX_LENGTH, validateSurveyDefinition, type BusinessContextSnapshot, type SurveyDefinition, type SurveyFillEntry } from "@lobbystack/shared";
+import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORMAT, SURVEY_QUOTE_MAX_LENGTH, surveyFill, validateSurveyDefinition, type BusinessContextSnapshot, type SurveyDefinition, type SurveyFillEntry } from "@lobbystack/shared";
 
 import { snapshotForReceptionist } from "../../snapshot";
 import { deleteBusiness } from "../businessDeletion";
 import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
 import { followEntryLink } from "../entryLinks";
 import { loadLatestBusinessSnapshot, refreshBusinessSnapshot } from "../knowledge";
+import { saveLiveCallTurn } from "../liveCalls";
 import { archiveReceptionistInTransaction, createReceptionistInTransaction, makeDefaultReceptionistInTransaction, restoreReceptionistInTransaction, setReceptionistStatusInTransaction } from "../receptionists";
 import { createBusiness } from "../tenancy";
 import { completeCall } from "../voice";
@@ -1416,6 +1417,55 @@ describe.skipIf(!testUrl)("the reading of a finished call's answers, against Pos
       expect(await saved()).toHaveLength(2);
       expect((await saved())[0]).toMatchObject({ status: "answered", value: 4 });
       expect(await response()).toMatchObject({ status: "completed", language: "fr" });
+    });
+  });
+
+  it("goes from the turns a call saved to its typed answers, as the worker's job does with a model's reading", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { draft: { definition: longerDraft(), revision: 1 } } }));
+      const published = await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: survey.id, draftRevision: 2 }));
+      const call = await surveyCall(tx, cafe);
+      const responseId = (await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: published.currentVersion!.id, receptionistId: cafe.visitsId, channel: "voice", callId: call.callId }))!;
+      // The call's turns, saved as the worker saves them while it runs.
+      const spoken: Array<["caller" | "assistant", string]> = [
+        ["assistant", "Thanks for taking our short visit survey. Shall we start?"],
+        ["caller", "Yeah, go ahead."],
+        ["assistant", "From 0 to 10, how likely are you to recommend us to a friend?"],
+        ["caller", "Hmm. [pressed 1] [pressed 0]"],
+        ["assistant", "Ten, thank you. What is the main reason for your score?"],
+        ["caller", "The baristas remembered my order, which was nice."],
+        ["assistant", "Was this your first visit?"],
+        ["caller", "No, I come every week."],
+      ];
+      for (const [index, [speaker, text]] of spoken.entries()) await asWorker(tx, () => saveLiveCallTurn(cafe.context, { businessId: cafe.businessId, callId: call.callId, sequence: index + 1, speaker, text }));
+      expect(await endCall(tx, cafe, call.callId, new Date())).toBe(true);
+      expect(await fillJobs(tx, cafe, responseId)).toHaveLength(1);
+
+      const input = await asWorker(tx, () => loadSurveyFillInput(cafe.context, { businessId: cafe.businessId, responseId }));
+      if (input?.kind !== "call") throw new Error("Expected a call's response to read.");
+      expect(input.turns).toEqual(spoken.map(([speaker, text]) => ({ respondent: speaker === "caller", text })));
+      // What a model proposed: a misread press, a reworded reason, and an answer in the caller's words.
+      const fill = surveyFill(input.definition, {
+        said: input.turns.filter((turn) => turn.respondent).map((turn) => turn.text),
+        proposals: [
+          { key: "recommend", status: "answered", value: "1", quote: "[pressed 1] [pressed 0]" },
+          { key: "why", status: "answered", quote: "The staff remembered my order" },
+          { key: "first_visit", status: "answered", value: "no", quote: "No, I come every week." },
+        ],
+        context: { today: input.callDay },
+      });
+      expect(fill.counts).toMatchObject({ answered: 2, unverified: 1 });
+      expect(await asWorker(tx, () => saveCallSurveyFill(cafe.context, { businessId: cafe.businessId, responseId, entries: fill.entries, status: fill.status, language: "en" }))).toBe(true);
+
+      expect(await tx.select({ key: surveyAnswers.questionKey, status: surveyAnswers.status, value: surveyAnswers.value, quote: surveyAnswers.quote, source: surveyAnswers.source }).from(surveyAnswers).where(eq(surveyAnswers.responseId, responseId)).orderBy(asc(surveyAnswers.questionKey))).toEqual([
+        { key: "first_visit", status: "answered", value: false, quote: "No, I come every week", source: "voice" },
+        // The keys the caller pressed are the answer, whatever the model made of them.
+        { key: "recommend", status: "answered", value: 10, quote: "[pressed 1] [pressed 0]", source: "keypad" },
+      ]);
+      // The reason the model reworded was never said, so it isn't kept, and the response isn't complete.
+      expect(await tx.select({ status: surveyResponses.status, language: surveyResponses.language, contactId: surveyResponses.contactId }).from(surveyResponses).where(eq(surveyResponses.id, responseId))).toEqual([{ status: "partial", language: "en", contactId: call.contactId }]);
     });
   });
 
