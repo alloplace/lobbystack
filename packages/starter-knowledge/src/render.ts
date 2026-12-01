@@ -98,7 +98,9 @@ export function renderStarterText(template: string, facts: StarterFacts, industr
     else filled += factValue(facts, path.slice("business.".length)) ?? "";
   });
   // A section left out can leave two spaces or a space before a full stop behind.
-  return filled.replace(/[ \t]{2,}/g, " ").replace(/ +([.,;:!?])/g, "$1").replace(/ +\n/g, "\n").trim();
+  // Each run of spaces and tabs becomes one space first, so the next two need
+  // only look for a single space, which takes no backtracking.
+  return filled.replace(/[ \t]{2,}/g, " ").replace(/ ([.,;:!?])/g, "$1").replace(/ \n/g, "\n").trim();
 }
 
 /** Every placeholder a text uses, as written, such as business.phone or #business.city. */
