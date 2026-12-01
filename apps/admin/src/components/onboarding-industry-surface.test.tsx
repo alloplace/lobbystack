@@ -29,13 +29,13 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); language.current = "en"; });
 
-function setup(answer: () => Response = () => Response.json({ ok: true, stage: "complete" })) {
+function setup(answer: () => Response = () => Response.json({ ok: true, stage: "complete" }), offered?: readonly string[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Harbour Strata", active: true }] });
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => answer());
   vi.stubGlobal("fetch", fetchMock);
-  render(<QueryClientProvider client={client}><OnboardingIndustrySurface /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><OnboardingIndustrySurface offered={offered} /></QueryClientProvider>);
   return fetchMock;
 }
 
@@ -47,16 +47,52 @@ function sent(fetchMock: ReturnType<typeof setup>) {
 }
 
 const industryButtons = () => screen.getAllByRole("button", { pressed: false }).concat(screen.queryAllByRole("button", { pressed: true })).filter((button) => button.hasAttribute("aria-pressed"));
+/** What a screen reader says for a card: the industry's name, which its aria-labelledby points to, and the line under it, its description. */
+const cardName = (button: Element | null | undefined) => document.getElementById(button?.getAttribute("aria-labelledby") ?? "")?.textContent;
+const cardSummary = (button: Element | null | undefined) => document.getElementById(button?.getAttribute("aria-describedby") ?? "")?.textContent;
+const industry = (key: string) => STARTER_INDUSTRIES.find((candidate) => candidate.key === key)!;
 
 describe("onboarding's industry step", () => {
   it("lists every industry, grouped, with strata property management first", async () => {
     setup();
     const groups = await screen.findAllByRole("region");
     expect(groups.map((group) => within(group).getByRole("heading").textContent)[0]).toBe("starterKnowledge.groups.property");
-    expect(within(groups[0]!).getAllByRole("button")[0]?.textContent).toBe("Strata property management");
+    expect(cardName(within(groups[0]!).getAllByRole("button")[0])).toBe("Strata property management");
     expect(industryButtons()).toHaveLength(STARTER_INDUSTRIES.length);
     // Other local business closes the list.
-    expect(within(groups.at(-1)!).getAllByRole("button").at(-1)?.textContent).toBe("Other local business");
+    expect(cardName(within(groups.at(-1)!).getAllByRole("button").at(-1))).toBe("Other local business");
+  });
+
+  it("puts the real estate group right after property management, the brokerage before the agent", async () => {
+    setup();
+    const groups = await screen.findAllByRole("region");
+    expect(groups.slice(0, 3).map((group) => within(group).getByRole("heading").textContent)).toEqual(["starterKnowledge.groups.property", "starterKnowledge.groups.real_estate", "starterKnowledge.groups.home_services"]);
+    expect(within(groups[0]!).getAllByRole("button").map(cardName)).toEqual(["Strata property management", "Property management (rentals)"]);
+    expect(within(groups[1]!).getAllByRole("button").map(cardName)).toEqual(["Real estate brokerage", "Real estate agent"]);
+  });
+
+  it("says under each industry's name what its starter knowledge covers, as the card's description", async () => {
+    setup();
+    const strata = await screen.findByRole("button", { name: "Strata property management" });
+    expect(cardSummary(strata)).toBe(industry("strata_management").summaries.en);
+    for (const button of industryButtons()) {
+      const listed = STARTER_INDUSTRIES.find((candidate) => candidate.names.en === cardName(button));
+      expect(cardSummary(button), cardName(button) ?? "").toBe(listed?.summaries.en);
+      // The name alone is the button's name, so the line under it isn't read as part of it.
+      expect(button.textContent).toBe(`${listed?.names.en}${listed?.summaries.en}`);
+    }
+  });
+
+  it("shows only the industries the deployment offers, in its order", async () => {
+    const fetchMock = setup(undefined, ["real_estate_agent", "real_estate_brokerage"]);
+    const groups = await screen.findAllByRole("region");
+    expect(groups.map((group) => within(group).getByRole("heading").textContent)).toEqual(["starterKnowledge.groups.real_estate"]);
+    expect(industryButtons().map(cardName)).toEqual(["Real estate agent", "Real estate brokerage"]);
+    expect(screen.queryByRole("button", { name: "Strata property management" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Real estate brokerage" }));
+    await userEvent.click(screen.getByRole("button", { name: "industry.finish" }));
+    await waitFor(() => expect(route.router.push).toHaveBeenCalledWith("/"));
+    expect(sent(fetchMock)).toMatchObject({ industry: "real_estate_brokerage", starterKnowledge: true });
   });
 
   it("finishes with the industry picked and its starter answers, and opens the dashboard", async () => {
@@ -108,7 +144,7 @@ describe("onboarding's industry step", () => {
     setup();
     await screen.findByRole("button", { name: "Strata property management" });
     await userEvent.tab();
-    expect(document.activeElement?.textContent).toBe("Strata property management");
+    expect(cardName(document.activeElement)).toBe("Strata property management");
     await userEvent.keyboard("{Enter}");
     expect(screen.getByRole("button", { name: "Strata property management" }).getAttribute("aria-pressed")).toBe("true");
   });
@@ -118,10 +154,12 @@ describe("onboarding's industry step", () => {
     ["es", "Administración de condominios (strata)"],
     ["sr", "Upravljanje stambenim zajednicama (strata)"],
     ["en", "Strata property management"],
-  ])("names the industries in the interface's language: %s", async (locale, name) => {
+  ] as const)("names and describes the industries in the interface's language: %s", async (locale, name) => {
     language.current = locale;
     setup();
-    expect((await screen.findAllByRole("region"))[0]?.querySelector("button")?.textContent).toBe(name);
+    const first = (await screen.findAllByRole("region"))[0]?.querySelector("button");
+    expect(cardName(first)).toBe(name);
+    expect(cardSummary(first)).toBe(industry("strata_management").summaries[locale]);
   });
 
   it("shows the server's refusal and stays on the step", async () => {

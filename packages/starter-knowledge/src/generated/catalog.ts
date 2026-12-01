@@ -15,6 +15,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "es": "Administración de condominios (strata)",
    "sr": "Upravljanje stambenim zajednicama (strata)"
   },
+  "summaries": {
+   "en": "Leaks and building emergencies, strata fees, bylaws and records, Form B requests and move bookings.",
+   "fr": "Fuites et urgences d'immeuble, frais de copropriété, règlements et registres, formulaire B et déménagements.",
+   "es": "Fugas y emergencias del edificio, cuotas de condominio, reglamentos y registros, formulario B y mudanzas.",
+   "sr": "Curenja i hitni slučajevi u zgradi, naknade, pravila i dokumenta zajednice, obrazac B i selidbe."
+  },
   "phrases": {
    "en": "a strata management company",
    "fr": "une entreprise de gestion de copropriétés"
@@ -49,6 +55,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "es": "Administración de propiedades en alquiler",
    "sr": "Upravljanje stanovima za izdavanje"
   },
+  "summaries": {
+   "en": "Rental viewings and applications, repair requests and emergencies, rent, notices and moving out.",
+   "fr": "Visites et demandes de location, réparations et urgences, loyer, avis et départ du logement.",
+   "es": "Visitas y solicitudes de alquiler, reparaciones y emergencias, renta, avisos y salida de la vivienda.",
+   "sr": "Razgledanja i prijave za zakup, popravke i hitni slučajevi, kirija, otkazi i iseljenje."
+  },
   "phrases": {
    "en": "a property management company",
    "fr": "une entreprise de gestion locative"
@@ -78,9 +90,103 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
   ]
  },
  {
-  "key": "plumbing",
+  "key": "real_estate_brokerage",
   "version": 1,
   "order": 3,
+  "group": "real_estate",
+  "icon": "briefcase-business",
+  "names": {
+   "en": "Real estate brokerage",
+   "fr": "Agence immobilière",
+   "es": "Agencia inmobiliaria",
+   "sr": "Agencija za nekretnine"
+  },
+  "summaries": {
+   "en": "For an office with several agents. Reaching the right agent, listings and showings, deposits, documents and complaints.",
+   "fr": "Pour un bureau de plusieurs courtiers. Joindre le bon courtier, propriétés et visites, acomptes, documents et plaintes.",
+   "es": "Para una oficina con varios agentes. Contactar al agente indicado, propiedades y visitas, depósitos, documentos y quejas.",
+   "sr": "Za kancelariju sa više agenata. Kontakt sa pravim agentom, oglasi i razgledanja, depoziti, dokumenta i žalbe."
+  },
+  "phrases": {
+   "en": "a real estate brokerage",
+   "fr": "une agence immobilière"
+  },
+  "keywords": [
+   "real estate brokerage",
+   "brokerage",
+   "real estate broker",
+   "real estate office",
+   "real estate company",
+   "realty",
+   "managing broker",
+   "broker of record",
+   "homes for sale",
+   "agence immobilière",
+   "courtage immobilier",
+   "dirigeant d'agence",
+   "immobilier",
+   "agencia inmobiliaria",
+   "inmobiliaria",
+   "bienes raíces",
+   "agencija za nekretnine",
+   "nekretnine"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "real_estate_agent",
+  "version": 1,
+  "order": 4,
+  "group": "real_estate",
+  "icon": "map-pin-house",
+  "names": {
+   "en": "Real estate agent",
+   "fr": "Courtier immobilier",
+   "es": "Agente inmobiliario",
+   "sr": "Agent za nekretnine"
+  },
+  "summaries": {
+   "en": "For an agent or a small team. Questions about a listing, showings and open houses, offers, home evaluations and deposits.",
+   "fr": "Pour un courtier ou une petite équipe. Questions sur une propriété, visites et visites libres, offres, évaluations et acomptes.",
+   "es": "Para un agente o un equipo pequeño. Preguntas sobre una propiedad, visitas y casas abiertas, ofertas, valuaciones y depósitos.",
+   "sr": "Za agenta ili mali tim. Pitanja o nekretnini, razgledanja i dani otvorenih vrata, ponude, procene i depoziti."
+  },
+  "phrases": {
+   "en": "a real estate agent's business",
+   "fr": "l'entreprise d'un courtier immobilier"
+  },
+  "keywords": [
+   "real estate agent",
+   "realtor",
+   "real estate",
+   "listing agent",
+   "buyer's agent",
+   "real estate team",
+   "homes for sale",
+   "showing",
+   "open house",
+   "home evaluation",
+   "courtier immobilier",
+   "courtière immobilière",
+   "immobilier",
+   "maisons à vendre",
+   "agente inmobiliario",
+   "bienes raíces",
+   "agent za nekretnine",
+   "nekretnine"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "plumbing",
+  "version": 1,
+  "order": 5,
   "group": "home_services",
   "icon": "droplets",
   "names": {
@@ -88,6 +194,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Plomberie",
    "es": "Plomería",
    "sr": "Vodoinstalaterske usluge"
+  },
+  "summaries": {
+   "en": "Leaks, floods and sewage backups, booking a plumber, estimates and payment.",
+   "fr": "Fuites, inondations et refoulements d'égout, réservation d'un plombier, estimations et paiement.",
+   "es": "Fugas, inundaciones y desbordes de drenaje, cita con un plomero, presupuestos y pago.",
+   "sr": "Curenja, poplave i izlivanje kanalizacije, zakazivanje vodoinstalatera, procene i plaćanje."
   },
   "phrases": {
    "en": "a plumbing business",
@@ -119,7 +231,7 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
  {
   "key": "hvac",
   "version": 1,
-  "order": 4,
+  "order": 6,
   "group": "home_services",
   "icon": "fan",
   "names": {
@@ -127,6 +239,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Chauffage et climatisation",
    "es": "Calefacción y aire acondicionado",
    "sr": "Grejanje i klimatizacija"
+  },
+  "summaries": {
+   "en": "No heat, gas smells and carbon monoxide alarms, repairs and service visits, quotes for new systems.",
+   "fr": "Pas de chauffage, odeurs de gaz et monoxyde de carbone, réparations et entretiens, soumissions.",
+   "es": "Sin calefacción, olor a gas y alarmas de monóxido de carbono, reparaciones, mantenimiento y cotizaciones.",
+   "sr": "Bez grejanja, miris gasa i alarmi za ugljen-monoksid, popravke i servis, ponude za nove sisteme."
   },
   "phrases": {
    "en": "a heating and air conditioning business",
@@ -160,7 +278,7 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
  {
   "key": "electrical",
   "version": 1,
-  "order": 5,
+  "order": 7,
   "group": "home_services",
   "icon": "zap",
   "names": {
@@ -168,6 +286,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Électricité",
    "es": "Electricidad",
    "sr": "Elektroinstalaterske usluge"
+  },
+  "summaries": {
+   "en": "Sparks, burning smells, downed lines and outages, permits, panel upgrades and EV chargers.",
+   "fr": "Étincelles, odeurs de brûlé, fils tombés et pannes, permis, panneaux et bornes de recharge.",
+   "es": "Chispas, olor a quemado, cables caídos y apagones, permisos, tableros y cargadores para autos eléctricos.",
+   "sr": "Varničenje, miris paljevine, pali vodovi i nestanci struje, dozvole, table i punjači za električna vozila."
   },
   "phrases": {
    "en": "an electrical contracting business",
@@ -198,7 +322,7 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
  {
   "key": "roofing",
   "version": 1,
-  "order": 6,
+  "order": 8,
   "group": "home_services",
   "icon": "house",
   "names": {
@@ -206,6 +330,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Toiture",
    "es": "Techos",
    "sr": "Krovopokrivački radovi"
+  },
+  "summaries": {
+   "en": "Roof leaks and storm damage, inspections, repair or replacement estimates and insurance questions.",
+   "fr": "Infiltrations d'eau et dommages de tempête, inspections, estimations et questions d'assurance.",
+   "es": "Goteras y daños por tormenta, inspecciones, presupuestos de reparación o cambio y preguntas de seguro.",
+   "sr": "Prokišnjavanje i štete od oluje, pregledi, procene popravke ili zamene i pitanja o osiguranju."
   },
   "phrases": {
    "en": "a roofing business",
@@ -237,7 +367,7 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
  {
   "key": "cleaning",
   "version": 1,
-  "order": 7,
+  "order": 9,
   "group": "home_services",
   "icon": "sparkles",
   "names": {
@@ -245,6 +375,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Services de nettoyage",
    "es": "Servicios de limpieza",
    "sr": "Usluge čišćenja"
+  },
+  "summaries": {
+   "en": "Regular, deep and move-out cleaning, what's included, getting ready, changes and prices.",
+   "fr": "Nettoyage régulier, en profondeur ou de départ, ce qui est compris, préparation, changements et prix.",
+   "es": "Limpieza regular, profunda y de mudanza, qué incluye, cómo prepararse, cambios y precios.",
+   "sr": "Redovno, dubinsko i čišćenje pri selidbi, šta je uključeno, priprema, izmene i cene."
   },
   "phrases": {
    "en": "a cleaning business",
@@ -276,7 +412,7 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
  {
   "key": "landscaping",
   "version": 1,
-  "order": 8,
+  "order": 10,
   "group": "home_services",
   "icon": "trees",
   "names": {
@@ -284,6 +420,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Aménagement paysager et déneigement",
    "es": "Jardinería y remoción de nieve",
    "sr": "Uređenje dvorišta i čišćenje snega"
+  },
+  "summaries": {
+   "en": "Lawn and garden care, seasonal contracts, snow clearing after a snowfall, quotes and weather delays.",
+   "fr": "Pelouse et jardin, contrats saisonniers, déneigement après une chute de neige, soumissions et météo.",
+   "es": "Césped y jardín, contratos de temporada, limpieza de nieve tras una nevada, cotizaciones y clima.",
+   "sr": "Travnjak i bašta, sezonski ugovori, čišćenje snega posle padavina, ponude i kašnjenja zbog vremena."
   },
   "phrases": {
    "en": "a landscaping and snow removal business",
@@ -317,7 +459,7 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
  {
   "key": "pest_control",
   "version": 1,
-  "order": 9,
+  "order": 11,
   "group": "home_services",
   "icon": "bug",
   "names": {
@@ -325,6 +467,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Extermination et gestion parasitaire",
    "es": "Control de plagas",
    "sr": "Suzbijanje štetočina"
+  },
+  "summaries": {
+   "en": "Mice, bed bugs, wasps and other pests, inspections, preparing for a treatment and follow-up visits.",
+   "fr": "Souris, punaises de lit, guêpes et autres parasites, inspections, préparation et visites de suivi.",
+   "es": "Ratones, chinches, avispas y otras plagas, inspecciones, preparación del tratamiento y visitas de control.",
+   "sr": "Miševi, stenice, ose i druge štetočine, pregledi, priprema za tretman i kontrolne posete."
   },
   "phrases": {
    "en": "a pest control business",
@@ -359,7 +507,7 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
  {
   "key": "locksmith",
   "version": 1,
-  "order": 10,
+  "order": 12,
   "group": "home_services",
   "icon": "key-round",
   "names": {
@@ -367,6 +515,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Serrurerie",
    "es": "Cerrajería",
    "sr": "Bravarske usluge"
+  },
+  "summaries": {
+   "en": "Home and car lockouts, a child or pet locked in a car, rekeying, key copies and break-ins.",
+   "fr": "Portes verrouillées, enfant ou animal enfermé dans une voiture, recodage, copies de clés et effractions.",
+   "es": "Puertas y autos cerrados, un niño o una mascota encerrados en un auto, cambio de llave, copias y robos.",
+   "sr": "Zaključana vrata stana ili auta, dete ili ljubimac zaključani u autu, nove šifre brava, kopije ključeva i provale."
   },
   "phrases": {
    "en": "a locksmith business",
@@ -397,7 +551,7 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
  {
   "key": "auto_repair",
   "version": 1,
-  "order": 11,
+  "order": 13,
   "group": "auto",
   "icon": "car",
   "names": {
@@ -405,6 +559,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Réparation automobile",
    "es": "Taller mecánico",
    "sr": "Auto-servis"
+  },
+  "summaries": {
+   "en": "Maintenance and repairs, warning lights, breakdowns and towing, estimates and pickup.",
+   "fr": "Entretien et réparations, témoins lumineux, pannes et remorquage, estimations et récupération.",
+   "es": "Mantenimiento y reparaciones, luces de advertencia, averías y grúa, presupuestos y entrega.",
+   "sr": "Održavanje i popravke, lampice upozorenja, kvarovi i šlepanje, procene i preuzimanje vozila."
   },
   "phrases": {
    "en": "an auto repair shop",
@@ -437,7 +597,7 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
  {
   "key": "salon_spa",
   "version": 1,
-  "order": 12,
+  "order": 14,
   "group": "personal_services",
   "icon": "scissors",
   "names": {
@@ -445,6 +605,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Salon de coiffure, barbier ou spa",
    "es": "Peluquería, barbería o spa",
    "sr": "Frizerski salon, berbernica ili spa"
+  },
+  "summaries": {
+   "en": "Booking and stylists, walk-ins, colour patch tests and reactions, cancellations and gift cards.",
+   "fr": "Réservations et coiffeurs, sans rendez-vous, tests cutanés et réactions, annulations et cartes-cadeaux.",
+   "es": "Reservas y estilistas, atención sin cita, pruebas de alergia al tinte, cancelaciones y tarjetas de regalo.",
+   "sr": "Zakazivanje i frizeri, dolazak bez zakazivanja, probe na boju i reakcije, otkazivanja i poklon-kartice."
   },
   "phrases": {
    "en": "a hair, beauty and spa business",
@@ -488,6 +654,12 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "fr": "Autre entreprise locale",
    "es": "Otro negocio local",
    "sr": "Drugi lokalni posao"
+  },
+  "summaries": {
+   "en": "Booking, messages, quotes, payment and follow-up for a business that isn't on this list.",
+   "fr": "Réservations, messages, soumissions, paiement et suivi pour une entreprise absente de cette liste.",
+   "es": "Reservas, mensajes, cotizaciones, pago y seguimiento para un negocio que no está en esta lista.",
+   "sr": "Zakazivanje, poruke, ponude, plaćanje i praćenje za posao koji nije na ovoj listi."
   },
   "phrases": {
    "en": "a local business",

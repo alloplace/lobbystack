@@ -22,7 +22,7 @@ export function onboardingStagePath(stage: unknown): string | undefined {
   return typeof stage === "string" && Object.hasOwn(onboardingStagePaths, stage) ? onboardingStagePaths[stage as OnboardingStageName] : undefined;
 }
 
-type OnboardingStepWidth = "sm" | "md" | "lg" | "xl" | "wide";
+type OnboardingStepWidth = "sm" | "md" | "lg" | "xl" | "3xl" | "wide";
 export type OnboardingRoute = { key: "brand" | "businessName" | "plan" | "website" | "knowledge" | "greeting" | "number" | "attribution" | "industry"; step: number; width: OnboardingStepWidth };
 
 // The steps after sign-up (step 1), in the order a business takes them. The
@@ -53,8 +53,9 @@ export function onboardingRoutes(planStep: boolean): Record<string, OnboardingRo
     "/onboarding/brand": { key: "brand", step: 2, width: "md" },
     ...Object.fromEntries(shown.map((step, index) => [step.path, { key: step.key, step: index + 2, width: step.width }])),
     // Where industry starter knowledge is on, the industry step takes the last
-    // step's place on the same stored stage, so it shares that step's dot.
-    "/onboarding/industry": { key: "industry", step: shown.length + 1, width: "xl" },
+    // step's place on the same stored stage, so it shares that step's dot. It is
+    // wider than that step, for its industry cards to sit two to a row.
+    "/onboarding/industry": { key: "industry", step: shown.length + 1, width: "3xl" },
   };
 }
 

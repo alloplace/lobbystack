@@ -11,6 +11,7 @@ import { deleteKnowledgeDocumentInTransaction, deleteKnowledgeSnippetInTransacti
 import { recordProductEventInTransaction } from "./productEvents";
 import { FAQ_TAG } from "./publicApi/resources";
 import { deleteAgentRuleInTransaction } from "./rules";
+import { isStarterIndustryOffered } from "./starterKnowledgeOffer";
 import { liveStarterLoadInTransaction, lockStarterBusinessInTransaction, starterHashes } from "./starterKnowledgeTracking";
 
 // Industry starter knowledge (docs/features/starter-knowledge.md). An owner
@@ -24,6 +25,7 @@ import { liveStarterLoadInTransaction, lockStarterBusinessInTransaction, starter
 // it; one the owner changed, switched on or off, limited to some receptionists
 // or deleted is theirs, and nothing here touches it again.
 
+export { isStarterIndustryOffered, listOfferedStarterIndustries, offeredStarterIndustryKeys, starterIndustryOffer } from "./starterKnowledgeOffer";
 export { isOwnKnowledgeDocument, isOwnKnowledgeSnippet, isStarterKnowledgeEnabled, queueStarterFactsRefreshInTransaction, starterHashes } from "./starterKnowledgeTracking";
 
 /** The tag on every starter document and text entry, which the Knowledge page shows as a badge. */
@@ -42,6 +44,14 @@ export type RenderedStarterItem =
 
 export function starterKnowledgeError(status: number, code: string, message: string): Error & { status: number; code: string } {
   return Object.assign(new Error(message), { status, code });
+}
+
+/** The refusal for an industry that doesn't exist, or that this deployment doesn't offer. */
+export const unknownStarterIndustryError = () => starterKnowledgeError(400, "unknown_industry", "There's no starter knowledge for that industry.");
+
+/** Whether an error is that refusal. */
+export function isUnknownStarterIndustryError(error: unknown): boolean {
+  return error instanceof Error && (error as { code?: unknown }).code === "unknown_industry";
 }
 
 /**
@@ -265,14 +275,18 @@ async function queueStarterLoad(tx: DatabaseTransaction, load: StarterKnowledgeL
  * language as the live load changes nothing, except that a failed, partial or
  * stalled load is tried again from where it stopped; anything else replaces
  * it, and the worker then updates what the two share and lets go of the rest.
- * Callers authorize first.
+ * An industry the deployment doesn't offer (starterKnowledgeOffer.ts) is
+ * refused like one that doesn't exist, except for the business that already
+ * has it, which may try it again or add it back, and for an operator's
+ * upgrade. Callers authorize first.
  */
 export async function requestStarterKnowledgeInTransaction(tx: DatabaseTransaction, input: StarterKnowledgeRequest): Promise<{ load: StarterKnowledgeLoad; queued: boolean }> {
   const industry = findStarterIndustry(input.industry);
-  if (!industry) throw starterKnowledgeError(400, "unknown_industry", "There's no starter knowledge for that industry.");
+  if (!industry) throw unknownStarterIndustryError();
   // The business row's lock makes two requests for one business take turns.
   const [business] = await tx.select({ defaultLocale: businesses.defaultLocale, industry: businesses.industry }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1).for("update");
   if (!business) throw starterKnowledgeError(404, "not_found", "Business not found.");
+  if (input.origin !== "upgrade" && business.industry !== industry.key && !isStarterIndustryOffered(industry.key)) throw unknownStarterIndustryError();
   if (business.industry !== industry.key) await tx.update(businesses).set({ industry: industry.key, updatedAt: new Date() }).where(eq(businesses.id, input.businessId));
   const locale = starterTemplateLocale(industry, business.defaultLocale);
   const live = await liveStarterLoadInTransaction(tx, input.businessId, { lock: true });

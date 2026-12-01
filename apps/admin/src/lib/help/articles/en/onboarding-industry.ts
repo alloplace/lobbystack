@@ -15,7 +15,7 @@ const article: HelpArticle = {
   ],
   areas: [
     { name: "Logo and name at the top", description: "The app's own logo and name, as on the sign-in page." },
-    { name: "Industries", description: "The industries, in groups, each with an icon. **Strata property management** comes first, and **Other local business** comes last, for any business the list doesn't name. Select one to choose it, and it's highlighted. Selecting another industry changes your choice." },
+    { name: "Industries", description: "The industries, in groups, as cards two to a row, or one to a row on a phone. Each card has an icon, the industry's name and, under the name in smaller text, a line on who it's for and what its starter knowledge covers. Where the app offers every industry, **Strata property management** comes first, the real estate industries come right after property management, and **Other local business** comes last, for any business the list doesn't name. Some apps offer only the industries they're made for, so your list may be shorter. Select a card to choose it, and it's highlighted. Selecting another card changes your choice." },
     { name: "Add starter answers for this industry", description: "A box that is ticked at first. Untick it to save the industry you picked without adding its starter knowledge. You can add it later from the **Knowledge** screen." },
     { name: "How did you hear about the app?", description: "An optional list of fifteen answers, such as **Google** or **From work**. Your answer helps the people who run the app learn how businesses find it, and it doesn't change any of your settings." },
     { name: "Finish", description: "Saves your choices, completes setup and opens the dashboard. It stays off until you pick an industry, and says **Finishing...** while it works. A problem with finishing shows just above it." },
@@ -29,7 +29,7 @@ const article: HelpArticle = {
     {
       title: "Pick your industry and finish setup",
       steps: [
-        "Select the industry that best describes your business. If none fits, select **Other local business**.",
+        "Read the line under each industry's name, and select the industry that best describes your business. If none fits, select **Other local business** where the list has it.",
         "Leave **Add starter answers for this industry** ticked.",
         "Select **Finish**. Setup is complete and the dashboard opens. The starter knowledge is added within a minute or two.",
         "Open the **Knowledge** screen and check the **Starter knowledge** card, then read the starter guides and answers, which have a **Starter** badge.",
@@ -66,7 +66,11 @@ const article: HelpArticle = {
     },
     {
       question: "My industry isn't in the list. What should I pick?",
-      answer: "Select **Other local business**. Its starter knowledge covers what callers ask most local businesses: how to reach you, your hours, bookings, prices and messages.",
+      answer: "Select **Other local business**. Its starter knowledge covers what callers ask most local businesses: how to reach you, your hours, bookings, prices and messages. If the list has no **Other local business**, the app offers only the industries it's made for. Select **Skip** to finish without one, then add your own documents and answers on the **Knowledge** screen.",
+    },
+    {
+      question: "Why does the list show only a few industries?",
+      answer: "The people who run the app choose which industries it offers. An app made for one kind of business may show only the industries that fit it.",
     },
     {
       question: "The step says \"You do not have access to this business.\" Why?",

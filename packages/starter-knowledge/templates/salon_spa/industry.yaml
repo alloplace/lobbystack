@@ -1,6 +1,6 @@
 key: salon_spa
 version: 1
-order: 12
+order: 14
 group: personal_services
 icon: scissors
 names:
@@ -8,6 +8,11 @@ names:
   fr: Salon de coiffure, barbier ou spa
   es: Peluquería, barbería o spa
   sr: Frizerski salon, berbernica ili spa
+summaries:
+  en: Booking and stylists, walk-ins, colour patch tests and reactions, cancellations and gift cards.
+  fr: Réservations et coiffeurs, sans rendez-vous, tests cutanés et réactions, annulations et cartes-cadeaux.
+  es: Reservas y estilistas, atención sin cita, pruebas de alergia al tinte, cancelaciones y tarjetas de regalo.
+  sr: Zakazivanje i frizeri, dolazak bez zakazivanja, probe na boju i reakcije, otkazivanja i poklon-kartice.
 phrases:
   en: a hair, beauty and spa business
   fr: une entreprise de coiffure, d'esthétique et de spa

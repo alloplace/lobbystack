@@ -1,6 +1,6 @@
 key: hvac
 version: 1
-order: 4
+order: 6
 group: home_services
 icon: fan
 names:
@@ -8,6 +8,11 @@ names:
   fr: Chauffage et climatisation
   es: Calefacción y aire acondicionado
   sr: Grejanje i klimatizacija
+summaries:
+  en: No heat, gas smells and carbon monoxide alarms, repairs and service visits, quotes for new systems.
+  fr: Pas de chauffage, odeurs de gaz et monoxyde de carbone, réparations et entretiens, soumissions.
+  es: Sin calefacción, olor a gas y alarmas de monóxido de carbono, reparaciones, mantenimiento y cotizaciones.
+  sr: Bez grejanja, miris gasa i alarmi za ugljen-monoksid, popravke i servis, ponude za nove sisteme.
 phrases:
   en: a heating and air conditioning business
   fr: une entreprise de chauffage et de climatisation

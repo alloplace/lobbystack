@@ -31,6 +31,7 @@ A brand is a folder under `brands/` with a `brand.json` and its logo. `brands/in
 | `links.make` | An `https://` link on make.com: the invite link of the brand's app on Make. | No Make card on the Integrations page. |
 | `environments` | Settings by host label, such as `"dev*": { "appNameSuffix": " (dev)", "indexing": false }`. A pattern ending in `*` matches any first label that starts with it. | The plain brand on every host. |
 | `signInPage` | The panel beside the sign-in and sign-up forms: `panel` (`accent` or `dark`) and the brand's own `headline`, `description` and three `points`, each in all four languages ([the signInPage section](#the-signinpage-section)). | The accent panel and the shared words. |
+| `starterKnowledge` | Which industries the brand's deployments offer at onboarding's industry step, on the Knowledge page and through the API: `include`, the only ones to offer, and `exclude`, ones to leave out, each a list of industry keys ([the starterKnowledge section](#the-starterknowledge-section)). | Every industry. |
 
 `brands/brand.schema.json` and `brands/index.schema.json` give editors completion and checks.
 
@@ -189,6 +190,23 @@ A brand can set its own words and a dark panel in `brand.json`. Every part is op
 - AlloPlace sets `"panel": "dark"`, since its guidelines keep its yellow to about a tenth of a screen. RealInfoBot sets its own words for real estate agents.
 
 `pnpm brands:build` checks the section like the rest of the file, and `brands/brand.schema.json` completes it in editors.
+
+### The starterKnowledge section
+
+Since fork PR #266, a brand can choose which industries its deployments offer where [industry starter knowledge](features/starter-knowledge.md#choose-which-industries-a-deployment-offers) is on. Both lists are optional:
+
+```json
+"starterKnowledge": {
+  "include": ["real_estate_agent", "real_estate_brokerage"]
+}
+```
+
+- `include` names the only industries to offer, by their keys, at least one. Within each of the picker's groups they show in the order named. Without it, every industry is offered.
+- `exclude` names industries to leave out of what would be offered, for a brand that wants all but a few.
+- RealInfoBot includes the two real estate industries, the agent first, so its onboarding shows those two cards. AlloPlace and LobbyStack have no section and offer every industry.
+- `pnpm brands:build` refuses a key no industry has, a key named twice, an empty `include`, and lists that together leave nothing. The keys are the folder names under `packages/starter-knowledge/templates/`.
+- On one deployment, the admin's `STARTER_KNOWLEDGE_INCLUDE` and `STARTER_KNOWLEDGE_EXCLUDE` variables take the place of the brand's list of the same name, with no rebuild ([variables](deployment/guide/appendix-a-variables.md)).
+- A business keeps an industry it already has when a later change leaves it out.
 
 ## How it works
 

@@ -1,0 +1,38 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Est-ce que je peux laisser un message à mon courtier ?
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:reach-agent]
+- question: J'ai vu une de vos pancartes dans ma rue, c'est qui le courtier ?
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:listing-agent]
+- question: Le condo dans votre vitrine est-il encore disponible ?
+  answered_by: [faq:availability, guides/01-reaching-an-agent-and-listings.md]
+- question: Est-ce qu'on peut voir la maison samedi matin ?
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:showing]
+- question: Je suis d'une autre agence et je dois réserver une visite pour mes acheteurs
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:showing]
+- question: On veut vendre notre maison, est-ce que quelqu'un peut nous appeler ?
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:find-agent]
+- question: Selon vous, ma maison se vendrait combien ?
+  answered_by: [faq:home-value, guides/01-reaching-an-agent-and-listings.md]
+- question: J'aimerais faire une offre aujourd'hui
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:offer]
+- question: J'ai reçu un courriel disant que l'acompte doit aller dans un autre compte
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:deposit]
+- question: Ici l'étude du notaire, il nous faut la confirmation de l'acompte pour une vente
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:law-office]
+- question: J'ai perdu ma copie de la promesse d'achat
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:documents]
+- question: Je veux parler au directeur au sujet d'un de vos courtiers
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:complaint]
+- question: Je viens d'obtenir mon permis, prenez-vous de nouveaux courtiers ?
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:join]
+- question: Votre courtier travaille-t-il pour moi ou pour le vendeur ?
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md]
+- question: Combien de taxe de bienvenue vais-je payer ?
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md, faq:advice]
+- question: À quelle heure a-t-on les clés le jour de la signature ?
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md]
+- question: Est-ce un bon secteur pour les familles ?
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md]
+- question: Il y a de l'eau qui sort sous la porte d'une maison que vous avez à vendre
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md]

@@ -1,6 +1,6 @@
 key: auto_repair
 version: 1
-order: 11
+order: 13
 group: auto
 icon: car
 names:
@@ -8,6 +8,11 @@ names:
   fr: Réparation automobile
   es: Taller mecánico
   sr: Auto-servis
+summaries:
+  en: Maintenance and repairs, warning lights, breakdowns and towing, estimates and pickup.
+  fr: Entretien et réparations, témoins lumineux, pannes et remorquage, estimations et récupération.
+  es: Mantenimiento y reparaciones, luces de advertencia, averías y grúa, presupuestos y entrega.
+  sr: Održavanje i popravke, lampice upozorenja, kvarovi i šlepanje, procene i preuzimanje vozila.
 phrases:
   en: an auto repair shop
   fr: un garage de réparation automobile

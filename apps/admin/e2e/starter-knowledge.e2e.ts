@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { createDatabaseClient, outboxMessages, starterKnowledgeLoads } from "@lobbystack/db";
 import { loadStarterKnowledge, type BinaryStorageProvider } from "@lobbystack/domain";
+import { STARTER_INDUSTRIES } from "@lobbystack/starter-knowledge/catalog";
 
 import { respectingAuthRateLimit } from "./fixtures/auth-rate-limit";
 import { completeSignupEmailVerification, isolateAuthRateLimit } from "./fixtures/email-verification";
@@ -10,8 +11,11 @@ import { completeSignupEmailVerification, isolateAuthRateLimit } from "./fixture
 // Runs against a server started with industry starter knowledge on, by
 // playwright.starter-knowledge.config.ts (docs/features/starter-knowledge.md):
 // onboarding's last step asks what kind of business it is, and the Knowledge
-// page shows the industry's starter knowledge. The other journeys' server has
-// it off, so operator-auth.e2e.ts finishes onboarding on the attribution step.
+// page shows the industry's starter knowledge. That server leaves one
+// industry, auto repair, out of what it offers (STARTER_KNOWLEDGE_EXCLUDE), so
+// the journey sees the setting reach both pickers. The other journeys' server
+// has starter knowledge off, so operator-auth.e2e.ts finishes onboarding on
+// the attribution step.
 
 const password = "Replacement-E2E-Password-123!";
 const prefix = "starter-e2e";
@@ -85,6 +89,11 @@ async function stored(email: string) {
   }
 }
 
+/** How many columns a picker's cards sit in: the distinct left edges among them. */
+async function cardColumns(cards: ReturnType<Page["locator"]>): Promise<number> {
+  return await cards.evaluateAll((all) => new Set(all.map((card) => Math.round(card.getBoundingClientRect().left))).size);
+}
+
 /** Where the worker would put the starter guides; nothing in this journey reads them back. */
 function memoryStorage(): BinaryStorageProvider {
   const objects = new Map<string, Uint8Array>();
@@ -121,8 +130,22 @@ test("a new owner picks the industry at the end of onboarding and finds its star
   await page.goto("/onboarding/attribution");
   await expect(page).toHaveURL("/onboarding/industry");
 
-  // Strata property management is the first industry offered.
-  await expect(page.locator("button[aria-pressed]").first()).toHaveText("Strata property management");
+  // Strata property management is the first industry offered, and its card says under the name what its starter knowledge covers.
+  const cards = page.locator("button[aria-pressed]");
+  await expect(cards.first()).toHaveAccessibleName("Strata property management");
+  await expect(cards.first()).toHaveAccessibleDescription(/^Leaks and building emergencies/);
+  await expect(cards.first().getByText("Leaks and building emergencies", { exact: false })).toBeVisible();
+  // Real estate comes right after property management. The server leaves auto repair out, so its card and its
+  // group are gone, and every other industry is there.
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Property management", "Real estate services", "Home services", "Personal services", "Other"]);
+  const realEstate = page.getByRole("region", { name: "Real estate services" }).locator("button[aria-pressed]");
+  await expect(realEstate).toHaveCount(2);
+  await expect(realEstate.first()).toHaveAccessibleName("Real estate brokerage");
+  await expect(realEstate.last()).toHaveAccessibleName("Real estate agent");
+  await expect(page.getByRole("button", { name: "Auto repair" })).toHaveCount(0);
+  await expect(cards).toHaveCount(STARTER_INDUSTRIES.length - 1);
+  // Two cards to a row, never more.
+  expect(await cardColumns(cards)).toBe(2);
   const finish = page.getByRole("button", { name: "Finish", exact: true });
   await expect(finish).toBeDisabled();
   await page.getByRole("button", { name: "Strata property management" }).click();
@@ -160,6 +183,15 @@ test("a new owner picks the industry at the end of onboarding and finds its star
   await card.getByRole("button", { name: "Remove" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText("Add starter knowledge for your industry")).toBeVisible();
+  // Its picker offers the same industries the same way, starting on the one picked at onboarding.
+  await page.getByRole("button", { name: "Choose an industry" }).click();
+  const picker = page.getByRole("dialog");
+  await expect(picker.getByRole("button", { name: "Strata property management" })).toHaveAttribute("aria-pressed", "true");
+  await expect(picker.getByRole("button", { name: "Auto repair" })).toHaveCount(0);
+  await expect(picker.locator("button[aria-pressed]")).toHaveCount(STARTER_INDUSTRIES.length - 1);
+  expect(await cardColumns(picker.locator("button[aria-pressed]"))).toBe(2);
+  await picker.getByRole("button", { name: "Cancel" }).click();
+  await expect(picker).toBeHidden();
   // The owner skipped the knowledge step, so nothing is left in the list.
   await expect(list.getByText("No knowledge added yet.")).toBeVisible();
   await expect(list.getByText("Starter", { exact: true })).toHaveCount(0);

@@ -7,14 +7,14 @@ The industries onboarding's last step offers, and the starter knowledge each one
 | Path | What it is |
 | --- | --- |
 | `templates/_common/<language>/starter.yaml` | What every industry gets: four managed answers (how to reach the business, its hours, where it is, what it is), written from the business's own facts, and the rule for someone in danger. |
-| `templates/<industry>/industry.yaml` | The industry: its key, version, place in the picker, group, icon, names, phrases, search keywords and allowed claims. |
+| `templates/<industry>/industry.yaml` | The industry: its key, version, place in the picker, group, icon, names, the line under its name in the picker, phrases, search keywords and allowed claims. |
 | `templates/<industry>/<language>/starter.yaml` | Its guides, FAQs, rules and suggested services, in the `lobbystack onboard` manifest's own field names. |
 | `templates/<industry>/<language>/guides/` | The guides, each loaded as an uploaded Markdown document. |
 | `templates/<industry>/<language>/questions.yaml` | Callers' questions in their own words, each with the guides or FAQs that answer it. |
 | `templates/<industry>/README.md` | What the industry covers, who has reviewed it, and the source of each safety line. |
 | `templates/versions.lock.json` | A hash of what each version of each industry loads. `pnpm starter:build` keeps it. |
 | `src/generated/` | The templates as TypeScript, written by `pnpm starter:build`, so the worker never reads files at run time. Don't edit it. |
-| `src/catalog.ts` | The industries without their text, for the picker, the API and the dashboard. |
+| `src/catalog.ts` | The industries without their text, for the picker, the API and the dashboard, and the industries a deployment offers of them (`offeredStarterIndustries`, `resolveStarterIndustryOffer`). |
 | `src/render.ts` | Fills the managed answers' placeholders. |
 | `src/index.ts` | The template the loader applies for an industry in a language. |
 | `authoring/prompt.md` | The prompt for a first draft of a new industry. |
@@ -25,19 +25,23 @@ The industries onboarding's last step offers, and the starter knowledge each one
 | --- | --- | --- | --- | --- | --- |
 | 1 | `strata_management` | Strata property management | property | English, French | 3, 11, 2, 3 |
 | 2 | `property_management` | Property management (rentals) | property | English, French | 3, 12, 2, 4 |
-| 3 | `plumbing` | Plumbing | home_services | English, French | 3, 12, 3, 4 |
-| 4 | `hvac` | Heating and air conditioning | home_services | English, French | 3, 12, 2, 4 |
-| 5 | `electrical` | Electrical | home_services | English, French | 3, 12, 2, 4 |
-| 6 | `roofing` | Roofing | home_services | English, French | 3, 12, 2, 4 |
-| 7 | `cleaning` | Cleaning services | home_services | English, French | 3, 12, 2, 4 |
-| 8 | `landscaping` | Landscaping and snow removal | home_services | English, French | 3, 11, 2, 4 |
-| 9 | `pest_control` | Pest control | home_services | English, French | 3, 12, 2, 4 |
-| 10 | `locksmith` | Locksmith | home_services | English, French | 3, 12, 2, 4 |
-| 11 | `auto_repair` | Auto repair | auto | English, French | 3, 12, 2, 4 |
-| 12 | `salon_spa` | Hair salon, barber or spa | personal_services | English, French | 3, 12, 2, 4 |
+| 3 | `real_estate_brokerage` | Real estate brokerage | real_estate | English, French | 3, 13, 2, 3 |
+| 4 | `real_estate_agent` | Real estate agent | real_estate | English, French | 3, 13, 2, 3 |
+| 5 | `plumbing` | Plumbing | home_services | English, French | 3, 12, 3, 4 |
+| 6 | `hvac` | Heating and air conditioning | home_services | English, French | 3, 12, 2, 4 |
+| 7 | `electrical` | Electrical | home_services | English, French | 3, 12, 2, 4 |
+| 8 | `roofing` | Roofing | home_services | English, French | 3, 12, 2, 4 |
+| 9 | `cleaning` | Cleaning services | home_services | English, French | 3, 12, 2, 4 |
+| 10 | `landscaping` | Landscaping and snow removal | home_services | English, French | 3, 11, 2, 4 |
+| 11 | `pest_control` | Pest control | home_services | English, French | 3, 12, 2, 4 |
+| 12 | `locksmith` | Locksmith | home_services | English, French | 3, 12, 2, 4 |
+| 13 | `auto_repair` | Auto repair | auto | English, French | 3, 12, 2, 4 |
+| 14 | `salon_spa` | Hair salon, barber or spa | personal_services | English, French | 3, 12, 2, 4 |
 | 99 | `other` | Other local business | other | English, French | 3, 8, 0, 3 |
 
 Every industry also gets `_common`'s four managed answers and its rule. Each industry's README says who has reviewed it: all of version 1 waits for review.
+
+The picker shows the industries in groups, in the order of `STARTER_INDUSTRY_GROUPS` in `src/types.ts`: property management, real estate services, home services, auto, personal services, then other. Within a group they follow `order`. A deployment may offer only some of them, by its brand's `starterKnowledge` section or the admin's `STARTER_KNOWLEDGE_INCLUDE` and `STARTER_KNOWLEDGE_EXCLUDE` variables: [docs/features/starter-knowledge.md](../../docs/features/starter-knowledge.md#choose-which-industries-a-deployment-offers) says how. A template is the same whoever offers it, so nothing here changes for a deployment's list.
 
 ## What a template holds
 
@@ -108,7 +112,7 @@ Sections don't nest. A fact goes in as one line of plain text and is never read 
 - A French template has the same items under the same keys as the English, the same guide file names, the same service durations and the same priorities. The build checks all of these.
 - French is Canadian French: courriel, la réceptionniste, fournaise, thermopompe, le distributeur de gaz. "Garantie" is a claim the build refuses, so write "dépôt de sécurité", not "dépôt de garantie".
 - A business gets the template in the language its calls open in, where the industry has one, and English otherwise. The receptionist answers in other languages from the English.
-- `names` gives the industry's name in each interface language (English, French, Spanish and Serbian), for the picker. `phrases` gives how a sentence names the business, in each template language.
+- `names` gives the industry's name in each interface language (English, French, Spanish and Serbian), for the picker. `summaries` gives, in the same four languages, the line the picker shows under the name: who the industry is for and what its starter knowledge covers, in 20 to 140 characters, which the build checks. It describes the template, never a business, so it promises nothing either. `phrases` gives how a sentence names the business, in each template language.
 - Someone fluent in the language reviews a translation before businesses get it, and the review goes in the industry's README.
 
 ## Checks and building
@@ -134,7 +138,7 @@ pnpm --filter @lobbystack/starter-knowledge build   # so the admin, the worker a
 ## Adding an industry
 
 1. Draft it with [authoring/prompt.md](authoring/prompt.md), then rewrite the draft by hand against the rules on this page. Find each safety line's source and read it.
-2. Make `templates/<key>/` with `industry.yaml`. The key is the folder's name, in lowercase letters, digits and underscores. Give it the next `order`: `other` keeps the highest. Pick its `group` and an `icon` from `STARTER_INDUSTRY_ICONS` in `src/types.ts`. A new icon is added there and in the admin's `src/components/starter-industry-grid.tsx` together.
+2. Make `templates/<key>/` with `industry.yaml`. The key is the folder's name, in lowercase letters, digits and underscores. Give it the next `order`: `other` keeps the highest. Pick its `group` from `STARTER_INDUSTRY_GROUPS` and an `icon` from `STARTER_INDUSTRY_ICONS`, both in `src/types.ts`. A new icon is added there and in the admin's `src/components/starter-industry-grid.tsx` together, and a new group there and in the admin's `common.json` (`starterKnowledge.groups`) in every interface language. Write its `names` and `summaries` in all four interface languages: the build refuses an industry without them.
 3. Write `en/starter.yaml`, the guides, `en/questions.yaml` and the industry's README with its sources and review table.
 4. Run `pnpm starter:build` until it passes, then build the package and run `pnpm vitest run --config scripts/vitest.config.ts scripts/starter-knowledge.test.ts`.
 5. Have it reviewed: the maintainer, and someone in the trade for the safety lines. Then translate it.

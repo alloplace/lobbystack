@@ -12,14 +12,14 @@ export const STARTER_TEMPLATE_LOCALES = ["en", "fr"] as const;
 export type StarterTemplateLocale = (typeof STARTER_TEMPLATE_LOCALES)[number];
 
 /** How the picker groups industries, in this order. */
-export const STARTER_INDUSTRY_GROUPS = ["property", "home_services", "auto", "personal_services", "other"] as const;
+export const STARTER_INDUSTRY_GROUPS = ["property", "real_estate", "home_services", "auto", "personal_services", "other"] as const;
 export type StarterIndustryGroup = (typeof STARTER_INDUSTRY_GROUPS)[number];
 
 /**
  * The Lucide icons an industry may name, the ones the picker draws. A new one
  * is added here and in the admin's starter-industry-grid.tsx together.
  */
-export const STARTER_INDUSTRY_ICONS = ["building-2", "building", "droplets", "fan", "zap", "house", "sparkles", "trees", "bug", "key-round", "car", "scissors", "store"] as const;
+export const STARTER_INDUSTRY_ICONS = ["building-2", "building", "briefcase-business", "map-pin-house", "droplets", "fan", "zap", "house", "sparkles", "trees", "bug", "key-round", "car", "scissors", "store"] as const;
 export type StarterIndustryIcon = (typeof STARTER_INDUSTRY_ICONS)[number];
 
 /** What the picker and the API know about an industry, without its template. */
@@ -35,12 +35,25 @@ export type StarterIndustry = {
   icon: StarterIndustryIcon;
   /** Its name in each interface language. */
   names: Record<StarterInterfaceLocale, string>;
+  /** One line under its name in the picker, in each interface language: what its starter knowledge covers. */
+  summaries: Record<StarterInterfaceLocale, string>;
   /** How a sentence names a business of this kind, such as "a plumbing business", in each template language. */
   phrases: Record<StarterTemplateLocale, string>;
   /** Words the picker's search also matches, in any language. */
   keywords: string[];
   /** The template languages it has. */
   locales: StarterTemplateLocale[];
+};
+
+/**
+ * Which industries a deployment offers. `include` names the ones to show, in
+ * the order to show them within each of the picker's groups; without it,
+ * every industry is shown in the catalog's order. `exclude` then leaves some
+ * out.
+ */
+export type StarterIndustryOffer = {
+  include?: readonly string[] | null | undefined;
+  exclude?: readonly string[] | null | undefined;
 };
 
 /** A guide, loaded as an uploaded Markdown document. */

@@ -1,0 +1,36 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: How many bedrooms does the house with your sign out front have?
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:listing-details]
+- question: Is that condo you listed last week still available?
+  answered_by: [faq:availability, guides/01-listings-showings-and-offers.md]
+- question: Can I see the house tomorrow afternoon?
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:showing]
+- question: Is there an open house this weekend?
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:open-house]
+- question: I want to put in an offer on the townhouse
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:offer]
+- question: Would the sellers take less than what they're asking?
+  answered_by: [faq:price, guides/01-listings-showings-and-offers.md]
+- question: I'm a realtor and my clients want to see your listing on Saturday
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:agent-showing]
+- question: What's the lockbox code for the showing?
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:agent-showing]
+- question: How much is my house worth?
+  answered_by: [guides/02-buying-selling-and-advice.md, faq:home-value]
+- question: We're thinking of selling in the spring, what do we do first?
+  answered_by: [guides/02-buying-selling-and-advice.md, faq:sell]
+- question: I'm a first-time buyer and I don't know where to start
+  answered_by: [guides/02-buying-selling-and-advice.md, faq:buy]
+- question: Do you work for the seller or for me?
+  answered_by: [guides/02-buying-selling-and-advice.md]
+- question: Should I skip the home inspection to win the house?
+  answered_by: [guides/02-buying-selling-and-advice.md, faq:advice]
+- question: I got an email with new wiring instructions for my deposit
+  answered_by: [guides/03-deposits-closing-and-the-neighbourhood.md, faq:deposit]
+- question: When do I get the keys?
+  answered_by: [guides/03-deposits-closing-and-the-neighbourhood.md]
+- question: Is that a safe area to raise kids?
+  answered_by: [guides/03-deposits-closing-and-the-neighbourhood.md, faq:neighbourhood]
+- question: The front door of the house you have for sale is wide open
+  answered_by: [guides/03-deposits-closing-and-the-neighbourhood.md]

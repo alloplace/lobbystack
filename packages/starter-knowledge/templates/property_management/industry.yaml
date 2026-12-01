@@ -8,6 +8,11 @@ names:
   fr: Gestion locative
   es: Administración de propiedades en alquiler
   sr: Upravljanje stanovima za izdavanje
+summaries:
+  en: Rental viewings and applications, repair requests and emergencies, rent, notices and moving out.
+  fr: Visites et demandes de location, réparations et urgences, loyer, avis et départ du logement.
+  es: Visitas y solicitudes de alquiler, reparaciones y emergencias, renta, avisos y salida de la vivienda.
+  sr: Razgledanja i prijave za zakup, popravke i hitni slučajevi, kirija, otkazi i iseljenje.
 phrases:
   en: a property management company
   fr: une entreprise de gestion locative

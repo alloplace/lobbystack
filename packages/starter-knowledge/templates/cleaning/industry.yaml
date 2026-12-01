@@ -1,6 +1,6 @@
 key: cleaning
 version: 1
-order: 7
+order: 9
 group: home_services
 icon: sparkles
 names:
@@ -8,6 +8,11 @@ names:
   fr: Services de nettoyage
   es: Servicios de limpieza
   sr: Usluge čišćenja
+summaries:
+  en: Regular, deep and move-out cleaning, what's included, getting ready, changes and prices.
+  fr: Nettoyage régulier, en profondeur ou de départ, ce qui est compris, préparation, changements et prix.
+  es: Limpieza regular, profunda y de mudanza, qué incluye, cómo prepararse, cambios y precios.
+  sr: Redovno, dubinsko i čišćenje pri selidbi, šta je uključeno, priprema, izmene i cene.
 phrases:
   en: a cleaning business
   fr: une entreprise de nettoyage

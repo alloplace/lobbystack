@@ -1,6 +1,6 @@
 key: locksmith
 version: 1
-order: 10
+order: 12
 group: home_services
 icon: key-round
 names:
@@ -8,6 +8,11 @@ names:
   fr: Serrurerie
   es: Cerrajería
   sr: Bravarske usluge
+summaries:
+  en: Home and car lockouts, a child or pet locked in a car, rekeying, key copies and break-ins.
+  fr: Portes verrouillées, enfant ou animal enfermé dans une voiture, recodage, copies de clés et effractions.
+  es: Puertas y autos cerrados, un niño o una mascota encerrados en un auto, cambio de llave, copias y robos.
+  sr: Zaključana vrata stana ili auta, dete ili ljubimac zaključani u autu, nove šifre brava, kopije ključeva i provale.
 phrases:
   en: a locksmith business
   fr: une entreprise de serrurerie

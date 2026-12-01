@@ -3,6 +3,8 @@ import type { StarterCommonSet, StarterTemplateSet } from "../types";
 import common from "./templates/common";
 import strataManagement from "./templates/strata_management";
 import propertyManagement from "./templates/property_management";
+import realEstateBrokerage from "./templates/real_estate_brokerage";
+import realEstateAgent from "./templates/real_estate_agent";
 import plumbing from "./templates/plumbing";
 import hvac from "./templates/hvac";
 import electrical from "./templates/electrical";
@@ -22,6 +24,8 @@ export const STARTER_COMMON: StarterCommonSet = common;
 export const STARTER_TEMPLATES: Readonly<Record<string, StarterTemplateSet>> = {
   strata_management: strataManagement,
   property_management: propertyManagement,
+  real_estate_brokerage: realEstateBrokerage,
+  real_estate_agent: realEstateAgent,
   plumbing: plumbing,
   hvac: hvac,
   electrical: electrical,

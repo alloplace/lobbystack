@@ -271,7 +271,8 @@
   },
   "starterKnowledge": {
     "groups": {
-      "property": "Immobilier",
+      "property": "Gestion immobilière",
+      "real_estate": "Services immobiliers",
       "home_services": "Services à domicile",
       "auto": "Automobile",
       "personal_services": "Soins personnels",
