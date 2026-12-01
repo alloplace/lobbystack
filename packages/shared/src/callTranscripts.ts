@@ -1,4 +1,5 @@
 import type { RuntimeLocale } from "./locales";
+import { surveyStartQuestions } from "./surveys/opening";
 
 /** Who may get an email after each call, as each business chooses. */
 export const callTranscriptRecipientChoices = ["nobody", "owners_and_admins", "team"] as const;
@@ -149,9 +150,16 @@ export const callRecordingNotices: Record<RuntimeLocale, string> = {
  * What a call opens with: the business greeting, then the notice in the
  * language the call opens in. A snapshot built before the switch existed
  * keeps the notice, which is on for every business until it's turned off.
+ *
+ * A call that runs a survey opens with the survey's own opening in place of
+ * the greeting, always says the notice, and ends by asking the caller to
+ * start (surveys/opening.ts).
  */
-export function callOpening(snapshot: { greeting?: string | undefined; defaultLocale: RuntimeLocale; recordingNotice?: boolean | undefined }): string {
+export function callOpening(snapshot: { greeting?: string | undefined; defaultLocale: RuntimeLocale; recordingNotice?: boolean | undefined; survey?: { definition: { opening: string } } | undefined }): string {
+  const notice = callRecordingNotices[snapshot.defaultLocale] ?? callRecordingNotices.en;
+  // The editor takes the opening on several lines; a call says it in one go.
+  if (snapshot.survey) return [snapshot.survey.definition.opening.trim().replace(/\s+/g, " "), notice, surveyStartQuestions[snapshot.defaultLocale] ?? surveyStartQuestions.en].filter(Boolean).join(" ");
   const greeting = snapshot.greeting?.trim() ?? "";
   if (snapshot.recordingNotice === false) return greeting;
-  return [greeting, callRecordingNotices[snapshot.defaultLocale] ?? callRecordingNotices.en].filter(Boolean).join(" ");
+  return [greeting, notice].filter(Boolean).join(" ");
 }

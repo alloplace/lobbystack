@@ -262,7 +262,7 @@
     "audience": "Who reads the answers",
     "audienceHint": "The receptionist tells people, such as The clinic's manager.",
     "opening": "Opening",
-    "openingHint": "What the receptionist says first. It then says that it is an AI and that the conversation is recorded.",
+    "openingHint": "What the receptionist says first. It then says that it is an AI and that the conversation is recorded, and asks whether to start, so don't end your words with a question.",
     "closing": "Closing",
     "closingHint": "What the receptionist says after the last question.",
     "minutes": "How long it takes",

@@ -266,7 +266,7 @@
     "audience": "Ko čita odgovore",
     "audienceHint": "Recepcioner to kaže ljudima, na primer Upravnik klinike.",
     "opening": "Uvodna reč",
-    "openingHint": "Ono što recepcioner prvo kaže. Zatim kaže da je AI i da se razgovor snima.",
+    "openingHint": "Ono što recepcioner prvo kaže. Zatim kaže da je AI i da se razgovor snima, i pita da li mogu da počnu, pa nemojte završavati svoj tekst pitanjem.",
     "closing": "Završna reč",
     "closingHint": "Ono što recepcioner kaže posle poslednjeg pitanja.",
     "minutes": "Koliko traje",

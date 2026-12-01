@@ -178,6 +178,16 @@ export function surveyQuestionTakesKeypad(question: Pick<SurveyQuestion, "type" 
   return question.type !== "single_choice" || (question.choices?.length ?? 0) <= SURVEY_KEYPAD_MAX_CHOICES;
 }
 
+/** Whether this question lets a phone caller press its answer: it asks for the keypad, and its answer can be pressed. */
+export function surveyQuestionOffersKeypad(question: Pick<SurveyQuestion, "type" | "choices" | "keypad">): boolean {
+  return question.keypad === true && surveyQuestionTakesKeypad(question);
+}
+
+/** Whether any of a survey's questions lets a phone caller press its answer. */
+export function surveyOffersKeypad(definition: Pick<SurveyDefinition, "questions">): boolean {
+  return definition.questions.some(surveyQuestionOffersKeypad);
+}
+
 const answeredOperators: SurveyConditionOperator[] = ["answered", "not_answered"];
 const operatorsByType: Record<SurveyQuestionType, SurveyConditionOperator[]> = {
   text: answeredOperators,

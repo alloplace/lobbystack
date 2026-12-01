@@ -173,8 +173,12 @@ async function sayOpening(client: OpenAI, session: SessionConfig, greeting: stri
  */
 export async function recordGreeting(client: OpenAI, input: { greeting: string; voice: string; snapshot: BusinessContextSnapshot; model?: LiveModel }, options: { signal?: AbortSignal } = {}): Promise<{ audio: string; tries: number }> {
   if (!input.greeting.trim()) throw new Error("The call opens with nothing to record.");
+  // The session says `greeting`, whatever the snapshot would open with. A
+  // survey the snapshot runs is left out: its opening is already in
+  // `greeting`, and its script would have GPT-Live go on to the first question.
+  const { survey: _survey, ...business } = input.snapshot;
   // A WebSocket session isn't accepted like a call, and isn't kept.
-  const { type: _type, store: _store, ...call } = buildPhoneSessionConfig({ ...input.snapshot, greeting: input.greeting, recordingNotice: false }, { voice: input.voice, ...(input.model ? { model: input.model } : {}) });
+  const { type: _type, store: _store, ...call } = buildPhoneSessionConfig({ ...business, greeting: input.greeting, recordingNotice: false }, { voice: input.voice, ...(input.model ? { model: input.model } : {}) });
   const session: SessionConfig = { ...call, audio: { ...call.audio, format: { type: "audio/pcm", rate: RATE } } };
   const failures: string[] = [];
   for (let tries = 1; tries <= TRIES; tries += 1) {

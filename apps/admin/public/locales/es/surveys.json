@@ -266,7 +266,7 @@
     "audience": "Quién lee las respuestas",
     "audienceHint": "La recepcionista se lo dice a la gente, por ejemplo La gerencia de la clínica.",
     "opening": "Apertura",
-    "openingHint": "Lo que la recepcionista dice primero. Después dice que es una IA y que la conversación se graba.",
+    "openingHint": "Lo que la recepcionista dice primero. Después dice que es una IA y que la conversación se graba, y pregunta si pueden empezar, así que no termine su texto con una pregunta.",
     "closing": "Cierre",
     "closingHint": "Lo que la recepcionista dice después de la última pregunta.",
     "minutes": "Cuánto dura",

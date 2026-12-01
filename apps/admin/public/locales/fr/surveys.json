@@ -266,7 +266,7 @@
     "audience": "Qui lit les réponses",
     "audienceHint": "La réceptionniste le dit aux personnes, par exemple La direction de la clinique.",
     "opening": "Introduction",
-    "openingHint": "Ce que la réceptionniste dit en premier. Elle précise ensuite qu'elle est une IA et que la conversation est enregistrée.",
+    "openingHint": "Ce que la réceptionniste dit en premier. Elle précise ensuite qu'elle est une IA et que la conversation est enregistrée, puis demande si l'on peut commencer : ne terminez donc pas votre texte par une question.",
     "closing": "Conclusion",
     "closingHint": "Ce que la réceptionniste dit après la dernière question.",
     "minutes": "Durée",

@@ -42,6 +42,17 @@ describe("recordedGreetingFor", () => {
     expect(mocks.redis!.exists).toHaveBeenCalledWith(greetingRecordingKey("Thanks for calling Northside Plumbing.", "marin"));
   });
 
+  // The worker records a survey's opening under its own words, so the receptionist's greeting must not be the one looked up.
+  it("looks for a recording of the survey's opening when the receptionist runs a survey", async () => {
+    const surveyOpening = "Thanks for taking our short visit survey. You're speaking with an AI assistant, and this call is recorded and transcribed. Shall we start?";
+    const view = { ...snapshot, recordingNotice: true, survey: { definition: { opening: " Thanks for taking our short visit survey. " } } };
+    await expect(recordedGreetingFor(view, { phone: true })).resolves.toEqual({ text: surveyOpening, play: true });
+    expect(mocks.redis!.exists).toHaveBeenCalledWith(greetingRecordingKey(surveyOpening, "marin"));
+    redisWith(greetingRecordingKey(opening, "marin"));
+    await expect(recordedGreetingFor(view)).resolves.toEqual({ text: surveyOpening, play: false });
+    await expect(greetingRecordingStatus(view)).resolves.toBe("missing");
+  });
+
   // The worker records it during this call, for the next one.
   it("opens the call as before when there's no recording yet, or Redis can't say", async () => {
     mocks.redis!.exists.mockResolvedValueOnce(0);
