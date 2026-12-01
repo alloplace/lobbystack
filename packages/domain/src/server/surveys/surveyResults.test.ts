@@ -18,8 +18,9 @@ describe("a results filter read from a request", () => {
   it("is empty without a query, which is every response but the team's tests", () => {
     expect(filter("")).toEqual({});
     // An empty value is no choice, as a form that sends every field makes it.
-    expect(filter("from=&to=&channel=&receptionist=&sign=&language=&cohort=&tests=")).toEqual({});
+    expect(filter("from=&to=&channel=&receptionist=&sign=&language=&cohort=&tests=&repeats=")).toEqual({});
     expect(filter("tests=0")).toEqual({});
+    expect(filter("repeats=0")).toEqual({});
     // What the list's own page takes is none of the filter's business.
     expect(filter("cursor=abc&limit=20&businessId=1")).toEqual({});
   });
@@ -41,6 +42,12 @@ describe("a results filter read from a request", () => {
 
   it("takes none for the responses without a sign, or without a known language", () => {
     expect(filter("sign=none&language=NONE")).toEqual({ signId: "none", language: "none" });
+  });
+
+  it("takes the repeats, with the tests or without", () => {
+    expect(filter("repeats=1")).toEqual({ includeRepeats: true });
+    expect(filter("tests=1&repeats=1&channel=voice")).toEqual({ channel: "voice", includeTests: true, includeRepeats: true });
+    expect(filter("tests=1&repeats=0")).toEqual({ includeTests: true });
   });
 
   it("takes a cohort, which narrows the view to the responses in it", () => {
@@ -72,6 +79,7 @@ describe("a results filter read from a request", () => {
     // Every response is in no cohort or in some: there is no "none" to choose.
     expect(refused(() => filter("cohort=none"))).toMatchObject({ status: 400, code: "invalid_cohort" });
     expect(refused(() => filter("tests=yes"))).toMatchObject({ status: 400, code: "invalid_tests" });
+    expect(refused(() => filter("repeats=true"))).toMatchObject({ status: 400, code: "invalid_repeats", message: "repeats must be 1 or 0." });
   });
 });
 

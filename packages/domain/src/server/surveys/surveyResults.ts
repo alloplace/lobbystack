@@ -40,7 +40,9 @@ import type { SurveyResponseStatus } from "./surveyAnswers";
 //
 // Everything is read from the responses and their answers as they stand, in
 // the caller's transaction. A day is a day where the business is. The team's
-// own test conversations are left out unless they are asked for.
+// own test conversations are left out unless they are asked for, and so are
+// repeats: the responses of a person whose other response already counts
+// within the survey's days (surveyRepeats.ts).
 //
 // Every row read passes its table's tenant policy, whose membership check
 // runs once for each row, about 20 microseconds. So the results are counted
@@ -67,6 +69,8 @@ export type SurveyResultsFilter = {
   cohortId?: string | undefined;
   /** Also the team's own test conversations, which are left out otherwise. */
   includeTests?: boolean | undefined;
+  /** Also the repeats, which are left out otherwise: a person counts once within the survey's days. */
+  includeRepeats?: boolean | undefined;
 };
 
 /** How many of an open question's latest answers come with the results. */
@@ -79,8 +83,8 @@ const invalid = (message: string, code: string) => failure(message, 400, code);
 /**
  * Reads a results filter from a request's query: `from` and `to` as
  * YYYY-MM-DD, `channel`, `receptionist`, `sign` and `language` (a value or
- * "none" for the last two), `cohort`, and `tests=1` to include test
- * conversations.
+ * "none" for the last two), `cohort`, `tests=1` to include test
+ * conversations, and `repeats=1` to include repeat responses.
  * Throws a 400 error naming the first one that is wrong.
  */
 export function readSurveyResultsFilter(query: URLSearchParams): SurveyResultsFilter {
@@ -113,6 +117,8 @@ export function readSurveyResultsFilter(query: URLSearchParams): SurveyResultsFi
   if (cohortId !== undefined && !isUuid(cohortId)) throw invalid("cohort must be a cohort's id.", "invalid_cohort");
   const tests = given("tests");
   if (tests !== undefined && tests !== "1" && tests !== "0") throw invalid("tests must be 1 or 0.", "invalid_tests");
+  const repeats = given("repeats");
+  if (repeats !== undefined && repeats !== "1" && repeats !== "0") throw invalid("repeats must be 1 or 0.", "invalid_repeats");
   return {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -122,6 +128,7 @@ export function readSurveyResultsFilter(query: URLSearchParams): SurveyResultsFi
     ...(language ? { language } : {}),
     ...(cohortId ? { cohortId } : {}),
     ...(tests === "1" ? { includeTests: true } : {}),
+    ...(repeats === "1" ? { includeRepeats: true } : {}),
   };
 }
 
@@ -160,9 +167,12 @@ function inPeriod({ businessId, surveyId, zone, filter }: Scope): SQL {
   return sql.join(parts, sql` and `);
 }
 
-/** Whether a response counts at all: every one, or every one but the team's own tests. */
+/** Whether a response counts at all: every one but the team's own tests and the repeats, unless the filter asks for those too. */
 function counted(filter: SurveyResultsFilter): SQL {
-  return filter.includeTests ? sql`true` : sql`not r.is_test`;
+  const parts: SQL[] = [sql`true`];
+  if (!filter.includeTests) parts.push(sql`not r.is_test`);
+  if (!filter.includeRepeats) parts.push(sql`r.repeat_of is null`);
+  return sql.join(parts, sql` and `);
 }
 
 /** What the filter chose among the responses of the period: a channel, a receptionist, a sign, a language, a cohort. */
@@ -198,6 +208,8 @@ type ResponseCountRow = {
   shown: number;
   /** Test conversations of the period. */
   tests: number;
+  /** Repeat responses of the period. */
+  repeats: number;
 };
 
 /**
@@ -218,10 +230,11 @@ async function countResponses(tx: DatabaseTransaction, scope: Scope): Promise<Re
       v.mode,
       count(*) filter (where v.counted)::int as offered,
       count(*) filter (where v.shown)::int as shown,
-      count(*) filter (where v.is_test)::int as tests
+      count(*) filter (where v.is_test)::int as tests,
+      count(*) filter (where v.is_repeat)::int as repeats
     from (
       select r.channel::text as channel, r.receptionist_id, r.entry_link_id, r.language::text as language, r.status::text as status,
-        (r.started_at at time zone ${scope.zone}::text)::date as day, r.survey_version_id as version_id, ${MODE} as mode, r.is_test,
+        (r.started_at at time zone ${scope.zone}::text)::date as day, r.survey_version_id as version_id, ${MODE} as mode, r.is_test, r.repeat_of is not null as is_repeat,
         (${counted(scope.filter)}) as counted, (${counted(scope.filter)} and ${chosen(scope.filter)}) as shown
       from public.survey_responses r
       where ${inPeriod(scope)}
@@ -310,6 +323,8 @@ export type SurveyResults = {
   responses: SurveyResponseFigures & Record<SurveyAnswerMode, number>;
   /** Test conversations in the period, whether or not they are in view. */
   tests: number;
+  /** Repeat responses in the period, whether or not they are in view: a person's other responses within the days their survey counts them once. */
+  repeats: number;
   /** The days in view that have responses, oldest first. */
   days: SurveyDayCount[];
   /**
@@ -390,6 +405,7 @@ export async function getSurveyResultsInTransaction(tx: DatabaseTransaction, inp
     today,
     responses,
     tests: of("all")[0]?.tests ?? 0,
+    repeats: of("all")[0]?.repeats ?? 0,
     days: [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day)),
     channels: surveyResponseChannels.flatMap((channel) => {
       const row = offered("channel").find((entry) => entry.key === channel);
@@ -462,6 +478,8 @@ export type SurveyResponseItem = {
   channel: SurveyResponseChannel;
   status: SurveyResponseStatus;
   test: boolean;
+  /** For a repeat, the response of the same person that counts in its place, and when that one started. Null for a response that counts. */
+  repeatOf: { id: string; startedAt: Date } | null;
   language: string | null;
   startedAt: Date;
   endedAt: Date | null;
@@ -531,6 +549,8 @@ type ResponseRow = {
   channel: SurveyResponseChannel;
   status: SurveyResponseStatus;
   test: boolean;
+  repeatOf: string | null;
+  repeatOfStartedAt: string | null;
   language: string | null;
   startedAt: string;
   endedAt: string | null;
@@ -552,8 +572,9 @@ const isAnswerSource = (value: unknown): value is SurveyAnswerSource => (surveyA
  * that come in meanwhile shift nothing.
  *
  * With `only`, the list is the one response of the survey that has that id,
- * or none: whatever the view leaves out, a test conversation among them. It
- * is what a link to a response opens, such as the one in an alert's email.
+ * or none: whatever the view leaves out, a test conversation or a repeat
+ * among them. It is what a link to a response opens, such as the one in an
+ * alert's email.
  */
 export async function listSurveyResponsesInTransaction(
   tx: DatabaseTransaction,
@@ -568,8 +589,10 @@ export async function listSurveyResponsesInTransaction(
   const rows = (await tx.execute<ResponseRow>(sql`
     select r.id, r.survey_version_id as "versionId", r.channel, r.status, r.is_test as test, r.language,
       ${microseconds(sql`r.started_at`)} as "startedAt", ${microseconds(sql`r.ended_at`)} as "endedAt",
-      r.receptionist_id as "receptionistId", r.entry_link_id as "signId", r.call_id as "callId", r.conversation_id as "conversationId", r.contact_id as "contactId"
+      r.receptionist_id as "receptionistId", r.entry_link_id as "signId", r.call_id as "callId", r.conversation_id as "conversationId", r.contact_id as "contactId",
+      r.repeat_of as "repeatOf", ${microseconds(sql`repeated.started_at`)} as "repeatOfStartedAt"
     from public.survey_responses r
+    left join public.survey_responses repeated on repeated.business_id = r.business_id and repeated.id = r.repeat_of
     where ${input.only ? sql`r.business_id = ${scope.businessId}::uuid and r.survey_id = ${scope.surveyId}::uuid and r.id = ${input.only}::uuid` : sql`${inView(scope)}${cursor ? sql` and (r.started_at, r.id) < (${cursor.t}::timestamptz, ${cursor.i}::uuid)` : sql``}`}
     order by r.started_at desc, r.id desc
     limit ${limit + 1}
@@ -629,6 +652,7 @@ export async function listSurveyResponsesInTransaction(
         channel: row.channel,
         status: row.status,
         test: row.test,
+        repeatOf: row.repeatOf && row.repeatOfStartedAt ? { id: row.repeatOf, startedAt: dateOf(row.repeatOfStartedAt) } : null,
         language: row.language,
         startedAt: dateOf(row.startedAt),
         endedAt: row.endedAt ? dateOf(row.endedAt) : null,

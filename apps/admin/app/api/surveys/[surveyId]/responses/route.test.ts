@@ -45,6 +45,8 @@ describe("listing a survey's responses", () => {
     expect(fixture.list).toHaveBeenCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: { channel: "web_chat", includeTests: true }, limit: 200, cursor });
     await read(`&cohort=${DETRACTORS}&limit=50`);
     expect(fixture.list).toHaveBeenLastCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: { cohortId: DETRACTORS }, limit: 50 });
+    await read("&repeats=1");
+    expect(fixture.list).toHaveBeenLastCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: { includeRepeats: true } });
   });
 
   it("takes the id of the one response a link opens", async () => {
@@ -60,6 +62,7 @@ describe("listing a survey's responses", () => {
     ["&channel=fax", "invalid_channel"],
     ["&cohort=detractors", "invalid_cohort"],
     ["&response=12", "invalid_response"],
+    ["&repeats=yes", "invalid_repeats"],
     ["&to=2026-13-01", "invalid_period"],
   ])("refuses %s before opening a transaction", async (query, code) => {
     const response = await read(query);

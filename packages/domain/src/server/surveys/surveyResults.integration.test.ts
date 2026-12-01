@@ -136,6 +136,8 @@ type ResponseSeed = {
   signId?: string;
   language?: string;
   test?: boolean;
+  /** The response that counts in this one's place, for a repeat. */
+  repeatOf?: string;
   contactId?: string;
   callId?: string;
   conversationId?: string;
@@ -158,6 +160,7 @@ async function respond(tx: DatabaseTransaction, input: { businessId: string; sur
     entryLinkId: input.signId ?? null,
     language: input.language ?? null,
     isTest: input.test === true,
+    repeatOf: input.repeatOf ?? null,
     contactId: input.contactId ?? null,
     callId: input.callId ?? null,
     conversationId: input.conversationId ?? null,
@@ -434,6 +437,42 @@ describe.skipIf(!testUrl)("a survey's results, against PostgreSQL under RLS", ()
     });
   });
 
+  it("leaves a person's repeats out unless they are asked for, and names the response each stands behind", async () => {
+    await rollbackTest(async (tx) => {
+      const { cafe, of, survey, ada, ids, results, list } = await scene(tx);
+      // Ada calls again two evenings after the response that counts for her, and thinks otherwise.
+      const again = await respond(tx, {
+        ...of, versionId: survey.v2, at: "2026-11-05T05:30:00Z", receptionistId: cafe.visitsId, contactId: ada, repeatOf: ids.phone,
+        answers: [["recommend", "answered", 2], ["why", "answered", "Second thoughts"]],
+      });
+      const without = (await results())!;
+      expect(without.responses).toMatchObject({ total: 5, completed: 2 });
+      expect([without.repeats, without.tests]).toEqual([1, 1]);
+      expect(without.questions[0]).toMatchObject({ key: "recommend", answered: 3 });
+      expect(without.questions[1]!.latest.map((answer) => answer.text)).toEqual(["Too slow", "Great coffee"]);
+      expect((await list())!.responses.map((response) => response.id)).not.toContain(again);
+
+      const withRepeats = (await results({ includeRepeats: true }))!;
+      expect(withRepeats.responses).toMatchObject({ total: 6, completed: 3 });
+      expect([withRepeats.repeats, withRepeats.tests]).toEqual([1, 1]);
+      expect(withRepeats.questions[0]).toMatchObject({ answered: 4, figures: { score: { promoters: 2, detractors: 2 } } });
+      expect(withRepeats.questions[1]!.latest[0]).toMatchObject({ responseId: again, text: "Second thoughts" });
+      const listed = (await list({ filter: { includeRepeats: true } }))!.responses;
+      expect(listed.find((response) => response.id === again)).toMatchObject({ test: false, repeatOf: { id: ids.phone, startedAt: new Date("2026-11-03T05:30:00Z") } });
+      expect(listed.filter((response) => response.repeatOf).map((response) => response.id)).toEqual([again]);
+
+      // Tests and repeats are asked for apart, and together they are everything the survey has.
+      expect((await results({ includeTests: true }))!.responses.total).toBe(6);
+      expect((await results({ includeTests: true, includeRepeats: true }))!.responses.total).toBe(7);
+      // The count is of the period, whatever else the view chose: that evening was the 4th where the café is.
+      expect((await results({ channel: "web_chat" }))!.repeats).toBe(1);
+      expect((await results({ to: "2026-11-03" }))!.repeats).toBe(0);
+      expect((await results({ from: "2026-11-04", to: "2026-11-04", includeRepeats: true }))!.responses.total).toBe(2);
+      // A link to a repeat opens it, whatever the view leaves out.
+      expect((await list({ only: again }))!.responses.map((response) => response.id)).toEqual([again]);
+    });
+  });
+
   it("gives an open question's latest answers only, newest first", async () => {
     await rollbackTest(async (tx) => {
       const { of, survey, results } = await scene(tx);
@@ -456,7 +495,7 @@ describe.skipIf(!testUrl)("a survey's results, against PostgreSQL under RLS", ()
 
       const [started, declined, browser, chat, phone] = page.responses;
       expect(phone).toEqual({
-        id: ids.phone, versionId: survey.v1, version: 1, channel: "voice", status: "completed", test: false, language: "en",
+        id: ids.phone, versionId: survey.v1, version: 1, channel: "voice", status: "completed", test: false, repeatOf: null, language: "en",
         startedAt: new Date("2026-11-03T05:30:00Z"), endedAt: new Date("2026-11-03T05:32:00Z"),
         receptionist: { id: cafe.visitsId, name: "Visit survey" }, sign: { id: door, label: "Door", code: expect.stringMatching(/^d/) },
         callId, conversationId,

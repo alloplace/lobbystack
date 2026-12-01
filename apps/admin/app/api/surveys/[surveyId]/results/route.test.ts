@@ -50,6 +50,9 @@ describe("reading a survey's results", () => {
     // A cohort is one more choice, and adds to the others.
     await read(`&channel=web_chat&cohort=${PROMOTERS.toUpperCase()}`);
     expect(fixture.results).toHaveBeenLastCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: { channel: "web_chat", cohortId: PROMOTERS } });
+    // Repeats are asked for apart from tests: a person's other responses within the days their survey counts them once.
+    await read("&repeats=1&tests=0");
+    expect(fixture.results).toHaveBeenLastCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: { includeRepeats: true } });
   });
 
   it.each([
@@ -62,6 +65,7 @@ describe("reading a survey's results", () => {
     ["&cohort=promoters", "invalid_cohort"],
     ["&cohort=none", "invalid_cohort"],
     ["&tests=maybe", "invalid_tests"],
+    ["&repeats=maybe", "invalid_repeats"],
   ])("refuses %s before opening a transaction", async (query, code) => {
     const response = await read(query);
     expect(response.status).toBe(400);
