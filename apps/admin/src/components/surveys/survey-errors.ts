@@ -19,6 +19,7 @@ const keysByCode: Record<string, string> = {
   survey_not_published: "errors.notPublished",
   survey_published: "errors.published",
   survey_too_large: "errors.tooLarge",
+  survey_too_long_for_calls: "errors.tooLongForCalls",
   receptionist_not_found: "errors.receptionistGone",
   default_receptionist: "errors.defaultReceptionist",
   receptionist_has_survey: "errors.receptionistTaken",

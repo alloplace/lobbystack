@@ -94,6 +94,7 @@
     "notPublished": "Publiez d'abord le sondage.",
     "published": "Un sondage publié ne peut pas être supprimé. Archivez-le plutôt.",
     "tooLarge": "Le sondage est trop long pour être enregistré. Retirez des questions ou des choix.",
+    "tooLongForCalls": "Le sondage est trop long pour un appel. Raccourcissez ses questions et ses choix, ou retirez-en.",
     "receptionistGone": "L'une des réceptionnistes n'existe plus. Rechargez et choisissez de nouveau.",
     "defaultReceptionist": "La réceptionniste par défaut ne peut pas mener de sondage : elle répond aux appels de l'entreprise elle-même.",
     "receptionistTaken": "L'une des réceptionnistes mène déjà un autre sondage.",

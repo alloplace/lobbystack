@@ -92,6 +92,7 @@
     "notPublished": "Publish the survey first.",
     "published": "A published survey can't be deleted. Archive it instead.",
     "tooLarge": "The survey is too long to save. Remove some questions or choices.",
+    "tooLongForCalls": "The survey is too long for a call. Shorten its questions and choices, or remove some.",
     "receptionistGone": "One of the receptionists isn't there any more. Reload and choose again.",
     "defaultReceptionist": "The default receptionist can't run a survey: it answers the business's own calls.",
     "receptionistTaken": "One of the receptionists already runs another survey.",

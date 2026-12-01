@@ -94,6 +94,7 @@
     "notPublished": "Primero publique la encuesta.",
     "published": "Una encuesta publicada no se puede eliminar. Archívela en su lugar.",
     "tooLarge": "La encuesta es demasiado larga para guardarla. Quite algunas preguntas u opciones.",
+    "tooLongForCalls": "La encuesta es demasiado larga para una llamada. Acorte sus preguntas y opciones, o quite algunas.",
     "receptionistGone": "Una de las recepcionistas ya no existe. Recargue y elija de nuevo.",
     "defaultReceptionist": "La recepcionista predeterminada no puede hacer una encuesta: atiende las llamadas del propio negocio.",
     "receptionistTaken": "Una de las recepcionistas ya hace otra encuesta.",

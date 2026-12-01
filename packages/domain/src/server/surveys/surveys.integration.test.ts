@@ -19,7 +19,7 @@ import {
   type Database,
   type DatabaseTransaction,
 } from "@lobbystack/db";
-import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORMAT, type BusinessContextSnapshot, type SurveyDefinition } from "@lobbystack/shared";
+import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORMAT, validateSurveyDefinition, type BusinessContextSnapshot, type SurveyDefinition } from "@lobbystack/shared";
 
 import { snapshotForReceptionist } from "../../snapshot";
 import { deleteBusiness } from "../businessDeletion";
@@ -224,6 +224,33 @@ describe.skipIf(!testUrl)("surveys, against PostgreSQL under RLS", () => {
       expect(await refused(tx, cafe, (inner, actor) => publishSurveyInTransaction(inner, { ...actor, surveyId: created.id, draftRevision: 1 }))).toMatchObject({ status: 409, code: "survey_draft_conflict" });
       expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.surveyId, created.id))).toEqual([]);
       expect(await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: created.id }))).toMatchObject({ status: "draft", currentVersion: null });
+    });
+  });
+
+  // A call's voice model gets the whole script in its instructions, which hold 16,384 tokens (surveyCallLength.ts).
+  it("refuses to publish a survey whose script is too long for a call, and keeps its draft", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      // Twenty questions of 300 kana with five choices of 30: inside every field's limit, and a token a character.
+      const kana = ["あ", "い", "う", "え", "お"];
+      const long: SurveyDefinition = {
+        ...visitDraft(),
+        closings: [],
+        questions: Array.from({ length: 20 }, (_, index) => ({
+          key: `q${index}`, label: `Q${index}`, ask: "あ".repeat(300), type: "single_choice" as const, required: false,
+          choices: kana.map((letter, choice) => ({ key: `c${choice}`, label: letter.repeat(30), synonyms: [] })),
+        })),
+      };
+      expect(validateSurveyDefinition(long)).toEqual([]);
+      const created = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Long survey", draft: long } }));
+      expect(created.draftIssues).toEqual([]);
+      expect(await refused(tx, cafe, (inner, actor) => publishSurveyInTransaction(inner, { ...actor, surveyId: created.id, draftRevision: created.draftRevision }))).toMatchObject({ status: 422, code: "survey_too_long_for_calls" });
+      expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.surveyId, created.id))).toEqual([]);
+      expect(await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: created.id }))).toMatchObject({ status: "draft", currentVersion: null, draft: long });
+      // Shortened, the same survey is published.
+      const shorter = { ...long, questions: long.questions.slice(0, 10) };
+      const saved = await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: created.id, patch: { draft: { definition: shorter, revision: created.draftRevision } } }));
+      expect(await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: created.id, draftRevision: saved.draftRevision }))).toMatchObject({ status: "active", currentVersion: { version: 1 } });
     });
   });
 

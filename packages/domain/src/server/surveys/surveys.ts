@@ -15,6 +15,7 @@ import {
 } from "@lobbystack/shared";
 
 import { failure } from "../requestHelpers";
+import { surveyFitsCalls } from "./surveyCallLength";
 import type { SurveyCreateInput, SurveyPatch } from "./surveyInput";
 
 // Surveys a receptionist runs on a call or in a chat (migration 0160,
@@ -317,7 +318,8 @@ export async function updateSurveyInTransaction(
  * Publishes the draft as the survey's next version, which new conversations
  * run from then on; conversations under way finish the version they started.
  * A first publication starts the survey; a paused one stays paused. A 422
- * error while the draft lacks something (the survey's draftIssues say what),
+ * error while the draft lacks something (the survey's draftIssues say what)
+ * or its script is too long for a call's instructions (surveyCallLength.ts),
  * a 409 error when the draft isn't the revision its owner was looking at.
  * Publishing a draft that is what already runs changes nothing.
  */
@@ -331,6 +333,8 @@ export async function publishSurveyInTransaction(
   if (current.draftRevision !== input.draftRevision) throw draftConflict();
   const definition = readSurveyDefinition(current.draft);
   if (validateSurveyDefinition(definition).length) throw failure("The survey can't be published yet. Fix what the editor marks first.", 422, "survey_incomplete");
+  // A call gives its voice model the whole script, which has to fit beside the business's own instructions (surveyCallLength.ts).
+  if (!surveyFitsCalls(definition)) throw failure("The survey is too long for a call. Shorten its questions and choices, or remove some.", 422, "survey_too_long_for_calls");
   const versions = and(eq(surveyVersions.businessId, businessId), eq(surveyVersions.surveyId, current.id));
   if (current.currentVersionId) {
     const [running] = await tx.select({ definition: surveyVersions.definition }).from(surveyVersions).where(and(versions, eq(surveyVersions.id, current.currentVersionId))).limit(1);

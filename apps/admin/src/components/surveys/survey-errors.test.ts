@@ -25,7 +25,7 @@ describe("what the survey pages say when the server refuses a change", () => {
 
   it("has a sentence of its own for every refusal the surveys API sends", () => {
     // The codes packages/domain/src/server/surveys and the routes refuse with.
-    const codes = ["survey_not_found", "survey_archived", "survey_draft_conflict", "survey_limit", "survey_incomplete", "survey_not_published", "survey_published", "survey_too_large", "receptionist_not_found", "default_receptionist", "receptionist_has_survey", "invalid_name", "invalid_repeat_days"];
+    const codes = ["survey_not_found", "survey_archived", "survey_draft_conflict", "survey_limit", "survey_incomplete", "survey_not_published", "survey_published", "survey_too_large", "survey_too_long_for_calls", "receptionist_not_found", "default_receptionist", "receptionist_has_survey", "invalid_name", "invalid_repeat_days"];
     const sentences = codes.map((code) => surveyErrorMessage(refused(code), t));
     expect(new Set(sentences).size).toBe(codes.length);
     for (const text of sentences) {

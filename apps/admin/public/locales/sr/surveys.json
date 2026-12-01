@@ -94,6 +94,7 @@
     "notPublished": "Najpre objavite anketu.",
     "published": "Objavljena anketa ne može da se obriše. Umesto toga je arhivirajte.",
     "tooLarge": "Anketa je predugačka da bi se sačuvala. Uklonite neka pitanja ili izbore.",
+    "tooLongForCalls": "Anketa je predugačka za poziv. Skratite njena pitanja i izbore, ili uklonite neke.",
     "receptionistGone": "Jedan od recepcionera više ne postoji. Učitajte ponovo i izaberite opet.",
     "defaultReceptionist": "Podrazumevani recepcioner ne može da sprovodi anketu: on odgovara na pozive same firme.",
     "receptionistTaken": "Jedan od recepcionera već sprovodi drugu anketu.",

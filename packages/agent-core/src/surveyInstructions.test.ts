@@ -1,4 +1,4 @@
-import { countKnowledgeTokens, snapshotForReceptionist } from "@lobbystack/domain";
+import { countKnowledgeTokens, snapshotForReceptionist, SURVEY_SCRIPT_MAX_TOKENS, surveyScriptTokens } from "@lobbystack/domain";
 import { demoSnapshot, surveyBackendNote, surveyLiveScript, validateSurveyDefinition, type BusinessContextSnapshot, type SnapshotReceptionist, type SurveyDefinition, type SurveyQuestion } from "@lobbystack/shared";
 import { DateTime } from "luxon";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -171,6 +171,24 @@ describe("a survey's room in the voice model's instructions", () => {
     const prompt = buildLiveInstructions(surveyCallView(heaviest, longestSurvey()), callStart);
     expect(prompt).toContain(scriptFor(longestSurvey()).script);
     expect(countKnowledgeTokens(prompt)).toBeLessThan(15_000);
+  });
+
+  // Publishing refuses a longer script (the domain's surveyCallLength.ts), so no call carries more than this one.
+  // The count is an estimate that never runs low, and the margin keeps it clear of the limit all the same.
+  it("fits a survey as long as publishing allows beside the heaviest business, clear of the limit", () => {
+    // Japanese costs a token a character, so its questions reach the limit on the script before their own.
+    const japanese = (letters: number): SurveyDefinition => {
+      const survey = longestSurvey();
+      return { ...survey, questions: survey.questions.map((question) => ({ ...question, ask: "あ".repeat(letters) })) };
+    };
+    let letters = 300;
+    while (surveyScriptTokens(japanese(letters)) > SURVEY_SCRIPT_MAX_TOKENS) letters -= 1;
+    expect(letters).toBeLessThan(300);
+    expect(validateSurveyDefinition(japanese(letters))).toEqual([]);
+    expect(SURVEY_SCRIPT_MAX_TOKENS - surveyScriptTokens(japanese(letters))).toBeLessThan(20);
+    const prompt = buildLiveInstructions(surveyCallView(heaviest, japanese(letters)), callStart);
+    expect(prompt).toContain(scriptFor(japanese(letters)).script);
+    expect(countKnowledgeTokens(prompt)).toBeLessThan(15_500);
   });
 });
 
