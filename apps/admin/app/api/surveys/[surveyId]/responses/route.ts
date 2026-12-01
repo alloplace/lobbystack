@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 // A survey's responses, newest first, each with its answers, for the results
 // page's list and its CSV export. Anyone on the team reads them. The query
 // takes the results' filter (from, to, channel, receptionist, sign, language,
-// tests), limit, up to 200, and cursor, the nextCursor of the page before.
+// cohort, tests), limit, up to 200, and cursor, the nextCursor of the page
+// before.
 
 type Params = { params: Promise<{ surveyId: string }> };
 

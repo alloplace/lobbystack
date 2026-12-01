@@ -21,6 +21,7 @@ import { GET } from "./route";
 const SURVEY = "00000000-0000-4000-8000-0000000000d1";
 const VISITS = "00000000-0000-4000-8000-0000000000b2";
 const DOOR = "00000000-0000-4000-8000-0000000000c3";
+const PROMOTERS = "00000000-0000-4000-8000-0000000000e4";
 const params = { params: Promise.resolve({ surveyId: SURVEY }) };
 const read = (query = "") => GET(new Request(`http://localhost:3000/api/surveys/${SURVEY}/results?businessId=business${query}`), params);
 const results = { survey: { id: SURVEY, name: "Visit feedback" }, timezone: "America/Regina", today: "2026-12-01", responses: { total: 0 }, questions: [] };
@@ -46,6 +47,9 @@ describe("reading a survey's results", () => {
     expect(fixture.results).toHaveBeenCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: { from: "2026-11-01", to: "2026-11-30", channel: "voice", receptionistId: VISITS, signId: DOOR, language: "fr", includeTests: true } });
     await read("&sign=none&language=none");
     expect(fixture.results).toHaveBeenLastCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: { signId: "none", language: "none" } });
+    // A cohort is one more choice, and adds to the others.
+    await read(`&channel=web_chat&cohort=${PROMOTERS.toUpperCase()}`);
+    expect(fixture.results).toHaveBeenLastCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: { channel: "web_chat", cohortId: PROMOTERS } });
   });
 
   it.each([
@@ -55,6 +59,8 @@ describe("reading a survey's results", () => {
     ["&receptionist=visits", "invalid_receptionist"],
     ["&sign=door", "invalid_sign"],
     ["&language=klingon", "invalid_language"],
+    ["&cohort=promoters", "invalid_cohort"],
+    ["&cohort=none", "invalid_cohort"],
     ["&tests=maybe", "invalid_tests"],
   ])("refuses %s before opening a transaction", async (query, code) => {
     const response = await read(query);

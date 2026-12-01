@@ -18,7 +18,7 @@ describe("a results filter read from a request", () => {
   it("is empty without a query, which is every response but the team's tests", () => {
     expect(filter("")).toEqual({});
     // An empty value is no choice, as a form that sends every field makes it.
-    expect(filter("from=&to=&channel=&receptionist=&sign=&language=&tests=")).toEqual({});
+    expect(filter("from=&to=&channel=&receptionist=&sign=&language=&cohort=&tests=")).toEqual({});
     expect(filter("tests=0")).toEqual({});
     // What the list's own page takes is none of the filter's business.
     expect(filter("cursor=abc&limit=20&businessId=1")).toEqual({});
@@ -43,6 +43,10 @@ describe("a results filter read from a request", () => {
     expect(filter("sign=none&language=NONE")).toEqual({ signId: "none", language: "none" });
   });
 
+  it("takes a cohort, which narrows the view to the responses in it", () => {
+    expect(filter("cohort=0C9B2C4E-1A2B-4C3D-8E9F-001122334455&channel=voice")).toEqual({ channel: "voice", cohortId: "0c9b2c4e-1a2b-4c3d-8e9f-001122334455" });
+  });
+
   it("reads a language as calls record it: its primary code, in lower case", () => {
     expect(filter("language=PT-br")).toEqual({ language: "pt" });
     expect(filter("language=%20es%20")).toEqual({ language: "es" });
@@ -64,6 +68,9 @@ describe("a results filter read from a request", () => {
     expect(refused(() => filter("sign=door"))).toMatchObject({ status: 400, code: "invalid_sign" });
     expect(refused(() => filter("language=french"))).toMatchObject({ status: 400, code: "invalid_language" });
     expect(refused(() => filter("language=und"))).toMatchObject({ status: 400, code: "invalid_language" });
+    expect(refused(() => filter("cohort=detractors"))).toMatchObject({ status: 400, code: "invalid_cohort" });
+    // Every response is in no cohort or in some: there is no "none" to choose.
+    expect(refused(() => filter("cohort=none"))).toMatchObject({ status: 400, code: "invalid_cohort" });
     expect(refused(() => filter("tests=yes"))).toMatchObject({ status: 400, code: "invalid_tests" });
   });
 });

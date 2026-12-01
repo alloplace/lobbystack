@@ -13,17 +13,19 @@ import {
   receptionistProfiles,
   rlsContextStatement,
   surveyAnswers,
+  surveyCohorts,
   surveyResponses,
   surveyVersions,
   users,
   type Database,
   type DatabaseTransaction,
 } from "@lobbystack/db";
-import { SURVEY_DEFINITION_FORMAT, type SurveyAnswerSource, type SurveyAnswerStatus, type SurveyAnswerValue, type SurveyDefinition, type SurveyResponseChannel } from "@lobbystack/shared";
+import { SURVEY_DEFINITION_FORMAT, type SurveyAnswerSource, type SurveyAnswerStatus, type SurveyAnswerValue, type SurveyCohortRule, type SurveyDefinition, type SurveyResponseChannel } from "@lobbystack/shared";
 
 import { createReceptionistInTransaction } from "../receptionists";
 import { createBusiness } from "../tenancy";
 import type { SurveyResponseStatus } from "./surveyAnswers";
+import { createSurveyCohortInTransaction, sortSurveyCohortsPageInTransaction } from "./surveyCohorts";
 import { getSurveyResultsInTransaction, listSurveyResponsesInTransaction, SURVEY_RESULTS_LATEST_ANSWERS, type SurveyResponsePage, type SurveyResultsFilter } from "./surveyResults";
 import { createSurveyInTransaction, publishSurveyInTransaction, updateSurveyInTransaction } from "./surveys";
 
@@ -46,7 +48,7 @@ async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   })).rejects.toBe(rollback);
 }
 
-async function as(tx: DatabaseTransaction, role: "lobbystack_app" | null) {
+async function as(tx: DatabaseTransaction, role: "lobbystack_app" | "lobbystack_worker" | null) {
   await tx.execute(sql`reset role`);
   if (role) await tx.execute(sql.raw(`set local role ${role}`));
 }
@@ -227,6 +229,51 @@ async function scene(tx: DatabaseTransaction) {
   const results = (filter?: SurveyResultsFilter) => owner(tx, cafe, ({ businessId }) => getSurveyResultsInTransaction(tx, { businessId, surveyId: survey.surveyId, filter }));
   const list = (input: { filter?: SurveyResultsFilter; cursor?: string | null; limit?: number } = {}) => owner(tx, cafe, ({ businessId }) => listSurveyResponsesInTransaction(tx, { businessId, surveyId: survey.surveyId, ...input }));
   return { cafe, bakery, survey, theirs, of, door: door!.id, windowSign: windowSign!.id, ada: ada!.id, ben: ben!.id, callId: call!.id, conversationId: conversation!.id, ids: { phone, chat, browser, declined, started, test }, results, list };
+}
+
+const promoters: SurveyCohortRule = { match: "all", conditions: [{ question: "recommend", operator: "at_least", value: 9 }] };
+const likedFood: SurveyCohortRule = { match: "all", conditions: [{ question: "liked", operator: "includes", value: "food" }] };
+const detractors: SurveyCohortRule = { match: "all", conditions: [{ question: "recommend", operator: "at_most", value: 6 }] };
+
+/**
+ * Adds a cohort as the business's owner. One transaction stamps every row it
+ * writes with the same time, so the moment the cohort was added is set by hand.
+ */
+async function addCohort(tx: DatabaseTransaction, business: Business, surveyId: string, name: string, rule: SurveyCohortRule, addedAt: string): Promise<string> {
+  const cohort = await owner(tx, business, (actor) => createSurveyCohortInTransaction(tx, { ...actor, surveyId, cohort: { name, description: "", rule, alert: "none" } }));
+  await tx.update(surveyCohorts).set({ createdAt: new Date(addedAt) }).where(eq(surveyCohorts.id, cohort.id));
+  return cohort.id;
+}
+
+/** Sorts a survey's responses by its new cohorts as the worker, which is what the job a new cohort queues does. */
+async function sortEarlier(tx: DatabaseTransaction, business: Business, surveyId: string) {
+  await as(tx, "lobbystack_worker");
+  await tx.execute(rlsContextStatement({ businessId: business.businessId, actorType: "worker" }));
+  try {
+    expect(await sortSurveyCohortsPageInTransaction(tx, { businessId: business.businessId, surveyId, chain: "survey-cohort:results:sort:1" })).toMatchObject({ done: true });
+  } finally {
+    await as(tx, null);
+  }
+}
+
+/**
+ * The scene with cohorts: three on the café's survey, added a day apart, and
+ * one on the bakery's. The caller who gave a 10 and the browser caller who
+ * gave a 9 are promoters, the browser caller and the chat's visitor liked the
+ * food, and the visitor, with a 6, is a detractor, as is the team's own test.
+ */
+async function cohortScene(tx: DatabaseTransaction) {
+  const made = await scene(tx);
+  const { cafe, bakery, survey, theirs } = made;
+  const cohorts = {
+    promoters: await addCohort(tx, cafe, survey.surveyId, "Promoters", promoters, "2026-11-10T18:00:00Z"),
+    food: await addCohort(tx, cafe, survey.surveyId, "Liked the food", likedFood, "2026-11-11T18:00:00Z"),
+    detractors: await addCohort(tx, cafe, survey.surveyId, "Detractors", detractors, "2026-11-12T18:00:00Z"),
+    theirs: await addCohort(tx, bakery, theirs.surveyId, "Unhappy", detractors, "2026-11-10T18:00:00Z"),
+  };
+  await sortEarlier(tx, cafe, survey.surveyId);
+  await sortEarlier(tx, bakery, theirs.surveyId);
+  return { ...made, cohorts };
 }
 
 describe.skipIf(!testUrl)("a survey's results, against PostgreSQL under RLS", () => {
@@ -423,6 +470,8 @@ describe.skipIf(!testUrl)("a survey's results, against PostgreSQL under RLS", ()
           { questionKey: "party", status: "answered", value: 2, quote: null, source: "voice" },
           { questionKey: "follow_up", status: "answered", value: true, quote: null, source: "voice" },
         ],
+        // The survey has no cohorts.
+        cohorts: [],
       });
       // Ben said no: his answers count, and nothing here says they are his.
       expect(chat).toMatchObject({ id: ids.chat, channel: "web_chat", status: "completed", followUp: false, contact: null, callId: null, conversationId: null, receptionist: { name: "Visit survey" }, sign: null, language: null });
@@ -498,7 +547,7 @@ describe.skipIf(!testUrl)("a survey's results, against PostgreSQL under RLS", ()
       const quiet = await publishedTwice(tx, cafe);
       const results = (await owner(tx, cafe, ({ businessId }) => getSurveyResultsInTransaction(tx, { businessId, surveyId: quiet.surveyId })))!;
       expect(results.responses).toEqual({ completed: 0, partial: 0, declined: 0, started: 0, total: 0, tookPart: 0, tookPartShare: null, completedShare: null, spoken: 0, typed: 0 });
-      expect(results).toMatchObject({ tests: 0, days: [], channels: [], receptionists: [], signs: [], languages: [], versions: [] });
+      expect(results).toMatchObject({ tests: 0, days: [], channels: [], receptionists: [], signs: [], languages: [], versions: [], cohorts: [] });
       // The questions it asks now are listed all the same, each with nothing yet.
       expect(results.questions.map((question) => [question.key, question.answered, question.small])).toEqual([["recommend", 0, true], ["why", 0, true], ["liked", 0, true], ["party", 0, true], ["follow_up", 0, true], ["first_visit", 0, true]]);
       expect(await owner(tx, cafe, ({ businessId }) => listSurveyResponsesInTransaction(tx, { businessId, surveyId: quiet.surveyId }))).toEqual({ responses: [], versions: [], nextCursor: null });
@@ -506,6 +555,108 @@ describe.skipIf(!testUrl)("a survey's results, against PostgreSQL under RLS", ()
       const draft = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Not yet" } }));
       const unpublished = (await owner(tx, cafe, ({ businessId }) => getSurveyResultsInTransaction(tx, { businessId, surveyId: draft.id })))!;
       expect(unpublished).toMatchObject({ survey: { id: draft.id, status: "draft", currentVersionId: null }, responses: { total: 0 }, questions: [] });
+    });
+  });
+
+  it("counts each cohort among the responses in view, in the order the cohorts were added", async () => {
+    await rollbackTest(async (tx) => {
+      const { cohorts, results } = await cohortScene(tx);
+      const named = (found: Awaited<ReturnType<typeof results>>) => found!.cohorts.map((cohort) => [cohort.name, cohort.responses]);
+      const found = (await results())!;
+      // Added in this order, which is neither the names' nor the ids'.
+      expect(found.cohorts).toEqual([
+        { id: cohorts.promoters, name: "Promoters", responses: 2 },
+        { id: cohorts.food, name: "Liked the food", responses: 2 },
+        { id: cohorts.detractors, name: "Detractors", responses: 1 },
+      ]);
+      // The cohorts take nothing from the other numbers: a response in two of them is still one response.
+      expect(found.responses).toMatchObject({ total: 5, completed: 2, partial: 1, declined: 1, started: 1 });
+      // The team's own test gave a 0, and is a detractor only when tests are counted.
+      expect(named(await results({ includeTests: true }))).toEqual([["Promoters", 2], ["Liked the food", 2], ["Detractors", 2]]);
+      // The 3rd in Regina has the chat and the browser call, not the phone call of the evening before.
+      expect(named(await results({ from: "2026-11-03", to: "2026-11-03" }))).toEqual([["Promoters", 1], ["Liked the food", 2], ["Detractors", 1]]);
+      // A cohort stays listed when the choice leaves none of its responses in view.
+      expect(named(await results({ channel: "voice" }))).toEqual([["Promoters", 1], ["Liked the food", 0], ["Detractors", 0]]);
+      expect(named(await results({ from: "2026-11-04" }))).toEqual([["Promoters", 0], ["Liked the food", 0], ["Detractors", 0]]);
+    });
+  });
+
+  it("narrows to a cohort, and then shows how far the others overlap it", async () => {
+    await rollbackTest(async (tx) => {
+      const { cohorts, ids, results, list } = await cohortScene(tx);
+      const shown = async (filter: SurveyResultsFilter) => (await list({ filter }))!.responses.map((response) => response.id);
+
+      const happy = (await results({ cohortId: cohorts.promoters }))!;
+      expect(happy.responses).toMatchObject({ total: 2, completed: 1, partial: 1, declined: 0, started: 0, spoken: 2, typed: 0 });
+      expect(happy.days).toEqual([{ day: "2026-11-02", spoken: 1, typed: 0 }, { day: "2026-11-03", spoken: 1, typed: 0 }]);
+      expect(happy.questions[0]).toMatchObject({ key: "recommend", answered: 2, unclear: 0, figures: { distribution: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1] } });
+      // What the period has stays on offer, as with every other choice.
+      expect(happy.channels).toEqual([{ channel: "voice", responses: 1 }, { channel: "web_voice", responses: 1 }, { channel: "web_chat", responses: 0 }]);
+      // One of the two promoters liked the food, and neither is a detractor.
+      expect(happy.cohorts.map((cohort) => [cohort.name, cohort.responses])).toEqual([["Promoters", 2], ["Liked the food", 1], ["Detractors", 0]]);
+      expect(await shown({ cohortId: cohorts.promoters })).toEqual([ids.browser, ids.phone]);
+
+      expect(await shown({ cohortId: cohorts.food })).toEqual([ids.browser, ids.chat]);
+      expect(await shown({ cohortId: cohorts.detractors })).toEqual([ids.chat]);
+      expect(await shown({ cohortId: cohorts.detractors, includeTests: true })).toEqual([ids.test, ids.chat]);
+      // Choices add up: the promoters who came in by the window's sign, and no promoter wrote in a chat.
+      expect(await shown({ cohortId: cohorts.promoters, language: "fr" })).toEqual([ids.browser]);
+      expect(await shown({ cohortId: cohorts.promoters, channel: "web_chat" })).toEqual([]);
+      const typedFood = (await results({ cohortId: cohorts.food, channel: "web_chat" }))!;
+      expect(typedFood.responses.total).toBe(1);
+      expect(typedFood.cohorts.map((cohort) => [cohort.name, cohort.responses])).toEqual([["Promoters", 0], ["Liked the food", 1], ["Detractors", 1]]);
+
+      // A page keeps the cohort it was started with.
+      const first = (await list({ filter: { cohortId: cohorts.food }, limit: 1 }))!;
+      expect(first.responses.map((response) => response.id)).toEqual([ids.browser]);
+      const rest = (await list({ filter: { cohortId: cohorts.food }, limit: 1, cursor: first.nextCursor }))!;
+      expect(rest.responses.map((response) => response.id)).toEqual([ids.chat]);
+    });
+  });
+
+  it("says which cohorts each listed response is in, and the comparison that put it there", async () => {
+    await rollbackTest(async (tx) => {
+      const { cohorts, ids, list } = await cohortScene(tx);
+      const page = (await list({ filter: { includeTests: true } }))!;
+      expect(page.responses.map((response) => [response.id, response.cohorts])).toEqual([
+        [ids.test, [{ id: cohorts.detractors, name: "Detractors", reason: "recommend ≤ 6" }]],
+        // A conversation still going on is in no cohort, and one that was declined answered nothing.
+        [ids.started, []],
+        [ids.declined, []],
+        // In the order the cohorts were added.
+        [ids.browser, [{ id: cohorts.promoters, name: "Promoters", reason: "recommend ≥ 9" }, { id: cohorts.food, name: "Liked the food", reason: "liked includes food" }]],
+        [ids.chat, [{ id: cohorts.food, name: "Liked the food", reason: "liked includes food" }, { id: cohorts.detractors, name: "Detractors", reason: "recommend ≤ 6" }]],
+        [ids.phone, [{ id: cohorts.promoters, name: "Promoters", reason: "recommend ≥ 9" }]],
+      ]);
+      // Narrowed to one cohort, a response still says every cohort it is in.
+      const [chat] = (await list({ filter: { cohortId: cohorts.detractors } }))!.responses;
+      expect(chat!.cohorts.map((cohort) => cohort.name)).toEqual(["Liked the food", "Detractors"]);
+    });
+  });
+
+  it("finds nothing in a cohort the survey doesn't have, another business's among them", async () => {
+    await rollbackTest(async (tx) => {
+      const { cafe, bakery, theirs, cohorts, results, list } = await cohortScene(tx);
+      for (const cohortId of [randomUUID(), cohorts.theirs]) {
+        const found = (await results({ cohortId }))!;
+        expect(found.responses).toMatchObject({ total: 0, completed: 0, started: 0 });
+        expect(found).toMatchObject({ days: [], versions: [] });
+        // The survey's own cohorts are still there to choose from, and the bakery's isn't one of them.
+        expect(found.cohorts).toEqual([
+          { id: cohorts.promoters, name: "Promoters", responses: 0 },
+          { id: cohorts.food, name: "Liked the food", responses: 0 },
+          { id: cohorts.detractors, name: "Detractors", responses: 0 },
+        ]);
+        expect((await list({ filter: { cohortId } }))!.responses).toEqual([]);
+      }
+      // The bakery's one response, a 3, is in the bakery's cohort, which only its own team reads.
+      const own = (await owner(tx, bakery, ({ businessId }) => getSurveyResultsInTransaction(tx, { businessId, surveyId: theirs.surveyId, filter: { cohortId: cohorts.theirs } })))!;
+      expect(own.responses.total).toBe(1);
+      expect(own.cohorts).toEqual([{ id: cohorts.theirs, name: "Unhappy", responses: 1 }]);
+      // And one of the café's cohorts is none of the bakery's, whoever asks.
+      expect(await owner(tx, cafe, () => getSurveyResultsInTransaction(tx, { businessId: bakery.businessId, surveyId: theirs.surveyId, filter: { cohortId: cohorts.theirs } }))).toBeNull();
+      const crossed = (await owner(tx, bakery, ({ businessId }) => getSurveyResultsInTransaction(tx, { businessId, surveyId: theirs.surveyId, filter: { cohortId: cohorts.promoters } })))!;
+      expect(crossed.responses.total).toBe(0);
     });
   });
 

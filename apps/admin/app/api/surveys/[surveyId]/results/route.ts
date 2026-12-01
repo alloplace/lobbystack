@@ -9,8 +9,9 @@ export const dynamic = "force-dynamic";
 // and how far they got, the days they came in, where they came from, and
 // each question's figures. Anyone on the team reads them. The query narrows
 // the view: from and to as YYYY-MM-DD where the business is, channel,
-// receptionist, sign and language (a value, or "none" for the last two), and
-// tests=1 to include the team's own test conversations.
+// receptionist, sign and language (a value, or "none" for the last two),
+// cohort, one of the survey's cohorts by its id, and tests=1 to include the
+// team's own test conversations.
 
 type Params = { params: Promise<{ surveyId: string }> };
 

@@ -44,6 +44,7 @@ export function surveyResults(values: Partial<SurveyResultsData> & { counts?: Su
     signs: [],
     languages: [],
     versions: [],
+    cohorts: [],
     questions: [],
     ...rest,
   };
@@ -134,6 +135,7 @@ export function visitResponse(suffix: string, values: Partial<SurveyResponseData
       { questionKey: "what_went_wrong", status: "not_asked", value: null, quote: null, source: "voice" },
       { questionKey: "visit_type", status: "answered", value: "check_up", quote: "Just my yearly exam", source: "voice" },
     ],
+    cohorts: [],
     ...values,
   };
 }

@@ -1,6 +1,6 @@
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
-import { businesses, contacts, entryLinks, receptionistProfiles, surveyAnswers, surveyVersions, surveys, type DatabaseTransaction } from "@lobbystack/db";
+import { businesses, contacts, entryLinks, receptionistProfiles, surveyAnswers, surveyCohorts, surveyResponseCohorts, surveyVersions, surveys, type DatabaseTransaction } from "@lobbystack/db";
 import {
   isSurveyDate,
   isUuid,
@@ -46,7 +46,9 @@ import type { SurveyResponseStatus } from "./surveyAnswers";
 // runs once for each row, about 20 microseconds. So the results are counted
 // in two passes, one over the responses and one over their answers, however
 // many numbers come out of them: 5,000 responses with 30,000 answers take
-// under a second. A daily rollup is the step for more than that.
+// under a second. A survey with cohorts adds a third, over the responses'
+// places in them: a fifth of a second for 6,600 places. A daily rollup is the
+// step for more than that.
 //
 // Callers authorize: results are for anyone on the team.
 
@@ -61,6 +63,8 @@ export type SurveyResultsFilter = {
   signId?: string | undefined;
   /** A language's code, or "none" for the responses whose language isn't known. */
   language?: string | undefined;
+  /** A cohort's id: only the responses in it. */
+  cohortId?: string | undefined;
   /** Also the team's own test conversations, which are left out otherwise. */
   includeTests?: boolean | undefined;
 };
@@ -75,7 +79,8 @@ const invalid = (message: string, code: string) => failure(message, 400, code);
 /**
  * Reads a results filter from a request's query: `from` and `to` as
  * YYYY-MM-DD, `channel`, `receptionist`, `sign` and `language` (a value or
- * "none" for the last two), and `tests=1` to include test conversations.
+ * "none" for the last two), `cohort`, and `tests=1` to include test
+ * conversations.
  * Throws a 400 error naming the first one that is wrong.
  */
 export function readSurveyResultsFilter(query: URLSearchParams): SurveyResultsFilter {
@@ -104,6 +109,8 @@ export function readSurveyResultsFilter(query: URLSearchParams): SurveyResultsFi
   const asked = given("language")?.toLowerCase();
   const language = asked === undefined || asked === SURVEY_RESULTS_NONE ? asked : normalizeSpokenLanguage(asked);
   if (language === null) throw invalid(`language must be a language code such as en, or ${SURVEY_RESULTS_NONE}.`, "invalid_language");
+  const cohortId = given("cohort")?.toLowerCase();
+  if (cohortId !== undefined && !isUuid(cohortId)) throw invalid("cohort must be a cohort's id.", "invalid_cohort");
   const tests = given("tests");
   if (tests !== undefined && tests !== "1" && tests !== "0") throw invalid("tests must be 1 or 0.", "invalid_tests");
   return {
@@ -113,6 +120,7 @@ export function readSurveyResultsFilter(query: URLSearchParams): SurveyResultsFi
     ...(receptionistId ? { receptionistId } : {}),
     ...(signId ? { signId } : {}),
     ...(language ? { language } : {}),
+    ...(cohortId ? { cohortId } : {}),
     ...(tests === "1" ? { includeTests: true } : {}),
   };
 }
@@ -157,13 +165,14 @@ function counted(filter: SurveyResultsFilter): SQL {
   return filter.includeTests ? sql`true` : sql`not r.is_test`;
 }
 
-/** What the filter chose among the responses of the period: a channel, a receptionist, a sign, a language. */
+/** What the filter chose among the responses of the period: a channel, a receptionist, a sign, a language, a cohort. */
 function chosen(filter: SurveyResultsFilter): SQL {
   const parts: SQL[] = [sql`true`];
   if (filter.channel) parts.push(sql`r.channel = ${filter.channel}`);
   if (filter.receptionistId) parts.push(sql`r.receptionist_id = ${filter.receptionistId}::uuid`);
   if (filter.signId) parts.push(filter.signId === SURVEY_RESULTS_NONE ? sql`r.entry_link_id is null` : sql`r.entry_link_id = ${filter.signId}::uuid`);
   if (filter.language) parts.push(filter.language === SURVEY_RESULTS_NONE ? sql`r.language is null` : sql`r.language = ${filter.language}`);
+  if (filter.cohortId) parts.push(sql`exists (select 1 from public.survey_response_cohorts m where m.business_id = r.business_id and m.response_id = r.id and m.cohort_id = ${filter.cohortId}::uuid)`);
   return sql.join(parts, sql` and `);
 }
 
@@ -315,6 +324,8 @@ export type SurveyResults = {
   languages: Array<Counted<{ language: string | null }>>;
   /** The versions the responses in view answered, newest first. */
   versions: Array<Counted<{ id: string; version: number }>>;
+  /** The survey's cohorts, in the order they were added, each with how many of the responses in view are in it. */
+  cohorts: Array<Counted<{ id: string; name: string }>>;
   questions: SurveyResultsQuestion[];
 };
 
@@ -397,8 +408,30 @@ export async function getSurveyResultsInTransaction(tx: DatabaseTransaction, inp
     versions: inViewVersions
       .flatMap((row) => (row.key && versionNumber.has(row.key) ? [{ id: row.key, version: versionNumber.get(row.key)!, responses: row.shown }] : []))
       .sort((a, b) => b.version - a.version),
+    cohorts: await countCohorts(tx, scope),
     questions,
   };
+}
+
+/**
+ * The survey's cohorts, in the order they were added, each with how many of
+ * the responses in view are in it: with a cohort chosen, the others show how
+ * far they overlap it. A survey without cohorts costs one look in an index.
+ */
+async function countCohorts(tx: DatabaseTransaction, scope: Scope): Promise<SurveyResults["cohorts"]> {
+  const cohorts = await tx.select({ id: surveyCohorts.id, name: surveyCohorts.name }).from(surveyCohorts)
+    .where(and(eq(surveyCohorts.businessId, scope.businessId), eq(surveyCohorts.surveyId, scope.surveyId)))
+    .orderBy(asc(surveyCohorts.createdAt), asc(surveyCohorts.id));
+  if (!cohorts.length) return [];
+  const counts = (await tx.execute<{ id: string; responses: number }>(sql`
+    select m.cohort_id as id, count(*)::int as responses
+    from public.survey_responses r
+    join public.survey_response_cohorts m on m.business_id = r.business_id and m.response_id = r.id
+    where ${inView(scope)}
+    group by m.cohort_id
+  `)).rows;
+  const inCohort = new Map(counts.map((row) => [row.id, row.responses]));
+  return cohorts.map((cohort) => ({ ...cohort, responses: inCohort.get(cohort.id) ?? 0 }));
 }
 
 /** The names of the receptionists named, archived ones too: a response keeps the receptionist that ran it. */
@@ -447,6 +480,8 @@ export type SurveyResponseItem = {
   contact: { id: string; name: string | null; phone: string | null; email: string | null } | null;
   /** The answers, in the order the version asks its questions. */
   answers: SurveyResponseAnswer[];
+  /** The cohorts it is in, in the order they were added, each with the comparisons that put it there. */
+  cohorts: Array<{ id: string; name: string; reason: string }>;
 };
 
 export type SurveyResponsePage = {
@@ -539,6 +574,12 @@ export async function listSurveyResponsesInTransaction(
     .select({ responseId: surveyAnswers.responseId, questionKey: surveyAnswers.questionKey, status: surveyAnswers.status, value: surveyAnswers.value, quote: surveyAnswers.quote, source: surveyAnswers.source })
     .from(surveyAnswers)
     .where(and(eq(surveyAnswers.businessId, scope.businessId), inArray(surveyAnswers.responseId, ids)));
+  const placeRows = await tx
+    .select({ responseId: surveyResponseCohorts.responseId, id: surveyCohorts.id, name: surveyCohorts.name, reason: surveyResponseCohorts.reason })
+    .from(surveyResponseCohorts)
+    .innerJoin(surveyCohorts, and(eq(surveyCohorts.businessId, surveyResponseCohorts.businessId), eq(surveyCohorts.id, surveyResponseCohorts.cohortId)))
+    .where(and(eq(surveyResponseCohorts.businessId, scope.businessId), inArray(surveyResponseCohorts.responseId, ids)))
+    .orderBy(asc(surveyCohorts.createdAt), asc(surveyCohorts.id));
   const versions = await readVersions(tx, { ...scope, versionIds: page.map((row) => row.versionId) });
   const versionOf = new Map(versions.map((version) => [version.id, version]));
   const receptionistNames = await readReceptionistNames(tx, scope.businessId, page.flatMap((row) => (row.receptionistId ? [row.receptionistId] : [])));
@@ -588,6 +629,7 @@ export async function listSurveyResponsesInTransaction(
         followUp,
         contact: followUp === true && row.contactId ? contactOf.get(row.contactId) ?? null : null,
         answers: (answersOf.get(row.id) ?? []).sort((a, b) => place(a) - place(b) || a.questionKey.localeCompare(b.questionKey)),
+        cohorts: placeRows.flatMap(({ responseId, ...cohort }) => (responseId === row.id ? [cohort] : [])),
       };
     }),
     versions,
