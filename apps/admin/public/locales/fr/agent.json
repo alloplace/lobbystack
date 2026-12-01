@@ -251,6 +251,10 @@
       "deleteTitle": "Supprimer le service ?",
       "deleteDescription": "Votre réceptionniste ne le proposera plus. Les rendez-vous passés l'affichent toujours."
     },
+    "surveys": {
+      "title": "Sondages",
+      "description": "De courtes listes de questions qu'une réceptionniste pose lors des appels et dans les chats."
+    },
     "rules": {
       "title": "Règles",
       "description": "Instructions qui guident la manière dont votre réceptionniste doit gérer les appels et les messages.",

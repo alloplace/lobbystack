@@ -492,6 +492,18 @@
       "comparison": "frozen-main"
     },
     {
+      "path": "/agent/surveys",
+      "fixtureState": "operator",
+      "state": "default",
+      "comparison": "port-baseline"
+    },
+    {
+      "path": "/agent/surveys/[surveyId]",
+      "fixtureState": "operator",
+      "state": "not-found",
+      "comparison": "port-baseline"
+    },
+    {
       "path": "/integrations",
       "fixtureState": "operator",
       "state": "default",

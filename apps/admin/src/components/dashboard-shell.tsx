@@ -14,6 +14,7 @@ import {
   ClipboardCheck,
   Headset,
   House,
+  ListChecks,
   MessageCircleQuestionMark,
   MessageSquareMore,
   Phone,
@@ -141,6 +142,7 @@ function ReplacementSidebar({ user }: Pick<DashboardShellProps, "user">) {
     { label: t("agent:sections.questions.title"), href: "/agent/questions", icon: MessageCircleQuestionMark },
     { label: t("agent:sections.services.title"), href: "/agent/services", icon: Blocks },
     { label: t("agent:sections.rules.title"), href: "/agent/rules", icon: Workflow },
+    { label: t("agent:sections.surveys.title"), href: "/agent/surveys", icon: ListChecks },
   ];
   const other: NavigationItem[] = [
     { label: t("nav:items.analytics"), href: "/analytics", icon: ChartColumnIncreasing },

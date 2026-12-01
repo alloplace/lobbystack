@@ -1,0 +1,56 @@
+import { createInstance } from "i18next";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { MAX_SURVEYS_PER_BUSINESS, SURVEY_NAME_MAX_LENGTH, SURVEY_REPEAT_DAYS_MAX } from "@lobbystack/shared";
+
+import en from "../../../public/locales/en/surveys.json";
+import { surveyErrorCode, surveyErrorMessage } from "./survey-errors";
+
+const i18n = createInstance();
+beforeAll(async () => {
+  await i18n.init({ lng: "en", defaultNS: "surveys", interpolation: { escapeValue: false }, resources: { en: { surveys: en } } });
+});
+
+const t = (key: string, options: Record<string, string | number>) => i18n.t(key, options);
+const refused = (code?: string, errorId?: string) => Object.assign(new Error("The server's own English."), code ? { code } : {}, errorId ? { errorId } : {});
+
+describe("what the survey pages say when the server refuses a change", () => {
+  it("reads the code a refusal came with", () => {
+    expect(surveyErrorCode(refused("survey_draft_conflict"))).toBe("survey_draft_conflict");
+    expect(surveyErrorCode(refused())).toBeNull();
+    expect(surveyErrorCode({ code: 409 })).toBeNull();
+    expect(surveyErrorCode(null)).toBeNull();
+    expect(surveyErrorCode("survey_not_found")).toBeNull();
+  });
+
+  it("has a sentence of its own for every refusal the surveys API sends", () => {
+    // The codes packages/domain/src/server/surveys and the routes refuse with.
+    const codes = ["survey_not_found", "survey_archived", "survey_draft_conflict", "survey_limit", "survey_incomplete", "survey_not_published", "survey_published", "survey_too_large", "receptionist_not_found", "default_receptionist", "receptionist_has_survey", "invalid_name", "invalid_repeat_days"];
+    const sentences = codes.map((code) => surveyErrorMessage(refused(code), t));
+    expect(new Set(sentences).size).toBe(codes.length);
+    for (const text of sentences) {
+      expect(text).not.toBe(en.errors.generic);
+      expect(text).not.toMatch(/\{\{|\}\}|^errors\./);
+    }
+  });
+
+  it("names the limits the server keeps", () => {
+    expect(surveyErrorMessage(refused("survey_limit"), t)).toBe(`A business can keep up to ${MAX_SURVEYS_PER_BUSINESS} surveys. Archive one to add another.`);
+    expect(surveyErrorMessage(refused("invalid_name"), t)).toBe(`Give the survey a name of up to ${SURVEY_NAME_MAX_LENGTH} characters.`);
+    expect(surveyErrorMessage(refused("invalid_repeat_days"), t)).toBe(`Enter a whole number of days from 0 to ${SURVEY_REPEAT_DAYS_MAX}.`);
+  });
+
+  it("gives a general message, never the server's English, for anything else", () => {
+    expect(surveyErrorMessage(refused("something_new"), t)).toBe(en.errors.generic);
+    expect(surveyErrorMessage(refused(), t)).toBe(en.errors.generic);
+    expect(surveyErrorMessage(new TypeError("Failed to fetch"), t)).toBe(en.errors.generic);
+    expect(surveyErrorMessage(undefined, t)).toBe(en.errors.generic);
+  });
+
+  it("adds the error ID a logged failure came with", () => {
+    expect(surveyErrorMessage(refused(undefined, "err_123"), t)).toBe(`${en.errors.generic} Error ID: err_123`);
+    expect(surveyErrorMessage(refused("something_new", "err_123"), t)).toBe(`${en.errors.generic} Error ID: err_123`);
+    // A refusal the pages know needs no ID: its sentence says what to do.
+    expect(surveyErrorMessage(refused("survey_archived", "err_123"), t)).toBe(en.errors.archived);
+  });
+});

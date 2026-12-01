@@ -241,6 +241,10 @@
       "deleteTitle": "Delete service?",
       "deleteDescription": "Your receptionist stops offering it. Past appointments still show it."
     },
+    "surveys": {
+      "title": "Surveys",
+      "description": "Short lists of questions a receptionist asks on calls and in chats."
+    },
     "rules": {
       "title": "Rules",
       "description": "Instructions that guide how your receptionist should handle calls and messages.",

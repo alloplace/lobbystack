@@ -123,6 +123,10 @@ knowledge:
       title: "Screen guide: Services"
     - path: screens/rules.md
       title: "Screen guide: Rules"
+    - path: screens/surveys.md
+      title: "Screen guide: Surveys"
+    - path: screens/survey-editor.md
+      title: "Screen guide: Survey editor"
     - path: screens/analytics.md
       title: "Screen guide: Analytics"
     - path: screens/integrations.md

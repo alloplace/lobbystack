@@ -1,0 +1,81 @@
+# The Surveys screen in the RealInfoBot app
+
+Keep the surveys your receptionists ask, see which ones are running and who asks them, and add, pause, archive, restore or delete a survey.
+
+- Where to find it: Sidebar > Agent > Surveys
+- Who can use it: Everyone on the team can see the surveys and open one to read it. Only owners and admins can add a survey, change or publish it, and pause, resume, archive, restore or delete it.
+- Address: https://ca.realinfobot.com/agent/surveys
+
+Also known as: questionnaire, feedback, poll, customer satisfaction, voice survey, phone survey, survey list.
+
+## What the Surveys screen is for
+
+A survey is a short list of questions that a receptionist asks one at a time. You write the questions once, with the kind of answer each one takes, and everyone who reaches that receptionist is asked the same questions in the same order.
+
+Each survey is asked by receptionists of its own: every call and chat such a receptionist answers becomes the survey. The default receptionist never asks one, because it answers the business's own calls, so add a receptionist for a survey on the **AI agents** screen.
+
+This screen lists your surveys with what each one is doing, who asks it and what was last published. Changes to what a survey says and asks reach conversations only once you publish them, so you can work on a survey that is running without disturbing it.
+
+## What you see on the Surveys screen
+
+- **Show**: Chooses which surveys the list shows: **In use**, the surveys that aren't archived, or **Archived**.
+- **New survey**: Opens the form for a new survey. Only owners and admins see this button.
+- **Surveys table**: One row for each survey, the newest first, or the most recently archived first under **Archived**. **Survey** shows its name, which opens the survey, and how many questions its draft has. **Status** shows **Draft** for a survey that was never published, **Running** for a published survey with a receptionist, **No receptionist** for a published survey that waits for one, **Paused**, or **Archived** with the day it was archived. **Receptionists** names who asks it, or says that none is chosen. **Published** shows the version that conversations get and the day it was published, or **Not published yet**, with **Unpublished changes** under it when the saved draft differs from that version. Before any survey is added, the table says "No surveys yet. Add one to start asking your questions."
+- **More options**: The menu at the end of each row, for owners and admins: **Edit**, which opens the survey, **Pause** on a published survey that isn't paused or **Resume** on a paused one, and **Archive**. A survey that was never published also has **Delete**. An archived survey's menu has **Restore**.
+
+## New survey, on the Surveys screen
+
+The form that opens from **New survey**.
+
+- **Name** (Required): What your team calls the survey, such as "Visit survey". The people who answer never hear it. Up to 80 characters.
+
+## How to add a survey, on the Surveys screen
+
+1. Open **Surveys** in the sidebar and select **New survey**.
+2. Enter a **Name** and select **Add survey**.
+3. The survey opens as a draft that no conversation uses. Write its questions there, choose who asks it and publish it.
+
+## How to pause a survey and start it again, on the Surveys screen
+
+1. Open **More options** at the end of the survey's row and select **Pause**. The status changes to **Paused**, and its receptionists answer as usual.
+2. To start it again, open the same menu and select **Resume**.
+
+## How to archive a survey you no longer use, on the Surveys screen
+
+1. Open **More options** at the end of the survey's row and select **Archive**.
+2. Confirm with **Archive**. The survey stops running and leaves the list, and its receptionists answer as usual and are free for another survey.
+
+## How to restore an archived survey, on the Surveys screen
+
+1. Under **Show**, choose **Archived**.
+2. Open **More options** at the end of the survey's row and select **Restore**.
+3. A survey that was published comes back paused, with no receptionist. Open it, choose its receptionists and select **Save**, then select **Resume** in its menu. A survey that was never published comes back as a draft.
+
+## How to delete a survey that was never published, on the Surveys screen
+
+1. Open **More options** at the end of the survey's row and select **Delete**.
+2. Confirm with **Delete**. A deleted survey can't be brought back.
+
+## Good to know about the Surveys screen
+
+- A business can keep up to 50 surveys, not counting archived ones.
+- A receptionist asks one survey at a time, and the default receptionist none. How many receptionists you can have depends on your plan.
+- A survey that was published can't be deleted, only archived. Archiving keeps every version that was published.
+- While a survey is paused, its receptionists stay chosen, and they answer calls and chats as they would without a survey.
+- Nobody is asked a draft's questions. A survey starts with its first publication.
+
+## Why can't I see the New survey button? (Surveys screen)
+
+Only owners and admins can add or change surveys. Ask an owner or admin of the business to add it, or to change your role on the **Team** screen.
+
+## A survey's status is No receptionist. What does that mean? (Surveys screen)
+
+The survey is published, but nobody asks it. Open the survey, choose a receptionist under **Who asks** and select **Save**. If no receptionist is offered there, add one on the **AI agents** screen first.
+
+## Why does a survey's menu have no Delete? (Surveys screen)
+
+Only a survey that was never published can be deleted. Select **Archive** instead: the survey stops running and moves under **Archived**.
+
+## Adding a survey fails with a message about 50 surveys. What can I do? (Surveys screen)
+
+The business keeps the most surveys it can. Archive a survey you no longer use, then add the new one.
