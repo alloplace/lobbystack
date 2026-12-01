@@ -3,7 +3,7 @@ import Redis from "ioredis";
 import { UnrecoverableError } from "bullmq";
 import { and, eq, inArray, isNull, lte, ne, or } from "drizzle-orm";
 
-import { hasSummarizableTranscript, type BusinessHoursExtractor, type BusinessSummarizer, type CallSummarizer, type ConversationTranslator } from "@lobbystack/agent-core";
+import { hasSummarizableTranscript, type BusinessHoursExtractor, type BusinessSummarizer, type CallSummarizer, type ConversationTranslator, type SurveyAnswerReader } from "@lobbystack/agent-core";
 import { realtimeEventSchema, type JobEnvelope } from "@lobbystack/contracts";
 import { normalizeInterfaceLocale, permanentSmsErrorCode, smsErrorCode } from "@lobbystack/shared";
 import { appointments, calls, contacts, enqueueOutbox, knowledgeChunks, knowledgeDocuments, messages, notifications, phoneNumbers, storageObjects, websiteIngestionJobs, withBusinessTransaction, type Database } from "@lobbystack/db";
@@ -33,6 +33,7 @@ import { keepOpeningsRecorded, type GreetingRecordings } from "./greetingRecordi
 import { isLivePrototypeEnabled, type LiveRecoveryOutcome } from "./liveCalls";
 import { reconcileBusinessCalendar, syncAppointmentCalendar, type CalendarOperations } from "./calendarJobs";
 import { runTranslationJob, translateCallForSummary } from "./conversationTranslations";
+import { runSurveyFillJob } from "./surveyFill";
 import { getMeter, logEvent, reportError, reportWarning, withCallContext } from "@lobbystack/telemetry/node";
 import { bucketOutboxBacklog, getPostHogDistinctIdForBusinessSystem, redactTelemetryProperties, type TelemetryProperties } from "@lobbystack/telemetry";
 import { refreshActivity } from "./activity";
@@ -100,6 +101,8 @@ export type WorkerDependencies = {
   callSummarizer?: CallSummarizer;
   /** Translates call turns and messages into the business's translation language. Without it, conversations stay untranslated. */
   conversationTranslator?: ConversationTranslator;
+  /** Reads a finished survey call's answers from its transcript. Without it, a call's response stays unread. */
+  surveyAnswerReader?: SurveyAnswerReader;
   businessSummarizer?: BusinessSummarizer;
   businessHoursExtractor?: BusinessHoursExtractor;
   /** Sends one signed webhook. Defaults to the SSRF-guarded HTTPS sender. */
@@ -879,6 +882,8 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
     }
     case "conversation.translate":
       return await runTranslationJob(dependencies, job);
+    case "survey.fill":
+      return await runSurveyFillJob(dependencies, job);
     case "conversation.expireTeamRequest": {
       // A website visitor asked for a person: hand the chat back to the receptionist if nobody joined.
       const conversationId = String(job.payload.conversationId ?? "");
