@@ -2,7 +2,7 @@
 
 A survey is a short list of questions a receptionist asks on a call or in a chat. Each answer is checked against its question's type, so a business can count the answers, chart them and group the people who gave them. The feature is being built in steps on the branch `develop/survey`, cut from `develop/r3` at `ef81f23` and kept apart from it: nothing merges into another branch until the whole feature is tested, as the maintainer chose ([decisions](../project/decisions.md)). This page describes what the branch holds and grows with each step.
 
-**So far:** the rules for questions and answers, the tables, and saving and publishing a survey. No screen, route or conversation uses them yet, so a deployment built from this branch behaves as `develop/r3` does. [What is still to build](#know-what-is-still-to-build) lists the rest. Checked against the code of the commit that adds this page, on `develop/survey` after `ef81f23`.
+**So far:** the rules for questions and answers, the tables, saving and publishing a survey, and in the dashboard the **Surveys** page and a survey's editor with their routes. No conversation runs a survey yet: a receptionist chosen for one answers as it would without it, and no response is saved. [What is still to build](#know-what-is-still-to-build) lists the rest. Checked against the code on `develop/survey` at `dc59a00`.
 
 ## Know what a survey is
 
@@ -33,6 +33,33 @@ A definition (`SurveyDefinition`) holds what the receptionist says first (`openi
 - **Options:** `required` (asked once more when the answer is unclear; no question forces an answer), `choices` with other words people use for each (`synonyms`), `rotateChoices` for choices with no natural order, `lowLabel` and `highLabel` for the ends of a scale, `keypad` when a phone caller may press the answer, `sensitive` when the receptionist must never read the answer back, and `onlyIf`, a condition on an earlier question.
 - **Consent to follow up** is a yes or no question with the role `follow_up_consent`, one per survey at most. Without a yes, a response counts only in the totals.
 - **A draft is saved whatever it still lacks.** `validateSurveyDefinition` lists what keeps it from being published, each with a path such as `questions.2.choices.0.label` and a code, and publishing refuses a draft with any.
+
+## Write a survey in the dashboard
+
+**Surveys** sits in the sidebar's **Agent** group, right below **Rules**, at `/agent/surveys`, and a survey's name opens its editor at `/agent/surveys/{surveyId}`. Everyone on the team reads both; owners and admins change them. The help center has a page for each screen, `surveys` and `survey-editor`, which name every field with its limit ([help pages](help-pages.md)).
+
+- **The list** shows the surveys in use or, under **Show**, the archived ones, each with its name and number of questions, what it is doing, who asks it, and the version conversations get with the day it was published. What a survey is doing is one of **Draft**, **Running**, **No receptionist** (published, with nobody chosen to ask it), **Paused** and **Archived**. **New survey** takes a name and opens the editor on the new draft. A row's menu opens a survey, pauses, resumes or restores it, and after a confirmation archives it or deletes one that was never published.
+- **The editor** shows the draft in cards, top to bottom as a conversation meets it: **About the survey**, **Opening and closing**, **Questions**, **Closings by answer** and **Who asks**. A question is added by its type of answer, moved with arrows and removed, and its card shows only the settings its type takes.
+- **Save and Publish.** **Save** sends one request with only what changed. The draft waits for **Publish**, while the name, the receptionists and the repeat window apply as soon as they are saved, as their card says. **Publish** saves first, then publishes the revision it saved. On a survey that already has a version it reads **Publish changes**, and is offered only while the draft differs from that version.
+- **What the draft still needs** is listed above the cards, from the checks the server runs before it publishes (`validateSurveyDefinition`), run in the browser as the draft is typed. A field that is only empty says nothing until its owner asks to publish; one that holds something wrong, such as text past its limit, says so at once.
+- **Keys are never typed.** A question's key is made from its short name and follows it until a published version asks the question. From then on the key stays, whatever the name becomes, so responses, exports and rules keep naming the same answers, and a key that the published version uses is never given to a new question. A choice's key works the same way within its question (`packages/shared/src/surveys/editing.ts`).
+- **Another type of answer** keeps a question's key, short name, wording and condition, and drops what the new type has no use for, such as its choices. A condition that compared its answer stays as it is, and the list above the cards names it until it fits again.
+- **Who asks** offers only the receptionists that are free: never the default one, and one that asks another survey is named with that survey instead. **Add a receptionist** opens the **AI agents** page (`/agent/receptionists`) with its form for a new one.
+- **Two people editing:** the second one's save or publication is refused (`survey_draft_conflict`). The editor says so and offers **Reload**, which reads the survey again and drops what wasn't saved there.
+- **Leaving with unsaved changes:** the browser asks before a reload or a closed tab, and the editor's own links, back to the list and **Add a receptionist**, ask in the dashboard's dialog (`survey-leave-guard.tsx`). The sidebar's links don't ask, as on the dashboard's other screens.
+- **Read-only:** schedulers and viewers see the same cards with every control off, and so does everyone on an archived survey until it is restored.
+- **Languages:** the pages' own words are in the four interface languages (`apps/admin/public/locales/{lng}/surveys.json`). What a survey says and asks is in the language its owner writes it in.
+
+| Method | Path | What it does | Who |
+| --- | --- | --- | --- |
+| GET | `/api/surveys` | The surveys in use, or with `view=archived` the archived ones, without their drafts | Any member |
+| POST | `/api/surveys` | Adds a draft from a name | Owners and admins |
+| GET | `/api/surveys/{surveyId}` | One survey with its draft, what the draft still lacks and what is published | Any member |
+| PATCH | `/api/surveys/{surveyId}` | Saves the name, the repeat window, the draft or the receptionists | Owners and admins |
+| POST | `/api/surveys/{surveyId}` | Publishes, pauses, resumes, archives or restores (`action`) | Owners and admins |
+| DELETE | `/api/surveys/{surveyId}` | Deletes a survey that was never published | Owners and admins |
+
+Each route checks the person's place on the business's team (`withOperatorTransaction`) and calls one function of [the saving code](#know-what-saving-does) inside that transaction; a refusal comes back with that function's code and status. The [route catalog](../reference/routes.md#surveys) has every body, answer and refusal.
 
 ## Know how an answer is checked
 
@@ -67,12 +94,12 @@ Deleting a business takes all three with it. Their Drizzle tables are in `packag
 
 ## Know what saving does
 
-`packages/domain/src/server/surveys/` holds the functions the dashboard and the API will call inside a business transaction. Callers authorize: reading is for anyone on the team, every change for owners and admins.
+`packages/domain/src/server/surveys/` holds the functions the dashboard's routes call inside a business transaction, and the v1 API will. Callers authorize: reading is for anyone on the team, every change for owners and admins.
 
 | Function | What it does | Refuses with |
 | --- | --- | --- |
 | `listSurveysInTransaction` | The surveys in use, newest first, or the 200 archived most recently, without their drafts |  |
-| `getSurveyInTransaction` | One survey with its draft and what the draft still lacks (`draftIssues`) |  |
+| `getSurveyInTransaction` | One survey with its draft, what the draft still lacks (`draftIssues`) and the definition conversations get (`published`, nothing before the first publication) |  |
 | `createSurveyInTransaction` | Adds a draft, empty or from a first draft | `survey_limit` (409) at 50 |
 | `updateSurveyInTransaction` | Changes the name, the repeat window, the draft or the receptionists | `survey_draft_conflict` (409), `survey_archived` (409), `receptionist_not_found` (404), `default_receptionist` (409), `receptionist_has_survey` (409) |
 | `publishSurveyInTransaction` | Saves the draft as the next version and makes it current; the first publication starts the survey | `survey_incomplete` (422), `survey_draft_conflict` (409), `survey_archived` (409) |
@@ -85,16 +112,25 @@ Deleting a business takes all three with it. Their Drizzle tables are in `packag
 - **The audit log** gets `survey.created`, `survey.updated` (a new name or repeat window, with the values before and after), `survey.published`, `survey.paused`, `survey.resumed`, `survey.archived`, `survey.restored`, `survey.receptionists_changed` and `survey.deleted`. Saving a draft writes none.
 - **Conversations will read a receptionist's survey from the business's snapshot,** so a change to what runs queues the existing `snapshot.refresh` job: a publication of a running survey, a pause, a resume, an archive, and new receptionists on a running survey. Saving a draft queues nothing.
 
+## Know how it is tested
+
+- **The rules:** `packages/shared/src/surveys/*.test.ts`, one file beside each module: definitions and what keeps one from being published, answers and the keypad, which question comes next, the editor's changes to a definition, cohorts and figures.
+- **Saving:** `packages/domain/src/server/surveys/surveys.integration.test.ts` runs every function against PostgreSQL under row-level security, as the dashboard's role and the worker's, and checks that one business's team can't reach another's surveys; `surveyInput.test.ts` covers the bodies a route accepts.
+- **The routes:** `apps/admin/app/api/surveys/route.test.ts` and `[surveyId]/route.test.ts`: who may call each, what each refuses, and what reaches the saving code.
+- **The pages:** `page.test.tsx` beside each page, and `page.questions.test.tsx` beside the editor's, render the real screens against a stand-in for the routes that keeps surveys as the server does (`apps/admin/src/components/surveys/survey-testing.ts`). The tests beside the components cover the request a save sends, the sentences for each issue and each refusal, and the question before leaving.
+- **In a browser:** `apps/admin/e2e/surveys.e2e.ts` signs up an owner who writes a survey, saves it, publishes it for a receptionist of its own, renames a published question, then pauses, archives, restores and deletes, and reads the database after each step. It is in the list `scripts/e2e-local.sh` runs.
+- **The words:** the locale checks hold the four `surveys.json` files to the same keys, `help-content.test.ts` wants a help page for each screen, and `scripts/help-kb.test.ts` wants the brands' screen guides in step with the help pages.
+
 ## Know what is still to build
 
 Each step lands on `develop/survey` as its own tested commits:
 
-1. The **Surveys** page and editor, their routes, and a first draft written by AI from a description.
-2. Running a survey on a call: the survey in the receptionist's snapshot and instructions, keypad answers, and a response row for each conversation.
-3. QR codes, the website widget and chat as ways in.
-4. Typed answers after each conversation: a worker job reads the whole transcript, and the code checks every quote and type.
-5. The results page with its charts, and CSV export.
-6. Rule cohorts on the page, team alerts and webhooks.
-7. The v1 API and CLI, retention of responses, and the help pages.
+1. Running a survey on a call: the survey in the receptionist's snapshot and instructions, the notice that an AI is asking and that the conversation is recorded, keypad answers, and a response row for each conversation.
+2. QR codes, the website widget and chat as ways in.
+3. Typed answers after each conversation: a worker job reads the whole transcript, and the code checks every quote and type.
+4. The results page with its charts, and CSV export.
+5. Rule cohorts on the page, team alerts and webhooks.
+6. A first draft of a survey written by AI from a description.
+7. The v1 API and CLI, retention of responses, and a last check of the help pages against real calls.
 
-Nothing here has been tried on a real call yet: the branch is checked by tests only.
+Until step 1, the help pages for the two screens describe how a survey runs as it is designed, not as anything runs today. Nothing here has been tried on a real call yet: the branch is checked by tests only.
