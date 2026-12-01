@@ -221,6 +221,44 @@ describe("an answer the caller pressed on the keypad", () => {
     expect(fill(["[pressed 1]", "[pressed 0]"], [answered("recommend", null, "[pressed 1]")]).entries[0]).toMatchObject({ value: 1, quote: "[pressed 1]" });
   });
 
+  it("is taken where its keys are an answer of their own, when the same keys were pressed for more than one question", () => {
+    // A 10 for the score, then a 1 for the service, a 1 for yes and a 1 for eating in: none of them is the 1 of the 10.
+    const result = fill(["[pressed 1] [pressed 0]", "[pressed 1]", "[pressed 1]", "[pressed 1]"], [
+      answered("recommend", "10", "[pressed 1] [pressed 0]"),
+      answered("service", "1", "[pressed 1]"),
+      answered("first_visit", "yes", "[pressed 1]"),
+      answered("order", "Eat in", "[pressed 1]"),
+    ]);
+    expect(result.entries).toEqual([
+      { key: "recommend", status: "answered", value: 10, quote: "[pressed 1] [pressed 0]", source: "keypad" },
+      { key: "service", status: "answered", value: 1, quote: "[pressed 1]", source: "keypad" },
+      { key: "first_visit", status: "answered", value: true, quote: "[pressed 1]", source: "keypad" },
+      { key: "order", status: "answered", value: "eat_in", quote: "[pressed 1]", source: "keypad" },
+    ]);
+    expect(result.counts).toEqual({ ...noCounts, answered: 4 });
+    // The same when the keys' own place comes first in the call, or the reading gave no answer with its quote.
+    expect(fill(["[pressed 2]", "[pressed 2] [pressed 5]"], [answered("first_visit", "no", "[pressed 2]"), answered("party", "25", "[pressed 2] [pressed 5]")]).entries.map((entry) => entry.value)).toEqual([false, 25]);
+    expect(fill(["[pressed 1] [pressed 0]", "[pressed 1]"], [answered("first_visit", null, "[pressed 1]")]).entries[0]).toMatchObject({ value: true, quote: "[pressed 1]" });
+    // A question kept as unclear has no answer to tell its place by.
+    expect(fill(["[pressed 9] [pressed 9]", "[pressed 9]"], [{ key: "recommend", status: "unclear", quote: "[pressed 9]" }]).entries).toEqual([{ key: "recommend", status: "unclear", quote: "[pressed 9]", source: "keypad" }]);
+  });
+
+  it("is taken where its keys give the answer the model read, when it quoted only some of them", () => {
+    const call = ["[pressed 1] [pressed 0]", "[pressed 1]"];
+    // The reading quoted the 1 of the 10 and read a 10: the lone 1, pressed for the service, is not what it meant.
+    expect(fill(call, [answered("recommend", "10", "[pressed 1]"), answered("service", "1", "[pressed 1]")]).entries).toEqual([
+      { key: "recommend", status: "answered", value: 10, quote: "[pressed 1] [pressed 0]", source: "keypad" },
+      { key: "service", status: "answered", value: 1, quote: "[pressed 1]", source: "keypad" },
+    ]);
+    // Keys that are nowhere an answer of their own are the first run they are in, unless the model read another run's answer.
+    const group = (value: unknown) => fill(["[pressed 2] [pressed 5]", "[pressed 1] [pressed 5]"], [answered("party", value, "[pressed 5]")]).entries[0];
+    expect(group(null)).toMatchObject({ value: 25, quote: "[pressed 2] [pressed 5]" });
+    expect(group("15")).toMatchObject({ value: 15, quote: "[pressed 1] [pressed 5]" });
+    // What the model read only chooses between places the caller pressed the keys. It is never the answer: nobody pressed a 7.
+    expect(fill(call, [answered("recommend", "7", "[pressed 1]")]).entries).toEqual([{ key: "recommend", status: "answered", value: 1, quote: "[pressed 1]", source: "keypad" }]);
+    expect(fill(call, [answered("recommend", "7", "[pressed 0]")]).entries).toEqual([{ key: "recommend", status: "answered", value: 10, quote: "[pressed 1] [pressed 0]", source: "keypad" }]);
+  });
+
   it("is unclear when its keys are no answer to the question", () => {
     const unclear = (said: string, key: string) => {
       const result = fill([said], [answered(key, "1", said)]);

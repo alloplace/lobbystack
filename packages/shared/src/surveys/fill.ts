@@ -16,7 +16,9 @@ import { nextSurveyQuestion, surveyQuestionApplies, type SurveyConditionContext 
 // - A value has to be one its question takes (answers.ts). One that isn't is
 //   kept as unclear, beside the caller's words, never rounded or guessed.
 // - An answer pressed on the keypad is worked out from the keys, which the
-//   transcript shows as "[pressed 7]". The model only points at them.
+//   transcript shows as "[pressed 7]". The model only points at them. Where
+//   the same keys were pressed more than once, what it read in them says
+//   which place it points at, and nothing more.
 // - Which questions apply follows from the checked answers, in the survey's
 //   order, as in a chat (flow.ts): an answer to a question the survey
 //   wouldn't have asked is left out.
@@ -107,11 +109,20 @@ export function surveySaidAnything(said: readonly string[]): boolean {
   return said.some((turn) => tokensOf(turn, 0).length > 0);
 }
 
-/** Where the respondent said a quote: the transcript's own stretch, and the keys of its run of presses when the quote is key presses and nothing else. */
+/** A place the respondent said a quote: the transcript's own stretch, and the keys of its run of presses when the quote is key presses and nothing else. */
 type Said = { text: string; presses?: string[] | undefined };
 
-/** The respondent's turns, in order, as something a quote can be looked up in. */
-function saidIn(turns: readonly string[]): (quote: string) => Said | undefined {
+/**
+ * The respondent's turns, in order, as something a quote can be looked up in:
+ * the places it was said, the likeliest first. Words have one place, where
+ * they were first said: said again, they are the same words. Key presses can
+ * have several. The same keys get pressed for more than one question, and a
+ * pressed answer is the whole run of presses around the quote, so a quoted
+ * "[pressed 1]" is a yes where it stands alone and a 10 where a 0 follows it.
+ * Each run is a place, and the runs that are the quote's keys and no more
+ * come first, since a reading is told to quote all of an answer's keys.
+ */
+function saidIn(turns: readonly string[]): (quote: string) => Said[] {
   // One form for a letter and its accent, whichever way the transcript and the model wrote them.
   const texts = turns.map((turn) => turn.normalize("NFC"));
   const tokens = texts.flatMap(tokensOf);
@@ -122,30 +133,47 @@ function saidIn(turns: readonly string[]): (quote: string) => Said | undefined {
     firstAt.set(line.length, index);
     line += token.plain + BETWEEN;
   });
-  return (quote) => {
-    const wanted = tokensOf(quote.normalize("NFC"), 0);
-    if (!wanted.length) return undefined;
-    const at = line.indexOf(BETWEEN + wanted.map((token) => token.plain).join(BETWEEN) + BETWEEN);
-    let first = at === -1 ? undefined : firstAt.get(at + 1);
-    if (first === undefined) return undefined;
-    let last = first + wanted.length - 1;
-    const pressed = tokens.slice(first, last + 1).every((token) => token.press !== undefined);
-    if (pressed) {
-      // A pressed answer is the whole run of presses around the quote: the 1 of a 10 is not an answer.
-      while (first > 0 && tokens[first - 1]!.press !== undefined && tokens[first - 1]!.turn === tokens[first]!.turn) first -= 1;
-      while (last < tokens.length - 1 && tokens[last + 1]!.press !== undefined && tokens[last + 1]!.turn === tokens[last]!.turn) last += 1;
-    }
-    const found = tokens.slice(first, last + 1);
-    // A quote that runs on from one of the respondent's turns into the next is each turn's part, a space between them.
+  /** The transcript's words from one token to another. A stretch that runs on from one of the respondent's turns into the next is each turn's part, a space between them. */
+  const stretch = (first: number, last: number) => {
     const stretches: string[] = [];
-    for (let index = 0; index < found.length;) {
-      const turn = found[index]!.turn;
+    for (let index = first; index <= last;) {
+      const turn = tokens[index]!.turn;
       let end = index;
-      while (end + 1 < found.length && found[end + 1]!.turn === turn) end += 1;
-      stretches.push(texts[turn]!.slice(found[index]!.start, found[end]!.end));
+      while (end < last && tokens[end + 1]!.turn === turn) end += 1;
+      stretches.push(texts[turn]!.slice(tokens[index]!.start, tokens[end]!.end));
       index = end + 1;
     }
-    return { text: stretches.join(" "), ...(pressed ? { presses: found.map((token) => token.press!) } : {}) };
+    return stretches.join(" ");
+  };
+  /** Whether a token and the one after it are presses of one turn. Presses in two turns had the receptionist's words between them. */
+  const runsOn = (index: number) => {
+    const [token, next] = [tokens[index], tokens[index + 1]];
+    return token?.press !== undefined && next?.press !== undefined && token.turn === next.turn;
+  };
+  return (quote) => {
+    const wanted = tokensOf(quote.normalize("NFC"), 0);
+    if (!wanted.length) return [];
+    const needle = BETWEEN + wanted.map((token) => token.plain).join(BETWEEN) + BETWEEN;
+    // Only a press compares as a press, so the quote is presses and nothing else wherever it is found, or nowhere.
+    const pressed = wanted.every((token) => token.press !== undefined);
+    const alone: Said[] = [];
+    const within: Said[] = [];
+    const runs = new Set<string>();
+    for (let at = line.indexOf(needle); at !== -1; at = line.indexOf(needle, at + 1)) {
+      let first = firstAt.get(at + 1);
+      if (first === undefined) continue;
+      let last = first + wanted.length - 1;
+      if (!pressed) return [{ text: stretch(first, last) }];
+      const whole = !runsOn(first - 1) && !runsOn(last);
+      // A pressed answer is the whole run of presses around the quote: the 1 of a 10 is not an answer.
+      while (runsOn(first - 1)) first -= 1;
+      while (runsOn(last)) last += 1;
+      // A run the quote is in more than once is one place.
+      if (runs.has(`${first}:${last}`)) continue;
+      runs.add(`${first}:${last}`);
+      (whole ? alone : within).push({ text: stretch(first, last), presses: tokens.slice(first, last + 1).map((token) => token.press!) });
+    }
+    return [...alone, ...within];
   };
 }
 
@@ -194,7 +222,9 @@ function pressedValue(question: SurveyQuestion, keys: string): SurveyAnswerValue
  * - A question that takes the respondent's own words gets the transcript's
  *   stretch as its answer, whatever the model gave as a value.
  * - A quote that is key presses and nothing else is a pressed answer: its
- *   value comes from the keys, whatever the model read in them.
+ *   value comes from the keys, whatever the model read in them. Keys pressed
+ *   in more than one place are taken where they give the answer the model
+ *   read, or else where they are an answer of their own.
  * - An answer that isn't one its question takes is kept as unclear.
  *
  * A question proposed as not asked, or not proposed at all, gets no entry.
@@ -218,7 +248,10 @@ export function surveyFill(definition: SurveyDefinition, input: { said: readonly
       counts.notApplicable += 1;
       continue;
     }
-    const found = typeof proposal.quote === "string" ? said(proposal.quote) : undefined;
+    const places = typeof proposal.quote === "string" ? said(proposal.quote) : [];
+    // Keys pressed in more than one place: the place whose keys give the answer the model read is the one it quoted. The answer kept is the keys' all the same.
+    const read = places.length > 1 && proposal.status === "answered" ? surveyAnswerValue(question, proposal.value) : undefined;
+    const found = (read === undefined ? undefined : places.find((place) => place.presses && pressedValue(question, pressedKeys(place.presses)) === read)) ?? places[0];
     if (!found) {
       counts.unverified += 1;
       continue;
