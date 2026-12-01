@@ -1,14 +1,14 @@
-// What the Surveys page and the survey editor say when the server refuses a
-// change, by the code it sends, as keys in the surveys namespace. The
-// server's own words are English, so a code the pages don't know gets a
-// general message, with the error ID a logged failure came with.
+// What the Surveys page, the survey editor and a survey's results say when
+// the server refuses a change, by the code it sends, as keys in the surveys
+// namespace. The server's own words are English, so a code the pages don't
+// know gets a general message, with the error ID a logged failure came with.
 
-import { MAX_SURVEYS_PER_BUSINESS, SURVEY_NAME_MAX_LENGTH, SURVEY_REPEAT_DAYS_MAX } from "@lobbystack/shared";
+import { MAX_COHORTS_PER_SURVEY, MAX_SURVEYS_PER_BUSINESS, SURVEY_NAME_MAX_LENGTH, SURVEY_REPEAT_DAYS_MAX } from "@lobbystack/shared";
 
 type Translate = (key: string, options: Record<string, string | number>) => string;
 
 // The numbers the sentences name, so the words never say another limit than the server keeps.
-const limits = { surveys: MAX_SURVEYS_PER_BUSINESS, characters: SURVEY_NAME_MAX_LENGTH, days: SURVEY_REPEAT_DAYS_MAX };
+const limits = { surveys: MAX_SURVEYS_PER_BUSINESS, characters: SURVEY_NAME_MAX_LENGTH, days: SURVEY_REPEAT_DAYS_MAX, cohorts: MAX_COHORTS_PER_SURVEY };
 
 const keysByCode: Record<string, string> = {
   survey_not_found: "errors.notFound",
@@ -25,6 +25,10 @@ const keysByCode: Record<string, string> = {
   receptionist_has_survey: "errors.receptionistTaken",
   invalid_name: "errors.name",
   invalid_repeat_days: "errors.repeatDays",
+  cohort_not_found: "cohorts.errors.gone",
+  cohort_limit: "cohorts.errors.limit",
+  cohort_name_taken: "cohorts.errors.nameTaken",
+  cohort_rule_invalid: "cohorts.errors.ruleInvalid",
 };
 
 /** The code the server sent with a refusal, if it sent one. */

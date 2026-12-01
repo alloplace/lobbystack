@@ -14,7 +14,7 @@ import { readSurveyExport, SURVEY_EXPORT_MAX_RESPONSES, surveyExportFileName, su
 import { formatSurveyMoment, formatSurveyNumber, surveyLanguageName } from "./survey-results-format";
 import type { SurveyResultsData } from "./survey-results-queries";
 
-const columns = ["response", "started", "startedUtc", "status", "channel", "language", "version", "receptionist", "sign", "test", "followUp", "contactName", "contactPhone", "contactEmail"] as const;
+const columns = ["response", "started", "startedUtc", "status", "channel", "language", "version", "receptionist", "sign", "test", "cohorts", "followUp", "contactName", "contactPhone", "contactEmail"] as const;
 
 type Props = {
   businessId: string;
@@ -48,7 +48,7 @@ export function SurveyExportButton({ businessId, surveyId, query, results }: Pro
         language: (code) => surveyLanguageName(code, locale),
         started: (moment) => formatSurveyMoment(moment, locale, results.timezone),
       };
-      const rows = surveyExportRows({ questions: results.questions, versions, responses, words });
+      const rows = surveyExportRows({ questions: results.questions, versions, responses, words, cohorts: results.cohorts.length > 0 });
       saveFile(new Blob([csvDocument(rows)], { type: "text/csv;charset=utf-8" }), surveyExportFileName(results.survey.name, results.today));
       if (!complete) toast.warning(t("results.export.cut", { limit: formatSurveyNumber(SURVEY_EXPORT_MAX_RESPONSES, locale) }));
     } catch {

@@ -11,7 +11,9 @@ import { Surface } from "@/components/ui/surface";
 // What the survey editor says about a draft that can't be published yet:
 // one sentence for each thing validateSurveyDefinition finds, under the field
 // it is about and in a list above the form. The checks give a path and a
-// code; the words are keys in the surveys namespace.
+// code; the words are keys in the surveys namespace. A cohort's rule is
+// checked the same way (validateSurveyCohortRule), and its conditions say
+// what is wrong with them in the same words.
 
 type Translate = (key: string, options: Record<string, string | number>) => string;
 
@@ -21,7 +23,9 @@ export type SurveyIssuePlace =
   | { kind: "question"; question: number }
   | { kind: "choice"; question: number; choice: number }
   | { kind: "onlyIf"; question: number }
-  | { kind: "closing"; closing: number };
+  | { kind: "closing"; closing: number }
+  /** A condition of a cohort's rule. */
+  | { kind: "condition"; condition: number };
 
 const settingNotUsed = "issues.settingNotUsed";
 
@@ -89,6 +93,7 @@ export function surveyIssuePlace(path: string): { place: SurveyIssuePlace; field
   if (parts[0] === "closings" && parts.length > 1) {
     return { place: { kind: "closing", closing: number(parts[1]) }, field: parts[2] === "when" ? `condition.${parts[3] ?? ""}` : `closing.${parts[2] ?? ""}` };
   }
+  if (parts[0] === "conditions" && parts.length > 1) return { place: { kind: "condition", condition: number(parts[1]) }, field: `condition.${parts[2] ?? ""}` };
   return { place: { kind: "survey" }, field: parts[0] ?? "" };
 }
 
@@ -112,6 +117,7 @@ export function surveyIssueLine(issue: SurveyIssue, t: Translate): string {
     case "choice": return t("issues.line", { where: t("issues.where.choice", { number: place.question, choice: place.choice }), what });
     case "onlyIf": return t("issues.line", { where: t("issues.where.onlyIf", { number: place.question }), what });
     case "closing": return t("issues.line", { where: t("issues.where.closing", { number: place.closing }), what });
+    case "condition": return t("issues.line", { where: t("issues.where.condition", { number: place.condition }), what });
   }
 }
 

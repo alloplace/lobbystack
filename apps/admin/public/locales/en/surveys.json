@@ -128,7 +128,8 @@
       "question": "Question {{number}}",
       "choice": "Question {{number}}, choice {{choice}}",
       "onlyIf": "Question {{number}}, only ask if",
-      "closing": "Closing {{number}}"
+      "closing": "Closing {{number}}",
+      "condition": "Condition {{number}}"
     },
     "purposeRequired": "Say what the survey is for.",
     "purposeTooLong": "Keep what the survey is for to {{limit}} characters.",
@@ -485,11 +486,85 @@
         "receptionist": "Receptionist",
         "sign": "QR sign",
         "test": "Test",
+        "cohorts": "Cohorts",
         "followUp": "May follow up",
         "contactName": "Contact name",
         "contactPhone": "Contact phone",
         "contactEmail": "Contact email"
       }
+    }
+  },
+  "cohorts": {
+    "title": "Cohorts",
+    "description": "Groups of responses that a rule defines, such as everyone who gave a low score. A response can be in more than one.",
+    "add": "Add cohort",
+    "empty": "No cohorts yet. Add one to follow a group of responses, such as everyone who gave 0 to 6.",
+    "full": "This survey has all {{limit}} cohorts it can have.",
+    "unavailable": "The cohorts' rules couldn't be loaded. Reload the page to see them.",
+    "filter": "Cohort",
+    "all": "All cohorts",
+    "showOnly": "Show only these responses",
+    "showAll": "Show all responses again",
+    "sorting": "Sorting earlier responses",
+    "unfit": "Rule needs a look",
+    "unfitHint": "A question this rule names was changed or removed. Edit the cohort and save its rule again.",
+    "moreOptions": "More options for {{name}}",
+    "edit": "Edit",
+    "remove": "Remove",
+    "dialog": {
+      "addTitle": "New cohort",
+      "editTitle": "Edit cohort",
+      "description": "A cohort holds the responses that meet its rule. When the rule is saved, the survey's earlier responses are sorted by it too.",
+      "name": "Name",
+      "nameHint": "For your team, such as Detractors or First visits.",
+      "nameRequired": "Give the cohort a name.",
+      "about": "Description",
+      "aboutHint": "Optional. A line on what the cohort is for.",
+      "conditions": "Rule",
+      "match": "A response is in the cohort when it meets",
+      "matches": {
+        "all": "all of the conditions",
+        "any": "any of the conditions"
+      },
+      "condition": "Condition {{number}}",
+      "addCondition": "Add condition",
+      "removeCondition": "Remove condition {{number}}",
+      "full": "A rule can have up to {{limit}} conditions.",
+      "add": "Add cohort",
+      "adding": "Adding the cohort",
+      "save": "Save",
+      "saving": "Saving the cohort"
+    },
+    "removal": {
+      "title": "Remove {{name}}?",
+      "description": "The cohort is removed, with the record of which responses were in it. The responses themselves stay.",
+      "confirm": "Remove cohort"
+    },
+    "toast": {
+      "added": "{{name}} added. Earlier responses are being sorted.",
+      "saved": "{{name}} saved.",
+      "savedSorting": "{{name}} saved. Earlier responses are being sorted.",
+      "removed": "{{name}} removed."
+    },
+    "errors": {
+      "gone": "This cohort isn't there any more.",
+      "limit": "A survey can have up to {{cohorts}} cohorts. Remove one to add another.",
+      "nameTaken": "Another cohort of this survey has that name.",
+      "ruleInvalid": "The rule no longer fits the survey's questions. Check its conditions and save again."
+    },
+    "rule": {
+      "equals": "{{question}} is {{value}}",
+      "not_equals": "{{question}} is not {{value}}",
+      "at_least": "{{question}} is at least {{value}}",
+      "at_most": "{{question}} is at most {{value}}",
+      "date_at_least": "{{question}} is on or after {{value}}",
+      "date_at_most": "{{question}} is on or before {{value}}",
+      "includes": "{{question}} includes {{value}}",
+      "excludes": "{{question}} doesn't include {{value}}",
+      "within_days_one": "{{question}} is within the next {{count}} day",
+      "within_days_other": "{{question}} is within the next {{count}} days",
+      "answered": "{{question}} was answered",
+      "not_answered": "{{question}} wasn't answered"
     }
   }
 }

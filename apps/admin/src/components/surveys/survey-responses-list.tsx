@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getChannelLabel } from "@/lib/contact-display";
 import { cn } from "@/lib/utils";
+import type { SurveyCohortListData } from "./survey-cohort-queries";
 import { SurveyResponseSheet, surveyResponseBadges } from "./survey-response-sheet";
 import { formatSurveyMoment, formatSurveyNumber } from "./survey-results-format";
 import { fetchSurveyResponses, surveyResponsesQueryKey, type SurveyResponseData, type SurveyResultsData } from "./survey-results-queries";
@@ -17,7 +18,8 @@ import { fetchSurveyResponses, surveyResponsesQueryKey, type SurveyResponseData,
 // The responses behind a survey's results, newest first, a page at a time.
 // A response opens beside the list with its answers. The list shows the same
 // responses the figures above it count, and the columns that tell responses
-// apart show only where the period's responses differ in them.
+// apart show only where the period's responses differ in them. A survey with
+// cohorts gets a column that names the ones each response is in.
 
 type Props = {
   businessId: string;
@@ -25,9 +27,11 @@ type Props = {
   /** The responses in view, as the results' query names them. */
   query: URLSearchParams;
   results: SurveyResultsData;
+  /** The survey's cohorts with their rules, once they are read: what the panel writes a response's place in a cohort from. */
+  cohorts?: SurveyCohortListData | undefined;
 };
 
-export function SurveyResponsesList({ businessId, surveyId, query, results }: Props) {
+export function SurveyResponsesList({ businessId, surveyId, query, results, cohorts }: Props) {
   const { i18n, t } = useTranslation(["surveys", "common"]);
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const list = useInfiniteQuery({
@@ -44,7 +48,8 @@ export function SurveyResponsesList({ businessId, surveyId, query, results }: Pr
   const versions = useMemo(() => new Map((list.data?.pages ?? []).flatMap((page) => page.versions).map((version) => [version.id, version])), [list.data]);
   const withSign = results.signs.some((sign) => sign.id);
   const withReceptionist = results.receptionists.length > 1;
-  const columns = 4 + Number(withSign) + Number(withReceptionist);
+  const withCohorts = results.cohorts.length > 0;
+  const columns = 4 + Number(withSign) + Number(withReceptionist) + Number(withCohorts);
 
   return (
     <section className="flex flex-col gap-4">
@@ -63,6 +68,7 @@ export function SurveyResponsesList({ businessId, surveyId, query, results }: Pr
                 <TableHead className="text-end">{t("results.responses.answers")}</TableHead>
                 {withSign ? <TableHead>{t("results.filters.sign")}</TableHead> : null}
                 {withReceptionist ? <TableHead>{t("results.filters.receptionist")}</TableHead> : null}
+                {withCohorts ? <TableHead>{t("cohorts.title")}</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -83,6 +89,13 @@ export function SurveyResponsesList({ businessId, surveyId, query, results }: Pr
                   <TableCell className="text-end tabular-nums">{formatSurveyNumber(response.answers.filter((answer) => answer.status === "answered").length, locale)}</TableCell>
                   {withSign ? <TableCell className="text-muted-foreground">{response.sign?.label ?? ""}</TableCell> : null}
                   {withReceptionist ? <TableCell className="text-muted-foreground">{response.receptionist?.name ?? ""}</TableCell> : null}
+                  {withCohorts ? (
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {response.cohorts.map((cohort) => <Badge className="max-w-40" key={cohort.id} variant="outline"><span className="truncate" title={cohort.name}>{cohort.name}</span></Badge>)}
+                      </div>
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               )) : (
                 <TableRow><TableCell className="h-24 text-center text-muted-foreground" colSpan={columns}>{t("results.responses.empty")}</TableCell></TableRow>
@@ -93,6 +106,7 @@ export function SurveyResponsesList({ businessId, surveyId, query, results }: Pr
       )}
       {list.hasNextPage ? <Button className="w-fit self-center" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} type="button" variant="outline">{t("results.responses.more")}</Button> : null}
       <SurveyResponseSheet
+        cohorts={cohorts}
         onClose={() => setOpened((current) => (current ? { ...current, open: false } : null))}
         open={opened?.open ?? false}
         response={opened?.response ?? null}

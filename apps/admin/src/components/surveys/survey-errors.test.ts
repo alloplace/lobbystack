@@ -1,7 +1,7 @@
 import { createInstance } from "i18next";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { MAX_SURVEYS_PER_BUSINESS, SURVEY_NAME_MAX_LENGTH, SURVEY_REPEAT_DAYS_MAX } from "@lobbystack/shared";
+import { MAX_COHORTS_PER_SURVEY, MAX_SURVEYS_PER_BUSINESS, SURVEY_NAME_MAX_LENGTH, SURVEY_REPEAT_DAYS_MAX } from "@lobbystack/shared";
 
 import en from "../../../public/locales/en/surveys.json";
 import { surveyErrorCode, surveyErrorMessage } from "./survey-errors";
@@ -25,12 +25,12 @@ describe("what the survey pages say when the server refuses a change", () => {
 
   it("has a sentence of its own for every refusal the surveys API sends", () => {
     // The codes packages/domain/src/server/surveys and the routes refuse with.
-    const codes = ["survey_not_found", "survey_archived", "survey_draft_conflict", "survey_limit", "survey_incomplete", "survey_not_published", "survey_published", "survey_too_large", "survey_too_long_for_calls", "receptionist_not_found", "default_receptionist", "receptionist_has_survey", "invalid_name", "invalid_repeat_days"];
+    const codes = ["survey_not_found", "survey_archived", "survey_draft_conflict", "survey_limit", "survey_incomplete", "survey_not_published", "survey_published", "survey_too_large", "survey_too_long_for_calls", "receptionist_not_found", "default_receptionist", "receptionist_has_survey", "invalid_name", "invalid_repeat_days", "cohort_not_found", "cohort_limit", "cohort_name_taken", "cohort_rule_invalid"];
     const sentences = codes.map((code) => surveyErrorMessage(refused(code), t));
     expect(new Set(sentences).size).toBe(codes.length);
     for (const text of sentences) {
       expect(text).not.toBe(en.errors.generic);
-      expect(text).not.toMatch(/\{\{|\}\}|^errors\./);
+      expect(text).not.toMatch(/\{\{|\}\}|^errors\.|^cohorts\./);
     }
   });
 
@@ -38,6 +38,7 @@ describe("what the survey pages say when the server refuses a change", () => {
     expect(surveyErrorMessage(refused("survey_limit"), t)).toBe(`A business can keep up to ${MAX_SURVEYS_PER_BUSINESS} surveys. Archive one to add another.`);
     expect(surveyErrorMessage(refused("invalid_name"), t)).toBe(`Give the survey a name of up to ${SURVEY_NAME_MAX_LENGTH} characters.`);
     expect(surveyErrorMessage(refused("invalid_repeat_days"), t)).toBe(`Enter a whole number of days from 0 to ${SURVEY_REPEAT_DAYS_MAX}.`);
+    expect(surveyErrorMessage(refused("cohort_limit"), t)).toBe(`A survey can have up to ${MAX_COHORTS_PER_SURVEY} cohorts. Remove one to add another.`);
   });
 
   it("gives a general message, never the server's English, for anything else", () => {

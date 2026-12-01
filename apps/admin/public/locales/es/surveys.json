@@ -132,7 +132,8 @@
       "question": "Pregunta {{number}}",
       "choice": "Pregunta {{number}}, opción {{choice}}",
       "onlyIf": "Pregunta {{number}}, preguntar solo si",
-      "closing": "Cierre {{number}}"
+      "closing": "Cierre {{number}}",
+      "condition": "Condición {{number}}"
     },
     "purposeRequired": "Diga para qué es la encuesta.",
     "purposeTooLong": "Diga para qué es la encuesta en {{limit}} caracteres como máximo.",
@@ -497,11 +498,86 @@
         "receptionist": "Recepcionista",
         "sign": "Cartel QR",
         "test": "Prueba",
+        "cohorts": "Cohortes",
         "followUp": "Aceptó seguimiento",
         "contactName": "Nombre del contacto",
         "contactPhone": "Teléfono del contacto",
         "contactEmail": "Correo del contacto"
       }
+    }
+  },
+  "cohorts": {
+    "title": "Cohortes",
+    "description": "Grupos de respuestas que define una regla, como todas las personas que dieron una puntuación baja. Una respuesta puede estar en más de una cohorte.",
+    "add": "Agregar cohorte",
+    "empty": "Todavía no hay cohortes. Agregue una para seguir un grupo de respuestas, como todas las puntuaciones de 0 a 6.",
+    "full": "Esta encuesta ya tiene {{limit}} cohortes, el máximo.",
+    "unavailable": "No se pudieron cargar las reglas de las cohortes. Recargue la página para verlas.",
+    "filter": "Cohorte",
+    "all": "Todas las cohortes",
+    "showOnly": "Mostrar solo estas respuestas",
+    "showAll": "Mostrar de nuevo todas las respuestas",
+    "sorting": "Clasificando respuestas anteriores",
+    "unfit": "Regla por revisar",
+    "unfitHint": "Una pregunta que esta regla nombra se cambió o se quitó. Edite la cohorte y guarde su regla de nuevo.",
+    "moreOptions": "Más opciones para {{name}}",
+    "edit": "Editar",
+    "remove": "Quitar",
+    "dialog": {
+      "addTitle": "Nueva cohorte",
+      "editTitle": "Editar cohorte",
+      "description": "Una cohorte reúne las respuestas que cumplen su regla. Al guardar la regla, también se clasifican las respuestas anteriores de la encuesta.",
+      "name": "Nombre",
+      "nameHint": "Para su equipo, como Detractores o Primeras visitas.",
+      "nameRequired": "Póngale un nombre a la cohorte.",
+      "about": "Descripción",
+      "aboutHint": "Opcional. Una línea sobre para qué sirve la cohorte.",
+      "conditions": "Regla",
+      "match": "Una respuesta está en la cohorte cuando cumple",
+      "matches": {
+        "all": "todas las condiciones",
+        "any": "alguna de las condiciones"
+      },
+      "condition": "Condición {{number}}",
+      "addCondition": "Agregar condición",
+      "removeCondition": "Quitar la condición {{number}}",
+      "full": "Una regla puede tener hasta {{limit}} condiciones.",
+      "add": "Agregar cohorte",
+      "adding": "Agregando la cohorte",
+      "save": "Guardar",
+      "saving": "Guardando la cohorte"
+    },
+    "removal": {
+      "title": "¿Quitar la cohorte {{name}}?",
+      "description": "Se quita la cohorte, junto con el registro de qué respuestas estaban en ella. Las respuestas se conservan.",
+      "confirm": "Quitar cohorte"
+    },
+    "toast": {
+      "added": "Cohorte {{name}} agregada. Se están clasificando las respuestas anteriores.",
+      "saved": "Cohorte {{name}} guardada.",
+      "savedSorting": "Cohorte {{name}} guardada. Se están clasificando las respuestas anteriores.",
+      "removed": "Cohorte {{name}} quitada."
+    },
+    "errors": {
+      "gone": "Esta cohorte ya no existe.",
+      "limit": "Una encuesta puede tener hasta {{cohorts}} cohortes. Quite una para agregar otra.",
+      "nameTaken": "Otra cohorte de esta encuesta ya tiene ese nombre.",
+      "ruleInvalid": "La regla ya no corresponde a las preguntas de la encuesta. Revise sus condiciones y guarde de nuevo."
+    },
+    "rule": {
+      "equals": "{{question}} es {{value}}",
+      "not_equals": "{{question}} no es {{value}}",
+      "at_least": "{{question}} es al menos {{value}}",
+      "at_most": "{{question}} es como máximo {{value}}",
+      "date_at_least": "{{question}} es el {{value}} o después",
+      "date_at_most": "{{question}} es el {{value}} o antes",
+      "includes": "{{question}} incluye {{value}}",
+      "excludes": "{{question}} no incluye {{value}}",
+      "within_days_one": "{{question}} es dentro de {{count}} día como máximo",
+      "within_days_many": "{{question}} es dentro de los próximos {{count}} días",
+      "within_days_other": "{{question}} es dentro de los próximos {{count}} días",
+      "answered": "{{question}} tuvo respuesta",
+      "not_answered": "{{question}} no tuvo respuesta"
     }
   }
 }

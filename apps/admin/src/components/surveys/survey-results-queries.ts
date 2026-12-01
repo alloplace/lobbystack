@@ -34,12 +34,14 @@ export type SurveyResultsView = {
   signId: string | null;
   /** A language code, or "none" for the responses whose language isn't known. */
   language: string | null;
+  /** One of the survey's cohorts, by its id. */
+  cohortId: string | null;
   /** Whether the team's own test conversations count. */
   includeTests: boolean;
 };
 
 /** Every response but the team's tests. */
-export const SURVEY_RESULTS_EVERYTHING: SurveyResultsView = { period: "all", custom: null, channel: null, receptionistId: null, signId: null, language: null, includeTests: false };
+export const SURVEY_RESULTS_EVERYTHING: SurveyResultsView = { period: "all", custom: null, channel: null, receptionistId: null, signId: null, language: null, cohortId: null, includeTests: false };
 
 const DAY_MS = 86_400_000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -84,13 +86,14 @@ export function surveyResultsQuery(view: SurveyResultsView, today: string | unde
   if (view.receptionistId) query.set("receptionist", view.receptionistId);
   if (view.signId) query.set("sign", view.signId);
   if (view.language) query.set("language", view.language);
+  if (view.cohortId) query.set("cohort", view.cohortId);
   if (view.includeTests) query.set("tests", "1");
   return query;
 }
 
 /** Whether a view leaves any response out, other than the team's tests. */
 export function surveyViewIsNarrowed(view: SurveyResultsView): boolean {
-  return view.period !== "all" || Boolean(view.channel || view.receptionistId || view.signId || view.language);
+  return view.period !== "all" || Boolean(view.channel || view.receptionistId || view.signId || view.language || view.cohortId);
 }
 
 function address(businessId: string, surveyId: string, part: "results" | "responses", query: URLSearchParams): string {
@@ -105,6 +108,9 @@ export const surveyResultsQueryKey = (businessId: string | undefined, surveyId: 
 export const surveyFiguresQueryKey = (businessId: string | undefined, surveyId: string, query: URLSearchParams) => [...surveyResultsQueryKey(businessId, surveyId), "figures", query.toString()] as const;
 
 export const surveyResponsesQueryKey = (businessId: string | undefined, surveyId: string, query: URLSearchParams) => [...surveyResultsQueryKey(businessId, surveyId), "responses", query.toString()] as const;
+
+/** What a survey's figures and its lists of responses are cached under, in every view: what goes stale when responses change cohorts. */
+export const surveyCountedQueryKeys = (businessId: string | undefined, surveyId: string) => [[...surveyResultsQueryKey(businessId, surveyId), "figures"], [...surveyResultsQueryKey(businessId, surveyId), "responses"]] as const;
 
 /** The survey's results for the responses a query leaves in view. */
 export async function fetchSurveyResults(businessId: string, surveyId: string, query: URLSearchParams): Promise<SurveyResultsData> {

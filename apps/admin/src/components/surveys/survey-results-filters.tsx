@@ -17,9 +17,10 @@ import { formatSurveyDayRange, surveyDayFromDate, surveyDayToDate, surveyLanguag
 import { shiftSurveyDay, surveyPeriodRange, surveyResultsPeriods, surveyViewIsNarrowed, SURVEY_RESULTS_EVERYTHING, type SurveyResultsData, type SurveyResultsPeriod, type SurveyResultsView } from "./survey-results-queries";
 
 // The row above a survey's results that says which responses are in view:
-// the period, then what a response can be told apart by, then the team's own
-// test conversations. Everything below the row counts the same responses.
-// A choice is offered only where there is something to choose between.
+// the period, then what a response can be told apart by, then one of the
+// survey's cohorts, then the team's own test conversations. Everything below
+// the row counts the same responses. A choice is offered only where there is
+// something to choose between.
 
 type Props = {
   view: SurveyResultsView;
@@ -43,6 +44,7 @@ export function SurveyResultsFilters({ view, onView, results, children }: Props)
   const receptionists: Choice[] = results.receptionists.map(({ id, name }) => ({ value: id, label: name }));
   const signs: Choice[] = results.signs.map(({ id, label }) => (id ? { value: id, label } : { value: SURVEY_RESULTS_NONE, label: t("results.filters.noSign") }));
   const languages: Choice[] = results.languages.map(({ language }) => (language ? { value: language, label: surveyLanguageName(language, locale) } : { value: SURVEY_RESULTS_NONE, label: t("results.filters.unknownLanguage") }));
+  const cohorts: Choice[] = results.cohorts.map(({ id, name }) => ({ value: id, label: name }));
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -58,6 +60,8 @@ export function SurveyResultsFilters({ view, onView, results, children }: Props)
       {/* Without a sign that brought a response, there are no signs to choose between. */}
       <Choose all={t("results.filters.allSigns")} choices={signs} label={t("results.filters.sign")} offer={results.signs.some((sign) => sign.id)} onValue={(signId) => set({ signId })} value={view.signId} />
       <Choose all={t("results.filters.allLanguages")} choices={languages} label={t("results.filters.language")} onValue={(language) => set({ language })} value={view.language} />
+      {/* One cohort is already a choice: its responses, or all of them. */}
+      <Choose all={t("cohorts.all")} choices={cohorts} label={t("cohorts.filter")} offer={cohorts.length > 0} onValue={(cohortId) => set({ cohortId })} value={view.cohortId} />
       {results.tests > 0 || view.includeTests ? (
         <div className="flex items-center gap-2">
           <Switch checked={view.includeTests} id={testsId} onCheckedChange={(includeTests) => set({ includeTests })} />

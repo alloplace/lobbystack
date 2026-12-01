@@ -10,7 +10,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const columns = { response: "Response", started: "Started (America/Regina)", startedUtc: "Started (UTC)", status: "Status", channel: "Channel", language: "Language", version: "Version", receptionist: "Receptionist", sign: "QR sign", test: "Test", followUp: "May follow up", contactName: "Contact name", contactPhone: "Contact phone", contactEmail: "Contact email" };
+// The headings of a survey without cohorts, in the file's order.
+const fixed = { response: "Response", started: "Started (America/Regina)", startedUtc: "Started (UTC)", status: "Status", channel: "Channel", language: "Language", version: "Version", receptionist: "Receptionist", sign: "QR sign", test: "Test", followUp: "May follow up", contactName: "Contact name", contactPhone: "Contact phone", contactEmail: "Contact email" };
+const columns = { ...fixed, cohorts: "Cohorts" };
 const words: SurveyExportWords = {
   columns,
   yes: "Yes",
@@ -20,13 +22,13 @@ const words: SurveyExportWords = {
   language: (code) => `language:${code}`,
   started: (moment) => `at ${moment}`,
 };
-const FIXED = Object.values(columns).length;
+const FIXED = Object.values(fixed).length;
 
 const visitRows = (responses: Parameters<typeof surveyExportRows>[0]["responses"]) => surveyExportRows({ questions: visitResults().questions, versions: visitResponsePage([]).versions, responses, words });
 
 describe("an export's rows", () => {
   it("start with the headings: what a response is, then one column to a question in the results' order", () => {
-    expect(visitRows([])).toEqual([[...Object.values(columns), "Recommend", "What went wrong", "Visit type"]]);
+    expect(visitRows([])).toEqual([[...Object.values(fixed), "Recommend", "What went wrong", "Visit type"]]);
   });
 
   it("hold one row to a response, with its answers under their questions", () => {
@@ -66,6 +68,35 @@ describe("an export's rows", () => {
     expect(agreed!.slice(9, FIXED)).toEqual(["No", "Yes", "Ada Park", "+13065550100", "ada@example.com"]);
     expect(refused!.slice(9, FIXED)).toEqual(["No", "No", "", "", ""]);
     expect(unasked!.slice(5, FIXED)).toEqual(["", null, "", "", "Yes", "", "", "", ""]);
+  });
+
+  describe("of a survey with cohorts", () => {
+    const withCohorts = (responses: Parameters<typeof surveyExportRows>[0]["responses"]) => surveyExportRows({ questions: visitResults().questions, versions: visitResponsePage([]).versions, responses, words, cohorts: true });
+    const detractors = { id: surveyId("c1"), name: "Detractors", reason: "recommend ≤ 6" };
+    const firstVisits = { id: surveyId("c2"), name: "First visits, new patients", reason: "visit_type = new" };
+
+    it("name the cohorts each response is in, in one column between the test mark and the follow-up", () => {
+      const [headings, both, one, none] = withCohorts([visitResponse("a1", { cohorts: [detractors, firstVisits] }), visitResponse("a2", { cohorts: [detractors] }), visitResponse("a3")]);
+      expect(headings).toEqual([...Object.values(fixed).slice(0, 10), "Cohorts", ...Object.values(fixed).slice(10), "Recommend", "What went wrong", "Visit type"]);
+      // A name may hold a comma, so the names are set apart by a semicolon.
+      expect(both![10]).toBe("Detractors; First visits, new patients");
+      expect(one![10]).toBe("Detractors");
+      expect(none![10]).toBe("");
+      // The columns after it are the same ones, one place on.
+      expect(both!.slice(11)).toEqual(["", "", "", "", 9, "", "Check-up"]);
+    });
+
+    it("never write why a response is in a cohort", () => {
+      const [, row] = withCohorts([visitResponse("a1", { cohorts: [detractors] })]);
+      expect(row!.join("|")).not.toContain("recommend");
+    });
+  });
+
+  it("have no column for cohorts when the survey has none, whatever a response says", () => {
+    const [headings, row] = visitRows([visitResponse("a1", { cohorts: [{ id: surveyId("c1"), name: "Detractors", reason: "recommend ≤ 6" }] })]);
+    expect(headings).not.toContain("Cohorts");
+    expect(row).toHaveLength(headings!.length);
+    expect(row).not.toContain("Detractors");
   });
 
   const everyType: SurveyDefinition = {

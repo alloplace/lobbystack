@@ -132,7 +132,8 @@
       "question": "Pitanje {{number}}",
       "choice": "Pitanje {{number}}, izbor {{choice}}",
       "onlyIf": "Pitanje {{number}}, pitaj samo ako",
-      "closing": "Završna reč {{number}}"
+      "closing": "Završna reč {{number}}",
+      "condition": "Uslov {{number}}"
     },
     "purposeRequired": "Navedite čemu anketa služi.",
     "purposeTooLong": "Navedite čemu anketa služi u najviše {{limit}} znakova.",
@@ -497,11 +498,86 @@
         "receptionist": "Recepcioner",
         "sign": "QR znak",
         "test": "Proba",
+        "cohorts": "Kohorte",
         "followUp": "Pristanak na kontakt",
         "contactName": "Ime kontakta",
         "contactPhone": "Telefon kontakta",
         "contactEmail": "Imejl kontakta"
       }
+    }
+  },
+  "cohorts": {
+    "title": "Kohorte",
+    "description": "Grupe odgovora koje određuje pravilo, na primer svi koji su dali nisku ocenu. Jedan odgovor može da bude u više kohorti.",
+    "add": "Dodaj kohortu",
+    "empty": "Još nema kohorti. Dodajte jednu da biste pratili grupu odgovora, na primer sve ocene od 0 do 6.",
+    "full": "Ova anketa već ima {{limit}} kohorti, koliko najviše može.",
+    "unavailable": "Pravila kohorti trenutno ne mogu da se učitaju. Učitajte stranicu ponovo da ih vidite.",
+    "filter": "Kohorta",
+    "all": "Sve kohorte",
+    "showOnly": "Prikaži samo ove odgovore",
+    "showAll": "Prikaži ponovo sve odgovore",
+    "sorting": "Raniji odgovori se razvrstavaju",
+    "unfit": "Pravilo treba pregledati",
+    "unfitHint": "Pitanje koje ovo pravilo navodi je izmenjeno ili uklonjeno. Izmenite kohortu i ponovo sačuvajte njeno pravilo.",
+    "moreOptions": "Još opcija za {{name}}",
+    "edit": "Izmeni",
+    "remove": "Ukloni",
+    "dialog": {
+      "addTitle": "Nova kohorta",
+      "editTitle": "Izmena kohorte",
+      "description": "Kohorta sadrži odgovore koji ispunjavaju njeno pravilo. Kada se pravilo sačuva, po njemu se razvrstavaju i raniji odgovori ankete.",
+      "name": "Naziv",
+      "nameHint": "Za Vaš tim, na primer Kritičari ili Prve posete.",
+      "nameRequired": "Dajte kohorti naziv.",
+      "about": "Opis",
+      "aboutHint": "Nije obavezno. Jedan red o tome čemu kohorta služi.",
+      "conditions": "Pravilo",
+      "match": "Odgovor je u kohorti kada ispunjava",
+      "matches": {
+        "all": "sve uslove",
+        "any": "bilo koji uslov"
+      },
+      "condition": "Uslov {{number}}",
+      "addCondition": "Dodaj uslov",
+      "removeCondition": "Ukloni uslov {{number}}",
+      "full": "Pravilo može da ima najviše {{limit}} uslova.",
+      "add": "Dodaj kohortu",
+      "adding": "Kohorta se dodaje",
+      "save": "Sačuvaj",
+      "saving": "Kohorta se čuva"
+    },
+    "removal": {
+      "title": "Ukloniti kohortu {{name}}?",
+      "description": "Kohorta se uklanja, zajedno sa zapisom o tome koji su odgovori bili u njoj. Sami odgovori ostaju.",
+      "confirm": "Ukloni kohortu"
+    },
+    "toast": {
+      "added": "Kohorta {{name}} je dodata. Raniji odgovori se razvrstavaju.",
+      "saved": "Kohorta {{name}} je sačuvana.",
+      "savedSorting": "Kohorta {{name}} je sačuvana. Raniji odgovori se razvrstavaju.",
+      "removed": "Kohorta {{name}} je uklonjena."
+    },
+    "errors": {
+      "gone": "Ova kohorta više ne postoji.",
+      "limit": "Anketa može da ima najviše {{cohorts}} kohorti. Uklonite jednu da biste dodali novu.",
+      "nameTaken": "Druga kohorta ove ankete već ima taj naziv.",
+      "ruleInvalid": "Pravilo više ne odgovara pitanjima ankete. Proverite njegove uslove i sačuvajte ponovo."
+    },
+    "rule": {
+      "equals": "{{question}} je {{value}}",
+      "not_equals": "{{question}} nije {{value}}",
+      "at_least": "{{question}} je najmanje {{value}}",
+      "at_most": "{{question}} je najviše {{value}}",
+      "date_at_least": "{{question}} je {{value}} ili kasnije",
+      "date_at_most": "{{question}} je {{value}} ili ranije",
+      "includes": "{{question}} sadrži {{value}}",
+      "excludes": "{{question}} ne sadrži {{value}}",
+      "within_days_one": "{{question}} je u roku od {{count}} dana",
+      "within_days_few": "{{question}} je u roku od {{count}} dana",
+      "within_days_other": "{{question}} je u roku od {{count}} dana",
+      "answered": "{{question}} ima odgovor",
+      "not_answered": "{{question}} nema odgovor"
     }
   }
 }

@@ -316,7 +316,9 @@ test("an owner reads a survey's results, narrows them, opens a response and save
     const lines = bytes.subarray(3).toString("utf8").split("\r\n");
     expect(lines.at(-1)).toBe("");
     expect(lines).toHaveLength(45);
-    expect(lines[0]).toBe([...Object.values(copy.export.columns).map((heading) => fill(heading, { zone: ZONE })), "Recommend", "What went wrong", "Visit type", "Follow-up"].join(","));
+    // The survey has no cohorts, so the file has no column for them (survey-cohorts.e2e.ts).
+    const { cohorts: _cohorts, ...columns } = copy.export.columns;
+    expect(lines[0]).toBe([...Object.values(columns).map((heading) => fill(heading, { zone: ZONE })), "Recommend", "What went wrong", "Visit type", "Follow-up"].join(","));
     const newest = lines.find((line) => line.startsWith(`${seeded.newestId},`))!;
     // The caller's number carries an apostrophe, so a spreadsheet doesn't take its plus sign for a formula.
     expect(newest).toContain(",Yes,Ada Park,'+13065550100,ada@example.invalid,10,,Check-up,Yes");

@@ -15,7 +15,7 @@ type Version = SurveyResponsePageData["versions"][number];
 
 /** The words an export is written in: its headings, and the values that aren't a respondent's own. */
 export type SurveyExportWords = {
-  columns: Record<"response" | "started" | "startedUtc" | "status" | "channel" | "language" | "version" | "receptionist" | "sign" | "test" | "followUp" | "contactName" | "contactPhone" | "contactEmail", string>;
+  columns: Record<"response" | "started" | "startedUtc" | "status" | "channel" | "language" | "version" | "receptionist" | "sign" | "test" | "cohorts" | "followUp" | "contactName" | "contactPhone" | "contactEmail", string>;
   yes: string;
   no: string;
   status: (status: SurveyResponseData["status"]) => string;
@@ -71,18 +71,24 @@ function answerCell(question: SurveyResultsQuestionData, response: SurveyRespons
   return surveyAnswerText(shownChoices(question, asked), answer.value);
 }
 
+/** What sets the cohorts a response is in apart in their one cell. A cohort's name is a line of the team's own, which may hold a comma. */
+const COHORT_SEPARATOR = "; ";
+
 /**
  * The export's rows, headings first. The questions are the results' own, in
  * their order: the current ones, then the ones the survey no longer asks. A
  * question a response wasn't asked, skipped or answered unclearly is empty.
+ * With `cohorts`, as for a survey that has any, a column names the cohorts
+ * each response is in.
  */
-export function surveyExportRows(input: { questions: readonly SurveyResultsQuestionData[]; versions: readonly Version[]; responses: readonly SurveyResponseData[]; words: SurveyExportWords }): CsvCell[][] {
+export function surveyExportRows(input: { questions: readonly SurveyResultsQuestionData[]; versions: readonly Version[]; responses: readonly SurveyResponseData[]; words: SurveyExportWords; cohorts?: boolean | undefined }): CsvCell[][] {
   const { questions, responses, words } = input;
   const versions = new Map(input.versions.map((version) => [version.id, version]));
   const { columns } = words;
   const yesNo = (value: boolean | null) => (value === null ? "" : value ? words.yes : words.no);
+  const cohorts = (cell: CsvCell) => (input.cohorts ? [cell] : []);
   return [
-    [columns.response, columns.started, columns.startedUtc, columns.status, columns.channel, columns.language, columns.version, columns.receptionist, columns.sign, columns.test, columns.followUp, columns.contactName, columns.contactPhone, columns.contactEmail, ...questionHeadings(questions)],
+    [columns.response, columns.started, columns.startedUtc, columns.status, columns.channel, columns.language, columns.version, columns.receptionist, columns.sign, columns.test, ...cohorts(columns.cohorts), columns.followUp, columns.contactName, columns.contactPhone, columns.contactEmail, ...questionHeadings(questions)],
     ...responses.map((response) => [
       response.id,
       words.started(response.startedAt),
@@ -94,6 +100,7 @@ export function surveyExportRows(input: { questions: readonly SurveyResultsQuest
       response.receptionist?.name ?? "",
       response.sign?.label ?? "",
       yesNo(response.test),
+      ...cohorts(response.cohorts.map((cohort) => cohort.name).join(COHORT_SEPARATOR)),
       yesNo(response.followUp),
       response.contact?.name ?? "",
       response.contact?.phone ?? "",

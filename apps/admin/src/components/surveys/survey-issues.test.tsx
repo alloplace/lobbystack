@@ -100,6 +100,10 @@ describe("the sentences for what a draft still needs", () => {
     expect(surveyIssuePlace("questions.1.onlyIf.value")).toEqual({ place: { kind: "onlyIf", question: 2 }, field: "condition.value" });
     expect(surveyIssuePlace("closings.0.say")).toEqual({ place: { kind: "closing", closing: 1 }, field: "closing.say" });
     expect(surveyIssuePlace("closings.3.when.question")).toEqual({ place: { kind: "closing", closing: 4 }, field: "condition.question" });
+    // A cohort's rule is a list of conditions of its own.
+    expect(surveyIssuePlace("conditions.0.question")).toEqual({ place: { kind: "condition", condition: 1 }, field: "condition.question" });
+    expect(surveyIssuePlace("conditions.4.value")).toEqual({ place: { kind: "condition", condition: 5 }, field: "condition.value" });
+    expect(surveyIssuePlace("conditions")).toEqual({ place: { kind: "survey" }, field: "conditions" });
   });
 
   it("says where each one is, for the list above the form", () => {
@@ -109,6 +113,7 @@ describe("the sentences for what a draft still needs", () => {
     expect(surveyIssueLine({ path: "questions.0.choices.2.label", code: "duplicate" }, t)).toBe("Question 1, choice 3: Another choice has this name.");
     expect(surveyIssueLine({ path: "questions.3.onlyIf.question", code: "not_earlier" }, t)).toBe("Question 4, only ask if: This depends on a question that is asked later. Move this question below it.");
     expect(surveyIssueLine({ path: "closings.0.say", code: "too_long", limit: 300 }, t)).toBe("Closing 1: Keep this closing to 300 characters.");
+    expect(surveyIssueLine({ path: "conditions.1.value", code: "required" }, t)).toBe("Condition 2: Choose what the answer is compared with.");
     expect(surveyIssueLine({ path: "questions.0.keypad", code: "keypad_not_allowed" }, t)).toBe("Question 1: The keypad takes a number, a yes or no, a score, or one of up to 9 choices. Turn it off for this question.");
   });
 });

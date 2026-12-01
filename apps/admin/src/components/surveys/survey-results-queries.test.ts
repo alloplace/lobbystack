@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchSurveyResponses, fetchSurveyResults, shiftSurveyDay, surveyFiguresQueryKey, surveyPeriodRange, surveyResponsesQueryKey, surveyResultsPath, surveyResultsQuery, surveyResultsQueryKey, surveyViewIsNarrowed, SURVEY_RESULTS_EVERYTHING, type SurveyResultsPeriod, type SurveyResultsView } from "./survey-results-queries";
+import { fetchSurveyResponses, fetchSurveyResults, shiftSurveyDay, surveyCountedQueryKeys, surveyFiguresQueryKey, surveyPeriodRange, surveyResponsesQueryKey, surveyResultsPath, surveyResultsQuery, surveyResultsQueryKey, surveyViewIsNarrowed, SURVEY_RESULTS_EVERYTHING, type SurveyResultsPeriod, type SurveyResultsView } from "./survey-results-queries";
 import { surveysQueryKey } from "./survey-queries";
 
 afterEach(() => {
@@ -70,8 +70,8 @@ describe("the query a view asks the routes with", () => {
   });
 
   it("names the period's days and each choice", () => {
-    const query = surveyResultsQuery(view({ period: "last7", channel: "web_chat", receptionistId: "r-1", signId: "none", language: "fr", includeTests: true }), "2026-11-30");
-    expect(Object.fromEntries(query)).toEqual({ from: "2026-11-24", to: "2026-11-30", channel: "web_chat", receptionist: "r-1", sign: "none", language: "fr", tests: "1" });
+    const query = surveyResultsQuery(view({ period: "last7", channel: "web_chat", receptionistId: "r-1", signId: "none", language: "fr", cohortId: "c-1", includeTests: true }), "2026-11-30");
+    expect(Object.fromEntries(query)).toEqual({ from: "2026-11-24", to: "2026-11-30", channel: "web_chat", receptionist: "r-1", sign: "none", language: "fr", cohort: "c-1", tests: "1" });
   });
 
   it("names no days for a period that can't be worked out yet", () => {
@@ -92,6 +92,7 @@ describe("whether a view leaves responses out", () => {
     expect(surveyViewIsNarrowed(view({ receptionistId: "r-1" }))).toBe(true);
     expect(surveyViewIsNarrowed(view({ signId: "none" }))).toBe(true);
     expect(surveyViewIsNarrowed(view({ language: "en" }))).toBe(true);
+    expect(surveyViewIsNarrowed(view({ cohortId: "c-1" }))).toBe(true);
   });
 });
 
@@ -110,6 +111,20 @@ describe("the keys results are kept under", () => {
     expect(surveyFiguresQueryKey("business", "survey-1", one)).not.toEqual(surveyFiguresQueryKey("business", "survey-1", other));
     expect(surveyFiguresQueryKey("business", "survey-1", one)).not.toEqual(surveyResponsesQueryKey("business", "survey-1", one));
     expect(surveyFiguresQueryKey("business", "survey-1", one)).toEqual(surveyFiguresQueryKey("business", "survey-1", new URLSearchParams({ channel: "voice" })));
+  });
+
+  it("name what was counted, in every view: the figures and the lists of responses, and nothing else of the survey's", () => {
+    const [figures, responses] = surveyCountedQueryKeys("business", "survey-1");
+    for (const query of [new URLSearchParams(), new URLSearchParams({ channel: "voice", cohort: "c-1" })]) {
+      expect(surveyFiguresQueryKey("business", "survey-1", query).slice(0, figures.length)).toEqual([...figures]);
+      expect(surveyResponsesQueryKey("business", "survey-1", query).slice(0, responses.length)).toEqual([...responses]);
+    }
+    // Longer than the survey's own key, so reading the counts again reads nothing else kept under it.
+    const all = surveyResultsQueryKey("business", "survey-1");
+    expect(figures.length).toBeGreaterThan(all.length);
+    expect(responses.length).toBeGreaterThan(all.length);
+    expect(figures).not.toEqual(responses);
+    expect(surveyCountedQueryKeys("business", "survey-2")[0]).not.toEqual(figures);
   });
 });
 

@@ -1,40 +1,46 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { cn } from "@/lib/utils";
 import { BackLink } from "./detail-fields";
 import { PageSurface } from "./page-surface";
+import { surveyCohortsQueryKey } from "./surveys/survey-cohort-queries";
+import { SurveyCohortsCard } from "./surveys/survey-cohorts-card";
 import { surveyErrorCode } from "./surveys/survey-errors";
 import { surveyEditorPath, SURVEYS_PATH } from "./surveys/survey-queries";
 import { SurveyResponsesList } from "./surveys/survey-responses-list";
 import { SurveyExportButton } from "./surveys/survey-results-export-button";
 import { SurveyResultsFilters } from "./surveys/survey-results-filters";
 import { SurveyQuestionResults } from "./surveys/survey-results-questions";
-import { fetchSurveyResults, surveyFiguresQueryKey, surveyPeriodRange, surveyResultsQuery, surveyViewIsNarrowed, SURVEY_RESULTS_EVERYTHING, type SurveyResultsData, type SurveyResultsView } from "./surveys/survey-results-queries";
+import { fetchSurveyResults, surveyFiguresQueryKey, surveyPeriodRange, surveyResultsQuery, surveyResultsQueryKey, surveyViewIsNarrowed, SURVEY_RESULTS_EVERYTHING, type SurveyResultsData, type SurveyResultsView } from "./surveys/survey-results-queries";
 import { SurveyResultsSources, SurveyResultsSummary } from "./surveys/survey-results-summary";
 import { SurveyResultsTrend } from "./surveys/survey-results-trend";
+import { useSurveyCohorts } from "./surveys/use-survey-cohorts";
 import { Button } from "./ui/button";
 import { Skeleton } from "./ui/skeleton";
 import { Surface } from "./ui/surface";
 
 // A survey's results, /agent/surveys/<id>/results: how many responses came
-// in and how far they got, when and from where, what each question's answers
-// come to, and the responses themselves, which can be saved as a CSV file.
-// Everyone on the team reads them. One row of choices at the top says which
-// responses are in view, and everything below it counts those. The server
-// counts (GET /api/surveys/<id>/results) in the business's time zone and says
-// which day is today there, so the page never reads the browser's clock.
-// The people who answer choose to, so the numbers describe them and not
-// everyone the business serves, and the page says so.
+// in and how far they got, when and from where, which of the survey's
+// cohorts they are in, what each question's answers come to, and the
+// responses themselves, which can be saved as a CSV file. Everyone on the
+// team reads them; owners and admins also add, change and remove cohorts.
+// One row of choices at the top says which responses are in view, and
+// everything below it counts those. The server counts
+// (GET /api/surveys/<id>/results) in the business's time zone and says which
+// day is today there, so the page never reads the browser's clock. The
+// people who answer choose to, so the numbers describe them and not everyone
+// the business serves, and the page says so.
 
 export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
   const { t } = useTranslation(["surveys", "agent"]);
   const { businesses, business } = useActiveBusiness();
+  const queryClient = useQueryClient();
   const businessId = business?.businessId;
   const [view, setView] = useState<SurveyResultsView>(SURVEY_RESULTS_EVERYTHING);
   // Today at the business, as the results last said: the named periods count back from it.
@@ -51,6 +57,17 @@ export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
   // Kept as the results come in, the way React asks for state that follows what was just read.
   const saidToday = results.data?.today;
   if (saidToday && saidToday !== today) setToday(saidToday);
+  // A view narrowed to a cohort the survey no longer has, as after someone else removed it: fresh results for it don't name it.
+  const cohortGone = Boolean(view.cohortId && results.data && !results.isPlaceholderData && !results.data.cohorts.some((cohort) => cohort.id === view.cohortId));
+  useEffect(() => {
+    if (!cohortGone) return;
+    // It is no longer a choice, so the view goes back to every cohort. What the page read of the survey
+    // before still names it, so all of it is stale: each view is read again when it is next shown, which
+    // leaves out the gone cohort's own, and the cohorts are read again now.
+    setView((current) => ({ ...current, cohortId: null }));
+    void queryClient.invalidateQueries({ queryKey: surveyResultsQueryKey(businessId, surveyId), refetchType: "none" });
+    void queryClient.invalidateQueries({ queryKey: surveyCohortsQueryKey(businessId, surveyId) });
+  }, [cohortGone, queryClient, businessId, surveyId]);
   const title = t("agent:sections.surveys.title");
 
   if (businesses.isLoading || (businessId && results.isPending)) {
@@ -72,12 +89,15 @@ export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
       </PageSurface>
     );
   }
-  return <SurveyResultsPage businessId={business.businessId} onView={setView} query={query} results={results.data} stale={results.isPlaceholderData} surveyId={surveyId} view={view} />;
+  const canManage = ["business_owner", "business_admin"].includes(business.role);
+  return <SurveyResultsPage businessId={business.businessId} canManage={canManage} onView={setView} query={query} results={results.data} stale={results.isPlaceholderData} surveyId={surveyId} view={view} />;
 }
 
 type PageProps = {
   businessId: string;
   surveyId: string;
+  /** Whether the person may add, change and remove cohorts: owners and admins. */
+  canManage: boolean;
   results: SurveyResultsData;
   view: SurveyResultsView;
   onView: (view: SurveyResultsView) => void;
@@ -86,12 +106,27 @@ type PageProps = {
   stale: boolean;
 };
 
-function SurveyResultsPage({ businessId, surveyId, results, view, onView, query, stale }: PageProps) {
+function SurveyResultsPage({ businessId, surveyId, canManage, results, view, onView, query, stale }: PageProps) {
   const { t } = useTranslation("surveys");
   const { survey, responses } = results;
   const range = useMemo(() => surveyPeriodRange(view, results.today), [view, results.today]);
   // A survey that was never published has no responses, and none to filter.
   const unpublished = survey.currentVersionId === null && !responses.total && !surveyViewIsNarrowed(view) && !results.tests;
+  // The cohorts' rules are read where there is a use for them: a survey with cohorts, or someone who can add one to a published survey.
+  const cohorts = useSurveyCohorts(businessId, surveyId, survey.currentVersionId !== null && (canManage || results.cohorts.length > 0));
+  const cohortsCard = (
+    <SurveyCohortsCard
+      businessId={businessId}
+      canManage={canManage}
+      chosen={view.cohortId}
+      cohorts={cohorts.data}
+      onChoose={(cohortId) => onView({ ...view, cohortId })}
+      onSorting={cohorts.expectSorting}
+      results={results}
+      surveyId={surveyId}
+      unavailable={cohorts.isError}
+    />
+  );
   return (
     <div className="flex flex-col gap-6">
       <BackLink href={SURVEYS_PATH} label={t("editor.back")} />
@@ -113,14 +148,19 @@ function SurveyResultsPage({ businessId, surveyId, results, view, onView, query,
                 <SurveyResultsSummary results={results} />
                 <SurveyResultsTrend range={range} results={results} />
                 <SurveyResultsSources results={results} />
+                {cohortsCard}
                 <SurveyQuestionResults questions={results.questions} timezone={results.timezone} />
-                <SurveyResponsesList businessId={businessId} query={query} results={results} surveyId={surveyId} />
+                <SurveyResponsesList businessId={businessId} cohorts={cohorts.data} query={query} results={results} surveyId={surveyId} />
               </>
             ) : (
-              <Surface className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
-                <p>{t(surveyViewIsNarrowed(view) ? "results.emptyNarrowed" : "results.empty")}</p>
-                {results.tests && !view.includeTests ? <p>{t("results.emptyTests", { count: results.tests })}</p> : null}
-              </Surface>
+              <>
+                <Surface className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
+                  <p>{t(surveyViewIsNarrowed(view) ? "results.emptyNarrowed" : "results.empty")}</p>
+                  {results.tests && !view.includeTests ? <p>{t("results.emptyTests", { count: results.tests })}</p> : null}
+                </Surface>
+                {/* A cohort can be set up before the first response, and a view narrowed to an empty one shows which it is. */}
+                {survey.currentVersionId === null ? null : cohortsCard}
+              </>
             )}
           </div>
         </>

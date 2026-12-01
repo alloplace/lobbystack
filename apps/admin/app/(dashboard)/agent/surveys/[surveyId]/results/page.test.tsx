@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeSurveyPages, openSurveyPage } from "@/components/surveys/survey-page-testing";
 import type { SurveyResponsePageData, SurveyResultsData } from "@/components/surveys/survey-results-queries";
 import { fewVisitResults, FRONT_DESK, surveyResults, visitResponse, visitResponsePage, visitResults, WAITING_ROOM_SIGN } from "@/components/surveys/survey-results-testing";
-import { fakeSurveyApi, surveyId } from "@/components/surveys/survey-testing";
+import { fakeSurveyApi, surveyId, visitDraft } from "@/components/surveys/survey-testing";
 import { testNavigation } from "@/lib/navigation-testing";
 import AgentLayout from "../../../layout";
 import AgentSurveyResultsPage from "./page";
@@ -37,7 +37,7 @@ type Answers = {
   responses?: (query: URLSearchParams) => SurveyResponsePageData | Refusal;
 };
 
-/** A stand-in for the two routes the page reads, which keeps what it was asked. */
+/** A stand-in for the routes the page reads, which keeps what it was asked. The survey has no cohorts here: page.cohorts.test.tsx is about them. */
 function resultsApi({ results = () => visitResults(), responses = () => visitResponsePage([]) }: Answers = {}) {
   const api = fakeSurveyApi({
     reply: async (call) => {
@@ -49,6 +49,7 @@ function resultsApi({ results = () => visitResults(), responses = () => visitRes
         const made = responses(call.query);
         return "status" in made ? made : { status: 200, body: made };
       }
+      if (call.path === `${PATH}/cohorts`) return { status: 200, body: { cohorts: [], questions: visitDraft().questions } };
       return undefined;
     },
   });

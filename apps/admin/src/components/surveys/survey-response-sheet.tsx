@@ -12,6 +12,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { getChannelLabel } from "@/lib/contact-display";
 import { formatPhoneNumberDisplay } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { surveyReasonWords } from "./survey-cohort-format";
+import type { SurveyCohortListData } from "./survey-cohort-queries";
 import { formatSurveyDay, formatSurveyMoment, formatSurveyNumber, surveyLanguageName } from "./survey-results-format";
 import type { SurveyResponseData, SurveyResponsePageData } from "./survey-results-queries";
 
@@ -21,8 +23,9 @@ import type { SurveyResponseData, SurveyResponsePageData } from "./survey-result
 // with the recording and the transcript for as long as they are kept. The
 // respondent's contact details arrive only when they said yes to a
 // follow-up, so the panel shows them when it has them and says so when the
-// respondent said no. Answers, words and contact details stay out of session
-// replays.
+// respondent said no. A response in one of the survey's cohorts names it,
+// with the comparison that put it there. Answers, words, contact details and
+// those comparisons stay out of session replays.
 
 type Version = SurveyResponsePageData["versions"][number];
 
@@ -37,21 +40,23 @@ type Props = {
   version: Version | undefined;
   /** The business's time zone, which the response's times are written in. */
   timezone: string;
+  /** The survey's cohorts with their rules, once they are read. */
+  cohorts?: SurveyCohortListData | undefined;
   open: boolean;
   onClose: () => void;
 };
 
-export function SurveyResponseSheet({ response, version, timezone, open, onClose }: Props) {
+export function SurveyResponseSheet({ response, version, timezone, cohorts, open, onClose }: Props) {
   return (
     <Sheet onOpenChange={(next) => { if (!next) onClose(); }} open={open}>
       <SheetContent className={cn("gap-0 overflow-y-auto", panelWidth)} side="right">
-        {response ? <ResponseBody response={response} timezone={timezone} version={version} /> : null}
+        {response ? <ResponseBody cohorts={cohorts} response={response} timezone={timezone} version={version} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function ResponseBody({ response, version, timezone }: { response: SurveyResponseData; version: Version | undefined; timezone: string }) {
+function ResponseBody({ response, version, timezone, cohorts }: { response: SurveyResponseData; version: Version | undefined; timezone: string; cohorts: SurveyCohortListData | undefined }) {
   const { i18n, t } = useTranslation(["surveys", "common"]);
   const locale = i18n.resolvedLanguage ?? i18n.language;
   return (
@@ -74,6 +79,7 @@ function ResponseBody({ response, version, timezone }: { response: SurveyRespons
         </div>
         {response.callId ? <Button className="w-fit" nativeButton={false} render={<Link href={`/calls/${encodeURIComponent(response.callId)}`} />} role="link" size="sm" variant="outline">{t("results.response.openCall")}</Button> : null}
         <FollowUp response={response} />
+        <Cohorts cohorts={cohorts} response={response} />
         <section className="flex flex-col gap-3">
           <h3 className="font-heading text-base font-medium">{t("results.response.answers")}</h3>
           {version ? (
@@ -102,6 +108,31 @@ function FollowUp({ response }: { response: SurveyResponseData }) {
         {details.map((detail) => <span key={detail}>{detail}</span>)}
       </div>
       <Link className="w-fit text-sm font-medium underline-offset-4 hover:underline" href={`/contacts/${encodeURIComponent(contact.id)}`}>{t("results.response.openContact")}</Link>
+    </section>
+  );
+}
+
+/**
+ * The cohorts the response is in, each with the comparison that put it
+ * there, in the rule's own words while the rule still has it. Nothing for a
+ * response in none.
+ */
+function Cohorts({ response, cohorts }: { response: SurveyResponseData; cohorts: SurveyCohortListData | undefined }) {
+  const { i18n, t } = useTranslation("surveys");
+  const locale = i18n.resolvedLanguage ?? i18n.language;
+  if (!response.cohorts.length) return null;
+  const words = { t, locale, questions: cohorts?.questions ?? [] };
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="font-heading text-base font-medium">{t("cohorts.title")}</h3>
+      <ul className="flex flex-col gap-2">
+        {response.cohorts.map((place) => (
+          <li className="flex flex-col" data-cohort={place.id} key={place.id}>
+            <span className="text-sm font-medium">{place.name}</span>
+            <span className="ph-mask text-sm text-muted-foreground">{surveyReasonWords(place.reason, cohorts?.cohorts.find((cohort) => cohort.id === place.id)?.rule, words)}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
