@@ -1406,6 +1406,10 @@
         "title": "Odgovor na anketu je ušao u kohortu",
         "description": "Kada novi odgovor na anketu uđe u kohortu koja upozorava tim."
       },
+      "surveyBurst": {
+        "title": "Mnogo odgovora na anketu sa jednog QR znaka",
+        "description": "Kada jedan QR znak donese 10 odgovora na anketu u roku od sat vremena, što vredi pogledati pre nego što se oslonite na brojke. Najviše jednom dnevno za svaki znak."
+      },
       "smsFailed": {
         "title": "SMS obaveštenje klijentu nije uspelo",
         "description": "Kada SMS za potvrdu termina ili podsetnik ne uspe ili ne bude isporučen."

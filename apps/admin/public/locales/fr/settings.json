@@ -1406,6 +1406,10 @@
         "title": "Réponse de sondage entrée dans une cohorte",
         "description": "Quand une nouvelle réponse à un sondage entre dans une cohorte qui alerte l'équipe."
       },
+      "surveyBurst": {
+        "title": "Beaucoup de réponses à un sondage depuis une même affiche QR",
+        "description": "Quand une même affiche QR amène 10 réponses à un sondage en une heure, ce qui mérite un coup d'œil avant de se fier aux chiffres. Au plus une fois par jour pour chaque affiche."
+      },
       "smsFailed": {
         "title": "Notification SMS client échouée",
         "description": "Quand un SMS de confirmation ou de rappel de rendez-vous échoue ou n'est pas livré."

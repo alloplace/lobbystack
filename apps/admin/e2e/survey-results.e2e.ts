@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { billingAccounts, businesses, calls, contacts, conversations, createDatabaseClient, surveyAnswers, surveyResponses, users } from "@lobbystack/db";
 import { createEntryLinkInTransaction, createReceptionistInTransaction, createSurveyInTransaction, publishSurveyInTransaction, updateSurveyInTransaction } from "@lobbystack/domain";
-import { SURVEY_DEFINITION_FORMAT, type SurveyAnswerValue, type SurveyDefinition, type SurveyResponseChannel } from "@lobbystack/shared";
+import { SURVEY_DEFINITION_FORMAT, surveyResultsPath, type SurveyAnswerValue, type SurveyDefinition, type SurveyResponseChannel } from "@lobbystack/shared";
 
 import onboarding from "../public/locales/en/onboarding.json" with { type: "json" };
 import surveysCopy from "../public/locales/en/surveys.json" with { type: "json" };
@@ -17,7 +17,9 @@ import { completeSignupEmailVerification, isolateAuthRateLimit } from "./fixture
 // the responses the database holds, the choices at its top narrow every
 // figure and the list together, a response opens with its answers, and the
 // responses in view are saved as a CSV file. A person's repeat within the
-// survey's days is left out until the page is asked to count it. The
+// survey's days is left out until the page is asked to count it, and the
+// address in the email of an alert for many responses from one QR sign opens
+// the page at that sign. The
 // responses are written straight into the database as a settled conversation
 // leaves them; how a call or a chat makes them is the other survey journeys'
 // subject, and which response is a repeat is surveyRepeats.integration.test.ts's.
@@ -88,7 +90,7 @@ const visitSurvey: SurveyDefinition = {
   ],
 };
 
-type Seeded = { surveyId: string; contactId: string; callId: string; newestId: string; repeatId: string };
+type Seeded = { surveyId: string; contactId: string; callId: string; newestId: string; repeatId: string; signId: string };
 
 /**
  * The clinic's visit survey, published for a receptionist of its own, with
@@ -178,7 +180,7 @@ async function seedResults(database: Database, businessId: string, email: string
     await respond({ daysAgo: 2, channel: "web_voice", score: 0, test: true });
     // The visitor whose chat nine days ago gave a 2 called today and gave a 0. They count by the chat, and the call repeats it.
     const repeatId = await respond({ daysAgo: 0, channel: "voice", score: 0, visit: "treatment", mayContact: false, repeatOf: chatIds.at(-1)! });
-    return { surveyId: published.id, contactId: contact!.id, callId: call!.id, newestId, repeatId };
+    return { surveyId: published.id, contactId: contact!.id, callId: call!.id, newestId, repeatId, signId: sign.id };
   });
 }
 
@@ -377,6 +379,23 @@ test("an owner reads a survey's results, narrows them, opens a response and save
     await expect(list.locator("tbody tr")).toHaveCount(43);
     await page.waitForTimeout(1_000);
     await page.screenshot({ path: testInfo.outputPath("survey-results-dark.png"), fullPage: true });
+
+    // The button in the email of an alert for many responses from one sign opens the page at that sign: its ten chats, over all the days.
+    read = viewed("results");
+    await page.goto(surveyResultsPath(seeded.surveyId, { signId: seeded.signId }));
+    expect(new URL((await read).url()).searchParams.get("sign")).toBe(seeded.signId);
+    await settled();
+    await expect(page.getByLabel(copy.filters.sign, { exact: true })).toHaveValue(seeded.signId);
+    await expect(page.getByLabel(copy.filters.sign, { exact: true }).locator("option:checked")).toHaveText("Waiting room");
+    await expect(page.getByLabel(copy.filters.period, { exact: true })).toHaveValue("all");
+    await expect(tile(copy.summary.responses)).toContainText("10");
+    await expect(tile(copy.summary.responses)).toContainText(fill(copy.summary.responsesDetail, { spoken: 0, typed: 10 }));
+    await expect(list.locator("tbody tr")).toHaveCount(10);
+    await page.screenshot({ path: testInfo.outputPath("survey-results-sign.png"), fullPage: true });
+    // It is a choice like any other on the row, and clearing it shows every response again.
+    await page.getByRole("button", { name: copy.filters.clear, exact: true }).click();
+    await settled();
+    await expect(tile(copy.summary.responses)).toContainText("43");
   } finally {
     await removeFixtures(database, email, businessId);
     await database.pool.end();

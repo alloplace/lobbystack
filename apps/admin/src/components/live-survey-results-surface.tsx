@@ -45,7 +45,9 @@ import { Surface } from "./ui/surface";
 //
 // The page's address can ask it to open at a cohort and with a response
 // beside it (?cohort=<id>&response=<id>), as the button in the email of a
-// cohort's alert does. Its choices are not kept in the address after that.
+// cohort's alert does, or at the responses one QR sign brought (?sign=<id>),
+// as the button in the email of an alert for many responses from one sign
+// does. Its choices are not kept in the address after that.
 
 export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
   const { t } = useTranslation(["surveys", "agent"]);
@@ -55,7 +57,7 @@ export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
   // What the address asks the page to open at. The view starts there once, and its owner's choices take over.
   const search = useSearchParams();
   const link = useMemo(() => readSurveyResultsLink(search), [search]);
-  const [view, setView] = useState<SurveyResultsView>(() => ({ ...SURVEY_RESULTS_EVERYTHING, cohortId: link.cohortId ?? null }));
+  const [view, setView] = useState<SurveyResultsView>(() => ({ ...SURVEY_RESULTS_EVERYTHING, cohortId: link.cohortId ?? null, signId: link.signId ?? null }));
   // Today at the business, as the results last said: the named periods count back from it.
   const [today, setToday] = useState<string>();
   const query = useMemo(() => surveyResultsQuery(view, today), [view, today]);

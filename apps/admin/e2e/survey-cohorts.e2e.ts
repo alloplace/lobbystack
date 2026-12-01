@@ -318,12 +318,25 @@ test("an owner adds a cohort to a survey, sees its earlier responses sorted, nar
     await page.goto("/settings/notifications");
     const mine = page.getByRole("checkbox", { name: `${settingsCopy.notifications.sources.email.title} - ${settingsCopy.notifications.events.surveyCohort.title}`, exact: true });
     await expect(mine).toBeChecked();
+    // The alert for many responses from one QR sign is listed after it, and starts the same way.
+    const burst = page.getByRole("checkbox", { name: `${settingsCopy.notifications.sources.email.title} - ${settingsCopy.notifications.events.surveyBurst.title}`, exact: true });
+    await expect(burst).toBeChecked();
+    await expect(page.getByText(settingsCopy.notifications.events.surveyBurst.description, { exact: true })).toBeVisible();
     await mine.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("survey-cohort-notifications.png") });
-    const chosen = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/notification-preferences" && response.request().method() === "PUT");
+    const saving = () => page.waitForResponse((response) => new URL(response.url()).pathname === "/api/notification-preferences" && response.request().method() === "PUT");
+    const chosen = saving();
     await mine.click();
     expect((await chosen).ok()).toBe(true);
     await page.reload();
+    await expect(mine).not.toBeChecked();
+    // The other alert came back as it was, and is theirs to turn off too.
+    await expect(burst).toBeChecked();
+    const quieted = saving();
+    await burst.click();
+    expect((await quieted).ok()).toBe(true);
+    await page.reload();
+    await expect(burst).not.toBeChecked();
     await expect(mine).not.toBeChecked();
   } finally {
     await removeFixtures(database, email, businessId);

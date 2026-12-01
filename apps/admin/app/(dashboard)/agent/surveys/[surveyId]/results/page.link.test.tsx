@@ -8,16 +8,17 @@ import { surveyCohortMembership, type SurveyAnswerMap, type SurveyCohortRule } f
 import type { SurveyCohortData } from "@/components/surveys/survey-cohort-queries";
 import { closeSurveyPages, openSurveyPage, surveyPageQueries } from "@/components/surveys/survey-page-testing";
 import { surveyCountedQueryKeys, type SurveyResponseData } from "@/components/surveys/survey-results-queries";
-import { surveyResults, visitResponse, visitResponsePage, visitResults } from "@/components/surveys/survey-results-testing";
+import { surveyResults, visitResponse, visitResponsePage, visitResults, WAITING_ROOM_SIGN } from "@/components/surveys/survey-results-testing";
 import { fakeSurveyApi, surveyId, visitDraft, type SurveyApiCall } from "@/components/surveys/survey-testing";
 import { testNavigation } from "@/lib/navigation-testing";
 import AgentLayout from "../../../layout";
 import AgentSurveyResultsPage from "./page";
 
 // The results page opened by a link that names a cohort and a response, as the
-// button in the email of a cohort's alert does (surveyResultsPath in the
-// shared package writes such an address; these tests spell it out, so the
-// page and the email agree on its words).
+// button in the email of a cohort's alert does, or a QR sign, as the button in
+// the email of an alert for many responses from one sign does
+// (surveyResultsPath in the shared package writes such an address; these
+// tests spell it out, so the page and the emails agree on its words).
 
 vi.mock("next/navigation", async () => (await import("@/lib/navigation-testing")).nextNavigationMock);
 // The chart is drawn by a library that measures a real browser.
@@ -50,6 +51,8 @@ const scored = (suffix: string, score: number, values: Partial<SurveyResponseDat
 const RESPONSES = [scored("a4", 3), scored("a3", 5), scored("a2", 9), scored("a1", 10)];
 /** A test call that gave a 2: the survey has it, and no view shows it until the team's tests are asked for. */
 const TEST_CALL = scored("a9", 2, { test: true, channel: "web_voice" });
+/** The same four, two of which came from the page that the waiting room's sign opens. */
+const FROM_SIGN = [scored("a4", 3, { channel: "web_chat", sign: WAITING_ROOM_SIGN }), scored("a3", 5), scored("a2", 9, { channel: "web_voice", sign: WAITING_ROOM_SIGN }), scored("a1", 10)];
 /** A second call of the person who gave a 3, an hour later: a repeat, which no view shows until the repeats are asked for. */
 const REPEAT_CALL = scored("a8", 1, { startedAt: "2026-11-30T22:15:00.000Z", repeatOf: { id: surveyId("a4"), startedAt: "2026-11-30T21:15:00.000Z" } });
 
@@ -66,7 +69,8 @@ type Options = {
 
 /**
  * A stand-in for the three routes the page reads. It sorts its responses by
- * the cohorts' rules with the server's own check. Asked for one response by
+ * the cohorts' rules with the server's own check, and narrows them to the
+ * sign a view names. Asked for one response by
  * its id, it gives that one whatever the view leaves out, or none when the
  * survey doesn't have it, as the route does.
  */
@@ -77,10 +81,12 @@ function linkApi(options: Options = {}) {
   const answersOf = (response: SurveyResponseData) => Object.fromEntries(response.answers.map((answer) => [answer.questionKey, answer])) as unknown as SurveyAnswerMap;
   const isIn = (entry: SurveyCohortData, response: SurveyResponseData) => surveyCohortMembership(entry.rule, answersOf(response));
   const inView = (query: URLSearchParams) => {
+    const sign = query.get("sign");
+    const brought = sign ? responses.filter((response) => response.sign?.id === sign) : responses;
     const chosen = query.get("cohort");
-    if (!chosen) return responses;
+    if (!chosen) return brought;
     const entry = cohorts.find((candidate) => candidate.id === chosen);
-    return entry ? responses.filter((response) => isIn(entry, response).member) : [];
+    return entry ? brought.filter((response) => isIn(entry, response).member) : [];
   };
   const placed = (response: SurveyResponseData): SurveyResponseData => ({ ...response, cohorts: cohorts.flatMap((entry) => { const { member, reason } = isIn(entry, response); return member ? [{ id: entry.id, name: entry.name, reason }] : []; }) });
 
@@ -301,5 +307,63 @@ describe("a link to a survey's results that names a cohort and a response", () =
     expect(screen.queryByRole("status")).toBeNull();
     expect(api.asked("results")).toEqual([{}]);
     expect(api.linked()).toEqual([]);
+  });
+});
+
+describe("a link to a survey's results that names a QR sign", () => {
+  const signChoice = () => (screen.getByRole("combobox", { name: "QR sign" }) as HTMLSelectElement).selectedOptions[0]?.textContent;
+
+  it("opens the page at the responses the sign brought, as the button in the email of an alert for many of them does", async () => {
+    const api = linkApi({ responses: FROM_SIGN });
+    await openAt(`sign=${WAITING_ROOM_SIGN.id}`);
+    await opened();
+    await waitFor(() => expect(listed()).toEqual([surveyId("a4"), surveyId("a2")]));
+    expect(signChoice()).toBe("Waiting room");
+    expect(cohortChoice()).toBe("All cohorts");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The figures were read for the sign alone: the page never read every response first.
+    expect(api.asked("results")).toEqual([{ sign: WAITING_ROOM_SIGN.id }]);
+    expect(api.linked()).toEqual([]);
+
+    // The sign is a choice like any the page's reader makes, and clearing it shows every response.
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(listed()).toHaveLength(4));
+    expect(signChoice()).toBe("All signs");
+    expect(api.asked("results")).toEqual([{ sign: WAITING_ROOM_SIGN.id }, {}]);
+  });
+
+  it("opens at the sign within a cohort, with a response beside it, when the address names all three", async () => {
+    const api = linkApi({ responses: FROM_SIGN });
+    await openAt(`cohort=${DETRACTORS.id}&sign=${WAITING_ROOM_SIGN.id}&response=${surveyId("a4")}`);
+    await panel();
+    await closePanel();
+    await waitFor(() => expect(listed()).toEqual([surveyId("a4")]));
+    expect([signChoice(), cohortChoice()]).toEqual(["Waiting room", "Detractors"]);
+    expect(api.asked("results")).toEqual([{ cohort: DETRACTORS.id, sign: WAITING_ROOM_SIGN.id }]);
+  });
+
+  it("says that nothing matches when the sign brought no response, and keeps it a choice that can be undone", async () => {
+    linkApi();
+    await openAt(`sign=${WAITING_ROOM_SIGN.id}`);
+    await opened();
+    expect(await screen.findByText("No responses match what you chose.")).toBeTruthy();
+    expect(signChoice()).toBe("Not in this period");
+    expect(listed()).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(listed()).toHaveLength(4));
+  });
+
+  it("takes nothing from an address whose sign is anything but an id", async () => {
+    const api = linkApi({ responses: FROM_SIGN });
+    // A sign's code, and the page's own word for the responses no sign brought.
+    for (const sign of ["wait1", "none"]) {
+      await openAt(`sign=${sign}`);
+      await opened();
+      await waitFor(() => expect(listed()).toHaveLength(4));
+      expect(signChoice()).toBe("All signs");
+      cleanup();
+      closeSurveyPages();
+    }
+    expect(api.asked("results").every((view) => !("sign" in view))).toBe(true);
   });
 });

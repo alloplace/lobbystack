@@ -1406,6 +1406,10 @@
         "title": "Respuesta de encuesta que entra en una cohorte",
         "description": "Cuando una nueva respuesta a una encuesta entra en una cohorte que alerta al equipo."
       },
+      "surveyBurst": {
+        "title": "Muchas respuestas a una encuesta desde un mismo cartel QR",
+        "description": "Cuando un mismo cartel QR trae 10 respuestas a una encuesta en una hora, lo que merece una revisión antes de confiar en las cifras. Como máximo una vez al día por cada cartel."
+      },
       "smsFailed": {
         "title": "Falló una notificación por SMS al cliente",
         "description": "Cuando un SMS de confirmación o recordatorio de cita falla o no se entrega."
