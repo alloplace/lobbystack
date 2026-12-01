@@ -13,6 +13,8 @@
 --    rule or service a load wrote, with the SHA-256 of what it wrote, so an
 --    item the owner hasn't touched can follow a new template version or new
 --    business facts while one they changed stays theirs.
+-- 4. app.list_starter_knowledge_upgrades finds, across businesses, those an
+--    operator's upgrade to an industry's new template version takes.
 --
 -- An item names its target by kind and id rather than by a foreign key: it
 -- may be any of four tables, and the owner deleting a starter article must
@@ -105,3 +107,35 @@ BEGIN
   END LOOP;
 END
 $$;
+
+-- The businesses an operator's upgrade takes (POST /starter-knowledge/upgrades,
+-- lobbystack starter upgrade): those whose live starter knowledge for the
+-- industry is on an older template version, or in another language than the
+-- template now gives their calls, oldest first. A load still being added waits
+-- for the next run. Row security keeps each business to its own rows, so the
+-- API reads across them only through this function, which only
+-- lobbystack_worker may run, as with the platform's business listing (0093).
+CREATE OR REPLACE FUNCTION app.list_starter_knowledge_upgrades(p_industry text, p_version integer, p_languages text[], p_limit integer)
+RETURNS TABLE (business_id uuid, name text, version integer, locale varchar, default_locale varchar)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_catalog
+AS $$
+  SELECT load.business_id, business.name, load.version, load.locale, business.default_locale
+  FROM public.starter_knowledge_loads load
+  JOIN public.businesses business ON business.id = load.business_id
+  WHERE load.industry = p_industry
+    AND load.status IN ('loaded', 'partial', 'failed')
+    AND business.status = 'active'
+    -- Inside SECURITY DEFINER current_user is the owner, so read the setting itself.
+    AND current_setting('app.actor_type', true) = 'worker'
+    -- The template's language for the business's calls: its own where the template has it, else English.
+    AND (load.version < p_version OR load.locale <> CASE WHEN lower(left(business.default_locale, 2)) = ANY (p_languages) THEN lower(left(business.default_locale, 2)) ELSE 'en' END)
+  ORDER BY load.created_at, load.business_id
+  -- The API bounds the run; this only refuses a zero or negative limit.
+  LIMIT GREATEST(p_limit, 1)
+$$;
+
+REVOKE ALL ON FUNCTION app.list_starter_knowledge_upgrades(text, integer, text[], integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.list_starter_knowledge_upgrades(text, integer, text[], integer) TO lobbystack_worker;

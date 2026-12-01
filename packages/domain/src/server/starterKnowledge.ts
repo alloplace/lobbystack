@@ -376,7 +376,8 @@ export async function planStarterKnowledgeUpgradeInTransaction(tx: DatabaseTrans
     const current = items.find((item) => item.itemKey === next.key);
     const state = current ? states.get(current.id) : undefined;
     const action: StarterUpgradeAction = !current || !state?.exists ? "add" : !state.untouched ? "owner_keeps" : current.contentSha256 === next.sha256 ? "unchanged" : "update";
-    return { key: next.key, kind: next.kind, title: next.title, action };
+    // One the owner changed goes by the title they gave it.
+    return { key: next.key, kind: next.kind, title: action === "owner_keeps" ? state?.title ?? next.title : next.title, action };
   });
   for (const item of items) {
     const state = states.get(item.id);
@@ -391,11 +392,13 @@ export async function planStarterKnowledgeUpgradeInTransaction(tx: DatabaseTrans
  * knowledge is on an older version or another language, from availableAt.
  * What the owner changed stays theirs. For an operator's platform key only.
  */
-export async function upgradeStarterKnowledgeInTransaction(tx: DatabaseTransaction, input: { businessId: string; availableAt?: Date | undefined }): Promise<{ queued: boolean; reason: "queued" | "up_to_date" | StarterKnowledgeUpgradePlan["blocked"]; load: StarterKnowledgeLoad | null }> {
+export async function upgradeStarterKnowledgeInTransaction(tx: DatabaseTransaction, input: { businessId: string; availableAt?: Date | undefined }): Promise<{ queued: boolean; reason: "queued" | "up_to_date" | NonNullable<StarterKnowledgeUpgradePlan["blocked"]>; load: StarterKnowledgeLoad | null; plan: StarterKnowledgeUpgradePlan | null }> {
+  // The business row's lock first, as every other change to its starter knowledge takes it.
+  await lockStarterBusinessInTransaction(tx, input.businessId);
   const plan = await planStarterKnowledgeUpgradeInTransaction(tx, input);
-  if (!plan) return { queued: false, reason: "no_starter_knowledge", load: null };
-  if (plan.blocked) return { queued: false, reason: plan.blocked, load: await liveStarterLoadInTransaction(tx, input.businessId) };
-  if (plan.upToDate) return { queued: false, reason: "up_to_date", load: await liveStarterLoadInTransaction(tx, input.businessId) };
+  if (!plan) return { queued: false, reason: "no_starter_knowledge", load: null, plan };
+  if (plan.blocked) return { queued: false, reason: plan.blocked, load: await liveStarterLoadInTransaction(tx, input.businessId), plan };
+  if (plan.upToDate) return { queued: false, reason: "up_to_date", load: await liveStarterLoadInTransaction(tx, input.businessId), plan };
   const { load } = await requestStarterKnowledgeInTransaction(tx, { businessId: input.businessId, industry: plan.industry, origin: "upgrade", availableAt: input.availableAt });
-  return { queued: true, reason: "queued", load };
+  return { queued: true, reason: "queued", load, plan };
 }

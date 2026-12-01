@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { agentRules, businesses, businessHours, businessMemberships, businessPublicProfiles, createDatabaseClient, knowledgeChunks, knowledgeDocuments, knowledgeSnippets, outboxMessages, phoneNumbers, productEvents, services, starterKnowledgeItems, starterKnowledgeLoads, storageObjects, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { agentRules, auditLogs, businesses, businessHours, businessMemberships, businessPublicProfiles, createDatabaseClient, knowledgeChunks, knowledgeDocuments, knowledgeSnippets, outboxMessages, phoneNumbers, productEvents, services, starterKnowledgeItems, starterKnowledgeLoads, storageObjects, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { resolveStarterTemplate } from "@lobbystack/starter-knowledge";
 
 import { loadSetupGuideInTransaction } from "./activation";
@@ -10,6 +10,8 @@ import { loadBusinessSummaryInput } from "./businessSummary";
 import { updateService } from "./catalog";
 import { deleteKnowledgeSnippet, updateKnowledgeSnippet } from "./knowledge";
 import { submitOnboardingIndustry } from "./onboardingIndustry";
+import { PublicApiError } from "./publicApi/errors";
+import { applyStarterKnowledgeForApi, getStarterKnowledgeForApi, removeStarterKnowledgeForApi, upgradeStarterKnowledgeForApi } from "./publicApi/starterKnowledgeApi";
 import { applyStarterKnowledge, getStarterKnowledge, markStarterKnowledgeReviewed, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledge, upgradeStarterKnowledgeInTransaction } from "./starterKnowledge";
 import { loadStarterKnowledge, refreshStarterFacts } from "./starterKnowledgeLoader";
 import type { BinaryStorageProvider } from "./storage";
@@ -319,6 +321,92 @@ describe.skipIf(!client)("industry starter knowledge", () => {
       expect(actions["faq:fobs-keys"]).toBe("update");
       expect(plan.items.filter((item) => item.action === "unchanged")).toHaveLength(itemCount(strata) - 2);
       expect(await inTransaction((inner) => upgradeStarterKnowledgeInTransaction(inner, { businessId }))).toMatchObject({ queued: false, reason: "up_to_date" });
+    });
+  });
+});
+
+describe.skipIf(!client)("industry starter knowledge in the v1 API", () => {
+  it("adds, reads and removes it as the Knowledge page does, with origin api, and audits each change", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, load, asMigrator, asWorker } = await seed(tx);
+      const caller = { businessId, apiKeyId: randomUUID() };
+      const applied = await asWorker(() => applyStarterKnowledgeForApi({ db }, caller, { industry: "strata_management" }));
+      expect(applied).toMatchObject({ industry: "strata_management", load: { industry: "strata_management", version: strata.version, latest_version: strata.version, language: "en", status: "queued", origin: "api", failed: [], skipped: [], owner_kept: [], items: [], reviewed_at: null } });
+      const unknown = await asWorker(() => applyStarterKnowledgeForApi({ db }, caller, { industry: "plumbing-and-heating" })).catch((error: unknown) => error);
+      expect(unknown).toBeInstanceOf(PublicApiError);
+      expect(unknown).toMatchObject({ status: 400, code: "invalid_request", details: [{ path: "industry" }] });
+
+      await load(applied.load!.id);
+      const view = await asWorker(() => getStarterKnowledgeForApi({ db }, caller));
+      expect(view.load).toMatchObject({ status: "loaded", loaded_at: expect.any(String) });
+      expect(view.load!.items).toHaveLength(itemCount(strata));
+      expect(new Set(view.load!.items.map((item) => item.kind))).toEqual(new Set(["file", "entry", "rule", "service"]));
+      expect(view.load!.items.find((item) => item.key === "faq:contact")).toMatchObject({ kind: "entry", title: "How can I reach Harbour Strata?", changed: false, id: expect.any(String) });
+
+      expect(await asWorker(() => removeStarterKnowledgeForApi({ db }, caller))).toEqual({ deleted: itemCount(strata), owner_kept: [] });
+      expect(await asWorker(() => getStarterKnowledgeForApi({ db }, caller))).toEqual({ industry: "strata_management", load: null });
+      await expect(asWorker(() => removeStarterKnowledgeForApi({ db }, caller))).rejects.toMatchObject({ status: 404, code: "not_found" });
+      await asMigrator(async () => {
+        const audited = await tx.select({ eventType: auditLogs.eventType, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, businessId), sql`${auditLogs.eventType} like 'api.starter_knowledge.%'`)).orderBy(asc(auditLogs.createdAt));
+        expect(audited).toEqual([
+          { eventType: "api.starter_knowledge.applied", payload: expect.objectContaining({ actor: "api_key", apiKeyId: caller.apiKeyId, industry: "strata_management", version: strata.version, locale: "en" }) },
+          { eventType: "api.starter_knowledge.removed", payload: expect.objectContaining({ actor: "api_key", industry: "strata_management", deleted: itemCount(strata), ownerKept: 0 }) },
+        ]);
+      });
+    });
+  });
+
+  it("upgrades a business whose starter knowledge is in another language than its calls, spread over the hour, and keeps what the owner changed", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, load, target, snippet, asMigrator, asWorker } = await seed(tx);
+      const first = (await apply("strata_management")).load!.id;
+      await load(first);
+      const fees = (await target("faq:pay-fees"))!;
+      await updateKnowledgeSnippet({ db }, { userId: ownerId, businessId, snippetId: fees.targetId, content: "Pay at the office." });
+      const feesTitle = (await snippet(fees.targetId))!.title;
+
+      // The worker's listing across businesses finds one on an older version, or in another language than its calls.
+      const listed = (version: number) => asWorker(() => withBusinessTransaction(db, { actorType: "worker" }, async (inner) => (await inner.execute<{ business_id: string }>(sql`select business_id from app.list_starter_knowledge_upgrades('strata_management', ${version}::int, '{en}'::text[], 500)`)).rows.map((row) => row.business_id)));
+      expect(await listed(strata.version)).not.toContain(businessId);
+      expect(await listed(strata.version + 1)).toContain(businessId);
+      // As if it had been added in French, and the business's calls now open in English.
+      await asMigrator(() => tx.update(starterKnowledgeLoads).set({ locale: "fr" }).where(eq(starterKnowledgeLoads.id, first)));
+      expect(await listed(strata.version)).toContain(businessId);
+
+      const key = { platformKeyId: "operator", partnerId: "lobbystack", actingUserId: ownerId };
+      const upgrade = (dryRun: boolean) => asWorker(() => upgradeStarterKnowledgeForApi({ db }, { key, body: { industry: "strata_management", dry_run: dryRun, limit: 500, per_hour: 60 } }));
+      const ours = (result: Awaited<ReturnType<typeof upgrade>>) => result.businesses.find((business) => business.business_id === businessId);
+      const plan = await upgrade(true);
+      expect(plan).toMatchObject({ industry: "strata_management", version: strata.version, dry_run: true });
+      expect(ours(plan)).toEqual({ business_id: businessId, name: "Harbour Strata", from_version: strata.version, from_language: "fr", to_language: "en", status: "would_queue", reason: null, available_at: null, changes: { add: 0, update: 0, remove: 0, unchanged: itemCount(strata) - 1, owner_keeps: 1 }, owner_kept: [feesTitle] });
+      // A dry run changes nothing.
+      await asMigrator(async () => {
+        expect(await tx.select({ id: starterKnowledgeLoads.id, status: starterKnowledgeLoads.status }).from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.businessId, businessId))).toEqual([{ id: first, status: "loaded" }]);
+      });
+
+      const run = await upgrade(false);
+      const queued = ours(run)!;
+      expect(queued).toMatchObject({ status: "queued", reason: null, from_language: "fr", to_language: "en", owner_kept: [feesTitle] });
+      // per_hour 60 starts one a minute, in the order they were queued.
+      const times = run.businesses.filter((business) => business.status === "queued").map((business) => Date.parse(business.available_at!));
+      times.forEach((time, index) => expect(time - times[0]!).toBe(index * 60_000));
+      const next = await asMigrator(async () => {
+        const loads = await tx.select().from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.businessId, businessId));
+        expect(loads.find((row) => row.id === first)).toMatchObject({ status: "replaced", locale: "fr" });
+        const added = loads.find((row) => row.id !== first)!;
+        expect(added).toMatchObject({ status: "queued", origin: "upgrade", locale: "en", version: strata.version });
+        const jobs = await tx.select({ payload: outboxMessages.payload, availableAt: outboxMessages.availableAt }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "knowledge.loadStarter")));
+        expect(jobs.find((job) => job.payload.loadId === added.id)?.availableAt).toEqual(new Date(queued.available_at!));
+        const audited = await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, businessId), eq(auditLogs.eventType, "api.starter_knowledge.upgrade_queued")));
+        expect(audited).toEqual([{ payload: expect.objectContaining({ actor: "platform_key", platformKeyId: "operator", partnerId: "lobbystack", industry: "strata_management", fromLocale: "fr", locale: "en", availableAt: queued.available_at }) }]);
+        return added.id;
+      });
+
+      // The worker writes the English template over what nobody changed, and leaves the owner's answer.
+      expect(await load(next)).toMatchObject({ status: "loaded", failed: 0 });
+      expect((await snippet(fees.targetId))!.content).toBe("Pay at the office.");
+      expect(await listed(strata.version)).not.toContain(businessId);
+      expect(ours(await upgrade(true))).toBeUndefined();
     });
   });
 });
