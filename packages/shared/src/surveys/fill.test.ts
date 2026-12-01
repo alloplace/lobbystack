@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SurveyDefinition, SurveyQuestion } from "./definition";
-import { surveyFill, surveyFillQuestions, type SurveyFillProposal } from "./fill";
+import { surveyFill, surveyFillQuestions, surveySaidAnything, type SurveyFillProposal } from "./fill";
 import { visitSurvey } from "./testing";
 
 const survey = visitSurvey();
@@ -165,6 +165,11 @@ describe("the answers kept from a reading of a finished call", () => {
     expect(result.counts).toEqual({ ...noCounts, answered: 1, unknown: 1 });
     const many = [...Array.from({ length: 40 }, () => answered("tip", 1, "Nine")), answered("recommend", 9, "Nine")];
     expect(fill(["Nine."], many)).toMatchObject({ entries: [], counts: { unknown: 40 } });
+  });
+
+  it("has nothing to read when the caller said and pressed nothing", () => {
+    for (const said of [[], [""], ["  ", "…"], ["?!", "—"]]) expect(surveySaidAnything(said)).toBe(false);
+    for (const said of [["Hello?"], ["", "[pressed 1]"], ["9"], ["はい"], ["[pressed a key]"]]) expect(surveySaidAnything(said)).toBe(true);
   });
 
   it("says how far the response got", () => {

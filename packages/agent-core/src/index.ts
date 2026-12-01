@@ -11,6 +11,7 @@ export { GREETING_RECORDING_TTL_SECONDS, greetingRecordingFailedKey, greetingRec
 export { recordGreeting } from "./live/greetingRecorder";
 export { buildBrowserSessionConfig, buildPhoneSessionConfig, LIVE_MODEL, LIVE_VOICE } from "./live/session";
 export { surveyCallSetup, surveyCallTakesKeypad } from "./surveyCall";
+export { createSurveyAnswerReader, readSurveyAnswers, type SurveyAnswerReader, type SurveyReading, type SurveyReadingInput } from "./surveyFill";
 export { createBusinessHoursExtractor, extractBusinessHours, type BusinessHoursExtraction, type BusinessHoursExtractor, type BusinessHoursSource, type ExtractedBusinessHours } from "./businessHours";
 export { createBusinessSummarizer, summarizeBusiness, type BusinessSummarizer, type BusinessSummaryResult, type BusinessSummarySource } from "./businessSummary";
 export { createCallSummarizer, hasSummarizableTranscript, summarizeCall, type CallSummarizer, type CallSummaryResult, type CallSummaryTurn } from "./callSummary";

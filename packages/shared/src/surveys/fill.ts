@@ -24,6 +24,9 @@ import { nextSurveyQuestion, surveyQuestionApplies, type SurveyConditionContext 
 // Everything here is plain code on the survey's definition, the caller's
 // turns and the proposals, so the same three always give the same answers.
 
+/** One turn of a finished conversation: whether the respondent said it or the receptionist, and its words as the transcript has them. */
+export type SurveyFillTurn = { respondent: boolean; text: string };
+
 /** What the model that read a transcript proposes for one question: what became of it, the answer when there is one, and the respondent's words it rests on. */
 export type SurveyFillProposal = {
   key: string;
@@ -93,6 +96,15 @@ function tokensOf(text: string, turn: number): Token[] {
     const press = match[1];
     return { plain: press === undefined ? match[0].normalize("NFKC").toLowerCase() : `[${press}]`, press, turn, start: match.index, end: match.index + match[0].length };
   });
+}
+
+/**
+ * Whether the respondent said or pressed anything a reading could rest on, in
+ * their own turns. When they didn't, no quote could be found, so no entry
+ * would be kept and there is nothing for a model to read.
+ */
+export function surveySaidAnything(said: readonly string[]): boolean {
+  return said.some((turn) => tokensOf(turn, 0).length > 0);
 }
 
 /** Where the respondent said a quote: the transcript's own stretch, and the keys of its run of presses when the quote is key presses and nothing else. */
