@@ -112,6 +112,8 @@ knowledge:
       title: "Screen guide: Surveys"
     - path: screens/survey-editor.md
       title: "Screen guide: Survey editor"
+    - path: screens/survey-results.md
+      title: "Screen guide: Survey results"
     - path: screens/analytics.md
       title: "Screen guide: Analytics"
     - path: screens/integrations.md

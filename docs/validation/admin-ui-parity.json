@@ -504,6 +504,12 @@
       "comparison": "port-baseline"
     },
     {
+      "path": "/agent/surveys/[surveyId]/results",
+      "fixtureState": "operator",
+      "state": "not-found",
+      "comparison": "port-baseline"
+    },
+    {
       "path": "/integrations",
       "fixtureState": "operator",
       "state": "default",

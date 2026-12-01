@@ -1,0 +1,130 @@
+"use client";
+
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { useActiveBusiness } from "@/hooks/use-active-business";
+import { cn } from "@/lib/utils";
+import { BackLink } from "./detail-fields";
+import { PageSurface } from "./page-surface";
+import { surveyErrorCode } from "./surveys/survey-errors";
+import { surveyEditorPath, SURVEYS_PATH } from "./surveys/survey-queries";
+import { SurveyResponsesList } from "./surveys/survey-responses-list";
+import { SurveyExportButton } from "./surveys/survey-results-export-button";
+import { SurveyResultsFilters } from "./surveys/survey-results-filters";
+import { SurveyQuestionResults } from "./surveys/survey-results-questions";
+import { fetchSurveyResults, surveyFiguresQueryKey, surveyPeriodRange, surveyResultsQuery, surveyViewIsNarrowed, SURVEY_RESULTS_EVERYTHING, type SurveyResultsData, type SurveyResultsView } from "./surveys/survey-results-queries";
+import { SurveyResultsSources, SurveyResultsSummary } from "./surveys/survey-results-summary";
+import { SurveyResultsTrend } from "./surveys/survey-results-trend";
+import { Button } from "./ui/button";
+import { Skeleton } from "./ui/skeleton";
+import { Surface } from "./ui/surface";
+
+// A survey's results, /agent/surveys/<id>/results: how many responses came
+// in and how far they got, when and from where, what each question's answers
+// come to, and the responses themselves, which can be saved as a CSV file.
+// Everyone on the team reads them. One row of choices at the top says which
+// responses are in view, and everything below it counts those. The server
+// counts (GET /api/surveys/<id>/results) in the business's time zone and says
+// which day is today there, so the page never reads the browser's clock.
+// The people who answer choose to, so the numbers describe them and not
+// everyone the business serves, and the page says so.
+
+export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
+  const { t } = useTranslation(["surveys", "agent"]);
+  const { businesses, business } = useActiveBusiness();
+  const businessId = business?.businessId;
+  const [view, setView] = useState<SurveyResultsView>(SURVEY_RESULTS_EVERYTHING);
+  // Today at the business, as the results last said: the named periods count back from it.
+  const [today, setToday] = useState<string>();
+  const query = useMemo(() => surveyResultsQuery(view, today), [view, today]);
+  const results = useQuery({
+    queryKey: surveyFiguresQueryKey(businessId, surveyId, query),
+    queryFn: () => fetchSurveyResults(businessId!, surveyId, query),
+    enabled: Boolean(businessId),
+    // The figures on the page stay while another view of them loads.
+    placeholderData: keepPreviousData,
+    retry: (failures, error) => surveyErrorCode(error) !== "survey_not_found" && failures < 2,
+  });
+  // Kept as the results come in, the way React asks for state that follows what was just read.
+  const saidToday = results.data?.today;
+  if (saidToday && saidToday !== today) setToday(saidToday);
+  const title = t("agent:sections.surveys.title");
+
+  if (businesses.isLoading || (businessId && results.isPending)) {
+    return <div className="flex flex-col gap-6"><Skeleton className="h-9 w-64" /><Skeleton className="h-32 w-full" /><Skeleton className="h-72 w-full" /></div>;
+  }
+  if (!business) return <PageSurface title={title}><p className="text-sm text-muted-foreground">{t("agent:empty.description")}</p></PageSurface>;
+  if (!results.data) {
+    const gone = surveyErrorCode(results.error) === "survey_not_found";
+    return (
+      <PageSurface title={title}>
+        <BackLink href={SURVEYS_PATH} label={t("editor.back")} />
+        <p className="text-sm text-destructive">{t(gone ? "errors.notFound" : "results.unavailable")}</p>
+        {gone ? null : (
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void results.refetch()} size="sm" type="button" variant="outline">{t("results.retry")}</Button>
+            {surveyViewIsNarrowed(view) ? <Button onClick={() => setView(SURVEY_RESULTS_EVERYTHING)} size="sm" type="button" variant="ghost">{t("results.filters.clear")}</Button> : null}
+          </div>
+        )}
+      </PageSurface>
+    );
+  }
+  return <SurveyResultsPage businessId={business.businessId} onView={setView} query={query} results={results.data} stale={results.isPlaceholderData} surveyId={surveyId} view={view} />;
+}
+
+type PageProps = {
+  businessId: string;
+  surveyId: string;
+  results: SurveyResultsData;
+  view: SurveyResultsView;
+  onView: (view: SurveyResultsView) => void;
+  query: URLSearchParams;
+  /** Whether the results shown are of the view before, while this one loads. */
+  stale: boolean;
+};
+
+function SurveyResultsPage({ businessId, surveyId, results, view, onView, query, stale }: PageProps) {
+  const { t } = useTranslation("surveys");
+  const { survey, responses } = results;
+  const range = useMemo(() => surveyPeriodRange(view, results.today), [view, results.today]);
+  // A survey that was never published has no responses, and none to filter.
+  const unpublished = survey.currentVersionId === null && !responses.total && !surveyViewIsNarrowed(view) && !results.tests;
+  return (
+    <div className="flex flex-col gap-6">
+      <BackLink href={SURVEYS_PATH} label={t("editor.back")} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="min-w-0 truncate font-heading text-lg font-medium" title={survey.name}>{t("results.heading", { name: survey.name })}</h2>
+          <p className="max-w-3xl text-sm text-muted-foreground">{t("results.intro")}</p>
+        </div>
+        <Button className="shrink-0" nativeButton={false} render={<Link href={surveyEditorPath(survey.id)} />} role="link" variant="outline">{t("results.openEditor")}</Button>
+      </div>
+      {unpublished ? <Surface className="p-8 text-center text-sm text-muted-foreground">{t("results.notPublished")}</Surface> : (
+        <>
+          <SurveyResultsFilters onView={onView} results={results} view={view}>
+            <SurveyExportButton businessId={businessId} query={query} results={results} surveyId={surveyId} />
+          </SurveyResultsFilters>
+          <div aria-busy={stale} className={cn("flex flex-col gap-6 transition-opacity", stale && "opacity-60")}>
+            {responses.total ? (
+              <>
+                <SurveyResultsSummary results={results} />
+                <SurveyResultsTrend range={range} results={results} />
+                <SurveyResultsSources results={results} />
+                <SurveyQuestionResults questions={results.questions} timezone={results.timezone} />
+                <SurveyResponsesList businessId={businessId} query={query} results={results} surveyId={surveyId} />
+              </>
+            ) : (
+              <Surface className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
+                <p>{t(surveyViewIsNarrowed(view) ? "results.emptyNarrowed" : "results.empty")}</p>
+                {results.tests && !view.includeTests ? <p>{t("results.emptyTests", { count: results.tests })}</p> : null}
+              </Surface>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

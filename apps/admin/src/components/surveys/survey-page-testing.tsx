@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 
 import agent from "../../../public/locales/en/agent.json";
+import common from "../../../public/locales/en/common.json";
 import receptionists from "../../../public/locales/en/receptionists.json";
 import surveys from "../../../public/locales/en/surveys.json";
 
@@ -22,7 +23,7 @@ type Options = {
 
 export async function openSurveyPage(page: ReactNode, { role = "business_owner", businesses }: Options = {}): Promise<void> {
   const i18n = createInstance();
-  await i18n.init({ lng: "en", defaultNS: "surveys", interpolation: { escapeValue: false }, resources: { en: { agent, receptionists, surveys } } });
+  await i18n.init({ lng: "en", defaultNS: "surveys", interpolation: { escapeValue: false }, resources: { en: { agent, common, receptionists, surveys } } });
   // The app's freshness (base-providers.tsx), so the businesses given here aren't read again. A failed read is tried again at once.
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, staleTime: 10_000, refetchOnWindowFocus: false } } });
   clients.push(client);

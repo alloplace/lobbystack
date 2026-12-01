@@ -32,6 +32,7 @@ import services from "./articles/en/services";
 import rules from "./articles/en/rules";
 import surveys from "./articles/en/surveys";
 import surveyEditor from "./articles/en/survey-editor";
+import surveyResults from "./articles/en/survey-results";
 import analytics from "./articles/en/analytics";
 import integrations from "./articles/en/integrations";
 import webhooks from "./articles/en/webhooks";
@@ -145,6 +146,7 @@ const englishArticles: readonly HelpArticle[] = [
   rules,
   surveys,
   surveyEditor,
+  surveyResults,
   analytics,
   integrations,
   webhooks,
