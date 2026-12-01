@@ -227,9 +227,11 @@ After each call, check what the eval can't:
 - The call started one response, with the survey's current version:
 
 ```bash
-psql "$DATABASE_URL" -c "select status, channel, is_test, survey_version_id, started_at \
+psql "$DATABASE_URL" -c "select status, channel, is_test, repeat_of, survey_version_id, started_at \
   from survey_responses order by started_at desc limit 3"
 ```
+
+- The second call from the same number is a repeat of the first, and so is every later one within the survey's days: its `repeat_of` names the response that counts ([surveys](../features/surveys.md#count-a-person-once)). The survey's results leave it out until the switch that counts repeats is on, such as **Count 1 repeat response**. To have every call from one number count, set the survey's **Days before the same person counts again** to 0 before the calls. A caller who only declined hasn't counted, so the call after `survey-decline` is no repeat.
 
 - A few seconds after the call, its status is no longer `started`: the worker's `survey.fill` job has read the answers from the transcript ([surveys](../features/surveys.md#know-how-a-response-is-settled)). `completed` for a caller who went through every question, `partial` for one who stopped, `declined` for one who answered nothing. Compare the saved answers with what the caller said:
 
