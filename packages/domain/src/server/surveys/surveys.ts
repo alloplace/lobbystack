@@ -57,6 +57,8 @@ export type Survey = SurveySummary & {
   draftRevision: number;
   /** What keeps the draft from being published, in the editor's order; empty when nothing does. */
   draftIssues: SurveyIssue[];
+  /** The questions conversations run now, whose keys an editor keeps; null until the survey is first published. */
+  published: SurveyDefinition | null;
 };
 
 /** Which surveys a list shows: the ones in use, or the archived ones. */
@@ -156,13 +158,13 @@ export async function listSurveysInTransaction(tx: DatabaseTransaction, input: {
 
 async function readSurvey(tx: DatabaseTransaction, input: { businessId: string; surveyId: string }): Promise<Survey | null> {
   if (!isUuid(input.surveyId)) return null;
-  const [row] = await tx.select({ ...summaryColumns, draft: surveys.draft, draftRevision: surveys.draftRevision }).from(surveys)
+  const [row] = await tx.select({ ...summaryColumns, draft: surveys.draft, draftRevision: surveys.draftRevision, published: surveyVersions.definition }).from(surveys)
     .leftJoin(surveyVersions, currentVersionJoin)
     .where(and(eq(surveys.businessId, input.businessId), eq(surveys.id, input.surveyId)))
     .limit(1);
   if (!row) return null;
   const draft = readSurveyDefinition(row.draft);
-  return { ...summaryOf(row), draft, draftRevision: row.draftRevision, draftIssues: validateSurveyDefinition(draft) };
+  return { ...summaryOf(row), draft, draftRevision: row.draftRevision, draftIssues: validateSurveyDefinition(draft), published: row.versionId ? readSurveyDefinition(row.published) : null };
 }
 
 async function requireSurvey(tx: DatabaseTransaction, input: { businessId: string; surveyId: string }): Promise<Survey> {

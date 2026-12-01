@@ -155,11 +155,11 @@ describe.skipIf(!testUrl)("surveys, against PostgreSQL under RLS", () => {
     await rollbackTest(async (tx) => {
       const cafe = await seedCafe(tx);
       const survey = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Visit feedback" } }));
-      expect(survey).toMatchObject({ name: "Visit feedback", kind: "survey", status: "draft", questionCount: 0, currentVersion: null, unpublishedChanges: false, receptionistIds: [], repeatDays: 30, archivedAt: null, draft: emptySurveyDefinition(), draftRevision: 1 });
+      expect(survey).toMatchObject({ name: "Visit feedback", kind: "survey", status: "draft", questionCount: 0, currentVersion: null, unpublishedChanges: false, receptionistIds: [], repeatDays: 30, archivedAt: null, draft: emptySurveyDefinition(), draftRevision: 1, published: null });
       expect(survey.draftIssues).toEqual(expect.arrayContaining([{ path: "opening", code: "required" }, { path: "questions", code: "too_few", limit: 1 }]));
       expect(await audits(tx, cafe, "survey.created")).toEqual([{ actorUserId: cafe.userId, entityType: "survey", entityId: survey.id, payload: { name: "Visit feedback" } }]);
       expect(await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: survey.id }))).toEqual(survey);
-      const { draft: _draft, draftRevision: _revision, draftIssues: _issues, ...summary } = survey;
+      const { draft: _draft, draftRevision: _revision, draftIssues: _issues, published: _published, ...summary } = survey;
       expect(await owner(tx, cafe, ({ businessId }) => listSurveysInTransaction(tx, { businessId }))).toEqual([summary]);
       expect(await owner(tx, cafe, ({ businessId }) => listSurveysInTransaction(tx, { businessId, view: "archived" }))).toEqual([]);
       // Nothing runs yet, so no conversation needs to hear of it.
@@ -227,7 +227,7 @@ describe.skipIf(!testUrl)("surveys, against PostgreSQL under RLS", () => {
     await rollbackTest(async (tx) => {
       const cafe = await seedCafe(tx);
       const survey = await publishedSurvey(tx, cafe);
-      expect(survey).toMatchObject({ status: "active", unpublishedChanges: false, draftRevision: 1, draft: visitDraft(), currentVersion: { version: 1 } });
+      expect(survey).toMatchObject({ status: "active", unpublishedChanges: false, draftRevision: 1, draft: visitDraft(), published: visitDraft(), currentVersion: { version: 1 } });
       const versions = await tx.select().from(surveyVersions).where(eq(surveyVersions.surveyId, survey.id));
       expect(versions).toHaveLength(1);
       expect(versions[0]).toMatchObject({ id: survey.currentVersion!.id, businessId: cafe.businessId, version: 1, definition: visitDraft(), publishedByUserId: cafe.userId });
@@ -248,13 +248,14 @@ describe.skipIf(!testUrl)("surveys, against PostgreSQL under RLS", () => {
       expect(await refreshes(tx, cafe, first.id)).toEqual(["survey_published"]);
 
       const edited = await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: first.id, patch: { draft: { definition: longerDraft(), revision: 1 } } }));
-      expect(edited).toMatchObject({ status: "active", unpublishedChanges: true, draftRevision: 2, questionCount: 3, currentVersion: first.currentVersion });
+      // The editor still reads what conversations run, beside the draft.
+      expect(edited).toMatchObject({ status: "active", unpublishedChanges: true, draftRevision: 2, questionCount: 3, currentVersion: first.currentVersion, draft: longerDraft(), published: visitDraft() });
       expect(await owner(tx, cafe, ({ businessId }) => listSurveysInTransaction(tx, { businessId }))).toMatchObject([{ id: first.id, unpublishedChanges: true, questionCount: 3 }]);
       // The edit reached no conversation.
       expect(await refreshes(tx, cafe, first.id)).toEqual(["survey_published"]);
 
       const second = await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: first.id, draftRevision: 2 }));
-      expect(second).toMatchObject({ status: "active", unpublishedChanges: false, draftRevision: 2, currentVersion: { version: 2 } });
+      expect(second).toMatchObject({ status: "active", unpublishedChanges: false, draftRevision: 2, currentVersion: { version: 2 }, published: longerDraft() });
       expect(second.currentVersion!.id).not.toBe(first.currentVersion!.id);
       const versions = await tx.select({ id: surveyVersions.id, version: surveyVersions.version, definition: surveyVersions.definition }).from(surveyVersions).where(eq(surveyVersions.surveyId, first.id)).orderBy(asc(surveyVersions.version));
       // Version 1 is as it was published: the responses that answered it keep their questions.
