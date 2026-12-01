@@ -114,6 +114,7 @@ import {
   apiWidgetKeySchema,
   apiWidgetKeyUpdateSchema,
 } from "./schemas";
+import { apiStarterIndustrySchema, apiStarterKnowledgeApplySchema, apiStarterKnowledgeRemovedSchema, apiStarterKnowledgeSchema, apiStarterKnowledgeUpgradeCreateSchema, apiStarterKnowledgeUpgradeSchema } from "./starterKnowledgeSchemas";
 import { apiBillingTopUpCreateSchema, apiBillingTopUpSchema, apiTopUpCheckoutCreateSchema, apiTopUpCheckoutSchema } from "./topUpSchemas";
 
 type Param = { name: string; in: "path" | "query" | "header"; required?: boolean; description: string; schema: Record<string, unknown> };
@@ -281,6 +282,12 @@ export const apiOperations = {
   createWebsiteRule: { method: "POST", path: "/knowledge/website-rules", tag: "Knowledge", summary: "Add a website rule", description: "Gives a website's pages under a path to a receptionist, the pages already read and every crawl's. A 404 for a source or receptionist the business doesn't have, a 400 for a source that isn't a website with a crawl of its own, and a 409 for a rule the site already has or an archived receptionist.", scope: "knowledge:write", idempotent: true, request: "WebsiteRuleCreate", response: "WebsiteRule", status: 201 },
   deleteWebsiteRule: { method: "DELETE", path: "/knowledge/website-rules/{rule_id}", tag: "Knowledge", summary: "Delete a website rule", description: "Deletes a rule and the choices it made. A page it left chosen for nobody goes back to everyone; receptionists someone chose for a page stay.", scope: "knowledge:write", params: [idParam("rule_id", "website rule")], response: "Deleted", status: 200 },
   searchKnowledge: { method: "POST", path: "/knowledge/search", tag: "Knowledge", summary: "Search knowledge as the receptionist does", description: "Runs the receptionist's knowledge search for a query, with the same code a call or website chat runs, and shows every stage. It searches as the receptionist receptionist_id names, or the default one, with the articles, text entries and FAQs that receptionist may use; a paused, archived or unknown one searches as the default, as its calls would. evidence is what the search returned from the database after ranking: the passages the receptionist's searchKnowledge tool gets. receptionist_result is what its model receives, with the business's text entries and FAQs added, and call_answer what a phone call's voice model hears. trace has the keyword and semantic searches' results with their scores, and every candidate with what became of it. Nothing in the business changes, so the same query can be compared before and after a change to the knowledge.", scope: "knowledge:read", request: "KnowledgeSearch", response: "KnowledgeSearchResult", status: 200 },
+  // Industry starter knowledge (docs/features/starter-knowledge.md). Where the deployment doesn't offer it, each answers 403 forbidden.
+  listStarterIndustries: { method: "GET", path: "/starter-knowledge/industries", tag: "Knowledge", summary: "List the starter knowledge industries", description: "The industries whose starter knowledge a business can add, in the order onboarding offers them, all in one page. Where the deployment doesn't offer industry starter knowledge, this and every other starter knowledge endpoint answer 403 forbidden.", scope: "knowledge:read", business: "optional", list: true, response: "StarterIndustry", status: 200 },
+  getStarterKnowledge: { method: "GET", path: "/starter-knowledge", tag: "Knowledge", summary: "Get the starter knowledge", description: "The industry picked and the starter knowledge added for it: its status, its version and what it added, with what someone has changed since.", scope: "knowledge:read", response: "StarterKnowledge", status: 200 },
+  applyStarterKnowledge: { method: "POST", path: "/starter-knowledge", tag: "Knowledge", summary: "Add an industry's starter knowledge", description: "Picks the industry and queues its starter knowledge, in the template's language for the business's calls: guides as file sources, answers as knowledge entries, safety rules, and suggested services switched off, through the same paths as an upload, POST /knowledge, POST /rules and POST /services. The worker adds them within a minute or two, and GET /starter-knowledge follows it. Another industry replaces the items of the current one that nobody changed. The same industry again tries a partial or failed one again from where it stopped, as it does one still queued or loading ten minutes after anything last happened to it, and otherwise changes nothing. Items someone changed stay the business's own. An industry not on offer is a 400.", scope: "knowledge:write", request: "StarterKnowledgeApply", response: "StarterKnowledge", status: 202 },
+  removeStarterKnowledge: { method: "DELETE", path: "/starter-knowledge", tag: "Knowledge", summary: "Remove the starter knowledge", description: "Deletes the starter items nobody changed. Those someone changed stay as the business's own, and the industry stays picked. A business without starter knowledge is a 404.", scope: "knowledge:write", response: "StarterKnowledgeRemoved", status: 200 },
+  upgradeStarterKnowledge: { method: "POST", path: "/starter-knowledge/upgrades", tag: "Platform", summary: "Move businesses to an industry's current starter knowledge", description: "Operator platform keys only; any other key gets a 403 forbidden. Takes the businesses whose starter knowledge for the industry is on an older template version, or in another language than their calls now open in, oldest first, and queues the current template for each, spread over time by per_hour. Until its start time a business's starter knowledge stays as it is, and later runs leave it out; then the upgrade is planned again, and it doesn't run if the starter knowledge was removed, moved to another industry or brought up to date in between. In each business, items nobody changed are rewritten, added or deleted as the template now has them, and items someone changed or deleted stay as they are. A business whose starter knowledge is still being added is left for the next run. With dry_run true it changes nothing and answers 200 with what it would do.", scope: "knowledge:write", business: "none", request: "StarterKnowledgeUpgradeCreate", response: "StarterKnowledgeUpgrade", status: 202 },
   listWebhooks: { method: "GET", path: "/webhooks", tag: "Webhooks", summary: "List webhook endpoints", scope: "webhooks:manage", list: true, response: "WebhookEndpoint", status: 200 },
   // Not idempotent: a stored replay would keep the plain signing secret in idempotency_keys.
   createWebhook: { method: "POST", path: "/webhooks", tag: "Webhooks", summary: "Create a webhook endpoint", description: "Subscribes a URL to events. The key also needs the read scope for each event, such as calls:read for call.completed. The response includes the signing secret once. This endpoint ignores Idempotency-Key, so after a network error, check GET /webhooks before you retry.", scope: "webhooks:manage", request: "WebhookEndpointCreate", response: "WebhookEndpointWithSecret", status: 201 },
@@ -484,6 +491,12 @@ export const apiComponentSchemas = {
   UnansweredQuestionAnswer: apiUnansweredQuestionAnswerSchema,
   UnansweredQuestionDismissed: apiUnansweredQuestionDismissedSchema,
   WebsiteRuleCreate: apiWebsiteRuleCreateSchema,
+  StarterIndustry: apiStarterIndustrySchema,
+  StarterKnowledge: apiStarterKnowledgeSchema,
+  StarterKnowledgeApply: apiStarterKnowledgeApplySchema,
+  StarterKnowledgeRemoved: apiStarterKnowledgeRemovedSchema,
+  StarterKnowledgeUpgradeCreate: apiStarterKnowledgeUpgradeCreateSchema,
+  StarterKnowledgeUpgrade: apiStarterKnowledgeUpgradeSchema,
   WebhookEndpoint: apiWebhookEndpointSchema,
   WebhookEndpointWithSecret: apiWebhookEndpointWithSecretSchema,
   WebhookEndpointCreate: apiWebhookEndpointCreateSchema,
@@ -550,9 +563,11 @@ export function buildOpenApiDocument(input: { serverUrl: string; appName?: strin
     const businessParam: Param = {
       name: BUSINESS_HEADER,
       in: "header",
-      description: operation.business === "optional"
-        ? "The business a platform key acts on. Optional here: without it, business is null. A per-business key never needs it."
-        : "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+      description: operation.business !== "optional"
+        ? "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business."
+        : operation.path === "/me"
+          ? "The business a platform key acts on. Optional here: without it, business is null. A per-business key never needs it."
+          : "The business a platform key acts on. Optional here: the answer is the same for every business. A per-business key never needs it.",
       schema: { type: "string", format: "uuid" },
     };
     const idempotencyParam: Param = operation.idempotent === "required"

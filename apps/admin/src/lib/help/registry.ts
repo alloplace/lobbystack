@@ -17,6 +17,7 @@ import onboardingGreeting from "./articles/en/onboarding-greeting";
 import onboardingPlan from "./articles/en/onboarding-plan";
 import onboardingNumber from "./articles/en/onboarding-number";
 import onboardingAttribution from "./articles/en/onboarding-attribution";
+import onboardingIndustry from "./articles/en/onboarding-industry";
 import home from "./articles/en/home";
 import calls from "./articles/en/calls";
 import callDetails from "./articles/en/call-details";
@@ -128,6 +129,7 @@ const englishArticles: readonly HelpArticle[] = [
   onboardingPlan,
   onboardingNumber,
   onboardingAttribution,
+  onboardingIndustry,
   home,
   calls,
   callDetails,

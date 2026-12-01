@@ -1,0 +1,26 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: How much do you charge to cut my lawn every week?
+  answered_by: [guides/01-landscaping-and-lawn-care.md, faq:lawn-care, guides/03-scheduling-weather-and-payment.md]
+- question: Can you build a patio in my backyard?
+  answered_by: [guides/01-landscaping-and-lawn-care.md]
+- question: I want a quote for a new garden
+  answered_by: [guides/01-landscaping-and-lawn-care.md, faq:quote]
+- question: Do you do snow plowing contracts for the winter?
+  answered_by: [guides/02-snow-removal.md, faq:snow-contract]
+- question: When are you coming to plow my driveway?
+  answered_by: [guides/02-snow-removal.md, faq:snow-timing]
+- question: Your plow ripped up my lawn
+  answered_by: [guides/02-snow-removal.md, faq:damage]
+- question: You missed my driveway this morning
+  answered_by: [guides/02-snow-removal.md, faq:missed]
+- question: It's raining, are you still coming today?
+  answered_by: [guides/03-scheduling-weather-and-payment.md, faq:weather]
+- question: Can I pay for the season in instalments?
+  answered_by: [guides/03-scheduling-weather-and-payment.md, faq:pay]
+- question: Do you do fall leaf cleanup?
+  answered_by: [faq:cleanup]
+- question: There's a branch on the power line in my yard
+  answered_by: [faq:power-lines]
+- question: Can you cut down a big tree?
+  answered_by: [faq:tree-work]

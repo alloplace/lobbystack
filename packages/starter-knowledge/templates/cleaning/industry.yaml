@@ -1,0 +1,30 @@
+key: cleaning
+version: 1
+order: 7
+group: home_services
+icon: sparkles
+names:
+  en: Cleaning services
+  fr: Services de nettoyage
+  es: Servicios de limpieza
+  sr: Usluge čišćenja
+phrases:
+  en: a cleaning business
+  fr: une entreprise de nettoyage
+keywords:
+  - cleaning
+  - cleaners
+  - house cleaning
+  - maid service
+  - janitorial
+  - office cleaning
+  - deep cleaning
+  - move-out cleaning
+  - carpet cleaning
+  - window cleaning
+  - ménage
+  - entretien ménager
+  - nettoyage
+  - conciergerie
+  - limpieza
+  - čišćenje

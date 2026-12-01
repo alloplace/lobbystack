@@ -5,6 +5,7 @@
   "folder": "screens",
   "skip": {
     "onboarding-brand": "The white-label step for a deployment's operator. AlloPlace comes with its own name and logo, so its customers never see it.",
-    "prospect-demos": "The demo operator's own screen, which only AlloPlace's team can open."
+    "prospect-demos": "The demo operator's own screen, which only AlloPlace's team can open.",
+    "onboarding-industry": "The industry step with starter knowledge, which ships switched off. Remove this line when ca.alloplace.com turns starter knowledge on."
   }
 }

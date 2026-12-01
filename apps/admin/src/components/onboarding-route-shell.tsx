@@ -54,13 +54,15 @@ export function OnboardingRouteShell({ children, planStep }: { children: React.R
   const hasPrimaryNumber = Boolean(phones.data?.phoneNumbers.some(number => !number.reclaimScheduledAt));
   const selectedNumber = route.key === "number" && hasPrimaryNumber && ["attribution", "complete"].includes(stage ?? "");
   const navigableUntil = onboardingReachedStep(stage, planStep);
+  // The industry step names the business, once it has loaded.
+  const title = selectedNumber ? t("number.selectedTitle") : route.key === "industry" ? (business?.name ? t("industry.title", { name: business.name }) : t("industry.titleWithoutName")) : t(`${route.key}.title`);
   return (
     <ReplacementOnboardingShell
       description={showDescription ? t(`${route.key}.description`) : ""}
       onAllBusinesses={through ? openAllBusinesses : undefined}
       onSignOut={() => void signOut()}
       progress={{ current: route.step, ...(navigableUntil === undefined ? {} : { navigableUntil }), paths: onboardingStepPaths(planStep) }}
-      title={t(selectedNumber ? "number.selectedTitle" : `${route.key}.title`)}
+      title={title}
       width={route.key === "number" && (!phones.data || hasPrimaryNumber) ? "md" : route.width}
     >
       <NestedPageSurfaceProvider>{children}</NestedPageSurfaceProvider>

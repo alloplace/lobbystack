@@ -1,0 +1,28 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: My check engine light is flashing
+  answered_by: [guides/02-warning-lights-and-breakdowns.md, faq:warning-light, faq:check-engine]
+- question: Is it safe to drive with the oil light on?
+  answered_by: [guides/02-warning-lights-and-breakdowns.md, faq:warning-light]
+- question: My car died on the highway
+  answered_by: [guides/02-warning-lights-and-breakdowns.md, faq:breakdown]
+- question: Can you send a tow truck?
+  answered_by: [guides/02-warning-lights-and-breakdowns.md, faq:tow]
+- question: I need an oil change this week
+  answered_by: [guides/01-repairs-and-maintenance.md, faq:oil-change]
+- question: When is my next service due?
+  answered_by: [guides/01-repairs-and-maintenance.md]
+- question: Do you work on electric cars?
+  answered_by: [faq:makes, guides/01-repairs-and-maintenance.md]
+- question: My brakes are making a grinding noise
+  answered_by: [faq:brakes]
+- question: How much to replace the brakes on my car?
+  answered_by: [guides/03-estimates-pickup-and-payment.md, faq:prices]
+- question: Is my car done yet?
+  answered_by: [guides/03-estimates-pickup-and-payment.md, faq:ready]
+- question: Can I get a ride home after I drop off my car?
+  answered_by: [guides/03-estimates-pickup-and-payment.md, faq:wait]
+- question: The noise came back after you fixed it
+  answered_by: [guides/03-estimates-pickup-and-payment.md]
+- question: Can I get my winter tires put on?
+  answered_by: [faq:tires]

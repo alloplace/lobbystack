@@ -18,6 +18,7 @@
     "@lobbystack/jobs": "workspace:*",
     "@lobbystack/providers": "workspace:*",
     "@lobbystack/shared": "workspace:*",
+    "@lobbystack/starter-knowledge": "workspace:*",
     "@lobbystack/telemetry": "workspace:*",
     "bullmq": "^6.3.11",
     "drizzle-orm": "^0.45.3",

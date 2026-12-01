@@ -268,5 +268,14 @@
     "translating": "Prevodi se…",
     "byAi": "AI prevod",
     "failed": "Prevod nije mogao da se zatraži. Pokušajte ponovo."
+  },
+  "starterKnowledge": {
+    "groups": {
+      "property": "Nekretnine",
+      "home_services": "Usluge za dom",
+      "auto": "Automobili",
+      "personal_services": "Lična nega",
+      "other": "Ostalo"
+    }
   }
 }

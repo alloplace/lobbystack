@@ -36,6 +36,7 @@ export const booleanSettings = {
   REQUIRE_EMAIL_VERIFICATION: true,
   S3_FORCE_PATH_STYLE: false,
   SMTP_SECURE: false,
+  STARTER_KNOWLEDGE_ENABLED: false,
   WIDGET_KEY_ISSUANCE_ENABLED: false,
   WIDGET_TURNSTILE: true,
 } as const satisfies Record<string, boolean | "production">;

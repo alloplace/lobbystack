@@ -1,0 +1,30 @@
+key: plumbing
+version: 1
+order: 3
+group: home_services
+icon: droplets
+names:
+  en: Plumbing
+  fr: Plomberie
+  es: Plomería
+  sr: Vodoinstalaterske usluge
+phrases:
+  en: a plumbing business
+  fr: une entreprise de plomberie
+keywords:
+  - plumber
+  - plumbing
+  - drain
+  - drain cleaning
+  - leak
+  - water heater
+  - hot water tank
+  - sewer
+  - toilet
+  - pipes
+  - plombier
+  - plomberie
+  - chauffe-eau
+  - plomero
+  - fontanero
+  - vodoinstalater

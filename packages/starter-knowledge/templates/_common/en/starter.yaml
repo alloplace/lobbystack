@@ -1,0 +1,45 @@
+# What every industry gets, in English: the managed answers, written from the
+# business's own facts and rewritten when they change, and the safety rule
+# every business shares. Placeholders: see packages/starter-knowledge/README.md.
+knowledge:
+  faqs:
+    - key: contact
+      managed: true
+      question: How can I reach {{business.name}}?
+      answer: >-
+        {{#business.phone}}You can call {{business.name}} at {{business.phone}}.{{/business.phone}}
+        {{#business.email}}The email address is {{business.email}}.{{/business.email}}
+        {{#business.website}}The website is {{business.website}}.{{/business.website}}
+        The receptionist answers calls and messages at any hour and passes each
+        message to the team, who reply as soon as they can.
+    - key: hours
+      managed: true
+      question: When is {{business.name}} open?
+      answer: >-
+        {{#business.hours}}{{business.name}}'s hours are: {{business.hours}}
+        Outside those hours the receptionist still answers and takes a message
+        for the team.{{/business.hours}}{{^business.hours}}The team confirms
+        when they're available. The receptionist answers calls and messages at
+        any hour and passes them on.{{/business.hours}}
+    - key: location
+      managed: true
+      question: Where is {{business.name}}, and what area do you serve?
+      answer: >-
+        {{#business.city}}{{business.name}} is based in {{business.city}}.{{/business.city}}
+        Whether the team covers a particular address is something they confirm,
+        so the receptionist takes the address and passes it on.
+    - key: about
+      managed: true
+      question: What kind of business is {{business.name}}?
+      answer: >-
+        {{business.name}} is {{industry.phrase}}.{{#business.website}} There's
+        more about the business at {{business.website}}.{{/business.website}}
+rules:
+  - key: danger
+    title: Someone may be in danger
+    content: >-
+      If anyone may be in danger right now, such as a fire, smoke, a gas smell,
+      or someone hurt, unconscious or not breathing, tell the caller to call 911
+      now, from outside if they smell gas. Don't keep them on the line or ask
+      questions first. Then leave the team an urgent message with the number
+      they called from.

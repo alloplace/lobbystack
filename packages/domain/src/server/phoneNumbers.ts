@@ -8,6 +8,7 @@ import { requireBusinessAdmin } from "../authz";
 import type { DomainContext } from "./context";
 import { normalizeOnboardingStage } from "./onboarding";
 import { resolveBusinessNumberMarket, type BusinessNumberMarket } from "./phoneNumberMarket";
+import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 import { loadBusinessPlanLimits } from "./usage";
 
 export type NumberSelection = { countryCode: "US" | "CA" | "GB" | "AU"; kind: "local" | "toll_free"; areaCode?: string; city?: string; regionCode?: string; postalCode?: string };
@@ -269,6 +270,8 @@ export async function completeNumberProvisioning(context: DomainContext, input: 
     }
     // The receptionist's snapshot names the number it gives out, and the website widget offers calls from the browser only while it names one.
     await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId: input.businessId, aggregateType: "phone_number", aggregateId: number.id, dedupeKey: `phone-number:${number.id}:snapshot:added`, payload: { businessId: input.businessId, reason: "phone_number_added" } });
+    // A starter contact answer gives the number out too.
+    await queueStarterFactsRefreshInTransaction(tx, input.businessId);
     return number.id;
   });
 }

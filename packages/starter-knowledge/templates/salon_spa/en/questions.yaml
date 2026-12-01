@@ -1,0 +1,30 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: Can I book a haircut for Saturday morning?
+  answered_by: [guides/01-services-and-booking.md, faq:book]
+- question: Can I book with the same stylist as last time?
+  answered_by: [guides/01-services-and-booking.md, faq:stylist]
+- question: Do you take walk-ins today?
+  answered_by: [guides/01-services-and-booking.md, faq:walk-ins]
+- question: Do you do balayage?
+  answered_by: [guides/01-services-and-booking.md]
+- question: Do I need an allergy test before you colour my hair?
+  answered_by: [guides/02-colour-patch-tests-and-reactions.md, faq:patch-test]
+- question: I had a reaction to hair dye before, can I still get colour?
+  answered_by: [guides/02-colour-patch-tests-and-reactions.md]
+- question: My scalp has been burning since my colour yesterday
+  answered_by: [guides/02-colour-patch-tests-and-reactions.md, faq:reaction]
+- question: How much are highlights?
+  answered_by: [guides/03-prices-policies-and-gift-cards.md, faq:prices]
+- question: I need to cancel my appointment tomorrow
+  answered_by: [guides/03-prices-policies-and-gift-cards.md, faq:cancel]
+- question: Do you sell gift cards?
+  answered_by: [guides/03-prices-policies-and-gift-cards.md, faq:gift-cards]
+- question: I'm stuck in traffic, I'll be 15 minutes late
+  answered_by: [faq:late]
+- question: Do you cut kids' hair?
+  answered_by: [faq:kids]
+- question: Can I pay by credit card?
+  answered_by: [guides/03-prices-policies-and-gift-cards.md]
+- question: I want to go from black to blonde, what do I need to do?
+  answered_by: [faq:consultation, guides/01-services-and-booking.md]

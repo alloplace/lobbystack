@@ -1,0 +1,28 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: There are sparks coming from my outlet
+  answered_by: [guides/02-sparks-burning-smells-and-outages.md, faq:sparking-outlet]
+- question: I smell burning plastic near the electrical panel
+  answered_by: [guides/02-sparks-burning-smells-and-outages.md, faq:burning-smell]
+- question: A power line fell in my backyard
+  answered_by: [guides/02-sparks-burning-smells-and-outages.md, faq:downed-line]
+- question: Half my house has no power
+  answered_by: [guides/02-sparks-burning-smells-and-outages.md, faq:power-out]
+- question: The breaker for the kitchen keeps tripping
+  answered_by: [faq:breaker-trips, guides/02-sparks-burning-smells-and-outages.md]
+- question: My lights keep flickering
+  answered_by: [faq:flickering-lights]
+- question: Can you install a charger for my electric car?
+  answered_by: [guides/01-electrical-work-and-permits.md, faq:ev-charger, guides/03-estimates-upgrades-and-payment.md]
+- question: Do I need a permit to add a circuit?
+  answered_by: [guides/01-electrical-work-and-permits.md, faq:permit]
+- question: I need more outlets in my basement
+  answered_by: [guides/01-electrical-work-and-permits.md]
+- question: How much to upgrade to a 200 amp panel?
+  answered_by: [guides/03-estimates-upgrades-and-payment.md, faq:panel-upgrade]
+- question: Do you take credit cards?
+  answered_by: [guides/03-estimates-upgrades-and-payment.md]
+- question: Are you a licensed electrician?
+  answered_by: [faq:licence-insurance]
+- question: Can someone come today?
+  answered_by: [faq:come-today]

@@ -1,0 +1,111 @@
+# Property management for rentals, English: for the tenants and applicants
+# of a landlord or property manager in Canada or the US. Leases, notices and
+# deposits follow each province's or state's law, so the guides send those
+# questions to the team. Safety lines and sources: this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-renting-viewings-and-applications.md
+      title: Renting a home, viewings, applications and accommodation requests
+    - path: guides/02-repairs-and-emergencies.md
+      title: Repairs, maintenance requests and emergencies in a rental home
+    - path: guides/03-rent-notices-and-moving-out.md
+      title: Rent, notices and moving out
+  faqs:
+    - key: viewing
+      question: Can I book a viewing?
+      answer: >-
+        Give the receptionist your name, number, the home you're asking about
+        and the times that suit you, and the team confirms a viewing.
+    - key: availability
+      question: Is the apartment still available?
+      answer: >-
+        The team confirms which homes are available, since that changes
+        quickly. Leave your name, number and the home you're asking about,
+        and the team will reply.
+    - key: apply
+      question: How do I apply?
+      answer: >-
+        The team explains how to apply and what the application needs, which
+        often includes photo ID, proof of income and references. Leave your
+        name and number, and the team follows up.
+    - key: pets
+      question: Are pets allowed?
+      answer: >-
+        Pet rules depend on the home and the lease. Leave the home you're
+        asking about and the pet you have, and the team will say what applies.
+        Requests for a service or support animal go to the property manager.
+    - key: accommodation
+      question: I need an accessible unit or a change because of a disability. Who do I ask?
+      answer: >-
+        The receptionist passes the request to the property manager, who
+        follows up with you. You don't need to explain a medical condition to
+        the receptionist.
+    - key: repair
+      question: How do I report something that needs fixing?
+      answer: >-
+        Give the receptionist your name, address and unit, what's wrong, and
+        whether the team may go in when you're not home. The team confirms
+        when someone will come.
+    - key: emergency
+      question: Who do I call for an emergency after hours?
+      answer: >-
+        The receptionist answers at any hour and passes an emergency to the
+        team as urgent right away. For a fire, smoke or anyone hurt, call 911
+        first. If you smell gas, get out, then call from outside.
+    - key: lockout
+      question: I'm locked out. Can someone let me in?
+      answer: >-
+        Give the receptionist your name, address and unit and a number to
+        reach you. It's passed to the team, who say whether someone can come,
+        and may ask for ID first.
+    - key: rent
+      question: How do I pay my rent?
+      answer: >-
+        The team sets the ways to pay and sends the details. Leave your name,
+        address and unit, and the team follows up.
+    - key: notice
+      question: How much notice do I have to give to move out?
+      answer: >-
+        It depends on your lease and the law where you live. Give notice in
+        writing, and the team confirms the notice period and how to give it.
+    - key: deposit
+      question: When do I get my deposit back?
+      answer: >-
+        The team explains how the deposit is handled after you move out,
+        within the time and the rules the law sets. Leave a forwarding
+        address.
+    - key: noise
+      question: How do I complain about a noisy neighbour?
+      answer: >-
+        Note the dates, times and the unit if you know it. The receptionist
+        takes the details for the team, who follow up under the lease and the
+        building's rules.
+rules:
+  - key: fair-housing
+    title: Fair housing
+    content: >-
+      Never describe the ideal tenant, raise anyone's race, religion,
+      disability, family, age or other personal traits, or say a home is
+      taken when it isn't. Pass every accommodation request to the manager.
+  - key: no-lease-rulings
+    title: No rulings on leases or the law
+    content: >-
+      Never say what a lease or the law allows, or who pays for a repair. Say
+      the team decides, and take the details.
+services:
+  - key: viewing
+    name: Viewing
+    description: Showing a home for rent to someone who may rent it.
+    duration_minutes: 30
+  - key: maintenance-visit
+    name: Maintenance visit
+    description: A visit to a rented home to look at or fix a reported problem.
+    duration_minutes: 60
+  - key: move-in-inspection
+    name: Move-in inspection
+    description: A walk-through with the tenant to record the home's condition before moving in.
+    duration_minutes: 60
+  - key: move-out-inspection
+    name: Move-out inspection
+    description: A walk-through with the tenant to record the home's condition when moving out.
+    duration_minutes: 60

@@ -1,0 +1,30 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Ça sent le gaz dans mon sous-sol
+  answered_by: [guides/02-no-heat-gas-and-carbon-monoxide.md, faq:gas-smell]
+- question: Le détecteur de monoxyde de carbone sonne
+  answered_by: [guides/02-no-heat-gas-and-carbon-monoxide.md, faq:co-alarm]
+- question: Ma fournaise ne part plus et on gèle ici
+  answered_by: [guides/02-no-heat-gas-and-carbon-monoxide.md, faq:no-heat]
+- question: Est-ce qu'une panne de chauffage est une urgence ?
+  answered_by: [guides/02-no-heat-gas-and-carbon-monoxide.md]
+- question: Le climatiseur fonctionne mais souffle de l'air chaud
+  answered_by: [faq:ac-not-cooling]
+- question: Il y a de l'eau qui s'accumule sous ma fournaise
+  answered_by: [faq:water-leak]
+- question: Faites-vous l'entretien des thermopompes ?
+  answered_by: [guides/01-heating-and-cooling-services.md]
+- question: Je veux réserver l'entretien annuel de ma fournaise
+  answered_by: [guides/01-heating-and-cooling-services.md, faq:maintenance]
+- question: Combien coûte une nouvelle fournaise ?
+  answered_by: [guides/03-estimates-new-systems-and-payment.md, faq:new-system]
+- question: Est-ce qu'il y a des subventions pour les thermopompes en ce moment ?
+  answered_by: [guides/03-estimates-new-systems-and-payment.md, faq:rebates]
+- question: Offrez-vous du financement ?
+  answered_by: [guides/03-estimates-new-systems-and-payment.md]
+- question: Vous avez réparé mon climatiseur le mois passé et il a encore arrêté
+  answered_by: [guides/03-estimates-new-systems-and-payment.md]
+- question: À quelle fréquence je dois changer le filtre ?
+  answered_by: [faq:filter]
+- question: Quelqu'un peut-il venir aujourd'hui ?
+  answered_by: [faq:come-today]

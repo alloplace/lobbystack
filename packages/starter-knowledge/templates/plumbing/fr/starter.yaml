@@ -1,0 +1,124 @@
+# Plomberie, en français. Traduit de l'anglais ; à faire relire par une
+# personne francophone avant la mise en service (voir le README.md de ce
+# secteur, qui donne aussi les sources des consignes de sécurité).
+knowledge:
+  files:
+    - path: guides/01-plumbing-jobs-and-visits.md
+      title: Travaux de plomberie et réservation d'un plombier
+    - path: guides/02-leaks-floods-and-urgent-problems.md
+      title: Fuites, inondations et autres urgences de plomberie
+    - path: guides/03-prices-estimates-and-payment.md
+      title: Prix, estimations et paiement pour les travaux de plomberie
+  faqs:
+    - key: burst-pipe
+      question: Un tuyau a éclaté et il y a de l'eau partout. Que dois-je faire ?
+      answer: >-
+        Si vous pouvez l'atteindre sans danger, fermez le robinet d'arrêt
+        principal, souvent près du compteur d'eau, là où le tuyau entre dans
+        la maison. Tenez-vous loin de l'eau près des prises, du panneau
+        électrique ou des appareils. Donnez votre adresse à la réceptionniste,
+        et c'est transmis à l'équipe comme urgent.
+    - key: shut-off
+      question: Où est mon robinet d'arrêt principal ?
+      answer: >-
+        Il se trouve souvent sur le mur où le tuyau d'eau entre dans la
+        maison, juste avant le compteur d'eau, au sous-sol, dans une salle de
+        service ou un vide sanitaire. Ne le fermez que si vous pouvez
+        l'atteindre sans danger.
+    - key: sewage-backup
+      question: Des eaux d'égout remontent par mon drain. Que dois-je faire ?
+      answer: >-
+        Cessez d'utiliser les toilettes, les éviers et les appareils qui
+        évacuent de l'eau, et gardez les enfants et les animaux loin de
+        l'endroit. Donnez à la réceptionniste votre adresse et par où l'eau
+        remonte, et c'est transmis à l'équipe comme urgent.
+    - key: gas-smell
+      question: Ça sent le gaz près de mon chauffe-eau. Que dois-je faire ?
+      answer: >-
+        Sortez de la maison maintenant, sans utiliser d'interrupteur ni votre
+        téléphone à l'intérieur, et appelez le distributeur de gaz ou le 911
+        une fois dehors. La réceptionniste peut ensuite prendre un message
+        pour l'équipe.
+    - key: leaking-water-heater
+      question: Mon chauffe-eau fuit. Est-ce urgent ?
+      answer: >-
+        C'est transmis à l'équipe comme urgent. Si vous pouvez le faire sans
+        danger, fermez l'eau du chauffe-eau ou de la maison, et tenez-vous loin
+        de l'eau près des prises ou du panneau électrique. Donnez votre adresse
+        à la réceptionniste.
+    - key: no-hot-water
+      question: Je n'ai plus d'eau chaude. Quelqu'un peut-il venir ?
+      answer: >-
+        Donnez à la réceptionniste votre adresse, le type de chauffe-eau si
+        vous le savez, comme au gaz, électrique ou sans réservoir, et s'il
+        fuit. L'équipe confirme quand quelqu'un peut venir.
+    - key: clogged-drain
+      question: Débouchez-vous les drains ?
+      answer: >-
+        L'équipe confirme si elle débouche le drain que vous avez, comme un
+        évier, une baignoire, une toilette, un drain de plancher ou la
+        conduite d'égout principale. Dites où il se trouve et si plus d'un
+        drain est lent.
+    - key: come-today
+      question: Un plombier peut-il venir aujourd'hui ?
+      answer: >-
+        L'équipe confirme quand quelqu'un peut venir, selon l'urgence et qui
+        est disponible. Dites si de l'eau fuit ou si un égout refoule, et
+        c'est transmis à l'équipe comme urgent.
+    - key: book
+      question: Comment réserver un plombier ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, votre numéro, l'adresse, les
+        travaux à faire et les heures qui vous conviennent. L'équipe confirme
+        la visite.
+    - key: estimate
+      question: Puis-je obtenir une estimation ?
+      answer: >-
+        Décrivez les travaux, avec des photos ou les numéros de modèle si vous
+        les avez, et l'équipe fait le suivi avec un prix, ou un moment pour
+        voir les travaux d'abord.
+    - key: prices
+      question: Combien chargez-vous ?
+      answer: >-
+        Les prix viennent de l'équipe, puisqu'ils dépendent des travaux, des
+        pièces et du temps. La réceptionniste prend les détails, et l'équipe
+        fait le suivi.
+    - key: licence-insurance
+      question: Vos plombiers ont-ils un permis et des assurances ?
+      answer: >-
+        L'équipe répond aux questions sur ses permis, ses licences et ses
+        assurances. La réceptionniste prend votre question et la transmet.
+rules:
+  - key: gas-smell
+    title: Odeur de gaz
+    content: >-
+      Si l'appelant sent le gaz, dites-lui de sortir tout de suite, sans
+      interrupteur ni téléphone à l'intérieur, et d'appeler le distributeur de
+      gaz ou le 911 de l'extérieur.
+  - key: water-and-electricity
+    title: Eau près de l'électricité
+    content: >-
+      Si de l'eau est près des prises, du panneau électrique ou des appareils,
+      dites à l'appelant de s'en tenir loin et de ne rien toucher d'électrique.
+  - key: no-repair-steps
+    title: Aucune étape de réparation
+    content: >-
+      N'expliquez jamais une réparation. Fermer l'eau, si c'est sans danger,
+      est la seule étape à suggérer.
+services:
+  - key: drain-cleaning
+    name: Débouchage de drain
+    description: Déboucher un évier, une baignoire, une toilette ou un drain de plancher.
+    duration_minutes: 60
+  - key: leak-repair
+    name: Réparation de fuite
+    description: Trouver et réparer une fuite sur un tuyau, un robinet ou un appareil.
+    duration_minutes: 60
+  - key: water-heater-service
+    name: Service de chauffe-eau
+    description: Examiner, réparer ou remplacer un chauffe-eau.
+    duration_minutes: 90
+  - key: fixture-installation
+    name: Installation d'appareils sanitaires
+    description: Installer un robinet, une toilette, un évier ou un autre appareil.
+    duration_minutes: 90

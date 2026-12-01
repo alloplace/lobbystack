@@ -1,0 +1,31 @@
+key: property_management
+version: 1
+order: 2
+group: property
+icon: building
+names:
+  en: Property management (rentals)
+  fr: Gestion locative
+  es: Administración de propiedades en alquiler
+  sr: Upravljanje stanovima za izdavanje
+phrases:
+  en: a property management company
+  fr: une entreprise de gestion locative
+keywords:
+  - property management
+  - property manager
+  - rental
+  - rentals
+  - landlord
+  - apartment
+  - tenant
+  - leasing
+  - rental agency
+  - gestion immobilière
+  - gestion locative
+  - propriétaire
+  - locataire
+  - administración de propiedades
+  - alquiler
+  - upravljanje nekretninama
+  - izdavanje stanova

@@ -1,0 +1,34 @@
+key: salon_spa
+version: 1
+order: 12
+group: personal_services
+icon: scissors
+names:
+  en: Hair salon, barber or spa
+  fr: Salon de coiffure, barbier ou spa
+  es: Peluquería, barbería o spa
+  sr: Frizerski salon, berbernica ili spa
+phrases:
+  en: a hair, beauty and spa business
+  fr: une entreprise de coiffure, d'esthétique et de spa
+keywords:
+  - hair salon
+  - salon
+  - barber
+  - barbershop
+  - spa
+  - hairdresser
+  - stylist
+  - nails
+  - manicure
+  - esthetics
+  - massage
+  - beauty salon
+  - salon de coiffure
+  - coiffeur
+  - barbier
+  - esthétique
+  - peluquería
+  - barbería
+  - frizer
+  - berberin

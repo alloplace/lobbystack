@@ -1,0 +1,46 @@
+import { eq } from "drizzle-orm";
+
+import { businesses } from "@lobbystack/db";
+import { findStarterIndustry } from "@lobbystack/starter-knowledge";
+
+import type { DomainContext } from "./context";
+import { submitOnboardingAttribution } from "./onboarding";
+import { requestStarterKnowledgeInTransaction, starterKnowledgeError } from "./starterKnowledge";
+
+export type OnboardingIndustryInput = {
+  userId: string;
+  businessId: string;
+  /** The industry picked, or null for Skip. */
+  industry: string | null;
+  /** False when the owner picked an industry but left its starter answers out. */
+  starterKnowledge: boolean;
+  /** The optional "How did you hear about us?" answer under the grid. */
+  source?: string | null;
+  referralCode?: string | null;
+};
+
+/**
+ * Finishes onboarding from the industry step (docs/features/starter-knowledge.md),
+ * which takes the attribution step's place: it credits a referral and
+ * completes the business as that step does, and in the same transaction saves
+ * the industry and, unless the owner left them out, queues its starter
+ * knowledge for the worker. Skip saves no industry. Only an owner or admin may
+ * finish, which submitOnboardingAttribution checks.
+ */
+export async function submitOnboardingIndustry(context: DomainContext, input: OnboardingIndustryInput): Promise<{ industry: string | null; starterKnowledge: boolean }> {
+  const industry = input.industry === null ? null : findStarterIndustry(input.industry);
+  if (input.industry !== null && !industry) throw starterKnowledgeError(400, "unknown_industry", "There's no starter knowledge for that industry.");
+  const starterKnowledge = Boolean(industry) && input.starterKnowledge;
+  await submitOnboardingAttribution(context, { userId: input.userId, businessId: input.businessId, source: input.source ?? null, referralCode: input.referralCode ?? null }, {
+    alsoInTransaction: async (tx) => {
+      if (!industry) return;
+      if (starterKnowledge) {
+        await requestStarterKnowledgeInTransaction(tx, { businessId: input.businessId, industry: industry.key, origin: "onboarding", requestedByUserId: input.userId });
+        return;
+      }
+      // The Knowledge page offers this industry's starter knowledge later.
+      await tx.update(businesses).set({ industry: industry.key, updatedAt: new Date() }).where(eq(businesses.id, input.businessId));
+    },
+  });
+  return { industry: industry?.key ?? null, starterKnowledge };
+}

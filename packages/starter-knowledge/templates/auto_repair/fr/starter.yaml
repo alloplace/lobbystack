@@ -1,0 +1,113 @@
+# Réparation automobile, en français. Traduit de l'anglais ; à faire relire
+# par une personne francophone avant la mise en service (voir le README.md de
+# ce secteur, qui donne aussi les sources des consignes de sécurité).
+knowledge:
+  files:
+    - path: guides/01-repairs-and-maintenance.md
+      title: Réparations automobiles, entretien et prise de rendez-vous
+    - path: guides/02-warning-lights-and-breakdowns.md
+      title: Témoins lumineux, pannes et remorquage
+    - path: guides/03-estimates-pickup-and-payment.md
+      title: Estimations des réparations, récupération et paiement
+  faqs:
+    - key: warning-light
+      question: Un témoin lumineux vient de s'allumer. Puis-je continuer à rouler ?
+      answer: >-
+        La réceptionniste ne peut pas le dire. Un témoin rouge ou qui clignote
+        peut signaler un problème grave : arrêtez-vous dans un endroit sûr.
+        Donnez à la réceptionniste le témoin, la voiture et ce qu'elle fait, et
+        l'équipe fait le suivi.
+    - key: check-engine
+      question: Que veut dire le voyant moteur ?
+      answer: >-
+        Il peut vouloir dire bien des choses, et seul un diagnostic peut dire
+        laquelle. S'il clignote, arrêtez-vous dans un endroit sûr. L'équipe
+        peut prendre la voiture en rendez-vous pour en trouver la cause.
+    - key: breakdown
+      question: Ma voiture est tombée en panne sur la route. Que dois-je faire ?
+      answer: >-
+        Sortez complètement de la route si vous le pouvez, avec les feux de
+        détresse allumés. Si vous êtes immobilisé dans une voie de circulation
+        sur l'autoroute, restez à l'intérieur avec votre ceinture attachée et
+        appelez le 911. Dites ensuite à la réceptionniste où est la voiture.
+    - key: tow
+      question: Pouvez-vous remorquer ma voiture ?
+      answer: >-
+        L'équipe confirme si elle organise le remorquage ou peut suggérer une
+        entreprise de remorquage. L'assistance routière de votre assureur ou
+        d'un club automobile peut le couvrir.
+    - key: oil-change
+      question: Puis-je prendre rendez-vous pour un changement d'huile ?
+      answer: >-
+        Donnez à la réceptionniste la marque, le modèle et l'année de la
+        voiture et les jours qui vous conviennent, et l'équipe confirme une
+        heure.
+    - key: brakes
+      question: Mes freins grincent ou frottent. Pouvez-vous les vérifier ?
+      answer: >-
+        Donnez à la réceptionniste la voiture et ce que vous entendez ou
+        sentez, et l'équipe prend la voiture en rendez-vous. La réceptionniste
+        ne peut pas dire si la voiture peut rouler sans danger.
+    - key: estimate
+      question: Puis-je avoir une estimation ?
+      answer: >-
+        Décrivez le problème, et l'équipe fait le suivi. Beaucoup de problèmes
+        demandent un diagnostic avant un prix ferme, et vous pouvez demander à
+        l'équipe d'appeler avant de faire quoi que ce soit de plus.
+    - key: ready
+      question: Ma voiture est-elle prête ?
+      answer: >-
+        Laissez votre nom, la voiture et votre numéro, et l'équipe vous
+        rappelle avec des nouvelles.
+    - key: makes
+      question: Travaillez-vous sur ma marque de voiture ?
+      answer: >-
+        L'équipe confirme quelles marques elle entretient, y compris les
+        hybrides et les véhicules électriques. Donnez la marque, le modèle et
+        l'année.
+    - key: wait
+      question: Puis-je attendre pendant que vous travaillez sur ma voiture ?
+      answer: >-
+        L'équipe confirme si vous pouvez attendre, et si le garage offre un
+        transport ou une voiture de courtoisie. Demandez-le quand vous prenez
+        rendez-vous.
+    - key: tires
+      question: Changez-vous ou entreposez-vous les pneus ?
+      answer: >-
+        L'équipe confirme si elle change, vend ou entrepose les pneus, et
+        quand elle prend les rendez-vous pour les changements de saison.
+    - key: prices
+      question: Combien chargez-vous ?
+      answer: >-
+        Les prix viennent de l'équipe, puisqu'ils dépendent de la voiture, des
+        pièces et du temps. La réceptionniste prend les détails, et l'équipe
+        fait le suivi.
+rules:
+  - key: not-safe-to-drive
+    title: Rien sur la sécurité d'une voiture
+    content: >-
+      Ne dites jamais qu'un témoin, un bruit ou une fuite n'est rien, ni
+      qu'une voiture peut rouler sans danger. Dites que l'équipe vérifiera.
+  - key: stuck-in-traffic
+    title: Immobilisé dans une voie de circulation
+    content: >-
+      Si la voiture de l'appelant est immobilisée dans une voie de
+      l'autoroute, dites-lui de rester à l'intérieur, ceinture attachée, et
+      d'appeler le 911.
+services:
+  - key: oil-change
+    name: Changement d'huile
+    description: Changer l'huile moteur et le filtre, avec une vérification de base de la voiture.
+    duration_minutes: 45
+  - key: diagnostic
+    name: Diagnostic
+    description: Trouver la cause d'un témoin lumineux, d'un bruit ou d'un autre problème.
+    duration_minutes: 60
+  - key: brake-service
+    name: Entretien des freins
+    description: Vérifier et réparer les freins.
+    duration_minutes: 90
+  - key: tire-change
+    name: Changement de pneus
+    description: Changer ou permuter les pneus, y compris les changements de saison.
+    duration_minutes: 45

@@ -1,0 +1,26 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: De l'eau coule de mon plafond depuis la pluie
+  answered_by: [guides/02-roof-leaks-and-storm-damage.md, faq:roof-leak]
+- question: Le vent a arraché plein de bardeaux sur mon toit
+  answered_by: [guides/02-roof-leaks-and-storm-damage.md, faq:storm-damage]
+- question: Pouvez-vous mettre une bâche en attendant de le réparer ?
+  answered_by: [guides/02-roof-leaks-and-storm-damage.md, faq:tarp]
+- question: Mon assurance habitation va-t-elle payer le nouveau toit ?
+  answered_by: [guides/03-estimates-insurance-and-payment.md, faq:insurance]
+- question: Combien pour un nouveau toit sur une maison de deux étages ?
+  answered_by: [guides/03-estimates-insurance-and-payment.md, faq:prices]
+- question: Offrez-vous du financement pour un toit ?
+  answered_by: [guides/03-estimates-insurance-and-payment.md]
+- question: Mon toit a 20 ans, faut-il le refaire ?
+  answered_by: [guides/01-roof-repairs-and-replacements.md, faq:repair-or-replace]
+- question: Pouvez-vous inspecter le toit avant que j'achète la maison ?
+  answered_by: [guides/01-roof-repairs-and-replacements.md, faq:inspection]
+- question: Travaillez-vous sur les toits plats ?
+  answered_by: [guides/01-roof-repairs-and-replacements.md, faq:materials]
+- question: La fuite que vous avez réparée est revenue
+  answered_by: [guides/03-estimates-insurance-and-payment.md]
+- question: Nettoyez-vous les gouttières ?
+  answered_by: [faq:gutters]
+- question: Quelqu'un peut-il venir faire une estimation la semaine prochaine ?
+  answered_by: [guides/01-roof-repairs-and-replacements.md, faq:estimate]

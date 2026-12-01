@@ -1,0 +1,112 @@
+# Extermination et gestion parasitaire, en français. Traduit de l'anglais ; à
+# faire relire par une personne francophone avant la mise en service (voir le
+# README.md de ce secteur).
+knowledge:
+  files:
+    - path: guides/01-pests-and-treatments.md
+      title: Les parasites et le déroulement d'un traitement
+    - path: guides/02-booking-and-preparing.md
+      title: Réserver une inspection et se préparer pour un traitement
+    - path: guides/03-prices-follow-up-and-payment.md
+      title: Prix de l'extermination, visites de suivi et paiement
+  faqs:
+    - key: mice
+      question: J'ai des souris. Pouvez-vous m'aider ?
+      answer: >-
+        L'équipe confirme comment elle s'occupe des souris, et réserve une
+        inspection. Donnez votre adresse et où vous avez vu des traces, comme
+        des excréments ou des objets rongés.
+    - key: bed-bugs
+      question: Je pense avoir des punaises de lit. Que dois-je faire ?
+      answer: >-
+        Donnez à la réceptionniste votre adresse et ce que vous avez vu, comme
+        des piqûres, des taches sur le matelas ou les insectes eux-mêmes.
+        L'équipe confirme la suite et comment se préparer.
+    - key: wasps
+      question: Il y a un nid de guêpes près de ma porte. Pouvez-vous l'enlever ?
+      answer: >-
+        Gardez les personnes et les animaux loin du nid, et n'y touchez pas.
+        Donnez à la réceptionniste votre adresse et où se trouve le nid, et
+        l'équipe fait le suivi.
+    - key: ants-roaches
+      question: Je vois des fourmis ou des coquerelles. Que dois-je faire ?
+      answer: >-
+        Donnez à la réceptionniste votre adresse et où vous les avez vues,
+        avec des photos si vous pouvez. L'équipe confirme la suite.
+    - key: wildlife
+      question: Il y a un raton laveur dans mon grenier. Vous occupez-vous des animaux sauvages ?
+      answer: >-
+        L'équipe confirme si elle s'occupe des animaux sauvages comme les
+        ratons laveurs, les écureuils ou les oiseaux. N'essayez pas de piéger
+        ou de manipuler l'animal vous-même. Donnez votre adresse et où il se
+        trouve.
+    - key: safety
+      question: Le traitement est-il sans danger pour mes enfants et mes animaux ?
+      answer: >-
+        Le technicien explique les produits qu'il utilise et quand les
+        personnes et les animaux peuvent revenir. Informez l'équipe des
+        enfants, des animaux, d'une grossesse, d'asthme ou d'allergies à la
+        maison quand vous réservez.
+    - key: prepare
+      question: Comment me préparer pour le traitement ?
+      answer: >-
+        L'équipe envoie des instructions pour votre traitement. Les suivre aide
+        à ce qu'il fonctionne, et l'équipe répond à vos questions.
+    - key: visits
+      question: Combien de visites faudra-t-il ?
+      answer: >-
+        Cela dépend du parasite et de l'étendue du problème. Après
+        l'inspection, le technicien explique si des visites de suivi sont
+        nécessaires.
+    - key: came-back
+      question: Les insectes sont revenus après le traitement. Et maintenant ?
+      answer: >-
+        Dites quand le traitement a été fait et ce que vous voyez. L'équipe
+        regarde le plan et fait le suivi.
+    - key: inspection
+      question: Quelqu'un peut-il venir faire une inspection ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, votre numéro, l'adresse, ce que
+        vous avez vu et les heures qui vous conviennent. L'équipe confirme la
+        visite.
+    - key: prices
+      question: Combien ça coûte ?
+      answer: >-
+        Les prix viennent de l'équipe, puisqu'ils dépendent du parasite, de la
+        taille de l'endroit et du nombre de visites. La réceptionniste prend
+        les détails, et l'équipe fait le suivi.
+    - key: businesses
+      question: Traitez-vous les restaurants ou d'autres entreprises ?
+      answer: >-
+        L'équipe confirme si elle sert des entreprises, comme des restaurants,
+        des bureaux ou des immeubles locatifs, et comment les visites sont
+        planifiées.
+rules:
+  - key: no-pesticide-advice
+    title: Aucun conseil sur les pesticides
+    content: >-
+      Ne dites jamais qu'un traitement ou un produit est sans danger pour les
+      personnes, les animaux ou les aliments, et n'expliquez pas comment
+      l'utiliser. Dites que le technicien l'expliquera.
+  - key: no-pest-diagnosis
+    title: Aucun diagnostic de parasite
+    content: >-
+      Ne dites jamais avec certitude quel parasite l'appelant a. Prenez ce
+      qu'il a vu, et ses photos, pour l'équipe.
+services:
+  - key: inspection
+    name: Inspection
+    description: Une visite pour trouver le parasite, d'où il vient et jusqu'où il s'est répandu.
+    duration_minutes: 60
+  - key: treatment
+    name: Traitement
+    description: Une visite de traitement contre des insectes ou des rongeurs.
+    duration_minutes: 60
+  - key: follow-up
+    name: Visite de suivi
+    description: Une visite après un traitement pour vérifier les résultats et traiter de nouveau au besoin.
+    duration_minutes: 45
+  - key: wasp-nest
+    name: Enlèvement de nid de guêpes
+    description: Traiter ou enlever un nid de guêpes ou de frelons.
+    duration_minutes: 45

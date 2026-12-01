@@ -7,6 +7,7 @@ export * from "./operatorBilling";
 export * from "./packCheckouts";
 export * from "./platformKeys";
 export * from "./resources";
+export * from "./starterKnowledgeApi";
 export * from "./webhookNetwork";
 export * from "./webhookTransport";
 export * from "./webhooks";

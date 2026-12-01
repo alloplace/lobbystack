@@ -1,0 +1,28 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Mon voyant moteur clignote
+  answered_by: [guides/02-warning-lights-and-breakdowns.md, faq:warning-light, faq:check-engine]
+- question: Est-ce que je peux rouler avec le témoin d'huile allumé ?
+  answered_by: [guides/02-warning-lights-and-breakdowns.md, faq:warning-light]
+- question: Mon auto est morte sur l'autoroute
+  answered_by: [guides/02-warning-lights-and-breakdowns.md, faq:breakdown]
+- question: Pouvez-vous envoyer une dépanneuse ?
+  answered_by: [guides/02-warning-lights-and-breakdowns.md, faq:tow]
+- question: J'ai besoin d'un changement d'huile cette semaine
+  answered_by: [guides/01-repairs-and-maintenance.md, faq:oil-change]
+- question: Quand est mon prochain entretien ?
+  answered_by: [guides/01-repairs-and-maintenance.md]
+- question: Travaillez-vous sur les autos électriques ?
+  answered_by: [faq:makes, guides/01-repairs-and-maintenance.md]
+- question: Mes freins font un bruit de frottement
+  answered_by: [faq:brakes]
+- question: Combien pour changer les freins de mon auto ?
+  answered_by: [guides/03-estimates-pickup-and-payment.md, faq:prices]
+- question: Est-ce que mon auto est prête ?
+  answered_by: [guides/03-estimates-pickup-and-payment.md, faq:ready]
+- question: Pouvez-vous me reconduire chez moi après que j'ai laissé mon auto ?
+  answered_by: [guides/03-estimates-pickup-and-payment.md, faq:wait]
+- question: Le bruit est revenu après votre réparation
+  answered_by: [guides/03-estimates-pickup-and-payment.md]
+- question: Puis-je faire installer mes pneus d'hiver ?
+  answered_by: [faq:tires]

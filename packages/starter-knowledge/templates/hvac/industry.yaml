@@ -1,0 +1,32 @@
+key: hvac
+version: 1
+order: 4
+group: home_services
+icon: fan
+names:
+  en: Heating and air conditioning
+  fr: Chauffage et climatisation
+  es: Calefacción y aire acondicionado
+  sr: Grejanje i klimatizacija
+phrases:
+  en: a heating and air conditioning business
+  fr: une entreprise de chauffage et de climatisation
+keywords:
+  - HVAC
+  - heating
+  - furnace
+  - boiler
+  - heat pump
+  - air conditioning
+  - air conditioner
+  - AC
+  - ductwork
+  - ventilation
+  - chauffage
+  - climatisation
+  - thermopompe
+  - fournaise
+  - calefacción
+  - aire acondicionado
+  - grejanje
+  - klima

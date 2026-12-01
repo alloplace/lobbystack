@@ -1,0 +1,25 @@
+key: strata_management
+version: 1
+order: 1
+group: property
+icon: building-2
+names:
+  en: Strata property management
+  fr: Gestion de copropriétés (strata)
+  es: Administración de condominios (strata)
+  sr: Upravljanje stambenim zajednicama (strata)
+phrases:
+  en: a strata management company
+  fr: une entreprise de gestion de copropriétés
+keywords:
+  - strata
+  - condo
+  - condominium
+  - HOA
+  - homeowners association
+  - building manager
+  - property manager
+  - copropriété
+  - syndicat de copropriété
+  - condominio
+  - stambena zajednica
