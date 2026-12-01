@@ -1,0 +1,112 @@
+# Start a business with its industry's knowledge
+
+A new business has nothing for its receptionist to answer from until the owner adds it. Industry starter knowledge fills that gap: at the end of onboarding the owner picks what kind of business it is, such as strata management or plumbing, and the worker adds that industry's guides, common questions and safety rules, with services to switch on, written once for every business of the kind. Each item goes in through the same function an owner's upload, FAQ, rule or service takes, so the knowledge base reads, cuts and searches a starter guide exactly as it does an uploaded document. Since fork PR #265, on `develop/r3` as one of the maintainer's exceptions to its dashboard-only rule, with migration `0160`. It's off until a deployment sets `STARTER_KNOWLEDGE_ENABLED=true` on the admin. Checked against the code of fork PR #265.
+
+## Pick the industry
+
+Where it's on, onboarding's last step asks "What kind of business is <name>?" in place of "How did you hear about <app>?" (`/onboarding/industry`, `OnboardingIndustrySurface`).
+
+- **The industries** show as cards in groups (Property, Home services, Auto, Personal services, Other), each with its icon and its name in the dashboard's language. Strata property management is first, as the maintainer asked. The 13 are in [the templates' README](../../packages/starter-knowledge/README.md#the-industries).
+- **Add starter answers for this industry** is ticked. Unticking it saves the industry but adds nothing, for an owner who wants only what they write; the Knowledge page offers the industry's starter knowledge later.
+- **How did you hear about <app>? (optional)** keeps the attribution step's question as a list under the cards.
+- **Finish** needs an industry. **Skip** finishes onboarding without one.
+- The step finishes onboarding as the attribution step did, crediting a referral too: in the same transaction, `POST /api/onboarding/industry` saves the industry in `businesses.industry` and queues the starter knowledge (`submitOnboardingIndustry` in `packages/domain/src/server/onboardingIndustry.ts`). It keeps the attribution step's stored stage and its dot on the progress bar, and `/onboarding/attribution` sends a visit to the industry step.
+- Where it's off, onboarding ends on the attribution step as before.
+- Telemetry: `web.onboarding.industry_selected` with the industry and whether starter answers were added, or `web.onboarding.industry_skipped`, and `web.onboarding.attribution_submitted` when the list was answered ([events](../telemetry/event-taxonomy.md)).
+
+## Know what a business gets
+
+| Item | Goes in as | How the receptionist uses it |
+| --- | --- | --- |
+| Guides, 3 to 6 | Markdown documents, stored and completed as an owner's upload, tagged `starter`, so `knowledge.extractDocument` reads, cuts and embeds them | Found by the knowledge search, like any document |
+| FAQs, 8 to 25 | Knowledge entries tagged `faq` and `starter`, at priority -2 | The 8 entries with the highest priority are in every call's and chat's instructions (`PROMPT_MAX_FAQS`), so the owner's own, at priority 0 unless they set another, come first. A knowledge search matches the rest by their words |
+| Four managed answers: how to reach the business, its hours, where it is and what it is | Knowledge entries at priority -1, written from the business's name, call number, email, website, city and hours | As the FAQs, ahead of them |
+| Rules: one every business gets for someone in danger, then the industry's own | Rules, switched on, put first on the Rules page | In every call's and chat's instructions. Live calls read the first 1,000 tokens or so of rules (`LIVE_RULES_TOKENS`), and the starter rules come first, at most about 250 tokens |
+| Suggested services, 3 or 4 | Services switched off, without prices | None until the owner switches one on. One is left out when the business has a service with its name or slug |
+
+- **The language:** the template in the language the business's calls open in, where the industry has one, and English otherwise. Every industry has English and French, so a French business gets French and a Spanish one English, which the receptionist answers Spanish callers from.
+- **What it holds** is written for any business of the kind in Canada or the United States: no prices, hours, areas served, response times, licences, guarantees or discounts, which `pnpm starter:build` refuses. The safety lines say only what a utility, fire service or health agency says, each with its source in the industry's README.
+- **Size:** at most 40,000 bytes of text for each language, a small part of any plan's knowledge storage.
+- **Readers that describe the business itself leave it out:** the AI summary, the opening hours read from knowledge and the setup guide's "add your own sources" skip what a starter load wrote (`notStarterKnowledgeTarget`), since it says what any business of the kind would.
+
+## Know how it loads
+
+A request records a load in `starter_knowledge_loads` (industry, version, language, origin and who asked) and queues the `knowledge.loadStarter` job on the worker's bulk queue. The job (`loadStarterKnowledge` in `packages/domain/src/server/starterKnowledgeLoader.ts`) renders the template with the business's facts and writes it in this order: rules, so the safety rule is in place first, then the answers, the guides and the services.
+
+- **One transaction for each item,** which records the item in `starter_knowledge_items` with the SHA-256 of what it wrote. Each one locks the business row, then the load, and stops if the load is no longer loading, so removing the starter knowledge or picking another industry stops a running load at its next item.
+- **Guides** are recorded as pending uploads, stored, then completed with `completeUploadInTransaction`, which checks the plan's knowledge storage. A guide past it fails with `knowledge_storage_full`, and the load ends `partial`.
+- **Entries, rules and services** go through `createKnowledgeSnippetInTransaction`, `insertAgentRuleInTransaction` and `insertServiceInTransaction`, which the dashboard and the API use too, so the receptionist's snapshot follows.
+- **Status:** `queued`, `loading`, then `loaded`, or `partial` when some items couldn't be added. A failed attempt starts again where it stopped, and the last one marks the load `failed` with "The starter knowledge couldn't be added. Try again from the Knowledge page." Asking again for the same industry, at the same version and in the same language, retries a `partial` or `failed` load from where it stopped, and otherwise changes nothing.
+- **When it finishes,** it lets go of what an earlier load wrote and this one didn't take over, rewrites the managed answers from facts that changed while it ran, puts its new rules ahead of the business's own, and records `knowledge.starter_loaded` with the industry and status.
+- **Another industry, version or language** replaces the live load (`replaced`). The new one rewrites the items nobody touched that both have, adds the new ones, and deletes the untouched ones the new template doesn't have.
+
+## Know whose an item is
+
+An item is the template's while it's exactly as the loader left it: still there, with the content written, switched on (a service off), and for every receptionist. Then it follows the template: a new version rewrites it, and removing the starter knowledge deletes it. Anything an owner or admin does to it, such as editing it, switching it, limiting it to some receptionists or deleting it, makes it theirs, and nothing touches it again. Removing or replacing the starter knowledge says which items it left as the owner's.
+
+The four managed answers are written again from the business's facts when one changes: its name, website, call number, public email, city or opening hours. Each change queues `knowledge.refreshStarterFacts`, and changes within the same minute share one rewrite, which reads the facts as they are then. An answer someone edited stays as they wrote it.
+
+## Manage it on the Knowledge page
+
+The Knowledge page has a card for it (`StarterKnowledgeCard`), on deployments where it's on. Everyone on the team sees it; owners and admins change it.
+
+- **Without starter knowledge:** **Add starter knowledge for your industry**, with **Choose an industry**, which opens the same cards as onboarding.
+- **With it:** "Starter knowledge: <industry>" with its status (Adding, Ready, Partly added, Couldn't add), what it added, and a prompt to check it until someone selects **Mark as reviewed**. **Show what was added** lists the guides, answers, rules and suggested services, marking those **Changed by you**. Starter documents and entries carry a **Starter** badge in the lists below.
+- **Change industry** replaces the starter items nobody changed with the new industry's. **Remove** asks first, then deletes the starter items nobody changed and keeps the rest as the owner's; the industry stays picked. **Try again** retries a partial or failed load, and a full plan says to make room or upgrade first.
+- The card reads and changes it at `/api/knowledge/starter` (`GET` for the team, `POST` and `DELETE` for owners and admins) and records the review at `/api/knowledge/starter/review`. Each answers 404 while the switch is off.
+- The help pages for the industry step and the Knowledge page explain it. The brands' support knowledge bases describe the card on the Knowledge screen and leave the industry step out, in `help-kb.json`, until their deployment turns it on.
+
+## Use it from the API and the CLI
+
+| Endpoint | Scope | What it does |
+| --- | --- | --- |
+| `GET /api/v1/starter-knowledge/industries` | `knowledge:read` | The industries in onboarding's order, with their names, group, version and languages |
+| `GET /api/v1/starter-knowledge` | `knowledge:read` | The business's industry and its live load: status, version and `latest_version`, language, origin, what failed or was left out, the owner's items it kept, each item with `changed`, and when it was reviewed |
+| `POST /api/v1/starter-knowledge` | `knowledge:write` | `{ "industry": "plumbing" }`: picks the industry and queues its starter knowledge, `202`, with `origin` `api`. Another industry replaces it; the same one retries a partial or failed load, or moves the business to a newer version |
+| `DELETE /api/v1/starter-knowledge` | `knowledge:write` | Removes it as **Remove** does: `{ "deleted": 21, "owner_kept": [...] }` |
+| `POST /api/v1/starter-knowledge/upgrades` | `knowledge:write`, an operator's platform key | [Moves businesses to a new version](#move-businesses-to-a-new-version) |
+
+- Where the switch is off, each answers 403 `forbidden`. An industry not on offer is a 400.
+- `api.starter_knowledge.applied`, `api.starter_knowledge.removed` and `api.starter_knowledge.upgrade_queued` go in `audit_logs`, with the industry and version.
+- `lobbystack starter industries`, `status`, `apply <industry>` and `remove` call them. `apply --wait` follows the load until it's done, and exits 1 when some of it couldn't be added. `lobbystack onboard` takes `starter: { industry: plumbing }` in a manifest: it adds the industry's starter knowledge to a business without it, changes another industry's, retries a partial or failed one, and notes a newer version without moving to it ([the CLI](../../mintlify/api/cli.mdx)).
+- Marking it reviewed is the dashboard's only ([API gaps](../reference/api-gaps.md)).
+
+## Move businesses to a new version
+
+A business keeps the template version it loaded. When an industry's template changes, its version goes up ([versions](../../packages/starter-knowledge/README.md#versions-and-upgrades)), and the deployment's operator moves the businesses on it, with an operator's platform key:
+
+```bash
+pnpm -s lobbystack starter upgrade --industry strata_management --plan
+pnpm -s lobbystack starter upgrade --industry strata_management --limit 100 --per-hour 60
+```
+
+- **What it takes:** active businesses whose live starter knowledge for the industry is on an older version, or in another language than their calls now open in, oldest first. `app.list_starter_knowledge_upgrades` (migration `0160`) finds them across businesses; only `lobbystack_worker` may run it.
+- **`--plan`** changes nothing and lists, for each business, what it would get: items added, rewritten, deleted and kept, and the titles of those someone changed, which stay as they are.
+- **Without it,** each business is queued in a transaction of its own, so one that fails is reported as `skipped` with `error` and the rest go on. `--limit`, 1 to 500 and 100 when left out, bounds a run, and "More businesses wait" asks for another. `--per-hour`, 1 to 1,000 and 60 when left out, spreads the loads' starts evenly over the hours ahead, so the worker and the embeddings see a trickle. The table shows when each starts.
+- **Left for later:** a business whose load is still running (`loading`), one already current (`up_to_date`) and one without starter knowledge. An industry dropped from the templates can't be upgraded (`industry_retired`), which is why the build refuses to drop one.
+- One business moves with `lobbystack starter apply <industry>`, or `POST /starter-knowledge` with the same industry.
+
+## Write and change the templates
+
+The templates are YAML and Markdown in `packages/starter-knowledge/templates/`, in the `lobbystack onboard` manifest's own field names. `pnpm starter:build` checks them and writes them into the package as TypeScript, so the worker never reads files at run time, and `scripts/starter-knowledge.test.ts` fails when what's built is behind them. How to write one, the checks, versions, languages and adding an industry are in [the templates' README](../../packages/starter-knowledge/README.md), and the prompt for a new industry's first draft is in `packages/starter-knowledge/authoring/prompt.md`.
+
+Every industry is at version 1, written on 2026-12-01. Each one's README says who has to review it: the maintainer for all of them, someone in the trade for the safety lines, and a French speaker for the French ([open items](../project/open-items.md)).
+
+## Switch it on
+
+Set `STARTER_KNOWLEDGE_ENABLED=true` on the admin, once the templates are reviewed ([variables](../deployment/guide/appendix-a-variables.md)). It shows the industry step, the Knowledge page's card and the API's routes. The worker loads whatever is queued either way. Switching it off hides them again; knowledge already added stays, and loads already queued finish.
+
+## Know how it's tested
+
+- **The templates:** `scripts/starter-knowledge.test.ts` fails when a template breaks a rule or what's built is behind it, checks that the checks refuse what they should, and fills every template for four sample businesses, from every fact to a name alone, reading each as a `lobbystack onboard` manifest. `packages/starter-knowledge/src/render.test.ts` checks the placeholders, the phone number and hours as sentences in English and French, the picker's order and the language a business gets.
+- **Loading,** against a real database, in `packages/domain/src/server/starterKnowledge.integration.test.ts`: a template written through the upload, FAQ, rule and service paths; a stopped load starting again without writing anything twice; managed answers following the facts but not the owner's edits; changing the industry and removing it, keeping what the owner changed; a partial load past the plan's storage and its retry; starter items left out of the summary and the setup guide; planning and running an upgrade, also into another language; the API's audits; and the onboarding step's industry saved with the completion, or nothing on a step not reached. `apps/worker/src/starterKnowledge.test.ts` checks the jobs' retries and the failed state.
+- **The dashboard:** `onboarding-industry-surface.test.tsx` and `starter-knowledge-card.test.tsx` in `apps/admin/src/components`, the routes' tests beside them, which answer 404 while the switch is off, and the browser journey `apps/admin/e2e/starter-knowledge.e2e.ts`, which picks Strata property management on the industry step, runs the worker's load, then reviews and removes it on the Knowledge page ([development](../development/README.md)).
+- **The API and the CLI:** `apps/admin/src/lib/public-api/routes.test.ts` checks the scopes, the 403 where it's off and that only an operator's platform key runs an upgrade; `packages/cli/src/starter.test.ts` and `onboard.test.ts` the commands and the manifest's `starter:`.
+
+## Know the limits
+
+- **Not tried on a real call:** the build was checked by tests and the browser journey only. A test call to a business with each industry's starter knowledge is still to do.
+- **No retrieval check yet:** each industry's `questions.yaml` lists callers' questions with the guides and FAQs that answer them, and the build checks only that those exist. A check that asks them through the receptionist's own search, and call scenarios for `pnpm voice:eval`, are [planned](../roadmap/starter-knowledge-next.md).
+- **Canada and the United States:** the safety lines say to call 911.
+- **English and French only.** Other call languages get the English.
+- **The owner can't move to a new version on the Knowledge page:** **Change industry** offers only another industry, and the operator's run or the CLI moves a business.

@@ -8,7 +8,7 @@ The trade's own safety lines weren't researched, so the template never says a tr
 
 | Version | Language | Status |
 | --- | --- | --- |
-| 1 | English | Written 2026-12-01. Waits for Yuri's review, and for a pest control technician to read it. |
+| 1 | English | Written 2026-12-01. Waits for the maintainer's review, and for a pest control technician to read it. |
 | 1 | French | Translated from the English 2026-12-01. Waits for a French speaker's review. |
 
 ## Safety lines and their sources

@@ -8,7 +8,7 @@ Its one safety line is about trees and power lines, taken from the electrical re
 
 | Version | Language | Status |
 | --- | --- | --- |
-| 1 | English | Written 2026-12-01. Waits for Yuri's review, and for someone who runs a landscaping or snow removal business to read it. |
+| 1 | English | Written 2026-12-01. Waits for the maintainer's review, and for someone who runs a landscaping or snow removal business to read it. |
 | 1 | French | Translated from the English 2026-12-01. Waits for a French speaker's review. |
 
 ## Safety lines and their sources

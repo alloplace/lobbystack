@@ -6,7 +6,7 @@ Starter knowledge for a hair salon, barbershop or spa: 3 guides, 12 answers, 2 r
 
 | Version | Language | Status |
 | --- | --- | --- |
-| 1 | English | Written 2026-12-01. Waits for Yuri's review, and for a stylist to check the safety lines. |
+| 1 | English | Written 2026-12-01. Waits for the maintainer's review, and for a stylist to check the safety lines. |
 | 1 | French | Translated from the English 2026-12-01. Waits for a French speaker's review. |
 
 ## Safety lines and their sources

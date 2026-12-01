@@ -8,7 +8,7 @@ Written for Canada and the US. Leases, notice periods and deposits follow each p
 
 | Version | Language | Status |
 | --- | --- | --- |
-| 1 | English | Written 2026-12-01. Waits for Yuri's review, and for a property manager to check the safety and fair housing lines. |
+| 1 | English | Written 2026-12-01. Waits for the maintainer's review, and for a property manager to check the safety and fair housing lines. |
 | 1 | French | Translated from the English 2026-12-01. Waits for a French speaker's review. |
 
 ## Safety and fair housing lines and their sources

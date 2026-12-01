@@ -6,5 +6,5 @@ Starter knowledge for any business whose industry isn't in the list: 3 guides an
 
 | Version | Language | Status |
 | --- | --- | --- |
-| 1 | English | Written 2026-12-01. Waits for Yuri's review. |
+| 1 | English | Written 2026-12-01. Waits for the maintainer's review. |
 | 1 | French | Translated from the English 2026-12-01. Waits for a French speaker's review. |

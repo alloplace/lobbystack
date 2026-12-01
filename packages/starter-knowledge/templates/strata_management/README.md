@@ -8,7 +8,7 @@ Written to British Columbia's strata terms (strata lot, council, bylaws, special
 
 | Version | Language | Status |
 | --- | --- | --- |
-| 1 | English | Written 2026-12-01. Waits for Yuri's review, and for a strata manager to check it. |
+| 1 | English | Written 2026-12-01. Waits for the maintainer's review, and for a strata manager to check it. |
 | 1 | French | Translated from the English 2026-12-01. Waits for a French speaker's review. |
 
 ## Sources
