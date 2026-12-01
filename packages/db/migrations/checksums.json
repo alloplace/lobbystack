@@ -157,6 +157,7 @@
   "0160_surveys.sql": "7762d41b43fcfb8fe839551c52cba7597bd87636e2a453fedf2f471943f8a98b",
   "0161_survey_responses.sql": "b62144316c5ce904870a1f2cc3b76f910a9fc2bc6a13dad24ad51dd2559ecb64",
   "0162_survey_answers.sql": "3faa42b73a67add0dbc4f617ed08e644394c6bf1034fa61d7dc33437e1dfb93b",
+  "0163_survey_cohorts.sql": "54424a8e1685bdbac4d5cdaaebaa8db9be3de0aaea3205976e39463084090752",
   "generated/0000_noisy_weapon_omega.sql": "faf67061a09ff1ea18aa3f660e71d4e00e3ba6fb4ef97c91d5881b44df4a7af9",
   "generated/0001_wet_mauler.sql": "02548b98bde85f9358272d1a996b5523d708c5899468e50ba906e8dc7c1a3886"
 }

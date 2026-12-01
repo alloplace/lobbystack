@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 
 import type { createDatabaseClient } from "./client";
 
-/** The tables surveys keep (migrations 0160 to 0162), each read and written by the dashboard and by the worker. */
-export const SURVEY_TABLES = ["surveys", "survey_versions", "survey_placements", "survey_responses", "survey_answers"] as const;
+/** The tables surveys keep (migrations 0160 to 0163), each read and written by the dashboard and by the worker. */
+export const SURVEY_TABLES = ["surveys", "survey_versions", "survey_placements", "survey_responses", "survey_answers", "survey_cohorts", "survey_response_cohorts"] as const;
 
 /**
  * The survey tables' grants that are missing: the dashboard and the worker

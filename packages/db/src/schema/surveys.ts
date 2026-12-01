@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migrations 0160 to 0162 add for surveys (docs/features/surveys.md).
+// The tables migrations 0160 to 0163 add for surveys (docs/features/surveys.md).
 // index.ts imports this module, through featureTables.ts, before it defines
 // its own tables, so nothing here may read one of them while this module
 // loads: only the references' callbacks, which Drizzle calls later, do.
@@ -160,5 +160,64 @@ export const surveyAnswers = pgTable(
   ],
 );
 
+/**
+ * A group of a survey's responses that a rule defines (migration 0163): up to
+ * five conditions on answers, joined by all or any, in the shape of shared's
+ * surveys/cohorts.ts. Each change of the rule raises `revision`;
+ * `appliedRevision` is the one the survey's earlier responses were last
+ * sorted by, so it is lower while a changed rule is still being applied. The
+ * survey must be the business's own (survey_cohorts_survey_fk), and two
+ * cohorts of a survey can't share a name (survey_cohorts_name_unique).
+ */
+export const surveyCohorts = pgTable(
+  "survey_cohorts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    surveyId: uuid("survey_id").notNull(),
+    /** rule: conditions on answers decide who belongs. */
+    kind: varchar("kind", { length: 16 }).$type<"rule">().default("rule").notNull(),
+    name: varchar("name", { length: 60 }).notNull(),
+    description: varchar("description", { length: 200 }).default("").notNull(),
+    rule: jsonb("rule").$type<Record<string, unknown>>().notNull(),
+    /** none: nobody is told. team: the team is told of each response that joins. */
+    alert: varchar("alert", { length: 16 }).$type<"none" | "team">().default("none").notNull(),
+    revision: integer("revision").default(1).notNull(),
+    appliedRevision: integer("applied_revision").default(0).notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("survey_cohorts_business_id_unique").on(table.businessId, table.id),
+    index("survey_cohorts_survey_idx").on(table.businessId, table.surveyId, table.createdAt),
+    uniqueIndex("survey_cohorts_name_unique").on(table.surveyId, sql`lower(${table.name})`),
+  ],
+);
+
+/**
+ * One response's place in one cohort (migration 0163), with the comparison
+ * that put it there and the cohort's revision whose rule did. Written once a
+ * response is over, and again for every response when the cohort's rule
+ * changes. The response and the cohort must be the business's own
+ * (survey_response_cohorts_response_fk, survey_response_cohorts_cohort_fk),
+ * and a membership goes with either.
+ */
+export const surveyResponseCohorts = pgTable(
+  "survey_response_cohorts",
+  {
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    responseId: uuid("response_id").notNull(),
+    cohortId: uuid("cohort_id").notNull(),
+    /** The conditions that held, in a few signs. */
+    reason: varchar("reason", { length: 500 }).notNull(),
+    revision: integer("revision").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.responseId, table.cohortId] }),
+    index("survey_response_cohorts_cohort_idx").on(table.businessId, table.cohortId, table.responseId),
+    index("survey_response_cohorts_response_idx").on(table.businessId, table.responseId),
+  ],
+);
+
 /** The survey tables, for the schema object. */
-export const surveyTables = { surveys, surveyVersions, surveyPlacements, surveyResponses, surveyAnswers };
+export const surveyTables = { surveys, surveyVersions, surveyPlacements, surveyResponses, surveyAnswers, surveyCohorts, surveyResponseCohorts };
