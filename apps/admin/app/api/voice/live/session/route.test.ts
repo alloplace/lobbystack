@@ -319,6 +319,13 @@ describe("POST /api/voice/live/session", () => {
         expect(mocks.startSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { ...response, test: false });
       });
 
+      it("names the QR sign that brought the caller to the page, when the widget's session has one", async () => {
+        const entryLinkId = "00000000-0000-4000-8000-0000000000c1";
+        mocks.access.mockResolvedValue({ ...widget, receptionistId: kitsilanoId, entryLinkId });
+        expect((await start("lobbystack-widget")).status).toBe(201);
+        expect(mocks.startSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { ...response, test: false, entryLinkId });
+      });
+
       it("marks the response of a call from the dashboard as the team's own try", async () => {
         mocks.access.mockResolvedValue({ businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-dashboard-test-call", dashboardTestCall: true, receptionistId: kitsilanoId });
         expect((await start("lobbystack-dashboard-test-call", { receptionistId: kitsilanoId })).status).toBe(201);

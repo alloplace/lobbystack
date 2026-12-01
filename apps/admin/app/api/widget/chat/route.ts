@@ -196,7 +196,8 @@ async function answerChat(request: Request) {
           // business's when the widget is translated into it, or else English.
           const locale: InterfaceLocale = body.locale ?? normalizeInterfaceLocale(session.config.localeOverride) ?? normalizeInterfaceLocale(session.defaultLocale) ?? "en";
           // A chat whose receptionist runs a survey is the survey: its response, as this message finds it.
-          const surveyChat = await openChatSurvey(context, { snapshot: activeSnapshot, conversationId, locale });
+          // One that starts now names the QR sign that brought the visitor, when the session has one.
+          const surveyChat = await openChatSurvey(context, { snapshot: activeSnapshot, conversationId, locale, entryLinkId: session.entryLinkId });
           const agentInput = {
             model: model!,
             context: {

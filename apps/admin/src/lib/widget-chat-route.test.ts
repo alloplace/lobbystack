@@ -721,6 +721,13 @@ describe("POST /api/widget/chat", () => {
       expect(agentContext().surveyChat).toEqual({ responseId, definition, status: "started", answers: {}, opening: "Thanks for taking our visit survey. Pouvons-nous commencer ?", rotation: 0x3f2a9c10, today: "2026-11-30" });
     });
 
+    it("names the QR sign that brought the visitor, when the chat's session has one", async () => {
+      const entryLinkId = "00000000-0000-4000-8000-0000000000c1";
+      mocks.resolveWidgetSessionAccess.mockResolvedValue({ ok: true, session: { ...session, receptionistId: kitsilanoId, entryLinkId } });
+      await readSse(await POST(widgetRequest()));
+      expect(mocks.openChatSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { businessId, conversationId, survey: { id: survey.id, versionId: survey.versionId, definition }, receptionistId: kitsilanoId, entryLinkId });
+    });
+
     it("goes on with the version and the answers the chat's response has, whatever the survey asks now", async () => {
       const asked = { ...definition, opening: "Thanks for answering three questions.", questions: [...definition.questions, { key: "why", label: "Why", ask: "Why is that?", type: "text" as const, required: false }] };
       const answers = { recommend: { status: "answered", value: 4 } };

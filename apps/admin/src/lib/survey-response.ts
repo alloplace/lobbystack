@@ -12,14 +12,15 @@ import { reportServerError } from "@/lib/error-reporting";
  * (docs/features/surveys.md). `snapshot` is the receptionist's view the call
  * was opened with, the one the voice model's instructions were built from, so
  * the response names the version the caller is asked. A call without a survey
- * starts nothing.
+ * starts nothing. `entryLinkId` is the QR sign that brought the caller to the
+ * page they call from, when the page's chat session names one.
  *
  * The call doesn't wait for it, and a failure is reported, not thrown: the
  * call goes on, and only its answers would go unread.
  */
 export function startCallSurveyResponse(
   domain: ReturnType<typeof createWorkerDomainContext>,
-  input: { businessId: string; snapshot: Pick<BusinessContextSnapshot, "survey" | "receptionist">; callId: string; channel: "voice" | "web_voice"; test?: boolean | undefined },
+  input: { businessId: string; snapshot: Pick<BusinessContextSnapshot, "survey" | "receptionist">; callId: string; channel: "voice" | "web_voice"; test?: boolean | undefined; entryLinkId?: string | undefined },
 ): void {
   const survey = input.snapshot.survey;
   if (!survey) return;
@@ -31,6 +32,7 @@ export function startCallSurveyResponse(
     channel: input.channel,
     callId: input.callId,
     test: input.test === true,
+    ...(input.entryLinkId ? { entryLinkId: input.entryLinkId } : {}),
   }).catch((error: unknown) => reportServerError(error, { operation: "survey.response_start", channel: input.channel }));
 }
 
@@ -40,6 +42,8 @@ export function startCallSurveyResponse(
  * chat's response, started with the chat, and the answers saved so far.
  * `snapshot` is the view of the receptionist that answers the chat, and
  * `locale` the widget's language, which the opening the visitor read was in.
+ * `entryLinkId` is the QR sign that brought the visitor, when the chat's
+ * session names one: a response that starts now names it.
  *
  * Nothing for a chat that runs no survey, and for one the receptionist or the
  * team had replied in before its receptionist was given the survey. A
@@ -48,7 +52,7 @@ export function startCallSurveyResponse(
  */
 export async function openChatSurvey(
   domain: ReturnType<typeof createWorkerDomainContext>,
-  input: { snapshot: Pick<BusinessContextSnapshot, "businessId" | "survey" | "receptionist" | "timezone">; conversationId: string; locale: InterfaceLocale },
+  input: { snapshot: Pick<BusinessContextSnapshot, "businessId" | "survey" | "receptionist" | "timezone">; conversationId: string; locale: InterfaceLocale; entryLinkId?: string | undefined },
 ): Promise<SurveyChat | undefined> {
   const survey = input.snapshot.survey;
   if (!survey) return undefined;
@@ -58,6 +62,7 @@ export async function openChatSurvey(
       conversationId: input.conversationId,
       survey: { id: survey.id, versionId: survey.versionId, definition: survey.definition },
       receptionistId: input.snapshot.receptionist?.id,
+      ...(input.entryLinkId ? { entryLinkId: input.entryLinkId } : {}),
     });
     if (!response) return undefined;
     const now = DateTime.now().setZone(input.snapshot.timezone);

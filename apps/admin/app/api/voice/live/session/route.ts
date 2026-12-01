@@ -185,7 +185,7 @@ async function startBrowserCall(request: Request) {
       ]);
       timing.mark("attach");
       // A call that runs a survey starts its response, which names the version the caller is asked. A call from the dashboard is the team trying it.
-      startCallSurveyResponse(domain, { businessId: access.businessId, snapshot, callId, channel: "web_voice", test: access.dashboardTestCall });
+      startCallSurveyResponse(domain, { businessId: access.businessId, snapshot, callId, channel: "web_voice", test: access.dashboardTestCall, entryLinkId: access.entryLinkId });
       // Where the wait before the call connects went, for the logs.
       logEvent("info", "live.browser_start", { widgetId: access.widgetId, model: sessionConfig.model, ...timing.stages(), ...(recordedGreeting ? { greetingRecording: recordedGreeting.play } : {}) });
       // GPT-Live writes no transcript for the greeting's recording, so the
