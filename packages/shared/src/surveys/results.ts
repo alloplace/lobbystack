@@ -211,6 +211,24 @@ function dateFigures(values: readonly Counted[]): SurveyFigures {
 }
 
 /**
+ * A survey's questions as its results list them, by key: the current
+ * version's first, in its order, then the ones only earlier versions asked,
+ * newest version first. A question is listed as the newest version that asks
+ * it has it, the current one before any other. `current` is the version
+ * conversations run now, or the newest when that isn't one of `versions`,
+ * and `newestFirst` has it first. A cohort's rule names these questions too
+ * (cohorts.ts), so a rule and the results never mean two different ones.
+ */
+export function surveyListedQuestions(versions: readonly SurveyResultsVersion[], currentVersionId?: string | null | undefined): { current: SurveyResultsVersion | undefined; newestFirst: SurveyResultsVersion[]; listed: Map<string, SurveyQuestion> } {
+  const sorted = [...versions].sort((a, b) => b.version - a.version);
+  const current = sorted.find((version) => version.id === currentVersionId) ?? sorted[0];
+  const newestFirst = current ? [current, ...sorted.filter((version) => version !== current)] : [];
+  const listed = new Map<string, SurveyQuestion>();
+  for (const version of newestFirst) for (const question of version.definition.questions) if (!listed.has(question.key)) listed.set(question.key, question);
+  return { current, newestFirst, listed };
+}
+
+/**
  * Each question's result, from the survey's versions and the counts of the
  * responses in view. The current version's questions come first, in its
  * order, then the ones only earlier versions asked, newest version first: a
@@ -225,13 +243,9 @@ export function surveyQuestionResults(input: {
   statusCounts: readonly SurveyStatusCount[];
   valueCounts: readonly SurveyValueCount[];
 }): SurveyQuestionResult[] {
-  const versions = [...input.versions].sort((a, b) => b.version - a.version);
-  const current = versions.find((version) => version.id === input.currentVersionId) ?? versions[0];
+  const { current, newestFirst, listed } = surveyListedQuestions(input.versions, input.currentVersionId);
   if (!current) return [];
-  const newestFirst = [current, ...versions.filter((version) => version !== current)];
-  const asked = new Map(versions.map((version) => [version.id, new Map(version.definition.questions.map((question) => [question.key, question]))]));
-  const listed = new Map<string, SurveyQuestion>();
-  for (const version of newestFirst) for (const question of version.definition.questions) if (!listed.has(question.key)) listed.set(question.key, question);
+  const asked = new Map(newestFirst.map((version) => [version.id, new Map(version.definition.questions.map((question) => [question.key, question]))]));
 
   return [...listed.values()].map((question) => {
     const sameType = (versionId: string) => asked.get(versionId)?.get(question.key)?.type === question.type;
