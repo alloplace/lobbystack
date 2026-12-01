@@ -1,5 +1,7 @@
 // The worker's industry starter knowledge jobs (docs/features/starter-knowledge.md).
-// handlers.ts sends each of them here.
+// handlers.ts sends each of them here from one case of its switch. That case
+// names all three: the release gate's drift check looks for every job type in
+// handlers.ts, and a case each would take that file past its size budget.
 import type { JobEnvelope } from "@lobbystack/contracts";
 import { loadStarterKnowledge, markStarterKnowledgeLoadFailed, refreshStarterFacts, runStarterKnowledgeUpgrade } from "@lobbystack/domain";
 import type { JobExecution, JobResult, WorkerDependencies } from "./handlers";
@@ -56,8 +58,3 @@ export const starterKnowledgeJobs: Record<StarterKnowledgeJobType, StarterKnowle
   "knowledge.refreshStarterFacts": refreshFacts,
   "knowledge.upgradeStarter": upgradeStarter,
 };
-
-/** Whether a job is one of these, which handlers.ts sends here before its switch. */
-export function isStarterKnowledgeJob(type: string): type is StarterKnowledgeJobType {
-  return Object.hasOwn(starterKnowledgeJobs, type);
-}

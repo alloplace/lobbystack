@@ -37,7 +37,7 @@ import { getMeter, logEvent, reportError, reportWarning, withCallContext } from 
 import { bucketOutboxBacklog, getPostHogDistinctIdForBusinessSystem, redactTelemetryProperties, type TelemetryProperties } from "@lobbystack/telemetry";
 import { refreshActivity } from "./activity";
 import { billingJobs } from "./billing";
-import { isStarterKnowledgeJob, starterKnowledgeJobs } from "./starterKnowledge";
+import { starterKnowledgeJobs } from "./starterKnowledge";
 import { businessIdOrThrow } from "./jobInput";
 
 const ragMeter = getMeter("lobbystack-rag");
@@ -291,8 +291,9 @@ export async function handleJob(job: JobEnvelope, dependencies: WorkerDependenci
 
 async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, execution: JobExecution = {}): Promise<JobResult> {
   const businessId = job.businessId;
-  if (isStarterKnowledgeJob(job.type)) return await starterKnowledgeJobs[job.type](job, dependencies, execution);
   switch (job.type) {
+    case "knowledge.loadStarter": case "knowledge.refreshStarterFacts": case "knowledge.upgradeStarter":
+      return await starterKnowledgeJobs[job.type](job, dependencies, execution);
     case "phoneVerification.send": {
       // Retired onboarding step. Drain a queued send without contacting a
       // personal phone or re-entering the removed verification stages.
