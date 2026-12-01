@@ -266,6 +266,8 @@ describe.skipIf(!client)("industry starter knowledge", () => {
   it("is partial past the plan's knowledge storage, and a retry adds the rest", async () => {
     await rollbackTest(async (tx) => {
       const { db, businessId, ownerId, apply, load, asMigrator, inTransaction } = await seed(tx);
+      // With the business's product analytics on, each run of the load is counted for the rollout's measures.
+      await asMigrator(() => tx.update(businesses).set({ telemetryEnabled: true }).where(eq(businesses.id, businessId)));
       const limit = (await inTransaction((inner) => loadBusinessPlanLimits(inner, businessId))).limits.knowledgeStorageBytes;
       expect(limit).toBeGreaterThan(0);
       // The business's own text already fills the plan.
@@ -283,6 +285,13 @@ describe.skipIf(!client)("industry starter knowledge", () => {
       await asMigrator(() => tx.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, ownId)));
       expect((await apply("strata_management")).load).toMatchObject({ id: loadId, status: "queued" });
       expect(await load(loadId)).toEqual({ status: "loaded", written: strata.template.files.length, kept: itemCount(strata) - strata.template.files.length, deleted: 0, failed: 0 });
+
+      const runs = await asMigrator(() => tx.select({ properties: productEvents.properties }).from(productEvents).where(and(eq(productEvents.businessId, businessId), eq(productEvents.name, "knowledge.starter_loaded"))));
+      // One transaction gives both rows the same time, so they're put in order by status.
+      expect(runs.map((row) => row.properties).sort((a, b) => String(a.status).localeCompare(String(b.status)))).toEqual([
+        expect.objectContaining({ industry: "strata_management", status: "loaded", version: strata.version, locale: "en", origin: "knowledge_page", written: strata.template.files.length, kept: itemCount(strata) - strata.template.files.length, failed: 0 }),
+        expect.objectContaining({ industry: "strata_management", status: "partial", version: strata.version, locale: "en", origin: "knowledge_page", written: itemCount(strata) - strata.template.files.length, kept: 0, failed: strata.template.files.length }),
+      ]);
     });
   });
 
