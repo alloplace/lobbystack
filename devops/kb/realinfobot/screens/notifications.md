@@ -6,11 +6,11 @@ Choose which events send you an alert by email or text message and, for owners a
 - Who can use it: Everyone on the team can open Notifications and choose their own alerts. Only owners and admins see **Emails after each call**, which decides for the whole business who can get an email after each call and what it holds.
 - Address: https://ca.realinfobot.com/settings/notifications
 
-Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, survey alert, cohort alert, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
+Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, survey alert, cohort alert, QR sign alert, many survey responses, burst of responses, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
 
 ## What the Notifications screen is for
 
-Alerts tell you when something needs your attention: a caller left a message, a customer sent a text, a survey response joined a cohort your team follows, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.
+Alerts tell you when something needs your attention: a caller left a message, a customer sent a text, a survey response joined a cohort your team follows, one QR sign brought many survey responses in a short time, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.
 
 Notifications are personal. Each person on the team sets their own, for each business they belong to, and your choices never change what anyone else gets.
 
@@ -19,7 +19,7 @@ Owners and admins also decide whether the team can get an email after each call,
 ## What you see on the Notifications screen
 
 - **Channels**: Two switches, **Email** and **SMS**, that turn each way of reaching you on or off. While a channel is off, its column disappears from the tables below and you get nothing that way.
-- **Communication**: Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds.
+- **Communication**: Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, **Many survey responses from one QR sign**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds.
 - **Emails after each call**: For owners and admins only. Sets who on the team can get an email after each call and what it holds.
 - **System issues**: Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed** and **Webhook endpoint turned off**.
 
@@ -35,6 +35,10 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 - **Voice message captured**: When a caller leaves a message during a call.
 - **New text message**: When a customer texts your business number.
 - **Survey response joined a cohort**: When a new response to a survey joins a cohort that alerts the team. An owner or admin turns that on for a cohort with **Alert the team**, on the survey's results. The alert names the survey and the cohort and holds none of the answers, and its email has a button that opens the response. An alert for a repeat, another response from a person the survey already counts, says that it is one.
+- **Many survey responses from one QR sign**: When one QR sign brings 10 responses to a survey within an hour, which is worth a look before you trust the survey's numbers. Test conversations and repeat responses are not counted. The alert names the survey and the sign and holds none of the answers, and its email has a button that opens the survey's results at that sign. It comes at most once a day for each sign.
+
+## Communication, on the Notifications screen (continued)
+
 - **Call summary or Call transcript**: An email after each call in which the caller spoke, with what happened and either a link to the call or the whole conversation. It goes by email only, so its **SMS** box is a dash, and it starts off. If your business doesn't send it to you, the row says why and you can't turn it on, though you can still turn it off.
 
 ## Emails after each call, on the Notifications screen
@@ -130,6 +134,14 @@ Check that **Email** is on under **Channels** and that the alert is ticked in th
 ## Survey response joined a cohort is ticked, but no alerts come. Why? (Notifications screen)
 
 The alert is sent only for a cohort that has **Alert the team** on, and only for a response that joins it after that, once its conversation is over. Ask an owner or admin to open the survey's results, select **Edit** in the cohort's menu and turn on **Alert the team**.
+
+## An alert says one QR sign brought many survey responses. What should I do? (Notifications screen)
+
+Open the survey's results with the button in the email, or select the sign under **QR sign** in the top row, and read the responses it brought. At an event or on a busy day, many people answering within an hour is what you would expect, and there is nothing to do. If the responses look alike or came seconds apart, one person may have answered again and again, so keep that in mind when you read the numbers.
+
+## Phone calls to my survey line were very busy, but no alert came. Why? (Notifications screen)
+
+The alert watches QR signs only. A phone call and a conversation on your own website come from no sign, so they never send it. A person who calls again from the same number within the days the survey sets counts once, and their other calls are left out as repeats.
 
 ## I turned on SMS but I don't get any texts. Why? (Notifications screen)
 

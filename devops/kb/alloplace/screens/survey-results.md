@@ -6,7 +6,7 @@ Read what people answered to one survey: how many responded and how far they got
 - Who can use it: Everyone on the team can read a survey's results and its cohorts, open a response and export the responses. Only owners and admins can add, change and remove cohorts. On this screen and in the export, a respondent's name, phone number and email show only when they agreed to a follow-up.
 - Address: `/agent/surveys/{surveyId}/results`
 
-Also known as: survey answers, survey report, survey responses, NPS, net promoter score, recommend score, export responses, CSV export, survey charts, cohorts, segments, groups of responses, detractors, cohort alert, alert the team, low score alert, repeat responses, duplicate responses, answered twice, same person.
+Also known as: survey answers, survey report, survey responses, NPS, net promoter score, recommend score, export responses, CSV export, survey charts, cohorts, segments, groups of responses, detractors, cohort alert, alert the team, low score alert, repeat responses, duplicate responses, answered twice, same person, many responses from one sign, QR sign alert.
 
 ## What the Survey results screen is for
 
@@ -195,11 +195,13 @@ The columns of the file, in order. The headings and the file's own words are in 
 - Every response that joins a cohort with **Alert the team** on sends an alert, so the switch suits a cohort that few responses join.
 - The button in an alert's email opens its response even when the results leave it out, as they do a test conversation or a repeat. When the survey no longer has the response, the page says so in its place.
 - A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.
-- Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.
-- An export holds the newest 20,000 responses in view at most. For more, export one period at a time.
 
 ## Good to know about the Survey results screen (continued)
 
+- When one QR sign brings 10 responses within an hour, everyone on the team who takes the alert **Many survey responses from one QR sign** gets it, at most once a day for each sign. Test conversations and repeats are not counted. The button in its email opens this screen with the sign selected under **QR sign**.
+- A browser that keeps nothing between visits counts as a new person each time, and so does everyone a sign's address was passed on to. That alert is how you learn of it, since the results can't tell such responses from any others.
+- Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.
+- An export holds the newest 20,000 responses in view at most. For more, export one period at a time.
 - In the file, a text that starts with a plus, minus, equals or at sign gets an apostrophe in front, so a spreadsheet shows it as text and never runs it as a formula. A phone number is such a text.
 
 ## Why does a question show only counts, with no score and no shares? (Survey results screen)
@@ -241,6 +243,10 @@ Only owners and admins see **Add cohort** and the cohorts' menus. For them, **Ad
 ## A cohort has Alert the team on, but I get no alert. Why? (Survey results screen)
 
 Each person chooses their own alerts. Open **Settings**, select the **Notifications** tab, and check that **Email** or **SMS** is on under **Channels** and that **Survey response joined a cohort** is ticked in that column. An alert is sent only for a response that joins the cohort after the switch was turned on, once its conversation is over. A call's answers are read shortly after the call ends, so its alert comes then.
+
+## One QR sign brought many responses in a short time. Can I trust them? (Survey results screen)
+
+Select the sign under **QR sign** in the top row and read its responses in the list. At an event or on a busy day they are what you would expect. Responses that look alike or came seconds apart may be one person answering again and again, which the results can't rule out. To get an alert when a sign brings 10 responses within an hour, open **Settings**, select the **Notifications** tab and tick **Many survey responses from one QR sign**.
 
 ## Why is a list such as QR sign missing from the top row? (Survey results screen)
 
