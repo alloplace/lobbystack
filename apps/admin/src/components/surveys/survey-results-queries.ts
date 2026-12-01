@@ -109,8 +109,11 @@ export const surveyFiguresQueryKey = (businessId: string | undefined, surveyId: 
 
 export const surveyResponsesQueryKey = (businessId: string | undefined, surveyId: string, query: URLSearchParams) => [...surveyResultsQueryKey(businessId, surveyId), "responses", query.toString()] as const;
 
-/** What a survey's figures and its lists of responses are cached under, in every view: what goes stale when responses change cohorts. */
-export const surveyCountedQueryKeys = (businessId: string | undefined, surveyId: string) => [[...surveyResultsQueryKey(businessId, surveyId), "figures"], [...surveyResultsQueryKey(businessId, surveyId), "responses"]] as const;
+/** One response of a survey, read by its id for a link that names it. */
+export const surveyResponseQueryKey = (businessId: string | undefined, surveyId: string, responseId: string) => [...surveyResultsQueryKey(businessId, surveyId), "response", responseId] as const;
+
+/** What a survey's figures, its lists of responses and a response read by its id are cached under, in every view: what goes stale when responses change cohorts. */
+export const surveyCountedQueryKeys = (businessId: string | undefined, surveyId: string) => [[...surveyResultsQueryKey(businessId, surveyId), "figures"], [...surveyResultsQueryKey(businessId, surveyId), "responses"], [...surveyResultsQueryKey(businessId, surveyId), "response"]] as const;
 
 /** The survey's results for the responses a query leaves in view. */
 export async function fetchSurveyResults(businessId: string, surveyId: string, query: URLSearchParams): Promise<SurveyResultsData> {
@@ -125,7 +128,16 @@ export async function fetchSurveyResponses(businessId: string, surveyId: string,
   return await requestJson<SurveyResponsePageData>(address(businessId, surveyId, "responses", paged));
 }
 
-/** The dashboard page that shows a survey's results. */
-export function surveyResultsPath(surveyId: string): string {
-  return `/agent/surveys/${encodeURIComponent(surveyId)}/results`;
+/**
+ * One response of a survey by its id, with the version it answered, or null
+ * when the survey has none with that id. The view doesn't matter to it: a
+ * test conversation or a response from before the period is given too.
+ */
+export async function fetchSurveyResponse(businessId: string, surveyId: string, responseId: string): Promise<{ response: SurveyResponseData; version: SurveyResponsePageData["versions"][number] | undefined } | null> {
+  const page = await requestJson<SurveyResponsePageData>(address(businessId, surveyId, "responses", new URLSearchParams({ response: responseId })));
+  const response = page.responses.find((entry) => entry.id === responseId);
+  return response ? { response, version: page.versions.find((version) => version.id === response.versionId) } : null;
 }
+
+/** The dashboard page that shows a survey's results, which a link can open at a cohort and a response. */
+export { surveyResultsPath } from "@lobbystack/shared";

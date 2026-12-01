@@ -5,7 +5,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 
 import { billingAccounts, businesses, createDatabaseClient, outboxMessages, surveyAnswers, surveyCohorts, surveyResponseCohorts, surveyResponses, users } from "@lobbystack/db";
 import { createReceptionistInTransaction, createSurveyInTransaction, publishSurveyInTransaction, readSurveyCohortSortJob, sortSurveyCohortsPage, updateSurveyInTransaction } from "@lobbystack/domain";
-import { SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
+import { SURVEY_DEFINITION_FORMAT, surveyResultsPath, type SurveyDefinition } from "@lobbystack/shared";
 
 import onboarding from "../public/locales/en/onboarding.json" with { type: "json" };
 import settingsCopy from "../public/locales/en/settings.json" with { type: "json" };
@@ -18,13 +18,16 @@ import { completeSignupEmailVerification, isolateAuthRateLimit } from "./fixture
 // answers, the survey's earlier responses are sorted by it, the page counts
 // them by itself once that is done, the cohort narrows the figures and the
 // list, a response says what put it there, the file names each response's
-// cohorts, a cohort is asked to alert the team, and a cohort is changed and
-// removed. The owner then finds the alert among their own notifications and
-// turns it off for themselves. The responses are written straight into the
-// database as a settled conversation leaves them. A journey runs no worker,
-// so it runs the pages of the sorting job itself, through the function the
-// worker's job calls, and no alert is sent in it: what sends one is checked
-// against the database (surveyCohortAlerts.integration.test.ts).
+// cohorts, a cohort is asked to alert the team, the address the button in
+// its alert's email leads to opens the results at the cohort with the
+// response beside them, and a cohort is changed and removed. The owner then
+// finds the alert among their own notifications and turns it off for
+// themselves. The responses are written straight into the database as a
+// settled conversation leaves them. A journey runs no worker, so it runs the
+// pages of the sorting job itself, through the function the worker's job
+// calls, and no alert is sent in it: what sends one is checked against the
+// database (surveyCohortAlerts.integration.test.ts), and the address its
+// email's button has by the email's own tests (templates.test.ts).
 
 const password = "Survey-Cohorts-Password-123!";
 const copy = surveysCopy.cohorts;
@@ -241,7 +244,8 @@ test("an owner adds a cohort to a survey, sees its earlier responses sorted, nar
     await adding.getByRole("button", { name: copy.dialog.add, exact: true }).click();
     const unhappy = await saved;
     expect(unhappy.status()).toBe(201);
-    expect((await unhappy.json() as { cohort: { alert: string } }).cohort.alert).toBe("team");
+    const unhappyCohort = (await unhappy.json() as { cohort: { id: string; alert: string } }).cohort;
+    expect(unhappyCohort.alert).toBe("team");
     await expect(adding).toHaveCount(0);
     await expect(row("Unhappy after treatment").locator("[data-rule]")).toHaveText("Recommend is at most 6 and Visit type is Treatment");
     // The card marks the cohort that alerts the team, and only that one.
@@ -252,6 +256,19 @@ test("an owner adds a cohort to a survey, sees its earlier responses sorted, nar
     // The view is still the detractors', so the new cohort shows how far it overlaps them: all of it.
     await expect(row("Unhappy after treatment").locator("[data-count]")).toHaveText("2", { timeout: 20_000 });
     expect(await places()).toBe(7);
+
+    // The button in the email of this cohort's alert leads to the response itself: the results open at the cohort, with the response beside them.
+    await page.goto(surveyResultsPath(seeded.surveyId, { cohortId: unhappyCohort.id, responseId: seeded.newestId }));
+    await expect(panel.locator("[data-cohort]")).toHaveCount(2);
+    await expect(panel.locator("[data-cohort]").filter({ hasText: "Unhappy after treatment" }).locator(".ph-mask")).toHaveText("Recommend is at most 6 and Visit type is Treatment");
+    await expect(panel).toHaveCSS("opacity", "1");
+    await page.screenshot({ path: testInfo.outputPath("survey-cohort-linked-response.png") });
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    // Behind it the page is the cohort's: its two responses, and its name where a cohort is chosen.
+    await expect(page.getByLabel(copy.filter, { exact: true })).toHaveValue(unhappyCohort.id);
+    await expect(list.locator("tbody tr")).toHaveCount(2);
+    await expect(list.locator("tbody tr").first()).toHaveAttribute("data-response", seeded.newestId);
 
     // Every response again: the file names each one's cohorts in one column.
     await page.getByRole("button", { name: results.filters.clear, exact: true }).click();

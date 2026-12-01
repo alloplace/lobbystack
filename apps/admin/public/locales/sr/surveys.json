@@ -480,6 +480,10 @@
         "edit": "Izmenio tim"
       }
     },
+    "linked": {
+      "gone": "Odgovor koji ovaj link otvara više nije među odgovorima ove ankete.",
+      "unavailable": "Odgovor koji ovaj link otvara trenutno ne može da se učita. Učitajte stranicu ponovo."
+    },
     "export": {
       "button": "Izvezi CSV",
       "reading_one": "Čita se {{count}} odgovor",

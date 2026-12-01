@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchSurveyResponses, fetchSurveyResults, shiftSurveyDay, surveyCountedQueryKeys, surveyFiguresQueryKey, surveyPeriodRange, surveyResponsesQueryKey, surveyResultsPath, surveyResultsQuery, surveyResultsQueryKey, surveyViewIsNarrowed, SURVEY_RESULTS_EVERYTHING, type SurveyResultsPeriod, type SurveyResultsView } from "./survey-results-queries";
+import { fetchSurveyResponse, fetchSurveyResponses, fetchSurveyResults, shiftSurveyDay, surveyCountedQueryKeys, surveyFiguresQueryKey, surveyPeriodRange, surveyResponseQueryKey, surveyResponsesQueryKey, surveyResultsPath, surveyResultsQuery, surveyResultsQueryKey, surveyViewIsNarrowed, SURVEY_RESULTS_EVERYTHING, type SurveyResultsPeriod, type SurveyResultsView } from "./survey-results-queries";
 import { surveysQueryKey } from "./survey-queries";
 
 afterEach(() => {
@@ -113,16 +113,22 @@ describe("the keys results are kept under", () => {
     expect(surveyFiguresQueryKey("business", "survey-1", one)).toEqual(surveyFiguresQueryKey("business", "survey-1", new URLSearchParams({ channel: "voice" })));
   });
 
-  it("name what was counted, in every view: the figures and the lists of responses, and nothing else of the survey's", () => {
-    const [figures, responses] = surveyCountedQueryKeys("business", "survey-1");
+  it("name what was counted, in every view: the figures, the lists of responses and a response read by its id, and nothing else of the survey's", () => {
+    const [figures, responses, response] = surveyCountedQueryKeys("business", "survey-1");
     for (const query of [new URLSearchParams(), new URLSearchParams({ channel: "voice", cohort: "c-1" })]) {
       expect(surveyFiguresQueryKey("business", "survey-1", query).slice(0, figures.length)).toEqual([...figures]);
       expect(surveyResponsesQueryKey("business", "survey-1", query).slice(0, responses.length)).toEqual([...responses]);
     }
+    // A response read by its id names its cohorts as the lists do, and is kept apart from them.
+    const one = surveyResponseQueryKey("business", "survey-1", "response-1");
+    expect(one.slice(0, response.length)).toEqual([...response]);
+    expect(one.slice(0, responses.length)).not.toEqual([...responses]);
+    expect(one).not.toEqual(surveyResponseQueryKey("business", "survey-1", "response-2"));
     // Longer than the survey's own key, so reading the counts again reads nothing else kept under it.
     const all = surveyResultsQueryKey("business", "survey-1");
     expect(figures.length).toBeGreaterThan(all.length);
     expect(responses.length).toBeGreaterThan(all.length);
+    expect(response.length).toBeGreaterThan(all.length);
     expect(figures).not.toEqual(responses);
     expect(surveyCountedQueryKeys("business", "survey-2")[0]).not.toEqual(figures);
   });
@@ -154,10 +160,24 @@ describe("reading results", () => {
     await fetchSurveyResponses("business", "survey-1", query);
     expect(Object.fromEntries(asked().searchParams)).toEqual({ from: "2026-11-01", to: "2026-11-30", businessId: "business" });
   });
+
+  it("asks for one response by its id and no view, and gives it with the version it answered", async () => {
+    const asked = answerWith({ responses: [{ id: "response-1", versionId: "version-2" }], versions: [{ id: "version-1", version: 1 }, { id: "version-2", version: 2 }], nextCursor: null });
+    expect(await fetchSurveyResponse("business", "survey/1", "response-1")).toEqual({ response: { id: "response-1", versionId: "version-2" }, version: { id: "version-2", version: 2 } });
+    expect(asked().pathname).toBe("/api/surveys/survey%2F1/responses");
+    expect(Object.fromEntries(asked().searchParams)).toEqual({ response: "response-1", businessId: "business" });
+  });
+
+  it("gives nothing for a response the survey doesn't have, which the route answers with an empty page", async () => {
+    answerWith({ responses: [], versions: [], nextCursor: null });
+    expect(await fetchSurveyResponse("business", "survey-1", "response-1")).toBeNull();
+  });
 });
 
 describe("the results page's address", () => {
-  it("is under the survey", () => {
+  it("is under the survey, and can name a cohort and a response for the page to open at", () => {
     expect(surveyResultsPath("00000000-0000-4000-8000-0000000000b1")).toBe("/agent/surveys/00000000-0000-4000-8000-0000000000b1/results");
+    expect(surveyResultsPath("00000000-0000-4000-8000-0000000000b1", { cohortId: "00000000-0000-4000-8000-0000000000c1", responseId: "00000000-0000-4000-8000-0000000000a1" }))
+      .toBe("/agent/surveys/00000000-0000-4000-8000-0000000000b1/results?cohort=00000000-0000-4000-8000-0000000000c1&response=00000000-0000-4000-8000-0000000000a1");
   });
 });

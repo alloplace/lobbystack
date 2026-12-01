@@ -480,6 +480,10 @@
         "edit": "Cambiado por el equipo"
       }
     },
+    "linked": {
+      "gone": "La respuesta que abre este enlace ya no está entre las respuestas de esta encuesta.",
+      "unavailable": "No se pudo cargar la respuesta que abre este enlace. Recargue la página para intentarlo de nuevo."
+    },
     "export": {
       "button": "Exportar CSV",
       "reading_one": "Leyendo {{count}} respuesta",

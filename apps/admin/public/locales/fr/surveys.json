@@ -480,6 +480,10 @@
         "edit": "Modifié par l'équipe"
       }
     },
+    "linked": {
+      "gone": "La réponse que ce lien ouvre ne fait plus partie des réponses de ce sondage.",
+      "unavailable": "Impossible de charger la réponse que ce lien ouvre. Rechargez la page pour réessayer."
+    },
     "export": {
       "button": "Exporter en CSV",
       "reading_one": "Lecture de {{count}} réponse",

@@ -31,6 +31,13 @@ export async function openSurveyPage(page: ReactNode, { role = "business_owner",
   render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}>{page}</QueryClientProvider></I18nextProvider>);
 }
 
+/** What the page a test opened last keeps of its readings, for a test that has one of them read again. */
+export function surveyPageQueries(): QueryClient {
+  const client = clients.at(-1);
+  if (!client) throw new Error("No survey page is open.");
+  return client;
+}
+
 /** Forgets what the pages a test opened had read. */
 export function closeSurveyPages(): void {
   clients.forEach((client) => client.clear());

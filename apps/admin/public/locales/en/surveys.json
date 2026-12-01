@@ -469,6 +469,10 @@
         "edit": "Changed by the team"
       }
     },
+    "linked": {
+      "gone": "The response this link opens is no longer among this survey's responses.",
+      "unavailable": "The response this link opens couldn't be loaded. Reload the page to try again."
+    },
     "export": {
       "button": "Export CSV",
       "reading_one": "Reading {{count}} response",

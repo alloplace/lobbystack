@@ -2,8 +2,11 @@
 
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+
+import { readSurveyResultsLink } from "@lobbystack/shared";
 
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { cn } from "@/lib/utils";
@@ -12,6 +15,7 @@ import { PageSurface } from "./page-surface";
 import { surveyCohortsQueryKey } from "./surveys/survey-cohort-queries";
 import { SurveyCohortsCard } from "./surveys/survey-cohorts-card";
 import { surveyErrorCode } from "./surveys/survey-errors";
+import { SurveyLinkedResponse } from "./surveys/survey-linked-response";
 import { surveyEditorPath, SURVEYS_PATH } from "./surveys/survey-queries";
 import { SurveyResponsesList } from "./surveys/survey-responses-list";
 import { SurveyExportButton } from "./surveys/survey-results-export-button";
@@ -36,13 +40,20 @@ import { Surface } from "./ui/surface";
 // day is today there, so the page never reads the browser's clock. The
 // people who answer choose to, so the numbers describe them and not everyone
 // the business serves, and the page says so.
+//
+// The page's address can ask it to open at a cohort and with a response
+// beside it (?cohort=<id>&response=<id>), as the button in the email of a
+// cohort's alert does. Its choices are not kept in the address after that.
 
 export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
   const { t } = useTranslation(["surveys", "agent"]);
   const { businesses, business } = useActiveBusiness();
   const queryClient = useQueryClient();
   const businessId = business?.businessId;
-  const [view, setView] = useState<SurveyResultsView>(SURVEY_RESULTS_EVERYTHING);
+  // What the address asks the page to open at. The view starts there once, and its owner's choices take over.
+  const search = useSearchParams();
+  const link = useMemo(() => readSurveyResultsLink(search), [search]);
+  const [view, setView] = useState<SurveyResultsView>(() => ({ ...SURVEY_RESULTS_EVERYTHING, cohortId: link.cohortId ?? null }));
   // Today at the business, as the results last said: the named periods count back from it.
   const [today, setToday] = useState<string>();
   const query = useMemo(() => surveyResultsQuery(view, today), [view, today]);
@@ -90,7 +101,7 @@ export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
     );
   }
   const canManage = ["business_owner", "business_admin"].includes(business.role);
-  return <SurveyResultsPage businessId={business.businessId} canManage={canManage} onView={setView} query={query} results={results.data} stale={results.isPlaceholderData} surveyId={surveyId} view={view} />;
+  return <SurveyResultsPage businessId={business.businessId} canManage={canManage} linkedId={link.responseId} onView={setView} query={query} results={results.data} stale={results.isPlaceholderData} surveyId={surveyId} view={view} />;
 }
 
 type PageProps = {
@@ -104,9 +115,11 @@ type PageProps = {
   query: URLSearchParams;
   /** Whether the results shown are of the view before, while this one loads. */
   stale: boolean;
+  /** The response the page's address asks to open, if it names one. */
+  linkedId?: string | undefined;
 };
 
-function SurveyResultsPage({ businessId, surveyId, canManage, results, view, onView, query, stale }: PageProps) {
+function SurveyResultsPage({ businessId, surveyId, canManage, results, view, onView, query, stale, linkedId }: PageProps) {
   const { t } = useTranslation("surveys");
   const { survey, responses } = results;
   const range = useMemo(() => surveyPeriodRange(view, results.today), [view, results.today]);
@@ -139,6 +152,7 @@ function SurveyResultsPage({ businessId, surveyId, canManage, results, view, onV
       </div>
       {unpublished ? <Surface className="p-8 text-center text-sm text-muted-foreground">{t("results.notPublished")}</Surface> : (
         <>
+          {linkedId ? <SurveyLinkedResponse businessId={businessId} cohorts={cohorts.data} key={linkedId} responseId={linkedId} surveyId={surveyId} timezone={results.timezone} /> : null}
           <SurveyResultsFilters onView={onView} results={results} view={view}>
             <SurveyExportButton businessId={businessId} query={query} results={results} surveyId={surveyId} />
           </SurveyResultsFilters>
