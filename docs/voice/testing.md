@@ -68,6 +68,7 @@ Each field answers one question:
 - **`never heard /…/`**: the caller waited 45 seconds for a question that didn't come, or the call ended first, which fails the run. The pattern is the line's `after`.
 - **`never said /…/`**: none of the receptionist's lines matched this pattern of the scenario's `mustSay`, which fails the run
 - **`keys: … answers told in … notices`**: on a scenario that presses keys, how many answers the caller pressed and how many notices of them GPT-Live took in. More notices than answers means it left one unspoken and was told again ([Check a survey call](#check-a-survey-call)).
+- **`answers read …`**: on a survey scenario, what reading the run's transcript kept of the caller's answers: `right`, or `differs` with each difference ([Check a survey call](#check-a-survey-call)). It never fails the run.
 - **`hand-overs`**: each request GPT-Live handed to the backend after the opening question, or from a scenario's own opening on, by the tools the agent used. `reply` means the agent answered without a tool.
 - **`checks`**: each answer from the caller check, which runs when the caller speaks after the agent ended the call
 - **`goodbyes`**: how many of the receptionist's lines said goodbye, as the worker recognizes one in any language calls open in (`saysGoodbye`). More than 1 means the caller heard a double goodbye.
@@ -151,13 +152,21 @@ Read these in the results:
 - **`goodbyes: 1`.** The closing ends with a goodbye, so 2 means the caller heard a closing or a goodbye twice.
 - **`hand-overs`.** `endCall` once the survey is over. A `reply` before it is the backend saying that the survey isn't over, as it does when GPT-Live hands the call over after "nothing else".
 - **`keys`.** GPT-Live never hears a key, so the worker tells it what was pressed, and again when it stays silent ([surveys](../features/surveys.md#know-what-a-call-that-runs-a-survey-says)). `2 answers told in 2 notices` is the result to hope for. More notices mean GPT-Live left one unspoken. A run that fails with `never heard` right after a press means it never went on, even told three times.
+- **`answers read`.** A real survey call's answers are read from its transcript once the call is over: a text model proposes them, and the code keeps what it finds in the caller's own words ([surveys](../features/surveys.md#know-how-a-response-is-settled)). The eval does the same with each run's turns, then compares what was kept with what the scenario's caller answered (`scripts/voice/survey-reading.ts`):
+  - `right (completed, 3 answered)` is the result to hope for: every answer the caller gave was kept with its value, nothing else was kept as an answer, and the survey got as far as the caller took it.
+  - `differs (…)` names each difference: an answer that is missing, kept as unclear or skipped, or kept with another value; an answer kept for a question the caller never answered; and a status other than the caller's. An open answer is right with any words, since the transcript writes them its own way.
+  - `1 thrown away for a quote the caller never said` in the brackets is the reading's `unverified` count: the model's quote wasn't in the caller's turns word for word, so its answer was dropped.
+  - `failed: …` means the model's request failed. The run's own result stands.
+  - The summary line of each scenario ends with `answers read right 3/3`: the runs read right, of those that were read.
 
 Know the limits before you trust a pass:
 
 - **The key presses are handed to the call controller.** The eval has no phone line, so it gives each key to the controller as OpenAI's sideband event would (`transport.dtmf.received`). From there on it is the code a call runs: the controller collects the keys, waits for the receptionist to stop speaking and tells GPT-Live. Whether a real key press arrives is for a phone call to show. The 1 for "yes" counts 3 seconds after the press, since it could be the start of a 10.
 - **`--browser` skips `survey-keypad`.** A browser has no keypad. The other six run as browser calls.
-- **No response is saved.** The eval has no database, so the row a real call starts ([surveys](../features/surveys.md#know-when-a-response-starts)) is checked on staging.
-- **Each run is a whole survey:** about a minute of GPT-Live audio on average, by estimate. The default 3 runs of all seven then take about 20 minutes of it, about $1 at $0.05 a minute, plus the 22 caller lines and the delegation model's calls.
+- **No response is saved.** The eval has no database, so the row a real call starts ([surveys](../features/surveys.md#know-when-a-response-starts)) and the answers saved to it are checked on staging. The eval's reading shows what would be saved, not that it is.
+- **The reading is extra and judges nothing.** It runs after a run whose caller said every line, on the model a call's summary is written with (`AI_SUMMARY_*`, which fall back to the `AI_CHAT_*` values and `OPENAI_API_KEY`), and costs one text request a run. A run passes or fails as before, and the exit code doesn't change: a reading that differs is something to look into, in the model's prompt (`packages/agent-core/src/surveyFill.ts`) or in the checks (`packages/shared/src/surveys/fill.ts`).
+- **The transcript is GPT-Live's.** What the caller said reaches the reading as GPT-Live transcribed it, which is what a real call saves too. A number transcribed as another one is read as that one, and shows here as a difference.
+- **Each run is a whole survey:** about a minute of GPT-Live audio on average, by estimate. The default 3 runs of all seven then take about 20 minutes of it, about $1 at $0.05 a minute, plus the 22 caller lines, the delegation model's calls and one text request a run for the reading.
 - **The scenarios were written without a run.** A test (`scripts/voice/survey-scenarios.test.ts`) holds each caller to the survey: the question each line waits for is the one the survey asks next, and the closing a run must hear is the one its answers bring. No run against GPT-Live has tried them, so a caller's words or a wait may need a change after the first one. If the eval stops before any run because GPT-Live's transcript writes a caller's number another way, such as "9" for "nine", write the line as the transcript has it.
 
 ### Compare GPT-Live models
@@ -214,7 +223,7 @@ The script can't hear the receptionist. It waits 20 seconds for the opening and 
 
 After each call, check what the eval can't:
 
-- The transcript on the call's page shows a pressed answer as `[pressed 10]`.
+- The transcript on the call's page shows a pressed answer as one note for each key: `[pressed 7]`, and `[pressed 1] [pressed 0]` for a 10.
 - The call started one response, with the survey's current version:
 
 ```bash
@@ -222,7 +231,17 @@ psql "$DATABASE_URL" -c "select status, channel, is_test, survey_version_id, sta
   from survey_responses order by started_at desc limit 3"
 ```
 
-Its status stays `started`: nothing reads the answers yet ([surveys](../features/surveys.md#know-what-is-still-to-build)). Sending keys with `<Play digits>` and these waits haven't been tried on a call.
+- A few seconds after the call, its status is no longer `started`: the worker's `survey.fill` job has read the answers from the transcript ([surveys](../features/surveys.md#know-how-a-response-is-settled)). `completed` for a caller who went through every question, `partial` for one who stopped, `declined` for one who answered nothing. Compare the saved answers with what the caller said:
+
+```bash
+psql "$DATABASE_URL" -c "select a.question_key, a.status, a.value, a.source, a.quote \
+  from survey_answers a join survey_responses r on r.id = a.response_id \
+  where r.started_at > now() - interval '15 minutes' order by r.started_at, a.question_key"
+```
+
+- The worker's `survey.fill_completed` line for the call has `unverified` at 0. Anything above it is an answer thrown away because the model's quote wasn't in the caller's own words, and a response that should be `completed` then shows as `partial`.
+
+No real call has been read this way yet. The repository's tests script the model's side, and the eval's reading ([Check a survey call](#check-a-survey-call)) tries a real model on the eval's runs without saving anything, so run that first. Sending keys with `<Play digits>` and these waits haven't been tried on a call either.
 
 ### Check a booking call
 

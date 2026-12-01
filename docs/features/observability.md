@@ -32,6 +32,14 @@ The website chat isn't a call, but since fork PR #79 its lines carry `businessId
 
 On the branch `develop/survey`, a website chat that runs a survey adds two lines ([surveys](surveys.md#know-how-a-website-chat-runs-a-survey)): `survey.chat_saved` for each save, with the response's status after it as `outcome`, how many answers were `saved` and `refused` and the `reasons`, and `survey.chat_finished` with its `outcome` when a visitor stops. Both carry `businessId`, `conversationId` and `responseId`, never an answer, and are a warning with the outcome `response_gone` when the chat's response no longer exists. A response that couldn't be opened is an `[admin] exception:` line with the operation `survey.chat_open`, and one a call couldn't start with `survey.response_start`; neither changes the chat or the call.
 
+On the same branch, the worker's `survey.fill` job, which settles a survey's response once its conversation is over, writes three lines ([surveys](surveys.md#know-how-a-response-is-settled)):
+
+- `survey.fill_completed`: a response got its last status. `kind` is `call` or `chat`, and `status` is `completed`, `partial` or `declined`. A call's line also says whether a model `read` it, and counts what the checks made of the model's entries: `answered`, `unclear`, `declined`, `unfit` for a value that didn't fit its question and was saved as unclear, `unverified` for an entry thrown away because its quote wasn't in the caller's words, `notApplicable` and `unknown`. Watch `unverified`: it is the answers the strict check cost.
+- `survey.fill_failed`, a warning: the model's request failed, with `generation_timeout` or `generation_failed` as its `error` and nothing of the provider's message, which can repeat what the caller said. The job tries again for about 3 hours, and its last failure is a reported error with the operation `job.survey.fill`.
+- `survey.fill_skipped`, a warning with the `reason` `no_model`: the worker has no text model's key, so the call stays unread.
+
+Each carries `businessId` and `responseId`, a call's its `callId` and `conversationId` too, and never an answer or anything a caller said. Each request to the model is also an AI generation event with the operation `survey.fill`.
+
 Since fork PR #174, three more lines watch the website chat's protection against scripts ([website widget](website-widget.md#stop-scripts-from-spending-a-businesss-chats)):
 
 - `widget.turnstile_off`, a warning as a production admin starts and the chat would answer without Turnstile's check, with the `reason`: `keys_missing` (no `NEXT_PUBLIC_TURNSTILE_SITE_KEY` or `TURNSTILE_SECRET_KEY`) or `turned_off` (`WIDGET_TURNSTILE=false`).
