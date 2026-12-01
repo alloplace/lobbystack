@@ -35,6 +35,19 @@ export const SURVEY_TEXT_ANSWER_MAX_LENGTH = 2_000;
 /** Longest quote of the respondent's own words kept beside an answer. */
 export const SURVEY_QUOTE_MAX_LENGTH = 500;
 
+// What PostgreSQL won't store in text or in JSON: the NUL character, and half
+// of a pair, which is what a cut through the middle of an emoji leaves.
+const unstorable = /[\u0000\uD800-\uDFFF]/gu;
+
+/**
+ * A respondent's words as they are kept: trimmed, `max` characters at most,
+ * and without what the database refuses, so an answer is never lost to one
+ * character in it.
+ */
+export function surveyKeptText(text: string, max: number): string {
+  return text.replace(unstorable, "").trim().slice(0, max).replace(unstorable, "");
+}
+
 function numberFrom(raw: unknown): number | undefined {
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : undefined;
   if (typeof raw !== "string" || !/^-?\d+(\.\d+)?$/.test(raw.trim())) return undefined;
@@ -65,8 +78,8 @@ function choiceKey(question: SurveyQuestion, raw: unknown): string | undefined {
 export function surveyAnswerValue(question: SurveyQuestion, raw: unknown): SurveyAnswerValue | undefined {
   switch (question.type) {
     case "text": {
-      const value = typeof raw === "string" ? raw.trim() : "";
-      return value ? value.slice(0, SURVEY_TEXT_ANSWER_MAX_LENGTH) : undefined;
+      const value = typeof raw === "string" ? surveyKeptText(raw, SURVEY_TEXT_ANSWER_MAX_LENGTH) : "";
+      return value || undefined;
     }
     case "number": {
       const value = numberFrom(raw);

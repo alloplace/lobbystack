@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SURVEY_KEYPAD_MAX_KEYS, SURVEY_TEXT_ANSWER_MAX_LENGTH, surveyAnswerText, surveyAnswerValue, surveyKeypadMayContinue, surveyKeypadValue } from "./answers";
+import { SURVEY_KEYPAD_MAX_KEYS, SURVEY_TEXT_ANSWER_MAX_LENGTH, surveyAnswerText, surveyAnswerValue, surveyKeptText, surveyKeypadMayContinue, surveyKeypadValue } from "./answers";
 import type { SurveyQuestion } from "./definition";
 import { visitSurvey } from "./testing";
 
@@ -11,6 +11,17 @@ describe("an answer's value", () => {
     expect(surveyAnswerValue(question("why_low"), "  The wait was long.  ")).toBe("The wait was long.");
     expect(surveyAnswerValue(question("why_low"), "x".repeat(SURVEY_TEXT_ANSWER_MAX_LENGTH + 50))).toHaveLength(SURVEY_TEXT_ANSWER_MAX_LENGTH);
     for (const raw of ["", "   ", 4, null, undefined, ["a"]]) expect(surveyAnswerValue(question("why_low"), raw)).toBeUndefined();
+  });
+
+  it("keeps nothing the database refuses: no NUL character, and no half of an emoji the cut went through", () => {
+    expect(surveyAnswerValue(question("why_low"), "Cold\u0000 coffee \u2615")).toBe("Cold coffee \u2615");
+    const filler = "x".repeat(SURVEY_TEXT_ANSWER_MAX_LENGTH - 1);
+    // The emoji is two code units, and the cut falls between them.
+    expect(surveyAnswerValue(question("why_low"), `${filler}\u{1F600} and more`)).toBe(filler);
+    expect(surveyAnswerValue(question("why_low"), `${filler.slice(1)}\u{1F600} and more`)).toBe(`${filler.slice(1)}\u{1F600}`);
+    expect(surveyAnswerValue(question("why_low"), " \u0000 ")).toBeUndefined();
+    expect(surveyKeptText("  a\ud83db\udc00  ", 10)).toBe("ab");
+    expect(surveyKeptText("caf\u00e9 \u{1F600}", 5)).toBe("caf\u00e9 ");
   });
 
   it("takes a number inside the question's range, as a number or as digits", () => {
