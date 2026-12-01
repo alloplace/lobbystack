@@ -21,7 +21,10 @@ describe("an answer's value", () => {
     expect(surveyAnswerValue(question("why_low"), `${filler.slice(1)}\u{1F600} and more`)).toBe(`${filler.slice(1)}\u{1F600}`);
     expect(surveyAnswerValue(question("why_low"), " \u0000 ")).toBeUndefined();
     expect(surveyKeptText("  a\ud83db\udc00  ", 10)).toBe("ab");
-    expect(surveyKeptText("caf\u00e9 \u{1F600}", 5)).toBe("caf\u00e9 ");
+    // A cut that falls after a space leaves none at the end.
+    expect(surveyKeptText("caf\u00e9 \u{1F600}", 5)).toBe("caf\u00e9");
+    expect(surveyKeptText("caf\u00e9 \u{1F600}", 6)).toBe("caf\u00e9");
+    expect(surveyKeptText("caf\u00e9 \u{1F600}", 7)).toBe("caf\u00e9 \u{1F600}");
   });
 
   it("takes a number inside the question's range, as a number or as digits", () => {

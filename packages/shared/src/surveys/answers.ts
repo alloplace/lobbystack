@@ -45,7 +45,7 @@ const unstorable = /[\u0000\uD800-\uDFFF]/gu;
  * character in it.
  */
 export function surveyKeptText(text: string, max: number): string {
-  return text.replace(unstorable, "").trim().slice(0, max).replace(unstorable, "");
+  return text.replace(unstorable, "").trim().slice(0, max).replace(unstorable, "").trimEnd();
 }
 
 function numberFrom(raw: unknown): number | undefined {
