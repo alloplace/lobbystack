@@ -92,15 +92,15 @@ Only `_common`'s managed answers use placeholders. They're a small, logic-less p
 | --- | --- |
 | `{{business.name}}` | The business's name. |
 | `{{business.phone}}` | Its phone number, written as people read it. |
-| `{{business.email}}` | Its email address. |
+| `{{business.email}}` | The email address on its public page, while that page is published. |
 | `{{business.website}}` | Its website. |
-| `{{business.city}}` | Its city. |
+| `{{business.city}}` | The city on its public page, while that page is published. |
 | `{{business.hours}}` | Its opening hours, as a sentence in the template's language. |
 | `{{#business.phone}}...{{/business.phone}}` | The text between, only when the business has that fact. Works for any of the facts. |
 | `{{^business.phone}}...{{/business.phone}}` | The text between, only when it doesn't. |
 | `{{industry.phrase}}` | How a sentence names the business's kind, from `phrases` in `industry.yaml`, such as "a plumbing business". |
 
-Sections don't nest. A fact goes in as one line of plain text and is never read again, so a business named `{{business.phone}}` or `**Bold**` reads as just that. A managed answer is written again whenever one of its facts changes, until someone edits it: from then on it's the owner's.
+Sections don't nest. A fact goes in as one line of plain text and is never read again, so a business named `{{business.phone}}` or `**Bold**` reads as just that. Where a missing fact leaves two spaces or a space before a full stop, the template's own text is tidied; a fact keeps the spaces it has. A managed answer is written again whenever one of its facts changes, until someone edits it: from then on it's the owner's.
 
 ## Languages
 

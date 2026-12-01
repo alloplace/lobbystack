@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 
 import { agentRules, businesses, businessHours, businessPublicProfiles, enqueueOutbox, knowledgeDocuments, knowledgeSnippets, phoneNumbers, services, starterKnowledgeItems, starterKnowledgeLoads, withBusinessTransaction, type DatabaseTransaction, type StarterKnowledgeLoadStatus, type StarterKnowledgeOrigin, type StarterKnowledgeOutcome, type StarterKnowledgeTargetKind } from "@lobbystack/db";
@@ -13,7 +11,7 @@ import { deleteKnowledgeDocumentInTransaction, deleteKnowledgeSnippetInTransacti
 import { recordProductEventInTransaction } from "./productEvents";
 import { FAQ_TAG } from "./publicApi/resources";
 import { deleteAgentRuleInTransaction } from "./rules";
-import { liveStarterLoadInTransaction, lockStarterBusinessInTransaction } from "./starterKnowledgeTracking";
+import { liveStarterLoadInTransaction, lockStarterBusinessInTransaction, starterHashes } from "./starterKnowledgeTracking";
 
 // Industry starter knowledge (docs/features/starter-knowledge.md). An owner
 // picks an industry, at the end of onboarding or on the Knowledge page, and
@@ -26,7 +24,7 @@ import { liveStarterLoadInTransaction, lockStarterBusinessInTransaction } from "
 // it; one the owner changed, switched on or off, limited to some receptionists
 // or deleted is theirs, and nothing here touches it again.
 
-export { isStarterKnowledgeEnabled, notStarterKnowledgeTarget, queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
+export { isOwnKnowledgeDocument, isOwnKnowledgeSnippet, isStarterKnowledgeEnabled, queueStarterFactsRefreshInTransaction, starterHashes } from "./starterKnowledgeTracking";
 
 /** The tag on every starter document and text entry, which the Knowledge page shows as a badge. */
 export const STARTER_TAG = "starter";
@@ -42,16 +40,6 @@ export type RenderedStarterItem =
   | (RenderedBase & { kind: "rule"; content: string })
   | (RenderedBase & { kind: "service"; slug: string; description: string; durationMinutes: number });
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
-
-// What each kind of item is compared by, as its table keeps it (trimmed on write).
-export const starterHashes = {
-  document: (title: string, markdown: string) => sha256(`document\n${title.trim()}\n${markdown}`),
-  snippet: (title: string, content: string, priority: number) => sha256(`snippet\n${title.trim()}\n${content.trim()}\n${priority}`),
-  rule: (title: string, content: string) => sha256(`rule\n${title.trim()}\n${content.trim()}`),
-  service: (name: string, description: string | null, durationMinutes: number) => sha256(`service\n${name.trim()}\n${(description ?? "").trim()}\n${durationMinutes}`),
-};
-
 export function starterKnowledgeError(status: number, code: string, message: string): Error & { status: number; code: string } {
   return Object.assign(new Error(message), { status, code });
 }
@@ -59,8 +47,10 @@ export function starterKnowledgeError(status: number, code: string, message: str
 /**
  * The facts the managed answers are written from: the name, the number the
  * receptionist gives out (picked as the snapshot picks it), the website, the
- * public page's email and city, and the opening hours as a sentence in the
- * template's language. Null when the business doesn't exist.
+ * public page's email and city while that page is published, and the opening
+ * hours as a sentence in the template's language. What an owner typed into a
+ * page they haven't published is a draft, which callers aren't told. Null
+ * when the business doesn't exist.
  */
 export async function loadStarterFactsInTransaction(tx: DatabaseTransaction, input: { businessId: string; locale: StarterTemplateLocale }): Promise<StarterFacts | null> {
   const [business] = await tx.select({ name: businesses.name, websiteUrl: businesses.websiteUrl }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1);
@@ -68,14 +58,14 @@ export async function loadStarterFactsInTransaction(tx: DatabaseTransaction, inp
   const [number] = await tx.select({ e164: phoneNumbers.e164 }).from(phoneNumbers)
     .where(and(eq(phoneNumbers.businessId, input.businessId), eq(phoneNumbers.status, "active"), eq(phoneNumbers.voiceEnabled, true)))
     .orderBy(desc(phoneNumbers.createdAt), asc(phoneNumbers.id)).limit(1);
-  const [profile] = await tx.select({ email: businessPublicProfiles.publicEmail, city: businessPublicProfiles.city }).from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, input.businessId)).limit(1);
+  const [page] = await tx.select({ email: businessPublicProfiles.publicEmail, city: businessPublicProfiles.city }).from(businessPublicProfiles).where(and(eq(businessPublicProfiles.businessId, input.businessId), eq(businessPublicProfiles.published, true))).limit(1);
   const hours = await tx.select({ dayOfWeek: businessHours.dayOfWeek, openMinutes: businessHours.openMinutes, closeMinutes: businessHours.closeMinutes }).from(businessHours).where(eq(businessHours.businessId, input.businessId));
   return {
     name: business.name,
     phone: number ? formatStarterPhone(number.e164) : undefined,
-    email: profile?.email,
+    email: page?.email,
     website: business.websiteUrl,
-    city: profile?.city,
+    city: page?.city,
     hours: formatStarterHours(hours, input.locale),
   };
 }
@@ -176,6 +166,19 @@ export async function releaseStarterItemsInTransaction(tx: DatabaseTransaction, 
   return { deleted, ownerKept };
 }
 
+/**
+ * How long a load may stay queued or loading untouched before it counts as
+ * stalled. The worker adds one in a minute or two and marks it failed when it
+ * gives up, so one this old lost its job, or its worker died before it could
+ * say so.
+ */
+export const STARTER_LOAD_STALLED_MS = 10 * 60_000;
+
+/** Whether nothing has happened to a queued or loading load for so long that it can be tried again. */
+export function isStarterLoadStalled(load: Pick<StarterKnowledgeLoad, "status" | "updatedAt">, now = Date.now()): boolean {
+  return (load.status === "queued" || load.status === "loading") && now - load.updatedAt.getTime() > STARTER_LOAD_STALLED_MS;
+}
+
 /** What the Knowledge page, the API and lobbystack starter status show. */
 export type StarterKnowledgeView = {
   /** The industry picked, which stays when its starter knowledge is removed. */
@@ -188,6 +191,8 @@ export type StarterKnowledgeView = {
     latestVersion: number | null;
     locale: string;
     status: StarterKnowledgeLoadStatus;
+    /** True for a queued or loading load nothing has happened to for ten minutes, which the same request tries again. */
+    stalled: boolean;
     origin: StarterKnowledgeOrigin;
     error: string | null;
     outcome: StarterKnowledgeOutcome;
@@ -213,6 +218,7 @@ export async function getStarterKnowledgeInTransaction(tx: DatabaseTransaction, 
       latestVersion: findStarterIndustry(load.industry)?.version ?? null,
       locale: load.locale,
       status: load.status,
+      stalled: isStarterLoadStalled(load),
       origin: load.origin,
       error: load.error,
       outcome: load.outcome,
@@ -256,9 +262,9 @@ async function queueStarterLoad(tx: DatabaseTransaction, load: StarterKnowledgeL
 /**
  * Picks the industry for the business and queues its starter knowledge in the
  * call language's template, or English. The same industry, version and
- * language as the live load changes nothing, except that a failed or partial
- * load is tried again from where it stopped; anything else replaces it, and
- * the worker then updates what the two share and lets go of the rest.
+ * language as the live load changes nothing, except that a failed, partial or
+ * stalled load is tried again from where it stopped; anything else replaces
+ * it, and the worker then updates what the two share and lets go of the rest.
  * Callers authorize first.
  */
 export async function requestStarterKnowledgeInTransaction(tx: DatabaseTransaction, input: StarterKnowledgeRequest): Promise<{ load: StarterKnowledgeLoad; queued: boolean }> {
@@ -271,7 +277,7 @@ export async function requestStarterKnowledgeInTransaction(tx: DatabaseTransacti
   const locale = starterTemplateLocale(industry, business.defaultLocale);
   const live = await liveStarterLoadInTransaction(tx, input.businessId, { lock: true });
   if (live && live.industry === industry.key && live.version === industry.version && live.locale === locale) {
-    if (live.status !== "failed" && live.status !== "partial") return { load: live, queued: false };
+    if (live.status !== "failed" && live.status !== "partial" && !isStarterLoadStalled(live)) return { load: live, queued: false };
     const [retried] = await tx.update(starterKnowledgeLoads).set({ status: "queued", error: null, updatedAt: new Date() }).where(eq(starterKnowledgeLoads.id, live.id)).returning();
     await queueStarterLoad(tx, retried!, `retry:${Date.now()}`);
     return { load: retried!, queued: true };

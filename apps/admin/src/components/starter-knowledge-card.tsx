@@ -26,6 +26,8 @@ export type StarterKnowledgeState = {
     id: string;
     industry: string;
     status: StarterLoadStatus;
+    /** A queued or loading load nothing has happened to for ten minutes, which can be tried again. */
+    stalled?: boolean;
     error: string | null;
     outcome: { ownerKept?: string[]; failed?: Array<{ key: string; reason: string }> };
     reviewedAt: string | null;
@@ -60,7 +62,8 @@ export function StarterKnowledgeCard({ businessId, canManage, onChanged }: { bus
     queryKey,
     queryFn: () => requestJson<StarterKnowledgeState>(url),
     retry: false,
-    refetchInterval: (query) => inProgress(query.state.data?.load?.status) ? 2000 : false,
+    // A stalled load is looked at less often: it changes only if someone tries it again elsewhere.
+    refetchInterval: (query) => !inProgress(query.state.data?.load?.status) ? false : query.state.data?.load?.stalled ? 30_000 : 2000,
   });
   const status = starter.data?.load?.status;
   // Once a load finishes, the list below shows what it added.
@@ -88,6 +91,14 @@ export function StarterKnowledgeCard({ businessId, canManage, onChanged }: { bus
       setPicker(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("sections.knowledge.starter.requestFailed"));
+    }
+  };
+  // The picker shows its own error; a try again has no dialog, so its failure is a toast.
+  const retry = async (retried: string) => {
+    try {
+      await apply.mutateAsync(retried);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : t("sections.knowledge.starter.requestFailed"));
     }
   };
   const pickerDialog = (
@@ -126,9 +137,13 @@ export function StarterKnowledgeCard({ businessId, canManage, onChanged }: { bus
   const ownerKept = load.outcome.ownerKept?.length ?? 0;
   const storageFull = load.outcome.failed?.some((failure) => failure.reason === "knowledge_storage_full") ?? false;
   const reviewable = !load.reviewedAt && (load.status === "loaded" || load.status === "partial");
+  // A load whose job was lost never fails by itself: it reads as stopped, with Try again.
+  const stalled = inProgress(load.status) && load.stalled === true;
+  const stopped = load.status === "failed" || stalled;
+  const adding = inProgress(load.status) && !stalled;
   // In the dashboard's language: the load's error is the API's English.
-  const message = inProgress(load.status) ? t("sections.knowledge.starter.adding")
-    : load.status === "failed" ? t("sections.knowledge.starter.failed")
+  const message = adding ? t("sections.knowledge.starter.adding")
+    : stopped ? t("sections.knowledge.starter.failed")
     : storageFull ? t("sections.knowledge.starter.storageFull")
     : load.status === "partial" ? t("sections.knowledge.starter.partial")
     : t("sections.knowledge.starter.ready", { count: load.items.length });
@@ -138,7 +153,7 @@ export function StarterKnowledgeCard({ businessId, canManage, onChanged }: { bus
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2">
             {t("sections.knowledge.starter.title", { industry: industryName(load.industry) })}
-            <Badge variant={load.status === "failed" ? "destructive" : load.status === "loaded" ? "secondary" : "outline"}>{inProgress(load.status) ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : null}{t(`sections.knowledge.starter.status.${load.status}`)}</Badge>
+            <Badge variant={stopped ? "destructive" : load.status === "loaded" ? "secondary" : "outline"}>{adding ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : null}{t(`sections.knowledge.starter.status.${stalled ? "failed" : load.status}`)}</Badge>
           </CardTitle>
           <CardDescription>{message}</CardDescription>
         </CardHeader>
@@ -164,7 +179,7 @@ export function StarterKnowledgeCard({ businessId, canManage, onChanged }: { bus
           <div className="flex flex-wrap gap-2">
             {load.items.length ? <Button onClick={() => setShowItems(!showItems)} size="sm" type="button" variant="ghost">{t(showItems ? "sections.knowledge.starter.hideItems" : "sections.knowledge.starter.showItems")}</Button> : null}
             {canManage && reviewable ? <Button disabled={review.isPending} onClick={() => review.mutate()} size="sm" type="button" variant="outline">{t("sections.knowledge.starter.markReviewed")}</Button> : null}
-            {canManage && (load.status === "failed" || load.status === "partial") ? <Button disabled={apply.isPending} onClick={() => apply.mutate(load.industry)} size="sm" type="button" variant="outline">{t("sections.knowledge.starter.retry")}</Button> : null}
+            {canManage && (stopped || load.status === "partial") ? <Button disabled={apply.isPending} onClick={() => void retry(load.industry)} size="sm" type="button" variant="outline">{t("sections.knowledge.starter.retry")}</Button> : null}
             {canManage ? <Button onClick={() => openPicker("change")} size="sm" type="button" variant="outline">{t("sections.knowledge.starter.changeIndustry")}</Button> : null}
             {canManage ? <Button onClick={() => setRemoving(true)} size="sm" type="button" variant="ghost">{t("sections.knowledge.starter.remove")}</Button> : null}
           </div>

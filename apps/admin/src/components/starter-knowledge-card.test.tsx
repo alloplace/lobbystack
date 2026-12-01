@@ -32,8 +32,8 @@ const load = (overrides: Partial<Load> = {}): Load => ({
   ...overrides,
 });
 
-/** answers: what each request gets, by method; GET answers with the state. */
-function setup(state: StarterKnowledgeState | null, options: { canManage?: boolean; answers?: Partial<Record<"POST" | "DELETE" | "REVIEW", unknown>> } = {}) {
+/** answers: what each request gets, by method; GET answers with the state. refused: the error a POST gets instead. */
+function setup(state: StarterKnowledgeState | null, options: { canManage?: boolean; answers?: Partial<Record<"POST" | "DELETE" | "REVIEW", unknown>>; refused?: string } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   // The server's state, which a write's answer replaces, as the server's own reads would show it.
@@ -41,6 +41,7 @@ function setup(state: StarterKnowledgeState | null, options: { canManage?: boole
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (method === "GET") return current ? Response.json(current) : Response.json({ error: "Not found.", code: "not_found" }, { status: 404 });
+    if (method === "POST" && options.refused) return Response.json({ error: options.refused, code: "invalid_request" }, { status: 400 });
     const answer = String(url).startsWith("/api/knowledge/starter/review") ? options.answers?.REVIEW : options.answers?.[method as "POST" | "DELETE"];
     if (method === "DELETE") current = { industry: current?.industry ?? null, load: null };
     else if (answer) current = answer as StarterKnowledgeState;
@@ -128,6 +129,26 @@ describe("the Knowledge page's starter knowledge card", () => {
     expect(screen.queryByText("The worker gave up after repeated errors.")).toBeNull();
     expect(screen.getByText("sections.knowledge.starter.status.failed")).toBeTruthy();
     expect(screen.getByRole("button", { name: "sections.knowledge.starter.retry" })).toBeTruthy();
+  });
+
+  it("says so when trying again is refused, instead of doing nothing", async () => {
+    const { writes } = setup({ industry: "strata_management", load: load({ status: "failed", error: "The worker gave up after repeated errors.", items: [] }) }, { refused: "There's no starter knowledge for that industry." });
+    await userEvent.click(await screen.findByRole("button", { name: "sections.knowledge.starter.retry" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("There's no starter knowledge for that industry."));
+    // The card stays as it was, with Try again still there.
+    expect(screen.getByRole("button", { name: "sections.knowledge.starter.retry" })).toHaveProperty("disabled", false);
+  });
+
+  it("reads a load nothing has happened to for ten minutes as stopped, and tries it again", async () => {
+    const { writes } = setup({ industry: "strata_management", load: load({ status: "loading", stalled: true, items: [] }) }, { answers: { POST: { industry: "strata_management", load: load({ status: "queued", stalled: false, items: [] }) } } });
+    expect(await screen.findByText("sections.knowledge.starter.failed")).toBeTruthy();
+    expect(screen.getByText("sections.knowledge.starter.status.failed")).toBeTruthy();
+    expect(screen.queryByText("sections.knowledge.starter.adding")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "sections.knowledge.starter.retry" }));
+    await waitFor(() => expect(writes()).toEqual([{ url: "/api/knowledge/starter?businessId=business", method: "POST", body: { industry: "strata_management" } }]));
+    expect(await screen.findByText("sections.knowledge.starter.adding")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "sections.knowledge.starter.retry" })).toBeNull();
   });
 
   it("changes the industry to another one", async () => {

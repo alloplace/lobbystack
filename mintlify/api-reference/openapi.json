@@ -16531,7 +16531,7 @@
       "post": {
         "operationId": "applyStarterKnowledge",
         "summary": "Add an industry's starter knowledge",
-        "description": "Picks the industry and queues its starter knowledge, in the template's language for the business's calls: guides as file sources, answers as knowledge entries, safety rules, and suggested services switched off, through the same paths as an upload, POST /knowledge, POST /rules and POST /services. The worker adds them within a minute or two, and GET /starter-knowledge follows it. Another industry replaces the items of the current one that nobody changed. The same industry again tries a partial or failed one again from where it stopped, and otherwise changes nothing. Items someone changed stay the business's own. An industry not on offer is a 400.",
+        "description": "Picks the industry and queues its starter knowledge, in the template's language for the business's calls: guides as file sources, answers as knowledge entries, safety rules, and suggested services switched off, through the same paths as an upload, POST /knowledge, POST /rules and POST /services. The worker adds them within a minute or two, and GET /starter-knowledge follows it. Another industry replaces the items of the current one that nobody changed. The same industry again tries a partial or failed one again from where it stopped, as it does one still queued or loading ten minutes after anything last happened to it, and otherwise changes nothing. Items someone changed stay the business's own. An industry not on offer is a 400.",
         "tags": [
           "Knowledge"
         ],
@@ -31350,7 +31350,7 @@
                       "partial",
                       "failed"
                     ],
-                    "description": "queued and loading while the worker adds it, which takes a minute or two. loaded once all of it is in place. partial when some items couldn't be added, which failed lists. failed when the worker stopped before the end, as after repeated errors: what it added before stays, and error says why. POST /starter-knowledge with the same industry tries again from where it stopped."
+                    "description": "queued and loading while the worker adds it, which takes a minute or two. loaded once all of it is in place. partial when some items couldn't be added, which failed lists. failed when the worker stopped before the end, as after repeated errors: what it added before stays, and error says why. POST /starter-knowledge with the same industry tries again from where it stopped, and does the same for one still queued or loading ten minutes after anything last happened to it, whose job was lost."
                   },
                   "origin": {
                     "type": "string",
@@ -31387,7 +31387,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "description": "The items it couldn't add, with the reason, such as knowledge_storage_full when the plan's knowledge storage is full."
+                    "description": "The items it couldn't add, with the reason, such as knowledge_storage_full when the plan's knowledge storage is full. A guide that couldn't take the place of an earlier version's leaves that one as it was until the next try."
                   },
                   "skipped": {
                     "type": "array",
@@ -31407,14 +31407,14 @@
                       ],
                       "additionalProperties": false
                     },
-                    "description": "The items it left out because the business already had one like it, such as a service with the same name."
+                    "description": "The items it left out because the business already had one of its own like it, with the reason: service_exists for a service with the same name, and entry_exists or rule_exists for an active knowledge entry or rule with the same title, such as one the business kept when its starter knowledge was removed."
                   },
                   "owner_kept": {
                     "type": "array",
                     "items": {
                       "type": "string"
                     },
-                    "description": "Titles of the items someone had changed, which it left as they were when it replaced an earlier version or industry."
+                    "description": "Titles of the items someone had changed, which it left as they were when it replaced an earlier version or industry: those it still lists in items, and those the new template no longer has."
                   },
                   "items": {
                     "type": "array",

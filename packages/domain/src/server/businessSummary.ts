@@ -6,7 +6,7 @@ import { countKnowledgeTokens } from "../knowledgeRanking";
 import { businesses, enqueueOutbox, knowledgeChunks, knowledgeDocuments, knowledgeSnippets, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
 import type { DomainContext } from "./context";
-import { notStarterKnowledgeTarget } from "./starterKnowledgeTracking";
+import { isOwnKnowledgeDocument, isOwnKnowledgeSnippet } from "./starterKnowledgeTracking";
 
 // The worker writes the business summary with AI from the business's knowledge
 // sources: its text entries, uploaded documents and website pages. The
@@ -63,12 +63,12 @@ export async function loadBusinessSummaryInput(context: DomainContext, input: { 
     const [business] = await tx.select({ name: businesses.name, defaultLocale: businesses.defaultLocale, summarySource: businesses.summarySource, summaryFingerprint: businesses.summaryFingerprint }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1);
     if (!business) return null;
     const snippets = await tx.select({ title: knowledgeSnippets.title, content: knowledgeSnippets.content }).from(knowledgeSnippets)
-      .where(and(eq(knowledgeSnippets.businessId, input.businessId), eq(knowledgeSnippets.active, true), eq(knowledgeSnippets.audience, "everyone"), notStarterKnowledgeTarget(knowledgeSnippets.businessId, knowledgeSnippets.id)))
+      .where(and(eq(knowledgeSnippets.businessId, input.businessId), eq(knowledgeSnippets.active, true), eq(knowledgeSnippets.audience, "everyone"), isOwnKnowledgeSnippet()))
       .orderBy(desc(knowledgeSnippets.priority), asc(knowledgeSnippets.createdAt)).limit(SUMMARY_MAX_SNIPPETS);
     // Uploads first, then website pages in the order they were imported, which
     // puts the home page near the front.
     const documents = await tx.select({ id: knowledgeDocuments.id, title: knowledgeDocuments.title }).from(knowledgeDocuments)
-      .where(and(eq(knowledgeDocuments.businessId, input.businessId), eq(knowledgeDocuments.active, true), eq(knowledgeDocuments.status, "indexed"), eq(knowledgeDocuments.audience, "everyone"), notStarterKnowledgeTarget(knowledgeDocuments.businessId, knowledgeDocuments.id)))
+      .where(and(eq(knowledgeDocuments.businessId, input.businessId), eq(knowledgeDocuments.active, true), eq(knowledgeDocuments.status, "indexed"), eq(knowledgeDocuments.audience, "everyone"), isOwnKnowledgeDocument()))
       .orderBy(sql`case when ${knowledgeDocuments.sourceType} = 'upload' then 0 else 1 end`, asc(knowledgeDocuments.createdAt)).limit(SUMMARY_MAX_DOCUMENTS);
     const chunks = documents.length
       ? await tx.select({ documentId: knowledgeChunks.documentId, content: knowledgeChunks.content }).from(knowledgeChunks)

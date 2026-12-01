@@ -30,6 +30,14 @@ describe("renderStarterText", () => {
     expect(renderStarterText("Where is {{business.name}} ?", { name: "Harbour" }, "")).toBe("Where is Harbour?");
   });
 
+  it("tidies the template's own spaces only, and leaves a fact's as the business has them", () => {
+    const facts = { name: "Wait ! Salon : Spa", city: "Trois-Rivières , QC" };
+    expect(renderStarterText("How can I reach {{business.name}} ?", facts, "")).toBe("How can I reach Wait ! Salon : Spa?");
+    expect(renderStarterText("{{business.name}} is in {{business.city}}{{#business.phone}} ({{business.phone}}){{/business.phone}} .", facts, "")).toBe("Wait ! Salon : Spa is in Trois-Rivières , QC.");
+    // A fact the business doesn't have leaves no gap where it stood.
+    expect(renderStarterText("Office in {{business.city}} .", { name: "A" }, "")).toBe("Office in.");
+  });
+
   it("reads a section's tags with spaces inside the braces, as the build's check does", () => {
     const spaced = "{{ #business.phone }}Call {{ business.phone }}.{{ /business.phone }}{{ ^business.phone }}Leave a message.{{ /business.phone }}";
     expect(invalidStarterPlaceholders(spaced)).toEqual([]);

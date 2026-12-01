@@ -29,7 +29,7 @@ Since fork PR #265, on `develop/r3`, a business can start with its industry's st
 - A guide is recorded as a pending upload of a Markdown file, stored, then completed with `completeUploadInTransaction`, which checks the plan's knowledge storage and queues `knowledge.extractDocument`, as an owner's upload does. It's tagged `starter`.
 - FAQs and the four managed answers are text entries made with `createKnowledgeSnippetInTransaction`, at priority -2 and -1, below the owner's own entries at 0, so the owner's come first among the 8 the prompts list.
 - `starter_knowledge_items` records each item the load wrote, with the SHA-256 of what it wrote, so an item nobody touched can follow a new template version or new business facts, and one the owner changed stays theirs.
-- The AI summary, the opening hours read from knowledge and the setup guide's count of the owner's own sources leave starter items out (`notStarterKnowledgeTarget`), since they say what any business of the kind would.
+- The AI summary and the opening hours read from knowledge leave out a starter entry still as its load wrote it, and with the setup guide's count of the owner's own sources a starter guide that still holds its load's file (`isOwnKnowledgeSnippet`, `isOwnKnowledgeDocument`), since those say what any business of the kind would. One the owner rewrote is read like any other.
 
 ## Use knowledge during voice calls
 

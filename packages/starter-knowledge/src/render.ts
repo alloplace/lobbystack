@@ -9,7 +9,8 @@ import type { StarterTemplateLocale } from "./types";
 //   {{industry.phrase}}                        "a plumbing business"
 //
 // Sections don't nest. A value is inserted once and never read again, so a
-// business named "{{business.phone}}" or "**Bold**" reads as just that.
+// business named "{{business.phone}}" or "**Bold**" reads as just that, and the
+// tidying of the template's own spaces leaves a value's alone.
 
 /** The facts a managed answer may use. */
 export const STARTER_FACTS = ["name", "phone", "email", "website", "city", "hours"] as const;
@@ -78,12 +79,20 @@ export function renderStarterText(template: string, facts: StarterFacts, industr
     const close = CLOSE.exec(part.tag.trim());
     if (close) ends.add(close[1]!);
   }
-  let filled = "";
+  // The answer in runs: the template's own text, and each fact as the business has it.
+  const runs: Array<{ text: string; fact: boolean }> = [];
+  const add = (text: string, fact = false) => {
+    if (!text) return;
+    const last = runs[runs.length - 1];
+    // The template's text on both sides of a section left out reads as one run.
+    if (last && !last.fact && !fact) last.text += text;
+    else runs.push({ text, fact });
+  };
   // The open section, if any. Sections don't nest: until its end, every other tag in it is text.
   let section: { name: string; keep: boolean } | undefined;
   parts.forEach((part, index) => {
     if (!("tag" in part)) {
-      if (section?.keep !== false) filled += part.text;
+      if (section?.keep !== false) add(part.text);
       return;
     }
     if (section) {
@@ -101,14 +110,17 @@ export function renderStarterText(template: string, facts: StarterFacts, industr
       }
     }
     const path = VARIABLE.exec(part.tag)?.[1];
-    if (!path) filled += part.raw;
-    else if (path === "industry.phrase") filled += industryPhrase;
-    else filled += factValue(facts, path.slice("business.".length)) ?? "";
+    if (!path) add(part.raw);
+    else if (path === "industry.phrase") add(industryPhrase);
+    else add(factValue(facts, path.slice("business.".length)) ?? "", true);
   });
-  // A section left out can leave two spaces or a space before a full stop behind.
-  // Each run of spaces and tabs becomes one space first, so the next two need
-  // only look for a single space, which takes no backtracking.
-  return filled.replace(/[ \t]{2,}/g, " ").replace(SPACE_BEFORE[locale], "$1").replace(/ \n/g, "\n").trim();
+  // A section left out can leave two spaces or a space before a full stop behind
+  // in the template's text. Each run of spaces and tabs becomes one space first,
+  // so the next two need only look for a single space, which takes no
+  // backtracking. A fact keeps the spaces it has: a business named
+  // "Salon : Spa" is called that.
+  const tidy = (text: string) => text.replace(/[ \t]{2,}/g, " ").replace(SPACE_BEFORE[locale], "$1").replace(/ \n/g, "\n");
+  return runs.map((run) => run.fact ? run.text : tidy(run.text)).join("").trim();
 }
 
 /** Every placeholder a text uses, as written, such as business.phone or #business.city. */

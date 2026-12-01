@@ -1,6 +1,8 @@
-import { and, eq, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { createHash } from "node:crypto";
 
-import { businesses, enqueueOutbox, LIVE_STARTER_LOAD_STATUSES, starterKnowledgeLoads, type DatabaseTransaction } from "@lobbystack/db";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+
+import { businesses, enqueueOutbox, knowledgeDocuments, knowledgeSnippets, LIVE_STARTER_LOAD_STATUSES, starterKnowledgeLoads, type DatabaseTransaction } from "@lobbystack/db";
 import { envFlag } from "@lobbystack/shared";
 
 // What the rest of the domain needs from industry starter knowledge
@@ -12,14 +14,36 @@ export function isStarterKnowledgeEnabled(source: Readonly<Record<string, string
   return envFlag(source, "STARTER_KNOWLEDGE_ENABLED");
 }
 
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+
+// What each kind of item is compared by, as its table keeps it (trimmed on write).
+export const starterHashes = {
+  document: (title: string, markdown: string) => sha256(`document\n${title.trim()}\n${markdown}`),
+  snippet: (title: string, content: string, priority: number) => sha256(`snippet\n${title.trim()}\n${content.trim()}\n${priority}`),
+  rule: (title: string, content: string) => sha256(`rule\n${title.trim()}\n${content.trim()}`),
+  service: (name: string, description: string | null, durationMinutes: number) => sha256(`service\n${name.trim()}\n${(description ?? "").trim()}\n${durationMinutes}`),
+};
+
 /**
- * True for a row that no starter knowledge load wrote. Readers that describe
- * the business itself, such as its AI summary, its opening hours read from
- * its knowledge and the setup guide's "add your own sources", leave starter
- * items out: they are what any business of the kind would say.
+ * True for a text entry that is the business's own: no starter knowledge load
+ * wrote it, or someone has rewritten it since. Readers that describe the
+ * business itself, its AI summary and its opening hours read from its
+ * knowledge, leave out a starter entry still as written, which says what any
+ * business of the kind would say, and read one the owner made theirs like any
+ * other. PostgreSQL hashes the row here as starterHashes.snippet does.
  */
-export function notStarterKnowledgeTarget(businessId: AnyColumn, targetId: AnyColumn): SQL {
-  return sql`not exists (select 1 from starter_knowledge_items starter_item where starter_item.business_id = ${businessId} and starter_item.target_id = ${targetId})`;
+export function isOwnKnowledgeSnippet(): SQL {
+  const written = sql`encode(sha256(convert_to('snippet' || chr(10) || ${knowledgeSnippets.title} || chr(10) || ${knowledgeSnippets.content} || chr(10) || ${knowledgeSnippets.priority}::text, 'UTF8')), 'hex')`;
+  return sql`not exists (select 1 from starter_knowledge_items starter_item where starter_item.business_id = ${knowledgeSnippets.businessId} and starter_item.target_kind = 'snippet' and starter_item.target_id = ${knowledgeSnippets.id} and starter_item.content_sha256 = ${written})`;
+}
+
+/**
+ * The same for a document: true unless it is a starter guide that still holds
+ * the file its load stored. The setup guide's "add your own sources" leaves
+ * those out too.
+ */
+export function isOwnKnowledgeDocument(): SQL {
+  return sql`not exists (select 1 from starter_knowledge_items starter_item where starter_item.business_id = ${knowledgeDocuments.businessId} and starter_item.target_kind = 'document' and starter_item.target_id = ${knowledgeDocuments.id} and starter_item.storage_object_id = ${knowledgeDocuments.storageObjectId})`;
 }
 
 /**

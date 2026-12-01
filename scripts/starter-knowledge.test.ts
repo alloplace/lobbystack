@@ -1,6 +1,7 @@
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -147,5 +148,12 @@ describe("the checks", () => {
 
   it("know every template language", () => {
     expect(STARTER_TEMPLATE_LOCALES).toEqual(["en", "fr"]);
+  });
+});
+
+describe("the deployment's switch", () => {
+  it("reaches the admin however a deployment starts it: the env file, the Railway template and Docker Compose, which hands over only the variables it lists", () => {
+    const root = fileURLToPath(new URL("../", import.meta.url));
+    for (const path of [".env.example", ".railway/template.ts", "docker-compose.yml"]) expect(readFileSync(join(root, path), "utf8"), path).toContain("STARTER_KNOWLEDGE_ENABLED");
   });
 });

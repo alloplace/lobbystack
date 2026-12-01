@@ -71,7 +71,7 @@ function requestedBy(caller: ApiCaller): string | null {
 /**
  * Picks the industry and queues its starter knowledge, as the Knowledge page
  * does, with origin api. The same industry again changes nothing, except that
- * a partial or failed load is tried again.
+ * a partial, failed or stalled load is tried again.
  */
 export async function applyStarterKnowledgeForApi(context: DomainContext, caller: ApiCaller, input: ApiStarterKnowledgeApply): Promise<ApiStarterKnowledge> {
   if (!findStarterIndustry(input.industry)) throw unknownIndustry();
