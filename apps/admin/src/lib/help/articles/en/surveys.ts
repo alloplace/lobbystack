@@ -34,7 +34,7 @@ const article: HelpArticle = {
       steps: [
         "Open **Surveys** in the sidebar and select **New survey**.",
         "Enter a **Name** and select **Add survey**.",
-        "The survey opens as a draft that no conversation uses. Write its questions there, choose who asks it and publish it.",
+        "The survey opens as a draft that no conversation uses. Write its questions there, or select **Write a draft** to start from a first draft that AI writes. Then choose who asks it and publish it.",
       ],
     },
     {

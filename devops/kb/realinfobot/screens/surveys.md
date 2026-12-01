@@ -33,7 +33,7 @@ The form that opens from **New survey**.
 
 1. Open **Surveys** in the sidebar and select **New survey**.
 2. Enter a **Name** and select **Add survey**.
-3. The survey opens as a draft that no conversation uses. Write its questions there, choose who asks it and publish it.
+3. The survey opens as a draft that no conversation uses. Write its questions there, or select **Write a draft** to start from a first draft that AI writes. Then choose who asks it and publish it.
 
 ## How to read what people answered, on the Surveys screen
 

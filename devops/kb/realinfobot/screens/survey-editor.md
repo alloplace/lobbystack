@@ -6,7 +6,7 @@ Write one survey: what it is for, what the receptionist says around it, its ques
 - Who can use it: Everyone on the team can open a survey and read it. Only owners and admins can change, save and publish it, or pause, resume, archive, restore or delete it. An archived survey can't be changed until it is restored.
 - Address: `/agent/surveys/{surveyId}`
 
-Also known as: questionnaire, survey questions, question types, rating, score from 0 to 10, skip logic, conditional questions, publish a survey.
+Also known as: questionnaire, survey questions, question types, rating, score from 0 to 10, skip logic, conditional questions, publish a survey, first draft, AI draft, write with AI.
 
 ## What the Survey editor screen is for
 
@@ -15,6 +15,8 @@ A survey's page holds everything about one survey, in the order a conversation m
 You work on a draft. **Save** keeps the draft without changing what people are asked, and **Publish** makes it the version that new conversations get. Each publication gets a version number, and a published version never changes.
 
 Three things are not part of the draft and apply as soon as you save: the survey's name, the receptionists under **Who asks**, and the days before the same person counts again.
+
+A survey that was never published can start from a first draft that AI writes from your own words. You read it and change it like anything else in the draft.
 
 ## What you see on the Survey editor screen
 
@@ -27,11 +29,21 @@ Three things are not part of the draft and apply as soon as you save: the survey
 ## What you see on the Survey editor screen (continued)
 
 - **Things to finish before publishing**: A list above the cards of what the draft still needs before it can be published, such as an opening or a question's short name. It shows up to 8 lines and counts the rest, and it goes away when nothing is left. A draft can be saved with things still to finish.
+- **Start with a first draft**: The card above the others on a survey that was never published, for owners and admins. **Write a draft** opens a form where you say what you want to learn, and AI writes the survey's wording and questions into the page for you to change.
 - **About the survey**: The card with the survey's name, what it is for, who reads the answers and how long it takes.
 - **Opening and closing**: The card with what the receptionist says before the first question and after the last.
 - **Questions**: One card for each question, numbered in the order asked. The arrows at the top of a card move the question up or down, and the button beside them removes it. Below the cards, choose a **Type of answer** and select **Add question** to add a question at the end. A survey can have up to 20 questions.
 - **Closings by answer**: Closings for people who gave a certain answer, such as an apology after a low score. **Add closing** adds one, up to 5, once the survey has a question. When several fit a person's answers, the first one is used, and when none fits, the survey's usual closing is.
+
+## What you see on the Survey editor screen (continued)
+
 - **Who asks**: The receptionists that ask this survey, the days before the same person counts again, and **Add a receptionist**, which opens the **AI agents** screen with its form for a new receptionist.
+
+## Write a first draft, on the Survey editor screen
+
+The form that opens from **Write a draft**. What you type stays in the form while the page is open, so you can ask again in other words.
+
+- **What should the survey ask about?** (Required): What you want to learn and who answers, or the questions you already ask, pasted as a list. Write in the language the survey should be in. From 10 to 6,000 characters.
 
 ## About the survey, on the Survey editor screen
 
@@ -91,6 +103,14 @@ What you choose here applies as soon as you save, with nothing to publish.
 5. Under **Who asks**, choose the receptionists that ask the survey.
 6. Select **Publish**. If a list of things to finish shows above the cards, fix each line and select **Publish** again.
 
+## How to start a survey from a first draft, on the Survey editor screen
+
+1. Open a survey that was never published. On the **Start with a first draft** card, select **Write a draft**.
+2. Under **What should the survey ask about?**, say what you want to learn and who answers, or paste the questions you already ask.
+3. Select **Write draft** and wait. It can take up to a minute.
+4. Read the draft on the page and change what doesn't fit. Check each question's **Type of answer** and its choices.
+5. Select **Save**, or **Publish** when the survey is ready.
+
 ## How to ask a question only after a certain answer, on the Survey editor screen
 
 1. Put the question below the one it depends on, with the arrows at the top of its card.
@@ -119,9 +139,16 @@ What you choose here applies as soon as you save, with nothing to publish.
 ## Good to know about the Survey editor screen
 
 - **Save** never changes what people are asked. Only **Publish** does, and only for conversations that start after it.
+- A first draft only fills the page. Nothing is saved until you select **Save**, and nobody is asked until you select **Publish**.
+- A new first draft takes the place of the wording, the questions and the closings by answer on the page. The survey's name, its receptionists and its days stay. To go back to what was saved, reload the page without saving.
+- A first draft has no closings by answer and no question that depends on an earlier answer. Add those yourself.
+- What you write for a first draft is sent to the AI model that writes it, so leave out anything private. One person can ask for up to 10 drafts an hour, and a business for up to 60 a day.
 - Once a question or a choice has been published, you can rename it and it stays the same question or choice. A question you add later is always a new one, even under a name that was used before.
 - When you move or remove a question, or change its type, a later question or a closing that depended on its answer may no longer fit. The list above the cards names each one until you fix it.
 - The browser asks before you reload or close the page with unsaved changes, and so do the **Surveys** link, **Results** and **Add a receptionist**. The sidebar doesn't ask, so save before you open another screen.
+
+## Good to know about the Survey editor screen (continued)
+
 - A paused receptionist can be chosen for a survey. The survey reaches people on its calls and chats once the receptionist resumes on the **AI agents** screen.
 - On a call, the receptionist starts the questions once the caller agrees to start, and ends the call itself after the closing.
 - When **Caller verification** on the **AI settings** screen is set to **Keypad PIN**, calls keep every key a caller presses private. A survey's answers are then spoken only, whatever its questions say about the keypad.
@@ -150,6 +177,22 @@ The default receptionist never asks a survey, and an archived receptionist isn't
 ## The survey is published, but nobody is asked. What can I check? (Survey editor screen)
 
 Look at the status beside the survey's name. **No receptionist** means you still need to choose one under **Who asks** and select **Save**. **Paused** means the survey needs **Resume** from **More options**. If the status is **Running**, check on the **AI agents** screen that its receptionist isn't paused.
+
+## Why is there no Start with a first draft card? (Survey editor screen)
+
+The card shows only on a survey that was never published, and only to owners and admins. A published survey keeps its questions, so that the answers people already gave still count. To start from a new draft, add a new survey.
+
+## A message says nothing to ask about was found. What do I do? (Survey editor screen)
+
+Say more about what you want to learn, such as the visit, the service or the product you ask about, or list your questions one to a line. Then select **Write draft** again.
+
+## A message says many drafts were asked for. What now? (Survey editor screen)
+
+You asked for 10 drafts within an hour, or your business asked for 60 within a day. Try again later, or write the survey yourself.
+
+## The first draft left out some of my questions. Why? (Survey editor screen)
+
+A survey can have up to 20 questions. The message that follows the draft says how many more were proposed. Shorten your list, or put the rest into a second survey.
 
 ## Why can't I change anything on the page? (Survey editor screen)
 

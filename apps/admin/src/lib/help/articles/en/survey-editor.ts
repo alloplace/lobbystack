@@ -12,6 +12,7 @@ const article: HelpArticle = {
     "A survey's page holds everything about one survey, in the order a conversation meets it: what the survey is for, what the receptionist says first, the questions, what it says last and which receptionists ask it.",
     "You work on a draft. **Save** keeps the draft without changing what people are asked, and **Publish** makes it the version that new conversations get. Each publication gets a version number, and a published version never changes.",
     "Three things are not part of the draft and apply as soon as you save: the survey's name, the receptionists under **Who asks**, and the days before the same person counts again.",
+    "A survey that was never published can start from a first draft that AI writes from your own words. You read it and change it like anything else in the draft.",
   ],
   areas: [
     { name: "Surveys", description: "The link at the top goes back to the **Surveys** list. With unsaved changes, it asks before it leaves." },
@@ -20,6 +21,7 @@ const article: HelpArticle = {
     { name: "Save and Publish", description: "For owners and admins. **Save** keeps your changes, and is greyed out when there is nothing to save or when the name or the days field can't be saved as typed. **Publish** saves first, then publishes the draft. On a survey that already has a published version it reads **Publish changes**, and is greyed out while the draft is the same as that version." },
     { name: "More options", description: "The menu beside **Publish**, for owners and admins: **Pause** on a published survey that isn't paused or **Resume** on a paused one, **Archive**, and **Delete** on a survey that was never published. An archived survey shows **Restore** in place of the buttons." },
     { name: "Things to finish before publishing", description: "A list above the cards of what the draft still needs before it can be published, such as an opening or a question's short name. It shows up to 8 lines and counts the rest, and it goes away when nothing is left. A draft can be saved with things still to finish." },
+    { name: "Start with a first draft", description: "The card above the others on a survey that was never published, for owners and admins. **Write a draft** opens a form where you say what you want to learn, and AI writes the survey's wording and questions into the page for you to change." },
     { name: "About the survey", description: "The card with the survey's name, what it is for, who reads the answers and how long it takes." },
     { name: "Opening and closing", description: "The card with what the receptionist says before the first question and after the last." },
     { name: "Questions", description: "One card for each question, numbered in the order asked. The arrows at the top of a card move the question up or down, and the button beside them removes it. Below the cards, choose a **Type of answer** and select **Add question** to add a question at the end. A survey can have up to 20 questions." },
@@ -27,6 +29,13 @@ const article: HelpArticle = {
     { name: "Who asks", description: "The receptionists that ask this survey, the days before the same person counts again, and **Add a receptionist**, which opens the **AI agents** screen with its form for a new receptionist." },
   ],
   fields: [
+    {
+      title: "Write a first draft",
+      description: "The form that opens from **Write a draft**. What you type stays in the form while the page is open, so you can ask again in other words.",
+      fields: [
+        { name: "What should the survey ask about?", requirement: "required", description: "What you want to learn and who answers, or the questions you already ask, pasted as a list. Write in the language the survey should be in. From 10 to 6,000 characters." },
+      ],
+    },
     {
       title: "About the survey",
       description: "A website chat also shows what the survey is for, who reads the answers and how long it takes on a card, before the visitor's first message.",
@@ -91,6 +100,16 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "Start a survey from a first draft",
+      steps: [
+        "Open a survey that was never published. On the **Start with a first draft** card, select **Write a draft**.",
+        "Under **What should the survey ask about?**, say what you want to learn and who answers, or paste the questions you already ask.",
+        "Select **Write draft** and wait. It can take up to a minute.",
+        "Read the draft on the page and change what doesn't fit. Check each question's **Type of answer** and its choices.",
+        "Select **Save**, or **Publish** when the survey is ready.",
+      ],
+    },
+    {
       title: "Ask a question only after a certain answer",
       steps: [
         "Put the question below the one it depends on, with the arrows at the top of its card.",
@@ -126,6 +145,10 @@ const article: HelpArticle = {
   ],
   notes: [
     "**Save** never changes what people are asked. Only **Publish** does, and only for conversations that start after it.",
+    "A first draft only fills the page. Nothing is saved until you select **Save**, and nobody is asked until you select **Publish**.",
+    "A new first draft takes the place of the wording, the questions and the closings by answer on the page. The survey's name, its receptionists and its days stay. To go back to what was saved, reload the page without saving.",
+    "A first draft has no closings by answer and no question that depends on an earlier answer. Add those yourself.",
+    "What you write for a first draft is sent to the AI model that writes it, so leave out anything private. One person can ask for up to 10 drafts an hour, and a business for up to 60 a day.",
     "Once a question or a choice has been published, you can rename it and it stays the same question or choice. A question you add later is always a new one, even under a name that was used before.",
     "When you move or remove a question, or change its type, a later question or a closing that depended on its answer may no longer fit. The list above the cards names each one until you fix it.",
     "The browser asks before you reload or close the page with unsaved changes, and so do the **Surveys** link, **Results** and **Add a receptionist**. The sidebar doesn't ask, so save before you open another screen.",
@@ -160,12 +183,28 @@ const article: HelpArticle = {
       answer: "Look at the status beside the survey's name. **No receptionist** means you still need to choose one under **Who asks** and select **Save**. **Paused** means the survey needs **Resume** from **More options**. If the status is **Running**, check on the **AI agents** screen that its receptionist isn't paused.",
     },
     {
+      question: "Why is there no Start with a first draft card?",
+      answer: "The card shows only on a survey that was never published, and only to owners and admins. A published survey keeps its questions, so that the answers people already gave still count. To start from a new draft, add a new survey.",
+    },
+    {
+      question: "A message says nothing to ask about was found. What do I do?",
+      answer: "Say more about what you want to learn, such as the visit, the service or the product you ask about, or list your questions one to a line. Then select **Write draft** again.",
+    },
+    {
+      question: "A message says many drafts were asked for. What now?",
+      answer: "You asked for 10 drafts within an hour, or your business asked for 60 within a day. Try again later, or write the survey yourself.",
+    },
+    {
+      question: "The first draft left out some of my questions. Why?",
+      answer: "A survey can have up to 20 questions. The message that follows the draft says how many more were proposed. Shorten your list, or put the rest into a second survey.",
+    },
+    {
       question: "Why can't I change anything on the page?",
       answer: "Only owners and admins can change a survey, and the page says so under the survey's name for everyone else. An archived survey can't be changed by anyone until an owner or admin selects **Restore**.",
     },
   ],
   related: ["surveys", "survey-results", "ai-agents", "ai-settings", "team"],
-  keywords: ["questionnaire", "survey questions", "question types", "rating", "score from 0 to 10", "skip logic", "conditional questions", "publish a survey"],
+  keywords: ["questionnaire", "survey questions", "question types", "rating", "score from 0 to 10", "skip logic", "conditional questions", "publish a survey", "first draft", "AI draft", "write with AI"],
 };
 
 export default article;
