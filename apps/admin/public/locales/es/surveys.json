@@ -307,5 +307,201 @@
     "repeatDays": "Días hasta que la misma persona cuenta de nuevo",
     "repeatDaysHint": "Un teléfono o navegador que responde de nuevo dentro de estos días cuenta como la misma persona. Con 0 cuenta cada respuesta.",
     "repeatDaysInvalid": "Escriba un número entero de días, de 0 a {{limit}}."
+  },
+  "results": {
+    "heading": "Resultados: {{name}}",
+    "intro": "Lo que la gente respondió, contado para las respuestas que elija abajo. Cada persona decide si responde, así que estas cifras describen a quienes respondieron, no a toda su clientela.",
+    "open": "Resultados",
+    "openEditor": "Editar encuesta",
+    "unavailable": "No se pudieron cargar los resultados. Inténtelo de nuevo en un momento.",
+    "retry": "Reintentar",
+    "notPublished": "Esta encuesta no se ha publicado, así que todavía no se ha preguntado a nadie.",
+    "empty": "Todavía no hay respuestas. Una respuesta aparece aquí en cuanto alguien llama o escribe a una de las recepcionistas de la encuesta.",
+    "emptyNarrowed": "Ninguna respuesta coincide con lo que eligió.",
+    "emptyTests_one": "Se deja fuera {{count}} conversación de prueba. Active el interruptor de arriba para contarla.",
+    "emptyTests_many": "Se dejan fuera {{count}} conversaciones de prueba. Active el interruptor de arriba para contarlas.",
+    "emptyTests_other": "Se dejan fuera {{count}} conversaciones de prueba. Active el interruptor de arriba para contarlas.",
+    "spoken": "Habladas",
+    "typed": "Escritas",
+    "yes": "Sí",
+    "no": "No",
+    "countAndShare": "{{count}} · {{share}} %",
+    "scaleValue": "{{value}}: {{count}}",
+    "periods": {
+      "all": "Desde el inicio",
+      "today": "Hoy",
+      "last7": "Últimos 7 días",
+      "last30": "Últimos 30 días",
+      "last90": "Últimos 90 días",
+      "thisMonth": "Este mes",
+      "lastMonth": "Mes pasado",
+      "thisYear": "Este año"
+    },
+    "filters": {
+      "period": "Período",
+      "calendar": "Elegir los días",
+      "channel": "Canal",
+      "allChannels": "Todos los canales",
+      "receptionist": "Recepcionista",
+      "allReceptionists": "Todas las recepcionistas",
+      "sign": "Cartel QR",
+      "allSigns": "Todos los carteles",
+      "noSign": "Sin cartel",
+      "language": "Idioma",
+      "allLanguages": "Todos los idiomas",
+      "unknownLanguage": "Desconocido",
+      "notInPeriod": "No está en este período",
+      "tests_one": "Contar {{count}} conversación de prueba",
+      "tests_many": "Contar {{count}} conversaciones de prueba",
+      "tests_other": "Contar {{count}} conversaciones de prueba",
+      "clear": "Quitar filtros"
+    },
+    "summary": {
+      "responses": "Respuestas",
+      "responsesDetail": "{{spoken}} habladas, {{typed}} escritas",
+      "tookPart": "Participaron",
+      "tookPartShare": "{{share}} % de las respuestas terminadas",
+      "tookPartDetail": "Respondieron al menos una pregunta",
+      "finished": "Terminaron",
+      "finishedShare": "{{share}} % de quienes participaron",
+      "finishedDetail": "Llegaron al final de la encuesta",
+      "declined": "Rechazaron",
+      "declinedDetail": "No respondieron ninguna pregunta",
+      "started_one": "{{count}} respuesta sigue en curso o todavía no se ha leído.",
+      "started_many": "{{count}} respuestas siguen en curso o todavía no se han leído.",
+      "started_other": "{{count}} respuestas siguen en curso o todavía no se han leído."
+    },
+    "trend": {
+      "title": "Respuestas a lo largo del tiempo",
+      "day": "Por día, según la zona horaria del negocio ({{zone}}).",
+      "week": "Por semana, desde cada domingo, según la zona horaria del negocio ({{zone}}).",
+      "month": "Por mes, según la zona horaria del negocio ({{zone}}).",
+      "weekOf": "Semana del {{date}}",
+      "steps": {
+        "day": "Día",
+        "week": "Semana",
+        "month": "Mes"
+      }
+    },
+    "sources": {
+      "title": "De dónde vinieron las respuestas",
+      "description": "Cómo se reparten las respuestas a la vista.",
+      "channels": "Canal",
+      "signs": "Cartel QR",
+      "receptionists": "Recepcionista",
+      "languages": "Idioma"
+    },
+    "questions": {
+      "title": "Respuestas por pregunta",
+      "description": "Una pregunta con menos de {{limit}} respuestas solo muestra sus recuentos. Un porcentaje o un promedio de tan pocas cambia mucho con una sola respuesta."
+    },
+    "question": {
+      "counts": "Respondida: {{answered}} · Poco clara: {{unclear}} · Omitida: {{declined}}",
+      "removed": "Ya no se pregunta",
+      "none": "Todavía no hay respuestas.",
+      "small": "Menos de {{limit}} respuestas: solo se muestran los recuentos.",
+      "otherType_one": "Se deja fuera {{count}} respuesta de cuando esta pregunta admitía otro tipo de respuesta.",
+      "otherType_many": "Se dejan fuera {{count}} respuestas de cuando esta pregunta admitía otro tipo de respuesta.",
+      "otherType_other": "Se dejan fuera {{count}} respuestas de cuando esta pregunta admitía otro tipo de respuesta."
+    },
+    "score": {
+      "title": "Puntuación de recomendación",
+      "margin": "Con un margen de {{points}} puntos.",
+      "promoters": "Promotores (9 y 10)",
+      "passives": "Pasivos (7 y 8)",
+      "detractors": "Detractores (0 a 6)",
+      "scale": "Respuestas de 0 a 10"
+    },
+    "rating": {
+      "title": "Promedio sobre {{max}}",
+      "margin": "Con un margen de {{points}}.",
+      "scale": "Respuestas de {{min}} a {{max}}"
+    },
+    "number": {
+      "average": "Promedio",
+      "middle": "Mediana",
+      "lowest": "Mínimo",
+      "highest": "Máximo"
+    },
+    "choices": {
+      "removed": "{{label}} (ya no se ofrece)",
+      "several": "Se podían elegir varias, así que los porcentajes suman más de 100 %."
+    },
+    "text": {
+      "latest": "Las últimas respuestas. Todas las respuestas están en la lista de abajo."
+    },
+    "byMode": {
+      "answers_one": "de {{count}} respuesta",
+      "answers_many": "de {{count}} respuestas",
+      "answers_other": "de {{count}} respuestas",
+      "tooFew_one": "{{count}} respuesta, muy pocas para calcular",
+      "tooFew_many": "{{count}} respuestas, muy pocas para calcular",
+      "tooFew_other": "{{count}} respuestas, muy pocas para calcular",
+      "note": "La gente suele puntuar con más generosidad al hablar que al escribir, así que compare las respuestas habladas entre sí."
+    },
+    "status": {
+      "completed": "Terminada",
+      "partial": "Interrumpida a medias",
+      "declined": "Rechazada",
+      "started": "En curso"
+    },
+    "responses": {
+      "title": "Respuestas",
+      "description": "Las más recientes primero, con la hora del negocio. Seleccione una hora para leer las respuestas.",
+      "unavailable": "No se pudieron cargar las respuestas. Inténtelo de nuevo en un momento.",
+      "started": "Inicio",
+      "status": "Estado",
+      "answers": "Respuestas",
+      "test": "Prueba",
+      "empty": "No hay respuestas.",
+      "more": "Mostrar más"
+    },
+    "response": {
+      "title": "Respuesta",
+      "version": "Versión",
+      "openCall": "Abrir la llamada",
+      "answers": "Respuestas",
+      "noVersion": "No se pudieron leer las preguntas que se hicieron en esta respuesta.",
+      "followUpYes": "Aceptó un seguimiento",
+      "followUpNo": "No aceptó un seguimiento, así que no se muestran sus datos de contacto.",
+      "followUpNoContact": "Aceptó un seguimiento, pero no dejó datos de contacto.",
+      "openContact": "Abrir el contacto",
+      "quote": "«{{quote}}»",
+      "states": {
+        "notAsked": "No se preguntó",
+        "unclear": "Respuesta poco clara",
+        "declined": "Omitida"
+      },
+      "sources": {
+        "voice": "Dicho en voz alta",
+        "keypad": "Marcado en el teclado del teléfono",
+        "chat": "Escrito en el chat",
+        "edit": "Cambiado por el equipo"
+      }
+    },
+    "export": {
+      "button": "Exportar CSV",
+      "reading_one": "Leyendo {{count}} respuesta",
+      "reading_many": "Leyendo {{count}} respuestas",
+      "reading_other": "Leyendo {{count}} respuestas",
+      "failed": "La exportación no terminó. Inténtelo de nuevo en un momento.",
+      "cut": "El archivo contiene las {{limit}} respuestas más recientes. Elija un período más corto para exportar el resto.",
+      "columns": {
+        "response": "Respuesta",
+        "started": "Inicio ({{zone}})",
+        "startedUtc": "Inicio (UTC)",
+        "status": "Estado",
+        "channel": "Canal",
+        "language": "Idioma",
+        "version": "Versión",
+        "receptionist": "Recepcionista",
+        "sign": "Cartel QR",
+        "test": "Prueba",
+        "followUp": "Aceptó seguimiento",
+        "contactName": "Nombre del contacto",
+        "contactPhone": "Teléfono del contacto",
+        "contactEmail": "Correo del contacto"
+      }
+    }
   }
 }
