@@ -25,7 +25,7 @@ describe("what the survey pages say when the server refuses a change", () => {
 
   it("has a sentence of its own for every refusal the surveys API sends", () => {
     // The codes packages/domain/src/server/surveys and the routes refuse with.
-    const codes = ["survey_not_found", "survey_archived", "survey_draft_conflict", "survey_limit", "survey_incomplete", "survey_not_published", "survey_published", "survey_too_large", "survey_too_long_for_calls", "receptionist_not_found", "default_receptionist", "receptionist_has_survey", "invalid_name", "invalid_repeat_days", "cohort_not_found", "cohort_limit", "cohort_name_taken", "cohort_rule_invalid"];
+    const codes = ["survey_not_found", "survey_archived", "survey_draft_conflict", "survey_limit", "survey_incomplete", "survey_not_published", "survey_published", "survey_too_large", "survey_too_long_for_calls", "receptionist_not_found", "default_receptionist", "receptionist_has_survey", "invalid_name", "invalid_repeat_days", "cohort_not_found", "cohort_limit", "cohort_name_taken", "cohort_rule_invalid", "survey_first_draft_empty", "survey_first_draft_rate_limited", "ai_provider_unavailable"];
     const sentences = codes.map((code) => surveyErrorMessage(refused(code), t));
     expect(new Set(sentences).size).toBe(codes.length);
     for (const text of sentences) {
@@ -53,5 +53,7 @@ describe("what the survey pages say when the server refuses a change", () => {
     expect(surveyErrorMessage(refused("something_new", "err_123"), t)).toBe(`${en.errors.generic} Error ID: err_123`);
     // A refusal the pages know needs no ID: its sentence says what to do.
     expect(surveyErrorMessage(refused("survey_archived", "err_123"), t)).toBe(en.errors.archived);
+    // A first draft the model couldn't write is a logged failure, so it has no sentence of its own.
+    expect(surveyErrorMessage(refused("survey_first_draft_failed", "err_123"), t)).toBe(`${en.errors.generic} Error ID: err_123`);
   });
 });

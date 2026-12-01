@@ -13,6 +13,7 @@ import { useReceptionistChoices } from "./receptionists/receptionist-choices";
 import { SurveyEditorContext } from "./surveys/survey-editor-context";
 import { SurveyEditorHeader } from "./surveys/survey-editor-header";
 import { surveyErrorCode } from "./surveys/survey-errors";
+import { SurveyFirstDraftCard } from "./surveys/survey-first-draft";
 import { SurveyIssuesProvider, SurveyIssuesSummary } from "./surveys/survey-issues";
 import { useSurveyLeaveGuard } from "./surveys/survey-leave-guard";
 import { SurveyPlacementCard } from "./surveys/survey-placement";
@@ -29,6 +30,8 @@ import { Skeleton } from "./ui/skeleton";
 // until it is restored. Nothing typed in the draft reaches a conversation
 // before Publish: the receptionists keep asking the published questions. The
 // name, who asks and the days before a person counts again apply when saved.
+// A survey that was never published starts with a card that has AI write a
+// first draft into the editor (surveys/survey-first-draft.tsx).
 
 export function LiveSurveyEditorSurface({ surveyId }: { surveyId: string }) {
   const { t } = useTranslation(["surveys", "agent"]);
@@ -101,6 +104,7 @@ function SurveyEditor({ businessId, canManage, survey }: { businessId: string; c
             </Alert>
           ) : null}
           {readOnly ? null : <SurveyIssuesSummary issues={editor.issues} />}
+          <SurveyFirstDraftCard businessId={businessId} draft={values.draft} name={values.name} onDraft={setDraft} />
           <SurveyAboutCard draft={values.draft} name={values.name} onDraft={setDraft} onName={(name) => setValues((current) => ({ ...current, name }))} />
           <SurveyWordsCard draft={values.draft} onDraft={setDraft} />
           <SurveyQuestionsCard draft={values.draft} onDraft={setDraft} />

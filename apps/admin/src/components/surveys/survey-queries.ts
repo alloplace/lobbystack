@@ -66,6 +66,11 @@ export function surveyUrl(businessId: string, surveyId: string): string {
   return `/api/surveys/${encodeURIComponent(surveyId)}?${new URLSearchParams({ businessId }).toString()}`;
 }
 
+/** The API address that writes a survey's first draft from its owner's words. */
+export function surveyFirstDraftUrl(businessId: string): string {
+  return `/api/surveys/first-draft?${new URLSearchParams({ businessId }).toString()}`;
+}
+
 /** One survey with its draft, read from the server. */
 export async function fetchSurvey(businessId: string, surveyId: string): Promise<{ survey: SurveyDetail }> {
   return await requestJson<{ survey: SurveyDetail }>(surveyUrl(businessId, surveyId));

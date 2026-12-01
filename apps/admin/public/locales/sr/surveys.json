@@ -73,6 +73,35 @@
     "add": "Dodaj anketu",
     "adding": "Anketa se dodaje"
   },
+  "firstDraft": {
+    "title": "Počnite od prvog nacrta",
+    "description": "Recite šta želite da saznate, ili nalepite pitanja koja već postavljate, i AI piše nacrt koji zatim menjate.",
+    "open": "Napiši nacrt",
+    "dialog": {
+      "title": "Napišite prvi nacrt",
+      "description": "AI predlaže tekstove i pitanja ankete na osnovu onoga što ovde napišete. Ništa se ne čuva dok ne sačuvate anketu, i niko se ne pita dok je ne objavite.",
+      "source": "O čemu anketa treba da pita?",
+      "sourceHint": "Opišite šta želite da saznate i ko odgovara, ili nalepite svoja pitanja. Pišite na jeziku na kom anketa treba da bude.",
+      "sourcePlaceholder": "Na primer: Mi smo stomatološka ordinacija. Posle posete želimo da znamo kako je prošlo zakazivanje, koliko su ljudi čekali i da li bi nas preporučili.",
+      "replaces": "Novi nacrt zamenjuje tekstove, pitanja i završne reči prema odgovoru koji su sada u uređivaču. Naziv ankete i ko postavlja pitanja ostaju.",
+      "wait": "Ovo može da potraje do jednog minuta.",
+      "write": "Napiši nacrt",
+      "writing": "Pisanje nacrta",
+      "tooShort": "Recite o čemu anketa treba da pita, u rečenici ili više.",
+      "tooLong": "Ovaj tekst može da ima najviše {{limit}} znakova. Skratite ga."
+    },
+    "toast": {
+      "ready": "Nacrt je u uređivaču. Pročitajte ga, pa sačuvajte.",
+      "omitted_one": "Nacrt je u uređivaču. Još {{count}} pitanje je izostavljeno, jer anketa može da ih ima najviše {{limit}}.",
+      "omitted_few": "Nacrt je u uređivaču. Još {{count}} pitanja su izostavljena, jer anketa može da ih ima najviše {{limit}}.",
+      "omitted_other": "Nacrt je u uređivaču. Još {{count}} pitanja je izostavljeno, jer anketa može da ih ima najviše {{limit}}."
+    },
+    "errors": {
+      "empty": "U onome što ste napisali nije nađeno ništa o čemu bi se pitalo. Recite šta želite da saznate, ili navedite svoja pitanja.",
+      "rateLimited": "Traženo je mnogo nacrta za kratko vreme. Pokušajte kasnije, ili napišite anketu sami.",
+      "unavailable": "Nacrt trenutno ne može da se napiše. Anketu i dalje možete da napišete sami."
+    }
+  },
   "toast": {
     "saved": "Sačuvano.",
     "deleted": "Anketa {{name}} je obrisana.",

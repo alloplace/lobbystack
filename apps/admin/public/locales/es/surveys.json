@@ -73,6 +73,35 @@
     "add": "Agregar encuesta",
     "adding": "Agregando la encuesta"
   },
+  "firstDraft": {
+    "title": "Empezar con un primer borrador",
+    "description": "Diga qué quiere saber, o pegue las preguntas que ya hace, y la IA escribe un borrador que usted puede cambiar.",
+    "open": "Escribir un borrador",
+    "dialog": {
+      "title": "Escribir un primer borrador",
+      "description": "La IA propone los textos y las preguntas de la encuesta a partir de lo que escriba aquí. No se guarda nada hasta que guarde la encuesta, y no se pregunta a nadie hasta que la publique.",
+      "source": "¿Sobre qué debe preguntar la encuesta?",
+      "sourceHint": "Describa qué quiere saber y quién responde, o pegue sus preguntas. Escriba en el idioma que debe tener la encuesta.",
+      "sourcePlaceholder": "Por ejemplo: Somos una clínica dental. Después de una visita queremos saber cómo fue la reserva, cuánto esperó la gente y si nos recomendaría.",
+      "replaces": "El nuevo borrador sustituye los textos, las preguntas y los cierres según la respuesta que hay ahora en el editor. El nombre de la encuesta y quién pregunta se mantienen.",
+      "wait": "Puede tardar hasta un minuto.",
+      "write": "Escribir borrador",
+      "writing": "Escribiendo el borrador",
+      "tooShort": "Diga sobre qué debe preguntar la encuesta, en una frase o más.",
+      "tooLong": "Este texto puede tener hasta {{limit}} caracteres. Acórtelo."
+    },
+    "toast": {
+      "ready": "El borrador está en el editor. Léalo y después guarde.",
+      "omitted_one": "El borrador está en el editor. Se dejó fuera {{count}} pregunta más, porque una encuesta puede tener hasta {{limit}}.",
+      "omitted_many": "El borrador está en el editor. Se dejaron fuera {{count}} preguntas más, porque una encuesta puede tener hasta {{limit}}.",
+      "omitted_other": "El borrador está en el editor. Se dejaron fuera {{count}} preguntas más, porque una encuesta puede tener hasta {{limit}}."
+    },
+    "errors": {
+      "empty": "No se encontró nada que preguntar en lo que escribió. Diga qué quiere saber, o haga una lista de sus preguntas.",
+      "rateLimited": "Se pidieron muchos borradores en poco tiempo. Inténtelo más tarde, o escriba la encuesta usted mismo.",
+      "unavailable": "Ahora no se puede escribir un borrador. Aún puede escribir la encuesta usted mismo."
+    }
+  },
   "toast": {
     "saved": "Guardado.",
     "deleted": "{{name}} eliminada.",

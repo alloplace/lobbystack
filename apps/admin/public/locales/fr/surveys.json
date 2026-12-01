@@ -73,6 +73,35 @@
     "add": "Ajouter le sondage",
     "adding": "Ajout du sondage"
   },
+  "firstDraft": {
+    "title": "Commencer par un premier brouillon",
+    "description": "Dites ce que vous voulez apprendre, ou collez les questions que vous posez déjà, et l'IA rédige un brouillon que vous modifiez ensuite.",
+    "open": "Rédiger un brouillon",
+    "dialog": {
+      "title": "Rédiger un premier brouillon",
+      "description": "L'IA propose les textes et les questions du sondage à partir de ce que vous écrivez ici. Rien n'est enregistré tant que vous n'enregistrez pas le sondage, et personne n'est interrogé tant que vous ne le publiez pas.",
+      "source": "Sur quoi le sondage doit-il porter ?",
+      "sourceHint": "Décrivez ce que vous voulez apprendre et qui répond, ou collez vos questions. Écrivez dans la langue que doit avoir le sondage.",
+      "sourcePlaceholder": "Par exemple : Nous sommes un cabinet dentaire. Après une visite, nous voulons savoir comment s'est passée la prise de rendez-vous, combien de temps les gens ont attendu et s'ils nous recommanderaient.",
+      "replaces": "Le nouveau brouillon remplace les textes, les questions et les conclusions selon la réponse qui se trouvent maintenant dans l'éditeur. Le nom du sondage et qui pose les questions restent.",
+      "wait": "Cela peut prendre jusqu'à une minute.",
+      "write": "Rédiger le brouillon",
+      "writing": "Rédaction du brouillon",
+      "tooShort": "Dites sur quoi le sondage doit porter, en une phrase ou plus.",
+      "tooLong": "Ce texte peut compter jusqu'à {{limit}} caractères. Raccourcissez-le."
+    },
+    "toast": {
+      "ready": "Le brouillon est dans l'éditeur. Relisez-le, puis enregistrez.",
+      "omitted_one": "Le brouillon est dans l'éditeur. {{count}} question de plus a été laissée de côté, car un sondage peut en avoir jusqu'à {{limit}}.",
+      "omitted_many": "Le brouillon est dans l'éditeur. {{count}} questions de plus ont été laissées de côté, car un sondage peut en avoir jusqu'à {{limit}}.",
+      "omitted_other": "Le brouillon est dans l'éditeur. {{count}} questions de plus ont été laissées de côté, car un sondage peut en avoir jusqu'à {{limit}}."
+    },
+    "errors": {
+      "empty": "Rien à demander n'a été trouvé dans ce que vous avez écrit. Dites ce que vous voulez apprendre, ou donnez la liste de vos questions.",
+      "rateLimited": "Beaucoup de brouillons ont été demandés en peu de temps. Réessayez plus tard, ou rédigez le sondage vous-même.",
+      "unavailable": "Un brouillon ne peut pas être rédigé pour le moment. Vous pouvez toujours rédiger le sondage vous-même."
+    }
+  },
   "toast": {
     "saved": "Enregistré.",
     "deleted": "{{name}} supprimé.",

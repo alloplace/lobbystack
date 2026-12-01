@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 
 import { billingAccounts, businesses, createDatabaseClient, surveyPlacements, surveys, surveyVersions } from "@lobbystack/db";
+import { surveyFirstDraftFrom } from "@lobbystack/shared";
 
 import agent from "../public/locales/en/agent.json" with { type: "json" };
 import onboarding from "../public/locales/en/onboarding.json" with { type: "json" };
@@ -273,6 +274,122 @@ test("an owner writes a survey, publishes it for a receptionist of its own, then
     await expect(rowOf("Visit survey")).toBeVisible();
     await expect(rowOf("Scratch")).toHaveCount(0);
     expect((await surveyRows()).map((entry) => entry.name)).toEqual(["Visit survey"]);
+  } finally {
+    await removeFixtures(database, email, businessId);
+    await database.pool.end();
+  }
+});
+
+/** What a careful text model proposes for a clinic that wants to hear about a visit. */
+const proposal = {
+  purpose: "To hear how your visit went",
+  audience: "Our team",
+  opening: "Thanks for taking our short visit survey.",
+  closing: "That's everything. Thank you for your time.",
+  minutes: 2,
+  questions: [
+    { label: "Recommend", ask: "From 0 to 10, how likely are you to recommend us to a friend?", type: "nps", required: true, choices: null, min: null, max: null, lowLabel: null, highLabel: null, followUpConsent: false },
+    { label: "Main reason", ask: "What is the main reason for your score?", type: "text", required: false, choices: null, min: null, max: null, lowLabel: null, highLabel: null, followUpConsent: false },
+    { label: "Visit type", ask: "Was your visit a check-up, a treatment or something else?", type: "single_choice", required: false, choices: ["Check-up", "Treatment", "Something else"], min: null, max: null, lowLabel: null, highLabel: null, followUpConsent: false },
+    { label: "Wait", ask: "About how many minutes did you wait?", type: "number", required: false, choices: null, min: 0, max: 180, lowLabel: null, highLabel: null, followUpConsent: false },
+  ],
+};
+
+test("an owner has AI write a survey's first draft, changes it, saves it and publishes it", async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const database = migrator();
+  const email = `${prefix}-draft-${randomUUID()}@example.invalid`;
+  let businessId: string | undefined;
+  try {
+    businessId = await signUpWithBusiness(page, testInfo, database, email, `Kitsilano Dental ${randomUUID().slice(0, 8)}`);
+    const origin = new URL(page.url()).origin;
+    const added = await page.request.fetch(`/api/surveys?businessId=${encodeURIComponent(businessId)}`, { method: "POST", headers: { origin }, data: { name: "Visit survey" } });
+    expect(added.status(), `POST /api/surveys: ${await added.text()}`).toBe(201);
+    const surveyId = (await added.json() as { survey: { id: string } }).survey.id;
+    const stored = async () => (await database.db.select().from(surveys).where(eq(surveys.id, surveyId)))[0]!;
+    const changed = (method: "PATCH" | "POST") => page.waitForResponse((response) => new URL(response.url()).pathname === `/api/surveys/${surveyId}` && response.request().method() === method);
+    const firstDraft = (url: string) => new URL(url).pathname === "/api/surveys/first-draft";
+    const question = (number: number) => page.getByRole("listitem", { name: fill(copy.questions.numbered, { number }), exact: true });
+
+    await page.goto(`/agent/surveys/${surveyId}`);
+    await expect(page.getByRole("heading", { level: 2, name: "Visit survey", exact: true })).toBeVisible();
+
+    // A survey that was never published offers a first draft above its fields.
+    const offer = page.getByRole("button", { name: copy.firstDraft.open, exact: true });
+    await expect(page.getByText(copy.firstDraft.title, { exact: true })).toBeVisible();
+    await offer.click();
+    const dialog = page.getByRole("dialog", { name: copy.firstDraft.dialog.title, exact: true });
+    const words = dialog.getByLabel(copy.firstDraft.dialog.source, { exact: true });
+    const write = dialog.getByRole("button", { name: copy.firstDraft.dialog.write, exact: true });
+    // The editor is empty, so the dialog warns of nothing to replace.
+    await expect(dialog.getByRole("note")).toHaveCount(0);
+
+    // A word is nothing to write a survey from, and nothing is sent for it.
+    await words.fill("Visits");
+    await write.click();
+    await expect(dialog.getByRole("alert")).toHaveText(copy.firstDraft.dialog.tooShort);
+
+    const description = "We are a dental clinic. After a visit we want to know whether people would recommend us, why, what kind of visit it was and how long they waited.";
+    await words.fill(description);
+    // The journeys' server has no text model unless one is handed to it. It says so, and the survey can still be written by hand.
+    if (![process.env.AI_CHAT_API_KEY, process.env.OPENAI_API_KEY, process.env.AI_CHAT_BASE_URL].some((value) => value?.trim())) {
+      const refused = page.waitForResponse((response) => firstDraft(response.url()));
+      await write.click();
+      const response = await refused;
+      expect(response.status()).toBe(503);
+      expect(await response.json()).toEqual(expect.objectContaining({ code: "ai_provider_unavailable" }));
+      await expect(dialog.getByRole("alert")).toHaveText(copy.firstDraft.errors.unavailable);
+    }
+
+    // With a model, the server answers with the draft it made of the model's proposal. A careful proposal stands in for the model here.
+    let asked: unknown;
+    await page.route((url) => firstDraft(url.href), async (route) => {
+      asked = route.request().postDataJSON();
+      await route.fulfill({ json: surveyFirstDraftFrom(proposal) });
+    });
+    await write.click();
+    await expect(dialog).toBeHidden();
+    expect(asked).toEqual({ source: description, name: "Visit survey" });
+    await expect(page.getByText(copy.firstDraft.toast.ready, { exact: true })).toBeVisible();
+
+    // The draft is in the editor with nothing left to finish, and nothing of it is saved yet.
+    await expect(page.getByLabel(copy.fields.purpose, { exact: true })).toHaveValue("To hear how your visit went");
+    await expect(page.getByLabel(copy.fields.opening, { exact: true })).toHaveValue("Thanks for taking our short visit survey.");
+    await expect(page.getByLabel(copy.fields.minutes, { exact: true })).toHaveValue("2");
+    await expect(question(1).getByLabel(copy.questions.label, { exact: true })).toHaveValue("Recommend");
+    await expect(question(3).getByRole("textbox", { name: copy.questions.ask, exact: true })).toHaveValue("Was your visit a check-up, a treatment or something else?");
+    await expect(question(4).getByLabel(copy.questions.label, { exact: true })).toHaveValue("Wait");
+    await expect(question(5)).toHaveCount(0);
+    await expect(page.locator("#survey-issues")).toHaveCount(0);
+    expect(await stored()).toEqual(expect.objectContaining({ draftRevision: 1, currentVersionId: null }));
+    expect(((await stored()).draft as unknown as StoredDefinition).questions).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath("survey-first-draft.png"), fullPage: true });
+
+    // Its owner changes what the model wrote, and saves the draft as any other.
+    await question(2).getByLabel(copy.questions.label, { exact: true }).fill("Why");
+    const saved = changed("PATCH");
+    await page.getByRole("button", { name: copy.editor.save, exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+    await expect(page.getByText(copy.toast.saved, { exact: true })).toBeVisible();
+    const draft = (await stored()).draft as unknown as StoredDefinition;
+    expect(draft.purpose).toBe("To hear how your visit went");
+    expect(draft.questions.map((entry) => [entry.key, entry.label, entry.type])).toEqual([["recommend", "Recommend", "nps"], ["why", "Why", "text"], ["visit_type", "Visit type", "single_choice"], ["wait", "Wait", "number"]]);
+    expect(draft.closings).toEqual([]);
+
+    // Asking again says what a new draft would take the place of.
+    await offer.click();
+    await expect(dialog.getByRole("note")).toHaveText(copy.firstDraft.dialog.replaces);
+    await expect(words).toHaveValue(description);
+    await dialog.getByRole("button", { name: copy.actions.cancel, exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    // Once conversations can answer the survey, its questions keep their names, so no new draft is offered.
+    const published = changed("POST");
+    await page.getByRole("button", { name: copy.editor.publish, exact: true }).click();
+    expect((await published).ok()).toBe(true);
+    await expect(page.getByText(copy.toast.publishedUnassigned, { exact: true })).toBeVisible();
+    await expect(offer).toHaveCount(0);
+    await expect(page.getByText(copy.firstDraft.title, { exact: true })).toHaveCount(0);
   } finally {
     await removeFixtures(database, email, businessId);
     await database.pool.end();

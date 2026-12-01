@@ -71,6 +71,34 @@
     "add": "Add survey",
     "adding": "Adding the survey"
   },
+  "firstDraft": {
+    "title": "Start with a first draft",
+    "description": "Say what you want to learn, or paste the questions you already ask, and AI writes a draft for you to change.",
+    "open": "Write a draft",
+    "dialog": {
+      "title": "Write a first draft",
+      "description": "AI proposes the survey's wording and questions from what you write here. Nothing is saved until you save the survey, and nobody is asked until you publish it.",
+      "source": "What should the survey ask about?",
+      "sourceHint": "Describe what you want to learn and who answers, or paste your questions. Write in the language the survey should be in.",
+      "sourcePlaceholder": "Such as: We are a dental clinic. After a visit we want to know how booking went, how long people waited and whether they would recommend us.",
+      "replaces": "The new draft takes the place of the wording, questions and closings by answer that are in the editor now. The survey's name and who asks it stay.",
+      "wait": "This can take up to a minute.",
+      "write": "Write draft",
+      "writing": "Writing the draft",
+      "tooShort": "Say what the survey should ask about, in a sentence or more.",
+      "tooLong": "This can be up to {{limit}} characters long. Shorten it."
+    },
+    "toast": {
+      "ready": "The draft is in the editor. Read it through, then save.",
+      "omitted_one": "The draft is in the editor. {{count}} more question was left out, because a survey can have up to {{limit}}.",
+      "omitted_other": "The draft is in the editor. {{count}} more questions were left out, because a survey can have up to {{limit}}."
+    },
+    "errors": {
+      "empty": "Nothing to ask about was found in what you wrote. Say what you want to learn, or list your questions.",
+      "rateLimited": "Many drafts were asked for in a short time. Try again later, or write the survey yourself.",
+      "unavailable": "A draft can't be written right now. You can still write the survey yourself."
+    }
+  },
   "toast": {
     "saved": "Saved.",
     "deleted": "{{name}} deleted.",
