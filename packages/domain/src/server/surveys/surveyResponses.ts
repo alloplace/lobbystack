@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { calls, entryLinks, surveyResponses, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { calls, enqueueOutbox, entryLinks, surveyResponses, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { isUuid } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
@@ -8,8 +8,15 @@ import type { DomainContext } from "../context";
 // A conversation's response to the survey it ran (migration 0161,
 // docs/features/surveys.md). The row starts with the conversation and names
 // the version it was given: the survey can be published again while a call is
-// under way, and the answers, read from the call afterwards by a later step,
-// must be read against the questions the caller heard.
+// under way, and the answers, read from the call once it is over
+// (surveyFill.ts), must be read against the questions the caller heard.
+//
+// A response is settled by a job, survey.fill, once its conversation is over:
+// a call's answers are read from its transcript, and a chat its visitor left
+// gets its last status. This module queues that job for a call. The write
+// that ends a call queues it (completeCall in ../voice.ts), and so does a
+// response that starts after its call has ended, so a call that ends as it
+// starts is settled too.
 
 export type SurveyResponseStart = {
   businessId: string;
@@ -40,14 +47,61 @@ export async function surveyResponseEntryLinkId(tx: DatabaseTransaction, input: 
 }
 
 /**
+ * When a response ended, as it is written: `at`, or the response's start when
+ * that is later. A response never ends before it started, whatever the clocks
+ * of the admin, the worker and the database say. The database compares the
+ * two, since it keeps a start to the microsecond and a Date read from it has
+ * lost what comes after the millisecond: a start handed back as the end would
+ * fall before the start it was read from.
+ */
+export function surveyResponseEndedAt(at: Date) {
+  return sql<Date>`greatest(${at.toISOString()}::timestamptz, ${surveyResponses.startedAt})`;
+}
+
+/**
+ * Queues the job that settles a response once its conversation is over. A
+ * call's is queued once, to run at once, and names the call, so the job's
+ * logs and errors do too. A chat's is queued for the time it is looked at,
+ * `availableAt`, and again for each later look, so every look has a key of
+ * its own.
+ */
+export async function queueSurveyFillInTransaction(tx: DatabaseTransaction, input: { businessId: string; responseId: string; callId?: string | undefined; availableAt?: Date | undefined }): Promise<void> {
+  await enqueueOutbox(tx, {
+    topic: "survey.fill",
+    businessId: input.businessId,
+    aggregateType: "survey_response",
+    aggregateId: input.responseId,
+    dedupeKey: `survey-response:${input.responseId}:fill${input.availableAt ? `:${input.availableAt.getTime()}` : ""}`,
+    payload: { responseId: input.responseId, ...(input.callId ? { callId: input.callId } : {}) },
+    ...(input.availableAt ? { availableAt: input.availableAt } : {}),
+  });
+}
+
+/**
+ * Queues the reading of a call's answers when the call ran a survey, for the
+ * write that ends the call. A call without a response queues nothing, at the
+ * cost of one look in an index.
+ */
+export async function queueCallSurveyFillInTransaction(tx: DatabaseTransaction, input: { businessId: string; callId: string }): Promise<void> {
+  const [response] = await tx.select({ id: surveyResponses.id }).from(surveyResponses).where(and(eq(surveyResponses.businessId, input.businessId), eq(surveyResponses.callId, input.callId))).limit(1);
+  if (response) await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: response.id, callId: input.callId });
+}
+
+/**
  * Starts the response of a call that runs a survey, and returns its id. A
  * call is one response at most, so a repeated start, as from a webhook
  * delivered twice, returns the response the call already has and changes
  * nothing. The call's conversation and contact come from its own record.
  * Null when the call isn't one of the business's.
+ *
+ * The call isn't waiting for its response, so it can be over before the
+ * response is there, and the write that ended it then found none to queue a
+ * reading for. The call's row is read with a lock that such a write waits
+ * for, or that waits for it: either that write sees this response, or this
+ * start sees the call ended and queues the reading itself.
  */
 export async function startSurveyResponseInTransaction(tx: DatabaseTransaction, input: SurveyResponseStart): Promise<string | null> {
-  const [call] = await tx.select({ conversationId: calls.conversationId, contactId: calls.contactId }).from(calls).where(and(eq(calls.id, input.callId), eq(calls.businessId, input.businessId))).limit(1);
+  const [call] = await tx.select({ conversationId: calls.conversationId, contactId: calls.contactId, endedAt: calls.endedAt }).from(calls).where(and(eq(calls.id, input.callId), eq(calls.businessId, input.businessId))).limit(1).for("share");
   if (!call) return null;
   const [started] = await tx
     .insert(surveyResponses)
@@ -65,7 +119,10 @@ export async function startSurveyResponseInTransaction(tx: DatabaseTransaction, 
     })
     .onConflictDoNothing({ target: surveyResponses.callId, where: sql`${surveyResponses.callId} is not null` })
     .returning({ id: surveyResponses.id });
-  if (started) return started.id;
+  if (started) {
+    if (call.endedAt) await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: started.id, callId: input.callId });
+    return started.id;
+  }
   const [existing] = await tx.select({ id: surveyResponses.id }).from(surveyResponses).where(and(eq(surveyResponses.businessId, input.businessId), eq(surveyResponses.callId, input.callId))).limit(1);
   return existing?.id ?? null;
 }

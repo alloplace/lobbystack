@@ -20,7 +20,8 @@ import {
 } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
-import { surveyResponseEntryLinkId } from "./surveyResponses";
+import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
+import { queueSurveyFillInTransaction, surveyResponseEndedAt, surveyResponseEntryLinkId } from "./surveyResponses";
 
 // A response's answers (migration 0162, docs/features/surveys.md), and the
 // response of a website chat, whose tools save each answer as the visitor
@@ -36,6 +37,19 @@ import { surveyResponseEntryLinkId } from "./surveyResponses";
 
 /** How far a response is: started while it runs, then completed, partial (stopped before the end) or declined (no question answered). */
 export type SurveyResponseStatus = "started" | "partial" | "completed" | "declined";
+
+/**
+ * How long after a chat is over its response is looked at. A website chat is
+ * over once it has gone WIDGET_CHAT_IDLE_CLOSE_MS without a message: the
+ * visitor's next message starts a new chat, and with it a new response. The
+ * margin lets one look settle a chat that lasted up to an hour.
+ */
+export const SURVEY_CHAT_SETTLE_MARGIN_MS = 60 * 60_000;
+
+/** When the response of a chat last active at `lastActiveAt` is looked at, to settle it if the visitor left (settleChatSurveyResponse in surveyFill.ts). */
+export function chatSurveySettleAt(lastActiveAt: Date): Date {
+  return new Date(lastActiveAt.getTime() + WIDGET_CHAT_IDLE_CLOSE_MS + SURVEY_CHAT_SETTLE_MARGIN_MS);
+}
 
 /** A response's answers by question key, as conditions read them. */
 export type SurveyAnswers = Record<string, SurveyAnswerState>;
@@ -140,8 +154,12 @@ export async function openChatSurveyResponseInTransaction(tx: DatabaseTransactio
     const [started] = await tx.insert(surveyResponses)
       .values({ businessId: input.businessId, surveyId: input.survey.id, surveyVersionId: input.survey.versionId, receptionistId: input.receptionistId ?? null, channel: "web_chat", conversationId: input.conversationId, contactId: chat.contactId, entryLinkId })
       .onConflictDoNothing({ target: [surveyResponses.conversationId, surveyResponses.surveyId], where: sql`${surveyResponses.channel} = 'web_chat' and ${surveyResponses.conversationId} is not null` })
-      .returning(fields);
-    if (started) return { responseId: started.id, status: started.status, surveyVersionId: started.surveyVersionId, definition: input.survey.definition, answers: {} };
+      .returning({ ...fields, startedAt: surveyResponses.startedAt });
+    if (started) {
+      // Nothing says when a visitor has left, so the response is looked at once the chat is over.
+      await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: started.id, availableAt: chatSurveySettleAt(started.startedAt) });
+      return { responseId: started.id, status: started.status, surveyVersionId: started.surveyVersionId, definition: input.survey.definition, answers: {} };
+    }
     // Two of the visitor's messages at once: the other one started it.
     [response] = await tx.select(fields).from(surveyResponses).where(mine).limit(1);
     if (!response) return null;
@@ -177,13 +195,12 @@ type ChatSurveyChange = { businessId: string; responseId: string; definition: Su
 /** The chat's response, locked so two messages saved at once don't each work from the other's old answers. Undefined when it isn't a website chat's response of this business. */
 async function lockChatResponse(tx: DatabaseTransaction, input: { businessId: string; responseId: string }) {
   if (!isUuid(input.responseId)) return undefined;
-  return (await tx.select({ id: surveyResponses.id, status: surveyResponses.status, startedAt: surveyResponses.startedAt }).from(surveyResponses)
+  return (await tx.select({ id: surveyResponses.id, status: surveyResponses.status }).from(surveyResponses)
     .where(and(eq(surveyResponses.id, input.responseId), eq(surveyResponses.businessId, input.businessId), eq(surveyResponses.channel, "web_chat"))).limit(1).for("update"))[0];
 }
 
-async function setResponseStatus(tx: DatabaseTransaction, response: { id: string; startedAt: Date }, input: { businessId: string; status: SurveyResponseStatus; now: Date }): Promise<void> {
-  // A response never ends before it started, whatever the clocks of the admin and the database say.
-  const endedAt = input.status === "started" ? null : new Date(Math.max(input.now.getTime(), response.startedAt.getTime()));
+async function setResponseStatus(tx: DatabaseTransaction, response: { id: string }, input: { businessId: string; status: SurveyResponseStatus; now: Date; endedAt?: Date | undefined }): Promise<void> {
+  const endedAt = input.status === "started" ? null : surveyResponseEndedAt(input.endedAt ?? input.now);
   await tx.update(surveyResponses).set({ status: input.status, endedAt, updatedAt: input.now }).where(and(eq(surveyResponses.id, response.id), eq(surveyResponses.businessId, input.businessId)));
 }
 
@@ -254,17 +271,19 @@ export async function saveChatSurveyAnswers(context: DomainContext, input: ChatS
 
 /**
  * Ends a chat's survey because the visitor doesn't want to take part or wants
- * to stop: declined when no question came up, partial when some did. A survey
- * with no question left is completed whatever the visitor says next. The
- * answers stay, and saving another one later starts the response again. Null
- * when the response isn't a website chat's response of this business.
+ * to stop, or because they left: declined when no question came up, partial
+ * when some did. A survey with no question left is completed whatever the
+ * visitor says next. The answers stay, and saving another one later starts
+ * the response again. `endedAt` is when the survey ended, when that was
+ * before now, as for a visitor who left a day ago. Null when the response
+ * isn't a website chat's response of this business.
  */
-export async function finishChatSurveyResponseInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange): Promise<{ status: SurveyResponseStatus; answers: SurveyAnswers } | null> {
+export async function finishChatSurveyResponseInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange & { endedAt?: Date | undefined }): Promise<{ status: SurveyResponseStatus; answers: SurveyAnswers } | null> {
   const response = await lockChatResponse(tx, input);
   if (!response) return null;
   const answers = await loadSurveyAnswersInTransaction(tx, input);
   const status: SurveyResponseStatus = !nextSurveyQuestion(input.definition, answers, input.context) ? "completed" : Object.keys(answers).length ? "partial" : "declined";
-  if (status !== response.status) await setResponseStatus(tx, response, { businessId: input.businessId, status, now: input.now ?? new Date() });
+  if (status !== response.status) await setResponseStatus(tx, response, { businessId: input.businessId, status, now: input.now ?? new Date(), endedAt: input.endedAt });
   return { status, answers };
 }
 
