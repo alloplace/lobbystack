@@ -24,6 +24,8 @@ const realtimeEventTypes = [
   "recording.available",
   "message.upserted",
   "message.deliveryUpdated",
+  "transcript.translated",
+  "message.translated",
   "conversation.updated",
   "appointment.updated",
   "knowledge.progressed",

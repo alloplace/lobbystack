@@ -11,10 +11,11 @@ const article: HelpArticle = {
   purpose: [
     "Contacts lists the people your AI receptionist has talked to. A contact is added by itself when someone calls or texts your business number for the first time, calls from a browser, books an appointment, or leaves their details in a website chat. Apps connected to your business can add contacts too. You don't add or edit contacts on this screen.",
     "Use it to find a customer, see how they reach you and how often, and open their page with their whole history, their answer about texts and their keypad PIN. The contacts with the most recent activity come first.",
-    "Owners and admins can also block a contact, which stops texts to them and hangs up their phone calls, and delete a contact that has no history.",
+    "Owners and admins can also block a contact, which stops texts to them and hangs up their phone calls, see every blocked contact at once, and delete a contact that has no history.",
   ],
   areas: [
     { name: "Search contacts...", description: "Finds contacts whose name, phone number or email contains what you type." },
+    { name: "Show", description: "Choose **Blocked** to list only blocked contacts, whose calls are declined and whose texts get no replies, or **All contacts** to see everyone. It works with the search." },
     { name: "Contacts table", description: "One row per contact, most recent activity first. Select a row to open the contact's page. The columns are described below." },
     { name: "More options", description: "The menu at the end of each row: **Block contact**, or **Unblock contact** for a blocked contact, and **Delete contact**. Only owners and admins can use them. For everyone else they are turned off." },
     { name: "Pages", description: "When there are more than 10 contacts, choose how many show at once, from 10 to 50, under **Rows per page**, and move between pages with the arrows or the page numbers." },
@@ -57,6 +58,14 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "See every blocked contact",
+      steps: [
+        "Open **Contacts** in the sidebar.",
+        "Under **Show**, choose **Blocked**. The list keeps only the blocked contacts, or says **No blocked contacts.**",
+        "To unblock one, open **More options** at the end of its row and select **Unblock contact**.",
+      ],
+    },
+    {
       title: "Delete a contact",
       steps: [
         "Open **More options** at the end of the contact's row and select **Delete contact**.",
@@ -67,7 +76,8 @@ const article: HelpArticle = {
   ],
   notes: [
     "Blocking stops every text to the contact, your team's replies and appointment confirmations and reminders included, and hangs up their phone calls at once. Their texts still arrive in **Messages**, but your team isn't alerted. Blocking doesn't stop website chats or calls from a browser.",
-    "The receptionist can block a caller by itself when it ends a phone call because the caller was abusive. Unblock the contact if that was a mistake.",
+    "The receptionist can block a caller by itself when it ends a phone call because the caller was abusive, and the call's page then says **Blocked by your receptionist**. Unblock the contact if that was a mistake.",
+    "Owners and admins can also block or unblock a caller's number from a call's page, with **Block number** and **Unblock number**. It blocks the same contact.",
     "A contact can only be deleted when it has no calls, conversations or appointments, so your history stays complete. Contacts that came from a call, a text or a booking always have one.",
     "One phone number belongs to one contact, so calls and texts from the same number are grouped together. A call from a browser, or from a hidden number, has no number to group by, so each one adds its own contact.",
     "Contact details can't be changed on this screen. They come from calls, texts, chats and bookings: for example, the receptionist saves a caller's name after the call when the contact had none.",
@@ -100,12 +110,16 @@ const article: HelpArticle = {
       answer: "Phone numbers are saved in international form: a plus sign, the country code and the number, with no spaces. Type a few digits in a row, without spaces, brackets or dashes.",
     },
     {
+      question: "The list says No blocked contacts.",
+      answer: "No contact is blocked. Choose **All contacts** under **Show** to see everyone.",
+    },
+    {
       question: "The list says No contacts match the current search.",
       answer: "Clear the search box to see every contact. The message also shows while the business has no contacts yet. Contacts appear after the first call, text or booking, or when a website visitor leaves their details.",
     },
   ],
   related: ["contact-details", "messages", "calls", "appointments", "team"],
-  keywords: ["customers", "callers", "clients", "people", "address book", "customer list", "block a caller", "blocked numbers", "delete contact", "duplicate contacts", "CRM"],
+  keywords: ["customers", "callers", "clients", "people", "address book", "customer list", "block a caller", "blocked numbers", "blocked filter", "delete contact", "duplicate contacts", "CRM"],
 };
 
 export default article;

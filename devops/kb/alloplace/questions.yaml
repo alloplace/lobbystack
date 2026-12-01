@@ -1,0 +1,297 @@
+# Support questions to try once the knowledge base is loaded, worded the way
+# business owners and their teams ask them, each with the documents that
+# answer it. An entry with faq is also answered by that FAQ, which every chat
+# and call has ready.
+#
+# Try one with: pnpm lobbystack knowledge search "<question>"
+# The documents under answered_by should be among the passages it finds.
+
+# About AlloPlace and getting started
+- question: what does alloplace actually do?
+  answered_by: [guides/01-about-alloplace.md, guides/02-how-alloplace-works.md]
+  faq: What is AlloPlace?
+- question: Is it a real person answering my calls or a bot?
+  answered_by: [guides/17-ai-technology-faq.md, guides/16-privacy-data-and-recording.md]
+- question: Who is behind AlloPlace?
+  answered_by: [guides/01-about-alloplace.md]
+- question: Do you work with businesses in the US?
+  answered_by: [guides/01-about-alloplace.md]
+- question: Can the receptionist speak French and Spanish?
+  answered_by: [guides/01-about-alloplace.md, guides/17-ai-technology-faq.md]
+- question: How do I sign up?
+  answered_by: [guides/03-getting-started.md, screens/sign-up.md]
+  faq: How do I get started with AlloPlace?
+- question: How long does setup take?
+  answered_by: [guides/03-getting-started.md, guides/19-quick-answers.md]
+- question: What should I have ready before I start setting it up?
+  answered_by: [guides/03-getting-started.md]
+- question: My manager invited me, how do I join the business?
+  answered_by: [guides/03-getting-started.md, screens/accept-invitation.md]
+- question: How can I test the receptionist before customers call?
+  answered_by: [guides/03-getting-started.md, guides/18-troubleshooting.md]
+- question: What is the Getting started card in the sidebar?
+  answered_by: [guides/03-getting-started.md, screens/setup-guide.md]
+- question: I'm not technical, can I still set this up myself?
+  answered_by: [guides/19-quick-answers.md, guides/01-about-alloplace.md]
+- question: Is there a free trial?
+  answered_by: [guides/19-quick-answers.md, guides/05-plans-and-pricing.md]
+- question: Can someone set it up for me?
+  answered_by: [guides/01-about-alloplace.md]
+
+# Going live, forwarding and phone numbers
+- question: How do I forward my business line to the AI?
+  answered_by: [guides/04-going-live.md, guides/22-call-forwarding.md]
+  faq: How do I forward my business number to AlloPlace?
+- question: What's the code to forward calls on Rogers?
+  answered_by: [guides/22-call-forwarding.md]
+- question: I'm with Verizon, how do I forward only the calls I miss?
+  answered_by: [guides/22-call-forwarding.md]
+- question: My voicemail picks up instead of the receptionist
+  answered_by: [guides/22-call-forwarding.md]
+- question: Will my phone company charge me for call forwarding?
+  answered_by: [guides/22-call-forwarding.md]
+- question: Forwarding says it's on but calls never reach AlloPlace
+  answered_by: [guides/22-call-forwarding.md, guides/18-troubleshooting.md]
+- question: Can I forward my Google Voice number to it?
+  answered_by: [guides/22-call-forwarding.md]
+- question: Should the AI answer every call or just the ones I miss?
+  answered_by: [guides/04-going-live.md, guides/22-call-forwarding.md]
+- question: How do I get a phone number?
+  answered_by: [guides/07-phone-numbers-and-calls.md, screens/phone-number.md]
+- question: Can I get a toll-free number?
+  answered_by: [guides/07-phone-numbers-and-calls.md]
+- question: Can I port my existing number over?
+  answered_by: [guides/07-phone-numbers-and-calls.md, guides/04-going-live.md]
+- question: What happens to my number if I cancel?
+  answered_by: [guides/07-phone-numbers-and-calls.md, guides/06-billing-and-payments.md]
+- question: How do I make sure emergency calls still get to me?
+  answered_by: [guides/04-going-live.md]
+- question: What should my greeting say?
+  answered_by: [guides/04-going-live.md]
+- question: Callers are getting a busy signal
+  answered_by: [guides/18-troubleshooting.md, guides/05-plans-and-pricing.md]
+- question: Can two customers call at the same time?
+  answered_by: [guides/07-phone-numbers-and-calls.md]
+- question: What does it do with spam calls and robocalls?
+  answered_by: [guides/07-phone-numbers-and-calls.md]
+- question: Can the receptionist transfer calls to my cell phone?
+  answered_by: [guides/07-phone-numbers-and-calls.md, guides/18-troubleshooting.md]
+- question: Transfers aren't going through to my phone
+  answered_by: [guides/18-troubleshooting.md]
+- question: Can my transfer number be my office line that forwards to AlloPlace?
+  answered_by: [guides/22-call-forwarding.md]
+
+# Plans and billing
+- question: How much does it cost per month?
+  answered_by: [guides/05-plans-and-pricing.md]
+  faq: How much does AlloPlace cost?
+- question: What do I get on the free plan?
+  answered_by: [guides/05-plans-and-pricing.md]
+- question: Does the free plan come with a phone number?
+  answered_by: [guides/05-plans-and-pricing.md, guides/07-phone-numbers-and-calls.md]
+- question: What's the difference between Starter and Pro?
+  answered_by: [guides/05-plans-and-pricing.md]
+- question: What happens if I go over my minutes?
+  answered_by: [guides/05-plans-and-pricing.md]
+- question: Do unused minutes roll over to next month?
+  answered_by: [guides/05-plans-and-pricing.md]
+- question: What are prepaid packs?
+  answered_by: [guides/05-plans-and-pricing.md]
+- question: Can I buy extra minutes on the free plan?
+  answered_by: [guides/05-plans-and-pricing.md]
+- question: Are your prices in US or Canadian dollars?
+  answered_by: [guides/05-plans-and-pricing.md, guides/01-about-alloplace.md]
+- question: Is GST included in the price?
+  answered_by: [guides/05-plans-and-pricing.md]
+- question: Is it cheaper if I pay for a year?
+  answered_by: [guides/05-plans-and-pricing.md]
+- question: What is the spending cap?
+  answered_by: [guides/06-billing-and-payments.md, guides/05-plans-and-pricing.md]
+- question: How do I downgrade from Pro to Starter?
+  answered_by: [guides/06-billing-and-payments.md]
+- question: How do I cancel my subscription?
+  answered_by: [guides/06-billing-and-payments.md]
+  faq: How do I cancel my AlloPlace plan?
+- question: Can I get my money back?
+  answered_by: [guides/06-billing-and-payments.md]
+  faq: Can I get a refund from AlloPlace?
+- question: I need an invoice for my bookkeeper
+  answered_by: [guides/06-billing-and-payments.md, screens/plan.md]
+- question: My card payment failed
+  answered_by: [guides/06-billing-and-payments.md]
+- question: Where do I enter a promo code?
+  answered_by: [guides/06-billing-and-payments.md, screens/plan.md]
+- question: I paid but my plan still says Free
+  answered_by: [guides/18-troubleshooting.md]
+- question: Is there a contract or a cancellation fee?
+  answered_by: [guides/19-quick-answers.md]
+- question: What's included in Enterprise?
+  answered_by: [guides/05-plans-and-pricing.md]
+
+# Booking and calendar
+- question: Can it book appointments for me?
+  answered_by: [guides/08-booking-and-calendar.md]
+- question: How do I connect my Google Calendar?
+  answered_by: [guides/08-booking-and-calendar.md, screens/integrations.md]
+- question: Does it work with Outlook calendar?
+  answered_by: [guides/08-booking-and-calendar.md, guides/01-about-alloplace.md]
+- question: Can it book into Jobber or Housecall Pro?
+  answered_by: [guides/08-booking-and-calendar.md]
+- question: The receptionist keeps taking messages instead of booking
+  answered_by: [guides/18-troubleshooting.md, screens/integrations.md]
+- question: It booked someone on top of an existing appointment
+  answered_by: [guides/08-booking-and-calendar.md]
+- question: My work Google account won't connect, it says access blocked
+  answered_by: [guides/08-booking-and-calendar.md]
+- question: Do my customers get a reminder text?
+  answered_by: [guides/08-booking-and-calendar.md]
+- question: Can customers cancel their appointment by phone?
+  answered_by: [guides/08-booking-and-calendar.md]
+- question: Can the receptionist take a deposit?
+  answered_by: [guides/08-booking-and-calendar.md]
+
+# Texts, alerts and notifications
+- question: Does it reply to text messages?
+  answered_by: [guides/09-texts-alerts-and-notifications.md, guides/01-about-alloplace.md]
+- question: How do I get a text when someone calls?
+  answered_by: [guides/09-texts-alerts-and-notifications.md, screens/notifications.md]
+- question: I'm not getting the alert emails
+  answered_by: [guides/09-texts-alerts-and-notifications.md, guides/18-troubleshooting.md]
+- question: Alert texts stopped coming to my phone
+  answered_by: [guides/09-texts-alerts-and-notifications.md, guides/18-troubleshooting.md]
+- question: What happens when a customer texts STOP?
+  answered_by: [guides/09-texts-alerts-and-notifications.md]
+
+# Website chat, page and QR codes
+- question: How do I put the chat on my website?
+  answered_by: [guides/10-website-chat-and-widget.md, screens/website-widget.md]
+- question: Where do I paste the code in Wix?
+  answered_by: [guides/10-website-chat-and-widget.md]
+- question: Does the chat work on Squarespace?
+  answered_by: [guides/10-website-chat-and-widget.md]
+- question: The chat says this website is not authorized
+  answered_by: [guides/18-troubleshooting.md, screens/website-widget.md]
+- question: I pasted the code but the chat doesn't show up
+  answered_by: [guides/18-troubleshooting.md]
+- question: Can website visitors call from the chat?
+  answered_by: [guides/07-phone-numbers-and-calls.md, guides/10-website-chat-and-widget.md, guides/18-troubleshooting.md, screens/website-widget.md]
+- question: Can my staff jump into a website chat?
+  answered_by: [guides/10-website-chat-and-widget.md, guides/02-how-alloplace-works.md]
+- question: What is my AlloPlace page?
+  answered_by: [guides/10-website-chat-and-widget.md, screens/public-profile.md]
+- question: How do the QR codes work?
+  answered_by: [guides/10-website-chat-and-widget.md, screens/qr-code.md]
+- question: I don't have a website, can I still use it?
+  answered_by: [guides/19-quick-answers.md, guides/10-website-chat-and-widget.md]
+
+# Teaching the receptionist and documents
+- question: How do I teach it about my business?
+  answered_by: [guides/11-teaching-your-receptionist.md]
+- question: It told a customer the wrong price
+  answered_by: [guides/11-teaching-your-receptionist.md, guides/18-troubleshooting.md]
+  faq: How do I fix a wrong answer from my receptionist?
+- question: What's the difference between knowledge and rules?
+  answered_by: [guides/11-teaching-your-receptionist.md]
+- question: What kind of files can I upload?
+  answered_by: [guides/12-documents-and-pdfs.md, guides/18-troubleshooting.md]
+- question: Can it read a scanned PDF?
+  answered_by: [guides/12-documents-and-pdfs.md]
+- question: Will it understand the table in my price list?
+  answered_by: [guides/12-documents-and-pdfs.md]
+- question: My document shows Error
+  answered_by: [guides/12-documents-and-pdfs.md, guides/18-troubleshooting.md]
+- question: How long before it uses a document I uploaded?
+  answered_by: [guides/12-documents-and-pdfs.md]
+- question: It says knowledge storage limit reached
+  answered_by: [guides/12-documents-and-pdfs.md, guides/18-troubleshooting.md, screens/knowledge.md]
+- question: The website import missed some of my pages
+  answered_by: [guides/18-troubleshooting.md]
+- question: What is the Questions list?
+  answered_by: [guides/11-teaching-your-receptionist.md, screens/questions.md]
+- question: How do I tell callers we're closed for the holidays?
+  answered_by: [guides/19-quick-answers.md]
+- question: Can it give customers a quote?
+  answered_by: [guides/19-quick-answers.md]
+- question: Can callers leave a voicemail?
+  answered_by: [guides/19-quick-answers.md]
+
+# Receptionists and businesses
+- question: Can I have more than one receptionist?
+  answered_by: [guides/13-receptionists-and-businesses.md, screens/ai-agents.md]
+- question: I have two locations, how should I set it up?
+  answered_by: [guides/13-receptionists-and-businesses.md]
+- question: Can I manage two businesses with one login?
+  answered_by: [guides/13-receptionists-and-businesses.md]
+
+# Contacts, messages and integrations
+- question: Where do I see who called?
+  answered_by: [guides/14-contacts-messages-and-integrations.md, screens/calls.md]
+- question: Can I export my contacts to a spreadsheet?
+  answered_by: [guides/14-contacts-messages-and-integrations.md]
+- question: Does it connect to Zapier?
+  answered_by: [guides/14-contacts-messages-and-integrations.md]
+- question: How do webhooks work?
+  answered_by: [guides/14-contacts-messages-and-integrations.md, screens/webhooks.md]
+- question: Can I connect it to ChatGPT?
+  answered_by: [guides/14-contacts-messages-and-integrations.md, guides/17-ai-technology-faq.md]
+- question: Can it send leads to my CRM?
+  answered_by: [guides/14-contacts-messages-and-integrations.md]
+
+# Team, account and security
+- question: How do I give my office manager access?
+  answered_by: [guides/15-team-account-and-security.md, screens/team.md]
+- question: How do I change someone's role?
+  answered_by: [guides/15-team-account-and-security.md]
+- question: I forgot my password
+  answered_by: [guides/15-team-account-and-security.md, screens/reset-password.md]
+- question: How do I change my login email?
+  answered_by: [guides/15-team-account-and-security.md, screens/account.md]
+- question: Is there two-factor authentication?
+  answered_by: [guides/15-team-account-and-security.md]
+- question: Is there an app for my phone?
+  answered_by: [guides/15-team-account-and-security.md]
+- question: How do I delete my account?
+  answered_by: [guides/15-team-account-and-security.md, screens/cancel-account.md]
+
+# Privacy, recording and the AI
+- question: Are the calls recorded?
+  answered_by: [guides/16-privacy-data-and-recording.md]
+- question: Do callers know they're talking to an AI?
+  answered_by: [guides/16-privacy-data-and-recording.md, guides/20-terms-and-policies.md]
+- question: How long do you keep call recordings?
+  answered_by: [guides/16-privacy-data-and-recording.md]
+- question: Is my data used to train AI?
+  answered_by: [guides/16-privacy-data-and-recording.md, guides/17-ai-technology-faq.md]
+- question: Where is my data stored?
+  answered_by: [guides/16-privacy-data-and-recording.md]
+- question: Is AlloPlace HIPAA compliant?
+  answered_by: [guides/16-privacy-data-and-recording.md]
+- question: Which AI model do you use?
+  answered_by: [guides/16-privacy-data-and-recording.md, guides/17-ai-technology-faq.md]
+- question: Can the AI make things up?
+  answered_by: [guides/17-ai-technology-faq.md]
+- question: Will it understand callers with accents?
+  answered_by: [guides/17-ai-technology-faq.md]
+- question: Can I change the voice?
+  answered_by: [guides/17-ai-technology-faq.md]
+- question: What happens if your system goes down?
+  answered_by: [guides/17-ai-technology-faq.md]
+
+# Terms, affiliates and everything else
+- question: Can I resell AlloPlace to my clients?
+  answered_by: [guides/19-quick-answers.md, guides/21-affiliate-program.md]
+- question: How does the affiliate program work?
+  answered_by: [guides/21-affiliate-program.md, screens/affiliate-program.md]
+- question: When do I get paid my affiliate commission?
+  answered_by: [guides/21-affiliate-program.md, screens/affiliate-program.md]
+- question: Can it call 911?
+  answered_by: [guides/20-terms-and-policies.md, guides/01-about-alloplace.md]
+- question: Which law applies to your terms?
+  answered_by: [guides/20-terms-and-policies.md]
+- question: How do I reach a human at AlloPlace?
+  answered_by: [guides/01-about-alloplace.md]
+  faq: How do I contact AlloPlace support?
+- question: How do I report a bug?
+  answered_by: [guides/19-quick-answers.md]
+- question: The app showed an Error ID
+  answered_by: [guides/18-troubleshooting.md, guides/01-about-alloplace.md]

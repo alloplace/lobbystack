@@ -365,6 +365,11 @@
       "placeholder": "Seleccione un idioma predeterminado",
       "hint": "Las llamadas empiezan en este idioma y cambian al de la persona que llama si habla otro. Escriba también su saludo en este idioma. Los resúmenes de llamadas se escriben en él."
     },
+    "translationLocale": {
+      "label": "Traducir las conversaciones a",
+      "hint": "Las llamadas, los chats del sitio web y los SMS en otro idioma muestran una traducción hecha por IA debajo de cada mensaje, para su equipo. Los clientes no la ven. Un idioma nuevo se aplica a las conversaciones nuevas.",
+      "off": "Desactivado"
+    },
     "timezone": {
       "label": "Zona horaria del negocio",
       "hint": "Su recepcionista usa esta zona horaria para su horario de atención y los horarios de citas que ofrece a los clientes.",

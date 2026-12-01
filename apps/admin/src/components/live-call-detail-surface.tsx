@@ -18,11 +18,13 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { CallRecordingPlayer } from "@/components/audio/call-recording-player";
+import { CallerBlockButton, CallerBlockStatus } from "@/components/caller-block";
 import { SurfaceErrorBoundary } from "@/components/surface-error-boundary";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { useReceptionistChoices } from "@/components/receptionists/receptionist-choices";
 import { BackLink, DetailSection, MetadataField, truncateId, useCopiedField } from "@/components/detail-fields";
 import { SectionBlock } from "@/components/section-block";
+import { canRequestTranslation, summarizeTranslations, TranslationBar, TranslationBubble, useShowTranslations, useTranslateRequest } from "@/components/translations/conversation-translations";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -87,7 +89,7 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
   const { copiedField, copy } = useCopiedField();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const { businesses, business } = useActiveBusiness();
-  // Archiving hides the call from the whole team, so the server lets only owners and admins do it.
+  // Archiving hides the call from the whole team, and blocking stops a number's calls for it, so the server lets only owners and admins do either.
   const canArchive = business ? ["business_owner", "business_admin"].includes(business.role) : false;
   // With several receptionists the call says which one answered.
   const several = useReceptionistChoices(business?.businessId).receptionists.length > 1;
@@ -119,12 +121,18 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
     },
     onError: (_, archived) => { toast.error(t(archived ? "detail.archive.failed" : "detail.archive.restoreFailed")); },
   });
+  // Translate, for a call from before translation or one whose translation didn't finish.
+  const translate = useTranslateRequest(
+    callId,
+    (id) => requestJson<{ queued: boolean }>(`/api/calls/${encodeURIComponent(id)}?businessId=${encodeURIComponent(business!.businessId)}`, { method: "PATCH", body: JSON.stringify({ action: "translate" }) }),
+    () => queryClient.invalidateQueries({ queryKey: ["call", business?.businessId, callId] }),
+  );
   const completeFollowUp = useMutation({ mutationFn: (inboxItemId: string) => requestJson<{ completed: number }>(`/api/calls/${encodeURIComponent(callId)}?businessId=${encodeURIComponent(business!.businessId)}`, { method: "PATCH", body: JSON.stringify({ action: "complete_follow_up", inboxItemId }) }), onSuccess: async (_, inboxItemId) => { if (business) telemetry.track("web.voice.follow_up_completed", { businessId: business.businessId, callId, inboxItemId }); await Promise.all([queryClient.invalidateQueries({ queryKey: ["call", business?.businessId, callId] }), queryClient.invalidateQueries({ queryKey: ["dashboard"] })]); } });
 
   useEffect(() => {
     if (!business?.businessId) return;
-    // The call ends, then gets its summary, caller name and recording.
-    return subscribeRealtimeQuery(queryClient, business.businessId, ["call", business.businessId, callId], ["call.updated", "call.completed", "recording.available", "conversation.updated"]);
+    // The call ends, then gets its summary, caller name, recording and translations.
+    return subscribeRealtimeQuery(queryClient, business.businessId, ["call", business.businessId, callId], ["call.updated", "call.completed", "recording.available", "conversation.updated", "transcript.translated"]);
   }, [business?.businessId, callId, queryClient]);
 
   if (businesses.isLoading || detail.isLoading) return <DetailPageSkeleton />;
@@ -145,7 +153,8 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
   const callerName = getContactDisplayName({ name: contact?.name, phone: contact?.phone, email: contact?.email, channels: [call.transport] }, i18n.language, t);
   const hasPhone = hasDisplayablePhone(contact?.phone);
   const callerPhone = hasPhone ? formatPhoneNumberDisplay(contact?.phone, i18n.language) : normalizeChannel(call.transport) === "web_call" ? getChannelLabel(call.transport, t) : t("detail.noNumber");
-  const blocked = Boolean(contact?.blockedAt) || call.disposition?.includes("blocked");
+  // Only a phone call from a number the page can show has a number to block: not a website or test call, nor a hidden number.
+  const canBlockCaller = canArchive && hasPhone && normalizeChannel(call.transport) !== "web_call";
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -154,12 +163,7 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
           <h1 className="type-page-title ph-mask">{callerName}</h1>
-          {blocked ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="destructive">{t("detail.blocking.badge")}</Badge>
-              <span className="type-body-muted">{t("detail.blocking.blockedAtInline", { time: formatDate(contact?.blockedAt ?? call.endedAt ?? call.startedAt, i18n.language) })}</span>
-            </div>
-          ) : null}
+          <CallerBlockStatus blockedAt={contact?.blockedAt ?? null} blockedBy={contact?.blockedBy ?? null} declined={call.disposition?.includes("blocked") ?? false} />
           {call.archivedAt ? (
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{t("detail.archive.badge")}</Badge>
@@ -167,10 +171,14 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
             </div>
           ) : null}
         </div>
-        {canArchive ? call.archivedAt
-          ? <Button className="self-start" disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
-          : <Button className="self-start" onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>
-          : null}
+        {canArchive ? (
+          <div className="flex flex-wrap gap-2 self-start">
+            {canBlockCaller && business ? <CallerBlockButton blocked={Boolean(contact?.blockedAt)} businessId={business.businessId} callId={callId} number={callerPhone} /> : null}
+            {call.archivedAt
+              ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
+              : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>}
+          </div>
+        ) : null}
       </div>
 
       <div className={cn("grid grid-cols-2 gap-4", several && call.receptionist?.name ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4")}>
@@ -194,7 +202,7 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
           <TabsTrigger value="details"><Info className="size-4" />{t("detail.tabs.details")}</TabsTrigger>
         </TabsList>
         <TabsContent value="transcript">
-          <TranscriptTab detail={detail.data} />
+          <TranscriptTab canTranslate={canRequestTranslation(business?.role)} detail={detail.data} onTranslate={translate.translate} translating={translate.translating} />
         </TabsContent>
         <TabsContent value="recording">
           <RecordingTab detail={detail.data} src={recording.data?.url ?? null} />
@@ -209,20 +217,28 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
   );
 }
 
-function TranscriptTab({ detail }: { detail: Detail }) {
+/**
+ * The call's turns, caller on the left and receptionist on the right. A turn
+ * in another language than the business's has its translation right under it
+ * (docs/features/translations.md), which arrives with the call's summary.
+ */
+function TranscriptTab({ detail, canTranslate, translating, onTranslate }: { detail: Detail; canTranslate: boolean; translating: boolean; onTranslate: () => void }) {
   const { t } = useTranslation("calls");
+  const [showTranslations] = useShowTranslations();
   return (
-    <div className="py-4">
+    <div className="flex flex-col gap-3 py-4">
+      <TranslationBar canTranslate={canTranslate && detail.translation.requestable} locale={detail.translation.locale} onTranslate={onTranslate} summary={summarizeTranslations(detail.transcript, detail.translation.locale)} translating={translating} />
       <Card size="sm">
         <CardContent className="flex flex-col gap-3 pt-0">
           {detail.transcript.length ? detail.transcript.map((segment) => {
             const caller = segment.speaker === "caller" || segment.speaker === "user";
             return (
-              <div className={cn("flex", caller ? "justify-start" : "justify-end")} key={segment.id}>
+              <div className={cn("flex flex-col gap-1", caller ? "items-start" : "items-end")} key={segment.id}>
                 <div className={cn("max-w-[80%] px-4 py-2.5", caller ? "rounded-[16px_16px_16px_0] bg-muted" : "rounded-[16px_16px_0_16px] bg-primary/10 dark:bg-primary/20")}>
                   <p className={cn("type-meta mb-1", caller ? "text-muted-foreground" : "text-primary/80 dark:text-primary/60")}>{caller ? t("detail.transcript.caller") : t("detail.transcript.assistant")}</p>
                   <p dir="auto" className="type-body ph-mask whitespace-pre-wrap">{segment.text}</p>
                 </div>
+                {showTranslations && segment.translation ? <TranslationBubble language={segment.translationLocale} text={segment.translation} tone={caller ? "muted" : "primary"} /> : null}
               </div>
             );
           }) : <div className="flex flex-col items-center gap-2 py-16 text-center"><FileText className="size-8 text-muted-foreground/40" /><p className="type-empty-description">{t("detail.transcript.empty")}</p></div>}

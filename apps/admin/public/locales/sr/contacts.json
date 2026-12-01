@@ -2,7 +2,11 @@
   "page": {
     "title": "Kontakti",
     "description": "Upravljajte ljudima koji stoje iza Vaših poziva, poruka i zakazivanja.",
-    "searchPlaceholder": "Pretražite kontakte..."
+    "searchPlaceholder": "Pretražite kontakte...",
+    "filterLabel": "Prikaži",
+    "filterAll": "Svi kontakti",
+    "filterBlocked": "Blokirani",
+    "emptyBlocked": "Nema blokiranih kontakata."
   },
   "table": {
     "contact": "Kontakt",

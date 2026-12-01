@@ -4,9 +4,10 @@ import { contacts, conversationSessions, conversations, enqueueOutbox, messages,
 import { brandLinks, contactEmailFor, failedSmsProviderStatus, isTerminalTwilioMessageStatus, mapTwilioStatusToMessageStatus, normalizeTwilioMessageStatus, shouldApplyMessageStatusTransition, type SmsFailure, type SmsHoldReason } from "@lobbystack/shared";
 
 import { deploymentAppName } from "./branding";
-import { findOrCreateContactByPhone } from "./contacts";
+import { findOrCreateContactByPhone, setContactBlockInTransaction } from "./contacts";
 import type { DomainContext } from "./context";
 import { contentExpiryForPlan, isContentRetentionEnabled, resolveBusinessBillingPlan } from "./contentRetentionPolicy";
+import { queueMessageTranslationInTransaction } from "./conversationTranslations";
 import { queueOperatorAlertInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { businessSmsNumber } from "./smsSender";
@@ -167,6 +168,8 @@ export async function receiveInboundSms(
     // A customer's text brings an archived conversation back to the Messages list.
     await tx.update(conversations).set({ updatedAt: new Date(), archivedAt: null }).where(and(eq(conversations.id, conversation.id), eq(conversations.businessId, input.businessId)));
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "message", aggregateId: message.id, dedupeKey: `message:${message.id}:created`, payload: { type: "message.upserted", entityId: message.id, conversationId: conversation.id } });
+    // Translated into the business's language like every message, with the keyword reply below.
+    await queueMessageTranslationInTransaction(tx, { businessId: input.businessId, conversationId: conversation.id, messageId: message.id });
     const optOutType = typeof input.payload?.OptOutType === "string" && input.payload.OptOutType ? input.payload.OptOutType : undefined;
     const consentUpdate = classifySmsConsentUpdate({ body: input.body, ...(optOutType !== undefined ? { optOutType } : {}) });
     const keywordReply = classifySmsKeywordReply({ body: input.body, ...(optOutType !== undefined ? { optOutType } : {}) }, appName);
@@ -276,22 +279,18 @@ export async function loadSmsDeliveryTarget(db: Database, input: { businessId: s
   });
 }
 
+/**
+ * Blocks or unblocks a contact from Contacts or its page, which blocks its
+ * calls as well as its texts (setContactBlockInTransaction). Owners and
+ * admins only. False when the business has no such contact.
+ */
 export async function setContactSmsManualBlock(
   context: DomainContext,
   input: { userId: string; businessId: string; contactId: string; blocked: boolean },
 ): Promise<boolean> {
   return await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: "operator" }, async (tx) => {
-     await requireBusinessAdmin(tx, input);
-    const now = new Date();
-    const [contact] = await tx.update(contacts)
-      .set({ operatorBlockedAt: input.blocked ? now : null, updatedAt: now })
-      .where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId)))
-      .returning({ id: contacts.id, phone: contacts.phone });
-    if (!contact) return false;
-    if (contact.phone !== null) {
-      await tx.insert(smsConsentEvents).values({ businessId: input.businessId, contactId: contact.id, phone: contact.phone, recipientType: "contact", action: input.blocked ? "manual_blocked" : "manual_unblocked", source: `operator:${input.userId}` });
-    }
-    return true;
+    await requireBusinessAdmin(tx, input);
+    return (await setContactBlockInTransaction(tx, { businessId: input.businessId, contactId: input.contactId, blocked: input.blocked, userId: input.userId, source: "contacts" })) !== null;
   });
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentModelId, createAgentModel, describeAgentUsage, liveDelegationEnvironment } from "./model";
+import { agentModelId, createAgentModel, describeAgentUsage, liveDelegationEnvironment, translationEnvironment } from "./model";
 
 describe("createAgentModel", () => {
   it("defaults to gpt-6-luna on OpenAI's Responses API", () => {
@@ -83,5 +83,30 @@ describe("delegation service tier", () => {
     const usage = { inputTokens: 1_000, outputTokens: 100, totalTokens: 1_100, inputTokenDetails: { cacheReadTokens: 0, noCacheTokens: 1_000, cacheWriteTokens: undefined }, outputTokenDetails: { reasoningTokens: 0, textTokens: 100 } };
     const standard = describeAgentUsage(usage, 500, priced).totalCostUsd!;
     expect(describeAgentUsage(usage, 500, { ...priced, AI_CHAT_SERVICE_TIER: "priority" }).totalCostUsd).toBeCloseTo(standard * 2, 12);
+    expect(describeAgentUsage(usage, 500, { ...priced, AI_CHAT_SERVICE_TIER: "flex" }).totalCostUsd).toBeCloseTo(standard / 2, 12);
+    // Another endpoint's tiers aren't OpenAI's.
+    expect(describeAgentUsage(usage, 500, { ...priced, AI_CHAT_SERVICE_TIER: "flex", AI_CHAT_BASE_URL: "https://llm.example.test/v1" }).totalCostUsd).toBeCloseTo(standard, 12);
+  });
+});
+
+describe("translation model", () => {
+  it("uses the summary's model on low reasoning unless told otherwise", () => {
+    expect(translationEnvironment({ AI_CHAT_MODEL: "chat" })).toMatchObject({ AI_CHAT_MODEL: "chat", AI_CHAT_REASONING_EFFORT: "low" });
+    expect(translationEnvironment({ AI_CHAT_MODEL: "chat", AI_SUMMARY_MODEL: "small" }).AI_CHAT_MODEL).toBe("small");
+    expect(translationEnvironment({ AI_CHAT_MODEL: "chat", AI_SUMMARY_MODEL: "small", AI_TRANSLATION_MODEL: "smaller", AI_TRANSLATION_REASONING_EFFORT: "minimal" })).toMatchObject({ AI_CHAT_MODEL: "smaller", AI_CHAT_REASONING_EFFORT: "minimal" });
+    expect(translationEnvironment({ AI_TRANSLATION_REASONING_EFFORT: "lots" }).AI_CHAT_REASONING_EFFORT).toBe("low");
+  });
+
+  it("keeps the chat's processing tier unless AI_TRANSLATION_SERVICE_TIER names one", () => {
+    expect(translationEnvironment({}).AI_CHAT_SERVICE_TIER).toBeUndefined();
+    expect(translationEnvironment({ AI_CHAT_SERVICE_TIER: "priority" }).AI_CHAT_SERVICE_TIER).toBe("priority");
+    expect(translationEnvironment({ AI_CHAT_SERVICE_TIER: "priority", AI_TRANSLATION_SERVICE_TIER: "flex" }).AI_CHAT_SERVICE_TIER).toBe("flex");
+    expect(translationEnvironment({ AI_TRANSLATION_SERVICE_TIER: "cheap" }).AI_CHAT_SERVICE_TIER).toBeUndefined();
+  });
+
+  it("prices translations at the chat's rates only on the chat's model", () => {
+    const priced = { AI_CHAT_MODEL: "chat", AI_CHAT_INPUT_COST_PER_MILLION_TOKENS: "0.1", AI_CHAT_OUTPUT_COST_PER_MILLION_TOKENS: "0.5" };
+    expect(translationEnvironment(priced).AI_CHAT_INPUT_COST_PER_MILLION_TOKENS).toBe("0.1");
+    expect(translationEnvironment({ ...priced, AI_TRANSLATION_MODEL: "small" }).AI_CHAT_INPUT_COST_PER_MILLION_TOKENS).toBeUndefined();
   });
 });

@@ -2,7 +2,11 @@
   "page": {
     "title": "Contactos",
     "description": "Gestione las personas detrás de sus llamadas, mensajes y reservas.",
-    "searchPlaceholder": "Buscar contactos..."
+    "searchPlaceholder": "Buscar contactos...",
+    "filterLabel": "Mostrar",
+    "filterAll": "Todos los contactos",
+    "filterBlocked": "Bloqueados",
+    "emptyBlocked": "No hay contactos bloqueados."
   },
   "table": {
     "contact": "Contacto",

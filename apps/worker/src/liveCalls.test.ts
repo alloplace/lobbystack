@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   controllers: 0,
+  blockLiveCaller: vi.fn(async () => undefined),
   controllerOptions: [] as Array<Record<string, (...args: never[]) => unknown>>,
   snapshot: vi.fn(),
   recordProductEvent: vi.fn(async (..._args: unknown[]) => "event_1"),
@@ -70,7 +71,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   saveLiveCallTurn: mocks.saveLiveCallTurn,
   lastLiveCallSequence: mocks.lastLiveCallSequence,
   extendLiveCallReservation: mocks.extendLiveCallReservation,
-  blockLiveCaller: vi.fn(async () => undefined),
+  blockLiveCaller: mocks.blockLiveCaller,
   getCachedReceptionistSnapshot: mocks.snapshot,
   finishLiveCall: mocks.finishLiveCall,
   prepareLiveCallTransfer: mocks.prepareLiveCallTransfer,
@@ -268,9 +269,13 @@ describe("createLiveCallHandler", () => {
 
   it.each(["spam", "abuse"] as const)("ends a %s call once the goodbye has played, whatever the caller says", async (reason) => {
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    mocks.blockLiveCaller.mockClear();
     const { controller, close } = await endedByAgent(`live_${reason}`, reason);
     expect(controller.endAfterGoodbye).toHaveBeenCalledOnce();
     expect(controller.endWhenCallerDone).not.toHaveBeenCalled();
+    // An abusive caller's number is blocked, which the call's page says the receptionist did; a spam call's isn't.
+    if (reason === "abuse") expect(mocks.blockLiveCaller).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ businessId: "biz_1", callId: "call_live_abuse" }));
+    else expect(mocks.blockLiveCaller).not.toHaveBeenCalled();
     close();
     await vi.waitFor(() => expect(mocks.finishLiveCall).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ callId: `call_live_${reason}`, end: reason })));
     info.mockRestore();

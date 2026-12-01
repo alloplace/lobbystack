@@ -428,6 +428,7 @@ These optional variables are added by hand in Railway, or with `railway-vars.mjs
 | `LIVE_RECORDED_GREETING_PHONE` | admin | Phone calls open with the recording too | `false` keeps phone calls on the spoken greeting |
 | `WEB_CALL_MAX_DURATION_MS` | admin | 30 minutes for a browser call | Milliseconds, 30 minutes or less |
 | `AI_DELEGATION_SERVICE_TIER` | worker | `priority`: OpenAI's faster tier at twice the price | `default` halves that cost, and callers wait longer |
+| `AI_TRANSLATION_SERVICE_TIER` | worker | OpenAI's default tier for translating conversations | `flex` halves that cost, and translations may take longer ([translations](../features/translations.md#know-the-model-and-what-it-costs)) |
 | `KNOWLEDGE_PDF_READER` | worker | The improved PDF reader, with OCR for up to 25 pages | `original` (or `default`) for the old reader |
 | `MAX_RECEPTIONISTS_PER_BUSINESS` | admin, worker, the same | 50 | A whole number from 1 to 500. Anything else counts as unset |
 | `FEEDBACK_TO_EMAIL` | admin | Dashboard feedback isn't emailed | An address |

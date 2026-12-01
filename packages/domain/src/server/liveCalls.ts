@@ -4,6 +4,7 @@ import { billingUsageEvents, calls, contacts, enqueueOutbox, transcripts, withBu
 import { isLiveModel, liveModelSetting, MAX_PHONE_CALL_MS, type LiveModel } from "@lobbystack/shared";
 
 import { reserveOutboundCallAttempt } from "./billing";
+import { setContactBlockInTransaction } from "./contacts";
 import type { DomainContext } from "./context";
 import { recordProspectDemoCallOutcome } from "./demos";
 import { releaseCallTexts } from "./notifications";
@@ -61,7 +62,8 @@ const DISPOSITIONS: Record<LiveCallEnd, string> = {
 /**
  * Creates the call record and reserves voice minutes before the call is
  * accepted. Throws a 402 `voice_limit_reached` error when the plan is out of
- * minutes. `blocked` means the operator blocked this caller. `maxDurationMs` is
+ * minutes. `blocked` means the business blocked this caller's number: the call
+ * reserves no minutes and is declined. `maxDurationMs` is
  * how long the call may run on what it reserved so far, and undefined when the
  * plan is unlimited: one slice at first, which the worker tops up with
  * extendLiveCallReservation, and the current total on a retried delivery.
@@ -156,12 +158,16 @@ export async function recordLiveCallTransferResult(context: DomainContext, input
   await setTransferState(context, { businessId: input.businessId, callId: input.callId, transferState: input.state });
 }
 
-/** Blocks the caller after an abusive call so the next call is hung up. A caller without a number can't be blocked. */
+/**
+ * Blocks the caller after an abusive call so their next call is declined. A
+ * caller without a number can't be blocked. The audit row says the
+ * receptionist did it, which the call's page shows beside Unblock number.
+ */
 export async function blockLiveCaller(context: DomainContext, input: { businessId: string; callId: string }) {
   await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const call = (await tx.select({ contactId: calls.contactId }).from(calls).where(and(eq(calls.id, input.callId), eq(calls.businessId, input.businessId))).limit(1))[0];
-    if (!call?.contactId) return;
-    await tx.update(contacts).set({ operatorBlockedAt: new Date(), updatedAt: new Date() }).where(and(eq(contacts.id, call.contactId), eq(contacts.businessId, input.businessId), isNotNull(contacts.phone)));
+    const call = (await tx.select({ contactId: calls.contactId, phone: contacts.phone }).from(calls).innerJoin(contacts, and(eq(contacts.id, calls.contactId), eq(contacts.businessId, calls.businessId))).where(and(eq(calls.id, input.callId), eq(calls.businessId, input.businessId))).limit(1))[0];
+    if (!call?.contactId || call.phone === null) return;
+    await setContactBlockInTransaction(tx, { businessId: input.businessId, contactId: call.contactId, blocked: true, userId: null, source: "receptionist", callId: input.callId });
   });
 }
 

@@ -93,6 +93,16 @@
         "name": "at",
         "type": "date",
         "label": "Said at"
+      },
+      {
+        "name": "language",
+        "type": "text",
+        "label": "Language"
+      },
+      {
+        "name": "translation",
+        "type": "text",
+        "label": "Translation"
       }
     ]
   }

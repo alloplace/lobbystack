@@ -83,7 +83,8 @@ describe("session replay masking", () => {
         contact: { id: "contact-1", name: "Ada Caller", phone: "+14155550100", email: "ada@example.invalid", blockedAt: null },
         outcome: null,
         timeline: [],
-        transcript: [{ id: "segment-1", sequence: 1, speaker: "caller", text: "My water heater is leaking", confidence: 0.9, final: true, createdAt: "2026-09-01T12:00:05Z" }],
+        transcript: [{ id: "segment-1", sequence: 1, speaker: "caller", text: "Mi calentador de agua gotea", confidence: 0.9, final: true, createdAt: "2026-09-01T12:00:05Z", translation: "My water heater is leaking", translationLocale: "en", sourceLocale: "es" }],
+        translation: { locale: "en", pending: 0, requestable: false },
         recording: { state: "available" },
         appointments: [],
         followUpTasks: [],
@@ -91,8 +92,10 @@ describe("session replay masking", () => {
     }));
     renderWithClient(<LiveCallDetailSurface callId="call-1" />);
 
-    const segment = await screen.findByText("My water heater is leaking");
-    expect(segment.className).toContain("ph-mask");
+    // The turn and its translation alike.
+    for (const text of ["Mi calentador de agua gotea", "My water heater is leaking"]) {
+      expect((await screen.findByText(text)).className).toContain("ph-mask");
+    }
 
     await userEvent.click(screen.getByRole("tab", { name: "detail.tabs.recording" }));
     await waitFor(() => expect(document.querySelector(".ph-no-capture")).toBeTruthy());

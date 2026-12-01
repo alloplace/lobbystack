@@ -13,6 +13,7 @@ import {
   isWebhookEventType,
   normalizeAppointmentChangePolicy,
   normalizeBookingMode,
+  normalizeRuntimeLocale,
   normalizeTransferMode,
   publicProfilePath,
   widgetEmbedSnippet,
@@ -142,6 +143,7 @@ export async function loadBusinessResource(tx: DatabaseTransaction, businessId: 
     ai_traces_enabled: business.aiTracesEnabled,
     call_transcript_recipients: business.callTranscriptRecipients,
     call_transcript_content: business.callTranscriptContent,
+    translation_locale: normalizeRuntimeLocale(business.translationLocale),
     created_at: iso(business.createdAt),
     updated_at: iso(business.updatedAt),
   };
@@ -281,8 +283,11 @@ export async function loadCallDetailResource(tx: DatabaseTransaction, businessId
   const call = await loadCallResource(tx, businessId, callId);
   if (!call) return null;
   const now = new Date();
-  const rows = await tx.select({ speaker: transcripts.speaker, text: transcripts.text, createdAt: transcripts.createdAt, expiresAt: transcripts.expiresAt }).from(transcripts).where(and(eq(transcripts.businessId, businessId), eq(transcripts.callId, callId), eq(transcripts.final, true))).orderBy(asc(transcripts.sequence));
-  return { ...call, transcript: rows.filter((row) => !row.expiresAt || row.expiresAt > now).map((row) => ({ speaker: transcriptSpeaker(row.speaker), text: row.text, at: iso(row.createdAt) })) };
+  const [business] = await tx.select({ translationLocale: businesses.translationLocale }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
+  // A translation counts only in the language the business translates into now.
+  const target = normalizeRuntimeLocale(business?.translationLocale);
+  const rows = await tx.select({ speaker: transcripts.speaker, text: transcripts.text, createdAt: transcripts.createdAt, expiresAt: transcripts.expiresAt, translation: transcripts.translation, translationLocale: transcripts.translationLocale, sourceLocale: transcripts.sourceLocale }).from(transcripts).where(and(eq(transcripts.businessId, businessId), eq(transcripts.callId, callId), eq(transcripts.final, true))).orderBy(asc(transcripts.sequence));
+  return { ...call, transcript: rows.filter((row) => !row.expiresAt || row.expiresAt > now).map((row) => ({ speaker: transcriptSpeaker(row.speaker), text: row.text, at: iso(row.createdAt), language: row.sourceLocale, translation: target && row.translationLocale === target ? row.translation : null })) };
 }
 
 // Contacts

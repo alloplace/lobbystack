@@ -355,6 +355,11 @@
       "placeholder": "Select a default language",
       "hint": "Calls start in this language, and switch when a caller speaks another one. Write your greeting in this language too. Call summaries are written in it."
     },
+    "translationLocale": {
+      "label": "Translate conversations into",
+      "hint": "Calls, website chats and texts in another language show an AI translation under each message, for your team. Customers don't see it. A new language applies to new conversations.",
+      "off": "Off"
+    },
     "timezone": {
       "label": "Business timezone",
       "hint": "Your receptionist uses this timezone for your opening hours and the appointment times it offers customers.",

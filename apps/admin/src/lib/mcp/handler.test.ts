@@ -75,7 +75,7 @@ function keyWith(scopes: ApiKeyScope[]): string {
   return secret;
 }
 
-const business = { id: businessA, name: "Maple Dental", slug: "maple-dental", timezone: "America/Toronto", locale: "en", website_url: null, business_type: "service_company", onboarding_stage: "complete", booking_mode: "instant", hours: [{ day: "monday", open: "09:00", close: "17:00" }], hours_source: "operator", ai_traces_enabled: false, call_transcript_recipients: "owners_and_admins", call_transcript_content: "summary", created_at: at, updated_at: at };
+const business = { id: businessA, name: "Maple Dental", slug: "maple-dental", timezone: "America/Toronto", locale: "en", website_url: null, business_type: "service_company", onboarding_stage: "complete", booking_mode: "instant", hours: [{ day: "monday", open: "09:00", close: "17:00" }], hours_source: "operator", ai_traces_enabled: false, call_transcript_recipients: "owners_and_admins", call_transcript_content: "summary", translation_locale: "en", created_at: at, updated_at: at };
 const service = { id, name: "Cleaning", slug: "cleaning", description: null, duration_minutes: 30, active: true, staff_ids: [], created_at: at, updated_at: at };
 const staffMember = { id, name: "Sam", active: true, timezone: "America/Toronto", service_ids: [id], created_at: at, updated_at: at };
 const call = { id, receptionist_id: id, channel: "phone", status: "completed", outcome: "message_taken", summary: "Wants a callback.", end_reason: "completed", contact_id: id, caller_name: "Ana", caller_phone: "+14165550134", duration_seconds: 42, recording_available: false, started_at: at, ended_at: later, created_at: at };
@@ -94,7 +94,7 @@ function fakeOperations(): McpOperations {
     listServicesForApi: vi.fn(async () => [service]),
     listStaffForApi: vi.fn(async () => [staffMember]),
     listCallsForApi: vi.fn(async () => page([call])),
-    getCallForApi: vi.fn(async () => ({ ...call, transcript: [{ speaker: "caller", text: "Hi", at }] })),
+    getCallForApi: vi.fn(async () => ({ ...call, transcript: [{ speaker: "caller", text: "Hi", at, language: "en", translation: null }] })),
     listContactsForApi: vi.fn(async () => page([contact])),
     getContactForApi: vi.fn(async () => contact),
     createContactForApi: vi.fn(async () => contact),

@@ -13,19 +13,22 @@ const mocks = vi.hoisted(() => ({
   setConversationArchived: vi.fn(),
   findNewerWidgetChatInTransaction: vi.fn(),
   loadSmsReachInTransaction: vi.fn(),
+  requestConversationTranslation: vi.fn(),
   /** What the thread query returns, newest first as the database does. */
   rows: [] as Array<Record<string, unknown>>,
+  /** The business's translation language, which its one-row query returns: Off unless a test sets one. */
+  translationLocale: null as string | null,
   /** The transaction the route gets: a thread's by default, or the list's. */
   transaction: undefined as (() => unknown) | undefined,
   /** Each condition the list query filtered on, the conversations' last. */
   conditions: [] as Array<SQL | undefined>,
 }));
 
-/** A transaction whose select chain ends with the thread's rows. */
+/** A transaction whose select chain ends with the thread's rows, or with the business's translation language for its one-row query. */
 function threadTransaction() {
   const chain: Record<string, unknown> = {};
   for (const method of ["select", "from", "innerJoin", "leftJoin", "where", "orderBy"]) chain[method] = () => chain;
-  chain.limit = async () => mocks.rows;
+  chain.limit = async (count: number) => count === 1 ? [{ locale: mocks.translationLocale }] : mocks.rows;
   return chain;
 }
 
@@ -54,7 +57,7 @@ vi.mock("@/lib/domain-context", () => ({ createDomainContext: () => ({ db: "app"
 vi.mock("@lobbystack/domain", async (importOriginal) => {
   const domain = await importOriginal<typeof import("@lobbystack/domain")>();
   // The list and thread queries live in the domain (AUDIT-014), so the real ones run here and these tests still read the SQL they build.
-  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction };
+  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation };
 });
 
 import { GET, PATCH, POST } from "./route";
@@ -72,6 +75,7 @@ function row(overrides: Record<string, unknown>) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.rows = [];
+  mocks.translationLocale = null;
   mocks.transaction = undefined;
   mocks.conditions = [];
   mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: true, to: "+14165550134", from: "+14375550100" });
@@ -108,6 +112,24 @@ describe("PATCH /api/messages", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: "chat_closed" });
     expect(mocks.setAutomationState).toHaveBeenCalledWith({ db: "app" }, { userId: "user_1", businessId, conversationId, state: "human_handoff" });
+  });
+});
+
+describe("PATCH /api/messages translating a conversation", () => {
+  it("queues the messages still waiting, and says when none were", async () => {
+    mocks.requestConversationTranslation.mockResolvedValueOnce({ queued: true }).mockResolvedValueOnce({ queued: false });
+
+    expect(await (await PATCH(request("PATCH", { conversationId, action: "translate" }))).json()).toEqual({ queued: true });
+    expect(await (await PATCH(request("PATCH", { conversationId, action: "translate" }))).json()).toEqual({ queued: false });
+    expect(mocks.requestConversationTranslation).toHaveBeenCalledWith({ db: "app" }, { userId: "user_1", businessId, conversationId });
+    expect(mocks.setAutomationState).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a conversation the business doesn't have, and 400 for an id that can't be one", async () => {
+    mocks.requestConversationTranslation.mockResolvedValue(null);
+    expect((await PATCH(request("PATCH", { conversationId, action: "translate" }))).status).toBe(404);
+    expect((await PATCH(request("PATCH", { conversationId: "conversation-1", action: "translate" }))).status).toBe(400);
+    expect(mocks.requestConversationTranslation).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -206,7 +228,7 @@ describe("GET /api/messages?conversationId=", () => {
 
     const response = await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`));
 
-    expect(await response.json()).toEqual({ messages: [expect.objectContaining({ conversationStatus: "closed" })], newerConversationId, smsReplyHold: null });
+    expect(await response.json()).toEqual({ messages: [expect.objectContaining({ conversationStatus: "closed", translationPending: false })], newerConversationId, smsReplyHold: null, translation: { locale: null, requestable: false } });
     expect(mocks.findNewerWidgetChatInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId, conversationId });
     expect(mocks.loadSmsReachInTransaction).not.toHaveBeenCalled();
   });
@@ -232,6 +254,28 @@ describe("GET /api/messages?conversationId=", () => {
     expect(body.messages[1]).not.toHaveProperty("providerStatus");
     expect(body.smsReplyHold).toBe("opted_out");
     expect(mocks.loadSmsReachInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId, conversationId });
+  });
+
+  it("says which messages have a translation on its way, and offers Translate once one has waited longer than a translation takes", async () => {
+    mocks.translationLocale = "en";
+    const now = Date.now();
+    const translated = row({ id: "m1", body: "Hola", translation: "Hello", translationLocale: "en", sourceLocale: "es", contentExpiresAt: null, createdAt: new Date(now - 600_000) });
+    mocks.rows = [row({ id: "m2", body: "¿Abren el sábado?", translation: null, translationLocale: null, sourceLocale: null, contentExpiresAt: null, createdAt: new Date(now - 30_000) }), translated];
+
+    const fresh = await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json() as { messages: Array<Record<string, unknown>>; translation: unknown };
+    expect(fresh.messages.map(({ id, translation, translationPending }) => ({ id, translation, translationPending }))).toEqual([
+      { id: "m1", translation: "Hello", translationPending: false },
+      { id: "m2", translation: null, translationPending: true },
+    ]);
+    expect(fresh.messages[0]).toMatchObject({ translationLocale: "en", sourceLocale: "es" });
+    expect(fresh.messages[0]).not.toHaveProperty("contentExpiresAt");
+    expect(fresh.translation).toEqual({ locale: "en", requestable: false });
+
+    // Five minutes on, its translation is no longer on its way: Translate asks for it.
+    mocks.rows = [row({ id: "m2", body: "¿Abren el sábado?", translationLocale: null, contentExpiresAt: null, createdAt: new Date(now - 300_000) }), translated];
+    const late = await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json() as { messages: Array<Record<string, unknown>>; translation: unknown };
+    expect(late.messages.map(({ id, translationPending }) => ({ id, translationPending }))).toEqual([{ id: "m1", translationPending: false }, { id: "m2", translationPending: false }]);
+    expect(late.translation).toEqual({ locale: "en", requestable: true });
   });
 
   it("looks for no newer chat while a chat is open, or for a conversation that isn't a website chat", async () => {
