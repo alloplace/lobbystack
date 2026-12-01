@@ -100,13 +100,22 @@ function scaleEnds(question: SurveyQuestion, low: number, high: number): string 
   return ends.length ? ` ${ends.join(" and ")}: say so when you ask.` : "";
 }
 
-/** What a question takes as its answer, and how the keypad gives it when the call has one. */
-function takes(question: SurveyQuestion, position: number, options: SurveyScriptOptions): string {
-  const keypad = options.keypad && surveyQuestionOffersKeypad(question);
+/** Where a survey runs: a call, whose questions are said aloud, or a website chat, whose questions are written. */
+export type SurveyMedium = "call" | "chat";
+
+/**
+ * What a question takes as its answer, in words for the model that asks it,
+ * and how the keypad gives it when the call has one. A chat's respondent is
+ * "the visitor", reads the choices instead of hearing them, and has no keypad.
+ */
+export function surveyQuestionTakes(question: SurveyQuestion, position: number, options: Pick<SurveyScriptOptions, "keypad" | "rotation">, medium: SurveyMedium = "call"): string {
+  const chat = medium === "chat";
+  const who = chat ? "visitor" : "caller";
+  const keypad = !chat && options.keypad && surveyQuestionOffersKeypad(question);
   const press = keypad ? " The caller may also press it on the keypad." : "";
   switch (question.type) {
     case "text":
-      return "Takes the caller's own words. Let them finish, and don't ask them to explain or add more.";
+      return chat ? "Takes the visitor's own words, as they wrote them. Don't ask them to explain or add more." : "Takes the caller's own words. Let them finish, and don't ask them to explain or add more.";
     case "number": {
       const range = question.min !== undefined && question.max !== undefined ? ` from ${question.min} to ${question.max}`
         : question.min !== undefined ? ` of ${question.min} or more`
@@ -121,21 +130,21 @@ function takes(question: SurveyQuestion, position: number, options: SurveyScript
       // A choice keeps the key of its place in the survey, whatever order it is read in, so a key means the same choice on every call.
       if (keypad) return `Takes one of these choices, which the caller may say or press. Read them out in this order, each with its key: ${order.map((choice) => `${choice.key} for ${quoted(choice.label)}`).join(", ")}.`;
       const several = question.type === "multiple_choice";
-      return `Takes ${several ? "one or more" : "one"} of these choices${several ? ", and the caller may pick several" : ""}. Read them out in this order: ${order.map((choice) => quoted(choice.label)).join(", ")}.`;
+      return `Takes ${several ? "one or more" : "one"} of these choices${several ? `, and the ${who} may pick several` : ""}. ${chat ? "List them" : "Read them out"} in this order: ${order.map((choice) => quoted(choice.label)).join(", ")}.`;
     }
     case "rating":
       return `Takes a whole number from ${SURVEY_RATING_MIN} to ${SURVEY_RATING_MAX}.${scaleEnds(question, SURVEY_RATING_MIN, SURVEY_RATING_MAX)}${press}`;
     case "nps":
       return `Takes a whole number from ${SURVEY_NPS_MIN} to ${SURVEY_NPS_MAX}.${scaleEnds(question, SURVEY_NPS_MIN, SURVEY_NPS_MAX)}${press}`;
     case "date":
-      return "Takes a date. Work out a day such as \"next Friday\" from when the call started.";
+      return `Takes a date. Work out a day such as "next Friday" from ${chat ? "today's date" : "when the call started"}.`;
   }
 }
 
 function questionLines(definition: SurveyDefinition, options: SurveyScriptOptions): string[] {
   return definition.questions.map((question, index) => [
     `${index + 1}. ${question.onlyIf ? `Only if ${conditionInWords(question.onlyIf, definition)}. ` : ""}Ask: ${quoted(question.ask)}`,
-    `   ${[takes(question, index, options), question.required ? "Required." : "", question.sensitive ? "Never repeat the answer back." : ""].filter(Boolean).join(" ")}`,
+    `   ${[surveyQuestionTakes(question, index, options), question.required ? "Required." : "", question.sensitive ? "Never repeat the answer back." : ""].filter(Boolean).join(" ")}`,
   ].join("\n"));
 }
 
