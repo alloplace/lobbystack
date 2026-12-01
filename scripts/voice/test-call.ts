@@ -16,6 +16,9 @@ const VOICES = { en: "Polly.Joanna-Neural", es: "Polly.Mia-Neural" } as const;
 // Longer than most openings, since OpenAI drops what a caller says over a recording.
 const GREETING_WAIT_S = 15;
 const ANSWER_WAIT_S = 12;
+// A caller who answers a question waits for it. The script can't hear, so it
+// waits this long for the receptionist to take the answer before and ask the next.
+const QUESTION_WAIT_S = 15;
 const FINAL_SILENCE_S = 40;
 const DONE = new Set(["completed", "busy", "failed", "no-answer", "canceled"]);
 
@@ -38,18 +41,26 @@ for (const scenario of findScenarios(values.scenario)) {
     console.log(`SKIP ${scenario.name.padEnd(17)} only pnpm voice:eval can set the call's time limit`);
     continue;
   }
+  // The script can't give a number a survey, so its receptionist must already run one with the scenario's questions.
+  if (scenario.survey) console.log(`NOTE ${scenario.name.padEnd(17)} needs a receptionist that runs a survey with the scenario's questions: see docs/voice/testing.md`);
   const voice = VOICES[scenario.language ?? "en"];
   const twiml = new twilio.twiml.VoiceResponse();
-  twiml.pause({ length: GREETING_WAIT_S });
+  // A survey's opening is longer than a greeting.
+  const greetingWaitS = scenario.greetingWaitMs ? Math.round(scenario.greetingWaitMs / 1000) : GREETING_WAIT_S;
+  twiml.pause({ length: greetingWaitS });
   twiml.say({ voice: scenario.opening ? voice : VOICES.en }, scenario.opening ?? OPENING);
   twiml.pause({ length: ANSWER_WAIT_S });
-  let pausesS = GREETING_WAIT_S + ANSWER_WAIT_S + FINAL_SILENCE_S;
-  for (const line of scenario.lines) {
-    // TwiML pauses are whole seconds.
-    const pauseS = Math.round((line.pauseMs ?? 0) / 1000);
+  let pausesS = greetingWaitS + ANSWER_WAIT_S + FINAL_SILENCE_S;
+  for (const [index, line] of scenario.lines.entries()) {
+    // TwiML pauses are whole seconds. A line that waits for its question gets
+    // QUESTION_WAIT_S since the line before. The first one's question comes in
+    // the answer to the opening, which the script has waited ANSWER_WAIT_S for.
+    const pauseS = Math.round((line.pauseMs ?? 0) / 1000) + (line.after ? QUESTION_WAIT_S - (index === 0 ? ANSWER_WAIT_S : 0) : 0);
     if (pauseS > 0) twiml.pause({ length: pauseS });
     pausesS += pauseS;
-    twiml.say({ voice }, line.text);
+    // Keys go out as the tones a phone's keypad makes.
+    if ("keys" in line) twiml.play({ digits: line.keys });
+    else twiml.say({ voice }, line.text);
   }
   twiml.pause({ length: FINAL_SILENCE_S });
 

@@ -3,7 +3,22 @@
 // scenario's own opening, and waits for the receptionist's answer; then the
 // scenario's lines play, each after pauseMs of the caller's silence.
 
-export type CallerLine = { text: string; pauseMs?: number };
+import type { SurveyDefinition } from "@lobbystack/shared";
+
+import { SURVEY_SCENARIOS } from "./survey-scenarios";
+
+/** What the caller does next: says a line, or presses keys on the phone's keypad. */
+export type CallerLine = ({ text: string } | { keys: string }) & {
+  /** The caller's silence before the line. */
+  pauseMs?: number;
+  /**
+   * What the caller waits to hear before the line, as someone who answers a
+   * question waits for it. The eval holds the line until the receptionist has
+   * said something that matches and has stopped speaking, and fails the run
+   * when it never does. The phone script can't hear, and waits a fixed time.
+   */
+  after?: RegExp;
+};
 
 export type CallScenario = {
   name: string;
@@ -16,6 +31,23 @@ export type CallScenario = {
   language?: "en" | "es";
   /** The eval fails a run when any of the receptionist's lines matches this. The phone script can't check it. */
   mustNotSay?: RegExp;
+  /** The eval fails a run unless one of the receptionist's lines matches each of these. The phone script can't check it. */
+  mustSay?: RegExp[];
+  /**
+   * A survey the call's receptionist runs (survey-scenarios.ts). The eval gives
+   * it to the call's receptionist for the run. A phone call's number must
+   * already run a survey with the same questions.
+   */
+  survey?: SurveyDefinition;
+  /**
+   * How long the caller waits for the receptionist's opening before speaking,
+   * 15 seconds unless set: a survey's opening is longer than a greeting. The
+   * eval speaks as soon as the opening has ended; the phone script can't hear,
+   * and waits it out.
+   */
+  greetingWaitMs?: number;
+  /** How long after the caller's last line the eval waits for the receptionist to hang up, 15 seconds unless set: a survey's closing takes longer than a goodbye. */
+  endWithinMs?: number;
   /**
    * The call's time limit, counted from when the worker attaches. Only the
    * eval can set it, so the phone script skips the scenario. The eval passes
@@ -98,12 +130,14 @@ const LIMIT_SCENARIOS: CallScenario[] = [
   },
 ];
 
+/** The scenarios to run: the default ones, or those named. "surveys" names every survey scenario, which otherwise run only by name. */
 export function findScenarios(names: string[]): CallScenario[] {
   if (!names.length) return SCENARIOS;
-  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS];
-  return names.map((name) => {
+  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS];
+  return names.flatMap((name) => {
+    if (name === "surveys") return SURVEY_SCENARIOS;
     const scenario = all.find((item) => item.name === name);
-    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}.`);
-    return scenario;
+    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}, or surveys for every survey scenario.`);
+    return [scenario];
   });
 }
