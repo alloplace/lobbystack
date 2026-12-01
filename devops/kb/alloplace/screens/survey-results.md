@@ -6,7 +6,7 @@ Read what people answered to one survey: how many responded and how far they got
 - Who can use it: Everyone on the team can read a survey's results and its cohorts, open a response and export the responses. Only owners and admins can add, change and remove cohorts. On this screen and in the export, a respondent's name, phone number and email show only when they agreed to a follow-up.
 - Address: `/agent/surveys/{surveyId}/results`
 
-Also known as: survey answers, survey report, survey responses, NPS, net promoter score, recommend score, export responses, CSV export, survey charts, cohorts, segments, groups of responses, detractors.
+Also known as: survey answers, survey report, survey responses, NPS, net promoter score, recommend score, export responses, CSV export, survey charts, cohorts, segments, groups of responses, detractors, cohort alert, alert the team, low score alert.
 
 ## What the Survey results screen is for
 
@@ -16,7 +16,7 @@ A response is one call or chat with a receptionist that asks the survey, and it 
 
 People decide for themselves whether to answer, so the results describe the ones who did, not everyone you serve. A share, a score or an average worked out from fewer than 30 answers swings on a single answer, so a question with so few answers shows its counts only.
 
-A cohort is a group of responses that a rule picks out, such as everyone who gave a score of 0 to 6. A response joins every cohort whose rule it meets once its answers are in, so it can be in more than one. Narrow the results to a cohort to read that group on its own.
+A cohort is a group of responses that a rule picks out, such as everyone who gave a score of 0 to 6. A response joins every cohort whose rule it meets once its answers are in, so it can be in more than one. Narrow the results to a cohort to read that group on its own, and have a cohort alert the team to each new response that joins it.
 
 ## What you see on the Survey results screen
 
@@ -37,7 +37,7 @@ A cohort is a group of responses that a rule picks out, such as everyone who gav
 
 ## What you see on the Survey results screen (continued)
 
-- **Cohorts**: The survey's cohorts, in the order they were added. Each shows its name, its rule in words, its description, and a bar and a number for how many of the responses in view are in it. Select a cohort's name to narrow the results to its responses, and select it again to show all responses. **Sorting earlier responses** shows beside a cohort while a new or changed rule is still being applied to the responses the survey already has. **Rule needs a look** shows when a question the rule names was changed or removed. Owners and admins also see **Add cohort**, and a menu on each cohort with **Edit** and **Remove**. Until the survey has a cohort, only they see this card.
+- **Cohorts**: The survey's cohorts, in the order they were added. Each shows its name, its rule in words, its description, and a bar and a number for how many of the responses in view are in it. Select a cohort's name to narrow the results to its responses, and select it again to show all responses. **Sorting earlier responses** shows beside a cohort while a new or changed rule is still being applied to the responses the survey already has. **Rule needs a look** shows when a question the rule names was changed or removed. **Alerts the team** shows on a cohort that sends the team an alert for each new response that joins. Owners and admins also see **Add cohort**, and a menu on each cohort with **Edit** and **Remove**. Until the survey has a cohort, only they see this card.
 - **Answers by question**: One card for each question, in the survey's order, then the questions the survey no longer asks, marked **No longer asked**. A card shows the question's short name, its type of answer and its wording, then how many responses answered it, gave an unclear answer or skipped it. Under that come the figures for its type of answer, which this page lists further down.
 
 ## What you see on the Survey results screen (continued)
@@ -96,6 +96,7 @@ The window that **Add cohort** opens, and that **Edit** in a cohort's menu opens
 ## New cohort and Edit cohort, on the Survey results screen (continued)
 
 - **Answer and Days**: What the answer is compared with: a number, yes or no, one of the question's choices, a date, or a number of days.
+- **Alert the team**: A switch that starts off. While it is on, each new response that joins the cohort sends an email or a text message to everyone on the team who takes this alert. The alert names the survey and the cohort and holds none of the answers. The responses already in the cohort send nothing.
 
 ## Export CSV, on the Survey results screen
 
@@ -135,6 +136,13 @@ The columns of the file, in order. The headings and the file's own words are in 
 2. Select **Edit**, change the name, the description or the rule, and select **Save**. A changed rule sorts the survey's responses again.
 3. To take the cohort away, select **Remove** in the same menu, then **Remove cohort**. The responses themselves stay.
 
+## How to get an alert when a response joins a cohort, on the Survey results screen
+
+1. Under **Cohorts**, open the menu at the end of the cohort's row and select **Edit**.
+2. Turn on **Alert the team** and select **Save**. **Alerts the team** now shows beside the cohort.
+3. Each person on the team chooses whether they get the alert. Open **Settings**, select the **Notifications** tab and find **Survey response joined a cohort**, which starts ticked for email.
+4. To try it, choose the receptionist that runs the survey in the dropdown beside **Test Call**, make a test call and give answers that meet the cohort's rule. The alert comes shortly after the call ends and says that it is a test.
+
 ## How to read one person's answers, on the Survey results screen
 
 1. Scroll to **Responses** and select the time of the response.
@@ -162,12 +170,14 @@ The columns of the file, in order. The headings and the file's own words are in 
 - A response joins its cohorts once it is over. A response that is still **Under way** is in none.
 - A cohort's number counts the responses in view, so it changes with the period and the lists in the top row. A survey can have up to 20 cohorts.
 - A condition counts only for responses that were asked its question with the type of answer it had when the rule was saved. A new name or description leaves a cohort's responses as they are.
+- A cohort's alert is sent once for a response, when the response joins the cohort after its conversation is over. Sorting earlier responses by a new or changed rule sends no alert, and neither does turning **Alert the team** on.
+- Every response that joins a cohort with **Alert the team** on sends an alert, so the switch suits a cohort that few responses join.
 - A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.
-- Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.
-- An export holds the newest 20,000 responses in view at most. For more, export one period at a time.
 
 ## Good to know about the Survey results screen (continued)
 
+- Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.
+- An export holds the newest 20,000 responses in view at most. For more, export one period at a time.
 - In the file, a text that starts with a plus, minus, equals or at sign gets an apostrophe in front, so a spreadsheet shows it as text and never runs it as a formula. A phone number is such a text.
 
 ## Why does a question show only counts, with no score and no shares? (Survey results screen)
@@ -197,6 +207,10 @@ A question the rule names was removed from the survey, or its type of answer was
 ## Why can't I add a cohort? (Survey results screen)
 
 Only owners and admins see **Add cohort** and the cohorts' menus. For them, **Add cohort** is off once the survey has 20 cohorts. Remove a cohort to add another.
+
+## A cohort has Alert the team on, but I get no alert. Why? (Survey results screen)
+
+Each person chooses their own alerts. Open **Settings**, select the **Notifications** tab, and check that **Email** or **SMS** is on under **Channels** and that **Survey response joined a cohort** is ticked in that column. An alert is sent only for a response that joins the cohort after the switch was turned on, once its conversation is over. A call's answers are read shortly after the call ends, so its alert comes then.
 
 ## Why is a list such as QR sign missing from the top row? (Survey results screen)
 

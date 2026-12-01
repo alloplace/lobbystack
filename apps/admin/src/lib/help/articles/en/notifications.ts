@@ -9,13 +9,13 @@ const article: HelpArticle = {
   location: ["Sidebar", "Manage", "Settings", "Notifications"],
   access: "Everyone on the team can open Notifications and choose their own alerts. Only owners and admins see **Emails after each call**, which decides for the whole business who can get an email after each call and what it holds.",
   purpose: [
-    "Alerts tell you when something needs your attention: a caller left a message, a customer sent a text, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.",
+    "Alerts tell you when something needs your attention: a caller left a message, a customer sent a text, a survey response joined a cohort your team follows, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.",
     "Notifications are personal. Each person on the team sets their own, for each business they belong to, and your choices never change what anyone else gets.",
     "Owners and admins also decide whether the team can get an email after each call, and whether that email holds a summary with a link or the whole conversation.",
   ],
   areas: [
     { name: "Channels", description: "Two switches, **Email** and **SMS**, that turn each way of reaching you on or off. While a channel is off, its column disappears from the tables below and you get nothing that way." },
-    { name: "Communication", description: "Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds." },
+    { name: "Communication", description: "Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds." },
     { name: "Emails after each call", description: "For owners and admins only. Sets who on the team can get an email after each call and what it holds." },
     { name: "System issues", description: "Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed** and **Webhook endpoint turned off**." },
   ],
@@ -33,6 +33,7 @@ const article: HelpArticle = {
       fields: [
         { name: "Voice message captured", description: "When a caller leaves a message during a call." },
         { name: "New text message", description: "When a customer texts your business number." },
+        { name: "Survey response joined a cohort", description: "When a new response to a survey joins a cohort that alerts the team. An owner or admin turns that on for a cohort with **Alert the team**, on the survey's results. The alert names the survey and the cohort and holds none of the answers." },
         { name: "Call summary or Call transcript", description: "An email after each call in which the caller spoke, with what happened and either a link to the call or the whole conversation. It goes by email only, so its **SMS** box is a dash, and it starts off. If your business doesn't send it to you, the row says why and you can't turn it on, though you can still turn it off." },
       ],
     },
@@ -141,6 +142,10 @@ const article: HelpArticle = {
       answer: "Check that **Email** is on under **Channels** and that the alert is ticked in the **Email** column. Alerts go to the address you sign in with, shown on the **Account** screen, so look in that inbox and its spam folder. Your choices apply only to the business you have open, so check them in each business.",
     },
     {
+      question: "Survey response joined a cohort is ticked, but no alerts come. Why?",
+      answer: "The alert is sent only for a cohort that has **Alert the team** on, and only for a response that joins it after that, once its conversation is over. Ask an owner or admin to open the survey's results, select **Edit** in the cohort's menu and turn on **Alert the team**.",
+    },
+    {
       question: "I turned on SMS but I don't get any texts. Why?",
       answer: "The **SMS** column starts with nothing ticked. Tick the alerts you want by text in that column.",
     },
@@ -193,8 +198,8 @@ const article: HelpArticle = {
       answer: "The choice under **Emails after each call** went back to what it was. Check your connection and choose again.",
     },
   ],
-  related: ["website-widget", "team", "preferences", "account", "phone-number", "calls", "messages", "webhooks"],
-  keywords: ["alerts", "email alerts", "text alerts", "SMS alerts", "notification settings", "call summary email", "call transcript email", "voice message alert", "new text alert", "verify phone", "verification code", "resend code", "not getting alerts", "stop notifications", "unsubscribe"],
+  related: ["website-widget", "team", "preferences", "account", "phone-number", "calls", "messages", "webhooks", "survey-results"],
+  keywords: ["alerts", "email alerts", "text alerts", "SMS alerts", "notification settings", "call summary email", "call transcript email", "voice message alert", "new text alert", "survey alert", "cohort alert", "verify phone", "verification code", "resend code", "not getting alerts", "stop notifications", "unsubscribe"],
 };
 
 export default article;

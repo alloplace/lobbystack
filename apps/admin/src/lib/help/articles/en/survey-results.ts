@@ -12,7 +12,7 @@ const article: HelpArticle = {
     "A survey's results count what people answered. The row of choices at the top says which responses are in view, such as those of the last 30 days or of one channel, and every number, chart and list below it counts exactly those responses. The team's own calls from the **Test Call** button are left out of every number until you turn on the switch that counts them.",
     "A response is one call or chat with a receptionist that asks the survey, and it is listed as soon as the conversation starts. A chat's answers are saved as the visitor gives them. A call's answers are read from the call shortly after it ends, and the call shows as **Under way** until then.",
     "People decide for themselves whether to answer, so the results describe the ones who did, not everyone you serve. A share, a score or an average worked out from fewer than 30 answers swings on a single answer, so a question with so few answers shows its counts only.",
-    "A cohort is a group of responses that a rule picks out, such as everyone who gave a score of 0 to 6. A response joins every cohort whose rule it meets once its answers are in, so it can be in more than one. Narrow the results to a cohort to read that group on its own.",
+    "A cohort is a group of responses that a rule picks out, such as everyone who gave a score of 0 to 6. A response joins every cohort whose rule it meets once its answers are in, so it can be in more than one. Narrow the results to a cohort to read that group on its own, and have a cohort alert the team to each new response that joins it.",
   ],
   areas: [
     { name: "Surveys", description: "The link at the top goes back to the **Surveys** list." },
@@ -26,7 +26,7 @@ const article: HelpArticle = {
     { name: "Responses, Took part, Finished and Declined", description: "Four numbers for the responses in view. **Responses** counts them all, with how many were spoken and how many typed. **Took part** counts the ones that answered at least one question, **Finished** the ones that reached the end of the survey, and **Declined** the ones that answered no question. Once 30 responses are over, **Took part** shows its share of them, and once 30 took part, **Finished** shows its share of those. A line under the numbers says how many responses are still under way or haven't been read yet." },
     { name: "Responses over time", description: "A chart of the responses in view, with spoken and typed responses in two colors. It counts by day for a period of up to 92 days, by week for up to two years and by month beyond that. A week runs from Sunday. Point at a bar to read its numbers." },
     { name: "Where responses came from", description: "How the responses in view split by **Channel**, **QR sign**, **Receptionist** and **Language**, each as a list of counts. A list shows only when the responses differ in it, and the card is left out when they differ in nothing." },
-    { name: "Cohorts", description: "The survey's cohorts, in the order they were added. Each shows its name, its rule in words, its description, and a bar and a number for how many of the responses in view are in it. Select a cohort's name to narrow the results to its responses, and select it again to show all responses. **Sorting earlier responses** shows beside a cohort while a new or changed rule is still being applied to the responses the survey already has. **Rule needs a look** shows when a question the rule names was changed or removed. Owners and admins also see **Add cohort**, and a menu on each cohort with **Edit** and **Remove**. Until the survey has a cohort, only they see this card." },
+    { name: "Cohorts", description: "The survey's cohorts, in the order they were added. Each shows its name, its rule in words, its description, and a bar and a number for how many of the responses in view are in it. Select a cohort's name to narrow the results to its responses, and select it again to show all responses. **Sorting earlier responses** shows beside a cohort while a new or changed rule is still being applied to the responses the survey already has. **Rule needs a look** shows when a question the rule names was changed or removed. **Alerts the team** shows on a cohort that sends the team an alert for each new response that joins. Owners and admins also see **Add cohort**, and a menu on each cohort with **Edit** and **Remove**. Until the survey has a cohort, only they see this card." },
     { name: "Answers by question", description: "One card for each question, in the survey's order, then the questions the survey no longer asks, marked **No longer asked**. A card shows the question's short name, its type of answer and its wording, then how many responses answered it, gave an unclear answer or skipped it. Under that come the figures for its type of answer, which this page lists further down." },
     { name: "Responses", description: "The responses in view, the newest first, with the times at the business. Each row shows when the response started, its channel, its status and how many questions it answered. The status is **Finished**, **Stopped part-way**, **Declined** or **Under way**, with **Test** beside it on a test conversation. **QR sign** shows once a sign has brought a response, **Receptionist** when more than one receptionist has responses, and **Cohorts**, which names the cohorts a response is in, once the survey has a cohort. Select a row's time to open the response. **Show more** brings the next 50." },
     { name: "Response", description: "The panel that opens beside the list. It shows when the response started, its status, its channel, receptionist, QR sign, language and the version of the survey it was asked. Under **Cohorts** it names each cohort the response is in, with the conditions of the cohort's rule that the response met. Then comes each question of that version with its answer. Under an answer it says whether it was **Said aloud**, **Pressed on the keypad** or **Typed in the chat**, and it quotes the respondent's own words when they say more than the answer does. A question with no answer reads **Not asked**, **Unclear answer** or **Skipped**. **Open the call** opens a call's own screen for as long as the call is kept." },
@@ -86,6 +86,7 @@ const article: HelpArticle = {
         { name: "Question", description: "The question a condition is about, by its short name." },
         { name: "Comparison", description: "How the answer is compared. A score, a rating and a number take **is**, **is not**, **is at least** and **is at most**. Yes or no and one choice take **is** and **is not**. Several choices take **includes** and **doesn't include**. A date takes **is on or after**, **is on or before** and **is within the next (days)**, which counts from the day the response started. Every question also takes **was answered** and **wasn't answered**, and an open answer takes only those two." },
         { name: "Answer and Days", description: "What the answer is compared with: a number, yes or no, one of the question's choices, a date, or a number of days." },
+        { name: "Alert the team", description: "A switch that starts off. While it is on, each new response that joins the cohort sends an email or a text message to everyone on the team who takes this alert. The alert names the survey and the cohort and holds none of the answers. The responses already in the cohort send nothing." },
       ],
     },
     {
@@ -138,6 +139,15 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "Get an alert when a response joins a cohort",
+      steps: [
+        "Under **Cohorts**, open the menu at the end of the cohort's row and select **Edit**.",
+        "Turn on **Alert the team** and select **Save**. **Alerts the team** now shows beside the cohort.",
+        "Each person on the team chooses whether they get the alert. Open **Settings**, select the **Notifications** tab and find **Survey response joined a cohort**, which starts ticked for email.",
+        "To try it, choose the receptionist that runs the survey in the dropdown beside **Test Call**, make a test call and give answers that meet the cohort's rule. The alert comes shortly after the call ends and says that it is a test.",
+      ],
+    },
+    {
       title: "Read one person's answers",
       steps: [
         "Scroll to **Responses** and select the time of the response.",
@@ -170,6 +180,8 @@ const article: HelpArticle = {
     "A response joins its cohorts once it is over. A response that is still **Under way** is in none.",
     "A cohort's number counts the responses in view, so it changes with the period and the lists in the top row. A survey can have up to 20 cohorts.",
     "A condition counts only for responses that were asked its question with the type of answer it had when the rule was saved. A new name or description leaves a cohort's responses as they are.",
+    "A cohort's alert is sent once for a response, when the response joins the cohort after its conversation is over. Sorting earlier responses by a new or changed rule sends no alert, and neither does turning **Alert the team** on.",
+    "Every response that joins a cohort with **Alert the team** on sends an alert, so the switch suits a cohort that few responses join.",
     "A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.",
     "Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.",
     "An export holds the newest 20,000 responses in view at most. For more, export one period at a time.",
@@ -205,6 +217,10 @@ const article: HelpArticle = {
       answer: "Only owners and admins see **Add cohort** and the cohorts' menus. For them, **Add cohort** is off once the survey has 20 cohorts. Remove a cohort to add another.",
     },
     {
+      question: "A cohort has Alert the team on, but I get no alert. Why?",
+      answer: "Each person chooses their own alerts. Open **Settings**, select the **Notifications** tab, and check that **Email** or **SMS** is on under **Channels** and that **Survey response joined a cohort** is ticked in that column. An alert is sent only for a response that joins the cohort after the switch was turned on, once its conversation is over. A call's answers are read shortly after the call ends, so its alert comes then.",
+    },
+    {
       question: "Why is a list such as QR sign missing from the top row?",
       answer: "A list shows only when the period's responses differ in it. When no sign has brought a response in the period, there is nothing to choose between, so **QR sign** is left out.",
     },
@@ -217,8 +233,8 @@ const article: HelpArticle = {
       answer: "Select **Try again**. If you had narrowed the results, **Clear filters** shows them all again.",
     },
   ],
-  related: ["surveys", "survey-editor", "call-details", "contact-details", "qr-code"],
-  keywords: ["survey answers", "survey report", "survey responses", "NPS", "net promoter score", "recommend score", "export responses", "CSV export", "survey charts", "cohorts", "segments", "groups of responses", "detractors"],
+  related: ["surveys", "survey-editor", "call-details", "contact-details", "qr-code", "notifications"],
+  keywords: ["survey answers", "survey report", "survey responses", "NPS", "net promoter score", "recommend score", "export responses", "CSV export", "survey charts", "cohorts", "segments", "groups of responses", "detractors", "cohort alert", "alert the team", "low score alert"],
 };
 
 export default article;

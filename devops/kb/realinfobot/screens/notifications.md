@@ -6,11 +6,11 @@ Choose which events send you an alert by email or text message and, for owners a
 - Who can use it: Everyone on the team can open Notifications and choose their own alerts. Only owners and admins see **Emails after each call**, which decides for the whole business who can get an email after each call and what it holds.
 - Address: https://ca.realinfobot.com/settings/notifications
 
-Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
+Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, survey alert, cohort alert, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
 
 ## What the Notifications screen is for
 
-Alerts tell you when something needs your attention: a caller left a message, a customer sent a text, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.
+Alerts tell you when something needs your attention: a caller left a message, a customer sent a text, a survey response joined a cohort your team follows, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.
 
 Notifications are personal. Each person on the team sets their own, for each business they belong to, and your choices never change what anyone else gets.
 
@@ -19,7 +19,7 @@ Owners and admins also decide whether the team can get an email after each call,
 ## What you see on the Notifications screen
 
 - **Channels**: Two switches, **Email** and **SMS**, that turn each way of reaching you on or off. While a channel is off, its column disappears from the tables below and you get nothing that way.
-- **Communication**: Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds.
+- **Communication**: Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds.
 - **Emails after each call**: For owners and admins only. Sets who on the team can get an email after each call and what it holds.
 - **System issues**: Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed** and **Webhook endpoint turned off**.
 
@@ -34,6 +34,7 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 
 - **Voice message captured**: When a caller leaves a message during a call.
 - **New text message**: When a customer texts your business number.
+- **Survey response joined a cohort**: When a new response to a survey joins a cohort that alerts the team. An owner or admin turns that on for a cohort with **Alert the team**, on the survey's results. The alert names the survey and the cohort and holds none of the answers.
 - **Call summary or Call transcript**: An email after each call in which the caller spoke, with what happened and either a link to the call or the whole conversation. It goes by email only, so its **SMS** box is a dash, and it starts off. If your business doesn't send it to you, the row says why and you can't turn it on, though you can still turn it off.
 
 ## Emails after each call, on the Notifications screen
@@ -125,6 +126,10 @@ Each column shows only while its channel is on. Turn on **Email** or **SMS** und
 ## I don't get alert emails. What can I check? (Notifications screen)
 
 Check that **Email** is on under **Channels** and that the alert is ticked in the **Email** column. Alerts go to the address you sign in with, shown on the **Account** screen, so look in that inbox and its spam folder. Your choices apply only to the business you have open, so check them in each business.
+
+## Survey response joined a cohort is ticked, but no alerts come. Why? (Notifications screen)
+
+The alert is sent only for a cohort that has **Alert the team** on, and only for a response that joins it after that, once its conversation is over. Ask an owner or admin to open the survey's results, select **Edit** in the cohort's menu and turn on **Alert the team**.
 
 ## I turned on SMS but I don't get any texts. Why? (Notifications screen)
 
