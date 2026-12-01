@@ -8,11 +8,15 @@ import {
   businessContextSnapshots,
   businessMemberships,
   businesses,
+  calls,
+  contacts,
+  conversations,
   createDatabaseClient,
   outboxMessages,
   receptionistProfiles,
   rlsContextStatement,
   surveyPlacements,
+  surveyResponses,
   surveyVersions,
   surveys,
   users,
@@ -26,6 +30,7 @@ import { deleteBusiness } from "../businessDeletion";
 import { loadLatestBusinessSnapshot, refreshBusinessSnapshot } from "../knowledge";
 import { archiveReceptionistInTransaction, createReceptionistInTransaction, makeDefaultReceptionistInTransaction, restoreReceptionistInTransaction, setReceptionistStatusInTransaction } from "../receptionists";
 import { createBusiness } from "../tenancy";
+import { startSurveyResponse } from "./surveyResponses";
 import { loadSnapshotSurveys } from "./surveySnapshot";
 import {
   archiveSurveyInTransaction,
@@ -540,7 +545,7 @@ describe.skipIf(!testUrl)("surveys, against PostgreSQL under RLS", () => {
     });
   });
 
-  it("goes with its business when the owner deletes it: surveys, versions and placements", async () => {
+  it("goes with its business when the owner deletes it: surveys, versions, placements and responses", async () => {
     await rollbackTest(async (tx) => {
       const cafe = await seedCafe(tx);
       // An older business makes the café one its owner may delete: an account's first business stays.
@@ -554,8 +559,12 @@ describe.skipIf(!testUrl)("surveys, against PostgreSQL under RLS", () => {
       await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: survey.id, draftRevision: 2 }));
       await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "A draft" } }));
       expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.businessId, cafe.businessId))).toHaveLength(2);
+      // A response to the first version, which the survey no longer runs, from a call that has ended: a business with a call under way isn't deleted.
+      const call = await surveyCall(tx, cafe);
+      expect(await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, receptionistId: cafe.visitsId, channel: "voice", callId: call.callId })).toEqual(expect.any(String));
+      await tx.update(calls).set({ status: "completed", endedAt: new Date() }).where(eq(calls.id, call.callId));
 
-      // The survey names its current version and the version names its survey; neither holds the other back.
+      // The survey names its current version and the version names its survey; neither holds the other back, nor does a response its version.
       await as(tx, "lobbystack_app");
       try {
         await deleteBusiness(cafe.context, { userId: cafe.userId, businessId: cafe.businessId, confirmName: cafe.name });
@@ -566,6 +575,144 @@ describe.skipIf(!testUrl)("surveys, against PostgreSQL under RLS", () => {
       expect(await tx.select({ id: surveys.id }).from(surveys).where(eq(surveys.businessId, cafe.businessId))).toEqual([]);
       expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.businessId, cafe.businessId))).toEqual([]);
       expect(await tx.select({ id: surveyPlacements.id }).from(surveyPlacements).where(eq(surveyPlacements.businessId, cafe.businessId))).toEqual([]);
+      expect(await tx.select({ id: surveyResponses.id }).from(surveyResponses).where(eq(surveyResponses.businessId, cafe.businessId))).toEqual([]);
+    });
+  });
+});
+
+/** A phone call the visit survey's receptionist answered, with its conversation and the caller's contact, as the call's start records them. */
+async function surveyCall(tx: DatabaseTransaction, cafe: Cafe, phone = "+16045550142") {
+  const [contact] = await tx.insert(contacts).values({ businessId: cafe.businessId, phone }).returning({ id: contacts.id });
+  const [conversation] = await tx.insert(conversations).values({ businessId: cafe.businessId, contactId: contact!.id, channel: "voice", receptionistId: cafe.visitsId }).returning({ id: conversations.id });
+  const [call] = await tx.insert(calls).values({ businessId: cafe.businessId, conversationId: conversation!.id, contactId: contact!.id, provider: "openai_live", providerCallId: `sess_${randomUUID()}`, transport: "voice", startedAt: new Date(), receptionistId: cafe.visitsId }).returning({ id: calls.id });
+  return { callId: call!.id, conversationId: conversation!.id, contactId: contact!.id };
+}
+
+/** Starts a call's response as the worker, which is what a call's start runs as. */
+async function startResponse(tx: DatabaseTransaction, cafe: Cafe, input: Omit<Parameters<typeof startSurveyResponse>[1], "businessId">): Promise<string | null> {
+  await as(tx, "lobbystack_worker");
+  try {
+    return await startSurveyResponse(cafe.context, { businessId: cafe.businessId, ...input });
+  } finally {
+    await as(tx, null);
+  }
+}
+
+describe.skipIf(!testUrl)("a call's response to its survey, against PostgreSQL under RLS", () => {
+  it("starts with the call: the version it was given, its receptionist, and the call's own conversation and contact", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      const call = await surveyCall(tx, cafe);
+      const id = await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, receptionistId: cafe.visitsId, channel: "voice", callId: call.callId });
+      const rows = await tx.select().from(surveyResponses).where(eq(surveyResponses.businessId, cafe.businessId));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        id,
+        surveyId: survey.id,
+        surveyVersionId: survey.currentVersion!.id,
+        receptionistId: cafe.visitsId,
+        channel: "voice",
+        callId: call.callId,
+        conversationId: call.conversationId,
+        contactId: call.contactId,
+        isTest: false,
+        // Nothing has read the conversation yet.
+        status: "started",
+        language: null,
+        endedAt: null,
+      });
+    });
+  });
+
+  it("is one response for a call: a second start returns the first, and it keeps the version the call was given", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      const call = await surveyCall(tx, cafe);
+      const first = await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, channel: "voice", callId: call.callId });
+      // The survey is published again while the call is under way, and the call's webhook is delivered a second time.
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { draft: { definition: longerDraft(), revision: 1 } } }));
+      const republished = await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: survey.id, draftRevision: 2 }));
+      expect(republished.currentVersion!.id).not.toBe(survey.currentVersion!.id);
+      expect(await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: republished.currentVersion!.id, channel: "voice", callId: call.callId })).toBe(first);
+      expect(await tx.select({ id: surveyResponses.id, surveyVersionId: surveyResponses.surveyVersionId, receptionistId: surveyResponses.receptionistId }).from(surveyResponses).where(eq(surveyResponses.businessId, cafe.businessId)))
+        .toEqual([{ id: first, surveyVersionId: survey.currentVersion!.id, receptionistId: null }]);
+      // Another call gets a response of its own, to the version it was given.
+      const next = await surveyCall(tx, cafe, "+16045550143");
+      const second = await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: republished.currentVersion!.id, channel: "web_voice", callId: next.callId, test: true });
+      expect(second).not.toBe(first);
+      expect(await tx.select({ surveyVersionId: surveyResponses.surveyVersionId, channel: surveyResponses.channel, isTest: surveyResponses.isTest }).from(surveyResponses).where(eq(surveyResponses.id, second!)))
+        .toEqual([{ surveyVersionId: republished.currentVersion!.id, channel: "web_voice", isTest: true }]);
+    });
+  });
+
+  it("starts nothing for another business's call, and refuses a version that isn't the business's or the survey's, and another business's receptionist", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const bakery = await seedCafe(tx, "Granville Bakery");
+      const survey = await publishedSurvey(tx, cafe);
+      const events = await publishedSurvey(tx, cafe, "Events feedback");
+      const own = await surveyCall(tx, cafe);
+      const theirs = await surveyCall(tx, bakery);
+      // The café can't take the bakery's call for its survey.
+      expect(await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, channel: "voice", callId: theirs.callId })).toBeNull();
+      const refusedStart = async (businessId: string, input: Omit<Parameters<typeof startSurveyResponse>[1], "businessId">) => {
+        await as(tx, "lobbystack_worker");
+        try {
+          return await failure(tx, (inner) => startSurveyResponse({ db: inner as unknown as Database }, { businessId, ...input }));
+        } finally {
+          await as(tx, null);
+        }
+      };
+      // Nor can the bakery's call answer the café's survey: the version must be the business's own.
+      expect(await refusedStart(bakery.businessId, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, channel: "voice", callId: theirs.callId })).toMatchObject({ cause: { code: "23503", constraint: "survey_responses_version_fk" } });
+      // And a version of another of the café's surveys isn't this survey's.
+      expect(await refusedStart(cafe.businessId, { surveyId: survey.id, surveyVersionId: events.currentVersion!.id, channel: "voice", callId: own.callId })).toMatchObject({ cause: { code: "23503", constraint: "survey_responses_version_fk" } });
+      // Nor does the bakery's receptionist run the café's survey.
+      expect(await refusedStart(cafe.businessId, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, receptionistId: bakery.visitsId, channel: "voice", callId: own.callId })).toMatchObject({ cause: { code: "23503", constraint: "survey_responses_receptionist_fk" } });
+      expect(await tx.select({ id: surveyResponses.id }).from(surveyResponses)).toEqual([]);
+    });
+  });
+
+  it("outlives its call and conversation, and goes with its contact", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      const call = await surveyCall(tx, cafe);
+      const id = await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, channel: "voice", callId: call.callId });
+      const links = () => tx.select({ callId: surveyResponses.callId, conversationId: surveyResponses.conversationId, contactId: surveyResponses.contactId }).from(surveyResponses).where(eq(surveyResponses.id, id!));
+      await tx.delete(calls).where(eq(calls.id, call.callId));
+      expect(await links()).toEqual([{ callId: null, conversationId: call.conversationId, contactId: call.contactId }]);
+      await tx.delete(conversations).where(eq(conversations.id, call.conversationId));
+      expect(await links()).toEqual([{ callId: null, conversationId: null, contactId: call.contactId }]);
+      await tx.delete(contacts).where(eq(contacts.id, call.contactId));
+      expect(await links()).toEqual([]);
+    });
+  });
+
+  it("keeps one business's responses from another's team, and shows a team its own", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const bakery = await seedCafe(tx, "Granville Bakery");
+      const survey = await publishedSurvey(tx, cafe);
+      const call = await surveyCall(tx, cafe);
+      const id = await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, channel: "voice", callId: call.callId });
+      const seenBy = async (viewer: Cafe) => {
+        await asOwner(tx, { userId: viewer.userId, businessId: viewer.businessId });
+        try {
+          return await tx.select({ id: surveyResponses.id }).from(surveyResponses);
+        } finally {
+          await as(tx, null);
+        }
+      };
+      expect(await seenBy(cafe)).toEqual([{ id }]);
+      expect(await seenBy(bakery)).toEqual([]);
+      // Another business's team can't write a response into the café's survey either.
+      await asOwner(tx, { userId: bakery.userId, businessId: bakery.businessId });
+      const written = await failure(tx, (inner) => inner.insert(surveyResponses).values({ businessId: cafe.businessId, surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, channel: "voice" }));
+      await as(tx, null);
+      expect(written).toMatchObject({ cause: { code: "42501" } });
     });
   });
 });

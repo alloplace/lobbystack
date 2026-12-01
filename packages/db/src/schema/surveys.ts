@@ -1,11 +1,12 @@
-import { index, integer, jsonb, pgTable, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, index, integer, jsonb, pgTable, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migration 0160 adds for surveys (docs/features/surveys.md).
+// The tables migrations 0160 and 0161 add for surveys (docs/features/surveys.md).
 // index.ts imports this module, through featureTables.ts, before it defines
 // its own tables, so nothing here may read one of them while this module
 // loads: only the references' callbacks, which Drizzle calls later, do.
 // Import it through index.ts, which exports all of it, never directly.
-import { businesses, users } from "./index";
+import { businesses, calls, contacts, conversations, users } from "./index";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -84,5 +85,44 @@ export const surveyPlacements = pgTable(
   ],
 );
 
+/**
+ * One conversation's response to a survey (migration 0161): the version it
+ * was given, where it came from and how far it got. A row starts with the
+ * conversation, and the answers are read from the conversation afterwards.
+ * The survey's version and the receptionist must be the business's own
+ * (survey_responses_version_fk, survey_responses_receptionist_fk).
+ */
+export const surveyResponses = pgTable(
+  "survey_responses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    surveyId: uuid("survey_id").notNull(),
+    /** The version whose questions the conversation was given, which may no longer be the survey's current one. */
+    surveyVersionId: uuid("survey_version_id").notNull(),
+    receptionistId: uuid("receptionist_id"),
+    channel: varchar("channel", { length: 16 }).$type<"voice" | "web_voice" | "web_chat">().notNull(),
+    /** A response outlives its call and conversation, which are removed sooner. */
+    callId: uuid("call_id").references(() => calls.id, { onDelete: "set null" }),
+    conversationId: uuid("conversation_id").references(() => conversations.id, { onDelete: "set null" }),
+    /** The person, when the conversation knows one. Their responses go with them. */
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "cascade" }),
+    /** A call from the dashboard's test button: the team trying its own survey. */
+    isTest: boolean("is_test").default(false).notNull(),
+    language: varchar("language", { length: 16 }),
+    /** started until the conversation's answers are read; then partial, completed or declined. */
+    status: varchar("status", { length: 16 }).$type<"started" | "partial" | "completed" | "declined">().default("started").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("survey_responses_call_unique").on(table.callId).where(sql`${table.callId} is not null`),
+    index("survey_responses_survey_started_idx").on(table.businessId, table.surveyId, table.startedAt.desc()),
+    index("survey_responses_conversation_idx").on(table.conversationId).where(sql`${table.conversationId} is not null`),
+    index("survey_responses_contact_idx").on(table.contactId).where(sql`${table.contactId} is not null`),
+  ],
+);
+
 /** The survey tables, for the schema object. */
-export const surveyTables = { surveys, surveyVersions, surveyPlacements };
+export const surveyTables = { surveys, surveyVersions, surveyPlacements, surveyResponses };

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   allowance: vi.fn(),
   snapshot: vi.fn(),
   startLiveWebCall: vi.fn(),
+  startSurveyResponse: vi.fn(),
   finishLiveCall: vi.fn(),
   recordProspectDemoCallStarted: vi.fn(),
   recordProspectDemoCallError: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock("@lobbystack/domain", async () => ({
   // The cut of the business's snapshot for one receptionist is the domain's own.
   snapshotForReceptionist: (await import("../../../../../../../packages/domain/src/snapshot")).snapshotForReceptionist,
   startLiveWebCall: mocks.startLiveWebCall,
+  startSurveyResponse: mocks.startSurveyResponse,
 }));
 vi.mock("@/lib/live-web-call", async (original) => ({ ...(await original<typeof import("@/lib/live-web-call")>()), resolveLiveWebCallAccess: mocks.access, liveSessionEndToken: (sessionId: string) => `token-for-${sessionId}` }));
 vi.mock("@/lib/web-voice-policy", () => ({ enforceWebVoiceRateLimits: mocks.rateLimit }));
@@ -64,6 +66,7 @@ beforeEach(() => {
   mocks.recordProspectDemoCallStarted.mockResolvedValue(undefined);
   mocks.attach.mockResolvedValue(undefined);
   mocks.recordedGreeting.mockResolvedValue(undefined);
+  mocks.startSurveyResponse.mockResolvedValue("response_1");
 });
 
 const widget = { businessId: "biz_1", origin: "https://client.example", widgetId: "lobbystack-widget", dashboardTestCall: false };
@@ -299,6 +302,48 @@ describe("POST /api/voice/live/session", () => {
       // The record fills in the default receptionist itself.
       expect(mocks.startLiveWebCall.mock.calls[0]![1]).not.toHaveProperty("receptionistId");
       expect(mocks.attach.mock.calls[0]![0]).not.toHaveProperty("receptionistId");
+    });
+
+    // The response names the version the caller is asked, for the answers read from the call afterwards.
+    describe("that runs a survey", () => {
+      const survey = { id: "00000000-0000-4000-8000-0000000000b1", versionId: "00000000-0000-4000-8000-0000000000b2", version: 3, definition: { opening: "Thanks for taking our visit survey.", questions: [] } };
+      const running = () => ({ ...stored({ surveyId: survey.id }), surveys: [survey] });
+      const response = { businessId: "biz_1", surveyId: survey.id, surveyVersionId: survey.versionId, receptionistId: kitsilanoId, channel: "web_voice", callId: "call_1" };
+
+      beforeEach(() => { mocks.snapshot.mockResolvedValue(running()); });
+
+      it("starts the call's response once the worker has the call, with the survey's version from the view the call opens with", async () => {
+        mocks.access.mockResolvedValue({ ...widget, receptionistId: kitsilanoId });
+        expect((await start("lobbystack-widget")).status).toBe(201);
+        expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.objectContaining({ survey }), expect.anything());
+        expect(mocks.startSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { ...response, test: false });
+      });
+
+      it("marks the response of a call from the dashboard as the team's own try", async () => {
+        mocks.access.mockResolvedValue({ businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-dashboard-test-call", dashboardTestCall: true, receptionistId: kitsilanoId });
+        expect((await start("lobbystack-dashboard-test-call", { receptionistId: kitsilanoId })).status).toBe(201);
+        expect(mocks.startSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { ...response, test: true });
+      });
+
+      it("starts none for a call another receptionist answers, or one the worker couldn't take", async () => {
+        mocks.access.mockResolvedValue(widget);
+        expect((await start("lobbystack-widget")).status).toBe(201);
+        mocks.access.mockResolvedValue({ ...widget, receptionistId: kitsilanoId });
+        mocks.attach.mockRejectedValue(new Error("Worker attach failed with status 500."));
+        vi.spyOn(console, "error").mockImplementation(() => undefined);
+        expect((await start("lobbystack-widget")).status).toBe(500);
+        expect(mocks.finishLiveCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ callId: "call_1", end: "setup_failed" }));
+        expect(mocks.startSurveyResponse).not.toHaveBeenCalled();
+      });
+
+      it("starts the call all the same when the response can't be started, and reports it", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        mocks.access.mockResolvedValue({ ...widget, receptionistId: kitsilanoId });
+        mocks.startSurveyResponse.mockRejectedValue(new Error("the database is away"));
+        expect((await start("lobbystack-widget")).status).toBe(201);
+        await vi.waitFor(() => expect(error.mock.calls.flat().join(" ")).toContain("survey.response_start"));
+        expect(mocks.finishLiveCall).not.toHaveBeenCalled();
+      });
     });
 
     it("passes the receptionist a test call names on to the access check", async () => {
