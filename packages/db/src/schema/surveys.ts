@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migrations 0160 to 0163 add for surveys (docs/features/surveys.md).
+// The tables migrations 0160 to 0164 add for surveys (docs/features/surveys.md).
 // index.ts imports this module, through featureTables.ts, before it defines
 // its own tables, so nothing here may read one of them while this module
 // loads: only the references' callbacks, which Drizzle calls later, do.
 // Import it through index.ts, which exports all of it, never directly.
-import { businesses, calls, contacts, conversations, users } from "./index";
+import { businesses, calls, contacts, conversations, users, widgetVisitors } from "./index";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -91,7 +91,9 @@ export const surveyPlacements = pgTable(
  * conversation. A website chat saves its answers as they are given; a call's
  * are read from the call afterwards. The survey's version, the receptionist
  * and the QR link must be the business's own (survey_responses_version_fk,
- * survey_responses_receptionist_fk, survey_responses_entry_link_fk).
+ * survey_responses_receptionist_fk, survey_responses_entry_link_fk). So must
+ * the response a repeat names, which is never itself, and a test names none
+ * (survey_responses_repeat_of_fk and the two checks beside it).
  */
 export const surveyResponses = pgTable(
   "survey_responses",
@@ -110,6 +112,10 @@ export const surveyResponses = pgTable(
     contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "cascade" }),
     /** The QR link whose sign brought the respondent, when the conversation came from one (migration 0162). */
     entryLinkId: uuid("entry_link_id"),
+    /** The browser it came from, as the website chat knows it: a chat's visitor, and a browser call's when its page has one (migration 0164). */
+    widgetVisitorId: uuid("widget_visitor_id").references(() => widgetVisitors.id, { onDelete: "set null" }),
+    /** For a repeat, the response of the same person that counts in its place (migration 0164, surveyRepeats.ts). One that names none counts. */
+    repeatOf: uuid("repeat_of"),
     /** A call from the dashboard's test button: the team trying its own survey. */
     isTest: boolean("is_test").default(false).notNull(),
     language: varchar("language", { length: 16 }),
@@ -128,6 +134,8 @@ export const surveyResponses = pgTable(
     index("survey_responses_conversation_idx").on(table.conversationId).where(sql`${table.conversationId} is not null`),
     index("survey_responses_contact_idx").on(table.contactId).where(sql`${table.contactId} is not null`),
     index("survey_responses_entry_link_idx").on(table.businessId, table.entryLinkId, table.startedAt.desc()).where(sql`${table.entryLinkId} is not null`),
+    index("survey_responses_widget_visitor_idx").on(table.widgetVisitorId).where(sql`${table.widgetVisitorId} is not null`),
+    index("survey_responses_repeat_of_idx").on(table.repeatOf).where(sql`${table.repeatOf} is not null`),
   ],
 );
 

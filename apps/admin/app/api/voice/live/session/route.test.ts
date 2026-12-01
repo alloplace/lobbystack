@@ -326,6 +326,14 @@ describe("POST /api/voice/live/session", () => {
         expect(mocks.startSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { ...response, test: false, entryLinkId });
       });
 
+      // With it, a response of someone whose earlier one still counts is told from a new person's.
+      it("names the browser the caller is on, as the widget's session knows it", async () => {
+        const visitorId = "00000000-0000-4000-8000-0000000000d1";
+        mocks.access.mockResolvedValue({ ...widget, receptionistId: kitsilanoId, visitorId });
+        expect((await start("lobbystack-widget")).status).toBe(201);
+        expect(mocks.startSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { ...response, test: false, visitorId });
+      });
+
       it("marks the response of a call from the dashboard as the team's own try", async () => {
         mocks.access.mockResolvedValue({ businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-dashboard-test-call", dashboardTestCall: true, receptionistId: kitsilanoId });
         expect((await start("lobbystack-dashboard-test-call", { receptionistId: kitsilanoId })).status).toBe(201);

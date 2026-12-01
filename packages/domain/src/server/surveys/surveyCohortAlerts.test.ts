@@ -33,6 +33,19 @@ describe("the alert for a response that joins a cohort", () => {
     ]);
   });
 
+  it("says that a repeat is one, and where the results keep it", () => {
+    expect(surveyCohortAlertText({ ...facts, description: "Call them back within a day", repeat: true })).toEqual({
+      subject: "Repeat survey response in Detractors",
+      body: [
+        'A repeat response to the survey "Visit feedback" joined the cohort "Detractors". It came from a phone call, from a person who had already answered this survey.',
+        "About the cohort: Call them back within a day",
+        "To read it, open the survey's results in Surveys and turn on the switch that counts repeat responses.",
+      ].join("\n\n"),
+    });
+    // A response that isn't a repeat says nothing of it.
+    expect(surveyCohortAlertText({ ...facts, repeat: false })).toEqual(surveyCohortAlertText(facts));
+  });
+
   it("says that a test call's response is one, and where the results keep it", () => {
     expect(surveyCohortAlertText({ ...facts, channel: "web_voice", test: true })).toEqual({
       subject: "Test survey response in Detractors",

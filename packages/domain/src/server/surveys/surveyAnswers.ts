@@ -22,6 +22,7 @@ import {
 import type { DomainContext } from "../context";
 import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
 import { sortSurveyResponseInTransaction } from "./surveyCohorts";
+import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 import { queueSurveyFillInTransaction, surveyResponseEndedAt, surveyResponseEntryLinkId } from "./surveyResponses";
 
 // A response's answers (migration 0162, docs/features/surveys.md), and the
@@ -133,7 +134,9 @@ export type ChatSurveyOpen = {
  * or a later one while nobody has replied in the chat yet. A chat is one
  * response to a survey, so every later message finds the same one, with the
  * version it started with: a survey published again in the middle of a chat
- * doesn't change the questions that chat is asked.
+ * doesn't change the questions that chat is asked. A response names the
+ * chat's contact and visitor, and starts as a repeat when an earlier one of
+ * theirs still counts (surveyRepeats.ts).
  *
  * Null when the chat isn't one of the business's website chats, and for a
  * chat that the receptionist or the team had already replied in before it had
@@ -141,7 +144,7 @@ export type ChatSurveyOpen = {
  * was, and their next chat is the survey.
  */
 export async function openChatSurveyResponseInTransaction(tx: DatabaseTransaction, input: ChatSurveyOpen): Promise<ChatSurveyResponse | null> {
-  const [chat] = await tx.select({ contactId: conversations.contactId }).from(conversations)
+  const [chat] = await tx.select({ contactId: conversations.contactId, visitorId: conversations.widgetVisitorId }).from(conversations)
     .where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId), eq(conversations.channel, "web_chat"))).limit(1);
   if (!chat) return null;
   const mine = and(eq(surveyResponses.businessId, input.businessId), eq(surveyResponses.conversationId, input.conversationId), eq(surveyResponses.surveyId, input.survey.id), eq(surveyResponses.channel, "web_chat"));
@@ -153,10 +156,11 @@ export async function openChatSurveyResponseInTransaction(tx: DatabaseTransactio
     if (replied) return null;
     const entryLinkId = await surveyResponseEntryLinkId(tx, input);
     const [started] = await tx.insert(surveyResponses)
-      .values({ businessId: input.businessId, surveyId: input.survey.id, surveyVersionId: input.survey.versionId, receptionistId: input.receptionistId ?? null, channel: "web_chat", conversationId: input.conversationId, contactId: chat.contactId, entryLinkId })
+      .values({ businessId: input.businessId, surveyId: input.survey.id, surveyVersionId: input.survey.versionId, receptionistId: input.receptionistId ?? null, channel: "web_chat", conversationId: input.conversationId, contactId: chat.contactId, widgetVisitorId: chat.visitorId, entryLinkId })
       .onConflictDoNothing({ target: [surveyResponses.conversationId, surveyResponses.surveyId], where: sql`${surveyResponses.channel} = 'web_chat' and ${surveyResponses.conversationId} is not null` })
       .returning({ ...fields, startedAt: surveyResponses.startedAt });
     if (started) {
+      await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: started.id });
       // Nothing says when a visitor has left, so the response is looked at once the chat is over.
       await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: started.id, availableAt: chatSurveySettleAt(started.startedAt) });
       return { responseId: started.id, status: started.status, surveyVersionId: started.surveyVersionId, definition: input.survey.definition, answers: {} };
@@ -215,8 +219,10 @@ async function setResponseStatus(tx: DatabaseTransaction, response: { id: string
  * asked. The response is completed once every question that applies has come
  * up, and started again when a visitor who had stopped goes on. A response
  * that is over is sorted into its survey's cohorts by its answers as they now
- * stand, and one that is started again is in none (surveyCohorts.ts). Null
- * when the response isn't a website chat's response of this business.
+ * stand, and one that is started again is in none (surveyCohorts.ts). Before
+ * that it is looked at once more for a response of the same person that
+ * counts in its place (surveyRepeats.ts). Null when the response isn't a
+ * website chat's response of this business.
  */
 export async function saveChatSurveyAnswersInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange & { answers: readonly ChatSurveyAnswer[] }): Promise<ChatSurveySaved | null> {
   const response = await lockChatResponse(tx, input);
@@ -266,7 +272,10 @@ export async function saveChatSurveyAnswersInTransaction(tx: DatabaseTransaction
   if (status !== response.status) await setResponseStatus(tx, response, { businessId: input.businessId, status, now });
   // A response under way is in no cohort. One that is over, or was until this save, is sorted by its answers as they now stand.
   const changed = entries.length > 0 || removed.length > 0 || status !== response.status;
-  if (changed && (status !== "started" || response.status !== "started")) await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+  if (changed && (status !== "started" || response.status !== "started")) {
+    await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+    await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+  }
   return { saved: entries.map((entry) => entry.key), refused, answers, status };
 }
 
@@ -282,8 +291,10 @@ export async function saveChatSurveyAnswers(context: DomainContext, input: ChatS
  * visitor says next. The answers stay, and saving another one later starts
  * the response again. `endedAt` is when the survey ended, when that was
  * before now, as for a visitor who left a day ago. A response this ends is
- * sorted into its survey's cohorts (surveyCohorts.ts). Null when the response
- * isn't a website chat's response of this business.
+ * looked at once more for a response of the same person that counts in its
+ * place (surveyRepeats.ts), and sorted into its survey's cohorts
+ * (surveyCohorts.ts). Null when the response isn't a website chat's response
+ * of this business.
  */
 export async function finishChatSurveyResponseInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange & { endedAt?: Date | undefined }): Promise<{ status: SurveyResponseStatus; answers: SurveyAnswers } | null> {
   const response = await lockChatResponse(tx, input);
@@ -292,6 +303,7 @@ export async function finishChatSurveyResponseInTransaction(tx: DatabaseTransact
   const status: SurveyResponseStatus = !nextSurveyQuestion(input.definition, answers, input.context) ? "completed" : Object.keys(answers).length ? "partial" : "declined";
   if (status !== response.status) {
     await setResponseStatus(tx, response, { businessId: input.businessId, status, now: input.now ?? new Date(), endedAt: input.endedAt });
+    await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
     await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
   }
   return { status, answers };

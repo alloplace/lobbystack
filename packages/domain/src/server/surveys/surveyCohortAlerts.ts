@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import { surveyCohorts, surveyResponses, surveys, type DatabaseTransaction } from "@lobbystack/db";
 import { SURVEY_COHORT_ALERT_KIND, surveyCohortAlertKey, type SurveyResponseChannel } from "@lobbystack/shared";
@@ -41,6 +41,8 @@ export type SurveyCohortAlertFacts = {
   channel: SurveyResponseChannel;
   /** Whether the response is of a test call, which the team made itself. */
   test: boolean;
+  /** Whether the response repeats another of the same person (surveyRepeats.ts), which a test never does. */
+  repeat?: boolean | undefined;
 };
 
 /** Where a response came from, in the dashboard's names for the channels. */
@@ -51,7 +53,7 @@ const CAME_FROM: Record<SurveyResponseChannel, string> = { voice: "a phone call"
  * shows both, and a text is the message alone, so the message names the
  * survey and the cohort itself. A test call's response says that it is one,
  * and where to find it: the results leave test conversations out until they
- * are asked for.
+ * are asked for. So does a repeat, which the results leave out the same way.
  */
 export function surveyCohortAlertText(facts: SurveyCohortAlertFacts): { subject: string; body: string } {
   const about = facts.description ? `About the cohort: ${facts.description}` : "";
@@ -61,12 +63,18 @@ export function surveyCohortAlertText(facts: SurveyCohortAlertFacts): { subject:
       about,
       "To read it, open the survey's results in Surveys and turn on the switch that counts test conversations.",
     ]
-    : [
-      `A response to the survey "${facts.survey}" joined the cohort "${facts.cohort}". It came from ${CAME_FROM[facts.channel]}.`,
-      about,
-      "To read it, open the survey's results in Surveys and choose the cohort.",
-    ];
-  return { subject: `${facts.test ? "Test" : "New"} survey response in ${facts.cohort}`, body: paragraphs.filter(Boolean).join("\n\n") };
+    : facts.repeat
+      ? [
+        `A repeat response to the survey "${facts.survey}" joined the cohort "${facts.cohort}". It came from ${CAME_FROM[facts.channel]}, from a person who had already answered this survey.`,
+        about,
+        "To read it, open the survey's results in Surveys and turn on the switch that counts repeat responses.",
+      ]
+      : [
+        `A response to the survey "${facts.survey}" joined the cohort "${facts.cohort}". It came from ${CAME_FROM[facts.channel]}.`,
+        about,
+        "To read it, open the survey's results in Surveys and choose the cohort.",
+      ];
+  return { subject: `${facts.test ? "Test" : facts.repeat ? "Repeat" : "New"} survey response in ${facts.cohort}`, body: paragraphs.filter(Boolean).join("\n\n") };
 }
 
 /**
@@ -79,7 +87,7 @@ export function surveyCohortAlertText(facts: SurveyCohortAlertFacts): { subject:
 export async function queueSurveyCohortAlertsInTransaction(tx: DatabaseTransaction, input: { businessId: string; responseId: string; joins: readonly SurveyCohortJoin[] }): Promise<void> {
   const joined = [...new Set(input.joins.filter((join) => join.responseId === input.responseId).map((join) => join.cohortId))];
   if (!joined.length) return;
-  const alerts = await tx.select({ surveyId: surveys.id, cohortId: surveyCohorts.id, cohort: surveyCohorts.name, description: surveyCohorts.description, survey: surveys.name, channel: surveyResponses.channel, test: surveyResponses.isTest })
+  const alerts = await tx.select({ surveyId: surveys.id, cohortId: surveyCohorts.id, cohort: surveyCohorts.name, description: surveyCohorts.description, survey: surveys.name, channel: surveyResponses.channel, test: surveyResponses.isTest, repeat: sql<boolean>`${surveyResponses.repeatOf} is not null` })
     .from(surveyCohorts)
     .innerJoin(surveys, and(eq(surveys.businessId, surveyCohorts.businessId), eq(surveys.id, surveyCohorts.surveyId)))
     .innerJoin(surveyResponses, and(eq(surveyResponses.businessId, surveyCohorts.businessId), eq(surveyResponses.surveyId, surveyCohorts.surveyId)))

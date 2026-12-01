@@ -167,6 +167,7 @@ export const SCHEMA_MIGRATIONS = [
   "0161_survey_responses.sql",
   "0162_survey_answers.sql",
   "0163_survey_cohorts.sql",
+  "0164_survey_repeat_window.sql",
 ] as const;
 
 const CONCURRENT_INDEX_DIRECTIVE = /^-- lobbystack:concurrent-index ([a-z][a-z0-9_]*)$/m;

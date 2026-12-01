@@ -4,6 +4,7 @@ export * from "./surveyCohortInput";
 export * from "./surveyCohorts";
 export * from "./surveyFill";
 export * from "./surveyInput";
+export * from "./surveyRepeats";
 export * from "./surveyResponses";
 export * from "./surveyResults";
 export * from "./surveySnapshot";

@@ -7,6 +7,7 @@ import type { DomainContext } from "../context";
 import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
 import { chatSurveySettleAt, finishChatSurveyResponseInTransaction, writeSurveyAnswersInTransaction, type SurveyResponseStatus } from "./surveyAnswers";
 import { sortSurveyResponseInTransaction } from "./surveyCohorts";
+import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 import { queueSurveyFillInTransaction, surveyDayAt, surveyResponseEndedAt } from "./surveyResponses";
 
 // Settling a response once its conversation is over (docs/features/surveys.md):
@@ -93,8 +94,9 @@ export type CallSurveyFill = {
  * is read once: true when this call saved it, false when it was settled
  * already, as by the same job delivered twice, or isn't a call's response of
  * this business. A response without a person takes the call's, which a call
- * can learn after it has started. The response is then sorted into its
- * survey's cohorts (surveyCohorts.ts).
+ * can learn after it has started. The response is then looked at once more
+ * for a response of the same person that counts in its place
+ * (surveyRepeats.ts), and sorted into its survey's cohorts (surveyCohorts.ts).
  */
 export async function saveCallSurveyFillInTransaction(tx: DatabaseTransaction, input: CallSurveyFill): Promise<boolean> {
   if (!isUuid(input.responseId)) return false;
@@ -115,6 +117,7 @@ export async function saveCallSurveyFillInTransaction(tx: DatabaseTransaction, i
       updatedAt: now,
     })
     .where(and(eq(surveyResponses.id, response.id), eq(surveyResponses.businessId, input.businessId)));
+  await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
   await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
   return true;
 }

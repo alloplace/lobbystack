@@ -1,10 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
-import { calls, enqueueOutbox, entryLinks, surveyResponses, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { calls, enqueueOutbox, entryLinks, surveyResponses, widgetVisitors, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { isUuid } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
+import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 
 // A conversation's response to the survey it ran (migration 0161,
 // docs/features/surveys.md). The row starts with the conversation and names
@@ -33,6 +34,8 @@ export type SurveyResponseStart = {
   test?: boolean | undefined;
   /** The QR link whose sign brought the caller to the page they call from, when the page said so. Kept only when it is one of the business's. */
   entryLinkId?: string | null | undefined;
+  /** The browser a call comes from, as the website chat knows it, when the call's page has a chat session. Kept only when it is one of the business's visitors. */
+  visitorId?: string | null | undefined;
 };
 
 /**
@@ -45,6 +48,19 @@ export async function surveyResponseEntryLinkId(tx: DatabaseTransaction, input: 
   if (!input.entryLinkId || !isUuid(input.entryLinkId)) return null;
   const [link] = await tx.select({ id: entryLinks.id }).from(entryLinks).where(and(eq(entryLinks.businessId, input.businessId), eq(entryLinks.id, input.entryLinkId))).limit(1);
   return link?.id ?? null;
+}
+
+/**
+ * The visitor a response names as the browser it came from: the one given
+ * when the website chat knows it as one of the business's, else none. With
+ * the contact it says who answered, for the days a survey counts a person
+ * once (surveyRepeats.ts). An id the chat doesn't know, as from a page
+ * without a chat session, never keeps a conversation from its survey.
+ */
+export async function surveyResponseVisitorId(tx: DatabaseTransaction, input: { businessId: string; visitorId?: string | null | undefined }): Promise<string | null> {
+  if (!input.visitorId || !isUuid(input.visitorId)) return null;
+  const [visitor] = await tx.select({ id: widgetVisitors.id }).from(widgetVisitors).where(and(eq(widgetVisitors.businessId, input.businessId), eq(widgetVisitors.id, input.visitorId))).limit(1);
+  return visitor?.id ?? null;
 }
 
 /** The day of a moment at the business, as YYYY-MM-DD, or in UTC when its time zone can't be read: what a condition that counts days counts from. */
@@ -99,7 +115,8 @@ export async function queueCallSurveyFillInTransaction(tx: DatabaseTransaction, 
  * call is one response at most, so a repeated start, as from a webhook
  * delivered twice, returns the response the call already has and changes
  * nothing. The call's conversation and contact come from its own record.
- * Null when the call isn't one of the business's.
+ * A response of someone whose earlier one still counts starts as a repeat of
+ * it (surveyRepeats.ts). Null when the call isn't one of the business's.
  *
  * The call isn't waiting for its response, so it can be over before the
  * response is there, and the write that ended it then found none to queue a
@@ -123,10 +140,12 @@ export async function startSurveyResponseInTransaction(tx: DatabaseTransaction, 
       contactId: call.contactId,
       isTest: input.test === true,
       entryLinkId: await surveyResponseEntryLinkId(tx, input),
+      widgetVisitorId: await surveyResponseVisitorId(tx, input),
     })
     .onConflictDoNothing({ target: surveyResponses.callId, where: sql`${surveyResponses.callId} is not null` })
     .returning({ id: surveyResponses.id });
   if (started) {
+    await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: started.id });
     if (call.endedAt) await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: started.id, callId: input.callId });
     return started.id;
   }
