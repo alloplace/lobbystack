@@ -306,7 +306,7 @@
     "takenBy": "{{receptionist}} ({{survey}})",
     "addReceptionist": "Dodaj recepcionera",
     "repeatDays": "Dani pre nego što se ista osoba ponovo računa",
-    "repeatDaysHint": "Telefon ili pregledač koji ponovo odgovori u ovom broju dana računa se kao ista osoba. Uz 0 se računa svaki odgovor.",
+    "repeatDaysHint": "Telefon ili pregledač koji ponovo odgovori u ovom broju dana je ista osoba, koja se računa jednom. Rezultati izostavljaju njene ostale odgovore kao ponovljene, osim ako ih ubrojite. Uz 0 se računa svaki odgovor.",
     "repeatDaysInvalid": "Unesite ceo broj dana, od 0 do {{limit}}."
   },
   "results": {

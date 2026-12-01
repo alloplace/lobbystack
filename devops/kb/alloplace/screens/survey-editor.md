@@ -80,7 +80,7 @@ The fields on each question's card. Some show only for certain types of answer.
 What you choose here applies as soon as you save, with nothing to publish.
 
 - **Receptionists** (Optional): The receptionists whose every call and chat becomes the survey while it is running. Only receptionists that are free are offered: the default one never is, and one that already asks another survey is named under the field with that survey. A survey published with none chosen waits with the status **No receptionist**.
-- **Days before the same person counts again** (Required): A phone or browser that answers again within this many days counts as the same person. A whole number from 0 to 365, 30 to start with. 0 counts every response.
+- **Days before the same person counts again** (Required): A phone or browser that answers again within this many days is the same person, and counts once. The survey's results leave their other responses out as repeats until you count them there. A whole number from 0 to 365, 30 to start with. 0 counts every response. A change applies to the responses that come after it.
 
 ## How to write a survey and publish it, on the Survey editor screen
 

@@ -306,7 +306,7 @@
     "takenBy": "{{receptionist}} ({{survey}})",
     "addReceptionist": "Ajouter une réceptionniste",
     "repeatDays": "Jours avant qu'une même personne compte de nouveau",
-    "repeatDaysHint": "Un téléphone ou un navigateur qui répond de nouveau dans ce délai compte comme la même personne. 0 compte chaque réponse.",
+    "repeatDaysHint": "Un téléphone ou un navigateur qui répond de nouveau dans ce délai est la même personne, qui compte une seule fois. Les résultats excluent ses autres réponses comme réponses répétées, sauf si vous les comptez. 0 compte chaque réponse.",
     "repeatDaysInvalid": "Saisissez un nombre entier de jours, de 0 à {{limit}}."
   },
   "results": {

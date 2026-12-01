@@ -34,7 +34,7 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 
 - **Voice message captured**: When a caller leaves a message during a call.
 - **New text message**: When a customer texts your business number.
-- **Survey response joined a cohort**: When a new response to a survey joins a cohort that alerts the team. An owner or admin turns that on for a cohort with **Alert the team**, on the survey's results. The alert names the survey and the cohort and holds none of the answers, and its email has a button that opens the response.
+- **Survey response joined a cohort**: When a new response to a survey joins a cohort that alerts the team. An owner or admin turns that on for a cohort with **Alert the team**, on the survey's results. The alert names the survey and the cohort and holds none of the answers, and its email has a button that opens the response. An alert for a repeat, another response from a person the survey already counts, says that it is one.
 - **Call summary or Call transcript**: An email after each call in which the caller spoke, with what happened and either a link to the call or the whole conversation. It goes by email only, so its **SMS** box is a dash, and it starts off. If your business doesn't send it to you, the row says why and you can't turn it on, though you can still turn it off.
 
 ## Emails after each call, on the Notifications screen

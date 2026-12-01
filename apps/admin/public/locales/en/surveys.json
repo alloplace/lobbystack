@@ -301,7 +301,7 @@
     "takenBy": "{{receptionist}} ({{survey}})",
     "addReceptionist": "Add a receptionist",
     "repeatDays": "Days before the same person counts again",
-    "repeatDaysHint": "A phone or browser that answers again within this many days counts as the same person. 0 counts every response.",
+    "repeatDaysHint": "A phone or browser that answers again within this many days is the same person, and counts once. The results leave their other responses out as repeats unless you count them. 0 counts every response.",
     "repeatDaysInvalid": "Enter a whole number of days from 0 to {{limit}}."
   },
   "results": {
