@@ -36,7 +36,7 @@ The interface languages are English, French, Spanish and Serbian (Latin script).
 
 ## Know the alert buttons
 
-Alert emails name the business and have a button to the page the alert is about: the dashboard, Messages, Calls, Integrations or Webhooks, with **Settings > Notifications** in the footer. The links use the worker's `APP_BASE_URL`, which falls back to `http://localhost:3000`, so set `APP_BASE_URL` on the worker too. On the branch `develop/survey`, the alert for a survey response that joined a cohort has a button to **Surveys** ([what the team is told](surveys.md#know-what-the-team-is-told-of-a-cohort)).
+Alert emails name the business and have a button to the page the alert is about: the dashboard, Messages, Calls, Integrations or Webhooks, with **Settings > Notifications** in the footer. The links use the worker's `APP_BASE_URL`, which falls back to `http://localhost:3000`, so set `APP_BASE_URL` on the worker too. On the branch `develop/survey`, the alert for a survey response that joined a cohort has the button **Open the response**, which leads to the survey's results at the cohort with the response open. The worker hands the alert's key to the email, which builds the address from it ([what the team is told](surveys.md#know-what-the-team-is-told-of-a-cohort)).
 
 ## Email the team after each call
 
