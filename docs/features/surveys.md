@@ -2,7 +2,7 @@
 
 A survey is a short list of questions a receptionist asks on a call or in a chat. Each answer is checked against its question's type, so a business can count the answers, chart them and group the people who gave them. The feature is being built in steps on the branch `develop/survey`, cut from `develop/r3` at `ef81f23` and kept apart from it: nothing merges into another branch until the whole feature is tested, as the maintainer chose ([decisions](../project/decisions.md)). This page describes what the branch holds and grows with each step.
 
-**So far:** the rules for questions and answers, the tables, saving and publishing a survey, and in the dashboard the **Surveys** page and a survey's editor with their routes. No conversation runs a survey yet: a receptionist chosen for one answers as it would without it, and no response is saved. [What is still to build](#know-what-is-still-to-build) lists the rest. Checked against the code on `develop/survey` at `dc59a00`.
+**So far:** the rules for questions and answers, the tables, saving and publishing a survey, in the dashboard the **Surveys** page and a survey's editor with their routes, and a running survey in the business's snapshot, where its receptionist's conversations will read it. No conversation runs a survey yet: a receptionist chosen for one answers as it would without it, except that its calls always say the AI and recording notice, and no response is saved. [What is still to build](#know-what-is-still-to-build) lists the rest. Checked against the code on `develop/survey` at `b2cebd6`.
 
 ## Know what a survey is
 
@@ -110,12 +110,24 @@ Deleting a business takes all three with it. Their Drizzle tables are in `packag
 - **Two people editing:** each saved edit raises `draft_revision`. An edit and a publication name the revision they read, and are refused when someone saved another meanwhile, so nobody overwrites or publishes words they haven't seen.
 - **Publishing a draft that is what already runs** makes no new version.
 - **The audit log** gets `survey.created`, `survey.updated` (a new name or repeat window, with the values before and after), `survey.published`, `survey.paused`, `survey.resumed`, `survey.archived`, `survey.restored`, `survey.receptionists_changed` and `survey.deleted`. Saving a draft writes none.
-- **Conversations will read a receptionist's survey from the business's snapshot,** so a change to what runs queues the existing `snapshot.refresh` job: a publication of a running survey, a pause, a resume, an archive, and new receptionists on a running survey. Saving a draft queues nothing.
+- **A change to what runs queues the existing `snapshot.refresh` job,** since conversations read a receptionist's survey from [the business's snapshot](#know-how-a-conversation-finds-its-survey): a publication of a running survey, a pause, a resume, an archive, and new receptionists on a running survey. Saving a draft queues nothing.
+
+## Know how a conversation finds its survey
+
+A call or a chat reads its receptionist's view of the business's snapshot when it starts, and asks the database nothing more about the survey ([receptionists](receptionists.md#know-how-its-built)).
+
+- **In the stored snapshot:** `refreshBusinessSnapshot` keeps each running survey once under `surveys`, as the version conversations ask: the survey's `id`, the version's `versionId` and number, and its `definition`. Each receptionist that runs one names it with `surveyId` (`loadSnapshotSurveys` in `packages/domain/src/server/surveys/surveySnapshot.ts`). A snapshot with no running survey has neither field, so it is what it was before surveys.
+- **Which surveys run:** one that is `active`, has a published version and is placed on a receptionist that is neither archived nor the default one. The draft is never read, so an unpublished edit reaches nobody. A paused or archived survey, and one with no receptionist, isn't in the snapshot.
+- **In a receptionist's view:** `snapshotForReceptionist` gives the receptionist its survey as `survey`, and nothing of any other survey. The default receptionist's view never has one. A paused receptionist's conversations get the default's view, as before, so they run no survey until it resumes.
+- **The notice is always on for a survey.** A view with a survey sets `recordingNotice`, whatever the business chose under **AI settings**: a survey tells every respondent that an AI is asking and that the conversation is recorded and transcribed. The business's own calls keep its choice ([calls](calls.md#tell-callers-theyre-speaking-with-an-ai-and-the-call-is-recorded)).
+- **Through the cache and a browser call's check:** `snapshotSchema` (`packages/contracts/src/index.ts`) names the three fields, so neither drops them. It checks that a survey names its version and leaves the definition's shape to `packages/shared/src/surveys/definition.ts`, which checked it when it was published.
+- **Nothing reads `survey` yet.** Calls and chats use the view as they did, apart from the notice.
 
 ## Know how it is tested
 
 - **The rules:** `packages/shared/src/surveys/*.test.ts`, one file beside each module: definitions and what keeps one from being published, answers and the keypad, which question comes next, the editor's changes to a definition, cohorts and figures.
 - **Saving:** `packages/domain/src/server/surveys/surveys.integration.test.ts` runs every function against PostgreSQL under row-level security, as the dashboard's role and the worker's, and checks that one business's team can't reach another's surveys; `surveyInput.test.ts` covers the bodies a route accepts.
+- **The snapshot:** the same integration file builds the snapshot as the worker does and checks which survey each receptionist gets: the published version and never the draft, none while the survey is a draft, paused or archived, and none for a receptionist that is archived, paused or the default one. `packages/domain/src/snapshot.test.ts` covers the view, and `packages/contracts/src/snapshot.test.ts` that a survey comes through the schema whole.
 - **The routes:** `apps/admin/app/api/surveys/route.test.ts` and `[surveyId]/route.test.ts`: who may call each, what each refuses, and what reaches the saving code.
 - **The pages:** `page.test.tsx` beside each page, and `page.questions.test.tsx` beside the editor's, render the real screens against a stand-in for the routes that keeps surveys as the server does (`apps/admin/src/components/surveys/survey-testing.ts`). The tests beside the components cover the request a save sends, the sentences for each issue and each refusal, and the question before leaving.
 - **In a browser:** `apps/admin/e2e/surveys.e2e.ts` signs up an owner who writes a survey, saves it, publishes it for a receptionist of its own, renames a published question, then pauses, archives, restores and deletes, and reads the database after each step. It is in the list `scripts/e2e-local.sh` runs.
@@ -125,7 +137,7 @@ Deleting a business takes all three with it. Their Drizzle tables are in `packag
 
 Each step lands on `develop/survey` as its own tested commits:
 
-1. Running a survey on a call: the survey in the receptionist's snapshot and instructions, the notice that an AI is asking and that the conversation is recorded, keypad answers, and a response row for each conversation.
+1. Running a survey on a call. The survey is in the receptionist's snapshot; still to build are what the call says (the opening, the notice and the questions, in the voice model's instructions), keypad answers, and a response row for each conversation.
 2. QR codes, the website widget and chat as ways in.
 3. Typed answers after each conversation: a worker job reads the whole transcript, and the code checks every quote and type.
 4. The results page with its charts, and CSV export.
