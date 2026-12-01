@@ -9,6 +9,7 @@ import { normalizeBookingMode, type BookingMode, type HoursWindow } from "@lobby
 import { normalizeHoursWindows, sameHoursWindows } from "../hours";
 import { enqueueBusinessSummaryRefresh } from "./businessSummary";
 import type { DomainContext } from "./context";
+import { notStarterKnowledgeTarget, queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 
 // Instant booking needs opening hours, and most businesses state them on their
 // website or in their documents long before anyone fills in a form. The worker
@@ -60,6 +61,8 @@ export async function writeBusinessHoursInTransaction(tx: DatabaseTransaction, i
     dedupeKey: `hours:${input.businessId}:${input.reason}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
     payload: { businessId: input.businessId, reason: input.reason },
   });
+  // The starter answer about opening hours.
+  await queueStarterFactsRefreshInTransaction(tx, input.businessId);
 }
 
 // Signs that a passage states opening hours, in the interface languages and a
@@ -125,10 +128,10 @@ export async function loadBusinessHoursInput(context: DomainContext, input: { bu
     if (!business) return null;
     const [windows] = await tx.select({ count: sql<number>`count(*)::int` }).from(businessHours).where(eq(businessHours.businessId, input.businessId));
     const snippets = await tx.select({ title: knowledgeSnippets.title, content: knowledgeSnippets.content }).from(knowledgeSnippets)
-      .where(and(eq(knowledgeSnippets.businessId, input.businessId), eq(knowledgeSnippets.active, true), eq(knowledgeSnippets.audience, "everyone")))
+      .where(and(eq(knowledgeSnippets.businessId, input.businessId), eq(knowledgeSnippets.active, true), eq(knowledgeSnippets.audience, "everyone"), notStarterKnowledgeTarget(knowledgeSnippets.businessId, knowledgeSnippets.id)))
       .orderBy(asc(knowledgeSnippets.createdAt)).limit(HOURS_MAX_SNIPPETS);
     const documents = await tx.select({ id: knowledgeDocuments.id, title: knowledgeDocuments.title }).from(knowledgeDocuments)
-      .where(and(eq(knowledgeDocuments.businessId, input.businessId), eq(knowledgeDocuments.active, true), eq(knowledgeDocuments.status, "indexed"), eq(knowledgeDocuments.audience, "everyone")))
+      .where(and(eq(knowledgeDocuments.businessId, input.businessId), eq(knowledgeDocuments.active, true), eq(knowledgeDocuments.status, "indexed"), eq(knowledgeDocuments.audience, "everyone"), notStarterKnowledgeTarget(knowledgeDocuments.businessId, knowledgeDocuments.id)))
       .orderBy(sql`case when ${knowledgeDocuments.sourceType} = 'upload' then 0 else 1 end`, asc(knowledgeDocuments.createdAt));
     const titles = new Map(documents.map((document) => [document.id, document.title]));
     const chunks = documents.length

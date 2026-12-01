@@ -76,6 +76,7 @@ const nextConfig: NextConfig = {
     "@lobbystack/jobs",
     "@lobbystack/providers",
     "@lobbystack/shared",
+    "@lobbystack/starter-knowledge",
     "@lobbystack/web-voice",
   ],
   serverExternalPackages: process.env.NODE_ENV === "production"

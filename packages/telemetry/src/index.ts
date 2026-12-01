@@ -32,6 +32,8 @@ export const WEB_EVENT_NAMES = [
   "web.onboarding.plan_selected",
   "web.onboarding.plan_checkout_started",
   "web.onboarding.attribution_submitted",
+  "web.onboarding.industry_selected",
+  "web.onboarding.industry_skipped",
   "web.knowledge.upload_started",
   "web.knowledge.upload_completed",
   "web.integration.calendar_connect_started",
@@ -95,6 +97,7 @@ export const PROSPECT_DEMO_EVENT_NAMES = [
 export const KNOWLEDGE_EVENT_NAMES = [
   "knowledge.document_indexed",
   "knowledge.search_executed",
+  "knowledge.starter_loaded",
 ] as const;
 
 export const AI_EVENT_NAMES = ["$ai_generation"] as const;
@@ -254,6 +257,7 @@ export type TelemetryRequirementKey =
   | "backlogBucket"
   | "monthKey"
   | "plan"
+  | "industry"
   | "prospectDemoId"
   | "campaignId"
   | "endedBy"
@@ -317,6 +321,8 @@ export const TELEMETRY_REQUIRED_PROPERTIES_BY_EVENT = {
   "web.onboarding.plan_checkout_started": ["businessId", "deploymentMode", "plan"],
   "web.onboarding.plan_checkout_completed": ["businessId", "deploymentMode", "plan"],
   "web.onboarding.attribution_submitted": ["businessId", "deploymentMode", "source"],
+  "web.onboarding.industry_selected": ["businessId", "deploymentMode", "industry"],
+  "web.onboarding.industry_skipped": ["businessId", "deploymentMode"],
   "web.knowledge.upload_started": [
     "businessId",
     "deploymentMode",
@@ -526,6 +532,7 @@ export const TELEMETRY_REQUIRED_PROPERTIES_BY_EVENT = {
   "prospect_demo.claim_failed": ["deploymentMode", "prospectDemoId"],
   "knowledge.document_indexed": ["businessId", "deploymentMode"],
   "knowledge.search_executed": ["businessId", "deploymentMode"],
+  "knowledge.starter_loaded": ["businessId", "deploymentMode", "industry", "status"],
   "$ai_generation": [],
   "integration.calendar_connected": [
     "businessId",

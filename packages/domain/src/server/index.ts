@@ -72,6 +72,8 @@ export * from "./receptionistRecords";
 export * from "./productEvents";
 export * from "./rules";
 export * from "./sms";
+export * from "./starterKnowledge";
+export * from "./starterKnowledgeLoader";
 export * from "./smsSender";
 export * from "./snapshotCache";
 export * from "./storage";

@@ -1,0 +1,70 @@
+# Other local business, English: for any business whose industry isn't in the
+# list. General answers on booking, prices, messages and follow-up, with no
+# trade's safety lines beyond the rule every business shares.
+knowledge:
+  files:
+    - path: guides/01-booking-and-messages.md
+      title: Booking, visits and leaving a message
+    - path: guides/02-prices-quotes-and-payment.md
+      title: Prices, quotes and payment
+    - path: guides/03-changes-follow-up-and-feedback.md
+      title: Changes, follow-up and feedback
+  faqs:
+    - key: book
+      question: How do I book an appointment?
+      answer: >-
+        The receptionist can take a booking request with your name, number,
+        what you need and the days and times that suit you. The team confirms
+        the time with you.
+    - key: change-booking
+      question: How do I change or cancel my appointment?
+      answer: >-
+        Give the receptionist your name, the number you booked with and the
+        appointment's day and time, and say what you'd like to change. The
+        team confirms the change.
+    - key: prices
+      question: How much does it cost?
+      answer: >-
+        Prices come from the team, since they depend on what's needed. The
+        receptionist takes the details of what you're looking for, and the
+        team follows up with a price.
+    - key: quote
+      question: Can I get a quote?
+      answer: >-
+        Yes, the team can prepare a quote once they know what you need.
+        Describe the job or request to the receptionist, with photos or
+        measurements if they help, and the team will follow up.
+    - key: payment
+      question: What payment methods do you take?
+      answer: >-
+        The team confirms the ways to pay. Ask when you book, or leave a
+        question for the team with the receptionist.
+    - key: callback
+      question: When will someone call me back?
+      answer: >-
+        The receptionist passes each message to the team straight away, with
+        your name and number, and the team replies as soon as they can.
+    - key: speak-to-person
+      question: Can I speak to a person?
+      answer: >-
+        The receptionist can take a message for the team, or for a particular
+        person, with your name, number and what it's about, and they'll call
+        you back.
+    - key: feedback
+      question: How do I make a complaint or give feedback?
+      answer: >-
+        The receptionist takes your feedback word for word, with your name and
+        number if you'd like a reply, and passes it to the team.
+services:
+  - key: consultation
+    name: Consultation
+    description: A first conversation about what the customer needs.
+    duration_minutes: 30
+  - key: appointment
+    name: Appointment
+    description: A standard appointment with the team.
+    duration_minutes: 60
+  - key: follow-up
+    name: Follow-up
+    description: A follow-up after an earlier appointment or job.
+    duration_minutes: 30

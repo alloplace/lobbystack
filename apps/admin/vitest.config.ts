@@ -12,6 +12,8 @@ export default defineConfig({
     alias: {
       "@lobbystack/shared/product-capabilities": `${root}/packages/shared/src/product-capabilities.ts`,
       "@lobbystack/shared": `${root}/packages/shared/src/index.ts`,
+      "@lobbystack/starter-knowledge/catalog": `${root}/packages/starter-knowledge/src/catalog.ts`,
+      "@lobbystack/starter-knowledge": `${root}/packages/starter-knowledge/src/index.ts`,
       "@lobbystack/contracts": `${root}/packages/contracts/src/index.ts`,
       "@lobbystack/db": `${root}/packages/db/src/index.ts`,
       "@lobbystack/domain": `${root}/packages/domain/src/index.ts`,

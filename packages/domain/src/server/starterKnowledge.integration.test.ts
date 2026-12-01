@@ -1,0 +1,318 @@
+import { randomUUID } from "node:crypto";
+
+import { and, asc, eq, sql } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import { agentRules, businesses, businessHours, businessMemberships, businessPublicProfiles, createDatabaseClient, knowledgeChunks, knowledgeDocuments, knowledgeSnippets, outboxMessages, phoneNumbers, services, starterKnowledgeItems, starterKnowledgeLoads, storageObjects, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { resolveStarterTemplate } from "@lobbystack/starter-knowledge";
+
+import { loadSetupGuideInTransaction } from "./activation";
+import { loadBusinessSummaryInput } from "./businessSummary";
+import { updateService } from "./catalog";
+import { deleteKnowledgeSnippet, updateKnowledgeSnippet } from "./knowledge";
+import { applyStarterKnowledge, getStarterKnowledge, markStarterKnowledgeReviewed, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledge, upgradeStarterKnowledgeInTransaction } from "./starterKnowledge";
+import { loadStarterKnowledge, refreshStarterFacts } from "./starterKnowledgeLoader";
+import type { BinaryStorageProvider } from "./storage";
+import { updateBusiness } from "./tenancy";
+import { loadBusinessPlanLimits } from "./usage";
+
+// Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
+const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
+if (testUrl) {
+  const url = new URL(testUrl);
+  if (process.env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname) || !/test/i.test(url.pathname)) {
+    throw new Error("Starter knowledge integration tests require a dedicated local test database.");
+  }
+}
+const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
+afterAll(async () => { await client?.pool.end(); });
+
+async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
+  const rollback = new Error("rollback test fixture");
+  try {
+    await client!.db.transaction(async (tx) => {
+      await run(tx);
+      throw rollback;
+    });
+  } catch (error) {
+    if (error !== rollback) throw error;
+  }
+}
+
+/** Storage that keeps what the loader writes, as the worker's S3 or local storage would. */
+function memoryStorage() {
+  const objects = new Map<string, Uint8Array>();
+  const storage: BinaryStorageProvider = {
+    putObject: async ({ key, body }) => { objects.set(key, body); },
+    createUpload: async () => ({ url: "https://storage.invalid/upload" }),
+    headObject: async () => null,
+    deleteObject: async ({ key }) => { objects.delete(key); },
+    createDownloadUrl: async () => "https://storage.invalid/download",
+  };
+  return { objects, storage };
+}
+
+const strata = resolveStarterTemplate("strata_management", "en")!;
+const itemCount = (resolved: NonNullable<ReturnType<typeof resolveStarterTemplate>>) => resolved.template.files.length + resolved.template.entries.length + resolved.template.rules.length + resolved.template.services.length;
+
+/**
+ * A business with a call number, weekday hours, a public email and city, an
+ * owner and a rule of its own. The dashboard's calls run as the app role and
+ * the worker's as the worker role, as they do deployed.
+ */
+async function seed(tx: DatabaseTransaction) {
+  const businessId = randomUUID();
+  const ownerId = randomUUID();
+  const digits = String(1000 + Math.floor(Math.random() * 9000));
+  await tx.insert(businesses).values({ id: businessId, slug: businessId, name: "Harbour Strata", timezone: "America/Vancouver", businessType: "test", telemetryEnabled: false, websiteUrl: "https://harbour.example" });
+  await tx.insert(users).values({ id: ownerId, email: `${ownerId}@example.invalid`, normalizedEmail: `${ownerId}@example.invalid` });
+  await tx.insert(businessMemberships).values({ businessId, userId: ownerId, role: "business_owner" });
+  await tx.insert(phoneNumbers).values({ businessId, e164: `+1604555${digits}`, status: "active", voiceEnabled: true });
+  await tx.insert(businessHours).values([1, 2, 3, 4, 5].map((dayOfWeek) => ({ businessId, dayOfWeek, openMinutes: 9 * 60, closeMinutes: 17 * 60 })));
+  await tx.insert(businessPublicProfiles).values({ businessId, publicEmail: "office@harbour.example", city: "Vancouver" });
+  const [ownRule] = await tx.insert(agentRules).values({ businessId, title: "Our own rule", content: "Always offer the newsletter.", sortOrder: 0 }).returning({ id: agentRules.id });
+  await tx.execute(sql`set local role lobbystack_app`);
+  const db = tx as unknown as Database;
+  const asWorker = async <T>(run: () => Promise<T>) => {
+    await tx.execute(sql`set local role lobbystack_worker`);
+    try { return await run(); } finally { await tx.execute(sql`set local role lobbystack_app`); }
+  };
+  const asMigrator = async <T>(run: () => Promise<T>) => {
+    await tx.execute(sql`reset role`);
+    try { return await run(); } finally { await tx.execute(sql`set local role lobbystack_app`); }
+  };
+  const { objects, storage } = memoryStorage();
+  const apply = (industry: string) => applyStarterKnowledge({ db }, { userId: ownerId, businessId, industry, origin: "knowledge_page" });
+  const load = (loadId: string) => asWorker(() => loadStarterKnowledge({ db }, { businessId, loadId }, storage));
+  /** The row a starter item of the live load points to, by its template key. */
+  const target = async (key: string) => (await asMigrator(() => tx.select().from(starterKnowledgeItems).innerJoin(starterKnowledgeLoads, eq(starterKnowledgeLoads.id, starterKnowledgeItems.loadId)).where(and(eq(starterKnowledgeItems.businessId, businessId), eq(starterKnowledgeItems.itemKey, key)))))[0]?.starter_knowledge_items;
+  const snippet = async (id: string) => (await asMigrator(() => tx.select().from(knowledgeSnippets).where(eq(knowledgeSnippets.id, id))))[0];
+  const inTransaction = <T>(run: (inner: DatabaseTransaction) => Promise<T>) => asWorker(() => withBusinessTransaction(db, { businessId, actorType: "worker" }, run));
+  return { db, businessId, ownerId, phone: `+1 604-555-${digits}`, ownRuleId: ownRule!.id, objects, apply, load, target, snippet, asWorker, asMigrator, inTransaction };
+}
+
+describe.skipIf(!client)("industry starter knowledge", () => {
+  it("writes a template through the upload, FAQ, rule and service paths, and records each item", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, phone, ownRuleId, objects, apply, load, target, snippet, asMigrator, db, ownerId } = await seed(tx);
+      const applied = await apply("strata_management");
+      expect(applied).toMatchObject({ industry: "strata_management", load: { industry: "strata_management", version: strata.version, locale: "en", status: "queued", items: [] } });
+      const loadId = applied.load!.id;
+      await asMigrator(async () => {
+        expect((await tx.select({ industry: businesses.industry }).from(businesses).where(eq(businesses.id, businessId)))[0]?.industry).toBe("strata_management");
+        expect((await tx.select({ payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "knowledge.loadStarter")))).map((row) => row.payload)).toEqual([{ loadId }]);
+      });
+
+      expect(await load(loadId)).toEqual({ status: "loaded", written: itemCount(strata), kept: 0, deleted: 0, failed: 0 });
+
+      await asMigrator(async () => {
+        // Each guide is an uploaded Markdown file, waiting for the extraction any upload gets.
+        const documents = await tx.select().from(knowledgeDocuments).where(eq(knowledgeDocuments.businessId, businessId)).orderBy(asc(knowledgeDocuments.title));
+        expect(documents.map((document) => document.title)).toEqual(strata.template.files.map((file) => file.title).sort());
+        for (const document of documents) expect(document).toMatchObject({ sourceType: "upload", status: "pending", mimeType: "text/markdown", tags: ["starter"], active: true, audience: "everyone" });
+        const extractions = await tx.select({ payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "knowledge.extractDocument")));
+        expect(extractions.map((row) => row.payload.documentId).sort()).toEqual(documents.map((document) => document.id).sort());
+        const stored = await tx.select().from(storageObjects).where(eq(storageObjects.businessId, businessId));
+        expect(stored).toHaveLength(strata.template.files.length);
+        for (const object of stored) {
+          expect(object).toMatchObject({ purpose: "knowledge", status: "ready", contentType: "text/markdown" });
+          const file = strata.template.files.find((candidate) => candidate.path.endsWith(object.fileName))!;
+          expect(new TextDecoder().decode(objects.get(object.objectKey))).toBe(file.content);
+        }
+        // Suggested services start switched off.
+        const suggested = await tx.select().from(services).where(eq(services.businessId, businessId));
+        expect(suggested.map((service) => [service.slug, service.active])).toEqual(expect.arrayContaining(strata.template.services.map((service) => [service.slug, false])));
+        // The safety rule comes first, ahead of the business's own.
+        const rules = await tx.select().from(agentRules).where(eq(agentRules.businessId, businessId)).orderBy(asc(agentRules.sortOrder));
+        expect(rules[0]?.title).toBe("Someone may be in danger");
+        expect(rules.at(-1)?.id).toBe(ownRuleId);
+      });
+
+      // The managed answers carry the business's own facts.
+      const contact = await snippet((await target("faq:contact"))!.targetId);
+      expect(contact).toMatchObject({ title: "How can I reach Harbour Strata?", tags: ["faq", "starter"], active: true });
+      expect(contact!.content).toContain(`You can call Harbour Strata at ${phone}.`);
+      expect(contact!.content).toContain("The email address is office@harbour.example.");
+      const hours = await snippet((await target("faq:hours"))!.targetId);
+      expect(hours!.content).toContain("Monday to Friday, 9:00 AM to 5:00 PM. Closed Saturday and Sunday.");
+      expect((await snippet((await target("faq:location"))!.targetId))!.content).toContain("Harbour Strata is based in Vancouver.");
+      expect((await snippet((await target("faq:about"))!.targetId))!.content).toContain("Harbour Strata is a strata management company.");
+
+      const view = await getStarterKnowledge({ db }, { userId: ownerId, businessId });
+      expect(view.load).toMatchObject({ status: "loaded", reviewedAt: null, latestVersion: strata.version, outcome: { written: itemCount(strata), kept: 0, deleted: 0, ownerKept: [] } });
+      expect(view.load!.items).toHaveLength(itemCount(strata));
+      expect(view.load!.items.every((item) => !item.changed)).toBe(true);
+      expect((await markStarterKnowledgeReviewed({ db }, { userId: ownerId, businessId })).load?.reviewedAt).toBeInstanceOf(Date);
+
+      // Asking again for what is there changes nothing, and the job finds nothing left to do.
+      expect((await apply("strata_management")).load?.id).toBe(loadId);
+      expect(await load(loadId)).toMatchObject({ status: "skipped" });
+    });
+  });
+
+  it("starts again where a load stopped, and writes nothing twice", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, apply, load, asMigrator } = await seed(tx);
+      const loadId = (await apply("strata_management")).load!.id;
+      await load(loadId);
+      // As if the worker died before finishing: the load is still loading.
+      await asMigrator(() => tx.update(starterKnowledgeLoads).set({ status: "loading" }).where(eq(starterKnowledgeLoads.id, loadId)));
+      expect(await load(loadId)).toEqual({ status: "loaded", written: 0, kept: itemCount(strata), deleted: 0, failed: 0 });
+      await asMigrator(async () => {
+        expect(await tx.select({ id: knowledgeDocuments.id }).from(knowledgeDocuments).where(eq(knowledgeDocuments.businessId, businessId))).toHaveLength(strata.template.files.length);
+        expect(await tx.select({ id: knowledgeSnippets.id }).from(knowledgeSnippets).where(eq(knowledgeSnippets.businessId, businessId))).toHaveLength(strata.template.entries.length);
+      });
+    });
+  });
+
+  it("rewrites the untouched managed answers when a fact changes, and leaves the owner's", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, load, target, snippet, asMigrator, asWorker } = await seed(tx);
+      await load((await apply("strata_management")).load!.id);
+      const hoursId = (await target("faq:hours"))!.targetId;
+      await updateKnowledgeSnippet({ db }, { userId: ownerId, businessId, snippetId: hoursId, content: "Call the office any weekday." });
+      await updateBusiness({ db }, { userId: ownerId, businessId, name: "Harbour & Main Strata" });
+      await asMigrator(async () => {
+        const queued = await tx.select({ availableAt: outboxMessages.availableAt }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "knowledge.refreshStarterFacts")));
+        expect(queued).toHaveLength(1);
+        // It waits for the end of the minute, so changes made together share it.
+        expect(queued[0]!.availableAt.getTime()).toBeGreaterThan(Date.now());
+      });
+
+      expect(await asWorker(() => refreshStarterFacts({ db }, { businessId }))).toBe(3);
+      expect((await snippet((await target("faq:contact"))!.targetId))!.title).toBe("How can I reach Harbour & Main Strata?");
+      expect((await snippet(hoursId))!.content).toBe("Call the office any weekday.");
+      expect(await asWorker(() => refreshStarterFacts({ db }, { businessId }))).toBe(0);
+      const view = await getStarterKnowledge({ db }, { userId: ownerId, businessId });
+      expect(view.load!.items.filter((item) => item.changed).map((item) => item.key)).toEqual(["faq:hours"]);
+    });
+  });
+
+  it("moves to another industry: updates what the two share, deletes what's untouched, and keeps the owner's changes", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, load, target, snippet, asMigrator } = await seed(tx);
+      const first = (await apply("strata_management")).load!.id;
+      await load(first);
+      const contactId = (await target("faq:contact"))!.targetId;
+      const aboutId = (await target("faq:about"))!.targetId;
+      const dangerId = (await target("rule:danger"))!.targetId;
+      const feesId = (await target("faq:pay-fees"))!.targetId;
+      await updateKnowledgeSnippet({ db }, { userId: ownerId, businessId, snippetId: feesId, content: "Pay at the office on Main Street." });
+      await deleteKnowledgeSnippet({ db }, { userId: ownerId, businessId, snippetId: (await target("faq:noise-complaint"))!.targetId });
+
+      const second = (await apply("other")).load!.id;
+      expect(second).not.toBe(first);
+      const other = resolveStarterTemplate("other", "en")!;
+      const result = await load(second);
+      expect(result.status).toBe("loaded");
+
+      // What every industry shares keeps its row: unchanged, or rewritten in place.
+      expect((await target("faq:contact"))?.targetId).toBe(contactId);
+      expect((await target("rule:danger"))?.targetId).toBe(dangerId);
+      expect((await target("faq:about"))?.targetId).toBe(aboutId);
+      expect((await snippet(aboutId))!.content).toContain("Harbour Strata is a local business.");
+      const feesTitle = (await snippet(feesId))!.title;
+      await asMigrator(async () => {
+        const [replaced] = await tx.select().from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.id, first));
+        expect(replaced?.status).toBe("replaced");
+        const [loaded] = await tx.select().from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.id, second));
+        expect(loaded?.outcome.ownerKept).toEqual([feesTitle]);
+        // Strata's guides, rules and services are gone; the owner's changed answer stays, theirs now.
+        const titles = (await tx.select({ title: knowledgeDocuments.title }).from(knowledgeDocuments).where(eq(knowledgeDocuments.businessId, businessId))).map((row) => row.title).sort();
+        expect(titles).toEqual(other.template.files.map((file) => file.title).sort());
+        expect((await tx.select({ slug: services.slug, deletedAt: services.deletedAt }).from(services).where(eq(services.businessId, businessId))).filter((row) => !row.deletedAt).map((row) => row.slug).sort()).toEqual(other.template.services.map((service) => service.slug).sort());
+        expect(await tx.select({ id: starterKnowledgeItems.id }).from(starterKnowledgeItems).where(eq(starterKnowledgeItems.targetId, feesId))).toEqual([]);
+        expect(await tx.select({ id: starterKnowledgeItems.id }).from(starterKnowledgeItems).where(and(eq(starterKnowledgeItems.businessId, businessId), eq(starterKnowledgeItems.loadId, first)))).toEqual([]);
+      });
+      expect((await snippet(feesId))!.content).toBe("Pay at the office on Main Street.");
+    });
+  });
+
+  it("removes what's untouched, keeps what the owner took on, and stops a load that hasn't finished", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, load, target, asMigrator } = await seed(tx);
+      const loadId = (await apply("strata_management")).load!.id;
+      await load(loadId);
+      const meetingId = (await target("service:manager-meeting"))!.targetId;
+      await updateService({ db }, { userId: ownerId, businessId, serviceId: meetingId, active: true });
+
+      const meeting = strata.template.services.find((service) => service.key === "service:manager-meeting")!;
+      expect(await removeStarterKnowledge({ db }, { userId: ownerId, businessId })).toEqual({ deleted: itemCount(strata) - 1, ownerKept: [meeting.name] });
+      await asMigrator(async () => {
+        expect((await tx.select({ industry: businesses.industry }).from(businesses).where(eq(businesses.id, businessId)))[0]?.industry).toBe("strata_management");
+        expect((await tx.select({ status: starterKnowledgeLoads.status }).from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.id, loadId)))[0]?.status).toBe("removed");
+        expect(await tx.select({ id: starterKnowledgeItems.id }).from(starterKnowledgeItems).where(eq(starterKnowledgeItems.businessId, businessId))).toEqual([]);
+        expect(await tx.select({ id: knowledgeDocuments.id }).from(knowledgeDocuments).where(eq(knowledgeDocuments.businessId, businessId))).toEqual([]);
+        expect(await tx.select({ id: knowledgeSnippets.id }).from(knowledgeSnippets).where(eq(knowledgeSnippets.businessId, businessId))).toEqual([]);
+        expect((await tx.select({ title: agentRules.title }).from(agentRules).where(eq(agentRules.businessId, businessId))).map((rule) => rule.title)).toEqual(["Our own rule"]);
+        expect((await tx.select({ id: services.id }).from(services).where(and(eq(services.businessId, businessId), sql`${services.deletedAt} is null`))).map((row) => row.id)).toEqual([meetingId]);
+      });
+      expect((await getStarterKnowledge({ db }, { userId: ownerId, businessId }))).toEqual({ industry: "strata_management", load: null });
+
+      // A load removed before the worker reached it writes nothing.
+      const again = (await apply("strata_management")).load!.id;
+      await removeStarterKnowledge({ db }, { userId: ownerId, businessId });
+      expect(await load(again)).toMatchObject({ status: "skipped", written: 0 });
+    });
+  });
+
+  it("is partial past the plan's knowledge storage, and a retry adds the rest", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, load, asMigrator, inTransaction } = await seed(tx);
+      const limit = (await inTransaction((inner) => loadBusinessPlanLimits(inner, businessId))).limits.knowledgeStorageBytes;
+      expect(limit).toBeGreaterThan(0);
+      // The business's own text already fills the plan.
+      const ownId = await asMigrator(async () => {
+        const [own] = await tx.insert(knowledgeDocuments).values({ businessId, sourceType: "upload", title: "Our handbook", status: "indexed" }).returning({ id: knowledgeDocuments.id });
+        await tx.insert(knowledgeChunks).values({ businessId, documentId: own!.id, sequence: 0, content: "x".repeat(limit!), contentHash: "a".repeat(64) });
+        return own!.id;
+      });
+      const loadId = (await apply("strata_management")).load!.id;
+      expect(await load(loadId)).toEqual({ status: "partial", written: itemCount(strata) - strata.template.files.length, kept: 0, deleted: 0, failed: strata.template.files.length });
+      const partial = await getStarterKnowledge({ db }, { userId: ownerId, businessId });
+      expect(partial.load).toMatchObject({ status: "partial", error: expect.stringContaining("couldn't be added") });
+      expect(partial.load!.outcome.failed).toEqual(strata.template.files.map((file) => ({ key: file.key, reason: "knowledge_storage_full" })));
+
+      await asMigrator(() => tx.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, ownId)));
+      expect((await apply("strata_management")).load).toMatchObject({ id: loadId, status: "queued" });
+      expect(await load(loadId)).toEqual({ status: "loaded", written: strata.template.files.length, kept: itemCount(strata) - strata.template.files.length, deleted: 0, failed: 0 });
+    });
+  });
+
+  it("leaves starter items out of the AI summary and the setup guide's own sources", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, apply, load, asMigrator, asWorker, inTransaction } = await seed(tx);
+      await load((await apply("strata_management")).load!.id);
+      await asMigrator(async () => {
+        // As if extraction had read every guide.
+        await tx.update(knowledgeDocuments).set({ status: "indexed" }).where(eq(knowledgeDocuments.businessId, businessId));
+        await tx.insert(knowledgeSnippets).values({ businessId, title: "Parking", content: "Visitor parking is on level P1." });
+      });
+      const summary = await asWorker(() => loadBusinessSummaryInput({ db }, { businessId }));
+      expect(summary?.sources.map((source) => source.title)).toEqual(["Parking"]);
+      expect((await inTransaction((inner) => loadSetupGuideInTransaction(inner, businessId))).steps.sources).toBe("needs setup");
+    });
+  });
+
+  it("plans an upgrade item by item, and has nothing to queue while the template is the same", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, load, target, asMigrator, inTransaction } = await seed(tx);
+      await load((await apply("strata_management")).load!.id);
+      await updateKnowledgeSnippet({ db }, { userId: ownerId, businessId, snippetId: (await target("faq:pay-fees"))!.targetId, content: "Pay at the office." });
+      // As if an earlier version had written another answer about the fob.
+      const fob = (await target("faq:fobs-keys"))!;
+      await asMigrator(async () => {
+        await tx.update(knowledgeSnippets).set({ content: "An older answer." }).where(eq(knowledgeSnippets.id, fob.targetId));
+        const [row] = await tx.select().from(knowledgeSnippets).where(eq(knowledgeSnippets.id, fob.targetId));
+        const { starterHashes } = await import("./starterKnowledge");
+        await tx.update(starterKnowledgeItems).set({ contentSha256: starterHashes.snippet(row!.title, row!.content, row!.priority) }).where(eq(starterKnowledgeItems.id, fob.id));
+      });
+      const plan = (await inTransaction((inner) => planStarterKnowledgeUpgradeInTransaction(inner, { businessId })))!;
+      expect(plan).toMatchObject({ industry: "strata_management", upToDate: true, blocked: null });
+      const actions = Object.fromEntries(plan.items.map((item) => [item.key, item.action]));
+      expect(actions["faq:pay-fees"]).toBe("owner_keeps");
+      expect(actions["faq:fobs-keys"]).toBe("update");
+      expect(plan.items.filter((item) => item.action === "unchanged")).toHaveLength(itemCount(strata) - 2);
+      expect(await inTransaction((inner) => upgradeStarterKnowledgeInTransaction(inner, { businessId }))).toMatchObject({ queued: false, reason: "up_to_date" });
+    });
+  });
+});

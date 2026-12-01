@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+
+import { findStarterIndustry, offeredStarterIndustries, starterTemplateLocale, STARTER_INDUSTRIES } from "./catalog";
+import { resolveStarterTemplate } from "./index";
+import { formatStarterHours, formatStarterPhone, invalidStarterPlaceholders, renderStarterText } from "./render";
+
+describe("renderStarterText", () => {
+  const template = "{{#business.phone}}Call {{business.name}} at {{business.phone}}.{{/business.phone}}{{^business.phone}}Leave a message for {{business.name}}.{{/business.phone}} {{business.name}} is {{industry.phrase}}.";
+
+  it("writes each fact the business has", () => {
+    expect(renderStarterText(template, { name: "Harbour Strata", phone: "+1 604-555-0100" }, "a strata management company")).toBe("Call Harbour Strata at +1 604-555-0100. Harbour Strata is a strata management company.");
+  });
+
+  it("writes the other case when a fact is missing or blank", () => {
+    expect(renderStarterText(template, { name: "Harbour Strata", phone: "  " }, "a strata management company")).toBe("Leave a message for Harbour Strata. Harbour Strata is a strata management company.");
+  });
+
+  it("inserts a value once, as plain text, so braces or Markdown in a name stay as typed", () => {
+    expect(renderStarterText("{{business.name}} at {{business.phone}}", { name: "{{business.phone}} **Bold**\n# Heading", phone: "555" }, "")).toBe("{{business.phone}} **Bold** # Heading at 555");
+  });
+
+  it("leaves no double space or space before punctuation where a section dropped out", () => {
+    expect(renderStarterText("Hello {{#business.city}}from {{business.city}}{{/business.city}} .", { name: "A" }, "")).toBe("Hello.");
+  });
+});
+
+describe("invalidStarterPlaceholders", () => {
+  it("accepts the known facts, sections and the industry phrase", () => {
+    expect(invalidStarterPlaceholders("{{#business.email}}{{business.email}}{{/business.email}}{{^business.hours}}x{{/business.hours}} {{industry.phrase}}")).toEqual([]);
+  });
+
+  it("names unknown facts, nested sections and sections left open", () => {
+    expect(invalidStarterPlaceholders("{{business.price}} {{#business.phone}}{{#business.email}}{{/business.email}}{{/business.phone}} {{^business.city}}")).toEqual(["business.price", "#business.email inside #business.phone", "^business.city"]);
+  });
+});
+
+describe("formatStarterPhone", () => {
+  it("writes a North American number as people read it, and any other as stored", () => {
+    expect(formatStarterPhone("+16045550100")).toBe("+1 604-555-0100");
+    expect(formatStarterPhone("+381111234567")).toBe("+381111234567");
+  });
+});
+
+describe("formatStarterHours", () => {
+  const weekdays = [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 9 * 60, closeMinutes: 17 * 60 }));
+
+  it("says nothing when no hours are set, which isn't the same as closed", () => {
+    expect(formatStarterHours([], "en")).toBeUndefined();
+  });
+
+  it("runs days with the same hours together, Monday first, and names the closed days", () => {
+    expect(formatStarterHours([...weekdays, { dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }], "en")).toBe("Monday to Friday, 9:00 AM to 5:00 PM; Saturday, 10:00 AM to 2:00 PM. Closed Sunday.");
+  });
+
+  it("writes French hours the French way", () => {
+    expect(formatStarterHours([...weekdays, { dayOfWeek: 6, openMinutes: 570, closeMinutes: 720 }], "fr")).toBe("du lundi au vendredi, de 9 h à 17 h ; samedi, de 9 h 30 à 12 h. Fermé : dimanche.");
+  });
+
+  it("keeps a lunch break and a day open around the clock", () => {
+    expect(formatStarterHours([
+      { dayOfWeek: 1, openMinutes: 480, closeMinutes: 720 },
+      { dayOfWeek: 1, openMinutes: 780, closeMinutes: 1020 },
+      ...[0, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 0, closeMinutes: 1440 })),
+    ], "en")).toBe("Monday, 8:00 AM to 12:00 PM and 1:00 PM to 5:00 PM; Tuesday to Sunday, open 24 hours.");
+  });
+});
+
+describe("the catalog", () => {
+  it("puts strata property management first and other local business last", () => {
+    expect(STARTER_INDUSTRIES[0]?.key).toBe("strata_management");
+    expect(STARTER_INDUSTRIES[STARTER_INDUSTRIES.length - 1]?.key).toBe("other");
+  });
+
+  it("picks the business's call language where the industry has it, else English", () => {
+    const strata = findStarterIndustry("strata_management")!;
+    expect(starterTemplateLocale({ ...strata, locales: ["en", "fr"] }, "fr-CA")).toBe("fr");
+    expect(starterTemplateLocale({ ...strata, locales: ["en"] }, "fr")).toBe("en");
+    expect(starterTemplateLocale(strata, "sr")).toBe("en");
+  });
+
+  it("offers a brand's industries in its order, skipping keys that don't exist", () => {
+    expect(offeredStarterIndustries(["other", "nope", "strata_management"]).map((industry) => industry.key)).toEqual(["other", "strata_management"]);
+    expect(offeredStarterIndustries(undefined)).toHaveLength(STARTER_INDUSTRIES.length);
+  });
+
+  it("resolves a template with the shared safety rule and managed answers first", () => {
+    const resolved = resolveStarterTemplate("strata_management", "en")!;
+    expect(resolved.template.rules[0]?.key).toBe("rule:danger");
+    expect(resolved.template.entries.slice(0, 4).every((entry) => entry.managed)).toBe(true);
+    expect(resolveStarterTemplate("no_such_industry", "en")).toBeUndefined();
+  });
+});

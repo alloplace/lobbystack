@@ -276,6 +276,8 @@ export const queueForJobType = {
   "knowledge.extractDocument": "bulk",
   "knowledge.crawlWebsite": "bulk",
   "knowledge.reembedBusiness": "bulk",
+  "knowledge.loadStarter": "bulk",
+  "knowledge.refreshStarterFacts": "default",
   "business.generateSummary": "bulk",
   "business.extractHours": "bulk",
   "snapshot.refresh": "default",

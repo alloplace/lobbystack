@@ -1,0 +1,21 @@
+key: other
+version: 1
+order: 99
+group: other
+icon: store
+names:
+  en: Other local business
+  fr: Autre entreprise locale
+  es: Otro negocio local
+  sr: Drugi lokalni posao
+phrases:
+  en: a local business
+  fr: une entreprise locale
+keywords:
+  - other
+  - local business
+  - small business
+  - service
+  - autre
+  - otro
+  - drugo

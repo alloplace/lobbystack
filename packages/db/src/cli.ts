@@ -576,7 +576,7 @@ async function verifyTopUpGrants(client: ReturnType<typeof createDatabaseClient>
 
 /** The grant checks that features brought with them, each under the name its failures are reported by. */
 async function assertFeatureGrants(client: ReturnType<typeof createDatabaseClient>): Promise<void> {
-  const checks = [["Receptionist", verifyReceptionistGrants], ["Top-up", verifyTopUpGrants], ["Business activity", verifyActivityGrants]] as const;
+  const checks = [["Receptionist", verifyReceptionistGrants], ["Top-up", verifyTopUpGrants], ["Business activity", verifyActivityGrants], ["Starter knowledge", verifyStarterKnowledgeGrants]] as const;
   for (const [feature, verify] of checks) {
     const failures = await verify(client);
     if (failures.length > 0) throw new Error(`${feature} grant verification failed for: ${failures.join(", ")}`);
@@ -621,6 +621,26 @@ async function verifyActivityGrants(client: ReturnType<typeof createDatabaseClie
       select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
       where p.oid = to_regprocedure(function_name) and acl.grantee = 0 and acl.privilege_type = 'EXECUTE'
     )
+  `);
+  return result.rows.map((row) => row.failure);
+}
+
+/**
+ * The starter knowledge tables (migration 0160): the app records and removes
+ * loads and items, the worker writes both, and the read-only role reads them.
+ * The dispatcher, which only moves the outbox, has no use for them.
+ */
+async function verifyStarterKnowledgeGrants(client: ReturnType<typeof createDatabaseClient>): Promise<string[]> {
+  const result = await client.db.execute<{ failure: string }>(sql`
+    select role_name || ':' || table_name || ':' || privilege_type as failure
+    from unnest(array['starter_knowledge_loads', 'starter_knowledge_items']) as table_name
+    cross join (values
+      ('lobbystack_app', 'SELECT', true), ('lobbystack_app', 'INSERT', true), ('lobbystack_app', 'UPDATE', true), ('lobbystack_app', 'DELETE', true),
+      ('lobbystack_worker', 'SELECT', true), ('lobbystack_worker', 'INSERT', true), ('lobbystack_worker', 'UPDATE', true), ('lobbystack_worker', 'DELETE', true),
+      ('lobbystack_readonly', 'SELECT', true), ('lobbystack_readonly', 'INSERT', false), ('lobbystack_dispatcher', 'SELECT', false)
+    ) as expected(role_name, privilege_type, granted)
+    where exists (select 1 from pg_roles where rolname = expected.role_name)
+      and has_table_privilege(expected.role_name, 'public.' || table_name, expected.privilege_type) <> expected.granted
   `);
   return result.rows.map((row) => row.failure);
 }

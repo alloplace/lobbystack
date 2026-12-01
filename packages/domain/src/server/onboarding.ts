@@ -9,6 +9,7 @@ import { attributeBusiness } from "./affiliates";
 import { billingProviderConfigured, limitsFor, type BillingPlanLimitBook } from "./billingPlans";
 import { deploymentAppName } from "./branding";
 import { normalizeWebsiteSourceUrl } from "./knowledgeUrl";
+import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 import { loadBusinessPlanLimits } from "./usage";
 
 // French puts no "de" before the name and Serbian never declines it, because
@@ -309,6 +310,7 @@ export async function saveOnboardingWebsite(
     // so it is stored here first, and the move below finds it.
     const stage = currentOnboardingStage(current.onboardingStage, onboardingHasPlanStep());
     await tx.update(businesses).set({ websiteUrl, ...(stage === "website" ? { onboardingStage: stage } : {}), updatedAt: new Date() }).where(eq(businesses.id, input.businessId));
+    await queueStarterFactsRefreshInTransaction(tx, input.businessId);
     // A business already past the step keeps its progress, and one that hasn't reached it stays where it is.
     if (stage !== "website") return { websiteUrl, stage };
     await moveOnboardingStageInTransaction(tx, { businessId: input.businessId, from: "website", to: "knowledge" });
