@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { test, expect, type Browser, type BrowserContext } from "@playwright/test";
 import { and, asc, eq } from "drizzle-orm";
-import { billingAccounts, businesses, businessMemberships, conversations, createDatabaseClient, messages, outboxMessages, surveyAnswers, surveyResponses, users, widgetKeys, type Database } from "@lobbystack/db";
-import { createBusiness, createReceptionistInTransaction, createSurveyInTransaction, publishSurveyInTransaction, refreshBusinessSnapshot, updateSurveyInTransaction } from "@lobbystack/domain";
+import { billingAccounts, businesses, businessMemberships, businessPublicProfiles, conversations, createDatabaseClient, entryLinkDailyScans, messages, outboxMessages, surveyAnswers, surveyResponses, users, widgetKeys, type Database } from "@lobbystack/db";
+import { createBusiness, createEntryLinkInTransaction, createReceptionistInTransaction, createSurveyInTransaction, publishSurveyInTransaction, refreshBusinessSnapshot, updateSurveyInTransaction } from "@lobbystack/domain";
 import { SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
 import { startWidgetProvider } from "./fixtures/widget-provider";
 import english from "../public/locales/en/widget.json" with { type: "json" };
@@ -14,6 +14,10 @@ import english from "../public/locales/en/widget.json" with { type: "json" };
 // journeys' stand-in, which only does what the survey's note tells it to
 // (fixtures/widget-provider.ts): what a real model makes of the note is not
 // what this shows.
+//
+// The last journey starts at a QR sign: its scan opens the page of the
+// receptionist that runs the survey, and the response that starts in the
+// page's chat names the sign.
 
 let provider: Awaited<ReturnType<typeof startWidgetProvider>> | undefined;
 test.describe.configure({ mode: "serial" });
@@ -51,10 +55,19 @@ async function seedCafe(database: Database, userId: string) {
     return { receptionistId: receptionist.id, surveyId: published.id, versionId: published.currentVersion!.id };
   });
   const key = `survey-e2e-${randomUUID()}`;
-  await database.insert(widgetKeys).values({ businessId, receptionistId: running.receptionistId, keyHash: createHash("sha256").update(key).digest("hex"), allowedOrigins: ["http://localhost:18090"], config: { title: "Harbour Café", localeOverride: "en" } });
+  const [widget] = await database.insert(widgetKeys)
+    .values({ businessId, receptionistId: running.receptionistId, keyHash: createHash("sha256").update(key).digest("hex"), keyValue: key, allowedOrigins: ["http://localhost:18090"], config: { title: "Harbour Café", localeOverride: "en" } })
+    .returning({ id: widgetKeys.id });
   // The worker's snapshot.refresh job does this once the survey is published.
   await refreshBusinessSnapshot({ db: database }, { businessId });
-  return { businessId, key, ...running };
+  const [business] = await database.select({ slug: businesses.slug }).from(businesses).where(eq(businesses.id, businessId));
+  return { businessId, slug: business!.slug, key, widgetKeyId: widget!.id, ...running };
+}
+
+/** Publishes the café's page with the widget as its chat, and makes a QR sign for the receptionist that runs the survey. */
+async function printSign(database: Database, cafe: Cafe) {
+  await database.insert(businessPublicProfiles).values({ businessId: cafe.businessId, published: true, publishedAt: new Date(), widgetKeyId: cafe.widgetKeyId });
+  return await database.transaction(async (tx) => await createEntryLinkInTransaction(tx, { businessId: cafe.businessId, actorUserId: null, link: { receptionistId: cafe.receptionistId, label: "Table 4" } }));
 }
 
 /** Takes away what seedCafe made for this owner, however far it got. */
@@ -81,19 +94,30 @@ async function openChat(context: BrowserContext, key: string) {
   return { page, frame, send, reopen: open };
 }
 
+/** Opens an address that ends on a receptionist's page, and gives the chat in the page. */
+async function openPageChat(context: BrowserContext, address: string) {
+  const page = await context.newPage();
+  await page.goto(address);
+  const frame = page.frameLocator("#profile-chat iframe");
+  const composer = frame.getByRole("textbox", { name: english.chat.composerPlaceholder, exact: true });
+  await expect(composer).toBeEnabled();
+  const send = async (text: string) => { await composer.fill(text); await composer.press("Enter"); };
+  return { page, frame, send };
+}
+
 type Cafe = Awaited<ReturnType<typeof seedCafe>>;
 type Chat = Awaited<ReturnType<typeof openChat>>;
+type Viewport = { width: number; height: number };
 
-/** Runs a journey in the chat of a new café, then takes the café away, whatever happened. */
-async function inCafe(browser: Browser, viewport: { width: number; height: number }, journey: (cafe: Cafe, chat: Chat, database: Database) => Promise<void>) {
+/** Gives a journey a new café and a visitor's browser, then takes the café away, whatever happened. */
+async function withCafe(browser: Browser, viewport: Viewport, journey: (cafe: Cafe, context: BrowserContext, database: Database) => Promise<void>) {
   const databaseUrl = process.env.REPLACEMENT_E2E_DATABASE_URL;
   if (!databaseUrl) throw new Error("Disposable E2E database required.");
   const database = createDatabaseClient("lobbystack_migrator", { DATABASE_URL: databaseUrl });
   const userId = randomUUID();
   const context = await browser.newContext({ locale: "en", viewport });
   try {
-    const cafe = await seedCafe(database.db, userId);
-    await journey(cafe, await openChat(context, cafe.key), database.db);
+    await journey(await seedCafe(database.db, userId), context, database.db);
   } finally {
     await context.close();
     await removeCafe(database.db, userId);
@@ -101,7 +125,12 @@ async function inCafe(browser: Browser, viewport: { width: number; height: numbe
   }
 }
 
-const responses = async (database: Database, businessId: string) => await database.select({ id: surveyResponses.id, status: surveyResponses.status, channel: surveyResponses.channel, surveyVersionId: surveyResponses.surveyVersionId, receptionistId: surveyResponses.receptionistId, conversationId: surveyResponses.conversationId, endedAt: surveyResponses.endedAt, isTest: surveyResponses.isTest })
+/** Runs a journey in the chat of a new café's widget on a website. */
+async function inCafe(browser: Browser, viewport: Viewport, journey: (cafe: Cafe, chat: Chat, database: Database) => Promise<void>) {
+  await withCafe(browser, viewport, async (cafe, context, database) => await journey(cafe, await openChat(context, cafe.key), database));
+}
+
+const responses = async (database: Database, businessId: string) => await database.select({ id: surveyResponses.id, status: surveyResponses.status, channel: surveyResponses.channel, surveyVersionId: surveyResponses.surveyVersionId, receptionistId: surveyResponses.receptionistId, conversationId: surveyResponses.conversationId, entryLinkId: surveyResponses.entryLinkId, endedAt: surveyResponses.endedAt, isTest: surveyResponses.isTest })
   .from(surveyResponses).where(eq(surveyResponses.businessId, businessId));
 const answers = async (database: Database, businessId: string) => await database.select({ key: surveyAnswers.questionKey, status: surveyAnswers.status, value: surveyAnswers.value, source: surveyAnswers.source })
   .from(surveyAnswers).where(eq(surveyAnswers.businessId, businessId)).orderBy(asc(surveyAnswers.createdAt));
@@ -131,7 +160,8 @@ test("a website chat takes a visitor through its receptionist's survey and saves
     const [started] = await responses(database, cafe.businessId);
     const [conversation] = await database.select({ id: conversations.id, channel: conversations.channel }).from(conversations).where(eq(conversations.businessId, cafe.businessId));
     expect(conversation?.channel).toBe("web_chat");
-    expect(started).toMatchObject({ status: "started", channel: "web_chat", surveyVersionId: cafe.versionId, receptionistId: cafe.receptionistId, conversationId: conversation!.id, endedAt: null, isTest: false });
+    // A chat on a website came from no QR sign.
+    expect(started).toMatchObject({ status: "started", channel: "web_chat", surveyVersionId: cafe.versionId, receptionistId: cafe.receptionistId, conversationId: conversation!.id, entryLinkId: null, endedAt: null, isTest: false });
     expect(await answers(database, cafe.businessId)).toEqual([]);
     // The card goes with the first message, and the opening stays above it.
     await expect(card).toHaveCount(0);
@@ -190,5 +220,48 @@ test("a visitor who says no is thanked and asked nothing, and the response says 
     expect(declined).toMatchObject({ status: "declined", channel: "web_chat", surveyVersionId: cafe.versionId });
     expect(declined!.endedAt).not.toBeNull();
     expect(await answers(database, cafe.businessId)).toEqual([]);
+  });
+});
+
+test("a response names the QR sign whose scan brought its visitor to the receptionist's page", async ({ browser }) => {
+  test.skip(process.env.WIDGET_E2E !== "1", "Requires the isolated local AI endpoint; never run against live provider keys.");
+  const viewport = { width: 390, height: 844 };
+  await withCafe(browser, viewport, async (cafe, context, database) => {
+    const sign = await printSign(database, cafe);
+    const scans = async () => await database.select({ scans: entryLinkDailyScans.scans }).from(entryLinkDailyScans).where(eq(entryLinkDailyScans.entryLinkId, sign.id));
+
+    // A scan opens the page of the receptionist that runs the survey, with the sign's code in the address.
+    const scanned = await openPageChat(context, `/q/${sign.code}`);
+    await expect(scanned.page).toHaveURL(`/profile/${cafe.slug}/visits?via=${sign.code}`);
+    await expect(scanned.frame.getByRole("region", { name: english.survey.label, exact: true })).toBeVisible();
+    await expect(scanned.frame.getByText(opening, { exact: true })).toBeVisible();
+    // A change of the page's language keeps the code.
+    const languages = await scanned.page.locator('a[href^="?lng="]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+    expect(languages.length).toBeGreaterThan(0);
+    for (const href of languages) expect(href).toMatch(new RegExp(`^\\?lng=[a-z]{2}&via=${sign.code}$`));
+    // The scan is counted once: the page's own look at the code counts nothing, and neither does looking at the survey.
+    expect(await scans()).toEqual([{ scans: 1 }]);
+    expect(await responses(database, cafe.businessId)).toEqual([]);
+
+    // The response that starts in the page's chat names the sign.
+    await scanned.send("Yes, go ahead");
+    await expect(scanned.frame.getByText(survey.questions[0]!.ask, { exact: true })).toBeVisible({ timeout: 20_000 });
+    expect(await responses(database, cafe.businessId)).toMatchObject([{ status: "started", channel: "web_chat", surveyVersionId: cafe.versionId, receptionistId: cafe.receptionistId, entryLinkId: sign.id }]);
+    await scanned.page.screenshot({ path: test.info().outputPath("survey-sign-page.png"), fullPage: true });
+
+    // A visitor who opens the same page without a scan answers the same survey, and their response names no sign.
+    const direct = await browser.newContext({ locale: "en", viewport });
+    try {
+      const typed = await openPageChat(direct, `/profile/${cafe.slug}/visits`);
+      await expect(typed.page.locator('a[href^="?lng="]').first()).toHaveAttribute("href", /^\?lng=[a-z]{2}$/);
+      await typed.send("Yes, go ahead");
+      await expect(typed.frame.getByText(survey.questions[0]!.ask, { exact: true })).toBeVisible({ timeout: 20_000 });
+    } finally {
+      await direct.close();
+    }
+    const signs = (await responses(database, cafe.businessId)).map((response) => response.entryLinkId);
+    expect(signs).toHaveLength(2);
+    expect(signs.filter((entryLinkId) => entryLinkId !== null)).toEqual([sign.id]);
+    expect(await scans()).toEqual([{ scans: 1 }]);
   });
 });
