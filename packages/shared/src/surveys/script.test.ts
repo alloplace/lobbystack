@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { emptySurveyDefinition, surveyOffersKeypad, validateSurveyDefinition, type SurveyDefinition, type SurveyQuestion } from "./definition";
-import { surveyBackendNote, surveyLiveScript } from "./script";
+import { surveyBackendNote, surveyKeypadNotice, surveyLiveScript } from "./script";
 
 const choices = (...labels: string[]) => labels.map((label) => ({ key: label.toLowerCase().replace(/[^a-z]+/g, "_"), label, synonyms: [] }));
 
@@ -205,7 +205,7 @@ describe("whether a survey offers the keypad", () => {
 
 describe("what the backend agent is told on a survey call", () => {
   it("ends the call once the survey is over, and never in the middle of it", () => {
-    const note = surveyBackendNote(visitSurvey(), { endsCalls: true });
+    const note = surveyBackendNote(visitSurvey(), { endsCalls: true, keypad: false });
     expect(note).toContain("This call is a survey. The voice model asks the caller the survey's questions, listed below, one at a time and in order. You don't ask them, and you don't record the answers");
     // Its rule for every call ends one when "the caller is done", which a hand-over in the middle of a survey would look like.
     expect(note).toContain("So on this call, a hand-over with no other request ends the call only when the conversation shows one of these: every question below that applies has been answered or skipped; the caller doesn't want to take part; the caller wants to stop or is saying goodbye. Then end it with endCall and the reason caller_finished, and don't write a reply.");
@@ -214,7 +214,7 @@ describe("what the backend agent is told on a survey call", () => {
   });
 
   it("lists the questions with their conditions, so it can tell which still apply", () => {
-    const note = surveyBackendNote(visitSurvey(), { endsCalls: true });
+    const note = surveyBackendNote(visitSurvey(), { endsCalls: true, keypad: false });
     expect(note.split("The survey's questions, in order:\n")[1]!.split("\n")).toEqual([
       "1. \"From 0 to 10, how likely are you to recommend us to a friend?\"",
       "2. \"What is the main reason for your score?\"",
@@ -228,10 +228,39 @@ describe("what the backend agent is told on a survey call", () => {
     ]);
   });
 
+  // The conversation the agent reads shows a press as the worker writes it into the transcript.
+  it("says that a key press is an answer where the call takes them, and nothing of the keypad elsewhere", () => {
+    const sentence = "The caller may press an answer on the phone's keypad. The conversation shows a press as \"[pressed 7]\", and it answers the question asked before it, like an answer said aloud.";
+    const pressed = surveyBackendNote(visitSurvey(), { endsCalls: true, keypad: true });
+    expect(pressed.split("\n\n")[1]).toBe(sentence);
+    const spokenOnly = surveyBackendNote(visitSurvey(), { endsCalls: true, keypad: false });
+    expect(spokenOnly).not.toMatch(/keypad|pressed/);
+    // The rest is the same note.
+    expect(pressed.split("\n\n").filter((paragraph) => paragraph !== sentence)).toEqual(spokenOnly.split("\n\n"));
+  });
+
   it("says nothing about ending the call where the agent can't end one", () => {
-    const note = surveyBackendNote(visitSurvey(), { endsCalls: false });
+    const note = surveyBackendNote(visitSurvey(), { endsCalls: false, keypad: false });
     expect(note).not.toMatch(/endCall|isn't over/);
     expect(note).toContain("This call is a survey.");
     expect(note).toContain("The survey's questions, in order:\n1. ");
+  });
+});
+
+describe("what the voice model is told when a caller pressed an answer", () => {
+  it("gives the keys as pressed, as the answer to the question it just asked", () => {
+    expect(surveyKeypadNotice("7")).toBe("The caller pressed 7 on the keypad. If you just asked a survey question, that is their answer to it: treat it as if they had said it, and go on in the language of the conversation. If you didn't, tell them briefly that you weren't expecting a key press, and go on.");
+    expect(surveyKeypadNotice("10").startsWith("The caller pressed 10 on the keypad.")).toBe(true);
+  });
+
+  // The voice model may answer the first notice just as the second arrives. Taken for a new press, the second would answer the next question.
+  it("says that a repeated notice is the same press, to respond to only if it hasn't yet", () => {
+    expect(surveyKeypadNotice("7", true)).toBe("The caller is still waiting: they pressed 7 on the keypad a moment ago, and it isn't a new press. If you haven't responded to it yet, treat it as their answer to the survey question you asked and go on in the language of the conversation. If you have, don't respond to it again.");
+  });
+
+  // The script tells the voice model that it is told what was pressed: the two have to speak of the same thing.
+  it("is what the script's rule for the keypad announces", () => {
+    expect(surveyLiveScript(visitSurvey(), onPhone).script).toContain("You don't hear key presses: you're told what the caller pressed, which answers the question you just asked.");
+    expect(surveyLiveScript(visitSurvey(), spoken).script).not.toContain("key press");
   });
 });

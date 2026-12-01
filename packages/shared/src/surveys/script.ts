@@ -190,6 +190,23 @@ export function surveyLiveScript(definition: SurveyDefinition, options: SurveySc
 }
 
 /**
+ * What the voice model is told when the caller pressed `keys` on a call that
+ * takes keypad answers. It never hears a key press, and the call can't tell
+ * which question the press answers, so the voice model, which knows what it
+ * just asked, is given the keys as pressed. A press outside a question, as
+ * during the opening, gets a word and the survey goes on.
+ *
+ * `again` is the same press told once more, because the voice model stayed
+ * silent after the first notice. It may be about to speak all the same, so
+ * the words say that this is no new press: taken for one, it would answer
+ * the next question too.
+ */
+export function surveyKeypadNotice(keys: string, again = false): string {
+  if (again) return `The caller is still waiting: they pressed ${keys} on the keypad a moment ago, and it isn't a new press. If you haven't responded to it yet, treat it as their answer to the survey question you asked and go on in the language of the conversation. If you have, don't respond to it again.`;
+  return `The caller pressed ${keys} on the keypad. If you just asked a survey question, that is their answer to it: treat it as if they had said it, and go on in the language of the conversation. If you didn't, tell them briefly that you weren't expecting a key press, and go on.`;
+}
+
+/**
  * What the backend agent is told on a call that runs this survey. It asks no
  * question and records no answer: it answers what the voice model hands it,
  * and it is the one that can hang up, so it has to know when the survey is
@@ -197,10 +214,11 @@ export function surveyLiveScript(definition: SurveyDefinition, options: SurveySc
  * question, must not end the call, so it gets the questions to tell by, and
  * its rule for this call narrows the one every call has for a caller who is done.
  */
-export function surveyBackendNote(definition: SurveyDefinition, options: { endsCalls: boolean }): string {
+export function surveyBackendNote(definition: SurveyDefinition, options: { endsCalls: boolean; keypad: boolean }): string {
   const questions = definition.questions.map((question, index) => `${index + 1}. ${question.onlyIf ? `Only if ${conditionInWords(question.onlyIf, definition)}: ` : ""}${quoted(question.ask)}`);
   return [
     "This call is a survey. The voice model asks the caller the survey's questions, listed below, one at a time and in order. You don't ask them, and you don't record the answers: they are read from the call's transcript afterwards.",
+    options.keypad ? "The caller may press an answer on the phone's keypad. The conversation shows a press as \"[pressed 7]\", and it answers the question asked before it, like an answer said aloud." : "",
     options.endsCalls
       ? "The voice model hands the call to you when the survey is over, and sometimes too early, as when a caller answers \"nothing else\" to a question. So on this call, a hand-over with no other request ends the call only when the conversation shows one of these: every question below that applies has been answered or skipped; the caller doesn't want to take part; the caller wants to stop or is saying goodbye. Then end it with endCall and the reason caller_finished, and don't write a reply. A question marked \"Only if\" applies only when its condition holds for the answers given. When questions that apply are still unasked and the caller hasn't asked to stop, don't end the call: reply only \"The survey isn't over. Ask the next question.\""
       : "",

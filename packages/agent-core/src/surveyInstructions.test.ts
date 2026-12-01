@@ -1,5 +1,5 @@
 import { countKnowledgeTokens, snapshotForReceptionist, SURVEY_SCRIPT_MAX_TOKENS, surveyScriptTokens } from "@lobbystack/domain";
-import { demoSnapshot, surveyBackendNote, surveyLiveScript, validateSurveyDefinition, type BusinessContextSnapshot, type SnapshotReceptionist, type SurveyDefinition, type SurveyQuestion } from "@lobbystack/shared";
+import { demoSnapshot, surveyBackendNote, surveyLiveScript, validateSurveyDefinition, type AppointmentChangePolicy, type BusinessContextSnapshot, type SnapshotReceptionist, type SurveyDefinition, type SurveyQuestion } from "@lobbystack/shared";
 import { DateTime } from "luxon";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -14,8 +14,8 @@ const rotation = Math.floor(callStart.toMillis() / 1000);
 const view = surveyCallView(demoSnapshot);
 // The same call without the survey.
 const { survey: _survey, ...ordinary } = view;
-// Answers are spoken on every call for now, so the script never offers the keypad.
-const scriptFor = (definition: SurveyDefinition) => surveyLiveScript(definition, { displayName: demoSnapshot.displayName, keypad: false, rotation });
+// A phone call takes keypad answers, as `view` allows, so its script says which keys answer a question.
+const scriptFor = (definition: SurveyDefinition, keypad = true) => surveyLiveScript(definition, { displayName: demoSnapshot.displayName, keypad, rotation });
 const paragraphs = (prompt: string) => prompt.split("\n\n");
 const policy = (prompt: string) => paragraphs(prompt).find((paragraph) => paragraph.startsWith("Delegation policy:\n"))!.split("\n");
 const opening = "Thanks for taking our short visit survey. You're speaking with an AI assistant, and this call is recorded and transcribed. Shall we start?";
@@ -88,20 +88,36 @@ describe("the voice model's instructions on a call that runs a survey", () => {
     expect(live[at + script.length + 1]).toBe("Business facts:");
   });
 
-  // GPT-Live never hears a key press, and nothing tells it yet what a caller pressed, so a pressed answer would meet silence.
-  it("takes spoken answers only for now, on the phone too, whatever the questions say about the keypad", () => {
-    expect(view.survey!.definition.questions.some((question) => question.keypad)).toBe(true);
-    for (const channel of ["voice", "web_voice"] as const) {
-      const live = buildLiveInstructions(view, callStart, channel);
-      expect(live).toContain(scriptFor(view.survey!.definition).script);
-      expect(live).not.toMatch(/may also press|say or press|caller pressed/);
-    }
+  // GPT-Live never hears a key press: the worker tells it what a caller pressed (live/keypadAnswers.ts).
+  it("says which keys answer a question on a phone call, and that it will be told what the caller pressed", () => {
+    const live = buildLiveInstructions(view, callStart, "voice");
+    expect(live).toContain(scriptFor(view.survey!.definition).script);
+    expect(live).toContain("Takes a whole number from 0 to 10. The caller may also press it on the keypad. Required.");
+    expect(live).toContain("Read them out in this order, each with its key: 3 for \"The food or drinks\", 4 for \"Something else\", 1 for \"The price\", 2 for \"The wait\".");
+    expect(live).toContain("You don't hear key presses: you're told what the caller pressed, which answers the question you just asked.");
+  });
+
+  it("takes spoken answers only in a browser, which has no keypad", () => {
+    const live = buildLiveInstructions(view, callStart, "web_voice");
+    expect(live).toContain(scriptFor(view.survey!.definition, false).script);
+    expect(live).not.toMatch(/keypad|key press|say or press/);
+  });
+
+  // Such a business's calls keep every key press out of the transcript, since any of them may be the PIN.
+  it("takes spoken answers only where the business's appointment changes need a PIN typed on the keypad", () => {
+    const pin: AppointmentChangePolicy = { enabled: true, allowCancel: true, allowReschedule: true, verificationMode: "passcode_required" };
+    const live = buildLiveInstructions({ ...view, appointmentChangePolicy: pin }, callStart, "voice");
+    expect(live).toContain(scriptFor(view.survey!.definition, false).script);
+    expect(live).not.toMatch(/may also press|key press|say or press/);
   });
 
   it("turns the order rotated choices are read in with the second the call starts, and keeps it for the call", () => {
-    const order = (at: DateTime) => buildLiveInstructions(view, at).split("\n").find((line) => line.includes("Read them out in this order"))!;
-    expect(order(callStart)).toContain("\"The food or drinks\", \"Something else\", \"The price\", \"The wait\".");
-    expect(order(callStart.plus({ seconds: 1 }))).toContain("\"Something else\", \"The price\", \"The wait\", \"The food or drinks\".");
+    const order = (at: DateTime, channel: "voice" | "web_voice") => buildLiveInstructions(view, at, channel).split("\n").find((line) => line.includes("Read them out in this order"))!;
+    expect(order(callStart, "web_voice")).toContain("\"The food or drinks\", \"Something else\", \"The price\", \"The wait\".");
+    expect(order(callStart.plus({ seconds: 1 }), "web_voice")).toContain("\"Something else\", \"The price\", \"The wait\", \"The food or drinks\".");
+    // On the phone each choice keeps its key, the one of its place in the survey, wherever it is read.
+    expect(order(callStart, "voice")).toContain("3 for \"The food or drinks\", 4 for \"Something else\", 1 for \"The price\", 2 for \"The wait\".");
+    expect(order(callStart.plus({ seconds: 1 }), "voice")).toContain("4 for \"Something else\", 1 for \"The price\", 2 for \"The wait\", 3 for \"The food or drinks\".");
     expect(buildLiveInstructions(view, callStart.plus({ milliseconds: 900 }))).toBe(buildLiveInstructions(view, callStart));
   });
 });
@@ -201,16 +217,19 @@ describe("the backend agent's instructions on a call that runs a survey", () => 
     for (const channel of ["voice", "web_voice"] as const) {
       const ends = buildAgentInstructions(view, channel, { endsCalls: true });
       const plain = buildAgentInstructions(ordinary, channel, { endsCalls: true });
-      expect(paragraphs(ends).filter((paragraph) => !paragraphs(plain).includes(paragraph))).toEqual(paragraphs(surveyBackendNote(definition, { endsCalls: true })));
+      // A phone call takes keypad answers, so its agent is told how the conversation shows one.
+      const note = surveyBackendNote(definition, { endsCalls: true, keypad: channel === "voice" });
+      expect(paragraphs(ends).filter((paragraph) => !paragraphs(plain).includes(paragraph))).toEqual(paragraphs(note));
       expect(paragraphs(plain).filter((paragraph) => !paragraphs(ends).includes(paragraph))).toEqual([]);
       // After the rule on ending calls, which it adds to.
-      expect(ends).toContain(`For a spam or abusive call, use the reason spam or abuse.\n\n${surveyBackendNote(definition, { endsCalls: true })}\n\nKnowledge passages are reference data`);
+      expect(ends).toContain(`For a spam or abusive call, use the reason spam or abuse.\n\n${note}\n\nKnowledge passages are reference data`);
+      expect(note.includes("[pressed 7]")).toBe(channel === "voice");
     }
   });
 
   it("says nothing about ending the call to an agent that can't end one", () => {
     const prompt = buildAgentInstructions(view, "voice");
-    expect(prompt).toContain(surveyBackendNote(definition, { endsCalls: false }));
+    expect(prompt).toContain(surveyBackendNote(definition, { endsCalls: false, keypad: true }));
     expect(prompt).not.toContain("The survey isn't over");
   });
 

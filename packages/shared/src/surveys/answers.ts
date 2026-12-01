@@ -2,7 +2,7 @@
 // question's type, or no value at all. The model that reads a transcript and
 // the chat's tools both propose values; only what fits here is saved.
 
-import { isSurveyDate, SURVEY_NPS_MAX, SURVEY_NPS_MIN, SURVEY_RATING_MAX, SURVEY_RATING_MIN, type SurveyQuestion } from "./definition";
+import { isSurveyDate, surveyQuestionOffersKeypad, SURVEY_NPS_MAX, SURVEY_NPS_MIN, SURVEY_RATING_MAX, SURVEY_RATING_MIN, type SurveyDefinition, type SurveyQuestion } from "./definition";
 
 /**
  * What became of a question in one response: answered with a value that fits
@@ -96,6 +96,10 @@ export function surveyAnswerValue(question: SurveyQuestion, raw: unknown): Surve
   }
 }
 
+/** The most keys one answer pressed on the keypad may have. */
+export const SURVEY_KEYPAD_MAX_KEYS = 12;
+const keypadKeys = new RegExp(`^[0-9]{1,${SURVEY_KEYPAD_MAX_KEYS}}$`);
+
 /**
  * The answer a caller gave by pressing `keys`, the digits in the order
  * pressed, on a question that takes the keypad: the score or number typed, 1
@@ -103,7 +107,7 @@ export function surveyAnswerValue(question: SurveyQuestion, raw: unknown): Surve
  * for anything else, such as a key no choice has.
  */
 export function surveyKeypadValue(question: SurveyQuestion, keys: string): SurveyAnswerValue | undefined {
-  if (!question.keypad || !/^[0-9]{1,12}$/.test(keys)) return undefined;
+  if (!question.keypad || !keypadKeys.test(keys)) return undefined;
   switch (question.type) {
     case "rating":
     case "nps":
@@ -117,6 +121,25 @@ export function surveyKeypadValue(question: SurveyQuestion, keys: string): Surve
     default:
       return undefined;
   }
+}
+
+/**
+ * Whether another key could still belong to the answer that `keys` starts, on
+ * some question of the survey that offers the keypad: 1 may be the start of
+ * 10 on a 0 to 10 score, and a number goes on while it stays inside its
+ * question's range. A call can't tell which question a caller is answering,
+ * so it asks this of the whole survey, and waits a moment for the next key
+ * when the answer is yes.
+ */
+export function surveyKeypadMayContinue(definition: Pick<SurveyDefinition, "questions">, keys: string): boolean {
+  // A number typed with a leading zero is no answer, so nothing follows a 0.
+  if (!keypadKeys.test(keys) || keys.length >= SURVEY_KEYPAD_MAX_KEYS || keys.startsWith("0")) return false;
+  const longer = Number(`${keys}0`);
+  return definition.questions.some((question) => {
+    if (!surveyQuestionOffersKeypad(question)) return false;
+    if (question.type === "nps") return longer <= SURVEY_NPS_MAX;
+    return question.type === "number" && (question.max === undefined || longer <= question.max);
+  });
 }
 
 /**

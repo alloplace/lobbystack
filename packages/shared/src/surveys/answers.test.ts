@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SURVEY_TEXT_ANSWER_MAX_LENGTH, surveyAnswerText, surveyAnswerValue, surveyKeypadValue } from "./answers";
+import { SURVEY_KEYPAD_MAX_KEYS, SURVEY_TEXT_ANSWER_MAX_LENGTH, surveyAnswerText, surveyAnswerValue, surveyKeypadMayContinue, surveyKeypadValue } from "./answers";
 import type { SurveyQuestion } from "./definition";
 import { visitSurvey } from "./testing";
 
@@ -77,6 +77,44 @@ describe("an answer pressed on the keypad", () => {
     expect(surveyKeypadValue({ ...question("service"), keypad: false }, "3")).toBeUndefined();
     expect(surveyKeypadValue(question("liked"), "1")).toBeUndefined();
     expect(surveyKeypadValue({ ...question("next_visit"), keypad: true }, "20270115")).toBeUndefined();
+  });
+});
+
+describe("whether an answer pressed on the keypad may go on to another key", () => {
+  const only = (...keys: string[]) => ({ questions: visitSurvey().questions.filter((entry) => keys.includes(entry.key)) });
+
+  it("doesn't on a survey whose keypad answers are one key each", () => {
+    const survey = only("service", "first_visit", "order");
+    for (const keys of ["0", "1", "2", "5", "9"]) expect(surveyKeypadMayContinue(survey, keys)).toBe(false);
+  });
+
+  it("does after a 1 on a survey with a 0 to 10 score, since 10 starts with it, and after no other key", () => {
+    const survey = only("recommend", "service", "order");
+    expect(surveyKeypadMayContinue(survey, "1")).toBe(true);
+    for (const keys of ["0", "2", "9", "10"]) expect(surveyKeypadMayContinue(survey, keys)).toBe(false);
+  });
+
+  it("does while a number can still grow inside its question's range", () => {
+    // The group's size, from 1 to 30.
+    expect(["1", "3", "4", "12", "30"].map((keys) => surveyKeypadMayContinue(only("party"), keys))).toEqual([true, true, false, false, false]);
+  });
+
+  it("does for a number with no upper end, up to the most keys an answer may have", () => {
+    const { max: _max, ...open } = question("party");
+    const survey = { questions: [open] };
+    expect(surveyKeypadMayContinue(survey, "4")).toBe(true);
+    expect(surveyKeypadMayContinue(survey, "9".repeat(SURVEY_KEYPAD_MAX_KEYS - 1))).toBe(true);
+    expect(surveyKeypadMayContinue(survey, "9".repeat(SURVEY_KEYPAD_MAX_KEYS))).toBe(false);
+  });
+
+  it("doesn't after a zero, which no longer answer starts with, or after anything that isn't digits", () => {
+    for (const keys of ["0", "01", "", "1#", "*", "1 "]) expect(surveyKeypadMayContinue(only("recommend", "party"), keys)).toBe(false);
+  });
+
+  it("leaves out a question that doesn't offer the keypad", () => {
+    const spoken = { questions: [{ ...question("recommend"), keypad: false }, { ...question("party"), keypad: false }] };
+    expect(surveyKeypadMayContinue(spoken, "1")).toBe(false);
+    expect(surveyKeypadMayContinue({ questions: [] }, "1")).toBe(false);
   });
 });
 
