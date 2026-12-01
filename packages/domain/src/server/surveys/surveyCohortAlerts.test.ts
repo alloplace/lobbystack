@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { SURVEY_COHORT_ALERT_KIND } from "@lobbystack/shared";
+
 import { defaultOperatorNotificationEventPreferences, operatorAlertEventKeys } from "../notifications";
-import { surveyCohortAlertKey, surveyCohortAlertText, SURVEY_COHORT_ALERT_KIND, type SurveyCohortAlertFacts } from "./surveyCohortAlerts";
+import { surveyCohortAlertText, type SurveyCohortAlertFacts } from "./surveyCohortAlerts";
 
 const facts: SurveyCohortAlertFacts = { survey: "Visit feedback", cohort: "Detractors", description: "", channel: "voice", test: false };
 
@@ -9,12 +11,6 @@ describe("the alert for a response that joins a cohort", () => {
   it("is one of the alerts a person takes or not, by email until they say otherwise", () => {
     expect(operatorAlertEventKeys).toContain(SURVEY_COHORT_ALERT_KIND);
     expect(defaultOperatorNotificationEventPreferences()[SURVEY_COHORT_ALERT_KIND]).toEqual({ email: true, sms: false });
-  });
-
-  it("has one key for a response in a cohort", () => {
-    expect(surveyCohortAlertKey("c1", "r1")).toBe("surveyCohort:c1:r1");
-    expect(surveyCohortAlertKey("c1", "r2")).not.toBe(surveyCohortAlertKey("c1", "r1"));
-    expect(surveyCohortAlertKey("c2", "r1")).not.toBe(surveyCohortAlertKey("c1", "r1"));
   });
 
   it("names the survey and the cohort in its message, which a text is all of", () => {

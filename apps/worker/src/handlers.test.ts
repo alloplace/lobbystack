@@ -789,12 +789,12 @@ describe("worker handlers", () => {
     const result = await handleJob({ ...notificationJob({ operatorDeliveryId: deliveryId }), businessId }, { domain, email: { sendTemplate } });
 
     expect(result).toEqual({ status: "completed", entityId: deliveryId });
-    // The email names the business and the alert, and links into the dashboard.
+    // The email names the business and the alert, with its key, and links into the dashboard.
     expect(sendTemplate).toHaveBeenCalledWith(expect.objectContaining({
       template: "operator_alert",
       to: "operator@example.test",
       subject: "New message",
-      variables: { message: "A caller left a message.", eventKind: "voiceMessage", appUrl: "https://app.example.test", businessName: "Maple Dental" },
+      variables: { message: "A caller left a message.", eventKind: "voiceMessage", eventKey: "voice:1", appUrl: "https://app.example.test", businessName: "Maple Dental" },
       idempotencyKey: `operator-notification:${deliveryId}`,
     }));
     expect(markOperatorNotificationSent).toHaveBeenCalledWith(domain, { businessId, deliveryId, providerMessageId: "email-123" });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { surveyCohortAlertKey } from "@lobbystack/shared";
+
 import { callTranscriptSubject, cancellationSubject, invitationSubject, packReminderSubject, promoEndingSubject, renderEmail, type CallTranscriptEmail, type RenderEmailInput, type TemplateName } from "./templates";
 
 const base = "https://app.example.test";
@@ -144,19 +146,30 @@ describe("alerts", () => {
     expect(html).not.toContain("<b>Saturdays</b>");
   });
 
-  it("lead to Surveys for a response that joined a cohort", () => {
+  it("open the response itself for one that joined a cohort, and Surveys when the alert's key doesn't name one", () => {
     const message = [
       'A response to the survey "Stay feedback" joined the cohort "Detractors". It came from a phone call.',
       "About the cohort: Call them back within a day.",
       "To read it, open the survey's results in Surveys and choose the cohort.",
     ];
-    const { text } = alert({ message: message.join("\n\n"), eventKind: "surveyCohort", businessName: "Maple Dental", appUrl: base }, "New survey response in Detractors");
-    expect(text).toBe([
+    const of = { surveyId: "11111111-1111-4111-8111-111111111111", cohortId: "22222222-2222-4222-8222-222222222222", responseId: "33333333-3333-4333-8333-333333333333" };
+    const key = surveyCohortAlertKey(of);
+    const sent = (eventKey?: string) => alert({ message: message.join("\n\n"), eventKind: "surveyCohort", ...(eventKey ? { eventKey } : {}), businessName: "Maple Dental", appUrl: base }, "New survey response in Detractors");
+    const reason = `You're receiving this email because your AlloPlace account has email alerts on for survey responses that join a cohort at Maple Dental. To choose which alerts you get, go to Settings > Notifications:\n${base}/settings/notifications`;
+    const page = `${base}/agent/surveys/${of.surveyId}/results`;
+    expect(sent(key).text).toBe([
       "Maple Dental\nNew survey response in Detractors",
       ...message,
-      `Open Surveys:\n${base}/agent/surveys`,
-      `You're receiving this email because your AlloPlace account has email alerts on for survey responses that join a cohort at Maple Dental. To choose which alerts you get, go to Settings > Notifications:\n${base}/settings/notifications`,
+      `Open the response:\n${page}?cohort=${of.cohortId}&response=${of.responseId}`,
+      reason,
     ].join("\n\n"));
+    expect(sent(key).html).toContain(`href="${page}?cohort=${of.cohortId}&amp;response=${of.responseId}"`);
+    // Without the key, or with one that names no response, the button opens the list of surveys.
+    for (const eventKey of [undefined, "surveyCohort:not-a-key", `surveyCohort:${of.cohortId}:${of.responseId}`]) {
+      expect(sent(eventKey).text).toBe(["Maple Dental\nNew survey response in Detractors", ...message, `Open Surveys:\n${base}/agent/surveys`, reason].join("\n\n"));
+    }
+    // Another kind of alert never reads its key as a response's.
+    expect(alert({ message: "A caller left a message.", eventKind: "voiceMessage", eventKey: key, businessName: "Maple Dental", appUrl: base }).text).toContain(`Open the dashboard:\n${base}/\n\n`);
   });
 
   it("keep a daily summary's list on separate lines", () => {

@@ -21,13 +21,13 @@ import {
   type Database,
   type DatabaseTransaction,
 } from "@lobbystack/db";
-import { SURVEY_DEFINITION_FORMAT, type SurveyCohortAlert, type SurveyCohortRule, type SurveyDefinition } from "@lobbystack/shared";
+import { SURVEY_DEFINITION_FORMAT, surveyCohortAlertKey, type SurveyCohortAlert, type SurveyCohortRule, type SurveyDefinition } from "@lobbystack/shared";
 
 import { defaultOperatorNotificationEventPreferences, queueDailyOperatorSummaries } from "../notifications";
 import { createReceptionistInTransaction } from "../receptionists";
 import { createBusiness } from "../tenancy";
 import { finishChatSurveyResponse, openChatSurveyResponse, saveChatSurveyAnswers } from "./surveyAnswers";
-import { surveyCohortAlertKey, surveyCohortAlertText } from "./surveyCohortAlerts";
+import { surveyCohortAlertText } from "./surveyCohortAlerts";
 import { createSurveyCohortInTransaction, readSurveyCohortSortJob, sortSurveyCohortsPage, updateSurveyCohortInTransaction } from "./surveyCohorts";
 import { saveCallSurveyFill } from "./surveyFill";
 import { startSurveyResponse } from "./surveyResponses";
@@ -124,6 +124,9 @@ const definition: SurveyDefinition = {
 
 type Survey = { surveyId: string; versionId: string };
 
+/** The key of the alert for a response in a cohort of a survey. */
+const keyOf = (survey: Survey, cohortId: string, responseId: string) => surveyCohortAlertKey({ surveyId: survey.surveyId, cohortId, responseId });
+
 async function published(tx: DatabaseTransaction, business: Business): Promise<Survey> {
   const survey = await owner(tx, business, async (actor) => {
     const created = await createSurveyInTransaction(tx, { ...actor, survey: { name: "Visit feedback", draft: definition } });
@@ -202,8 +205,8 @@ describe.skipIf(!testUrl)("the team's alert for a response that joins a cohort, 
       // One alert for each cohort it joined, to each person who takes it: by email, as an alert goes until someone says otherwise.
       const to = [cafe, reader].sort((a, b) => a.userId.localeCompare(b.userId));
       const expected = [
-        { eventKey: surveyCohortAlertKey(low.id, unhappy), ...surveyCohortAlertText({ survey: "Visit feedback", cohort: "Detractors", description: "Call them back within a day", channel: "voice", test: false }) },
-        { eventKey: surveyCohortAlertKey(waited.id, unhappy), ...surveyCohortAlertText({ survey: "Visit feedback", cohort: "Kept waiting", description: "", channel: "voice", test: false }) },
+        { eventKey: keyOf(survey, low.id, unhappy), ...surveyCohortAlertText({ survey: "Visit feedback", cohort: "Detractors", description: "Call them back within a day", channel: "voice", test: false }) },
+        { eventKey: keyOf(survey, waited.id, unhappy), ...surveyCohortAlertText({ survey: "Visit feedback", cohort: "Kept waiting", description: "", channel: "voice", test: false }) },
       ].sort((a, b) => a.eventKey.localeCompare(b.eventKey));
       expect(queued).toEqual(expected.flatMap((alert) => to.map((person) => ({ userId: person.userId, eventKind: "surveyCohort", channel: "email", destination: person.email, ...alert }))));
       // The words carry no answer: neither the score nor what the rule compared it with.
@@ -224,7 +227,7 @@ describe.skipIf(!testUrl)("the team's alert for a response that joins a cohort, 
       const low = await addCohort(tx, cafe, survey, { name: "Detractors", rule: detractors, alert: "team" });
       const tried = await called(tx, cafe, survey, [said("recommend", 2)], "partial", { channel: "web_voice", test: true });
       const [alert] = await alerts(tx, cafe);
-      expect(alert).toMatchObject({ userId: cafe.userId, eventKey: surveyCohortAlertKey(low.id, tried), subject: "Test survey response in Detractors" });
+      expect(alert).toMatchObject({ userId: cafe.userId, eventKey: keyOf(survey, low.id, tried), subject: "Test survey response in Detractors" });
       expect(alert?.body).toContain("A test response to the survey \"Visit feedback\" joined the cohort \"Detractors\".");
       expect(await alerts(tx, cafe)).toHaveLength(1);
     });
@@ -243,8 +246,8 @@ describe.skipIf(!testUrl)("the team's alert for a response that joins a cohort, 
       const responseId = opened!.responseId;
       const of = { businessId: cafe.businessId, responseId, definition, context: { today: "2026-12-01" } };
       const save = (answers: Parameters<typeof saveChatSurveyAnswers>[1]["answers"]) => asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...of, answers }));
-      const forLow = surveyCohortAlertKey(low.id, responseId);
-      const forHigh = surveyCohortAlertKey(high.id, responseId);
+      const forLow = keyOf(survey, low.id, responseId);
+      const forHigh = keyOf(survey, high.id, responseId);
 
       // A low score with questions still to come: the response is under way, and nobody is told yet.
       expect((await save([{ key: "recommend", status: "answered", value: 4 }]))?.status).toBe("started");
@@ -306,11 +309,11 @@ describe.skipIf(!testUrl)("the team's alert for a response that joins a cohort, 
       expect(await alerts(tx, cafe)).toEqual([]);
       // The next one to join is told of.
       const after = await called(tx, cafe, survey, [said("recommend", 9)], "completed");
-      expect(await alertKeys(tx, cafe)).toEqual([surveyCohortAlertKey(high.id, after)]);
+      expect(await alertKeys(tx, cafe)).toEqual([keyOf(survey, high.id, after)]);
       // Turned off again, the cohort goes quiet.
       await owner(tx, cafe, (actor) => updateSurveyCohortInTransaction(tx, { ...actor, surveyId: survey.surveyId, cohortId: high.id, patch: { alert: "none" } }));
       await called(tx, cafe, survey, [said("recommend", 10)], "completed");
-      expect(await alertKeys(tx, cafe)).toEqual([surveyCohortAlertKey(high.id, after)]);
+      expect(await alertKeys(tx, cafe)).toEqual([keyOf(survey, high.id, after)]);
     });
   });
 

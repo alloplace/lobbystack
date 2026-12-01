@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { surveyCohorts, surveyResponses, surveys, type DatabaseTransaction } from "@lobbystack/db";
-import type { SurveyResponseChannel } from "@lobbystack/shared";
+import { SURVEY_COHORT_ALERT_KIND, surveyCohortAlertKey, type SurveyResponseChannel } from "@lobbystack/shared";
 
 import { queueOperatorAlertInTransaction, type OperatorAlertEventKey } from "../notifications";
 import type { SurveyCohortJoin } from "./surveyCohorts";
@@ -17,23 +17,20 @@ import type { SurveyCohortJoin } from "./surveyCohorts";
 // a rule changes tells nobody, and neither does turning a cohort's alert on:
 // the responses already in the cohort are not news.
 //
-// A response is told of once for a cohort. The alert's key names the two, and
-// an alert whose key was used before is dropped, so a chat's response that
-// leaves a cohort when its visitor goes on, and joins it again when they
-// stop, sends nothing more.
+// A response is told of once for a cohort. The alert's key names the two
+// (surveyCohortAlertKey in the shared package), and an alert whose key was
+// used before is dropped, so a chat's response that leaves a cohort when its
+// visitor goes on, and joins it again when they stop, sends nothing more. The
+// key names their survey as well: an email's button to the response is built
+// from the key alone.
 //
 // The alert names the survey and the cohort and says where the response came
 // from. It carries no answer and none of the respondent's words: an alert
 // leaves the dashboard as an email or a text, and what someone told a survey
 // stays on its results page.
 
-/** The alert's kind, as a person's notification settings name it. */
-export const SURVEY_COHORT_ALERT_KIND = "surveyCohort" satisfies OperatorAlertEventKey;
-
-/** What makes an alert the only one for its response in its cohort. */
-export function surveyCohortAlertKey(cohortId: string, responseId: string): string {
-  return `${SURVEY_COHORT_ALERT_KIND}:${cohortId}:${responseId}`;
-}
+/** The alert's kind is one of those a person's notification settings list. */
+const KIND = SURVEY_COHORT_ALERT_KIND satisfies OperatorAlertEventKey;
 
 /** What an alert says of a response and the cohort it joined. */
 export type SurveyCohortAlertFacts = {
@@ -82,13 +79,13 @@ export function surveyCohortAlertText(facts: SurveyCohortAlertFacts): { subject:
 export async function queueSurveyCohortAlertsInTransaction(tx: DatabaseTransaction, input: { businessId: string; responseId: string; joins: readonly SurveyCohortJoin[] }): Promise<void> {
   const joined = [...new Set(input.joins.filter((join) => join.responseId === input.responseId).map((join) => join.cohortId))];
   if (!joined.length) return;
-  const alerts = await tx.select({ cohortId: surveyCohorts.id, cohort: surveyCohorts.name, description: surveyCohorts.description, survey: surveys.name, channel: surveyResponses.channel, test: surveyResponses.isTest })
+  const alerts = await tx.select({ surveyId: surveys.id, cohortId: surveyCohorts.id, cohort: surveyCohorts.name, description: surveyCohorts.description, survey: surveys.name, channel: surveyResponses.channel, test: surveyResponses.isTest })
     .from(surveyCohorts)
     .innerJoin(surveys, and(eq(surveys.businessId, surveyCohorts.businessId), eq(surveys.id, surveyCohorts.surveyId)))
     .innerJoin(surveyResponses, and(eq(surveyResponses.businessId, surveyCohorts.businessId), eq(surveyResponses.surveyId, surveyCohorts.surveyId)))
     .where(and(eq(surveyCohorts.businessId, input.businessId), eq(surveyResponses.id, input.responseId), eq(surveyCohorts.alert, "team"), inArray(surveyCohorts.id, joined)))
     .orderBy(asc(surveyCohorts.createdAt), asc(surveyCohorts.id));
   for (const alert of alerts) {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: SURVEY_COHORT_ALERT_KIND, eventKey: surveyCohortAlertKey(alert.cohortId, input.responseId), ...surveyCohortAlertText(alert) });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: KIND, eventKey: surveyCohortAlertKey({ surveyId: alert.surveyId, cohortId: alert.cohortId, responseId: input.responseId }), ...surveyCohortAlertText(alert) });
   }
 }

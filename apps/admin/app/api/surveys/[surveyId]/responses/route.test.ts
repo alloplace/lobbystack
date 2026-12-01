@@ -47,12 +47,19 @@ describe("listing a survey's responses", () => {
     expect(fixture.list).toHaveBeenLastCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: { cohortId: DETRACTORS }, limit: 50 });
   });
 
+  it("takes the id of the one response a link opens", async () => {
+    const one = "00000000-0000-4000-8000-0000000000F2";
+    await read(`&response=${one}`);
+    expect(fixture.list).toHaveBeenCalledWith(tx, { businessId: "business", surveyId: SURVEY, filter: {}, only: one.toLowerCase() });
+  });
+
   it.each([
     ["&limit=0", "invalid_limit"],
     ["&limit=201", "invalid_limit"],
     ["&cursor=nonsense", "invalid_cursor"],
     ["&channel=fax", "invalid_channel"],
     ["&cohort=detractors", "invalid_cohort"],
+    ["&response=12", "invalid_response"],
     ["&to=2026-13-01", "invalid_period"],
   ])("refuses %s before opening a transaction", async (query, code) => {
     const response = await read(query);

@@ -781,8 +781,8 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
             providerMessageId = (await dependencies.email.sendTemplate({ template: "call_transcript", to: call.to, subject: callTranscriptSubject(call.email), variables: {}, callTranscript: call.email, replyTo: call.replyTo, appName: await deploymentAppName(dependencies.domain.db), idempotencyKey: `operator-notification:${delivery.id}` })).messageId;
           } else {
             if (!dependencies.email) throw new Error("Operator email delivery is not configured.");
-            // The email says which business and alert it's about, and links to where to act on it.
-            const variables = { message: delivery.body, eventKind: delivery.eventKind, appUrl: process.env.APP_BASE_URL ?? "http://localhost:3000", ...(delivery.businessName ? { businessName: delivery.businessName } : {}) };
+            // The email says which business and alert it's about, and links to where to act on it: for some kinds, the page the alert's key names.
+            const variables = { message: delivery.body, eventKind: delivery.eventKind, eventKey: delivery.eventKey, appUrl: process.env.APP_BASE_URL ?? "http://localhost:3000", ...(delivery.businessName ? { businessName: delivery.businessName } : {}) };
             providerMessageId = (await dependencies.email.sendTemplate({ template: "operator_alert", to: delivery.destination, subject: delivery.subject, variables, appName: await deploymentAppName(dependencies.domain.db), idempotencyKey: `operator-notification:${delivery.id}` })).messageId;
           }
           await markOperatorNotificationSent(dependencies.domain, { businessId, deliveryId: delivery.id, providerMessageId });

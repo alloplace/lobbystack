@@ -227,7 +227,7 @@ async function scene(tx: DatabaseTransaction) {
   await respond(tx, { businessId: bakery.businessId, surveyId: theirs.surveyId, versionId: theirs.v2, at: "2026-11-03T20:00:00Z", answers: [["recommend", "answered", 3], ["why", "answered", "Stale bread"]] });
 
   const results = (filter?: SurveyResultsFilter) => owner(tx, cafe, ({ businessId }) => getSurveyResultsInTransaction(tx, { businessId, surveyId: survey.surveyId, filter }));
-  const list = (input: { filter?: SurveyResultsFilter; cursor?: string | null; limit?: number } = {}) => owner(tx, cafe, ({ businessId }) => listSurveyResponsesInTransaction(tx, { businessId, surveyId: survey.surveyId, ...input }));
+  const list = (input: { filter?: SurveyResultsFilter; cursor?: string | null; limit?: number; only?: string } = {}) => owner(tx, cafe, ({ businessId }) => listSurveyResponsesInTransaction(tx, { businessId, surveyId: survey.surveyId, ...input }));
   return { cafe, bakery, survey, theirs, of, door: door!.id, windowSign: windowSign!.id, ada: ada!.id, ben: ben!.id, callId: call!.id, conversationId: conversation!.id, ids: { phone, chat, browser, declined, started, test }, results, list };
 }
 
@@ -529,6 +529,29 @@ describe.skipIf(!testUrl)("a survey's results, against PostgreSQL under RLS", ()
       const rest = (await list({ filter: { channel: "voice" }, limit: 4, cursor: first.nextCursor }))!;
       expect([...first.responses, ...rest.responses].map((response) => response.id)).toEqual([burst[2], burst[1], burst[0], ...twins, ids.started, ids.declined, ids.phone]);
       expect(rest.nextCursor).toBeNull();
+    });
+  });
+
+  it("gives one response by its id, whatever the view leaves out, and none that another survey has", async () => {
+    await rollbackTest(async (tx) => {
+      const { cafe, bakery, theirs, ids, list } = await scene(tx);
+      const one = (await list({ only: ids.chat }))!;
+      expect(one.responses.map((response) => response.id)).toEqual([ids.chat]);
+      expect(one.responses[0]!.answers.map((answer) => answer.questionKey)).toContain("recommend");
+      expect(one.versions.map((version) => version.version)).toEqual([1]);
+      expect(one.nextCursor).toBeNull();
+      // The team's own test, which the list leaves out, is given to a link that names it.
+      expect((await list({ only: ids.test }))!.responses).toMatchObject([{ id: ids.test, test: true }]);
+      // So is a response the rest of the query would leave out: another day's, from another channel.
+      expect((await list({ only: ids.phone, filter: { from: "2026-11-05", to: "2026-11-05", channel: "web_chat" }, limit: 1 }))!.responses.map((response) => response.id)).toEqual([ids.phone]);
+      // An id the survey doesn't have gives none, though the survey is there.
+      expect(await list({ only: randomUUID() })).toEqual({ responses: [], versions: [], nextCursor: null });
+      // Another business's response is none of this survey's, and this business's is none of theirs.
+      const [stale] = await tx.select({ id: surveyResponses.id }).from(surveyResponses).where(eq(surveyResponses.surveyId, theirs.surveyId));
+      expect((await list({ only: stale!.id }))!.responses).toEqual([]);
+      expect(await owner(tx, cafe, () => listSurveyResponsesInTransaction(tx, { businessId: bakery.businessId, surveyId: theirs.surveyId, only: stale!.id }))).toBeNull();
+      expect((await owner(tx, bakery, ({ businessId }) => listSurveyResponsesInTransaction(tx, { businessId, surveyId: theirs.surveyId, only: ids.chat })))!.responses).toEqual([]);
+      expect((await owner(tx, bakery, ({ businessId }) => listSurveyResponsesInTransaction(tx, { businessId, surveyId: theirs.surveyId, only: stale!.id })))!.responses.map((response) => response.id)).toEqual([stale!.id]);
     });
   });
 

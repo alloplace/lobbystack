@@ -508,15 +508,21 @@ function decodeCursor(value: string): ResponseCursor {
   throw invalid("cursor isn't one this list gave. Start again from the first page.", "invalid_cursor");
 }
 
-/** Reads the page a list request asks for: `cursor` from the page before, and `limit`, up to 200. */
-export function readSurveyResponsesPage(query: URLSearchParams): { cursor?: string; limit?: number } {
+/**
+ * Reads the page a list request asks for: `cursor` from the page before, and
+ * `limit`, up to 200. Or `response`, the id of the one response a link to it
+ * names, which the list then holds alone.
+ */
+export function readSurveyResponsesPage(query: URLSearchParams): { cursor?: string; limit?: number; only?: string } {
   const cursor = query.get("cursor")?.trim();
   const limit = query.get("limit")?.trim();
+  const only = query.get("response")?.trim().toLowerCase();
+  if (only && !isUuid(only)) throw invalid("response must be a response's id.", "invalid_response");
   if (limit && !/^\d{1,3}$/.test(limit)) throw invalid(`limit must be a whole number from 1 to ${SURVEY_RESPONSES_MAX_PAGE_SIZE}.`, "invalid_limit");
   const size = limit ? Number(limit) : undefined;
   if (size !== undefined && (size < 1 || size > SURVEY_RESPONSES_MAX_PAGE_SIZE)) throw invalid(`limit must be a whole number from 1 to ${SURVEY_RESPONSES_MAX_PAGE_SIZE}.`, "invalid_limit");
   if (cursor) decodeCursor(cursor);
-  return { ...(cursor ? { cursor } : {}), ...(size !== undefined ? { limit: size } : {}) };
+  return { ...(cursor ? { cursor } : {}), ...(size !== undefined ? { limit: size } : {}), ...(only ? { only } : {}) };
 }
 
 type ResponseRow = {
@@ -544,10 +550,14 @@ const isAnswerSource = (value: unknown): value is SurveyAnswerSource => (surveyA
  * this one is asked with `nextCursor`, which names the last response given
  * by its start, to the microsecond the database keeps, and its id: responses
  * that come in meanwhile shift nothing.
+ *
+ * With `only`, the list is the one response of the survey that has that id,
+ * or none: whatever the view leaves out, a test conversation among them. It
+ * is what a link to a response opens, such as the one in an alert's email.
  */
 export async function listSurveyResponsesInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; surveyId: string; filter?: SurveyResultsFilter | undefined; cursor?: string | null | undefined; limit?: number | undefined },
+  input: { businessId: string; surveyId: string; filter?: SurveyResultsFilter | undefined; cursor?: string | null | undefined; limit?: number | undefined; only?: string | undefined },
 ): Promise<SurveyResponsePage | null> {
   const found = await readSurvey(tx, input);
   if (!found) return null;
@@ -560,7 +570,7 @@ export async function listSurveyResponsesInTransaction(
       ${microseconds(sql`r.started_at`)} as "startedAt", ${microseconds(sql`r.ended_at`)} as "endedAt",
       r.receptionist_id as "receptionistId", r.entry_link_id as "signId", r.call_id as "callId", r.conversation_id as "conversationId", r.contact_id as "contactId"
     from public.survey_responses r
-    where ${inView(scope)}${cursor ? sql` and (r.started_at, r.id) < (${cursor.t}::timestamptz, ${cursor.i}::uuid)` : sql``}
+    where ${input.only ? sql`r.business_id = ${scope.businessId}::uuid and r.survey_id = ${scope.surveyId}::uuid and r.id = ${input.only}::uuid` : sql`${inView(scope)}${cursor ? sql` and (r.started_at, r.id) < (${cursor.t}::timestamptz, ${cursor.i}::uuid)` : sql``}`}
     order by r.started_at desc, r.id desc
     limit ${limit + 1}
   `)).rows;

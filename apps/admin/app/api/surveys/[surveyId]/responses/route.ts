@@ -9,7 +9,9 @@ export const dynamic = "force-dynamic";
 // page's list and its CSV export. Anyone on the team reads them. The query
 // takes the results' filter (from, to, channel, receptionist, sign, language,
 // cohort, tests), limit, up to 200, and cursor, the nextCursor of the page
-// before.
+// before. With response, a response's id, it gives that one alone whatever
+// the filter leaves out, for a link that opens it: a page of one, or of none
+// when the survey doesn't have it.
 
 type Params = { params: Promise<{ surveyId: string }> };
 

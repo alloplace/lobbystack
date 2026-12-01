@@ -89,6 +89,15 @@ describe("a page of responses read from a request", () => {
     expect(page("limit=1")).toEqual({ limit: 1 });
   });
 
+  it("takes the id of the one response a link names, and refuses anything else", () => {
+    expect(page("response=0F9B2C4E-1A2B-4C3D-8E9F-001122334455")).toEqual({ only: "0f9b2c4e-1a2b-4c3d-8e9f-001122334455" });
+    expect(page("response=%200f9b2c4e-1a2b-4c3d-8e9f-001122334455&limit=5")).toEqual({ only: "0f9b2c4e-1a2b-4c3d-8e9f-001122334455", limit: 5 });
+    expect(page("response=")).toEqual({});
+    for (const query of ["response=latest", "response=0f9b2c4e", "response=0f9b2c4e-1a2b-4c3d-8e9f-001122334455%27--"]) {
+      expect(refused(() => page(query))).toMatchObject({ status: 400, code: "invalid_response" });
+    }
+  });
+
   it("refuses a size or a cursor that isn't one", () => {
     for (const query of ["limit=0", `limit=${SURVEY_RESPONSES_MAX_PAGE_SIZE + 1}`, "limit=ten", "limit=-5", "limit=1.5", "limit=1000"]) {
       expect(refused(() => page(query))).toMatchObject({ status: 400, code: "invalid_limit" });

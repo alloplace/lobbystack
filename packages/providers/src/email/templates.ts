@@ -1,4 +1,4 @@
-import { billingProviderNames, intlLocale, normalizeInterfaceLocale, withoutCardAndIdNumbers, type BrandImage, type InterfaceLocale } from "@lobbystack/shared";
+import { billingProviderNames, intlLocale, normalizeInterfaceLocale, readSurveyCohortAlertKey, SURVEY_COHORT_ALERT_KIND, surveyResultsPath, withoutCardAndIdNumbers, type BrandImage, type InterfaceLocale } from "@lobbystack/shared";
 
 import { CALL_EMAIL_COPY, type CallEmailCopy } from "./callEmailCopy";
 
@@ -763,7 +763,7 @@ const ALERTS: Record<string, { path: string; label: string; about: string }> = {
   widgetChat: { path: "/messages", label: "Open Messages", about: "website chat messages" },
   widgetChatLimit: { path: "/messages", label: "Open Messages", about: "the website chat's daily limit" },
   liveChatRequest: { path: "/messages", label: "Open Messages", about: "visitors asking for a person" },
-  // Surveys lists every survey, and a survey's results show its cohorts.
+  // The button opens the response itself when the alert's key comes with it (operatorAlert), and the list of surveys without.
   surveyCohort: { path: "/agent/surveys", label: "Open Surveys", about: "survey responses that join a cohort" },
   transferFailed: { path: "/calls", label: "Open Calls", about: "failed call transfers" },
   calendarSync: { path: "/integrations", label: "Open Integrations", about: "calendar sync issues" },
@@ -775,14 +775,17 @@ const ALERTS: Record<string, { path: string; label: string; about: string }> = {
  * An alert to a business's team. Its subject and message are written in
  * English when the alert is queued, the same words a text alert gets, so the
  * email around them is in English too. The worker adds the business, the
- * kind of alert and the dashboard's address; without them the email is just
- * the message.
+ * kind of alert, its key and the dashboard's address; without them the email
+ * is just the message.
  */
 function operatorAlert({ app, heading }: { app: string; heading: string }, variables: Record<string, string>): EmailContent {
   const message = variables.message?.trim() || `${app} notification`;
   const business = variables.businessName?.trim();
   const kind = variables.eventKind ?? "";
   const alert = ALERTS[kind];
+  // A survey response's alert is keyed by what its page needs: the survey's results, at the cohort, with the response open.
+  const response = kind === SURVEY_COHORT_ALERT_KIND ? readSurveyCohortAlertKey(variables.eventKey) : undefined;
+  const button = response ? { label: "Open the response", path: surveyResultsPath(response.surveyId, response) } : alert;
   const base = variables.appUrl ? withoutTrailingSlashes(variables.appUrl) : undefined;
   const paragraphs = paragraphsOf(message);
   const blocks: Block[] = kind === "widgetChat"
@@ -792,7 +795,7 @@ function operatorAlert({ app, heading }: { app: string; heading: string }, varia
       { kind: "paragraph", text: "You get one alert per chat each day, so later messages in this chat today won't send another email. Open Messages to read the whole chat and reply." },
     ]
     : paragraphs.map((text): Block => ({ kind: "paragraph", text }));
-  if (alert && base) blocks.push({ kind: "button", label: alert.label, url: `${base}${alert.path}` });
+  if (button && base) blocks.push({ kind: "button", label: button.label, url: `${base}${button.path}` });
   const settings = base ? { label: "Settings > Notifications", url: `${base}/settings/notifications` } : undefined;
   const goTo = settings ? "go to" : "go to Settings > Notifications.";
   const reason = !business || !alert
