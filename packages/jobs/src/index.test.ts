@@ -121,6 +121,15 @@ describe("enqueueJob job ids", () => {
     expect(options).toMatchObject({ attempts: 12, backoff: { type: "exponential", delay: 5_000 } });
   });
 
+  it("retries the sorting of a survey's responses into its cohorts for hours on the default queue, since nothing queues it again", async () => {
+    expect(queueForJobType["survey.sortCohorts"]).toBe("default");
+    const { queue, add } = createQueueStub("default");
+    const chain = "survey-cohort:3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f40:sort:2";
+    await enqueueJob(queue, { type: "survey.sortCohorts", businessId: "3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f3e", payload: { surveyId: "3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f3f", chain }, idempotencyKey: chain });
+    const [, , options] = add.mock.calls[0] as unknown as [string, unknown, Record<string, unknown>];
+    expect(options).toMatchObject({ attempts: 12, backoff: { type: "exponential", delay: 5_000 } });
+  });
+
   it("retries closing a pack's payment page a plan's start closed for longer than the page stays open, so nobody pays on it meanwhile", async () => {
     expect(queueForJobType["billing.closePackCheckout"]).toBe("critical");
     const { queue, add } = createQueueStub("critical");

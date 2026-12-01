@@ -32,8 +32,8 @@ import { ExtractionLimitError, extractDocumentTextInChildProcess, type OcrRecord
 import { keepOpeningsRecorded, type GreetingRecordings } from "./greetingRecordings";
 import { isLivePrototypeEnabled, type LiveRecoveryOutcome } from "./liveCalls";
 import { reconcileBusinessCalendar, syncAppointmentCalendar, type CalendarOperations } from "./calendarJobs";
-import { runTranslationJob, translateCallForSummary } from "./conversationTranslations";
-import { runSurveyFillJob } from "./surveyFill";
+import { translateCallForSummary } from "./conversationTranslations";
+import { jobModules } from "./jobModules";
 import { getMeter, logEvent, reportError, reportWarning, withCallContext } from "@lobbystack/telemetry/node";
 import { bucketOutboxBacklog, getPostHogDistinctIdForBusinessSystem, redactTelemetryProperties, type TelemetryProperties } from "@lobbystack/telemetry";
 import { refreshActivity } from "./activity";
@@ -881,9 +881,9 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
       return { status: result.finalized ? "completed" : "skipped", entityId: result.sessionId ?? callId };
     }
     case "conversation.translate":
-      return await runTranslationJob(dependencies, job);
     case "survey.fill":
-      return await runSurveyFillJob(dependencies, job);
+    case "survey.sortCohorts":
+      return await jobModules[job.type](dependencies, job);
     case "conversation.expireTeamRequest": {
       // A website visitor asked for a person: hand the chat back to the receptionist if nobody joined.
       const conversationId = String(job.payload.conversationId ?? "");

@@ -298,6 +298,7 @@ export const queueForJobType = {
   "conversation.translate": "default",
   "conversation.expireTeamRequest": "default",
   "survey.fill": "default",
+  "survey.sortCohorts": "default",
   "privacy.scrubMessage": "maintenance",
   "privacy.deleteRecording": "maintenance",
   "privacy.cleanupPendingUpload": "maintenance",
