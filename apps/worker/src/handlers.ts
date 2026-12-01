@@ -37,7 +37,7 @@ import { getMeter, logEvent, reportError, reportWarning, withCallContext } from 
 import { bucketOutboxBacklog, getPostHogDistinctIdForBusinessSystem, redactTelemetryProperties, type TelemetryProperties } from "@lobbystack/telemetry";
 import { refreshActivity } from "./activity";
 import { billingJobs } from "./billing";
-import { starterKnowledgeJobs } from "./starterKnowledge";
+import { isStarterKnowledgeJob, starterKnowledgeJobs } from "./starterKnowledge";
 import { businessIdOrThrow } from "./jobInput";
 
 const ragMeter = getMeter("lobbystack-rag");
@@ -291,6 +291,7 @@ export async function handleJob(job: JobEnvelope, dependencies: WorkerDependenci
 
 async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, execution: JobExecution = {}): Promise<JobResult> {
   const businessId = job.businessId;
+  if (isStarterKnowledgeJob(job.type)) return await starterKnowledgeJobs[job.type](job, dependencies, execution);
   switch (job.type) {
     case "phoneVerification.send": {
       // Retired onboarding step. Drain a queued send without contacting a
@@ -400,10 +401,6 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
       const result = await indexKnowledgeText(dependencies, { businessId, documentId, text });
       return { status: "completed", entityId: `${documentId}:${result.chunkCount}` };
     }
-    case "knowledge.loadStarter":
-    case "knowledge.refreshStarterFacts":
-    case "knowledge.upgradeStarter":
-      return await starterKnowledgeJobs[job.type](job, dependencies, execution);
     case "knowledge.crawlWebsite": {
       const url = String(job.payload.url ?? job.payload.websiteUrl ?? "").trim();
       const documentId = typeof job.payload.documentId === "string" ? job.payload.documentId : undefined;

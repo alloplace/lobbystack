@@ -56,3 +56,8 @@ export const starterKnowledgeJobs: Record<StarterKnowledgeJobType, StarterKnowle
   "knowledge.refreshStarterFacts": refreshFacts,
   "knowledge.upgradeStarter": upgradeStarter,
 };
+
+/** Whether a job is one of these, which handlers.ts sends here before its switch. */
+export function isStarterKnowledgeJob(type: string): type is StarterKnowledgeJobType {
+  return Object.hasOwn(starterKnowledgeJobs, type);
+}
