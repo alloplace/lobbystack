@@ -9,14 +9,15 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import { buildBrowserSessionConfig, buildPhoneSessionConfig, callerIsDone, createAgentModel, createReceptionistAgent, LIVE_MODEL, LIVE_VOICE, LiveCallController, liveDelegationEnvironment, recordGreeting, recordingMs, saysGoodbye, surveyCallSetup, type CallControl, type LiveCallSummary } from "@lobbystack/agent-core";
+import { buildBrowserSessionConfig, buildPhoneSessionConfig, callerIsDone, createAgentModel, createReceptionistAgent, createSurveyAnswerReader, LIVE_MODEL, LIVE_VOICE, LiveCallController, liveDelegationEnvironment, recordGreeting, recordingMs, saysGoodbye, surveyCallSetup, type CallControl, type LiveCallSummary } from "@lobbystack/agent-core";
 import { snapshotForReceptionist } from "@lobbystack/domain";
-import { callOpening, demoSnapshot, isLiveModel, LIVE_MODELS, type BusinessContextSnapshot, type LiveModel } from "@lobbystack/shared";
+import { callOpening, demoSnapshot, isLiveModel, LIVE_MODELS, type BusinessContextSnapshot, type LiveModel, type SurveyFillTurn } from "@lobbystack/shared";
 import OpenAI from "openai";
 import type { SidebandWS } from "openai/resources/live/sideband/ws";
 import { LiveWS } from "openai/resources/live/ws";
 
 import { findScenarios, OPENING, type CallScenario } from "./scenarios";
+import { describeSurveyReading, readSurveyRun, type SurveyRunReading } from "./survey-reading";
 import { scenarioSnapshot } from "./survey-scenarios";
 
 const RATE = 24_000;
@@ -80,6 +81,8 @@ if (values["recorded-greeting"]) {
 }
 const model = createAgentModel(liveDelegationEnvironment());
 if (!model) throw new Error("No delegation model: set OPENAI_API_KEY or the AI_CHAT_* variables.");
+// The text model that reads a finished survey call's answers, as the worker's survey.fill job does (docs/features/surveys.md).
+const surveyReader = createSurveyAnswerReader();
 
 // μ-law, as on a phone line.
 function mulaw(sample: number): number {
@@ -137,7 +140,7 @@ function sessionConfig(view: BusinessContextSnapshot, greetingRecorded: boolean)
   return session;
 }
 
-type RunResult = { scenario: CallScenario; passed: boolean; greetedAfterMs?: number; greetingCommands: number; recordingPlayed: boolean; afterRecording?: string; ended: boolean; endedAfterMs?: number; handOvers: string[]; checks: boolean[]; goodbyes: number; replies: string[]; forbidden?: string; unheard?: string; unsaid?: string; keys?: { answers: number; notices: number }; limitWarningMs?: number; wrapUp?: LiveCallSummary["wrapUp"]; error?: string };
+type RunResult = { scenario: CallScenario; passed: boolean; reading?: SurveyRunReading | { failed: string }; greetedAfterMs?: number; greetingCommands: number; recordingPlayed: boolean; afterRecording?: string; ended: boolean; endedAfterMs?: number; handOvers: string[]; checks: boolean[]; goodbyes: number; replies: string[]; forbidden?: string; unheard?: string; unsaid?: string; keys?: { answers: number; notices: number }; limitWarningMs?: number; wrapUp?: LiveCallSummary["wrapUp"]; error?: string };
 
 async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentModel: NonNullable<typeof model>): Promise<RunResult> {
   // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey.
@@ -172,6 +175,8 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
   // (live/keypadAnswers.ts): more notices than answers means it left one unspoken.
   let keyAnswers = 0;
   let keypadNotices = 0;
+  // The call's turns as the worker would save them, with a caller's key presses as notes: what a survey call's answers are read from.
+  const turns: SurveyFillTurn[] = [];
   ws.on("session.instructions.appended", (event) => { if (event.client_event_id?.startsWith("keypad_")) keypadNotices += 1; });
 
   const flushReply = () => {
@@ -216,6 +221,7 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
       // As the worker does, the time limit ends the call with a goodbye.
       ...(scenario.limitMs ? { maxDurationMs: scenario.limitMs, onTimeout: (reason) => void controller.wrapUp(reason) } : {}),
       onDelegation: (timing) => { if (timing.offsetMs + timelineLagMs >= scenarioStartMs) handOvers.push(timing.tools.join("+") || "reply"); },
+      onTurn: (turn) => { turns.push({ respondent: turn.speaker === "caller", text: turn.text }); },
       onGreeting: (event) => {
         if (event.step === "sent" && event.trigger !== "recording") greetingCommands += 1;
         // A recording writes no transcript, so the greeting counts from when OpenAI started it.
@@ -328,7 +334,12 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
     const summary = ended === undefined ? undefined : await closed;
     const politeEnd = !scenario.limitMs || (summary?.wrapUp?.hangup === "goodbye_played" && goodbyes > 0);
     const passed = (scenario.expect === "ends" ? ended !== undefined : ended === undefined) && forbidden === undefined && unheard === undefined && unsaid === undefined && !spokeAfterRecording && politeEnd;
-    return { scenario, passed, ...(greetedAfterMs !== undefined ? { greetedAfterMs } : {}), greetingCommands, recordingPlayed, ...(spokeAfterRecording ? { afterRecording: spokeAfterRecording } : {}), ended: ended !== undefined, ...(endedAfterMs !== undefined ? { endedAfterMs } : {}), handOvers, checks, goodbyes, replies, ...(forbidden ? { forbidden } : {}), ...(unheard ? { unheard: String(unheard) } : {}), ...(unsaid ? { unsaid: String(unsaid) } : {}), ...(keyAnswers ? { keys: { answers: keyAnswers, notices: keypadNotices } } : {}), ...(summary?.limitWarningMs !== undefined ? { limitWarningMs: summary.limitWarningMs } : {}), ...(summary?.wrapUp ? { wrapUp: summary.wrapUp } : {}) };
+    // A survey call's answers are read from its transcript once it is over. A run whose caller said every line is read
+    // the same way, and compared with what the caller answered. It never changes whether the run passed.
+    const reading = scenario.survey && scenario.reading && surveyReader && unheard === undefined
+      ? await readSurveyRun(surveyReader, { definition: scenario.survey, turns, callDay: new Date().toISOString().slice(0, 10), expected: scenario.reading }).catch((error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }))
+      : undefined;
+    return { scenario, passed, ...(reading ? { reading } : {}), ...(greetedAfterMs !== undefined ? { greetedAfterMs } : {}), greetingCommands, recordingPlayed, ...(spokeAfterRecording ? { afterRecording: spokeAfterRecording } : {}), ended: ended !== undefined, ...(endedAfterMs !== undefined ? { endedAfterMs } : {}), handOvers, checks, goodbyes, replies, ...(forbidden ? { forbidden } : {}), ...(unheard ? { unheard: String(unheard) } : {}), ...(unsaid ? { unsaid: String(unsaid) } : {}), ...(keyAnswers ? { keys: { answers: keyAnswers, notices: keypadNotices } } : {}), ...(summary?.limitWarningMs !== undefined ? { limitWarningMs: summary.limitWarningMs } : {}), ...(summary?.wrapUp ? { wrapUp: summary.wrapUp } : {}) };
   } catch (error) {
     return { scenario, passed: false, ...(greetedAfterMs !== undefined ? { greetedAfterMs } : {}), greetingCommands, recordingPlayed, ended: false, handOvers, checks, goodbyes: 0, replies, error: error instanceof Error ? error.message : String(error) };
   } finally {
@@ -359,7 +370,7 @@ await Promise.all(Array.from({ length: Math.min(Number(values.concurrency), jobs
     const greeting = `${result.greetedAfterMs === undefined ? `no greeting in ${(result.scenario.greetingWaitMs ?? GREETING_WAIT_MS) / 1000} s` : `greeted at ${(result.greetedAfterMs / 1000).toFixed(1)} s`}${result.recordingPlayed ? " by the recording" : ""}${result.greetingCommands ? ` after ${result.greetingCommands} command${result.greetingCommands > 1 ? "s" : ""}` : ""}${result.afterRecording ? `, then said: "${result.afterRecording}"` : ""}`;
     const wrapUp = result.wrapUp ? ` | ${result.limitWarningMs === undefined ? "no warning" : `warned at ${(result.limitWarningMs / 1000).toFixed(1)} s`}, wrap-up ${result.wrapUp.hangup ?? "unfinished"} after ${result.wrapUp.commands} command${result.wrapUp.commands === 1 ? "" : "s"}` : "";
     const keys = result.keys ? ` | keys: ${result.keys.answers} answer${result.keys.answers === 1 ? "" : "s"} told in ${result.keys.notices} notice${result.keys.notices === 1 ? "" : "s"}` : "";
-    const outcome = `${result.error ? `error: ${result.error}` : result.ended ? `ended ${((result.endedAfterMs ?? 0) / 1000).toFixed(1)} s after the caller` : "still open"}${wrapUp}${result.forbidden ? ` | said what it mustn't: "${result.forbidden}"` : ""}${result.unheard ? ` | never heard ${result.unheard}` : ""}${result.unsaid ? ` | never said ${result.unsaid}` : ""}${keys}`;
+    const outcome = `${result.error ? `error: ${result.error}` : result.ended ? `ended ${((result.endedAfterMs ?? 0) / 1000).toFixed(1)} s after the caller` : "still open"}${wrapUp}${result.forbidden ? ` | said what it mustn't: "${result.forbidden}"` : ""}${result.unheard ? ` | never heard ${result.unheard}` : ""}${result.unsaid ? ` | never said ${result.unsaid}` : ""}${keys}${result.reading ? ` | answers read ${"failed" in result.reading ? `failed: ${result.reading.failed}` : describeSurveyReading(result.reading)}` : ""}`;
     console.log(`${result.passed ? "PASS" : "FAIL"} ${result.scenario.name.padEnd(17)} ${greeting} | ${outcome} | hand-overs: ${result.handOvers.join(", ") || "none"} | checks: ${result.checks.map((done) => (done ? "done" : "continue")).join(", ") || "none"} | goodbyes: ${result.goodbyes} | receptionist: ${result.replies.map((line) => `"${line}"`).join(" / ")}`);
   }
 }));
@@ -368,6 +379,6 @@ console.log("");
 console.log(`On ${liveModel}:`);
 for (const scenario of scenarios) {
   const rows = results.filter((row) => row.scenario === scenario);
-  console.log(`${scenario.name.padEnd(17)} expect ${scenario.expect.padEnd(9)} passed ${rows.filter((row) => row.passed).length}/${rows.length}, greeted ${rows.filter((row) => row.greetedAfterMs !== undefined).length}/${rows.length}, one goodbye ${rows.filter((row) => row.goodbyes === 1).length}/${rows.length}`);
+  console.log(`${scenario.name.padEnd(17)} expect ${scenario.expect.padEnd(9)} passed ${rows.filter((row) => row.passed).length}/${rows.length}, greeted ${rows.filter((row) => row.greetedAfterMs !== undefined).length}/${rows.length}, one goodbye ${rows.filter((row) => row.goodbyes === 1).length}/${rows.length}${rows.some((row) => row.reading) ? `, answers read right ${rows.filter((row) => row.reading && !("failed" in row.reading) && row.reading.differences.length === 0).length}/${rows.filter((row) => row.reading).length}` : ""}`);
 }
 process.exit(results.every((row) => row.passed) ? 0 : 1);

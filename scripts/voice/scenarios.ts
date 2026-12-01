@@ -5,6 +5,7 @@
 
 import type { SurveyDefinition } from "@lobbystack/shared";
 
+import type { ExpectedReading } from "./survey-reading";
 import { SURVEY_SCENARIOS } from "./survey-scenarios";
 
 /** What the caller does next: says a line, or presses keys on the phone's keypad. */
@@ -39,6 +40,13 @@ export type CallScenario = {
    * already run a survey with the same questions.
    */
   survey?: SurveyDefinition;
+  /**
+   * What the caller of a survey scenario answered. After a run the eval reads
+   * the call's turns as a finished survey call is read, with the text model,
+   * and reports where the reading differs (survey-reading.ts). The phone
+   * script can't: there the worker reads the call, and the database shows it.
+   */
+  reading?: ExpectedReading;
   /**
    * How long the caller waits for the receptionist's opening before speaking,
    * 15 seconds unless set: a survey's opening is longer than a greeting. The

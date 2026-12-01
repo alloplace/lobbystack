@@ -2,6 +2,7 @@ import { callOpening, demoSnapshot, nextSurveyQuestion, surveyClosing, surveyKey
 import { describe, expect, it } from "vitest";
 
 import { findScenarios, SCENARIOS, type CallScenario } from "./scenarios";
+import { WORDS } from "./survey-reading";
 import { HEARD, scenarioSnapshot, SURVEY_SCENARIOS, VISIT_SURVEY } from "./survey-scenarios";
 
 // What the receptionist says of the survey: its words, each of which a scenario may wait to hear or forbid.
@@ -127,6 +128,12 @@ describe.each(SURVEY_SCENARIOS)("the caller of $name", (scenario: CallScenario) 
     });
 
     const left = nextSurveyQuestion(survey, answers);
+    // What the eval expects a reading of the run to find is what these lines come to: each answer, an open one
+    // in whatever words the transcript has, and how far the survey got.
+    expect(scenario.reading).toEqual({
+      status: !left ? "completed" : Object.keys(answers).length ? "partial" : "declined",
+      answers: Object.fromEntries(Object.entries(answers).map(([key, answer]) => [key, survey.questions.find((question) => question.key === key)!.type === "text" ? WORDS : answer.value])),
+    });
     const forbidden = (text: string) => scenario.mustNotSay?.test(text) ?? false;
     if (!left) {
       // Every question that applies was answered: the closing for these answers is said, and no other.

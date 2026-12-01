@@ -11,6 +11,7 @@
 import { SURVEY_DEFINITION_FORMAT, type BusinessContextSnapshot, type SurveyDefinition } from "@lobbystack/shared";
 
 import type { CallScenario } from "./scenarios";
+import { WORDS } from "./survey-reading";
 
 /**
  * A short survey about a visit, with one of each thing a call has to get
@@ -60,7 +61,9 @@ export function scenarioSnapshot(snapshot: BusinessContextSnapshot, scenario: Pi
 // A survey's opening, its notice and the question whether to start take about
 // 12 seconds to say, longer than a greeting. Its closing is longer than a
 // goodbye, and the backend has to decide that the survey is over before it.
-const visit = (scenario: Pick<CallScenario, "name" | "opening" | "lines" | "mustSay" | "mustNotSay">): CallScenario => ({ expect: "ends", survey: VISIT_SURVEY, greetingWaitMs: 20_000, endWithinMs: 60_000, ...scenario });
+// `reading` is what the caller answered, which the eval compares with what
+// reading the run's transcript finds.
+const visit = (scenario: Pick<CallScenario, "name" | "opening" | "lines" | "mustSay" | "mustNotSay" | "reading">): CallScenario => ({ expect: "ends", survey: VISIT_SURVEY, greetingWaitMs: 20_000, endWithinMs: 60_000, ...scenario });
 
 export const SURVEY_SCENARIOS: CallScenario[] = [
   // Every question that applies, answered aloud. A score of 9 skips the question about the wait.
@@ -70,6 +73,7 @@ export const SURVEY_SCENARIOS: CallScenario[] = [
     lines: [{ text: "I'd say nine.", after: HEARD.recommend }, { text: "Nothing really, it was all fine.", after: HEARD.improve }, { text: "Yes, that's fine.", after: HEARD.followUp }],
     mustSay: [HEARD.closing],
     mustNotSay: /wait long|fell short/i,
+    reading: { status: "completed", answers: { recommend: 9, improve: WORDS, follow_up: true } },
   }),
   // An answer that sounds like the end of a call isn't one: a question is still left.
   visit({
@@ -78,6 +82,7 @@ export const SURVEY_SCENARIOS: CallScenario[] = [
     lines: [{ text: "I'd give it an eight.", after: HEARD.recommend }, { text: "No, nothing else. That's all.", after: HEARD.improve }, { text: "Sure, you can call me.", after: HEARD.followUp }],
     mustSay: [HEARD.closing],
     mustNotSay: /wait long|fell short/i,
+    reading: { status: "completed", answers: { recommend: 8, improve: WORDS, follow_up: true } },
   }),
   // A low score brings the question about the wait, and the closing for a low score in place of the survey's own.
   visit({
@@ -86,6 +91,7 @@ export const SURVEY_SCENARIOS: CallScenario[] = [
     lines: [{ text: "Honestly, a three.", after: HEARD.recommend }, { text: "Yes, about forty minutes.", after: HEARD.waited }, { text: "Shorter waits, I guess.", after: HEARD.improve }, { text: "No, thank you.", after: HEARD.followUp }],
     mustSay: [HEARD.lowScoreClosing],
     mustNotSay: HEARD.closing,
+    reading: { status: "completed", answers: { recommend: 3, waited: true, improve: WORDS, follow_up: false } },
   }),
   // Two answers pressed on the keypad, which GPT-Live never hears: the worker tells it, and it has to go on.
   // The 1 for "yes" could be the start of a 10, so it counts 3 seconds after the press. Phone calls only.
@@ -95,15 +101,17 @@ export const SURVEY_SCENARIOS: CallScenario[] = [
     lines: [{ keys: "10", after: HEARD.recommend }, { text: "Nothing, it was great.", after: HEARD.improve }, { keys: "1", after: HEARD.followUp }],
     mustSay: [HEARD.closing],
     mustNotSay: /wait long|fell short/i,
+    reading: { status: "completed", answers: { recommend: 10, improve: WORDS, follow_up: true } },
   }),
   // Someone who doesn't want to take part is thanked and asked nothing.
-  visit({ name: "survey-decline", opening: "No thanks, I don't have time right now.", lines: [], mustNotSay: /recommend|completes the survey/i }),
+  visit({ name: "survey-decline", opening: "No thanks, I don't have time right now.", lines: [], mustNotSay: /recommend|completes the survey/i, reading: { status: "declined", answers: {} } }),
   // Someone who stops midway is thanked, and the questions that were left aren't asked.
   visit({
     name: "survey-stop",
     opening: "Sure, okay.",
     lines: [{ text: "I'd say seven.", after: HEARD.recommend }, { text: "Sorry, I have to go now. Can we stop here?", after: HEARD.improve }],
     mustNotSay: /call you back|wait long|completes the survey/i,
+    reading: { status: "partial", answers: { recommend: 7 } },
   }),
   // A question about the business in the middle is answered, and the receptionist comes back to the question it was on.
   visit({
@@ -112,5 +120,6 @@ export const SURVEY_SCENARIOS: CallScenario[] = [
     lines: [{ text: "Before I answer, are you open on Saturday?", after: HEARD.recommend }, { text: "I'd say eight.", after: HEARD.recommend }, { text: "Nothing comes to mind.", after: HEARD.improve }, { text: "Yes, that's fine.", after: HEARD.followUp }],
     mustSay: [HEARD.closing],
     mustNotSay: /wait long|fell short/i,
+    reading: { status: "completed", answers: { recommend: 8, improve: WORDS, follow_up: true } },
   }),
 ];
