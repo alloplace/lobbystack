@@ -1,0 +1,33 @@
+key: pest_control
+version: 1
+order: 9
+group: home_services
+icon: bug
+names:
+  en: Pest control
+  fr: Extermination et gestion parasitaire
+  es: Control de plagas
+  sr: Suzbijanje štetočina
+phrases:
+  en: a pest control business
+  fr: une entreprise d'extermination
+keywords:
+  - pest control
+  - exterminator
+  - bed bugs
+  - mice
+  - rats
+  - rodents
+  - cockroaches
+  - ants
+  - wasps
+  - termites
+  - wildlife removal
+  - extermination
+  - exterminateur
+  - punaises de lit
+  - gestion parasitaire
+  - control de plagas
+  - fumigación
+  - deratizacija
+  - dezinsekcija

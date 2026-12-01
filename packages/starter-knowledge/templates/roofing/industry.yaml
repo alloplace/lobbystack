@@ -1,0 +1,30 @@
+key: roofing
+version: 1
+order: 6
+group: home_services
+icon: house
+names:
+  en: Roofing
+  fr: Toiture
+  es: Techos
+  sr: Krovopokrivački radovi
+phrases:
+  en: a roofing business
+  fr: une entreprise de toiture
+keywords:
+  - roofer
+  - roofing
+  - roof repair
+  - roof leak
+  - shingles
+  - flat roof
+  - gutters
+  - skylight
+  - couvreur
+  - toiture
+  - toit
+  - bardeaux
+  - techador
+  - techos
+  - krovopokrivač
+  - krov

@@ -1,0 +1,31 @@
+key: auto_repair
+version: 1
+order: 11
+group: auto
+icon: car
+names:
+  en: Auto repair
+  fr: Réparation automobile
+  es: Taller mecánico
+  sr: Auto-servis
+phrases:
+  en: an auto repair shop
+  fr: un garage de réparation automobile
+keywords:
+  - auto repair
+  - mechanic
+  - garage
+  - car repair
+  - oil change
+  - brakes
+  - tires
+  - check engine light
+  - diagnostics
+  - auto shop
+  - garagiste
+  - mécanicien
+  - mécanique automobile
+  - taller mecánico
+  - mecánico
+  - auto servis
+  - automehaničar

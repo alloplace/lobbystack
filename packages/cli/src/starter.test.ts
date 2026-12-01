@@ -14,7 +14,7 @@ const load = {
   origin: "onboarding",
   error: null,
   failed: [],
-  skipped: [{ key: "service:annual-meeting", reason: "same_name" }],
+  skipped: [{ key: "service:move-booking", reason: "service_exists" }],
   owner_kept: [],
   items: [
     { key: "faq:contact", kind: "entry", id: "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e", title: "How can I reach Harbour Strata?", changed: false },
@@ -37,7 +37,7 @@ describe("lobbystack starter", () => {
     expect(status.code).toBe(exitCodes.ok);
     expect(status.out).toContain("Version:    1, and version 2 is out");
     expect(status.out).toContain("Status:     in place");
-    expect(status.out).toContain("Left out, as the business already has one like it:\nITEM                    REASON\nservice:annual-meeting  same_name");
+    expect(status.out).toContain("Left out, as the business already has one like it:\nITEM                  REASON\nservice:move-booking  service_exists");
     expect(status.out).toMatch(/entry\s+Paying strata fees\s+true/);
     expect(api.sent.at(-1)?.headers["LobbyStack-Business"]).toBe(BUSINESS);
 
@@ -54,10 +54,10 @@ describe("lobbystack starter", () => {
     expect(api.sent[0]!.body).toEqual({ industry: "strata_management" });
     expect(applied.out).toContain("Status:     in place");
 
-    const partial = fakeApi({ "POST /api/v1/starter-knowledge": { status: 202, ...starter(queued) }, "GET /api/v1/starter-knowledge": starter({ ...load, status: "partial", failed: [{ key: "file:guides/01-living-in-a-strata.md", reason: "knowledge_storage_full" }] }) });
+    const partial = fakeApi({ "POST /api/v1/starter-knowledge": { status: 202, ...starter(queued) }, "GET /api/v1/starter-knowledge": starter({ ...load, status: "partial", failed: [{ key: "file:guides/01-what-the-strata-team-helps-with.md", reason: "knowledge_storage_full" }] }) });
     const stopped = await runCli(["starter", "apply", "strata_management", "--wait"], { fetch: partial.fetch });
     expect(stopped.code).toBe(exitCodes.failed);
-    expect(stopped.err).toContain("Some items couldn't be added: file:guides/01-living-in-a-strata.md (knowledge_storage_full). Run the same command again to try them again.");
+    expect(stopped.err).toContain("Some items couldn't be added: file:guides/01-what-the-strata-team-helps-with.md (knowledge_storage_full). Run the same command again to try them again.");
 
     // Without --wait it answers at once, with the load queued.
     const quick = fakeApi({ "POST /api/v1/starter-knowledge": { status: 202, ...starter(queued) } });

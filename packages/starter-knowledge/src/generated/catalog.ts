@@ -33,7 +33,448 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "stambena zajednica"
   ],
   "locales": [
-   "en"
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "property_management",
+  "version": 1,
+  "order": 2,
+  "group": "property",
+  "icon": "building",
+  "names": {
+   "en": "Property management (rentals)",
+   "fr": "Gestion locative",
+   "es": "Administración de propiedades en alquiler",
+   "sr": "Upravljanje stanovima za izdavanje"
+  },
+  "phrases": {
+   "en": "a property management company",
+   "fr": "une entreprise de gestion locative"
+  },
+  "keywords": [
+   "property management",
+   "property manager",
+   "rental",
+   "rentals",
+   "landlord",
+   "apartment",
+   "tenant",
+   "leasing",
+   "rental agency",
+   "gestion immobilière",
+   "gestion locative",
+   "propriétaire",
+   "locataire",
+   "administración de propiedades",
+   "alquiler",
+   "upravljanje nekretninama",
+   "izdavanje stanova"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "plumbing",
+  "version": 1,
+  "order": 3,
+  "group": "home_services",
+  "icon": "droplets",
+  "names": {
+   "en": "Plumbing",
+   "fr": "Plomberie",
+   "es": "Plomería",
+   "sr": "Vodoinstalaterske usluge"
+  },
+  "phrases": {
+   "en": "a plumbing business",
+   "fr": "une entreprise de plomberie"
+  },
+  "keywords": [
+   "plumber",
+   "plumbing",
+   "drain",
+   "drain cleaning",
+   "leak",
+   "water heater",
+   "hot water tank",
+   "sewer",
+   "toilet",
+   "pipes",
+   "plombier",
+   "plomberie",
+   "chauffe-eau",
+   "plomero",
+   "fontanero",
+   "vodoinstalater"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "hvac",
+  "version": 1,
+  "order": 4,
+  "group": "home_services",
+  "icon": "fan",
+  "names": {
+   "en": "Heating and air conditioning",
+   "fr": "Chauffage et climatisation",
+   "es": "Calefacción y aire acondicionado",
+   "sr": "Grejanje i klimatizacija"
+  },
+  "phrases": {
+   "en": "a heating and air conditioning business",
+   "fr": "une entreprise de chauffage et de climatisation"
+  },
+  "keywords": [
+   "HVAC",
+   "heating",
+   "furnace",
+   "boiler",
+   "heat pump",
+   "air conditioning",
+   "air conditioner",
+   "AC",
+   "ductwork",
+   "ventilation",
+   "chauffage",
+   "climatisation",
+   "thermopompe",
+   "fournaise",
+   "calefacción",
+   "aire acondicionado",
+   "grejanje",
+   "klima"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "electrical",
+  "version": 1,
+  "order": 5,
+  "group": "home_services",
+  "icon": "zap",
+  "names": {
+   "en": "Electrical",
+   "fr": "Électricité",
+   "es": "Electricidad",
+   "sr": "Elektroinstalaterske usluge"
+  },
+  "phrases": {
+   "en": "an electrical contracting business",
+   "fr": "une entreprise d'électricité"
+  },
+  "keywords": [
+   "electrician",
+   "electrical",
+   "electrical contractor",
+   "wiring",
+   "panel",
+   "breaker",
+   "outlet",
+   "lighting",
+   "EV charger",
+   "generator",
+   "électricien",
+   "électricité",
+   "maître électricien",
+   "electricista",
+   "električar"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "roofing",
+  "version": 1,
+  "order": 6,
+  "group": "home_services",
+  "icon": "house",
+  "names": {
+   "en": "Roofing",
+   "fr": "Toiture",
+   "es": "Techos",
+   "sr": "Krovopokrivački radovi"
+  },
+  "phrases": {
+   "en": "a roofing business",
+   "fr": "une entreprise de toiture"
+  },
+  "keywords": [
+   "roofer",
+   "roofing",
+   "roof repair",
+   "roof leak",
+   "shingles",
+   "flat roof",
+   "gutters",
+   "skylight",
+   "couvreur",
+   "toiture",
+   "toit",
+   "bardeaux",
+   "techador",
+   "techos",
+   "krovopokrivač",
+   "krov"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "cleaning",
+  "version": 1,
+  "order": 7,
+  "group": "home_services",
+  "icon": "sparkles",
+  "names": {
+   "en": "Cleaning services",
+   "fr": "Services de nettoyage",
+   "es": "Servicios de limpieza",
+   "sr": "Usluge čišćenja"
+  },
+  "phrases": {
+   "en": "a cleaning business",
+   "fr": "une entreprise de nettoyage"
+  },
+  "keywords": [
+   "cleaning",
+   "cleaners",
+   "house cleaning",
+   "maid service",
+   "janitorial",
+   "office cleaning",
+   "deep cleaning",
+   "move-out cleaning",
+   "carpet cleaning",
+   "window cleaning",
+   "ménage",
+   "entretien ménager",
+   "nettoyage",
+   "conciergerie",
+   "limpieza",
+   "čišćenje"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "landscaping",
+  "version": 1,
+  "order": 8,
+  "group": "home_services",
+  "icon": "trees",
+  "names": {
+   "en": "Landscaping and snow removal",
+   "fr": "Aménagement paysager et déneigement",
+   "es": "Jardinería y remoción de nieve",
+   "sr": "Uređenje dvorišta i čišćenje snega"
+  },
+  "phrases": {
+   "en": "a landscaping and snow removal business",
+   "fr": "une entreprise d'aménagement paysager et de déneigement"
+  },
+  "keywords": [
+   "landscaping",
+   "landscaper",
+   "lawn care",
+   "lawn mowing",
+   "gardening",
+   "yard work",
+   "snow removal",
+   "snow plowing",
+   "hardscaping",
+   "tree trimming",
+   "paysagiste",
+   "aménagement paysager",
+   "déneigement",
+   "tonte de pelouse",
+   "jardinería",
+   "paisajismo",
+   "uređenje dvorišta",
+   "čišćenje snega"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "pest_control",
+  "version": 1,
+  "order": 9,
+  "group": "home_services",
+  "icon": "bug",
+  "names": {
+   "en": "Pest control",
+   "fr": "Extermination et gestion parasitaire",
+   "es": "Control de plagas",
+   "sr": "Suzbijanje štetočina"
+  },
+  "phrases": {
+   "en": "a pest control business",
+   "fr": "une entreprise d'extermination"
+  },
+  "keywords": [
+   "pest control",
+   "exterminator",
+   "bed bugs",
+   "mice",
+   "rats",
+   "rodents",
+   "cockroaches",
+   "ants",
+   "wasps",
+   "termites",
+   "wildlife removal",
+   "extermination",
+   "exterminateur",
+   "punaises de lit",
+   "gestion parasitaire",
+   "control de plagas",
+   "fumigación",
+   "deratizacija",
+   "dezinsekcija"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "locksmith",
+  "version": 1,
+  "order": 10,
+  "group": "home_services",
+  "icon": "key-round",
+  "names": {
+   "en": "Locksmith",
+   "fr": "Serrurerie",
+   "es": "Cerrajería",
+   "sr": "Bravarske usluge"
+  },
+  "phrases": {
+   "en": "a locksmith business",
+   "fr": "une entreprise de serrurerie"
+  },
+  "keywords": [
+   "locksmith",
+   "lockout",
+   "locked out",
+   "keys",
+   "rekey",
+   "lock change",
+   "car keys",
+   "key fob",
+   "safe",
+   "deadbolt",
+   "serrurier",
+   "serrurerie",
+   "cerrajero",
+   "cerrajería",
+   "bravar"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "auto_repair",
+  "version": 1,
+  "order": 11,
+  "group": "auto",
+  "icon": "car",
+  "names": {
+   "en": "Auto repair",
+   "fr": "Réparation automobile",
+   "es": "Taller mecánico",
+   "sr": "Auto-servis"
+  },
+  "phrases": {
+   "en": "an auto repair shop",
+   "fr": "un garage de réparation automobile"
+  },
+  "keywords": [
+   "auto repair",
+   "mechanic",
+   "garage",
+   "car repair",
+   "oil change",
+   "brakes",
+   "tires",
+   "check engine light",
+   "diagnostics",
+   "auto shop",
+   "garagiste",
+   "mécanicien",
+   "mécanique automobile",
+   "taller mecánico",
+   "mecánico",
+   "auto servis",
+   "automehaničar"
+  ],
+  "locales": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "salon_spa",
+  "version": 1,
+  "order": 12,
+  "group": "personal_services",
+  "icon": "scissors",
+  "names": {
+   "en": "Hair salon, barber or spa",
+   "fr": "Salon de coiffure, barbier ou spa",
+   "es": "Peluquería, barbería o spa",
+   "sr": "Frizerski salon, berbernica ili spa"
+  },
+  "phrases": {
+   "en": "a hair, beauty and spa business",
+   "fr": "une entreprise de coiffure, d'esthétique et de spa"
+  },
+  "keywords": [
+   "hair salon",
+   "salon",
+   "barber",
+   "barbershop",
+   "spa",
+   "hairdresser",
+   "stylist",
+   "nails",
+   "manicure",
+   "esthetics",
+   "massage",
+   "beauty salon",
+   "salon de coiffure",
+   "coiffeur",
+   "barbier",
+   "esthétique",
+   "peluquería",
+   "barbería",
+   "frizer",
+   "berberin"
+  ],
+  "locales": [
+   "en",
+   "fr"
   ]
  },
  {
@@ -62,7 +503,8 @@ export const STARTER_INDUSTRIES: readonly StarterIndustry[] = [
    "drugo"
   ],
   "locales": [
-   "en"
+   "en",
+   "fr"
   ]
  }
 ];

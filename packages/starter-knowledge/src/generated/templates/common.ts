@@ -43,7 +43,7 @@ const common: StarterCommonSet = {
     {
      "key": "rule:danger",
      "title": "Someone may be in danger",
-     "content": "If anyone may be in danger right now, such as a fire, smoke, a gas smell, or someone hurt, unconscious or not breathing, tell the caller to call 911 now. Don't keep them on the line or ask questions first. Then leave the team an urgent message with the number they called from."
+     "content": "If anyone may be in danger right now, such as a fire, smoke, a gas smell, or someone hurt, unconscious or not breathing, tell the caller to call 911 now, from outside if they smell gas. Don't keep them on the line or ask questions first. Then leave the team an urgent message with the number they called from."
     }
    ],
    "services": []
@@ -88,7 +88,7 @@ const common: StarterCommonSet = {
     {
      "key": "rule:danger",
      "title": "Quelqu'un est peut-être en danger",
-     "content": "Si quelqu'un est peut-être en danger en ce moment, par exemple un incendie, de la fumée, une odeur de gaz, ou une personne blessée, inconsciente ou qui ne respire pas, dites à l'appelant de composer le 911 tout de suite. Ne le gardez pas en ligne et ne posez pas de questions d'abord. Laissez ensuite à l'équipe un message urgent avec le numéro d'où il a appelé."
+     "content": "Si quelqu'un est peut-être en danger en ce moment, par exemple un incendie, de la fumée, une odeur de gaz, ou une personne blessée, inconsciente ou qui ne respire pas, dites à l'appelant de composer le 911 tout de suite, de l'extérieur s'il sent une odeur de gaz. Ne le gardez pas en ligne et ne posez pas de questions d'abord. Laissez ensuite à l'équipe un message urgent avec le numéro d'où il a appelé."
     }
    ],
    "services": []

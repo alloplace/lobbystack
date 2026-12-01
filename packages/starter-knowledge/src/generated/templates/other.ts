@@ -17,7 +17,7 @@ const template: StarterTemplateSet = {
      "key": "file:guides/02-prices-quotes-and-payment.md",
      "path": "guides/02-prices-quotes-and-payment.md",
      "title": "Prices, quotes and payment",
-     "content": "# Prices, quotes and payment\n\nHow prices and quotes work with the business, and how to ask about paying.\n\n## How much does it cost?\n\nPrices come from the team, because they depend on what's needed. The receptionist doesn't quote prices, but it takes the details of what you're looking for and passes them on, and the team follows up with a price or a quote.\n\nAlso asked as: price, cost, rates, how much do you charge, pricing, fees, price list.\n\n## Can I get a quote or an estimate?\n\nYes. Describe what you need to the receptionist, as specifically as you can, with photos, measurements or quantities if they help. The team reviews it and follows up. For some requests the team may need to see the job first before they can give a firm price.\n\nAlso asked as: quote, estimate, free quote, price estimate, how much would it cost, ballpark price.\n\n## How can I pay?\n\nThe ways to pay, when payment is due and whether a deposit is needed are confirmed by the team. Ask when you book, or leave a question for the team with the receptionist.\n\nAlso asked as: payment methods, do you take credit cards, deposit, invoice, pay online, e-transfer, cash.\n"
+     "content": "# Prices, quotes and payment\n\nHow prices and quotes work with the business, and how to ask about paying.\n\n## How much does it cost?\n\nPrices come from the team, because they depend on what's needed. The receptionist takes the details of what you're looking for and passes them on, and the team follows up with a price or a quote.\n\nAlso asked as: price, cost, rates, how much do you charge, pricing, fees, price list.\n\n## Can I get a quote or an estimate?\n\nYes. Describe what you need to the receptionist, as specifically as you can, with photos, measurements or quantities if they help. The team reviews it and follows up. For some requests the team may need to see the job first before they can give a firm price.\n\nAlso asked as: quote, estimate, free quote, price estimate, how much would it cost, ballpark price.\n\n## How can I pay?\n\nThe ways to pay, when payment is due and whether a deposit is needed are confirmed by the team. Ask when you book, or leave a question for the team with the receptionist.\n\nAlso asked as: payment methods, do you take credit cards, deposit, invoice, pay online, e-transfer, cash.\n"
     },
     {
      "key": "file:guides/03-changes-follow-up-and-feedback.md",
@@ -113,6 +113,118 @@ const template: StarterTemplateSet = {
      "slug": "follow-up",
      "name": "Follow-up",
      "description": "A follow-up after an earlier appointment or job.",
+     "durationMinutes": 30
+    }
+   ]
+  },
+  "fr": {
+   "files": [
+    {
+     "key": "file:guides/01-booking-and-messages.md",
+     "path": "guides/01-booking-and-messages.md",
+     "title": "Réservations, visites et messages",
+     "content": "# Réservations, visites et messages\n\nComment réserver auprès de l'entreprise, quoi avoir en main quand vous appelez, et comment les messages se rendent à l'équipe.\n\n## Comment réserver un rendez-vous ou une visite ?\n\nDites à la réceptionniste ce dont vous avez besoin, et les jours et les heures qui vous conviennent. Quand l'entreprise prend les réservations par téléphone, la réceptionniste peut réserver un moment ou prendre une demande de réservation, et l'équipe la confirme.\n\nAyez en main votre nom, un numéro de téléphone, la raison du rendez-vous ou de la visite et, pour une visite, l'adresse. Tout ce qui aide l'équipe à se préparer, comme des photos, des mesures ou un numéro de référence, est utile aussi.\n\nAussi demandé comme : prendre rendez-vous, faire une réservation, planifier une visite, réserver un moment, fixer un rendez-vous, disponibilités.\n\n## Comment laisser un message à l'équipe ?\n\nLa réceptionniste répond à toute heure, prend un message avec votre nom, votre numéro et le sujet, et le transmet tout de suite à l'équipe. Vous pouvez demander une personne en particulier, et le message est transmis à l'équipe à son nom.\n\nSi c'est urgent, dites-le, et dites pourquoi, pour que l'équipe voie quoi traiter en premier.\n\nAussi demandé comme : laisser un message, parler à quelqu'un, parler à une personne, rappelez-moi, joindre le propriétaire, joindre le gérant.\n\n## Que dois-je dire à la réceptionniste pour que l'équipe puisse m'aider ?\n\nVotre nom et le meilleur numéro pour vous joindre, ce dont vous avez besoin ou ce qui s'est passé, une adresse ou une référence s'il y a lieu, l'urgence, et vos disponibilités. Plus vous êtes précis, moins l'équipe aura de questions à poser quand elle vous rappellera.\n\nAussi demandé comme : quelles informations vous faut-il, quoi avoir en main, détails pour une réservation.\n"
+    },
+    {
+     "key": "file:guides/02-prices-quotes-and-payment.md",
+     "path": "guides/02-prices-quotes-and-payment.md",
+     "title": "Prix, soumissions et paiement",
+     "content": "# Prix, soumissions et paiement\n\nComment fonctionnent les prix et les soumissions de l'entreprise, et comment poser vos questions sur le paiement.\n\n## Combien ça coûte ?\n\nLes prix viennent de l'équipe, parce qu'ils dépendent de ce qu'il faut faire. La réceptionniste prend les détails de ce que vous cherchez et les transmet, et l'équipe fait le suivi avec un prix ou une soumission.\n\nAussi demandé comme : prix, coût, tarifs, combien chargez-vous, grille de prix, frais, liste de prix.\n\n## Puis-je obtenir une soumission ou une estimation ?\n\nOui. Décrivez à la réceptionniste ce dont vous avez besoin, le plus précisément possible, avec des photos, des mesures ou des quantités si elles aident. L'équipe l'examine et fait le suivi. Pour certaines demandes, l'équipe doit d'abord voir les travaux avant de donner un prix ferme.\n\nAussi demandé comme : soumission, estimation, soumission gratuite, estimation de prix, combien ça coûterait, prix approximatif.\n\n## Comment puis-je payer ?\n\nLes modes de paiement, le moment où le paiement est dû et la nécessité d'un dépôt sont confirmés par l'équipe. Demandez-le quand vous réservez, ou laissez une question pour l'équipe à la réceptionniste.\n\nAussi demandé comme : modes de paiement, prenez-vous les cartes de crédit, dépôt, facture, payer en ligne, virement Interac, argent comptant.\n"
+    },
+    {
+     "key": "file:guides/03-changes-follow-up-and-feedback.md",
+     "path": "guides/03-changes-follow-up-and-feedback.md",
+     "title": "Changements, suivi et commentaires",
+     "content": "# Changements, suivi et commentaires\n\nComment modifier ou annuler une réservation, ce qui se passe après que vous avez laissé un message, et comment donner vos commentaires.\n\n## Comment modifier ou annuler une réservation ?\n\nDonnez à la réceptionniste votre nom, le numéro utilisé pour réserver, et le jour et l'heure de la réservation, et dites ce que vous aimeriez changer. L'équipe confirme le changement, et vous dit si l'entreprise a une politique d'annulation qui s'applique.\n\nAussi demandé comme : reporter, annuler mon rendez-vous, déplacer ma réservation, changer l'heure, je ne pourrai pas venir.\n\n## Quand quelqu'un va-t-il me répondre ?\n\nLa réceptionniste transmet chaque message à l'équipe tout de suite, avec votre nom, votre numéro et le sujet. L'équipe répond dès que possible. Si votre demande est urgente, dites-le quand vous appelez, pour que l'équipe la voie en premier.\n\nAussi demandé comme : rappel, quand allez-vous m'appeler, personne ne m'a rappelé, suivi de mon message, délai de réponse.\n\n## Comment porter plainte ou donner mes commentaires ?\n\nDites à la réceptionniste ce qui s'est passé, avec la date et les personnes concernées. Elle prend vos commentaires mot pour mot et les transmet à l'équipe, avec votre nom et votre numéro si vous voulez une réponse.\n\nAussi demandé comme : plainte, commentaires, pas satisfait du service, parler au gérant, avis.\n"
+    }
+   ],
+   "entries": [
+    {
+     "key": "faq:book",
+     "kind": "faq",
+     "title": "Comment prendre rendez-vous ?",
+     "content": "La réceptionniste peut prendre une demande de réservation avec votre nom, votre numéro, ce dont vous avez besoin et les jours et les heures qui vous conviennent. L'équipe confirme l'heure avec vous.",
+     "priority": -2,
+     "managed": false
+    },
+    {
+     "key": "faq:change-booking",
+     "kind": "faq",
+     "title": "Comment modifier ou annuler mon rendez-vous ?",
+     "content": "Donnez à la réceptionniste votre nom, le numéro utilisé pour réserver et le jour et l'heure du rendez-vous, et dites ce que vous aimeriez changer. L'équipe confirme le changement.",
+     "priority": -2,
+     "managed": false
+    },
+    {
+     "key": "faq:prices",
+     "kind": "faq",
+     "title": "Combien ça coûte ?",
+     "content": "Les prix viennent de l'équipe, puisqu'ils dépendent de ce qu'il faut faire. La réceptionniste prend les détails de ce que vous cherchez, et l'équipe fait le suivi avec un prix.",
+     "priority": -2,
+     "managed": false
+    },
+    {
+     "key": "faq:quote",
+     "kind": "faq",
+     "title": "Puis-je obtenir une soumission ?",
+     "content": "Oui, l'équipe peut préparer une soumission une fois qu'elle sait ce dont vous avez besoin. Décrivez les travaux ou la demande à la réceptionniste, avec des photos ou des mesures si elles aident, et l'équipe fera le suivi.",
+     "priority": -2,
+     "managed": false
+    },
+    {
+     "key": "faq:payment",
+     "kind": "faq",
+     "title": "Quels modes de paiement acceptez-vous ?",
+     "content": "L'équipe confirme les modes de paiement. Demandez-le quand vous réservez, ou laissez une question pour l'équipe à la réceptionniste.",
+     "priority": -2,
+     "managed": false
+    },
+    {
+     "key": "faq:callback",
+     "kind": "faq",
+     "title": "Quand quelqu'un va-t-il me rappeler ?",
+     "content": "La réceptionniste transmet chaque message à l'équipe tout de suite, avec votre nom et votre numéro, et l'équipe répond dès que possible.",
+     "priority": -2,
+     "managed": false
+    },
+    {
+     "key": "faq:speak-to-person",
+     "kind": "faq",
+     "title": "Puis-je parler à une personne ?",
+     "content": "La réceptionniste peut prendre un message pour l'équipe, ou pour une personne en particulier, avec votre nom, votre numéro et le sujet, et on vous rappellera.",
+     "priority": -2,
+     "managed": false
+    },
+    {
+     "key": "faq:feedback",
+     "kind": "faq",
+     "title": "Comment porter plainte ou donner mes commentaires ?",
+     "content": "La réceptionniste prend vos commentaires mot pour mot, avec votre nom et votre numéro si vous voulez une réponse, et les transmet à l'équipe.",
+     "priority": -2,
+     "managed": false
+    }
+   ],
+   "rules": [],
+   "services": [
+    {
+     "key": "service:consultation",
+     "slug": "consultation",
+     "name": "Consultation",
+     "description": "Une première conversation sur ce dont le client a besoin.",
+     "durationMinutes": 30
+    },
+    {
+     "key": "service:appointment",
+     "slug": "appointment",
+     "name": "Rendez-vous",
+     "description": "Un rendez-vous ordinaire avec l'équipe.",
+     "durationMinutes": 60
+    },
+    {
+     "key": "service:follow-up",
+     "slug": "follow-up",
+     "name": "Suivi",
+     "description": "Un suivi après un rendez-vous ou des travaux.",
      "durationMinutes": 30
     }
    ]

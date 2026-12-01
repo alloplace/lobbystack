@@ -1,0 +1,29 @@
+key: locksmith
+version: 1
+order: 10
+group: home_services
+icon: key-round
+names:
+  en: Locksmith
+  fr: Serrurerie
+  es: Cerrajería
+  sr: Bravarske usluge
+phrases:
+  en: a locksmith business
+  fr: une entreprise de serrurerie
+keywords:
+  - locksmith
+  - lockout
+  - locked out
+  - keys
+  - rekey
+  - lock change
+  - car keys
+  - key fob
+  - safe
+  - deadbolt
+  - serrurier
+  - serrurerie
+  - cerrajero
+  - cerrajería
+  - bravar

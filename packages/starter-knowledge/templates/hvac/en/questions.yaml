@@ -1,0 +1,30 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: I smell gas in my basement
+  answered_by: [guides/02-no-heat-gas-and-carbon-monoxide.md, faq:gas-smell]
+- question: The carbon monoxide detector is going off
+  answered_by: [guides/02-no-heat-gas-and-carbon-monoxide.md, faq:co-alarm]
+- question: My furnace isn't turning on and it's freezing in here
+  answered_by: [guides/02-no-heat-gas-and-carbon-monoxide.md, faq:no-heat]
+- question: Is no heat an emergency?
+  answered_by: [guides/02-no-heat-gas-and-carbon-monoxide.md]
+- question: The AC is running but blowing warm air
+  answered_by: [faq:ac-not-cooling]
+- question: Water is pooling under my furnace
+  answered_by: [faq:water-leak]
+- question: Do you service heat pumps?
+  answered_by: [guides/01-heating-and-cooling-services.md]
+- question: I want to book my yearly furnace tune-up
+  answered_by: [guides/01-heating-and-cooling-services.md, faq:maintenance]
+- question: How much is a new furnace?
+  answered_by: [guides/03-estimates-new-systems-and-payment.md, faq:new-system]
+- question: Are there any rebates for heat pumps right now?
+  answered_by: [guides/03-estimates-new-systems-and-payment.md, faq:rebates]
+- question: Do you offer financing?
+  answered_by: [guides/03-estimates-new-systems-and-payment.md]
+- question: You fixed my AC last month and it stopped again
+  answered_by: [guides/03-estimates-new-systems-and-payment.md]
+- question: How often do I need to change the filter?
+  answered_by: [faq:filter]
+- question: Can someone come out today?
+  answered_by: [faq:come-today]

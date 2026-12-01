@@ -4,7 +4,7 @@ How prices and quotes work with the business, and how to ask about paying.
 
 ## How much does it cost?
 
-Prices come from the team, because they depend on what's needed. The receptionist doesn't quote prices, but it takes the details of what you're looking for and passes them on, and the team follows up with a price or a quote.
+Prices come from the team, because they depend on what's needed. The receptionist takes the details of what you're looking for and passes them on, and the team follows up with a price or a quote.
 
 Also asked as: price, cost, rates, how much do you charge, pricing, fees, price list.
 

@@ -1,0 +1,26 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Combien chargez-vous pour tondre ma pelouse chaque semaine ?
+  answered_by: [guides/01-landscaping-and-lawn-care.md, faq:lawn-care, guides/03-scheduling-weather-and-payment.md]
+- question: Pouvez-vous construire une terrasse dans ma cour ?
+  answered_by: [guides/01-landscaping-and-lawn-care.md]
+- question: Je voudrais une soumission pour un nouveau jardin
+  answered_by: [guides/01-landscaping-and-lawn-care.md, faq:quote]
+- question: Faites-vous des contrats de déneigement pour l'hiver ?
+  answered_by: [guides/02-snow-removal.md, faq:snow-contract]
+- question: Quand allez-vous passer déneiger mon entrée ?
+  answered_by: [guides/02-snow-removal.md, faq:snow-timing]
+- question: Votre charrue a arraché ma pelouse
+  answered_by: [guides/02-snow-removal.md, faq:damage]
+- question: Vous avez oublié mon entrée ce matin
+  answered_by: [guides/02-snow-removal.md, faq:missed]
+- question: Il pleut, est-ce que vous venez quand même aujourd'hui ?
+  answered_by: [guides/03-scheduling-weather-and-payment.md, faq:weather]
+- question: Puis-je payer la saison en plusieurs versements ?
+  answered_by: [guides/03-scheduling-weather-and-payment.md, faq:pay]
+- question: Faites-vous le ramassage des feuilles à l'automne ?
+  answered_by: [faq:cleanup]
+- question: Il y a une branche sur le fil électrique dans ma cour
+  answered_by: [faq:power-lines]
+- question: Pouvez-vous couper un gros arbre ?
+  answered_by: [faq:tree-work]

@@ -1,0 +1,29 @@
+key: electrical
+version: 1
+order: 5
+group: home_services
+icon: zap
+names:
+  en: Electrical
+  fr: Électricité
+  es: Electricidad
+  sr: Elektroinstalaterske usluge
+phrases:
+  en: an electrical contracting business
+  fr: une entreprise d'électricité
+keywords:
+  - electrician
+  - electrical
+  - electrical contractor
+  - wiring
+  - panel
+  - breaker
+  - outlet
+  - lighting
+  - EV charger
+  - generator
+  - électricien
+  - électricité
+  - maître électricien
+  - electricista
+  - električar

@@ -1,6 +1,8 @@
 # Callers' questions, in their words, each with the guides or FAQs that
-# answer it (faq:<key>). pnpm starter:eval asks each one through the
-# receptionist's search; the sources named should be among what it finds.
+# answer it (faq:<key>). pnpm starter:build checks that each source exists
+# and that every guide answers at least one. A retrieval check, planned in
+# docs/features/starter-knowledge.md, will ask them through the
+# receptionist's search and expect the sources named among what it finds.
 - question: There's water dripping from my bathroom ceiling, what should I do?
   answered_by: [guides/02-leaks-elevators-and-other-emergencies.md, faq:ceiling-leak]
 - question: My neighbour's pipe burst and it's flooding the hallway

@@ -1,0 +1,111 @@
+# Services de nettoyage, en français. Traduit de l'anglais ; à faire relire
+# par une personne francophone avant la mise en service (voir le README.md de
+# ce secteur).
+knowledge:
+  files:
+    - path: guides/01-cleaning-services.md
+      title: Services de nettoyage et ce qu'ils comprennent
+    - path: guides/02-booking-and-getting-ready.md
+      title: Réserver, se préparer et modifier un nettoyage
+    - path: guides/03-prices-and-follow-up.md
+      title: Prix du nettoyage, paiement et suivi
+  faqs:
+    - key: book
+      question: Comment réserver un nettoyage ?
+      answer: >-
+        Donnez à la réceptionniste l'adresse, le type de nettoyage, la taille
+        du logement ou de l'espace, vos animaux et les heures qui vous
+        conviennent. L'équipe confirme la réservation.
+    - key: prices
+      question: Combien coûte un nettoyage ?
+      answer: >-
+        Les prix viennent de l'équipe, puisqu'ils dépendent du type de
+        nettoyage, de la taille et de l'état de l'espace, et des extras. La
+        réceptionniste prend les détails, et l'équipe fait le suivi.
+    - key: included
+      question: Que comprend un nettoyage régulier ?
+      answer: >-
+        L'équipe confirme ce que comprend chaque nettoyage et quels extras
+        elle offre, comme l'intérieur du four ou du réfrigérateur. Dites ce
+        qui compte le plus quand vous réservez.
+    - key: deep-clean
+      question: Quelle est la différence entre un nettoyage régulier et un grand ménage ?
+      answer: >-
+        Un grand ménage va d'habitude plus loin, comme les plinthes,
+        l'intérieur des électroménagers ou la saleté accumulée, et prend plus
+        de temps. L'équipe confirme ce que chacun comprend.
+    - key: move-out
+      question: Faites-vous les ménages de fin de bail ?
+      answer: >-
+        L'équipe confirme si elle fait les nettoyages avant d'emménager et
+        après un déménagement, et quand. Donnez l'adresse, la taille du
+        logement et la date du déménagement.
+    - key: supplies
+      question: Les préposés apportent-ils leurs propres produits ?
+      answer: >-
+        L'équipe confirme ce que les préposés apportent. Si vous voulez qu'on
+        utilise des produits en particulier, dites-le quand vous réservez.
+    - key: be-home
+      question: Dois-je être là pendant le nettoyage ?
+      answer: >-
+        L'équipe confirme si quelqu'un doit être sur place et comment les
+        préposés entrent. Donnez les codes de porte ou d'alarme directement à
+        l'équipe, pas dans un message.
+    - key: pets
+      question: J'ai des animaux. Est-ce un problème ?
+      answer: >-
+        Dites quels animaux vous avez quand vous réservez, pour que l'équipe
+        le sache. Les garder dans une pièce ou hors du logement pendant le
+        nettoyage aide.
+    - key: allergies
+      question: Pouvez-vous utiliser des produits sans danger pour les allergies ?
+      answer: >-
+        Informez l'équipe des allergies ou des sensibilités et des produits
+        que vous voulez qu'on utilise, et elle dira ce qu'elle peut faire. La
+        réceptionniste ne dit pas si un produit est sans danger.
+    - key: recurring
+      question: Puis-je réserver un nettoyage chaque semaine ou aux deux semaines ?
+      answer: >-
+        L'équipe confirme quelles fréquences elle offre, comme chaque semaine,
+        aux deux semaines ou chaque mois, et ses disponibilités.
+    - key: cancel
+      question: Comment annuler ou reporter mon nettoyage ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, l'adresse et le jour du
+        nettoyage. L'équipe confirme le changement, et dit si une politique
+        d'annulation s'applique.
+    - key: not-happy
+      question: Je ne suis pas satisfait de mon nettoyage. À qui le dire ?
+      answer: >-
+        Dites à la réceptionniste ce qui a été oublié ou mal fait, et prenez
+        des photos si vous pouvez. C'est transmis à l'équipe mot pour mot, et
+        elle fait le suivi.
+rules:
+  - key: access-codes
+    title: Codes de porte et d'alarme
+    content: >-
+      Ne demandez et ne répétez jamais un code de porte, d'alarme ou de boîte
+      à clés. Demandez à l'appelant de le donner directement à l'équipe.
+  - key: no-product-safety
+    title: Aucune promesse sur les produits
+    content: >-
+      Ne dites jamais qu'un produit de nettoyage est sans danger pour les
+      enfants, les animaux, les allergies ou la santé. Dites que l'équipe
+      répondra.
+services:
+  - key: regular-cleaning
+    name: Nettoyage régulier
+    description: Un nettoyage récurrent d'un logement.
+    duration_minutes: 120
+  - key: deep-cleaning
+    name: Grand ménage
+    description: Un nettoyage complet d'un logement, pièce par pièce.
+    duration_minutes: 240
+  - key: move-cleaning
+    name: Nettoyage d'emménagement ou de départ
+    description: Le nettoyage d'un logement vide avant ou après un déménagement.
+    duration_minutes: 240
+  - key: office-cleaning
+    name: Nettoyage de bureaux
+    description: Le nettoyage d'un bureau ou d'un autre local commercial.
+    duration_minutes: 120

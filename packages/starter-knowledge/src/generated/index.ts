@@ -2,6 +2,17 @@
 import type { StarterCommonSet, StarterTemplateSet } from "../types";
 import common from "./templates/common";
 import strataManagement from "./templates/strata_management";
+import propertyManagement from "./templates/property_management";
+import plumbing from "./templates/plumbing";
+import hvac from "./templates/hvac";
+import electrical from "./templates/electrical";
+import roofing from "./templates/roofing";
+import cleaning from "./templates/cleaning";
+import landscaping from "./templates/landscaping";
+import pestControl from "./templates/pest_control";
+import locksmith from "./templates/locksmith";
+import autoRepair from "./templates/auto_repair";
+import salonSpa from "./templates/salon_spa";
 import other from "./templates/other";
 
 /** What every industry shares. */
@@ -10,5 +21,16 @@ export const STARTER_COMMON: StarterCommonSet = common;
 /** Each industry's templates, by key. */
 export const STARTER_TEMPLATES: Readonly<Record<string, StarterTemplateSet>> = {
   strata_management: strataManagement,
+  property_management: propertyManagement,
+  plumbing: plumbing,
+  hvac: hvac,
+  electrical: electrical,
+  roofing: roofing,
+  cleaning: cleaning,
+  landscaping: landscaping,
+  pest_control: pestControl,
+  locksmith: locksmith,
+  auto_repair: autoRepair,
+  salon_spa: salonSpa,
   other: other,
 };

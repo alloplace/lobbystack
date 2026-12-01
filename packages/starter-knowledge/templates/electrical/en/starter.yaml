@@ -1,0 +1,109 @@
+# Electrical, English: for an electrical contractor serving homes or
+# businesses in Canada or the US. Safety lines and their sources: this
+# industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-electrical-work-and-permits.md
+      title: Electrical work, permits and booking an electrician
+    - path: guides/02-sparks-burning-smells-and-outages.md
+      title: Sparks, burning smells, downed lines and power outages
+    - path: guides/03-estimates-upgrades-and-payment.md
+      title: Estimates, upgrades and payment for electrical work
+  faqs:
+    - key: sparking-outlet
+      question: An outlet is sparking. What do I do?
+      answer: >-
+        Stop using it and anything plugged into it, if you can without
+        touching anything hot or wet. If there's smoke or flames, get out and
+        call 911. Otherwise give the receptionist your address, and it's
+        passed to the team as urgent.
+    - key: burning-smell
+      question: There's a burning smell from an outlet or the panel. Is that urgent?
+      answer: >-
+        Yes. Stop using what's affected, and if there's smoke or flames, get
+        out and call 911. Otherwise give the receptionist your address, and
+        it's passed to the team as urgent.
+    - key: downed-line
+      question: A power line is down on my street. What do I do?
+      answer: >-
+        Stay at least 10 metres (33 feet) away, treat it as live, keep others
+        away, and call 911.
+    - key: power-out
+      question: My power is out. Can you help?
+      answer: >-
+        If the neighbours are out too, it's the power company's outage. If
+        it's only your home or part of it, give the receptionist your address
+        and what's off, and the team follows up.
+    - key: breaker-trips
+      question: My breaker keeps tripping. What should I do?
+      answer: >-
+        Don't keep resetting it: a breaker that trips again is a sign that
+        something needs checking. Give the receptionist your address and what
+        stopped working, and the team follows up.
+    - key: flickering-lights
+      question: Why are my lights flickering?
+      answer: >-
+        It can have many causes, from a bulb to the wiring, and only an
+        electrician who sees it can say. Give the receptionist your address
+        and when it happens, and the team follows up.
+    - key: ev-charger
+      question: Do you install EV chargers?
+      answer: >-
+        The team confirms whether they install chargers and what your home
+        needs. Have the charger's make and model ready if you've chosen one.
+    - key: panel-upgrade
+      question: Can you upgrade my electrical panel?
+      answer: >-
+        The team confirms whether they take on panel upgrades, and usually
+        needs to see the panel first. Leave your address and number, and they
+        follow up.
+    - key: permit
+      question: Does my job need a permit?
+      answer: >-
+        The rules differ by province, state and city. The team confirms what
+        your job needs and who arranges it.
+    - key: come-today
+      question: Can an electrician come today?
+      answer: >-
+        The team confirms when someone can come, by how urgent the job is and
+        who's available. Sparks or a burning smell are passed to them as
+        urgent.
+    - key: prices
+      question: How much do you charge?
+      answer: >-
+        Prices come from the team, since they depend on the job, the parts and
+        any permit. The receptionist takes the details, and the team follows
+        up.
+    - key: licence-insurance
+      question: Are your electricians licensed and insured?
+      answer: >-
+        The team answers questions about their licences, permits and
+        insurance. The receptionist takes your question and passes it on.
+rules:
+  - key: downed-lines
+    title: Downed power lines
+    content: >-
+      If a power line is down, tell the caller to stay at least 10 metres (33
+      feet) away, treat it as live, and call 911.
+  - key: no-electrical-steps
+    title: No electrical instructions
+    content: >-
+      Never tell a caller to open, fix or reset anything electrical, or say
+      something is safe to use. Take the details for the team.
+services:
+  - key: repair-visit
+    name: Electrical repair visit
+    description: Finding and fixing a problem with wiring, outlets, switches, lights or breakers.
+    duration_minutes: 60
+  - key: panel-assessment
+    name: Panel upgrade assessment
+    description: A visit to look at the electrical panel and plan an upgrade.
+    duration_minutes: 60
+  - key: ev-charger-assessment
+    name: EV charger assessment
+    description: A visit to plan the installation of an electric vehicle charger.
+    duration_minutes: 60
+  - key: lighting-installation
+    name: Lighting installation
+    description: Installing light fixtures, pot lights or switches.
+    duration_minutes: 120

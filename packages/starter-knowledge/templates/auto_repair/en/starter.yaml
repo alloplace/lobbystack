@@ -1,0 +1,105 @@
+# Auto repair, English: for an independent auto repair shop or garage in
+# Canada or the US. Safety lines and their sources: this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-repairs-and-maintenance.md
+      title: Car repairs, maintenance and booking a car in
+    - path: guides/02-warning-lights-and-breakdowns.md
+      title: Warning lights, breakdowns and towing
+    - path: guides/03-estimates-pickup-and-payment.md
+      title: Repair estimates, pickup and payment
+  faqs:
+    - key: warning-light
+      question: A warning light just came on. Is it safe to drive?
+      answer: >-
+        The receptionist can't say. A red or flashing light can mean a serious
+        problem, so stop where it's safe. Give the receptionist the light, the
+        car and what it's doing, and the team follows up.
+    - key: check-engine
+      question: What does the check engine light mean?
+      answer: >-
+        It can mean many things, and only a diagnosis can say which. If it's
+        flashing, stop where it's safe. The team can book the car in to find
+        the cause.
+    - key: breakdown
+      question: My car broke down on the road. What do I do?
+      answer: >-
+        Get fully off the road if you can, with the hazard lights on. If
+        you're stuck in a live highway lane, stay inside with your seatbelt on
+        and call 911. Then tell the receptionist where the car is.
+    - key: tow
+      question: Can you tow my car?
+      answer: >-
+        The team confirms whether they arrange towing or can suggest a tow
+        company. Roadside assistance through your insurer or an auto club may
+        cover it.
+    - key: oil-change
+      question: Can I book an oil change?
+      answer: >-
+        Give the receptionist the car's make, model and year and the days that
+        suit you, and the team confirms a time.
+    - key: brakes
+      question: My brakes are squealing or grinding. Can you look at them?
+      answer: >-
+        Give the receptionist the car and what you hear or feel, and the team
+        books it in. The receptionist can't say whether the car is safe to
+        drive.
+    - key: estimate
+      question: Can I get an estimate?
+      answer: >-
+        Describe the problem, and the team follows up. Many problems need a
+        diagnosis before a firm price, and you can ask the team to call before
+        doing anything more.
+    - key: ready
+      question: Is my car ready?
+      answer: >-
+        Leave your name, the car and your number, and the team calls back with
+        an update.
+    - key: makes
+      question: Do you work on my make of car?
+      answer: >-
+        The team confirms which makes they service, including hybrids and
+        electric vehicles. Give the make, model and year.
+    - key: wait
+      question: Can I wait while you work on my car?
+      answer: >-
+        The team confirms whether you can wait, and whether the shop offers a
+        ride or a loaner. Ask when you book.
+    - key: tires
+      question: Do you change or store tires?
+      answer: >-
+        The team confirms whether they change, sell or store tires, and when
+        they're booking seasonal changes.
+    - key: prices
+      question: How much do you charge?
+      answer: >-
+        Prices come from the team, since they depend on the car, the parts and
+        the time. The receptionist takes the details, and the team follows up.
+rules:
+  - key: not-safe-to-drive
+    title: No word on whether a car is safe
+    content: >-
+      Never say a warning light, noise or leak is nothing, or that a car is
+      safe to drive. Say the team will check it.
+  - key: stuck-in-traffic
+    title: Stuck in a traffic lane
+    content: >-
+      If a caller's car is stuck in a live highway lane, tell them to stay
+      inside with their seatbelt on and call 911.
+services:
+  - key: oil-change
+    name: Oil change
+    description: Changing the engine oil and filter, with a basic check of the car.
+    duration_minutes: 45
+  - key: diagnostic
+    name: Diagnostic check
+    description: Finding the cause of a warning light, noise or other problem.
+    duration_minutes: 60
+  - key: brake-service
+    name: Brake service
+    description: Checking and repairing brakes.
+    duration_minutes: 90
+  - key: tire-change
+    name: Tire change
+    description: Changing or rotating tires, including seasonal changes.
+    duration_minutes: 45

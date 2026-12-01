@@ -1,0 +1,119 @@
+# Gestion de copropriétés (strata), en français. Traduit de l'anglais ; à
+# faire relire par une personne francophone avant la mise en service (voir le
+# README.md de ce secteur). Écrit selon les termes de la Colombie-Britannique
+# (lot, conseil, règlements, cotisation spéciale, formulaires B et F).
+knowledge:
+  files:
+    - path: guides/01-what-the-strata-team-helps-with.md
+      title: Ce que fait l'équipe de gestion d'une copropriété
+    - path: guides/02-leaks-elevators-and-other-emergencies.md
+      title: Fuites, ascenseurs et autres urgences en copropriété
+    - path: guides/03-fees-bylaws-and-meetings.md
+      title: Frais de copropriété, règlements, registres et assemblées
+  faqs:
+    - key: ceiling-leak
+      question: De l'eau coule de mon plafond. Que dois-je faire ?
+      answer: >-
+        C'est transmis à l'équipe comme urgent. Si vous pouvez le faire sans
+        danger, fermez l'eau de votre logement, et tenez-vous loin de l'eau
+        près des prises, des luminaires ou du panneau électrique. Donnez à la
+        réceptionniste votre numéro de logement, et celui du logement au-dessus
+        si vous le connaissez. Des photos aideront l'équipe quand elle vous
+        répondra.
+    - key: after-hours
+      question: Y a-t-il quelqu'un pour les urgences en dehors des heures ?
+      answer: >-
+        La réceptionniste répond à toute heure et transmet tout de suite une
+        urgence à l'équipe. Pour un incendie, de la fumée ou une personne
+        blessée, appelez d'abord le 911. Si vous sentez une odeur de gaz,
+        sortez d'abord, puis appelez le 911 de l'extérieur.
+    - key: form-b
+      question: Comment commander un formulaire B ou un formulaire F ?
+      answer: >-
+        L'équipe s'occupe des certificats d'information (formulaire B) et des
+        certificats de paiement (formulaire F), qu'une vente ou un prêt
+        hypothécaire exige habituellement. Laissez le lot ou le logement,
+        l'adresse de l'immeuble, votre nom, et dites si vous êtes le
+        propriétaire, un agent ou un avocat. L'équipe confirme comment le
+        commander, les frais éventuels et quand il sera prêt.
+    - key: pay-fees
+      question: Comment payer mes frais de copropriété ?
+      answer: >-
+        Les modes de paiement sont fixés par la copropriété et l'équipe.
+        Laissez votre nom et votre logement, et l'équipe vous enverra les
+        détails, y compris comment mettre en place des paiements réguliers si
+        l'immeuble les offre.
+    - key: account-balance
+      question: Pouvez-vous me donner le solde de mon compte ?
+      answer: >-
+        Le compte d'un propriétaire n'est discuté qu'avec le propriétaire, une
+        fois que l'équipe sait à qui elle parle. Laissez votre nom, votre
+        logement et votre numéro, et l'équipe fera le suivi.
+    - key: move-booking
+      question: Dois-je réserver l'ascenseur pour un déménagement ?
+      answer: >-
+        Beaucoup d'immeubles demandent de réserver un déménagement à l'avance,
+        et certains exigent de protéger l'ascenseur ou de verser un dépôt
+        d'abord, selon les règles de l'immeuble. Laissez la date, votre
+        logement et votre numéro, et l'équipe confirme ce que cet immeuble
+        exige.
+    - key: fobs-keys
+      question: Comment obtenir une nouvelle puce, une clé ou un permis de stationnement ?
+      answer: >-
+        Les puces, les clés et les permis de stationnement passent par
+        l'équipe, qui peut demander une preuve que vous êtes propriétaire ou
+        que vous habitez le logement. Laissez votre nom, votre logement et ce
+        dont vous avez besoin, et l'équipe vous expliquera la suite.
+    - key: noise-complaint
+      question: Comment signaler du bruit ou un problème de règlement ?
+      answer: >-
+        Notez les dates, les heures et le logement si vous le connaissez. La
+        réceptionniste prend les détails pour l'équipe, qui présente les
+        plaintes au conseil selon les règlements de l'immeuble. La
+        réceptionniste ne peut pas dire si un règlement a été enfreint.
+    - key: tenant-repairs
+      question: Je loue mon logement. Qui dois-je appeler pour des réparations ?
+      answer: >-
+        Pour les réparations à l'intérieur du logement, les locataires
+        appellent d'habitude d'abord leur propriétaire ou son gestionnaire
+        locatif. Les problèmes dans les parties communes, comme les corridors,
+        les ascenseurs, le stationnement intérieur ou le toit, peuvent être
+        signalés à l'équipe de gestion de la copropriété.
+    - key: council-contact
+      question: Comment joindre le conseil de la copropriété ?
+      answer: >-
+        Les messages pour le conseil passent par l'équipe de gestion, qui les
+        transmet. Les coordonnées personnelles des membres du conseil ne sont
+        pas communiquées.
+    - key: owner-details
+      question: Pouvez-vous me donner le nom ou le numéro d'un autre propriétaire ?
+      answer: >-
+        Non. Les noms, les logements et les coordonnées des propriétaires et
+        des résidents ne sont pas communiqués. La réceptionniste peut prendre
+        un message que l'équipe transmettra.
+rules:
+  - key: residents-privacy
+    title: Vie privée des propriétaires et des résidents
+    content: >-
+      Ne donnez jamais le nom, le logement, le numéro ou le compte d'un
+      propriétaire ou d'un résident, et ne dites pas si quelqu'un habite
+      l'immeuble. Proposez de prendre un message pour l'équipe.
+  - key: no-rulings
+    title: Aucune décision sur les règlements ou les réparations
+    content: >-
+      Ne dites jamais si une chose enfreint un règlement, qui paie une
+      réparation ou ce que la loi exige. Dites que l'équipe ou le conseil
+      décide, et prenez les détails.
+services:
+  - key: manager-meeting
+    name: Rencontre avec le gestionnaire de la copropriété
+    description: Une rencontre ou un appel avec le gestionnaire au sujet de l'immeuble ou du compte d'un propriétaire.
+    duration_minutes: 30
+  - key: move-booking
+    name: Réservation pour un déménagement
+    description: La réservation de l'ascenseur ou de l'aire de chargement pour un déménagement, selon les règles de l'immeuble.
+    duration_minutes: 120
+  - key: unit-inspection
+    name: Inspection d'un logement
+    description: Une visite d'un lot pour examiner un problème signalé, comme une fuite.
+    duration_minutes: 60

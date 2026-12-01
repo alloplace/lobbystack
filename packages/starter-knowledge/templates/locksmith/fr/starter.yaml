@@ -1,0 +1,114 @@
+# Serrurerie, en français. Traduit de l'anglais ; à faire relire par une
+# personne francophone avant la mise en service (voir le README.md de ce
+# secteur, qui donne aussi les sources des consignes de sécurité).
+knowledge:
+  files:
+    - path: guides/01-locks-keys-and-lockouts.md
+      title: Serrures, clés et portes verrouillées
+    - path: guides/02-lockouts-and-urgent-calls.md
+      title: Portes verrouillées et appels urgents, un enfant ou un animal dans une voiture, et les introductions par effraction
+    - path: guides/03-prices-and-payment.md
+      title: Prix d'un serrurier, recodage et paiement
+  faqs:
+    - key: locked-out-home
+      question: Je suis enfermé dehors de ma maison. Pouvez-vous m'aider ?
+      answer: >-
+        Donnez à la réceptionniste l'adresse et un numéro pour vous joindre,
+        et c'est transmis à l'équipe. Le serrurier demande d'habitude une
+        pièce d'identité avec l'adresse, ou une autre preuve que vous y
+        habitez.
+    - key: locked-out-car
+      question: J'ai barré mes clés dans ma voiture. Quelqu'un peut-il venir ?
+      answer: >-
+        Donnez à la réceptionniste l'endroit où est la voiture, sa marque, son
+        modèle et son année, et un numéro pour vous joindre. L'équipe confirme
+        quand quelqu'un peut venir. Si un enfant ou un animal est à
+        l'intérieur, raccrochez et appelez le 911.
+    - key: child-in-car
+      question: Mon enfant est enfermé dans la voiture. Que dois-je faire ?
+      answer: >-
+        Raccrochez et appelez le 911 tout de suite. Une fois l'aide en route,
+        la réceptionniste peut prendre un message pour l'équipe.
+    - key: arrival
+      question: Dans combien de temps le serrurier arrivera-t-il ?
+      answer: >-
+        L'équipe confirme quand quelqu'un peut venir, selon l'endroit où vous
+        êtes et qui est disponible. La réceptionniste ne promet pas d'heure.
+    - key: price
+      question: Combien ça va coûter ?
+      answer: >-
+        Les prix viennent de l'équipe, puisqu'ils dépendent des travaux et de
+        la serrure. Avant le début des travaux, demandez au serrurier le prix
+        total.
+    - key: id
+      question: Ai-je besoin d'une pièce d'identité ?
+      answer: >-
+        D'habitude, oui. Un serrurier demande une preuve que vous habitez à
+        l'adresse ou que la voiture est à vous, comme une pièce d'identité
+        avec l'adresse, ou le certificat d'immatriculation. Dites si elle est
+        restée à l'intérieur.
+    - key: lost-car-key
+      question: J'ai perdu ma seule clé de voiture. Pouvez-vous en faire une nouvelle ?
+      answer: >-
+        L'équipe confirme si elle fait des clés ou des télécommandes pour
+        votre voiture. Ayez en main la marque, le modèle, l'année, le NIV et
+        une preuve de propriété.
+    - key: rekey
+      question: Pouvez-vous recoder mes serrures ?
+      answer: >-
+        L'équipe confirme si elle recode et change les serrures, et réserve un
+        moment. Dites combien de serrures, et de quel type.
+    - key: key-copy
+      question: Puis-je faire copier une clé ?
+      answer: >-
+        L'équipe confirme si elle taille des clés, et de quels types.
+        Certaines clés ne peuvent être copiées qu'avec l'autorisation du
+        propriétaire.
+    - key: safe
+      question: Pouvez-vous ouvrir un coffre-fort ?
+      answer: >-
+        L'équipe confirme si elle ouvre les coffres-forts. Ayez en main la
+        marque et le modèle, et une preuve qu'il est à vous.
+    - key: break-in
+      question: Quelqu'un est entré chez moi par effraction. Pouvez-vous réparer la serrure ?
+      answer: >-
+        Si une personne est blessée ou si quelqu'un est peut-être à
+        l'intérieur, mettez-vous en sécurité et appelez le 911. Sinon,
+        signalez-le à la police, puis donnez à la réceptionniste l'adresse et
+        ce qu'il faut sécuriser, et c'est transmis à l'équipe comme urgent.
+    - key: businesses
+      question: Travaillez-vous sur les serrures et les systèmes d'accès des entreprises ?
+      answer: >-
+        L'équipe confirme si elle sert les entreprises, par exemple pour les
+        systèmes de clés maîtresses, les serrures commerciales ou le contrôle
+        d'accès, et fait le suivi.
+rules:
+  - key: child-or-pet-in-car
+    title: Enfant ou animal enfermé dans une voiture
+    content: >-
+      Si un enfant est enfermé dans une voiture, ou un animal par temps chaud
+      ou en détresse, dites à l'appelant de raccrocher et d'appeler le 911
+      tout de suite.
+  - key: no-prices-or-forced-entry
+    title: Aucun prix, heure d'arrivée ou entrée forcée
+    content: >-
+      Ne donnez jamais de prix ni d'heure d'arrivée, et ne suggérez jamais de
+      briser une fenêtre ou de forcer une porte. Dites que l'équipe
+      confirmera.
+services:
+  - key: lockout
+    name: Déverrouillage
+    description: Ouvrir une maison, une voiture ou un commerce pour une personne enfermée dehors.
+    duration_minutes: 30
+  - key: rekey
+    name: Recodage de serrures
+    description: Recoder des serrures pour que les anciennes clés ne fonctionnent plus.
+    duration_minutes: 60
+  - key: lock-installation
+    name: Installation de serrures
+    description: Installer ou remplacer des serrures et des pênes dormants.
+    duration_minutes: 60
+  - key: car-key
+    name: Clé ou télécommande de voiture
+    description: Tailler ou programmer une clé ou une télécommande de voiture.
+    duration_minutes: 60

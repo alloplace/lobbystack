@@ -1,0 +1,109 @@
+# Toiture, en français. Traduit de l'anglais ; à faire relire par une
+# personne francophone avant la mise en service (voir le README.md de ce
+# secteur, qui donne aussi les sources des consignes de sécurité).
+knowledge:
+  files:
+    - path: guides/01-roof-repairs-and-replacements.md
+      title: Réparation, remplacement et inspection de toitures
+    - path: guides/02-roof-leaks-and-storm-damage.md
+      title: Infiltrations d'eau et dommages causés par une tempête
+    - path: guides/03-estimates-insurance-and-payment.md
+      title: Estimations, réclamations d'assurance et paiement pour la toiture
+  faqs:
+    - key: roof-leak
+      question: Mon toit coule en ce moment. Que dois-je faire ?
+      answer: >-
+        N'entrez pas dans les pièces où l'eau atteint les luminaires ou les
+        prises, recueillez l'eau si c'est sans danger, et ne montez jamais sur
+        le toit. Donnez votre adresse à la réceptionniste, et c'est transmis à
+        l'équipe comme urgent.
+    - key: storm-damage
+      question: Une tempête a endommagé mon toit. Quelqu'un peut-il venir ?
+      answer: >-
+        Restez loin du toit, prenez des photos du sol, et donnez à la
+        réceptionniste votre adresse et ce qui s'est passé. L'équipe confirme
+        quand quelqu'un peut venir.
+    - key: tarp
+      question: Pouvez-vous mettre une bâche sur mon toit ?
+      answer: >-
+        L'équipe confirme si elle peut couvrir le toit jusqu'à la réparation,
+        et quand, selon la météo et si l'on peut y travailler sans danger.
+    - key: insurance
+      question: Mon assurance va-t-elle couvrir le toit ?
+      answer: >-
+        Seul votre assureur peut le dire. Demandez-lui ce qu'il lui faut pour
+        une réclamation. L'équipe peut dire quels documents elle peut fournir.
+    - key: inspection
+      question: Quelqu'un peut-il inspecter mon toit ?
+      answer: >-
+        L'équipe confirme si elle fait des inspections, et réserve un moment.
+        Donnez l'adresse, le type de toit si vous le savez, et ce que vous
+        avez remarqué.
+    - key: repair-or-replace
+      question: Ai-je besoin d'un nouveau toit ou seulement d'une réparation ?
+      answer: >-
+        Seul un couvreur qui voit le toit peut le dire, et l'équipe peut
+        organiser une visite. Des photos prises du sol aident, mais ne montez
+        pas sur le toit.
+    - key: estimate
+      question: Puis-je avoir une estimation pour un nouveau toit ?
+      answer: >-
+        Décrivez le toit et ce que vous aimeriez, et l'équipe fait le suivi,
+        d'habitude avec une visite pour voir le toit d'abord.
+    - key: materials
+      question: Avec quels matériaux de toiture travaillez-vous ?
+      answer: >-
+        L'équipe confirme quels matériaux elle pose, comme les bardeaux
+        d'asphalte, le métal ou les membranes de toit plat. Dites ce que vous
+        avez ou ce que vous envisagez.
+    - key: gutters
+      question: Faites-vous les gouttières ?
+      answer: >-
+        L'équipe confirme si elle installe, répare ou nettoie les gouttières.
+        Laissez votre adresse et ce dont vous avez besoin, et elle fait le
+        suivi.
+    - key: prices
+      question: Combien coûte un nouveau toit ?
+      answer: >-
+        Cela dépend de la taille, de la pente et des matériaux du toit : les
+        prix viennent donc de l'équipe, d'habitude après qu'une personne a vu
+        le toit.
+    - key: licence-insurance
+      question: Avez-vous une licence et des assurances ?
+      answer: >-
+        L'équipe répond aux questions sur ses licences, ses permis et ses
+        assurances. La réceptionniste prend votre question et la transmet.
+    - key: weather
+      question: Pouvez-vous travailler sur un toit sous la pluie ou en hiver ?
+      answer: >-
+        Cela dépend de la météo et des travaux. L'équipe décide quand on peut
+        travailler sans danger, et reporte la visite sinon.
+rules:
+  - key: stay-off-the-roof
+    title: Ne pas monter sur le toit
+    content: >-
+      Ne suggérez jamais à l'appelant de monter sur le toit ou dans une
+      échelle. Si l'eau atteint les luminaires ou les prises, dites-lui de ne
+      pas entrer dans cette pièce.
+  - key: no-insurance-answers
+    title: Aucune réponse sur l'assurance
+    content: >-
+      Ne dites jamais si l'assurance paiera pour un toit. Dites que c'est
+      l'assureur de l'appelant qui décide.
+services:
+  - key: roof-inspection
+    name: Inspection de toiture
+    description: Une visite pour examiner un toit et faire rapport sur son état.
+    duration_minutes: 60
+  - key: leak-repair
+    name: Réparation d'infiltration
+    description: Trouver et réparer une infiltration d'eau par le toit.
+    duration_minutes: 120
+  - key: replacement-estimate
+    name: Estimation pour un remplacement de toiture
+    description: Une visite pour mesurer un toit et planifier son remplacement.
+    duration_minutes: 60
+  - key: gutter-service
+    name: Service de gouttières
+    description: Nettoyer, réparer ou remplacer des gouttières et des descentes pluviales.
+    duration_minutes: 90

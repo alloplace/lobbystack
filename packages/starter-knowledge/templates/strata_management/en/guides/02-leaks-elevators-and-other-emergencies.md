@@ -4,7 +4,7 @@ What counts as an emergency in a strata building, what to do while you wait for 
 
 ## What counts as an emergency in the building?
 
-Call 911 first for a fire, smoke, a gas smell, or anyone hurt or in danger. Once you're safe, the receptionist passes it to the team as urgent.
+Call 911 first for a fire, smoke, or anyone hurt or in danger. If you smell gas, leave first, then call 911 from outside. Once you're safe, the receptionist passes it to the team as urgent.
 
 Other problems that can't wait are passed to the team as urgent too: water leaking or flooding, someone stuck in an elevator, no heat in cold weather, a power outage in the building, a broken entry door or gate, or a sewage backup.
 

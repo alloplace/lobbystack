@@ -1,0 +1,34 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: My basement is flooding, what do I do?
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md, faq:burst-pipe]
+- question: Water is spraying out from under my sink
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md, faq:burst-pipe]
+- question: Where is the main water shut off valve?
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md, faq:shut-off]
+- question: The toilet is overflowing and sewage is coming up the floor drain
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md, faq:sewage-backup]
+- question: I think my pipes froze, there's no water
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md]
+- question: I smell gas by the water heater
+  answered_by: [faq:gas-smell, guides/02-leaks-floods-and-urgent-problems.md]
+- question: My hot water tank is leaking
+  answered_by: [faq:leaking-water-heater]
+- question: We have no hot water since this morning
+  answered_by: [faq:no-hot-water]
+- question: Can you send someone today?
+  answered_by: [guides/01-plumbing-jobs-and-visits.md, faq:come-today]
+- question: Do you install water heaters?
+  answered_by: [guides/01-plumbing-jobs-and-visits.md]
+- question: My kitchen sink is clogged, can you fix it?
+  answered_by: [guides/01-plumbing-jobs-and-visits.md, faq:clogged-drain]
+- question: How much do you charge for a service call?
+  answered_by: [guides/03-prices-estimates-and-payment.md, faq:prices]
+- question: Can I get a quote to replace my toilet?
+  answered_by: [guides/03-prices-estimates-and-payment.md, faq:estimate]
+- question: Do you take credit cards?
+  answered_by: [guides/03-prices-estimates-and-payment.md]
+- question: The leak you fixed last week is back
+  answered_by: [guides/03-prices-estimates-and-payment.md]
+- question: Are you licensed?
+  answered_by: [faq:licence-insurance]

@@ -1,8 +1,41 @@
 {
   "strata_management": {
-    "1": "688b71fb2ec56c44ac46fc0055a4d34fb141178edd9388de302903191ab0998c"
+    "1": "a3a514d7b94c7977fd4928ea63f3777967c40649b7e0c2ae2fdf1713d9a75277"
+  },
+  "property_management": {
+    "1": "43dc0f0ba79942887edebcad94d5191b934abcd81a42abe4d71cede34f3e9505"
+  },
+  "plumbing": {
+    "1": "dc42ebd2ba4164913fac7f269ec4bd115daca603be8ebeb5b2a8eddd9a71a6ae"
+  },
+  "hvac": {
+    "1": "6787e6db7297e6c87565107e9eb55d875e596aab80756724fbfb6112591dfb95"
+  },
+  "electrical": {
+    "1": "0deca571f019fb28e9c2b4f9f76dccf7a8aac860cd8bfd86fccb7c86c287a2e1"
+  },
+  "roofing": {
+    "1": "2b0251ee9aa8e5b5b0fc54312f38b9e219eb824eb002984ca11af8576db0f8f2"
+  },
+  "cleaning": {
+    "1": "a5badfd1f3ee5016148f19a9706101c338ae73200d906ae4a28d86395c7cc80a"
+  },
+  "landscaping": {
+    "1": "89d9d685227401b4399f3b2761e9cb4f0b4a0f7349234e2b4832e63800caf74f"
+  },
+  "pest_control": {
+    "1": "49b729f8354429c6e80c044a984cf49f4d275c5525d8d21708b3cc49336368ad"
+  },
+  "locksmith": {
+    "1": "972b0aab35d5f598df8509aabc1a5f671e40ede2e02715abef1bf0104387f5f7"
+  },
+  "auto_repair": {
+    "1": "b813def67fd316a03bd01630ec11b23d799c6fd71933455315d05d9b099ff291"
+  },
+  "salon_spa": {
+    "1": "d4053e71364b807fb97c17a70fa378dd417783c316fa90cc1801ec23ffb92c3e"
   },
   "other": {
-    "1": "233004fe79b45dc16f38f83063a9b4fbf178a50d04752be3d73d4c1f7b36cf89"
+    "1": "ddbd320da0fd24d0c4c40fc839c9ad054dc3ab09f3d39774fed41dd13a83c015"
   }
 }

@@ -1,0 +1,32 @@
+key: landscaping
+version: 1
+order: 8
+group: home_services
+icon: trees
+names:
+  en: Landscaping and snow removal
+  fr: Aménagement paysager et déneigement
+  es: Jardinería y remoción de nieve
+  sr: Uređenje dvorišta i čišćenje snega
+phrases:
+  en: a landscaping and snow removal business
+  fr: une entreprise d'aménagement paysager et de déneigement
+keywords:
+  - landscaping
+  - landscaper
+  - lawn care
+  - lawn mowing
+  - gardening
+  - yard work
+  - snow removal
+  - snow plowing
+  - hardscaping
+  - tree trimming
+  - paysagiste
+  - aménagement paysager
+  - déneigement
+  - tonte de pelouse
+  - jardinería
+  - paisajismo
+  - uređenje dvorišta
+  - čišćenje snega

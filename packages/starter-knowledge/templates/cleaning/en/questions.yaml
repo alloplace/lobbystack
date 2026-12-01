@@ -1,0 +1,30 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: How much would it cost to clean a three-bedroom house?
+  answered_by: [guides/03-prices-and-follow-up.md, faq:prices]
+- question: Can I get someone every two weeks?
+  answered_by: [guides/02-booking-and-getting-ready.md, faq:recurring]
+- question: I'm moving out on the 30th and need the apartment cleaned
+  answered_by: [guides/01-cleaning-services.md, faq:move-out]
+- question: Do you clean offices?
+  answered_by: [guides/01-cleaning-services.md]
+- question: Do you clean inside the fridge and the oven?
+  answered_by: [guides/01-cleaning-services.md, faq:included]
+- question: Do I have to be home when the cleaners come?
+  answered_by: [guides/01-cleaning-services.md, faq:be-home]
+- question: Do you bring your own vacuum and products?
+  answered_by: [guides/01-cleaning-services.md, faq:supplies]
+- question: What should I do before the cleaners arrive?
+  answered_by: [guides/02-booking-and-getting-ready.md]
+- question: I need to cancel tomorrow's cleaning
+  answered_by: [guides/02-booking-and-getting-ready.md, faq:cancel]
+- question: The cleaners missed the bathroom
+  answered_by: [guides/03-prices-and-follow-up.md, faq:not-happy]
+- question: Do you take e-transfer?
+  answered_by: [guides/03-prices-and-follow-up.md]
+- question: My son has asthma, what products do you use?
+  answered_by: [faq:allergies]
+- question: I have two dogs, is that okay?
+  answered_by: [faq:pets]
+- question: What's a deep clean?
+  answered_by: [faq:deep-clean]
