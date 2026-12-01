@@ -763,6 +763,8 @@ const ALERTS: Record<string, { path: string; label: string; about: string }> = {
   widgetChat: { path: "/messages", label: "Open Messages", about: "website chat messages" },
   widgetChatLimit: { path: "/messages", label: "Open Messages", about: "the website chat's daily limit" },
   liveChatRequest: { path: "/messages", label: "Open Messages", about: "visitors asking for a person" },
+  // Surveys lists every survey, and a survey's results show its cohorts.
+  surveyCohort: { path: "/agent/surveys", label: "Open Surveys", about: "survey responses that join a cohort" },
   transferFailed: { path: "/calls", label: "Open Calls", about: "failed call transfers" },
   calendarSync: { path: "/integrations", label: "Open Integrations", about: "calendar sync issues" },
   webhookDisabled: { path: "/integrations/webhooks", label: "Open Webhooks", about: "webhook endpoints turned off" },

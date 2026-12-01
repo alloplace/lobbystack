@@ -144,6 +144,21 @@ describe("alerts", () => {
     expect(html).not.toContain("<b>Saturdays</b>");
   });
 
+  it("lead to Surveys for a response that joined a cohort", () => {
+    const message = [
+      'A response to the survey "Stay feedback" joined the cohort "Detractors". It came from a phone call.',
+      "About the cohort: Call them back within a day.",
+      "To read it, open the survey's results in Surveys and choose the cohort.",
+    ];
+    const { text } = alert({ message: message.join("\n\n"), eventKind: "surveyCohort", businessName: "Maple Dental", appUrl: base }, "New survey response in Detractors");
+    expect(text).toBe([
+      "Maple Dental\nNew survey response in Detractors",
+      ...message,
+      `Open Surveys:\n${base}/agent/surveys`,
+      `You're receiving this email because your AlloPlace account has email alerts on for survey responses that join a cohort at Maple Dental. To choose which alerts you get, go to Settings > Notifications:\n${base}/settings/notifications`,
+    ].join("\n\n"));
+  });
+
   it("keep a daily summary's list on separate lines", () => {
     const { text, html } = alert({ message: "On Saturday, October 17, 2026, Maple Dental had 3 alerts:\n\nVoice messages: 1\nWebsite chat messages: 2", eventKind: "dailyDigest", businessName: "Maple Dental", appUrl: base }, "Daily summary for Maple Dental");
     // The heading names the business already.

@@ -21,6 +21,7 @@ import {
 import type { DomainContext } from "../context";
 import { failure } from "../requestHelpers";
 import type { SurveyResponseStatus } from "./surveyAnswers";
+import { queueSurveyCohortAlertsInTransaction } from "./surveyCohortAlerts";
 import type { SurveyCohortInput, SurveyCohortPatch } from "./surveyCohortInput";
 import { surveyDayAt } from "./surveyResponses";
 
@@ -31,10 +32,11 @@ import { surveyDayAt } from "./surveyResponses";
 // shared package decides it (surveys/cohorts.ts): no query repeats a rule's
 // comparisons. A response is sorted once it is over, by the write that
 // settles it (sortSurveyResponseInTransaction), so only a new response is
-// ever news. When a cohort is added or its rule changes, a job sorts the
-// survey's earlier responses a page at a time (survey.sortCohorts,
-// sortSurveyCohortsPageInTransaction), and the cohort says it is still being
-// sorted until that is done.
+// ever news: that write also queues the team's alert for each cohort it
+// joins that asks for one (surveyCohortAlerts.ts). When a cohort is added or
+// its rule changes, a job sorts the survey's earlier responses a page at a
+// time (survey.sortCohorts, sortSurveyCohortsPageInTransaction) and tells
+// nobody, and the cohort says it is still being sorted until that is done.
 //
 // Three writers meet here, and each waits for the one it could mislead:
 //   - A change to a survey's cohorts holds the survey's cohorts
@@ -358,9 +360,10 @@ async function sortResponses(tx: DatabaseTransaction, input: { businessId: strin
  * Sorts one response into its survey's cohorts, for the write that settles
  * it or changes its answers afterwards: in the cohorts its answers meet once
  * it is over, and in none while it is under way again, as a chat's response
- * is when its visitor goes on. Returns the cohorts it joined. Call it holding
- * the response's row, as those writes do. A survey without cohorts costs one
- * look in an index.
+ * is when its visitor goes on. Returns the cohorts it joined, and queues the
+ * team's alert for each of them that asks for one (surveyCohortAlerts.ts).
+ * Call it holding the response's row, as those writes do. A survey without
+ * cohorts costs one look in an index.
  *
  * The cohorts are read with a lock that a change of a rule waits for, so
  * this response is never sorted by a rule that has been replaced without the
@@ -378,7 +381,9 @@ export async function sortSurveyResponseInTransaction(tx: DatabaseTransaction, i
     .innerJoin(businesses, eq(businesses.id, surveyResponses.businessId))
     .where(and(eq(surveyResponses.businessId, input.businessId), eq(surveyResponses.id, input.responseId))).limit(1);
   if (!response) return [];
-  return await sortResponses(tx, { businessId: input.businessId, zone: response.zone, responses: [response], cohorts: cohorts.map((cohort) => ({ id: cohort.id, rule: readSurveyCohortKeptRule(cohort.rule), revision: cohort.revision })) });
+  const joins = await sortResponses(tx, { businessId: input.businessId, zone: response.zone, responses: [response], cohorts: cohorts.map((cohort) => ({ id: cohort.id, rule: readSurveyCohortKeptRule(cohort.rule), revision: cohort.revision })) });
+  await queueSurveyCohortAlertsInTransaction(tx, { businessId: input.businessId, responseId: response.id, joins });
+  return joins;
 }
 
 /** What a page of the sorting job did. */
