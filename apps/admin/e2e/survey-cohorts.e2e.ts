@@ -8,6 +8,7 @@ import { createReceptionistInTransaction, createSurveyInTransaction, publishSurv
 import { SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
 
 import onboarding from "../public/locales/en/onboarding.json" with { type: "json" };
+import settingsCopy from "../public/locales/en/settings.json" with { type: "json" };
 import surveysCopy from "../public/locales/en/surveys.json" with { type: "json" };
 
 import { completeSignupEmailVerification, isolateAuthRateLimit } from "./fixtures/email-verification";
@@ -17,10 +18,13 @@ import { completeSignupEmailVerification, isolateAuthRateLimit } from "./fixture
 // answers, the survey's earlier responses are sorted by it, the page counts
 // them by itself once that is done, the cohort narrows the figures and the
 // list, a response says what put it there, the file names each response's
-// cohorts, and a cohort is changed and removed. The responses are written
-// straight into the database as a settled conversation leaves them. A
-// journey runs no worker, so it runs the pages of the sorting job itself,
-// through the function the worker's job calls.
+// cohorts, a cohort is asked to alert the team, and a cohort is changed and
+// removed. The owner then finds the alert among their own notifications and
+// turns it off for themselves. The responses are written straight into the
+// database as a settled conversation leaves them. A journey runs no worker,
+// so it runs the pages of the sorting job itself, through the function the
+// worker's job calls, and no alert is sent in it: what sends one is checked
+// against the database (surveyCohortAlerts.integration.test.ts).
 
 const password = "Survey-Cohorts-Password-123!";
 const copy = surveysCopy.cohorts;
@@ -226,11 +230,24 @@ test("an owner adds a cohort to a survey, sees its earlier responses sorted, nar
     await second.getByLabel(surveysCopy.condition.question, { exact: true }).selectOption("visit_type");
     await second.getByLabel(surveysCopy.condition.value, { exact: true }).selectOption("treatment");
     await expect(adding.getByLabel(copy.dialog.match, { exact: true })).toHaveValue("all");
+    // A cohort tells nobody until its owner asks. This one is to alert the team to each new response that joins.
+    const alerting = adding.getByRole("switch", { name: copy.dialog.alert, exact: true });
+    await expect(alerting).not.toBeChecked();
+    await alerting.click();
+    await expect(alerting).toBeChecked();
+    // The switch slides over, and the picture is of it once it has.
+    await page.screenshot({ path: testInfo.outputPath("survey-cohort-dialog-alert.png"), animations: "disabled" });
     saved = changed("POST");
     await adding.getByRole("button", { name: copy.dialog.add, exact: true }).click();
-    expect((await saved).status()).toBe(201);
+    const unhappy = await saved;
+    expect(unhappy.status()).toBe(201);
+    expect((await unhappy.json() as { cohort: { alert: string } }).cohort.alert).toBe("team");
     await expect(adding).toHaveCount(0);
     await expect(row("Unhappy after treatment").locator("[data-rule]")).toHaveText("Recommend is at most 6 and Visit type is Treatment");
+    // The card marks the cohort that alerts the team, and only that one.
+    await expect(row("Unhappy after treatment").locator("[data-alert]")).toHaveText(copy.alerts);
+    await expect(row("Detractors").locator("[data-alert]")).toHaveCount(0);
+    await card.screenshot({ path: testInfo.outputPath("survey-cohorts-card-alert.png") });
     expect(await sortEarlierResponses(database, businessId)).toBe(2);
     // The view is still the detractors', so the new cohort shows how far it overlaps them: all of it.
     await expect(row("Unhappy after treatment").locator("[data-count]")).toHaveText("2", { timeout: 20_000 });
@@ -279,6 +296,18 @@ test("an owner adds a cohort to a survey, sees its earlier responses sorted, nar
     expect(await places()).toBe(3);
     expect((await database.db.select({ name: surveyCohorts.name }).from(surveyCohorts).where(eq(surveyCohorts.businessId, businessId))).map((cohort) => cohort.name)).toEqual(["Detractors"]);
     await page.screenshot({ path: testInfo.outputPath("survey-cohorts.png"), fullPage: true });
+
+    // Each person takes the alert or not: it is listed with their other alerts, by email until they say otherwise, and their choice is kept.
+    await page.goto("/settings/notifications");
+    const mine = page.getByRole("checkbox", { name: `${settingsCopy.notifications.sources.email.title} - ${settingsCopy.notifications.events.surveyCohort.title}`, exact: true });
+    await expect(mine).toBeChecked();
+    await mine.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("survey-cohort-notifications.png") });
+    const chosen = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/notification-preferences" && response.request().method() === "PUT");
+    await mine.click();
+    expect((await chosen).ok()).toBe(true);
+    await page.reload();
+    await expect(mine).not.toBeChecked();
   } finally {
     await removeFixtures(database, email, businessId);
     await database.pool.end();

@@ -1402,6 +1402,10 @@
         "title": "Nova SMS poruka",
         "description": "Kada klijent pošalje SMS na Vaš poslovni broj."
       },
+      "surveyCohort": {
+        "title": "Odgovor na anketu je ušao u kohortu",
+        "description": "Kada novi odgovor na anketu uđe u kohortu koja upozorava tim."
+      },
       "smsFailed": {
         "title": "SMS obaveštenje klijentu nije uspelo",
         "description": "Kada SMS za potvrdu termina ili podsetnik ne uspe ili ne bude isporučen."

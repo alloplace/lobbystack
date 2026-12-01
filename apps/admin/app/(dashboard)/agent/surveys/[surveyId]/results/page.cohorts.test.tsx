@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_COHORTS_PER_SURVEY, surveyCohortMembership, type SurveyAnswerMap, type SurveyCohortRule, type SurveyQuestion } from "@lobbystack/shared";
+import { MAX_COHORTS_PER_SURVEY, surveyCohortMembership, type SurveyAnswerMap, type SurveyCohortAlert, type SurveyCohortRule, type SurveyQuestion } from "@lobbystack/shared";
 
 import type { SurveyCohortData } from "@/components/surveys/survey-cohort-queries";
 import { closeSurveyPages, openSurveyPage } from "@/components/surveys/survey-page-testing";
@@ -118,10 +118,10 @@ function cohortsApi(options: Options = {}) {
         return { status: 200, body: { cohorts: listed, questions } };
       }
       if (call.path === `${PATH}/cohorts` && call.method === "POST") {
-        const body = call.body as { name: string; description: string; rule: SurveyCohortRule };
+        const body = call.body as { name: string; description: string; rule: SurveyCohortRule; alert?: SurveyCohortAlert };
         if (taken(body.name)) return { status: 409, body: { error: "Another cohort of this survey has that name.", code: "cohort_name_taken" } };
         added += 1;
-        const created = cohort(`d${added}`, body.name, body.rule, { description: body.description, sorting: true });
+        const created = cohort(`d${added}`, body.name, body.rule, { description: body.description, alert: body.alert ?? "none", sorting: true });
         cohorts.push(created);
         sorting.set(created.id, options.sortReads ?? 0);
         return { status: 201, body: { cohort: created } };
@@ -130,7 +130,7 @@ function cohortsApi(options: Options = {}) {
       const at = cohorts.findIndex((entry) => entry.id === cohortId);
       if (cohortId && at < 0) return { status: 404, body: { error: "Cohort not found.", code: "cohort_not_found" } };
       if (cohortId && call.method === "PATCH") {
-        const body = call.body as Partial<{ name: string; description: string; rule: SurveyCohortRule }>;
+        const body = call.body as Partial<{ name: string; description: string; rule: SurveyCohortRule; alert: SurveyCohortAlert }>;
         const current = cohorts[at]!;
         if (body.name !== undefined && taken(body.name, current.id)) return { status: 409, body: { error: "Another cohort of this survey has that name.", code: "cohort_name_taken" } };
         // Only a rule that changed is applied again.
@@ -170,7 +170,7 @@ const card = () => (screen.queryAllByText("Cohorts").find((node) => node.getAttr
 const rows = () => [...(card()?.querySelectorAll<HTMLElement>("[data-cohort]") ?? [])];
 const rowOf = (name: string) => rows().find((row) => within(row).queryByRole("button", { name })) as HTMLElement;
 /** The card's rows as a reader takes them in: each cohort's name, its rule, how many responses, and what it is marked with. */
-const shown = () => rows().map((row) => [row.querySelector("button")?.textContent, row.querySelector("[data-rule]")?.textContent ?? null, row.querySelector("[data-count]")?.textContent, ...["Sorting earlier responses", "Rule needs a look"].filter((mark) => within(row).queryByText(mark))]);
+const shown = () => rows().map((row) => [row.querySelector("button")?.textContent, row.querySelector("[data-rule]")?.textContent ?? null, row.querySelector("[data-count]")?.textContent, ...["Sorting earlier responses", "Rule needs a look", "Alerts the team"].filter((mark) => within(row).queryByText(mark))]);
 const addButton = () => within(card()!).queryByRole("button", { name: "Add cohort" }) as HTMLButtonElement | null;
 async function openMenu(name: string) {
   await userEvent.click(screen.getByRole("button", { name: `More options for ${name}` }));
@@ -408,7 +408,7 @@ describe("adding a cohort", () => {
     await userEvent.type(dialog.getByLabelText("Description"), "Gave  0 to 6");
     await userEvent.click(dialog.getByRole("button", { name: "Add cohort" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Detractors added. Earlier responses are being sorted."));
-    expect(api.changes()).toEqual([{ method: "POST", path: "/cohorts", body: { name: "Detractors", description: "Gave 0 to 6", rule: detractorsRule } }]);
+    expect(api.changes()).toEqual([{ method: "POST", path: "/cohorts", body: { name: "Detractors", description: "Gave 0 to 6", rule: detractorsRule, alert: "none" } }]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     // Nothing is sorted yet, and the card says the sorting is under way.
@@ -422,6 +422,21 @@ describe("adding a cohort", () => {
     await new Promise((resolve) => setTimeout(resolve, 120));
     expect(api.reads()).toBe(reads);
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("tells nobody of a cohort's responses unless its owner asks for the alert, and marks a cohort that alerts the team", async () => {
+    const api = cohortsApi();
+    await openResults();
+    const dialog = await openAdd();
+    const alert = dialog.getByRole("switch", { name: "Alert the team" });
+    expect(alert.getAttribute("aria-checked")).toBe("false");
+    expect(dialog.getByText("Sends an email or a text for each new response that joins, to everyone on the team who has this alert turned on in their notification settings.")).toBeTruthy();
+    await userEvent.type(dialog.getByLabelText("Name"), "Detractors");
+    await userEvent.click(alert);
+    expect(alert.getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(dialog.getByRole("button", { name: "Add cohort" }));
+    await waitFor(() => expect(api.changes()).toEqual([{ method: "POST", path: "/cohorts", body: { name: "Detractors", description: "", rule: detractorsRule, alert: "team" } }]));
+    await waitFor(() => expect(shown()).toEqual([["Detractors", "Recommend is at most 6", "2", "Alerts the team"]]));
   });
 
   it("counts a rule that was applied before the page first looked", async () => {
@@ -470,6 +485,7 @@ describe("adding a cohort", () => {
       name: "Coming back after a treatment",
       description: "",
       rule: { match: "all", conditions: [{ question: "visit_type", operator: "equals", value: "treatment" }, { question: "what_went_wrong", operator: "answered" }, { question: "next_visit", operator: "within_days", value: 7 }] },
+      alert: "none",
     });
     await waitFor(() => expect(shown().map((row) => row[1])).toEqual(["Visit type is Treatment, What went wrong was answered, and Next visit is within the next 7 days"]));
   });
@@ -537,7 +553,7 @@ describe("adding a cohort", () => {
     fireEvent.change(condition(dialog, 1).group.getByLabelText("Answer"), { target: { value: "2027-02-14" } });
     expect(dialog.queryByText("Choose what the answer is compared with.")).toBeNull();
     await userEvent.click(dialog.getByRole("button", { name: "Add cohort" }));
-    await waitFor(() => expect(api.changes()).toEqual([{ method: "POST", path: "/cohorts", body: { name: "Booked again", description: "", rule: { match: "all", conditions: [{ question: "next_visit", operator: "at_least", value: "2027-02-14" }] } } }]));
+    await waitFor(() => expect(api.changes()).toEqual([{ method: "POST", path: "/cohorts", body: { name: "Booked again", description: "", rule: { match: "all", conditions: [{ question: "next_visit", operator: "at_least", value: "2027-02-14" }] }, alert: "none" } }]));
     await waitFor(() => expect(shown().map((row) => row[1])).toEqual(["Next visit is on or after Feb 14, 2027"]));
   });
 
@@ -613,9 +629,25 @@ describe("changing and removing a cohort", () => {
     await userEvent.type(name, "Unhappy");
     await userEvent.click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Unhappy saved."));
-    expect(api.changes()).toEqual([{ method: "PATCH", path: `/cohorts/${DETRACTORS.id}`, body: { name: "Unhappy", description: "Gave 0 to 6", rule: detractorsRule } }]);
+    expect(api.changes()).toEqual([{ method: "PATCH", path: `/cohorts/${DETRACTORS.id}`, body: { name: "Unhappy", description: "Gave 0 to 6", rule: detractorsRule, alert: "none" } }]);
     await waitFor(() => expect(shown()).toEqual([["Unhappy", "Recommend is at most 6", "2"], ["Promoters", "Recommend is at least 9", "2"]]));
     expect(optionsOf(select("Cohort"))).toEqual(["All cohorts", "Unhappy", "Promoters"]);
+  });
+
+  it("opens with the alert as the cohort has it, and turns it off without sorting anything again", async () => {
+    const api = cohortsApi({ cohorts: [cohort("c1", "Detractors", detractorsRule, { alert: "team" }), PROMOTERS] });
+    await openResults();
+    // Everyone who reads the card sees which cohort alerts the team.
+    await waitFor(() => expect(shown()).toEqual([["Detractors", "Recommend is at most 6", "2", "Alerts the team"], ["Promoters", "Recommend is at least 9", "2"]]));
+    await userEvent.click((await openMenu("Detractors")).getByRole("menuitem", { name: "Edit" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit cohort" }));
+    const alert = dialog.getByRole("switch", { name: "Alert the team" });
+    expect(alert.getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(alert);
+    await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Detractors saved."));
+    expect(api.changes()).toEqual([{ method: "PATCH", path: `/cohorts/${DETRACTORS.id}`, body: { name: "Detractors", description: "", rule: detractorsRule, alert: "none" } }]);
+    await waitFor(() => expect(shown()).toEqual([["Detractors", "Recommend is at most 6", "2"], ["Promoters", "Recommend is at least 9", "2"]]));
   });
 
   it("applies a changed rule to earlier responses again, and says so", async () => {

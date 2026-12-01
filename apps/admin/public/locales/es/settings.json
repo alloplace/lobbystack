@@ -1402,6 +1402,10 @@
         "title": "Nuevo mensaje de texto",
         "description": "Cuando un cliente envía un mensaje de texto al número de su negocio."
       },
+      "surveyCohort": {
+        "title": "Respuesta de encuesta que entra en una cohorte",
+        "description": "Cuando una nueva respuesta a una encuesta entra en una cohorte que alerta al equipo."
+      },
       "smsFailed": {
         "title": "Falló una notificación por SMS al cliente",
         "description": "Cuando un SMS de confirmación o recordatorio de cita falla o no se entrega."

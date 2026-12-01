@@ -1374,6 +1374,10 @@
         "title": "New text message",
         "description": "When a customer texts your business number."
       },
+      "surveyCohort": {
+        "title": "Survey response joined a cohort",
+        "description": "When a new survey response joins a cohort that alerts the team."
+      },
       "smsFailed": {
         "title": "Customer SMS notification failed",
         "description": "When an appointment confirmation or reminder SMS fails or is undelivered."

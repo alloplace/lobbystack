@@ -1402,6 +1402,10 @@
         "title": "Nouveau SMS",
         "description": "Quand un client envoie un SMS à votre numéro d’entreprise."
       },
+      "surveyCohort": {
+        "title": "Réponse de sondage entrée dans une cohorte",
+        "description": "Quand une nouvelle réponse à un sondage entre dans une cohorte qui alerte l'équipe."
+      },
       "smsFailed": {
         "title": "Notification SMS client échouée",
         "description": "Quand un SMS de confirmation ou de rappel de rendez-vous échoue ou n'est pas livré."

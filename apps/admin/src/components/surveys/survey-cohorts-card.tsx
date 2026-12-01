@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bell, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -21,10 +21,11 @@ import { surveyErrorCode, surveyErrorMessage } from "./survey-errors";
 import { formatSurveyNumber } from "./survey-results-format";
 import { surveyResultsQueryKey, type SurveyResultsData } from "./survey-results-queries";
 
-// A survey's cohorts on its results page: each with its rule in words and
-// how many of the responses in view are in it. A cohort's name narrows the
-// view to its responses, and back. Everyone on the team reads the cohorts;
-// owners and admins add, change and remove them.
+// A survey's cohorts on its results page: each with its rule in words, how
+// many of the responses in view are in it, and a mark when the team is
+// alerted to each new response that joins. A cohort's name narrows the view
+// to its responses, and back. Everyone on the team reads the cohorts; owners
+// and admins add, change and remove them.
 //
 // The results name the cohorts and count them, so the card has its rows as
 // soon as the results do. The rules come from the cohorts' own route, and
@@ -117,6 +118,7 @@ export function SurveyCohortsCard({ businessId, surveyId, results, cohorts, unav
                     </button>
                     {row.cohort?.sorting ? <Badge variant="outline">{t("cohorts.sorting")}</Badge> : null}
                     {row.cohort && !row.cohort.fits ? <Badge variant="outline">{t("cohorts.unfit")}</Badge> : null}
+                    {row.cohort?.alert === "team" ? <Badge data-alert variant="outline"><Bell aria-hidden="true" data-icon="inline-start" />{t("cohorts.alerts")}</Badge> : null}
                   </div>
                   {row.cohort ? <p className="text-sm text-muted-foreground" data-rule>{surveyRuleWords(row.cohort.rule, words)}</p> : null}
                   {row.cohort?.description ? <p className="text-sm text-muted-foreground">{row.cohort.description}</p> : null}

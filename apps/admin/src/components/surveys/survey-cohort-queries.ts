@@ -1,5 +1,5 @@
 import type { SurveyCohort, SurveyCohortList } from "@lobbystack/domain";
-import type { Jsonified, SurveyCohortRule } from "@lobbystack/shared";
+import type { Jsonified, SurveyCohortAlert, SurveyCohortRule } from "@lobbystack/shared";
 
 import { requestJson } from "@/lib/request-json";
 import { surveyResultsQueryKey } from "./survey-results-queries";
@@ -14,8 +14,8 @@ export type SurveyCohortData = Jsonified<SurveyCohort>;
 /** A survey's cohorts and the questions a rule may name, as GET /api/surveys/<id>/cohorts sends them. */
 export type SurveyCohortListData = Jsonified<SurveyCohortList>;
 
-/** What the cohort's dialog saves. */
-export type SurveyCohortDraft = { name: string; description: string; rule: SurveyCohortRule };
+/** What the cohort's dialog saves: its name, its line on what it is for, its rule, and whether the team hears of each new response that joins. */
+export type SurveyCohortDraft = { name: string; description: string; rule: SurveyCohortRule; alert: SurveyCohortAlert };
 
 /** A survey's cohorts. The key is under the results' own, so whatever reads the results again reads these too. */
 export const surveyCohortsQueryKey = (businessId: string | undefined, surveyId: string) => [...surveyResultsQueryKey(businessId, surveyId), "cohorts"] as const;

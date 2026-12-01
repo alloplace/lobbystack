@@ -20,8 +20,8 @@ function server(reply: unknown, status = 200): Asked[] {
   return asked;
 }
 
-const draft: SurveyCohortDraft = { name: "Detractors", description: "Gave 0 to 6", rule: { match: "all", conditions: [{ question: "recommend", operator: "at_most", value: 6 }] } };
-const kept = { id: "c-1", ...draft, alert: "none", sorting: true, fits: true };
+const draft: SurveyCohortDraft = { name: "Detractors", description: "Gave 0 to 6", rule: { match: "all", conditions: [{ question: "recommend", operator: "at_most", value: 6 }] }, alert: "team" };
+const kept = { id: "c-1", ...draft, sorting: true, fits: true };
 
 describe("the key a survey's cohorts are kept under", () => {
   it("sits under the survey's results, so whatever reads the results again reads the cohorts too", () => {

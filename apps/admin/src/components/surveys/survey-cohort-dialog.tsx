@@ -13,6 +13,7 @@ import {
   SURVEY_COHORT_DESCRIPTION_MAX_LENGTH,
   SURVEY_COHORT_MAX_CONDITIONS,
   SURVEY_COHORT_NAME_MAX_LENGTH,
+  type SurveyCohortAlert,
   type SurveyCohortMatch,
   type SurveyCohortRule,
   type SurveyCondition,
@@ -24,17 +25,19 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
 import { saveSurveyCohort, type SurveyCohortData, type SurveyCohortDraft } from "./survey-cohort-queries";
 import { SurveyConditionEditor } from "./survey-condition";
 import { surveyErrorCode, surveyErrorMessage } from "./survey-errors";
 import { SurveyIssuesProvider } from "./survey-issues";
 
 // Adds a cohort to a survey, or changes one: its name, a line on what it is
-// for, and its rule, which is up to five conditions on answers that a
-// response must meet all of, or any of. A condition is the survey editor's
-// own three fields (survey-condition.tsx), and the rule is checked here as
-// the server checks it (validateSurveyCohortRule), so what the dialog lets
-// through is what the server saves.
+// for, its rule, which is up to five conditions on answers that a response
+// must meet all of, or any of, and whether the team is alerted to each new
+// response that joins. A condition is the survey editor's own three fields
+// (survey-condition.tsx), and the rule is checked here as the server checks
+// it (validateSurveyCohortRule), so what the dialog lets through is what the
+// server saves.
 //
 // The dialog starts from the cohort it is given, so its parent gives it a
 // new key each time it opens.
@@ -67,6 +70,8 @@ export function SurveyCohortDialog({ businessId, surveyId, questions, cohort, op
   const [description, setDescription] = useState(cohort?.description ?? "");
   // A new cohort starts with one condition, on the survey's first question.
   const [rule, setRule] = useState<SurveyCohortRule>(() => cohort?.rule ?? { match: "all", conditions: first ? [surveyConditionOn(first)] : [] });
+  // A new cohort tells nobody until its owner asks for the alert.
+  const [alert, setAlert] = useState<SurveyCohortAlert>(cohort?.alert ?? "none");
   // Whether its owner has asked to save, from when a field says what it still lacks.
   const [attempted, setAttempted] = useState(false);
   // The name the server said another cohort of the survey has.
@@ -108,7 +113,7 @@ export function SurveyCohortDialog({ businessId, surveyId, questions, cohort, op
             event.preventDefault();
             setAttempted(true);
             if (!cleanName || issues.length || save.isPending) return;
-            save.mutate({ name: cleanName, description: tidy(description), rule });
+            save.mutate({ name: cleanName, description: tidy(description), rule, alert });
           }}
         >
           <DialogHeader>
@@ -167,6 +172,13 @@ export function SurveyCohortDialog({ businessId, surveyId, questions, cohort, op
             </div>
             {full ? <p className="text-sm text-muted-foreground">{t("cohorts.dialog.full", { limit: SURVEY_COHORT_MAX_CONDITIONS })}</p> : null}
           </fieldset>
+          <Field orientation="horizontal">
+            <Switch checked={alert === "team"} id={`${id}-alert`} onCheckedChange={(on) => setAlert(on ? "team" : "none")} />
+            <FieldContent>
+              <FieldLabel htmlFor={`${id}-alert`}>{t("cohorts.dialog.alert")}</FieldLabel>
+              <FieldDescription>{t("cohorts.dialog.alertHint")}</FieldDescription>
+            </FieldContent>
+          </Field>
           <DialogFooter>
             <Button disabled={save.isPending} onClick={() => onOpenChange(false)} type="button" variant="outline">{t("actions.cancel")}</Button>
             <Button loading={save.isPending} loadingLabel={t(cohort ? "cohorts.dialog.saving" : "cohorts.dialog.adding")} type="submit">{t(cohort ? "cohorts.dialog.save" : "cohorts.dialog.add")}</Button>
