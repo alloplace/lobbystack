@@ -44,6 +44,8 @@ const lockPath = join(templatesRoot, "versions.lock.json");
 /** Under the knowledge base's 1,800-character passages, so a section stays one passage with its heading, as devops/kb's guides do. */
 export const SECTION_MAX_CHARACTERS = 1_500;
 export const LIMITS = { minFiles: 3, maxFiles: 6, minFaqs: 8, maxFaqs: 25, maxBytes: 40_000, maxRuleTokens: 250 } as const;
+/** A summary stays within three short lines of a picker card, two cards to a row. */
+export const SUMMARY_MAX_CHARACTERS = 140;
 const FAQ_PRIORITY = -2;
 const MANAGED_PRIORITY = -1;
 
@@ -55,6 +57,8 @@ const industrySchema = z.strictObject({
   group: z.enum(STARTER_INDUSTRY_GROUPS),
   icon: z.enum(STARTER_INDUSTRY_ICONS, `Use one of the icons the picker draws: ${STARTER_INDUSTRY_ICONS.join(", ")}.`),
   names: z.strictObject(Object.fromEntries(STARTER_INTERFACE_LOCALES.map((locale) => [locale, z.string().trim().min(1).max(80)])) as Record<(typeof STARTER_INTERFACE_LOCALES)[number], z.ZodString>),
+  // One line under the name in the picker: what the industry's starter knowledge covers, for the owner choosing.
+  summaries: z.strictObject(Object.fromEntries(STARTER_INTERFACE_LOCALES.map((locale) => [locale, z.string().trim().min(20).max(SUMMARY_MAX_CHARACTERS)])) as Record<(typeof STARTER_INTERFACE_LOCALES)[number], z.ZodString>),
   phrases: z.strictObject(Object.fromEntries(STARTER_TEMPLATE_LOCALES.map((locale) => [locale, z.string().trim().min(1).max(120)])) as Record<StarterTemplateLocale, z.ZodString>),
   keywords: z.array(z.string().trim().min(1).max(60)).max(40).default([]),
   allowed_claims: z.array(z.strictObject({ text: z.string().trim().min(3), reason: z.string().trim().min(10) })).default([]),

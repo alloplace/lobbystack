@@ -97,8 +97,12 @@ function snippetBody(values: SnippetValues): Record<string, unknown> {
   return { ...fields, ...(audience.audience === "chosen" ? { audience: "chosen", receptionistIds: audience.receptionistIds } : { audience: "everyone" }) };
 }
 
-/** starterKnowledge: the deployment has industry starter knowledge on (STARTER_KNOWLEDGE_ENABLED), so the page shows its card. */
-export function LiveKnowledgeSurface({ starterKnowledge = false }: { starterKnowledge?: boolean } = {}) {
+/**
+ * starterKnowledge: the deployment has industry starter knowledge on
+ * (STARTER_KNOWLEDGE_ENABLED), so the page shows its card. offeredIndustries:
+ * the keys of the industries the deployment offers, which the card's picker shows.
+ */
+export function LiveKnowledgeSurface({ starterKnowledge = false, offeredIndustries }: { starterKnowledge?: boolean; offeredIndustries?: readonly string[] | undefined } = {}) {
   const { i18n, t } = useTranslation("agent");
   const telemetry = useTelemetry();
   const queryClient = useQueryClient();
@@ -216,7 +220,7 @@ export function LiveKnowledgeSurface({ starterKnowledge = false }: { starterKnow
   const filterHint = !several ? null : !filterReceptionist ? t("sections.knowledge.receptionists.showingAll") : filterReceptionist.knowledgeScope === "all" ? t("sections.knowledge.receptionists.showingEverything", { name: filterReceptionist.name }) : t("sections.knowledge.receptionists.showingOne", { name: filterReceptionist.name });
 
   return <PageSurface title={t("sections.knowledge.title")}><div className="flex w-full flex-col gap-6">
-    {starterKnowledge ? <StarterKnowledgeCard businessId={business.businessId} canManage={canManage} onChanged={invalidate} /> : null}
+    {starterKnowledge ? <StarterKnowledgeCard businessId={business.businessId} canManage={canManage} offered={offeredIndustries} onChanged={invalidate} /> : null}
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div className="relative max-w-sm flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-10" onChange={(event) => { setSearch(event.target.value); setPagination(current => ({ ...current, pageIndex: 0 })); }} placeholder={t("table.searchPlaceholder")} value={search} /></div><div className="flex shrink-0 flex-wrap items-center gap-2"><ReceptionistFilter businessId={businessId} className="w-full sm:w-60" />{selectable && sites.length ? <Button onClick={() => setRulesFor({ siteId: null })} type="button" variant="outline"><ListTree data-icon="inline-start" />{t("sections.knowledge.receptionists.rules.open")}</Button> : null}{canManage ? <DropdownMenu><DropdownMenuTrigger render={<Button type="button"><Plus data-icon="inline-start" />{t("sections.knowledge.addKnowledge")}<ChevronDown data-icon="inline-end" /></Button>} /><DropdownMenuContent align="end" className="min-w-44 w-auto p-1"><DropdownMenuItem onClick={() => { setEditingSnippet(null); setForm("upload"); }}><Upload />{t("sections.knowledge.addKnowledgeOptions.upload")}</DropdownMenuItem><DropdownMenuItem onClick={() => { setEditingSnippet(null); setForm("website"); }}><Globe />{t("sections.knowledge.addKnowledgeOptions.website")}</DropdownMenuItem><DropdownMenuItem onClick={() => { setEditingSnippet(null); setForm("text"); }}><FileText />{t("sections.knowledge.addKnowledgeOptions.text")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu> : null}</div></div>
       {filterHint ? <p className="text-sm text-muted-foreground">{filterHint}</p> : null}

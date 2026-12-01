@@ -265,7 +265,8 @@
   },
   "starterKnowledge": {
     "groups": {
-      "property": "Propiedades",
+      "property": "Administración de propiedades",
+      "real_estate": "Servicios inmobiliarios",
       "home_services": "Servicios para el hogar",
       "auto": "Automotriz",
       "personal_services": "Cuidado personal",

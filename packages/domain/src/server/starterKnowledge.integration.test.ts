@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { and, asc, eq, sql } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { agentRules, auditLogs, businesses, businessHours, businessMemberships, businessPublicProfiles, createDatabaseClient, knowledgeChunks, knowledgeDocuments, knowledgeSnippets, outboxMessages, phoneNumbers, productEvents, services, starterKnowledgeItems, starterKnowledgeLoads, storageObjects, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { resolveStarterTemplate } from "@lobbystack/starter-knowledge";
 
@@ -13,7 +13,7 @@ import { deleteKnowledgeSnippet, updateKnowledgeSnippet } from "./knowledge";
 import { reorderAgentRules, updateAgentRule } from "./rules";
 import { submitOnboardingIndustry } from "./onboardingIndustry";
 import { PublicApiError } from "./publicApi/errors";
-import { applyStarterKnowledgeForApi, getStarterKnowledgeForApi, removeStarterKnowledgeForApi, upgradeStarterKnowledgeForApi } from "./publicApi/starterKnowledgeApi";
+import { applyStarterKnowledgeForApi, getStarterKnowledgeForApi, listStarterIndustriesForApi, removeStarterKnowledgeForApi, upgradeStarterKnowledgeForApi } from "./publicApi/starterKnowledgeApi";
 import { applyStarterKnowledge, getStarterKnowledge, markStarterKnowledgeReviewed, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledge, scheduleStarterKnowledgeUpgradeInTransaction, STARTER_LOAD_STALLED_MS, starterHashes, upgradeStarterKnowledgeInTransaction } from "./starterKnowledge";
 import { loadStarterKnowledge, refreshStarterFacts, runStarterKnowledgeUpgrade } from "./starterKnowledgeLoader";
 import type { BinaryStorageProvider } from "./storage";
@@ -757,6 +757,72 @@ describe.skipIf(!client)("onboarding's industry step", () => {
       expect(business).toEqual({ stage: "greeting", industry: null, attribution: null });
       expect(loads).toEqual([]);
       expect(topics).not.toContain("knowledge.loadStarter");
+    });
+  });
+});
+
+describe.skipIf(!client)("the industries a deployment offers", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("refuses an industry it doesn't offer like one that doesn't exist, on the Knowledge page, in the API and at onboarding, and saves nothing", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, asWorker, asMigrator } = await seed(tx);
+      await asMigrator(() => tx.update(businesses).set({ onboardingStage: "attribution" }).where(eq(businesses.id, businessId)));
+      vi.stubEnv("STARTER_KNOWLEDGE_INCLUDE", "real_estate_agent,real_estate_brokerage");
+      expect(listStarterIndustriesForApi().map((industry) => industry.key)).toEqual(["real_estate_agent", "real_estate_brokerage"]);
+
+      await expect(apply("strata_management")).rejects.toMatchObject({ status: 400, code: "unknown_industry" });
+      const refused = await asWorker(() => applyStarterKnowledgeForApi({ db }, { businessId, apiKeyId: randomUUID() }, { industry: "strata_management" })).catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(PublicApiError);
+      expect(refused).toMatchObject({ status: 400, code: "invalid_request", details: [{ path: "industry" }] });
+      for (const starterKnowledge of [true, false]) await expect(submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: "strata_management", starterKnowledge })).rejects.toMatchObject({ status: 400, code: "unknown_industry" });
+      await asMigrator(async () => {
+        expect((await tx.select({ industry: businesses.industry, stage: businesses.onboardingStage }).from(businesses).where(eq(businesses.id, businessId)))[0]).toEqual({ industry: null, stage: "attribution" });
+        expect(await tx.select().from(starterKnowledgeLoads).where(eq(starterKnowledgeLoads.businessId, businessId))).toEqual([]);
+      });
+
+      expect(await submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: "real_estate_agent", starterKnowledge: true })).toEqual({ industry: "real_estate_agent", starterKnowledge: true });
+      expect((await apply("real_estate_brokerage")).load).toMatchObject({ industry: "real_estate_brokerage", status: "queued" });
+    });
+  });
+
+  it("lets a business try again and add back the industry it already has once that one is no longer offered", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, apply, load, asMigrator } = await seed(tx);
+      const first = await apply("strata_management");
+      await load(first.load!.id);
+      vi.stubEnv("STARTER_KNOWLEDGE_EXCLUDE", "strata_management");
+
+      // A load that stopped is tried again from where it stopped.
+      await asMigrator(() => tx.update(starterKnowledgeLoads).set({ status: "failed", error: "The worker stopped." }).where(eq(starterKnowledgeLoads.id, first.load!.id)));
+      expect((await apply("strata_management")).load).toMatchObject({ id: first.load!.id, industry: "strata_management", status: "queued" });
+      await load(first.load!.id);
+
+      // After a removal the industry stays picked, so its starter knowledge can come back.
+      await removeStarterKnowledge({ db }, { userId: ownerId, businessId });
+      const again = await apply("strata_management");
+      expect(again).toMatchObject({ industry: "strata_management", load: { industry: "strata_management", status: "queued" } });
+      expect(again.load!.id).not.toBe(first.load!.id);
+
+      // Once it moves to another industry, the one no longer offered is gone for it too.
+      expect((await apply("plumbing")).load).toMatchObject({ industry: "plumbing" });
+      await expect(apply("strata_management")).rejects.toMatchObject({ status: 400, code: "unknown_industry" });
+      expect((await getStarterKnowledge({ db }, { userId: ownerId, businessId })).load).toMatchObject({ industry: "plumbing" });
+    });
+  });
+
+  it("lets an operator's upgrade reach an industry that is no longer offered", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, apply, load, asMigrator, inTransaction } = await seed(tx);
+      const first = await apply("strata_management");
+      await load(first.load!.id);
+      // Its calls now open in French, so the upgrade has a template to move it to, and the
+      // business names another industry than its starter knowledge's, so only the upgrade's
+      // own pass lets the request through.
+      await asMigrator(() => tx.update(businesses).set({ defaultLocale: "fr", industry: "plumbing" }).where(eq(businesses.id, businessId)));
+      vi.stubEnv("STARTER_KNOWLEDGE_EXCLUDE", "strata_management");
+      const upgraded = await inTransaction((inner) => upgradeStarterKnowledgeInTransaction(inner, { businessId }));
+      expect(upgraded).toMatchObject({ queued: true, reason: "queued", load: { industry: "strata_management", locale: "fr", origin: "upgrade", status: "queued" } });
     });
   });
 });

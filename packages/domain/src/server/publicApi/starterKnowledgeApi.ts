@@ -2,10 +2,10 @@ import { sql } from "drizzle-orm";
 
 import { withBusinessTransaction, type StarterKnowledgeTargetKind } from "@lobbystack/db";
 import type { ApiStarterIndustry, ApiStarterKnowledge, ApiStarterKnowledgeApply, ApiStarterKnowledgeRemoved, ApiStarterKnowledgeUpgrade, ApiStarterKnowledgeUpgradeCreate } from "@lobbystack/shared";
-import { findStarterIndustry, STARTER_INDUSTRIES } from "@lobbystack/starter-knowledge";
+import { findStarterIndustry } from "@lobbystack/starter-knowledge";
 
 import type { DomainContext } from "../context";
-import { getStarterKnowledgeInTransaction, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledgeInTransaction, requestStarterKnowledgeInTransaction, scheduleStarterKnowledgeUpgradeInTransaction, type StarterKnowledgeUpgradePlan, type StarterKnowledgeView } from "../starterKnowledge";
+import { getStarterKnowledgeInTransaction, isUnknownStarterIndustryError, listOfferedStarterIndustries, planStarterKnowledgeUpgradeInTransaction, removeStarterKnowledgeInTransaction, requestStarterKnowledgeInTransaction, scheduleStarterKnowledgeUpgradeInTransaction, type StarterKnowledgeUpgradePlan, type StarterKnowledgeView } from "../starterKnowledge";
 import { invalidRequest, notFound } from "./errors";
 import { audit, inBusiness, type ApiCaller, type PlatformKeyCaller } from "./operations";
 
@@ -52,9 +52,9 @@ function toApiStarterKnowledge(view: StarterKnowledgeView): ApiStarterKnowledge 
   };
 }
 
-/** Every industry on offer, in the picker's order. */
+/** Every industry this deployment offers, in the picker's order. */
 export function listStarterIndustriesForApi(): ApiStarterIndustry[] {
-  return STARTER_INDUSTRIES.map((industry) => ({ key: industry.key, name: industry.names.en, names: { ...industry.names }, group: industry.group, version: industry.version, languages: [...industry.locales] }));
+  return listOfferedStarterIndustries().map((industry) => ({ key: industry.key, name: industry.names.en, names: { ...industry.names }, summary: industry.summaries.en, summaries: { ...industry.summaries }, group: industry.group, version: industry.version, languages: [...industry.locales] }));
 }
 
 export async function getStarterKnowledgeForApi(context: DomainContext, caller: ApiCaller): Promise<ApiStarterKnowledge> {
@@ -71,12 +71,16 @@ function requestedBy(caller: ApiCaller): string | null {
 /**
  * Picks the industry and queues its starter knowledge, as the Knowledge page
  * does, with origin api. The same industry again changes nothing, except that
- * a partial, failed or stalled load is tried again.
+ * a partial, failed or stalled load is tried again. An industry the
+ * deployment doesn't offer is refused like one that doesn't exist, unless the
+ * business already has it.
  */
 export async function applyStarterKnowledgeForApi(context: DomainContext, caller: ApiCaller, input: ApiStarterKnowledgeApply): Promise<ApiStarterKnowledge> {
   if (!findStarterIndustry(input.industry)) throw unknownIndustry();
   return await inBusiness(context, caller, async (tx) => {
-    const { load, queued } = await requestStarterKnowledgeInTransaction(tx, { businessId: caller.businessId, industry: input.industry, origin: "api", requestedByUserId: requestedBy(caller) });
+    const { load, queued } = await requestStarterKnowledgeInTransaction(tx, { businessId: caller.businessId, industry: input.industry, origin: "api", requestedByUserId: requestedBy(caller) }).catch((error: unknown) => {
+      throw isUnknownStarterIndustryError(error) ? unknownIndustry() : error;
+    });
     if (queued) await audit(tx, caller, { eventType: "api.starter_knowledge.applied", entityType: "starter_knowledge_load", entityId: load.id, payload: { industry: load.industry, version: load.version, locale: load.locale } });
     return toApiStarterKnowledge(await getStarterKnowledgeInTransaction(tx, { businessId: caller.businessId }));
   });

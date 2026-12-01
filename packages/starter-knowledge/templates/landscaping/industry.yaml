@@ -1,6 +1,6 @@
 key: landscaping
 version: 1
-order: 8
+order: 10
 group: home_services
 icon: trees
 names:
@@ -8,6 +8,11 @@ names:
   fr: Aménagement paysager et déneigement
   es: Jardinería y remoción de nieve
   sr: Uređenje dvorišta i čišćenje snega
+summaries:
+  en: Lawn and garden care, seasonal contracts, snow clearing after a snowfall, quotes and weather delays.
+  fr: Pelouse et jardin, contrats saisonniers, déneigement après une chute de neige, soumissions et météo.
+  es: Césped y jardín, contratos de temporada, limpieza de nieve tras una nevada, cotizaciones y clima.
+  sr: Travnjak i bašta, sezonski ugovori, čišćenje snega posle padavina, ponude i kašnjenja zbog vremena.
 phrases:
   en: a landscaping and snow removal business
   fr: une entreprise d'aménagement paysager et de déneigement

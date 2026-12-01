@@ -5,7 +5,7 @@ import { findStarterIndustry } from "@lobbystack/starter-knowledge";
 
 import type { DomainContext } from "./context";
 import { submitOnboardingAttribution } from "./onboarding";
-import { requestStarterKnowledgeInTransaction, starterKnowledgeError } from "./starterKnowledge";
+import { isStarterIndustryOffered, requestStarterKnowledgeInTransaction, unknownStarterIndustryError } from "./starterKnowledge";
 
 export type OnboardingIndustryInput = {
   userId: string;
@@ -24,12 +24,13 @@ export type OnboardingIndustryInput = {
  * which takes the attribution step's place: it credits a referral and
  * completes the business as that step does, and in the same transaction saves
  * the industry and, unless the owner left them out, queues its starter
- * knowledge for the worker. Skip saves no industry. Only an owner or admin may
- * finish, which submitOnboardingAttribution checks.
+ * knowledge for the worker. Skip saves no industry. An industry the
+ * deployment doesn't offer is refused like one that doesn't exist. Only an
+ * owner or admin may finish, which submitOnboardingAttribution checks.
  */
 export async function submitOnboardingIndustry(context: DomainContext, input: OnboardingIndustryInput): Promise<{ industry: string | null; starterKnowledge: boolean }> {
   const industry = input.industry === null ? null : findStarterIndustry(input.industry);
-  if (input.industry !== null && !industry) throw starterKnowledgeError(400, "unknown_industry", "There's no starter knowledge for that industry.");
+  if (input.industry !== null && (!industry || !isStarterIndustryOffered(industry.key))) throw unknownStarterIndustryError();
   const starterKnowledge = Boolean(industry) && input.starterKnowledge;
   await submitOnboardingAttribution(context, { userId: input.userId, businessId: input.businessId, source: input.source ?? null, referralCode: input.referralCode ?? null }, {
     alsoInTransaction: async (tx) => {

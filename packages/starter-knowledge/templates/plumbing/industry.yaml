@@ -1,6 +1,6 @@
 key: plumbing
 version: 1
-order: 3
+order: 5
 group: home_services
 icon: droplets
 names:
@@ -8,6 +8,11 @@ names:
   fr: Plomberie
   es: Plomería
   sr: Vodoinstalaterske usluge
+summaries:
+  en: Leaks, floods and sewage backups, booking a plumber, estimates and payment.
+  fr: Fuites, inondations et refoulements d'égout, réservation d'un plombier, estimations et paiement.
+  es: Fugas, inundaciones y desbordes de drenaje, cita con un plomero, presupuestos y pago.
+  sr: Curenja, poplave i izlivanje kanalizacije, zakazivanje vodoinstalatera, procene i plaćanje.
 phrases:
   en: a plumbing business
   fr: une entreprise de plomberie

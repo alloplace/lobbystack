@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findStarterIndustry, offeredStarterIndustries, starterTemplateLocale, STARTER_INDUSTRIES } from "./catalog";
+import { findStarterIndustry, offeredStarterIndustries, resolveStarterIndustryOffer, starterIndustrySummary, starterTemplateLocale, STARTER_INDUSTRIES, STARTER_INDUSTRY_GROUPS, STARTER_INTERFACE_LOCALES } from "./catalog";
 import { resolveStarterTemplate } from "./index";
 import { formatStarterHours, formatStarterPhone, invalidStarterPlaceholders, renderStarterText, starterPlaceholders } from "./render";
 
@@ -109,9 +109,85 @@ describe("the catalog", () => {
     expect(starterTemplateLocale(strata, "sr")).toBe("en");
   });
 
-  it("offers a brand's industries in its order, skipping keys that don't exist", () => {
-    expect(offeredStarterIndustries(["other", "nope", "strata_management"]).map((industry) => industry.key)).toEqual(["other", "strata_management"]);
-    expect(offeredStarterIndustries(undefined)).toHaveLength(STARTER_INDUSTRIES.length);
+  it("puts the two real estate industries right after property management, each in the real estate group", () => {
+    expect(STARTER_INDUSTRIES.slice(0, 4).map((industry) => industry.key)).toEqual(["strata_management", "property_management", "real_estate_brokerage", "real_estate_agent"]);
+    expect(STARTER_INDUSTRY_GROUPS.slice(0, 2)).toEqual(["property", "real_estate"]);
+    expect(STARTER_INDUSTRIES.filter((industry) => industry.group === "real_estate").map((industry) => industry.key)).toEqual(["real_estate_brokerage", "real_estate_agent"]);
+  });
+
+  it("says what each industry's starter knowledge covers, in every interface language", () => {
+    for (const industry of STARTER_INDUSTRIES) {
+      for (const locale of STARTER_INTERFACE_LOCALES) expect(industry.summaries[locale].length, `${industry.key} ${locale}`).toBeGreaterThanOrEqual(20);
+    }
+    const strata = findStarterIndustry("strata_management")!;
+    expect(starterIndustrySummary(strata, "fr-CA")).toBe(strata.summaries.fr);
+    expect(starterIndustrySummary(strata, "de")).toBe(strata.summaries.en);
+    expect(starterIndustrySummary(strata, null)).toBe(strata.summaries.en);
+  });
+
+  it("offers every industry in the catalog's order when nothing is included or excluded", () => {
+    expect(offeredStarterIndustries()).toEqual([...STARTER_INDUSTRIES]);
+    expect(offeredStarterIndustries(null)).toHaveLength(STARTER_INDUSTRIES.length);
+    expect(offeredStarterIndustries({ include: [], exclude: [] })).toHaveLength(STARTER_INDUSTRIES.length);
+    expect(offeredStarterIndustries({ include: null, exclude: null })).toHaveLength(STARTER_INDUSTRIES.length);
+  });
+
+  it("offers only the industries included, skipping keys that don't exist and ones named twice", () => {
+    expect(offeredStarterIndustries({ include: ["plumbing", "nope", "hvac", "plumbing"] }).map((industry) => industry.key)).toEqual(["plumbing", "hvac"]);
+  });
+
+  it("keeps the picker's groups in their order, and within a group the order the industries are named in", () => {
+    expect(offeredStarterIndustries({ include: ["real_estate_agent", "real_estate_brokerage"] }).map((industry) => industry.key)).toEqual(["real_estate_agent", "real_estate_brokerage"]);
+    expect(offeredStarterIndustries({ include: ["other", "hvac", "strata_management", "plumbing"] }).map((industry) => industry.key)).toEqual(["strata_management", "hvac", "plumbing", "other"]);
+  });
+
+  it("leaves out the industries excluded, from the whole catalog or from the ones included", () => {
+    const withoutAuto = offeredStarterIndustries({ exclude: ["auto_repair", "nope"] }).map((industry) => industry.key);
+    expect(withoutAuto).not.toContain("auto_repair");
+    expect(withoutAuto).toHaveLength(STARTER_INDUSTRIES.length - 1);
+    expect(offeredStarterIndustries({ include: ["plumbing", "hvac"], exclude: ["hvac"] }).map((industry) => industry.key)).toEqual(["plumbing"]);
+    expect(offeredStarterIndustries({ include: ["plumbing"], exclude: ["plumbing"] })).toEqual([]);
+  });
+
+  describe("a deployment's settings", () => {
+    const keys = (result: { industries: Array<{ key: string }> }) => result.industries.map((industry) => industry.key);
+    const realEstate = { include: ["real_estate_agent", "real_estate_brokerage"], exclude: [] };
+
+    it("offer every industry when neither variable is set and the brand names none", () => {
+      expect(resolveStarterIndustryOffer({})).toEqual({ industries: [...STARTER_INDUSTRIES], unknown: [], ignored: false });
+      expect(resolveStarterIndustryOffer({ include: "", exclude: "  ", brand: null })).toEqual({ industries: [...STARTER_INDUSTRIES], unknown: [], ignored: false });
+    });
+
+    it("offer the brand's industries in its order, and leave out the ones it excludes", () => {
+      expect(keys(resolveStarterIndustryOffer({ brand: realEstate }))).toEqual(["real_estate_agent", "real_estate_brokerage"]);
+      expect(keys(resolveStarterIndustryOffer({ brand: { include: null, exclude: ["other"] } }))).not.toContain("other");
+    });
+
+    it("take a variable in place of the brand's list of the same name, with commas, spaces and capitals as they come", () => {
+      expect(keys(resolveStarterIndustryOffer({ include: " Hvac, plumbing ,,strata_management ", brand: realEstate }))).toEqual(["strata_management", "hvac", "plumbing"]);
+      expect(keys(resolveStarterIndustryOffer({ exclude: "real_estate_brokerage", brand: realEstate }))).toEqual(["real_estate_agent"]);
+      expect(keys(resolveStarterIndustryOffer({ include: "plumbing", brand: { include: null, exclude: ["plumbing"] } }))).toEqual([...STARTER_INDUSTRIES.map((industry) => industry.key)]);
+      expect(resolveStarterIndustryOffer({ include: "plumbing", brand: { include: null, exclude: ["plumbing"] } }).ignored).toBe(true);
+    });
+
+    it("offer every industry for all, and leave none out for none, whatever the brand names", () => {
+      expect(resolveStarterIndustryOffer({ include: "all", brand: realEstate })).toEqual({ industries: [...STARTER_INDUSTRIES], unknown: [], ignored: false });
+      expect(keys(resolveStarterIndustryOffer({ include: "ALL", exclude: "auto_repair", brand: realEstate }))).toHaveLength(STARTER_INDUSTRIES.length - 1);
+      expect(keys(resolveStarterIndustryOffer({ exclude: "none", brand: { include: ["plumbing", "hvac"], exclude: ["hvac"] } }))).toEqual(["plumbing", "hvac"]);
+    });
+
+    it("pass over a key no industry has and report it", () => {
+      const result = resolveStarterIndustryOffer({ include: "real_estate_agent,real_estate_agnt", exclude: "plumbers" });
+      expect(keys(result)).toEqual(["real_estate_agent"]);
+      expect(result.unknown).toEqual(["real_estate_agnt", "plumbers"]);
+      expect(result.ignored).toBe(false);
+    });
+
+    it("never leave the picker empty: settings that offer nothing are ignored", () => {
+      expect(resolveStarterIndustryOffer({ include: "real_estate_agnt" })).toEqual({ industries: [...STARTER_INDUSTRIES], unknown: ["real_estate_agnt"], ignored: true });
+      expect(resolveStarterIndustryOffer({ exclude: "real_estate_agent,real_estate_brokerage", brand: realEstate })).toMatchObject({ industries: [...STARTER_INDUSTRIES], ignored: true });
+      expect(resolveStarterIndustryOffer({ exclude: STARTER_INDUSTRIES.map((industry) => industry.key).join(",") }).ignored).toBe(true);
+    });
   });
 
   it("resolves a template with the shared safety rule and managed answers first", () => {

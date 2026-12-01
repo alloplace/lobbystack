@@ -16308,7 +16308,7 @@
       "get": {
         "operationId": "listStarterIndustries",
         "summary": "List the starter knowledge industries",
-        "description": "The industries whose starter knowledge a business can add, in the order onboarding offers them, all in one page. Where the deployment doesn't offer industry starter knowledge, this and every other starter knowledge endpoint answer 403 forbidden.",
+        "description": "The industries whose starter knowledge a business can add, in the order onboarding offers them, all in one page. A deployment may offer only some of them, as its brand or its STARTER_KNOWLEDGE_INCLUDE and STARTER_KNOWLEDGE_EXCLUDE variables say, and this lists those. Where the deployment doesn't offer industry starter knowledge, this and every other starter knowledge endpoint answer 403 forbidden.",
         "tags": [
           "Knowledge"
         ],
@@ -16531,7 +16531,7 @@
       "post": {
         "operationId": "applyStarterKnowledge",
         "summary": "Add an industry's starter knowledge",
-        "description": "Picks the industry and queues its starter knowledge, in the template's language for the business's calls: guides as file sources, answers as knowledge entries, safety rules, and suggested services switched off, through the same paths as an upload, POST /knowledge, POST /rules and POST /services. The worker adds them within a minute or two, and GET /starter-knowledge follows it. Another industry replaces the items of the current one that nobody changed. The same industry again tries a partial or failed one again from where it stopped, as it does one still queued or loading ten minutes after anything last happened to it, and otherwise changes nothing. Items someone changed stay the business's own. An industry not on offer is a 400.",
+        "description": "Picks the industry and queues its starter knowledge, in the template's language for the business's calls: guides as file sources, answers as knowledge entries, safety rules, and suggested services switched off, through the same paths as an upload, POST /knowledge, POST /rules and POST /services. The worker adds them within a minute or two, and GET /starter-knowledge follows it. Another industry replaces the items of the current one that nobody changed. The same industry again tries a partial or failed one again from where it stopped, as it does one still queued or loading ten minutes after anything last happened to it, and otherwise changes nothing. Items someone changed stay the business's own. An industry not on offer is a 400, unless it is the one the business already has.",
         "tags": [
           "Knowledge"
         ],
@@ -31266,9 +31266,38 @@
             "additionalProperties": false,
             "description": "Its name in each interface language."
           },
+          "summary": {
+            "type": "string",
+            "description": "A line on what its starter knowledge covers, in English, which the picker shows under the name."
+          },
+          "summaries": {
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              },
+              "es": {
+                "type": "string"
+              },
+              "sr": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "en",
+              "fr",
+              "es",
+              "sr"
+            ],
+            "additionalProperties": false,
+            "description": "That line in each interface language."
+          },
           "group": {
             "type": "string",
-            "description": "Where the picker shows it: property, home_services, auto, personal_services or other."
+            "description": "Where the picker shows it: property, real_estate, home_services, auto, personal_services or other."
           },
           "version": {
             "type": "integer",
@@ -31288,6 +31317,8 @@
           "key",
           "name",
           "names",
+          "summary",
+          "summaries",
           "group",
           "version",
           "languages"

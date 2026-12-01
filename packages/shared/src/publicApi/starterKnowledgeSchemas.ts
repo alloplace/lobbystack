@@ -15,7 +15,9 @@ export const apiStarterIndustrySchema = z.object({
   key: z.string().describe("What the API and lobbystack starter take, such as strata_management."),
   name: z.string().describe("Its name in English."),
   names: z.object({ en: z.string(), fr: z.string(), es: z.string(), sr: z.string() }).describe("Its name in each interface language."),
-  group: z.string().describe("Where the picker shows it: property, home_services, auto, personal_services or other."),
+  summary: z.string().describe("A line on what its starter knowledge covers, in English, which the picker shows under the name."),
+  summaries: z.object({ en: z.string(), fr: z.string(), es: z.string(), sr: z.string() }).describe("That line in each interface language."),
+  group: z.string().describe("Where the picker shows it: property, real_estate, home_services, auto, personal_services or other."),
   version: z.number().int().describe("Its template's version now. A new version reaches businesses through POST /starter-knowledge/upgrades."),
   languages: z.array(z.string()).describe("The languages its template is written in: en, and fr where it has one. A business whose calls open in one of them gets that one, and any other gets English."),
 }).describe("An industry with starter knowledge: short guides, answers to the questions its callers ask most, safety rules and suggested services, written for any business of its kind.");

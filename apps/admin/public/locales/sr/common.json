@@ -271,7 +271,8 @@
   },
   "starterKnowledge": {
     "groups": {
-      "property": "Nekretnine",
+      "property": "Upravljanje nekretninama",
+      "real_estate": "Promet nekretnina",
       "home_services": "Usluge za dom",
       "auto": "Automobili",
       "personal_services": "Lična nega",

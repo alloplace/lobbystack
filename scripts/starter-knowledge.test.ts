@@ -152,8 +152,16 @@ describe("the checks", () => {
 });
 
 describe("the deployment's switch", () => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+
   it("reaches the admin however a deployment starts it: the env file, the Railway template and Docker Compose, which hands over only the variables it lists", () => {
-    const root = fileURLToPath(new URL("../", import.meta.url));
     for (const path of [".env.example", ".railway/template.ts", "docker-compose.yml"]) expect(readFileSync(join(root, path), "utf8"), path).toContain("STARTER_KNOWLEDGE_ENABLED");
+  });
+
+  it("comes with the two lists of industries, which Docker Compose hands over too; on Railway a variable needs no listing, and the template sets neither", () => {
+    for (const path of [".env.example", "docker-compose.yml"]) {
+      const text = readFileSync(join(root, path), "utf8");
+      for (const name of ["STARTER_KNOWLEDGE_INCLUDE", "STARTER_KNOWLEDGE_EXCLUDE"]) expect(text, `${name} in ${path}`).toContain(name);
+    }
   });
 });

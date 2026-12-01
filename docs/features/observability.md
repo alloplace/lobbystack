@@ -80,6 +80,15 @@ Since fork PR #176 on `releases/r2`, a test deployment closed to strangers with 
 
 Neither line carries a token, and a stranger's 404 writes none, since scanners would fill the log. The proxy is built apart from the rest of the admin, so it writes its warning with `console.warn`, as the JSON line `logEvent` would write.
 
+## Check which industries starter knowledge offers
+
+Since fork PR #266 on `develop/r3`, an admin with `STARTER_KNOWLEDGE_ENABLED=true` writes the warning `starter_knowledge.industry_offer` as it starts when its lists of industries don't read as typed ([choose which industries a deployment offers](starter-knowledge.md#choose-which-industries-a-deployment-offers)). The `reason` says which:
+
+- `unknown_key`: `STARTER_KNOWLEDGE_INCLUDE`, `STARTER_KNOWLEDGE_EXCLUDE` or the brand's `starterKnowledge` lists name a key no industry has, such as `real_estate_agnt`. The key is passed over, and `unknown` lists it.
+- `nothing_left`: the lists together leave no industry, so they are ignored and every industry is offered.
+
+The admin still starts, and `detail` says the same in a sentence. When the industry step shows more cards than expected, or fewer, look for this line.
+
 ## Watch every copy
 
 Railway can run several copies of the admin and the worker, which it calls replicas ([guide 7.24](../deployment/guide/part-7-operations.md#724-scale-up)). Its charts show each copy's processor and memory, but not what a copy is doing, and an uptime check on the admin's ready check can't see the worker, which has no public address. Since fork PR #185 on `develop/r2`, every copy says which one it is and what it holds, and one address on the admin answers for all of them. Since fork PR #186, a copy that died stays listed for 24 hours with what it reported last. It works the same with one copy of each, and on a server under Docker Compose.

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
-import { StarterIndustryGrid, useStarterIndustryName } from "@/components/starter-industry-grid";
+import { pickableStarterIndustries, StarterIndustryGrid, useStarterIndustryName } from "@/components/starter-industry-grid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,10 +44,12 @@ const inProgress = (status: StarterLoadStatus | undefined) => status === "queued
  * The Knowledge page's starter knowledge (docs/features/starter-knowledge.md):
  * what the industry's load added and its state, with Review, Change industry,
  * Remove and Try again for owners and admins; or, for a business without one,
- * an offer to add an industry's. Shows nothing where the deployment has
- * starter knowledge switched off, which the endpoint answers with 404.
+ * an offer to add an industry's. Its picker shows the industries the
+ * deployment offers (offered, their keys) and the business's own when that
+ * one isn't offered any more. Shows nothing where the deployment has starter
+ * knowledge switched off, which the endpoint answers with 404.
  */
-export function StarterKnowledgeCard({ businessId, canManage, onChanged }: { businessId: string; canManage: boolean; onChanged: () => Promise<void> }) {
+export function StarterKnowledgeCard({ businessId, canManage, onChanged, offered }: { businessId: string; canManage: boolean; onChanged: () => Promise<void>; offered?: readonly string[] | undefined }) {
   const { i18n, t } = useTranslation("agent");
   const industryName = useStarterIndustryName();
   const queryClient = useQueryClient();
@@ -108,7 +110,7 @@ export function StarterKnowledgeCard({ businessId, canManage, onChanged }: { bus
           <DialogTitle>{t("sections.knowledge.starter.pickerTitle")}</DialogTitle>
           <DialogDescription>{t(picker === "change" ? "sections.knowledge.starter.changeDescription" : "sections.knowledge.starter.pickerDescription")}</DialogDescription>
         </DialogHeader>
-        <StarterIndustryGrid disabled={apply.isPending} onChange={setChoice} value={choice} />
+        <StarterIndustryGrid disabled={apply.isPending} industries={pickableStarterIndustries(offered, industry)} onChange={setChoice} value={choice} />
         {error ? <FieldError>{error}</FieldError> : null}
         <DialogFooter>
           <Button onClick={() => setPicker(null)} type="button" variant="outline">{t("sections.knowledge.starter.cancel")}</Button>

@@ -87,7 +87,7 @@ const article: HelpArticle = {
       title: "Add starter knowledge for your industry",
       steps: [
         "Above the list, on the **Starter knowledge** card, select **Choose an industry**. The card shows only where the app offers industry starter knowledge.",
-        "Select the industry that best describes your business, or **Other local business** if none fits, then select **Add starter knowledge**.",
+        "Select the industry that best describes your business, then select **Add starter knowledge**. Each industry has a line under its name on what its starter knowledge covers. If none fits, select **Other local business** where the list has it. The list holds the industries the app offers, which may be only a few.",
         "Wait a minute or two for the card to show **Ready**. Starter guides and answers then appear in the list with a **Starter** badge, rules for urgent and unsafe situations on the **Rules** screen, and suggested services, switched off, on the **Services** screen.",
         "Read them, edit the ones that don't fit how you work, and select **Mark as reviewed**.",
       ],

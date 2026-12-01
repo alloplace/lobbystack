@@ -19,7 +19,7 @@ describe("onboarding's steps as the screens draw them", () => {
       "/onboarding/industry": 8,
     });
     expect(routes["/onboarding/plan"]).toEqual({ key: "plan", step: 3, width: "wide" });
-    expect(routes["/onboarding/industry"]).toEqual({ key: "industry", step: 8, width: "xl" });
+    expect(routes["/onboarding/industry"]).toEqual({ key: "industry", step: 8, width: "3xl" });
   });
 
   it("has no plan step where the deployment takes none, and the later steps move up: seven dots", () => {

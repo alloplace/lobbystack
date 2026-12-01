@@ -1,6 +1,6 @@
 key: pest_control
 version: 1
-order: 9
+order: 11
 group: home_services
 icon: bug
 names:
@@ -8,6 +8,11 @@ names:
   fr: Extermination et gestion parasitaire
   es: Control de plagas
   sr: Suzbijanje štetočina
+summaries:
+  en: Mice, bed bugs, wasps and other pests, inspections, preparing for a treatment and follow-up visits.
+  fr: Souris, punaises de lit, guêpes et autres parasites, inspections, préparation et visites de suivi.
+  es: Ratones, chinches, avispas y otras plagas, inspecciones, preparación del tratamiento y visitas de control.
+  sr: Miševi, stenice, ose i druge štetočine, pregledi, priprema za tretman i kontrolne posete.
 phrases:
   en: a pest control business
   fr: une entreprise d'extermination

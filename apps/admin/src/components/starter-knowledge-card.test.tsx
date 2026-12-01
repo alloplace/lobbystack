@@ -33,7 +33,7 @@ const load = (overrides: Partial<Load> = {}): Load => ({
 });
 
 /** answers: what each request gets, by method; GET answers with the state. refused: the error a POST gets instead. */
-function setup(state: StarterKnowledgeState | null, options: { canManage?: boolean; answers?: Partial<Record<"POST" | "DELETE" | "REVIEW", unknown>>; refused?: string } = {}) {
+function setup(state: StarterKnowledgeState | null, options: { canManage?: boolean; answers?: Partial<Record<"POST" | "DELETE" | "REVIEW", unknown>>; refused?: string; offered?: readonly string[] } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   // The server's state, which a write's answer replaces, as the server's own reads would show it.
@@ -49,7 +49,7 @@ function setup(state: StarterKnowledgeState | null, options: { canManage?: boole
   });
   vi.stubGlobal("fetch", fetchMock);
   const onChanged = vi.fn(async () => {});
-  const view = render(<QueryClientProvider client={client}><StarterKnowledgeCard businessId="business" canManage={options.canManage ?? true} onChanged={onChanged} /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}><StarterKnowledgeCard businessId="business" canManage={options.canManage ?? true} offered={options.offered} onChanged={onChanged} /></QueryClientProvider>);
   const writes = () => fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== "GET").map(([url, init]) => ({ url: String(url), method: init!.method, body: init!.body ? JSON.parse(String(init!.body)) : undefined }));
   return { client, fetchMock, onChanged, view, writes };
 }
@@ -71,6 +71,29 @@ describe("the Knowledge page's starter knowledge card", () => {
     setup({ industry: "other", load: null });
     await userEvent.click(await screen.findByRole("button", { name: "sections.knowledge.starter.choose" }));
     expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Other local business" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  /** The names on the picker's cards, in order. */
+  const pickerCards = (dialog: HTMLElement) => within(dialog).getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed")).map((button) => document.getElementById(button.getAttribute("aria-labelledby") ?? "")?.textContent);
+
+  it("offers only the industries the deployment does", async () => {
+    const { writes } = setup({ industry: null, load: null }, { offered: ["real_estate_agent", "real_estate_brokerage"], answers: { POST: { industry: "real_estate_agent", load: load({ industry: "real_estate_agent", status: "queued", items: [] }) } } });
+    await userEvent.click(await screen.findByRole("button", { name: "sections.knowledge.starter.choose" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(pickerCards(dialog)).toEqual(["Real estate agent", "Real estate brokerage"]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Real estate agent" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "sections.knowledge.starter.add" }));
+    await waitFor(() => expect(writes()).toEqual([{ url: "/api/knowledge/starter?businessId=business", method: "POST", body: { industry: "real_estate_agent" } }]));
+  });
+
+  it("keeps the business's own industry in the picker once the deployment no longer offers it", async () => {
+    setup({ industry: "strata_management", load: null }, { offered: ["real_estate_agent", "real_estate_brokerage"] });
+    await userEvent.click(await screen.findByRole("button", { name: "sections.knowledge.starter.choose" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(pickerCards(dialog)).toEqual(["Strata property management", "Real estate agent", "Real estate brokerage"]);
+    // It is the one picked, so its starter knowledge can be added back.
+    expect(within(dialog).getByRole("button", { name: "Strata property management" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(dialog).getByRole("button", { name: "sections.knowledge.starter.add" })).toHaveProperty("disabled", false);
   });
 
   it("shows nothing to a viewer of a business without starter knowledge, or where it is switched off", async () => {
