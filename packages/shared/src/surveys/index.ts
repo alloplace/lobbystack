@@ -8,3 +8,4 @@ export * from "./fill";
 export * from "./editing";
 export * from "./cohorts";
 export * from "./stats";
+export * from "./results";
