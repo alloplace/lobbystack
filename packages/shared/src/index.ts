@@ -10,6 +10,7 @@ import type { KnowledgeAudience, ReceptionistKnowledgeScope, ReceptionistStatus 
 import { widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
 export * from "./receptionists";
+export * from "./surveys";
 export * from "./branding";
 export * from "./brandLinks";
 export * from "./brands/resolve";

@@ -1,0 +1,539 @@
+import { randomUUID } from "node:crypto";
+
+import { and, asc, eq, sql } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  auditLogs,
+  billingAccounts,
+  businessMemberships,
+  businesses,
+  createDatabaseClient,
+  outboxMessages,
+  receptionistProfiles,
+  rlsContextStatement,
+  surveyPlacements,
+  surveyVersions,
+  surveys,
+  users,
+  type Database,
+  type DatabaseTransaction,
+} from "@lobbystack/db";
+import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
+
+import { deleteBusiness } from "../businessDeletion";
+import { archiveReceptionistInTransaction, createReceptionistInTransaction, makeDefaultReceptionistInTransaction, restoreReceptionistInTransaction } from "../receptionists";
+import { createBusiness } from "../tenancy";
+import {
+  archiveSurveyInTransaction,
+  createSurveyInTransaction,
+  deleteSurveyInTransaction,
+  getSurveyInTransaction,
+  listSurveysInTransaction,
+  publishSurveyInTransaction,
+  restoreSurveyInTransaction,
+  setSurveyStatusInTransaction,
+  updateSurveyInTransaction,
+} from "./surveys";
+
+// Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
+const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
+if (testUrl) {
+  const url = new URL(testUrl);
+  if (process.env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname) || !/test/i.test(url.pathname)) {
+    throw new Error("Survey integration tests require a dedicated local test database.");
+  }
+}
+const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
+afterAll(async () => { await client?.pool.end(); });
+
+async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
+  const rollback = new Error("rollback test fixture");
+  await expect(client!.db.transaction(async (tx) => {
+    await run(tx);
+    throw rollback;
+  })).rejects.toBe(rollback);
+}
+
+async function as(tx: DatabaseTransaction, role: "lobbystack_app" | "lobbystack_worker" | null) {
+  await tx.execute(sql`reset role`);
+  if (role) await tx.execute(sql.raw(`set local role ${role}`));
+}
+
+/** Acts as a user in the dashboard: the app role under the business's row level security. */
+async function asOwner(tx: DatabaseTransaction, input: { userId: string; businessId: string }) {
+  await as(tx, "lobbystack_app");
+  await tx.execute(rlsContextStatement({ userId: input.userId, businessId: input.businessId, actorType: "operator" }));
+}
+
+/** Runs a step that should fail in a savepoint, so the transaction goes on after it. */
+async function failure(tx: DatabaseTransaction, run: (inner: DatabaseTransaction) => Promise<unknown>): Promise<unknown> {
+  return await tx.transaction(async (inner) => { await run(inner); }).then(() => null, (error: unknown) => error);
+}
+
+/**
+ * A Pro café: the front desk, its default receptionist, and two more, one
+ * for its visit survey and one for its events.
+ */
+async function seedCafe(tx: DatabaseTransaction, name = "Kitsilano Coffee") {
+  const userId = randomUUID();
+  await tx.insert(users).values({ id: userId, email: `${userId}@example.invalid`, normalizedEmail: `${userId}@example.invalid`, name: "Riley Owner" });
+  await as(tx, "lobbystack_app");
+  const context = { db: tx as unknown as Database };
+  const { businessId } = await createBusiness(context, { userId, name, timezone: "America/Vancouver", businessType: "restaurant", deploymentMode: "cloud" });
+  await as(tx, null);
+  await tx.insert(billingAccounts).values({ businessId, billingKey: `business:${businessId}`, plan: "pro", subscriptionState: "active", source: "polar" });
+  const [main] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, businessId), eq(receptionistProfiles.isDefault, true)));
+  await asOwner(tx, { userId, businessId });
+  const visits = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "Visit survey", description: "Asks how a visit went", handle: "visits" } });
+  const events = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "Events", description: "Asks about our events", handle: "events" } });
+  await as(tx, null);
+  return { context, name, userId, businessId, mainId: main!.id, visitsId: visits.id, eventsId: events.id };
+}
+
+type Cafe = Awaited<ReturnType<typeof seedCafe>>;
+
+/** Runs a dashboard step as the café's owner, then hands the connection back to the migrator. */
+async function owner<T>(tx: DatabaseTransaction, cafe: Cafe, run: (actor: { businessId: string; actorUserId: string }) => Promise<T>): Promise<T> {
+  await asOwner(tx, { userId: cafe.userId, businessId: cafe.businessId });
+  try {
+    return await run({ businessId: cafe.businessId, actorUserId: cafe.userId });
+  } finally {
+    await as(tx, null);
+  }
+}
+
+/** A dashboard step the owner is refused: the error it ends in, with the rest of the transaction intact. */
+async function refused(tx: DatabaseTransaction, cafe: Cafe, run: (inner: DatabaseTransaction, actor: { businessId: string; actorUserId: string }) => Promise<unknown>): Promise<unknown> {
+  return await owner(tx, cafe, (actor) => failure(tx, (inner) => run(inner, actor)));
+}
+
+/** A visit survey that lacks nothing: a score every caller is asked for, and why. */
+function visitDraft(): SurveyDefinition {
+  return {
+    format: SURVEY_DEFINITION_FORMAT,
+    purpose: "How your visit went, so we can do better",
+    opening: "Thanks for taking our short visit survey.",
+    audience: "the café's manager",
+    closing: "That's everything. Thank you for your time.",
+    closings: [{ when: { question: "recommend", operator: "at_most", value: 6 }, say: "I'm sorry we fell short. The manager reads every answer." }],
+    maxMinutes: 2,
+    questions: [
+      { key: "recommend", label: "Recommend", ask: "From 0 to 10, how likely are you to recommend us to a friend?", type: "nps", required: true, keypad: true },
+      { key: "why", label: "Why", ask: "What is the main reason for your score?", type: "text", required: false },
+    ],
+  };
+}
+
+/** The same survey with one more question, as an edit after it was published. */
+function longerDraft(): SurveyDefinition {
+  const draft = visitDraft();
+  return { ...draft, questions: [...draft.questions, { key: "first_visit", label: "First visit", ask: "Was this your first visit?", type: "yes_no", required: false }] };
+}
+
+/** A survey added and published by the owner, running as version 1. */
+async function publishedSurvey(tx: DatabaseTransaction, cafe: Cafe, name = "Visit feedback") {
+  return await owner(tx, cafe, async (actor) => {
+    const created = await createSurveyInTransaction(tx, { ...actor, survey: { name, draft: visitDraft() } });
+    return await publishSurveyInTransaction(tx, { ...actor, surveyId: created.id, draftRevision: created.draftRevision });
+  });
+}
+
+/** The reasons of the snapshot refreshes queued for a survey, in alphabetical order: one transaction stamps them all with the same time. */
+async function refreshes(tx: DatabaseTransaction, cafe: Cafe, surveyId: string): Promise<string[]> {
+  const rows = await tx.select({ payload: outboxMessages.payload }).from(outboxMessages)
+    .where(and(eq(outboxMessages.businessId, cafe.businessId), eq(outboxMessages.topic, "snapshot.refresh"), eq(outboxMessages.aggregateType, "survey"), eq(outboxMessages.aggregateId, surveyId)));
+  return rows.map((row) => String((row.payload as { reason?: unknown }).reason)).sort();
+}
+
+async function audits(tx: DatabaseTransaction, cafe: Cafe, eventType: string) {
+  return await tx.select({ actorUserId: auditLogs.actorUserId, entityType: auditLogs.entityType, entityId: auditLogs.entityId, payload: auditLogs.payload }).from(auditLogs)
+    .where(and(eq(auditLogs.businessId, cafe.businessId), eq(auditLogs.eventType, eventType)));
+}
+
+describe.skipIf(!testUrl)("surveys, against PostgreSQL under RLS", () => {
+  it("adds a survey as an empty draft, records who did, and lists it", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Visit feedback" } }));
+      expect(survey).toMatchObject({ name: "Visit feedback", kind: "survey", status: "draft", questionCount: 0, currentVersion: null, unpublishedChanges: false, receptionistIds: [], repeatDays: 30, archivedAt: null, draft: emptySurveyDefinition(), draftRevision: 1 });
+      expect(survey.draftIssues).toEqual(expect.arrayContaining([{ path: "opening", code: "required" }, { path: "questions", code: "too_few", limit: 1 }]));
+      expect(await audits(tx, cafe, "survey.created")).toEqual([{ actorUserId: cafe.userId, entityType: "survey", entityId: survey.id, payload: { name: "Visit feedback" } }]);
+      expect(await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: survey.id }))).toEqual(survey);
+      const { draft: _draft, draftRevision: _revision, draftIssues: _issues, ...summary } = survey;
+      expect(await owner(tx, cafe, ({ businessId }) => listSurveysInTransaction(tx, { businessId }))).toEqual([summary]);
+      expect(await owner(tx, cafe, ({ businessId }) => listSurveysInTransaction(tx, { businessId, view: "archived" }))).toEqual([]);
+      // Nothing runs yet, so no conversation needs to hear of it.
+      expect(await refreshes(tx, cafe, survey.id)).toEqual([]);
+    });
+  });
+
+  it("starts from a first draft when given one, and says what it still lacks", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const draft = { ...visitDraft(), closing: "" };
+      const survey = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Visit feedback", draft } }));
+      expect(survey).toMatchObject({ status: "draft", questionCount: 2, draft, draftRevision: 1, draftIssues: [{ path: "closing", code: "required" }] });
+    });
+  });
+
+  it("saves the draft at the revision the editor read, and refuses an edit made on an older one", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const created = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Visit feedback" } }));
+      const saved = await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: created.id, patch: { draft: { definition: visitDraft(), revision: 1 } } }));
+      expect(saved).toMatchObject({ draft: visitDraft(), draftRevision: 2, draftIssues: [], questionCount: 2, status: "draft", unpublishedChanges: false });
+
+      // A second editor still on revision 1 would overwrite that edit unseen.
+      const stale = await refused(tx, cafe, (inner, actor) => updateSurveyInTransaction(inner, { ...actor, surveyId: created.id, patch: { draft: { definition: emptySurveyDefinition(), revision: 1 } } }));
+      expect(stale).toMatchObject({ status: 409, code: "survey_draft_conflict" });
+
+      // Saving what is already saved is not an edit.
+      const again = await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: created.id, patch: { draft: { definition: visitDraft(), revision: 2 } } }));
+      expect(again).toMatchObject({ draftRevision: 2 });
+      expect(again.updatedAt).toEqual(saved.updatedAt);
+
+      // A draft is nobody's news: no audit row per save, and no conversation runs it.
+      expect(await audits(tx, cafe, "survey.updated")).toEqual([]);
+      expect(await refreshes(tx, cafe, created.id)).toEqual([]);
+    });
+  });
+
+  it("renames a survey and changes its repeat window, recording what changed", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const created = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Visit feedback" } }));
+      const changed = await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: created.id, patch: { name: "Winter visits", repeatDays: 0 } }));
+      expect(changed).toMatchObject({ name: "Winter visits", repeatDays: 0, draftRevision: 1 });
+      expect(await audits(tx, cafe, "survey.updated")).toEqual([{ actorUserId: cafe.userId, entityType: "survey", entityId: created.id, payload: { name: { from: "Visit feedback", to: "Winter visits" }, repeatDays: { from: 30, to: 0 } } }]);
+      // The same values again change nothing and record nothing.
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: created.id, patch: { name: "Winter visits", repeatDays: 0 } }));
+      expect(await audits(tx, cafe, "survey.updated")).toHaveLength(1);
+    });
+  });
+
+  it("refuses to publish a draft that lacks something, or one its owner wasn't looking at", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const created = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Visit feedback" } }));
+      expect(await refused(tx, cafe, (inner, actor) => publishSurveyInTransaction(inner, { ...actor, surveyId: created.id, draftRevision: 1 }))).toMatchObject({ status: 422, code: "survey_incomplete" });
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: created.id, patch: { draft: { definition: visitDraft(), revision: 1 } } }));
+      expect(await refused(tx, cafe, (inner, actor) => publishSurveyInTransaction(inner, { ...actor, surveyId: created.id, draftRevision: 1 }))).toMatchObject({ status: 409, code: "survey_draft_conflict" });
+      expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.surveyId, created.id))).toEqual([]);
+      expect(await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: created.id }))).toMatchObject({ status: "draft", currentVersion: null });
+    });
+  });
+
+  it("publishes the draft as version 1 and starts the survey, and tells conversations", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      expect(survey).toMatchObject({ status: "active", unpublishedChanges: false, draftRevision: 1, draft: visitDraft(), currentVersion: { version: 1 } });
+      const versions = await tx.select().from(surveyVersions).where(eq(surveyVersions.surveyId, survey.id));
+      expect(versions).toHaveLength(1);
+      expect(versions[0]).toMatchObject({ id: survey.currentVersion!.id, businessId: cafe.businessId, version: 1, definition: visitDraft(), publishedByUserId: cafe.userId });
+      expect(survey.currentVersion!.publishedAt).toEqual(versions[0]!.createdAt);
+      expect(await audits(tx, cafe, "survey.published")).toEqual([{ actorUserId: cafe.userId, entityType: "survey", entityId: survey.id, payload: { version: 1, versionId: survey.currentVersion!.id, questions: 2 } }]);
+      expect(await refreshes(tx, cafe, survey.id)).toEqual(["survey_published"]);
+    });
+  });
+
+  it("keeps running the published version while the draft is edited, until it is published again", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const first = await publishedSurvey(tx, cafe);
+
+      // Publishing what already runs makes no new version.
+      const same = await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: first.id, draftRevision: 1 }));
+      expect(same.currentVersion).toEqual(first.currentVersion);
+      expect(await refreshes(tx, cafe, first.id)).toEqual(["survey_published"]);
+
+      const edited = await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: first.id, patch: { draft: { definition: longerDraft(), revision: 1 } } }));
+      expect(edited).toMatchObject({ status: "active", unpublishedChanges: true, draftRevision: 2, questionCount: 3, currentVersion: first.currentVersion });
+      expect(await owner(tx, cafe, ({ businessId }) => listSurveysInTransaction(tx, { businessId }))).toMatchObject([{ id: first.id, unpublishedChanges: true, questionCount: 3 }]);
+      // The edit reached no conversation.
+      expect(await refreshes(tx, cafe, first.id)).toEqual(["survey_published"]);
+
+      const second = await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: first.id, draftRevision: 2 }));
+      expect(second).toMatchObject({ status: "active", unpublishedChanges: false, draftRevision: 2, currentVersion: { version: 2 } });
+      expect(second.currentVersion!.id).not.toBe(first.currentVersion!.id);
+      const versions = await tx.select({ id: surveyVersions.id, version: surveyVersions.version, definition: surveyVersions.definition }).from(surveyVersions).where(eq(surveyVersions.surveyId, first.id)).orderBy(asc(surveyVersions.version));
+      // Version 1 is as it was published: the responses that answered it keep their questions.
+      expect(versions).toEqual([{ id: first.currentVersion!.id, version: 1, definition: visitDraft() }, { id: second.currentVersion!.id, version: 2, definition: longerDraft() }]);
+      expect(await refreshes(tx, cafe, first.id)).toEqual(["survey_published", "survey_published"]);
+
+      // Going back to the first wording is a third version, not the first one again.
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: first.id, patch: { draft: { definition: visitDraft(), revision: 2 } } }));
+      const third = await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: first.id, draftRevision: 3 }));
+      expect(third.currentVersion).toMatchObject({ version: 3 });
+    });
+  });
+
+  it("pauses and resumes a published survey, and refuses to run one that was never published", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const draft = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Events" } }));
+      expect(await refused(tx, cafe, (inner, actor) => setSurveyStatusInTransaction(inner, { ...actor, surveyId: draft.id, status: "active" }))).toMatchObject({ status: 409, code: "survey_not_published" });
+      // The database refuses it too, whoever asks.
+      expect(await failure(tx, (inner) => inner.update(surveys).set({ status: "active" }).where(eq(surveys.id, draft.id)))).toMatchObject({ cause: { constraint: "surveys_running_has_version" } });
+
+      const survey = await publishedSurvey(tx, cafe);
+      const paused = await owner(tx, cafe, (actor) => setSurveyStatusInTransaction(tx, { ...actor, surveyId: survey.id, status: "paused" }));
+      expect(paused).toMatchObject({ status: "paused", currentVersion: survey.currentVersion });
+      // Pausing a paused survey is not news.
+      await owner(tx, cafe, (actor) => setSurveyStatusInTransaction(tx, { ...actor, surveyId: survey.id, status: "paused" }));
+      expect(await audits(tx, cafe, "survey.paused")).toHaveLength(1);
+
+      // A paused survey can be edited and published, and stays paused.
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { draft: { definition: longerDraft(), revision: 1 } } }));
+      expect(await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: survey.id, draftRevision: 2 }))).toMatchObject({ status: "paused", currentVersion: { version: 2 } });
+
+      const resumed = await owner(tx, cafe, (actor) => setSurveyStatusInTransaction(tx, { ...actor, surveyId: survey.id, status: "active" }));
+      expect(resumed).toMatchObject({ status: "active", currentVersion: { version: 2 } });
+      expect(await audits(tx, cafe, "survey.resumed")).toHaveLength(1);
+      // Told when it started, stopped and started again; the publication while paused waited for the resume.
+      expect(await refreshes(tx, cafe, survey.id)).toEqual(["survey_active", "survey_paused", "survey_published"]);
+    });
+  });
+
+  it("gives a survey its receptionists: the business's own, one survey each, never the default one", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const visits = await publishedSurvey(tx, cafe);
+      const placed = await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: visits.id, patch: { receptionistIds: [cafe.visitsId] } }));
+      expect(placed.receptionistIds).toEqual([cafe.visitsId]);
+      expect(await tx.select({ receptionistId: surveyPlacements.receptionistId, mode: surveyPlacements.mode, createdByUserId: surveyPlacements.createdByUserId }).from(surveyPlacements).where(eq(surveyPlacements.surveyId, visits.id)))
+        .toEqual([{ receptionistId: cafe.visitsId, mode: "conversation", createdByUserId: cafe.userId }]);
+      expect(await audits(tx, cafe, "survey.receptionists_changed")).toEqual([{ actorUserId: cafe.userId, entityType: "survey", entityId: visits.id, payload: { added: [cafe.visitsId], removed: [] } }]);
+      // The survey runs, so its receptionist's next conversation must be it.
+      expect(await refreshes(tx, cafe, visits.id)).toEqual(["survey_published", "survey_receptionists_changed"]);
+
+      // The front desk answers the business's own calls.
+      expect(await refused(tx, cafe, (inner, actor) => updateSurveyInTransaction(inner, { ...actor, surveyId: visits.id, patch: { receptionistIds: [cafe.visitsId, cafe.mainId] } }))).toMatchObject({ status: 409, code: "default_receptionist" });
+      expect(await refused(tx, cafe, (inner, actor) => updateSurveyInTransaction(inner, { ...actor, surveyId: visits.id, patch: { receptionistIds: [randomUUID()] } }))).toMatchObject({ status: 404, code: "receptionist_not_found" });
+
+      // A second survey can't take a receptionist that runs the first.
+      const events = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Events" } }));
+      expect(await refused(tx, cafe, (inner, actor) => updateSurveyInTransaction(inner, { ...actor, surveyId: events.id, patch: { receptionistIds: [cafe.eventsId, cafe.visitsId] } }))).toMatchObject({ status: 409, code: "receptionist_has_survey" });
+      expect(await failure(tx, (inner) => inner.insert(surveyPlacements).values({ businessId: cafe.businessId, surveyId: events.id, receptionistId: cafe.visitsId }))).toMatchObject({ cause: { constraint: "survey_placements_receptionist_unique" } });
+      expect(await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: events.id }))).toMatchObject({ receptionistIds: [] });
+
+      // Swapping one for the other names both in one record, and a draft's receptionists are nobody's news.
+      const swapped = await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: visits.id, patch: { receptionistIds: [cafe.eventsId] } }));
+      expect(swapped.receptionistIds).toEqual([cafe.eventsId]);
+      expect((await audits(tx, cafe, "survey.receptionists_changed")).map((row) => row.payload)).toContainEqual({ added: [cafe.eventsId], removed: [cafe.visitsId] });
+      const taken = await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: events.id, patch: { receptionistIds: [cafe.visitsId] } }));
+      expect(taken.receptionistIds).toEqual([cafe.visitsId]);
+      expect(await refreshes(tx, cafe, events.id)).toEqual([]);
+
+      // The same list again changes nothing.
+      const before = (await audits(tx, cafe, "survey.receptionists_changed")).length;
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: visits.id, patch: { receptionistIds: [cafe.eventsId] } }));
+      expect(await audits(tx, cafe, "survey.receptionists_changed")).toHaveLength(before);
+    });
+  });
+
+  it("leaves an archived receptionist off a survey's list and refuses to add one, and has it back when it is restored", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId, cafe.eventsId] } }));
+      await owner(tx, cafe, (actor) => archiveReceptionistInTransaction(tx, { ...actor, receptionistId: cafe.eventsId }));
+      expect(await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: survey.id }))).toMatchObject({ receptionistIds: [cafe.visitsId] });
+
+      const other = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Events" } }));
+      expect(await refused(tx, cafe, (inner, actor) => updateSurveyInTransaction(inner, { ...actor, surveyId: other.id, patch: { receptionistIds: [cafe.eventsId] } }))).toMatchObject({ status: 404, code: "receptionist_not_found" });
+
+      await owner(tx, cafe, (actor) => restoreReceptionistInTransaction(tx, { ...actor, receptionistId: cafe.eventsId }));
+      expect((await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: survey.id })))!.receptionistIds.sort()).toEqual([cafe.visitsId, cafe.eventsId].sort());
+    });
+  });
+
+  it("leaves a receptionist off a survey's list while it is the default one, which runs no survey", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId] } }));
+      await owner(tx, cafe, (actor) => makeDefaultReceptionistInTransaction(tx, { ...actor, receptionistId: cafe.visitsId }));
+      expect(await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: survey.id }))).toMatchObject({ receptionistIds: [] });
+      // Saving the list as the editor shows it clears what was left behind.
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [] } }));
+      expect(await tx.select({ id: surveyPlacements.id }).from(surveyPlacements).where(eq(surveyPlacements.surveyId, survey.id))).toEqual([]);
+      // The front desk it replaced is an ordinary receptionist now, and can run the survey.
+      expect((await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.mainId] } }))).receptionistIds).toEqual([cafe.mainId]);
+    });
+  });
+
+  it("archives a survey: it stops running, frees its receptionists and keeps its versions; restoring brings it back paused", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId] } }));
+
+      const gone = await owner(tx, cafe, (actor) => archiveSurveyInTransaction(tx, { ...actor, surveyId: survey.id }));
+      expect(gone).toMatchObject({ status: "archived", receptionistIds: [], currentVersion: survey.currentVersion });
+      expect(gone.archivedAt).toBeInstanceOf(Date);
+      expect(await tx.select({ id: surveyPlacements.id }).from(surveyPlacements).where(eq(surveyPlacements.surveyId, survey.id))).toEqual([]);
+      expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.surveyId, survey.id))).toHaveLength(1);
+      expect(await audits(tx, cafe, "survey.archived")).toEqual([{ actorUserId: cafe.userId, entityType: "survey", entityId: survey.id, payload: { name: "Visit feedback", from: "active" } }]);
+      expect(await refreshes(tx, cafe, survey.id)).toEqual(["survey_archived", "survey_published", "survey_receptionists_changed"]);
+      expect(await owner(tx, cafe, ({ businessId }) => listSurveysInTransaction(tx, { businessId }))).toEqual([]);
+      expect(await owner(tx, cafe, ({ businessId }) => listSurveysInTransaction(tx, { businessId, view: "archived" }))).toMatchObject([{ id: survey.id, status: "archived" }]);
+
+      // Archived twice is archived once; an archived survey isn't edited, published or run.
+      await owner(tx, cafe, (actor) => archiveSurveyInTransaction(tx, { ...actor, surveyId: survey.id }));
+      expect(await audits(tx, cafe, "survey.archived")).toHaveLength(1);
+      expect(await refused(tx, cafe, (inner, actor) => updateSurveyInTransaction(inner, { ...actor, surveyId: survey.id, patch: { name: "Old visits" } }))).toMatchObject({ status: 409, code: "survey_archived" });
+      expect(await refused(tx, cafe, (inner, actor) => publishSurveyInTransaction(inner, { ...actor, surveyId: survey.id, draftRevision: 1 }))).toMatchObject({ status: 409, code: "survey_archived" });
+      expect(await refused(tx, cafe, (inner, actor) => setSurveyStatusInTransaction(inner, { ...actor, surveyId: survey.id, status: "active" }))).toMatchObject({ status: 409, code: "survey_archived" });
+
+      // Its receptionist is free for another survey meanwhile.
+      const next = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Spring visits" } }));
+      expect((await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: next.id, patch: { receptionistIds: [cafe.visitsId] } }))).receptionistIds).toEqual([cafe.visitsId]);
+
+      const back = await owner(tx, cafe, (actor) => restoreSurveyInTransaction(tx, { ...actor, surveyId: survey.id }));
+      expect(back).toMatchObject({ status: "paused", archivedAt: null, receptionistIds: [], currentVersion: survey.currentVersion });
+      expect(await audits(tx, cafe, "survey.restored")).toEqual([{ actorUserId: cafe.userId, entityType: "survey", entityId: survey.id, payload: { status: "paused" } }]);
+      // Restored paused, so still nothing for conversations to hear.
+      expect(await refreshes(tx, cafe, survey.id)).toHaveLength(3);
+    });
+  });
+
+  it("restores a survey that was never published as a draft", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const draft = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Events" } }));
+      expect(await owner(tx, cafe, (actor) => archiveSurveyInTransaction(tx, { ...actor, surveyId: draft.id }))).toMatchObject({ status: "archived" });
+      expect(await owner(tx, cafe, (actor) => restoreSurveyInTransaction(tx, { ...actor, surveyId: draft.id }))).toMatchObject({ status: "draft", archivedAt: null, currentVersion: null });
+      // Restoring one that isn't archived changes nothing.
+      await owner(tx, cafe, (actor) => restoreSurveyInTransaction(tx, { ...actor, surveyId: draft.id }));
+      expect(await audits(tx, cafe, "survey.restored")).toHaveLength(1);
+      expect(await refreshes(tx, cafe, draft.id)).toEqual([]);
+    });
+  });
+
+  it("deletes a survey that was never published, with its receptionists, and only archives a published one", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const draft = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Events" } }));
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: draft.id, patch: { receptionistIds: [cafe.eventsId] } }));
+      await owner(tx, cafe, (actor) => deleteSurveyInTransaction(tx, { ...actor, surveyId: draft.id }));
+      expect(await tx.select({ id: surveys.id }).from(surveys).where(eq(surveys.id, draft.id))).toEqual([]);
+      expect(await tx.select({ id: surveyPlacements.id }).from(surveyPlacements).where(eq(surveyPlacements.surveyId, draft.id))).toEqual([]);
+      expect(await audits(tx, cafe, "survey.deleted")).toEqual([{ actorUserId: cafe.userId, entityType: "survey", entityId: draft.id, payload: { name: "Events" } }]);
+      expect(await refused(tx, cafe, (inner, actor) => deleteSurveyInTransaction(inner, { ...actor, surveyId: draft.id }))).toMatchObject({ status: 404, code: "survey_not_found" });
+
+      const survey = await publishedSurvey(tx, cafe);
+      expect(await refused(tx, cafe, (inner, actor) => deleteSurveyInTransaction(inner, { ...actor, surveyId: survey.id }))).toMatchObject({ status: 409, code: "survey_published" });
+      await owner(tx, cafe, (actor) => archiveSurveyInTransaction(tx, { ...actor, surveyId: survey.id }));
+      expect(await refused(tx, cafe, (inner, actor) => deleteSurveyInTransaction(inner, { ...actor, surveyId: survey.id }))).toMatchObject({ status: 409, code: "survey_published" });
+    });
+  });
+
+  it("keeps a business to its limit of surveys, archived ones aside", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      await tx.insert(surveys).values(Array.from({ length: MAX_SURVEYS_PER_BUSINESS - 1 }, (_, index) => ({ businessId: cafe.businessId, name: `Survey ${index + 1}` })));
+      const last = await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "The last one" } }));
+      expect(await refused(tx, cafe, (inner, actor) => createSurveyInTransaction(inner, { ...actor, survey: { name: "One too many" } }))).toMatchObject({ status: 409, code: "survey_limit", message: "A business can keep up to 50 surveys. Archive one to add another." });
+      expect(await owner(tx, cafe, ({ businessId }) => listSurveysInTransaction(tx, { businessId }))).toHaveLength(MAX_SURVEYS_PER_BUSINESS);
+
+      await owner(tx, cafe, (actor) => archiveSurveyInTransaction(tx, { ...actor, surveyId: last.id }));
+      await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "In its place" } }));
+      // The archived one has no place to come back to until another leaves.
+      expect(await refused(tx, cafe, (inner, actor) => restoreSurveyInTransaction(inner, { ...actor, surveyId: last.id }))).toMatchObject({ status: 409, code: "survey_limit" });
+    });
+  });
+
+  it("answers not found for a survey that isn't one, and null when reading it", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      for (const surveyId of [randomUUID(), "visit-feedback"]) {
+        expect(await owner(tx, cafe, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId }))).toBeNull();
+        expect(await refused(tx, cafe, (inner, actor) => updateSurveyInTransaction(inner, { ...actor, surveyId, patch: { name: "Visits" } }))).toMatchObject({ status: 404, code: "survey_not_found" });
+        expect(await refused(tx, cafe, (inner, actor) => publishSurveyInTransaction(inner, { ...actor, surveyId, draftRevision: 1 }))).toMatchObject({ status: 404, code: "survey_not_found" });
+        expect(await refused(tx, cafe, (inner, actor) => archiveSurveyInTransaction(inner, { ...actor, surveyId }))).toMatchObject({ status: 404, code: "survey_not_found" });
+      }
+    });
+  });
+
+  it("keeps one business's surveys from another's team, in the functions and in the database", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const bakery = await seedCafe(tx, "Mount Pleasant Bakery");
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId] } }));
+
+      // The bakery's owner, in the bakery.
+      expect(await owner(tx, bakery, ({ businessId }) => listSurveysInTransaction(tx, { businessId }))).toEqual([]);
+      expect(await owner(tx, bakery, ({ businessId }) => getSurveyInTransaction(tx, { businessId, surveyId: survey.id }))).toBeNull();
+      expect(await refused(tx, bakery, (inner, actor) => updateSurveyInTransaction(inner, { ...actor, surveyId: survey.id, patch: { name: "Ours now" } }))).toMatchObject({ status: 404, code: "survey_not_found" });
+      // A bakery survey can't be given the café's receptionist.
+      const own = await owner(tx, bakery, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "Bread feedback" } }));
+      expect(await refused(tx, bakery, (inner, actor) => updateSurveyInTransaction(inner, { ...actor, surveyId: own.id, patch: { receptionistIds: [cafe.visitsId] } }))).toMatchObject({ status: 404, code: "receptionist_not_found" });
+
+      // Row level security hides the rows even from a query that names no business, and refuses a row written for another.
+      await asOwner(tx, { userId: bakery.userId, businessId: bakery.businessId });
+      expect(await tx.select({ id: surveys.id }).from(surveys).where(eq(surveys.id, survey.id))).toEqual([]);
+      expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.surveyId, survey.id))).toEqual([]);
+      expect(await tx.select({ id: surveyPlacements.id }).from(surveyPlacements).where(eq(surveyPlacements.surveyId, survey.id))).toEqual([]);
+      expect(await failure(tx, (inner) => inner.insert(surveys).values({ businessId: cafe.businessId, name: "Planted" }))).toMatchObject({ cause: { code: "42501" } });
+      // The bakery's owner asking for the café's rows gets none either: they aren't on its team.
+      await asOwner(tx, { userId: bakery.userId, businessId: cafe.businessId });
+      expect(await tx.select({ id: surveys.id }).from(surveys)).toEqual([]);
+      await as(tx, null);
+
+      // A version or a placement can't name another business's survey or receptionist, whoever writes it.
+      expect(await failure(tx, (inner) => inner.insert(surveyVersions).values({ businessId: bakery.businessId, surveyId: survey.id, version: 9, definition: {} }))).toMatchObject({ cause: { constraint: "survey_versions_survey_fk" } });
+      expect(await failure(tx, (inner) => inner.insert(surveyPlacements).values({ businessId: bakery.businessId, surveyId: own.id, receptionistId: cafe.eventsId }))).toMatchObject({ cause: { constraint: "survey_placements_receptionist_fk" } });
+      // And a survey's current version is one of its own.
+      const [foreign] = await tx.insert(surveyVersions).values({ businessId: bakery.businessId, surveyId: own.id, version: 1, definition: {} }).returning({ id: surveyVersions.id });
+      expect(await failure(tx, (inner) => inner.update(surveys).set({ currentVersionId: foreign!.id }).where(eq(surveys.id, survey.id)))).toMatchObject({ cause: { constraint: "surveys_current_version_fk" } });
+    });
+  });
+
+  it("lets the worker read a business's surveys, versions and placements for its conversations", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId] } }));
+      await as(tx, "lobbystack_worker");
+      await tx.execute(rlsContextStatement({ businessId: cafe.businessId, actorType: "worker" }));
+      const running = await tx.select({ receptionistId: surveyPlacements.receptionistId, versionId: surveys.currentVersionId, definition: surveyVersions.definition })
+        .from(surveyPlacements)
+        .innerJoin(surveys, and(eq(surveys.businessId, surveyPlacements.businessId), eq(surveys.id, surveyPlacements.surveyId), eq(surveys.status, "active")))
+        .innerJoin(surveyVersions, and(eq(surveyVersions.businessId, surveys.businessId), eq(surveyVersions.id, surveys.currentVersionId)))
+        .where(eq(surveyPlacements.businessId, cafe.businessId));
+      await as(tx, null);
+      expect(running).toEqual([{ receptionistId: cafe.visitsId, versionId: survey.currentVersion!.id, definition: visitDraft() }]);
+    });
+  });
+
+  it("goes with its business when the owner deletes it: surveys, versions and placements", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      // An older business makes the café one its owner may delete: an account's first business stays.
+      const rootId = randomUUID();
+      const monthAgo = new Date(Date.now() - 30 * 86_400_000);
+      await tx.insert(businesses).values({ id: rootId, slug: rootId, name: "Main", timezone: "UTC", businessType: "test", telemetryEnabled: false, createdAt: monthAgo });
+      await tx.insert(businessMemberships).values({ businessId: rootId, userId: cafe.userId, role: "business_owner", createdAt: monthAgo });
+
+      const survey = await publishedSurvey(tx, cafe);
+      await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { receptionistIds: [cafe.visitsId], draft: { definition: longerDraft(), revision: 1 } } }));
+      await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: survey.id, draftRevision: 2 }));
+      await owner(tx, cafe, (actor) => createSurveyInTransaction(tx, { ...actor, survey: { name: "A draft" } }));
+      expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.businessId, cafe.businessId))).toHaveLength(2);
+
+      // The survey names its current version and the version names its survey; neither holds the other back.
+      await as(tx, "lobbystack_app");
+      try {
+        await deleteBusiness(cafe.context, { userId: cafe.userId, businessId: cafe.businessId, confirmName: cafe.name });
+      } finally {
+        await as(tx, null);
+      }
+      expect(await tx.select({ id: businesses.id }).from(businesses).where(eq(businesses.id, cafe.businessId))).toEqual([]);
+      expect(await tx.select({ id: surveys.id }).from(surveys).where(eq(surveys.businessId, cafe.businessId))).toEqual([]);
+      expect(await tx.select({ id: surveyVersions.id }).from(surveyVersions).where(eq(surveyVersions.businessId, cafe.businessId))).toEqual([]);
+      expect(await tx.select({ id: surveyPlacements.id }).from(surveyPlacements).where(eq(surveyPlacements.businessId, cafe.businessId))).toEqual([]);
+    });
+  });
+});

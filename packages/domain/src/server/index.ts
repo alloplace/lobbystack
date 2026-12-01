@@ -75,6 +75,7 @@ export * from "./sms";
 export * from "./smsSender";
 export * from "./snapshotCache";
 export * from "./storage";
+export * from "./surveys";
 export * from "./tenancy";
 export * from "./voice";
 export * from "./usage";

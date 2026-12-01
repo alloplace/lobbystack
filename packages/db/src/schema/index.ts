@@ -22,8 +22,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { topUpCheckoutColumns, topUpCodeColumns, topUpPackPlanColumns, topUpTables, topUpUsageColumns } from "./billingTopUps";
 export * from "./billingTopUps";
-import { businessActivityTables } from "./businessActivity";
-export * from "./businessActivity";
+import { featureTables } from "./featureTables";
+export * from "./featureTables";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -2637,7 +2637,7 @@ export const schema = {
   billingCodes,
   billingCodeRedemptions,
   ...topUpTables,
-  ...businessActivityTables,
+  ...featureTables,
   complianceRecords,
   feedbackSubmissions,
   affiliateProfiles,
