@@ -4,30 +4,32 @@ const article: HelpArticle = {
   slug: "survey-results",
   title: "Survey results",
   section: "agent",
-  summary: "Read what people answered to one survey: how many responded and how far they got, what each question's answers come to, and every response, which you can save as a file.",
+  summary: "Read what people answered to one survey: how many responded and how far they got, what each question's answers come to, which cohorts the responses fall into, and every response, which you can save as a file.",
   screenPaths: ["/agent/surveys/{surveyId}/results"],
   location: ["Sidebar", "Agent", "Surveys", "Results under a survey's name"],
-  access: "Everyone on the team can read a survey's results, open a response and export the responses. On this screen and in the export, a respondent's name, phone number and email show only when they agreed to a follow-up.",
+  access: "Everyone on the team can read a survey's results and its cohorts, open a response and export the responses. Only owners and admins can add, change and remove cohorts. On this screen and in the export, a respondent's name, phone number and email show only when they agreed to a follow-up.",
   purpose: [
-    "A survey's results count what people answered. The row of choices at the top says which responses are in view, such as those of the last 30 days or of one channel, and every number, chart and list below it counts exactly those responses.",
+    "A survey's results count what people answered. The row of choices at the top says which responses are in view, such as those of the last 30 days or of one channel, and every number, chart and list below it counts exactly those responses. The team's own calls from the **Test Call** button are left out of every number until you turn on the switch that counts them.",
     "A response is one call or chat with a receptionist that asks the survey, and it is listed as soon as the conversation starts. A chat's answers are saved as the visitor gives them. A call's answers are read from the call shortly after it ends, and the call shows as **Under way** until then.",
     "People decide for themselves whether to answer, so the results describe the ones who did, not everyone you serve. A share, a score or an average worked out from fewer than 30 answers swings on a single answer, so a question with so few answers shows its counts only.",
-    "The team's own calls from the **Test Call** button are left out of every number until you turn on the switch that counts them.",
+    "A cohort is a group of responses that a rule picks out, such as everyone who gave a score of 0 to 6. A response joins every cohort whose rule it meets once its answers are in, so it can be in more than one. Narrow the results to a cohort to read that group on its own.",
   ],
   areas: [
     { name: "Surveys", description: "The link at the top goes back to the **Surveys** list." },
     { name: "Edit survey", description: "The button beside the survey's name opens the survey's editor, where its questions are written and published." },
     { name: "Period", description: "The days the results cover: **All time**, **Today**, **Last 7 days**, **Last 30 days**, **Last 90 days**, **This month**, **Last month** or **This year**. Days are counted in the business's time zone. The calendar button before the list, **Choose the days**, takes a first and a last day of your own, up to today, and the list then shows those days." },
     { name: "Channel, Receptionist, QR sign and Language", description: "Each list narrows the results to one channel, one receptionist, one QR sign or one language. A list shows only when the period's responses differ in it, so a survey that one receptionist asks has no **Receptionist** list. Under **QR sign**, **No sign** stands for the responses that no sign brought. Under **Language**, **Not known** stands for the responses that have no language." },
+    { name: "Cohort", description: "A list of the survey's cohorts, which shows once the survey has one. Choose a cohort to narrow the results to the responses in it, or **All cohorts** to count every response again." },
     { name: "Count test conversations", description: "A switch that shows when the period holds calls made with the **Test Call** button, and says how many, such as **Count 2 test conversations**. Turn it on to count them with the other responses." },
     { name: "Clear filters", description: "Shows once a period or a list is chosen. It goes back to all time and every response, and leaves the switch for test conversations as it is." },
     { name: "Export CSV", description: "Saves the responses in view as a file for a spreadsheet, with one row for each response and one column for each question." },
     { name: "Responses, Took part, Finished and Declined", description: "Four numbers for the responses in view. **Responses** counts them all, with how many were spoken and how many typed. **Took part** counts the ones that answered at least one question, **Finished** the ones that reached the end of the survey, and **Declined** the ones that answered no question. Once 30 responses are over, **Took part** shows its share of them, and once 30 took part, **Finished** shows its share of those. A line under the numbers says how many responses are still under way or haven't been read yet." },
     { name: "Responses over time", description: "A chart of the responses in view, with spoken and typed responses in two colors. It counts by day for a period of up to 92 days, by week for up to two years and by month beyond that. A week runs from Sunday. Point at a bar to read its numbers." },
     { name: "Where responses came from", description: "How the responses in view split by **Channel**, **QR sign**, **Receptionist** and **Language**, each as a list of counts. A list shows only when the responses differ in it, and the card is left out when they differ in nothing." },
+    { name: "Cohorts", description: "The survey's cohorts, in the order they were added. Each shows its name, its rule in words, its description, and a bar and a number for how many of the responses in view are in it. Select a cohort's name to narrow the results to its responses, and select it again to show all responses. **Sorting earlier responses** shows beside a cohort while a new or changed rule is still being applied to the responses the survey already has. **Rule needs a look** shows when a question the rule names was changed or removed. Owners and admins also see **Add cohort**, and a menu on each cohort with **Edit** and **Remove**. Until the survey has a cohort, only they see this card." },
     { name: "Answers by question", description: "One card for each question, in the survey's order, then the questions the survey no longer asks, marked **No longer asked**. A card shows the question's short name, its type of answer and its wording, then how many responses answered it, gave an unclear answer or skipped it. Under that come the figures for its type of answer, which this page lists further down." },
-    { name: "Responses", description: "The responses in view, the newest first, with the times at the business. Each row shows when the response started, its channel, its status and how many questions it answered. The status is **Finished**, **Stopped part-way**, **Declined** or **Under way**, with **Test** beside it on a test conversation. **QR sign** shows once a sign has brought a response, and **Receptionist** when more than one receptionist has responses. Select a row's time to open the response. **Show more** brings the next 50." },
-    { name: "Response", description: "The panel that opens beside the list. It shows when the response started, its status, its channel, receptionist, QR sign, language and the version of the survey it was asked, then each question of that version with its answer. Under an answer it says whether it was **Said aloud**, **Pressed on the keypad** or **Typed in the chat**, and it quotes the respondent's own words when they say more than the answer does. A question with no answer reads **Not asked**, **Unclear answer** or **Skipped**. **Open the call** opens a call's own screen for as long as the call is kept." },
+    { name: "Responses", description: "The responses in view, the newest first, with the times at the business. Each row shows when the response started, its channel, its status and how many questions it answered. The status is **Finished**, **Stopped part-way**, **Declined** or **Under way**, with **Test** beside it on a test conversation. **QR sign** shows once a sign has brought a response, **Receptionist** when more than one receptionist has responses, and **Cohorts**, which names the cohorts a response is in, once the survey has a cohort. Select a row's time to open the response. **Show more** brings the next 50." },
+    { name: "Response", description: "The panel that opens beside the list. It shows when the response started, its status, its channel, receptionist, QR sign, language and the version of the survey it was asked. Under **Cohorts** it names each cohort the response is in, with the conditions of the cohort's rule that the response met. Then comes each question of that version with its answer. Under an answer it says whether it was **Said aloud**, **Pressed on the keypad** or **Typed in the chat**, and it quotes the respondent's own words when they say more than the answer does. A question with no answer reads **Not asked**, **Unclear answer** or **Skipped**. **Open the call** opens a call's own screen for as long as the call is kept." },
   ],
   fields: [
     {
@@ -75,6 +77,18 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "New cohort and Edit cohort",
+      description: "The window that **Add cohort** opens, and that **Edit** in a cohort's menu opens. Saving a new cohort, or a cohort whose rule you changed, also sorts the responses the survey already has, which can take a moment.",
+      fields: [
+        { name: "Name", description: "What your team calls the cohort, such as Detractors, in up to 60 characters. Two cohorts of one survey can't have the same name." },
+        { name: "Description", description: "Optional. A line on what the cohort is for, in up to 200 characters. It shows under the cohort's rule." },
+        { name: "Rule", description: "One to five conditions on the survey's answers. **Add condition** adds one, and the button at the end of a condition removes it. With two or more, the list above them says whether a response is in the cohort when it meets **all of the conditions** or **any of the conditions**." },
+        { name: "Question", description: "The question a condition is about, by its short name." },
+        { name: "Comparison", description: "How the answer is compared. A score, a rating and a number take **is**, **is not**, **is at least** and **is at most**. Yes or no and one choice take **is** and **is not**. Several choices take **includes** and **doesn't include**. A date takes **is on or after**, **is on or before** and **is within the next (days)**, which counts from the day the response started. Every question also takes **was answered** and **wasn't answered**, and an open answer takes only those two." },
+        { name: "Answer and Days", description: "What the answer is compared with: a number, yes or no, one of the question's choices, a date, or a number of days." },
+      ],
+    },
+    {
       title: "Export CSV",
       description: "The columns of the file, in order. The headings and the file's own words are in the language you use the dashboard in.",
       fields: [
@@ -82,6 +96,7 @@ const article: HelpArticle = {
         { name: "Started", description: "When the response started, in two columns: by the clock at the business, and as a universal time that a spreadsheet can sort." },
         { name: "Status, Channel, Language, Version, Receptionist and QR sign", description: "What the response's panel shows under the same names." },
         { name: "Test", description: "Yes for a test conversation and no for every other response." },
+        { name: "Cohorts", description: "The names of the cohorts the response is in, with a semicolon between them. The file has this column only when the survey has a cohort." },
         { name: "May follow up", description: "Yes or no when the respondent answered the survey's follow-up question, and empty otherwise." },
         { name: "Contact name, Contact phone and Contact email", description: "Filled in only for a respondent who agreed to a follow-up." },
         { name: "Questions", description: "One column for each question, headed with its short name and holding the answer. A column is empty when the question wasn't asked, was skipped or got an unclear answer." },
@@ -103,6 +118,23 @@ const article: HelpArticle = {
         "Open **Channel** and choose a channel, such as **Phone call**.",
         "Every number, both charts and the list now count that channel's responses only.",
         "Select **Clear filters** to see every response again.",
+      ],
+    },
+    {
+      title: "Follow the people who gave a low score",
+      steps: [
+        "Under **Cohorts**, select **Add cohort** and type a **Name**, such as Detractors.",
+        "Under **Rule**, choose the question that takes the score, then **is at most**, then 6.",
+        "Select **Add cohort**. The survey's earlier responses are sorted, and the cohort's number fills in by itself.",
+        "Select the cohort's name to read the results of its responses only, and select it again to show all responses.",
+      ],
+    },
+    {
+      title: "Change or remove a cohort",
+      steps: [
+        "Under **Cohorts**, open the menu at the end of the cohort's row.",
+        "Select **Edit**, change the name, the description or the rule, and select **Save**. A changed rule sorts the survey's responses again.",
+        "To take the cohort away, select **Remove** in the same menu, then **Remove cohort**. The responses themselves stay.",
       ],
     },
     {
@@ -135,6 +167,9 @@ const article: HelpArticle = {
     "An archived survey keeps its results. Find it under **Archived** on the **Surveys** screen.",
     "A question you rename keeps its answers. A question whose type of answer you change counts only the answers given since, and its card says how many earlier responses it leaves out.",
     "Days and times are the business's own, whatever time zone your computer is in.",
+    "A response joins its cohorts once it is over. A response that is still **Under way** is in none.",
+    "A cohort's number counts the responses in view, so it changes with the period and the lists in the top row. A survey can have up to 20 cohorts.",
+    "A condition counts only for responses that were asked its question with the type of answer it had when the rule was saved. A new name or description leaves a cohort's responses as they are.",
     "A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.",
     "Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.",
     "An export holds the newest 20,000 responses in view at most. For more, export one period at a time.",
@@ -158,6 +193,18 @@ const article: HelpArticle = {
       answer: "Contact details show only when the survey has a question that asks whether you may follow up and the respondent said yes. When they said no, the response's panel says so. Add such a question in the survey's editor to ask people from now on.",
     },
     {
+      question: "A new cohort shows 0 responses. Why?",
+      answer: "While **Sorting earlier responses** shows beside the cohort, the survey's earlier responses are still being sorted, and the number fills in by itself when that is done. If it stays at 0, no response in view meets the rule. Select **Clear filters** to count every response, or select **Edit** in the cohort's menu to check the rule.",
+    },
+    {
+      question: "What does Rule needs a look mean?",
+      answer: "A question the rule names was removed from the survey, or its type of answer was changed. The cohort keeps the responses it has, but no new response can meet that condition. Select **Edit** in the cohort's menu, set the condition again and select **Save**.",
+    },
+    {
+      question: "Why can't I add a cohort?",
+      answer: "Only owners and admins see **Add cohort** and the cohorts' menus. For them, **Add cohort** is off once the survey has 20 cohorts. Remove a cohort to add another.",
+    },
+    {
       question: "Why is a list such as QR sign missing from the top row?",
       answer: "A list shows only when the period's responses differ in it. When no sign has brought a response in the period, there is nothing to choose between, so **QR sign** is left out.",
     },
@@ -171,7 +218,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["surveys", "survey-editor", "call-details", "contact-details", "qr-code"],
-  keywords: ["survey answers", "survey report", "survey responses", "NPS", "net promoter score", "recommend score", "export responses", "CSV export", "survey charts"],
+  keywords: ["survey answers", "survey report", "survey responses", "NPS", "net promoter score", "recommend score", "export responses", "CSV export", "survey charts", "cohorts", "segments", "groups of responses", "detractors"],
 };
 
 export default article;
