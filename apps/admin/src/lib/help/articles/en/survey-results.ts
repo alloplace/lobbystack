@@ -23,7 +23,7 @@ const article: HelpArticle = {
     { name: "Count test conversations", description: "A switch that shows when the period holds calls made with the **Test Call** button, and says how many, such as **Count 2 test conversations**. Turn it on to count them with the other responses." },
     { name: "Count repeat responses", description: "A switch that shows when the period holds repeats, and says how many, such as **Count 3 repeat responses**. A repeat is another response from a person who already counts, given within the days the survey counts a person once. Turn it on to count the repeats with the other responses." },
     { name: "Clear filters", description: "Shows once a period or a list is chosen. It goes back to all time and every response, and leaves the two switches as they are." },
-    { name: "Export CSV", description: "Saves the responses in view as a file for a spreadsheet, with one row for each response and one column for each question." },
+    { name: "Export CSV", description: "Saves the responses in view as a file for a spreadsheet, with one row for each response and one column for each question. The button is off while the page loads a view you just chose." },
     { name: "Responses, Took part, Finished and Declined", description: "Four numbers for the responses in view. **Responses** counts them all, with how many were spoken and how many typed. **Took part** counts the ones that answered at least one question, **Finished** the ones that reached the end of the survey, and **Declined** the ones that answered no question. Once 30 responses are over, **Took part** shows its share of them, and once 30 took part, **Finished** shows its share of those. A line under the numbers says how many responses are still under way or haven't been read yet." },
     { name: "Responses over time", description: "A chart of the responses in view, with spoken and typed responses in two colors. It counts by day for a period of up to 92 days, by week for up to two years and by month beyond that. A week runs from Sunday. Point at a bar to read its numbers." },
     { name: "Where responses came from", description: "How the responses in view split by **Channel**, **QR sign**, **Receptionist** and **Language**, each as a list of counts. A list shows only when the responses differ in it, and the card is left out when they differ in nothing." },
@@ -208,7 +208,7 @@ const article: HelpArticle = {
     "A browser that keeps nothing between visits counts as a new person each time, and so does everyone a sign's address was passed on to. That alert is how you learn of it, since the results can't tell such responses from any others.",
     "Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.",
     "An export holds the newest 20,000 responses in view at most. For more, export one period at a time.",
-    "In the file, a text that starts with a plus, minus, equals or at sign gets an apostrophe in front, so a spreadsheet shows it as text and never runs it as a formula. A phone number is such a text.",
+    "In the file, a text that starts with a plus, minus, equals or at sign gets an apostrophe in front, so a spreadsheet shows it as text and never runs it as a formula. A phone number is such a text. Such a sign gets an apostrophe too when it comes right after a semicolon, a tab or a line break inside a text, because some spreadsheets start a new cell there.",
   ],
   troubleshooting: [
     {

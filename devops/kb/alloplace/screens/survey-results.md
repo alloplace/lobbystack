@@ -31,18 +31,18 @@ A cohort is a group of responses that a rule picks out, such as everyone who gav
 
 - **Count repeat responses**: A switch that shows when the period holds repeats, and says how many, such as **Count 3 repeat responses**. A repeat is another response from a person who already counts, given within the days the survey counts a person once. Turn it on to count the repeats with the other responses.
 - **Clear filters**: Shows once a period or a list is chosen. It goes back to all time and every response, and leaves the two switches as they are.
-- **Export CSV**: Saves the responses in view as a file for a spreadsheet, with one row for each response and one column for each question.
+- **Export CSV**: Saves the responses in view as a file for a spreadsheet, with one row for each response and one column for each question. The button is off while the page loads a view you just chose.
 - **Responses, Took part, Finished and Declined**: Four numbers for the responses in view. **Responses** counts them all, with how many were spoken and how many typed. **Took part** counts the ones that answered at least one question, **Finished** the ones that reached the end of the survey, and **Declined** the ones that answered no question. Once 30 responses are over, **Took part** shows its share of them, and once 30 took part, **Finished** shows its share of those. A line under the numbers says how many responses are still under way or haven't been read yet.
-- **Responses over time**: A chart of the responses in view, with spoken and typed responses in two colors. It counts by day for a period of up to 92 days, by week for up to two years and by month beyond that. A week runs from Sunday. Point at a bar to read its numbers.
 
 ## What you see on the Survey results screen (continued)
 
+- **Responses over time**: A chart of the responses in view, with spoken and typed responses in two colors. It counts by day for a period of up to 92 days, by week for up to two years and by month beyond that. A week runs from Sunday. Point at a bar to read its numbers.
 - **Where responses came from**: How the responses in view split by **Channel**, **QR sign**, **Receptionist** and **Language**, each as a list of counts. A list shows only when the responses differ in it, and the card is left out when they differ in nothing.
 - **Cohorts**: The survey's cohorts, in the order they were added. Each shows its name, its rule in words, its description, and a bar and a number for how many of the responses in view are in it. Select a cohort's name to narrow the results to its responses, and select it again to show all responses. **Sorting earlier responses** shows beside a cohort while a new or changed rule is still being applied to the responses the survey already has. **Rule needs a look** shows when a question the rule names was changed or removed. **Alerts the team** shows on a cohort that sends the team an alert for each new response that joins. Owners and admins also see **Add cohort**, and a menu on each cohort with **Edit** and **Remove**. Until the survey has a cohort, only they see this card.
-- **Answers by question**: One card for each question, in the survey's order, then the questions the survey no longer asks, marked **No longer asked**. A card shows the question's short name, its type of answer and its wording, then how many responses answered it, gave an unclear answer or skipped it. Under that come the figures for its type of answer, which this page lists further down.
 
 ## What you see on the Survey results screen (continued)
 
+- **Answers by question**: One card for each question, in the survey's order, then the questions the survey no longer asks, marked **No longer asked**. A card shows the question's short name, its type of answer and its wording, then how many responses answered it, gave an unclear answer or skipped it. Under that come the figures for its type of answer, which this page lists further down.
 - **Responses**: The responses in view, the newest first, with the times at the business. Each row shows when the response started, its channel, its status and how many questions it answered. The status is **Finished**, **Stopped part-way**, **Declined** or **Under way**, with **Test** beside it on a test conversation and **Repeat** on a repeat. **QR sign** shows once a sign has brought a response, **Receptionist** when more than one receptionist has responses, and **Cohorts**, which names the cohorts a response is in, once the survey has a cohort. Select a row's time to open the response. **Show more** brings the next 50.
 
 ## What you see on the Survey results screen (continued)
@@ -205,7 +205,10 @@ The columns of the file, in order. The headings and the file's own words are in 
 - A browser that keeps nothing between visits counts as a new person each time, and so does everyone a sign's address was passed on to. That alert is how you learn of it, since the results can't tell such responses from any others.
 - Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.
 - An export holds the newest 20,000 responses in view at most. For more, export one period at a time.
-- In the file, a text that starts with a plus, minus, equals or at sign gets an apostrophe in front, so a spreadsheet shows it as text and never runs it as a formula. A phone number is such a text.
+
+## Good to know about the Survey results screen (continued)
+
+- In the file, a text that starts with a plus, minus, equals or at sign gets an apostrophe in front, so a spreadsheet shows it as text and never runs it as a formula. A phone number is such a text. Such a sign gets an apostrophe too when it comes right after a semicolon, a tab or a line break inside a text, because some spreadsheets start a new cell there.
 
 ## Why does a question show only counts, with no score and no shares? (Survey results screen)
 

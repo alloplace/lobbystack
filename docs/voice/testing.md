@@ -162,7 +162,7 @@ Read these in the results:
 Know the limits before you trust a pass:
 
 - **The key presses are handed to the call controller.** The eval has no phone line, so it gives each key to the controller as OpenAI's sideband event would (`transport.dtmf.received`). From there on it is the code a call runs: the controller collects the keys, waits for the receptionist to stop speaking and tells GPT-Live. Whether a real key press arrives is for a phone call to show. The 1 for "yes" counts 3 seconds after the press, since it could be the start of a 10.
-- **`--browser` skips `survey-keypad`.** A browser has no keypad. The other six run as browser calls.
+- **`--browser` skips `survey-keypad`.** A browser has no keypad. The other six run as browser calls. Asked for that one scenario alone, the eval stops with an error, since a run of nothing would otherwise end as a pass.
 - **No response is saved.** The eval has no database, so the row a real call starts ([surveys](../features/surveys.md#know-when-a-response-starts)) and the answers saved to it are checked on staging. The eval's reading shows what would be saved, not that it is.
 - **The reading is extra and judges nothing.** It runs after a run whose caller said every line, on the model a call's summary is written with (`AI_SUMMARY_*`, which fall back to the `AI_CHAT_*` values and `OPENAI_API_KEY`), and costs one text request a run. A run passes or fails as before, and the exit code doesn't change: a reading that differs is something to look into, in the model's prompt (`packages/agent-core/src/surveyFill.ts`) or in the checks (`packages/shared/src/surveys/fill.ts`).
 - **The transcript is GPT-Live's.** What the caller said reaches the reading as GPT-Live transcribed it, which is what a real call saves too. A number transcribed as another one is read as that one, and shows here as a difference.
@@ -185,7 +185,7 @@ OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --model gpt-live-1.1 --runs 5
 
 ## Place real test calls
 
-`pnpm voice:call` calls a receptionist's number with Twilio and plays the same scenarios with Amazon Polly's voices: Joanna for English, Mia for Spanish. The caller waits 15 seconds before its first line, longer than most openings, since OpenAI drops what a caller says over a recording. With a longer opening that line is lost, so read the transcript. After the scripted lines, the caller stays silent for 40 seconds. If the call ends before the script's silences add up, the receptionist hung up.
+`pnpm voice:call` calls a receptionist's number with Twilio and plays the same scenarios with Amazon Polly's voices: Joanna for English, Mia for Spanish. The caller waits 15 seconds before its first line, longer than most openings, since OpenAI drops what a caller says over a recording. With a longer opening that line is lost, so read the transcript. After the scripted lines, the caller stays silent for 40 seconds, or for as long as the scenario gives the receptionist to hang up when that is longer: 60 seconds for a survey, whose closing takes longer than a goodbye. If the call ends before the script's silences add up, the receptionist hung up.
 
 You need a Twilio number to call from and the auth token of the account that owns it. To test staging, call the staging number from a number on another account, such as the production toll-free number:
 

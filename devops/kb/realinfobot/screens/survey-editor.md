@@ -24,7 +24,7 @@ A survey that was never published can start from a first draft that AI writes fr
 - **Name and status**: The survey's name with what it is doing: **Draft**, **Running**, **No receptionist**, **Paused** or **Archived**. **Unpublished changes** shows beside it when the draft on the page differs from the published version. The line under the name gives the published version and the day it was published.
 - **Results**: The button at the top of a survey that was published, for everyone on the team. It opens what people answered. With unsaved changes, it asks before it leaves.
 - **Save and Publish**: For owners and admins. **Save** keeps your changes, and is greyed out when there is nothing to save or when the name or the days field can't be saved as typed. **Publish** saves first, then publishes the draft. On a survey that already has a published version it reads **Publish changes**, and is greyed out while the draft is the same as that version.
-- **More options**: The menu beside **Publish**, for owners and admins: **Pause** on a published survey that isn't paused or **Resume** on a paused one, **Archive**, and **Delete** on a survey that was never published. An archived survey shows **Restore** in place of the buttons.
+- **More options**: The menu beside **Publish**, for owners and admins: **Pause** on a published survey that isn't paused or **Resume** on a paused one, **Archive**, and **Delete** on a survey that was never published. **Archive** first saves what you changed on the page, so a restored survey has it. An archived survey shows **Restore** in place of the buttons.
 
 ## What you see on the Survey editor screen (continued)
 
@@ -66,20 +66,20 @@ The fields on each question's card. Some show only for certain types of answer.
 - **Question** (Sometimes required): The question as the receptionist asks it. A question with fixed answers is asked in these exact words. Up to 300 characters. Publishing needs it.
 - **Short name** (Sometimes required): What results and exports call the question, such as "Recommend" or "Wait time". Up to 80 characters. Publishing needs it.
 - **Type of answer**: What counts as an answer: **Open answer**, **Number**, **Yes or no**, **One choice**, **Several choices**, **Rating from 1 to 5**, **Score from 0 to 10** or **Date**. Every answer is checked against it. Changing the type clears what the new type doesn't use, such as the choices.
-- **Choices** (Sometimes required): For **One choice** and **Several choices**: the answers people can give, from 2 to 10. Each choice has a name of up to 60 characters, which the receptionist reads, and up to 8 other words of up to 40 characters each, typed with commas between them, that count as the same choice. **Add choice** adds one, and the button at the end of a choice removes it.
-- **Read the choices in a different order each time**: For **One choice** and **Several choices**. Turn it on for choices with no natural order, because on the phone people favour the last one they hear. A choice that takes the keypad keeps its own key in every order, so a caller may hear the keys out of order, such as 3, then 1, then 2.
+- **Choices** (Sometimes required): For **One choice** and **Several choices**: the answers people can give, from 2 to 10. Each choice has a name of up to 60 characters, which the receptionist reads, and up to 8 other words of up to 40 characters each, typed with commas between them, that count as the same choice. A word that is another choice's name, or one of its other words, can't be used. **Add choice** adds one, and the button at the end of a choice removes it.
 
 ## Questions, on the Survey editor screen (continued)
 
+- **Read the choices in a different order each time**: For **One choice** and **Several choices**. Turn it on for choices with no natural order, because on the phone people favour the last one they hear. A choice that takes the keypad keeps its own key in every order, so a caller may hear the keys out of order, such as 3, then 1, then 2.
 - **Lowest number and Highest number** (Optional): For **Number**: the lowest and the highest answer taken. Leave either one empty for no limit. The lowest can't be above the highest.
 - **What 0 means and What 10 means** (Optional): For **Score from 0 to 10**: what the lowest and the highest number stand for, such as "Not at all likely" and "Extremely likely". On **Rating from 1 to 5** the two fields are **What 1 means** and **What 5 means**. Up to 60 characters each.
 - **Ask again when the answer is unclear**: The receptionist asks once more, then moves on. Nobody is made to answer. A rating or a score starts with this turned on.
-- **Take the answer on the phone keypad**: A caller can press the answer instead of saying it, and the receptionist says which keys to use: the rating or the score itself, a number followed by the pound key, 1 for yes and 2 for no, or a choice's key, from 1 for the first choice on the card. It shows for **Number**, **Yes or no**, **Rating from 1 to 5**, **Score from 0 to 10** and **One choice** with up to 9 choices. Only phone calls take keys, and saying the answer always works too.
-- **Don't read the answer back**: For an answer people may not want to hear repeated aloud.
-- **This question asks whether you may follow up**: For **Yes or no** only, and for one question of the survey. Without a yes, the response counts in the totals only.
 
 ## Questions, on the Survey editor screen (continued)
 
+- **Take the answer on the phone keypad**: A caller can press the answer instead of saying it, and the receptionist says which keys to use: the rating or the score itself, a number followed by the pound key, 1 for yes and 2 for no, or a choice's key, from 1 for the first choice on the card. It shows for **Number**, **Yes or no**, **Rating from 1 to 5**, **Score from 0 to 10** and **One choice** with up to 9 choices. Only phone calls take keys, and saying the answer always works too.
+- **Don't read the answer back**: For an answer people may not want to hear repeated aloud.
+- **This question asks whether you may follow up**: For **Yes or no** only, and for one question of the survey. Without a yes, the response counts in the totals only.
 - **Only ask if**: Asks the question only of people who gave a certain answer to an earlier question. Turn it on, then choose the **Question**, the **Comparison**, such as **is at most**, and the **Answer**. The first question has no earlier answer to depend on.
 
 ## Closings by answer, on the Survey editor screen
