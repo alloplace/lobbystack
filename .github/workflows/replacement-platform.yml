@@ -133,6 +133,8 @@ jobs:
       - run: pnpm --filter @lobbystack/admin e2e:script-nonce
       # And once more, as a deployment that takes payments, whose onboarding has the plan step (docs/features/onboarding.md).
       - run: pnpm --filter @lobbystack/admin e2e:plan-step
+      # And once more, with industry starter knowledge on, whose onboarding ends with the industry step (docs/features/starter-knowledge.md).
+      - run: pnpm --filter @lobbystack/admin e2e:starter-knowledge
       - run: pnpm replacement:telemetry
       - name: Scan repository for vulnerabilities, misconfigurations, and secrets
         uses: aquasecurity/trivy-action@v0.36.0

@@ -3,7 +3,7 @@ import Redis from "ioredis";
 import { UnrecoverableError } from "bullmq";
 import { and, eq, inArray, isNull, lte, ne, or } from "drizzle-orm";
 
-import { hasSummarizableTranscript, type BusinessHoursExtractor, type BusinessSummarizer, type CallSummarizer, type ConversationTranslator, type SurveyAnswerReader } from "@lobbystack/agent-core";
+import { hasSummarizableTranscript, type BusinessHoursExtractor, type BusinessSummarizer, type CallSummarizer, type ConversationTranslator } from "@lobbystack/agent-core";
 import { realtimeEventSchema, type JobEnvelope } from "@lobbystack/contracts";
 import { normalizeInterfaceLocale, permanentSmsErrorCode, smsErrorCode } from "@lobbystack/shared";
 import { appointments, calls, contacts, enqueueOutbox, knowledgeChunks, knowledgeDocuments, messages, notifications, phoneNumbers, storageObjects, websiteIngestionJobs, withBusinessTransaction, type Database } from "@lobbystack/db";
@@ -12,7 +12,7 @@ import { claimAppointmentChangeOtp, claimNotificationDelivery, claimSmsDelivery,
 import { claimOperatorNotificationDelivery, notificationLeaseEndsAt, operatorNotificationLeaseEndsAt, smsDeliveryLeaseEndsAt, correctAlertSmsUsage, estimateSmsSegments, loadOperatorNotificationDelivery, markFeedbackEmailFailed, markFeedbackEmailSent, markOperatorNotificationFailed, markOperatorNotificationSent, markOperatorNotificationSkipped, queueDailyOperatorSummaries, releaseOperatorNotificationDelivery, reserveAlertSmsUsage } from "@lobbystack/domain";
 import { CALL_TRANSCRIPT_EVENT, loadCallTranscriptEmail } from "@lobbystack/domain";
 import { claimNumberProvisioning, completeNumberProvisioning, failNumberProvisioning, numberProvisioningLeaseEndsAt } from "@lobbystack/domain";
-import { enforceReceptionistAllowance } from "@lobbystack/domain";
+import { enforceReceptionistAllowance, queueStarterFactsRefreshInTransaction } from "@lobbystack/domain";
 import { deploymentAppName, issueOperatorPhoneVerificationCode, markOperatorPhoneVerificationCodeSent, releaseOperatorPhoneVerificationCodeSend, verificationCodeSmsBody } from "@lobbystack/domain";
 import { createWebhookSender, processWebhookDelivery, pruneApiHistory, type WebhookSender } from "@lobbystack/domain";
 import { LIVE_RECORDING_ATTEMPTS, listBusinessesWithOpenLiveCalls, listOpenLiveCalls, liveCallHasRecording, persistCallRecording, retryLiveCallRecording, type OpenLiveCall } from "@lobbystack/domain";
@@ -33,11 +33,12 @@ import { keepOpeningsRecorded, type GreetingRecordings } from "./greetingRecordi
 import { isLivePrototypeEnabled, type LiveRecoveryOutcome } from "./liveCalls";
 import { reconcileBusinessCalendar, syncAppointmentCalendar, type CalendarOperations } from "./calendarJobs";
 import { translateCallForSummary } from "./conversationTranslations";
-import { jobModules } from "./jobModules";
+import { jobModules, type JobModuleDependencies } from "./jobModules";
 import { getMeter, logEvent, reportError, reportWarning, withCallContext } from "@lobbystack/telemetry/node";
 import { bucketOutboxBacklog, getPostHogDistinctIdForBusinessSystem, redactTelemetryProperties, type TelemetryProperties } from "@lobbystack/telemetry";
 import { refreshActivity } from "./activity";
 import { billingJobs } from "./billing";
+import { starterKnowledgeJobs } from "./starterKnowledge";
 import { businessIdOrThrow } from "./jobInput";
 
 const ragMeter = getMeter("lobbystack-rag");
@@ -101,8 +102,6 @@ export type WorkerDependencies = {
   callSummarizer?: CallSummarizer;
   /** Translates call turns and messages into the business's translation language. Without it, conversations stay untranslated. */
   conversationTranslator?: ConversationTranslator;
-  /** Reads a finished survey call's answers from its transcript. Without it, a call's response stays unread. */
-  surveyAnswerReader?: SurveyAnswerReader;
   businessSummarizer?: BusinessSummarizer;
   businessHoursExtractor?: BusinessHoursExtractor;
   /** Sends one signed webhook. Defaults to the SSRF-guarded HTTPS sender. */
@@ -116,7 +115,7 @@ export type WorkerDependencies = {
     sequence: number;
     availableAt: Date;
   }) => Promise<void>;
-};
+} & JobModuleDependencies;
 
 export type JobResult = { status: "completed" | "skipped"; entityId?: string } | { status: "deferred"; entityId: string; retryAt: Date };
 
@@ -294,6 +293,8 @@ export async function handleJob(job: JobEnvelope, dependencies: WorkerDependenci
 async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, execution: JobExecution = {}): Promise<JobResult> {
   const businessId = job.businessId;
   switch (job.type) {
+    case "knowledge.loadStarter": case "knowledge.refreshStarterFacts": case "knowledge.upgradeStarter":
+      return await starterKnowledgeJobs[job.type](job, dependencies, execution);
     case "phoneVerification.send": {
       // Retired onboarding step. Drain a queued send without contacting a
       // personal phone or re-entering the removed verification stages.
@@ -880,9 +881,7 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
       if (result.finalized && summarized?.unanswered) await saveCallUnansweredQuestions(dependencies, { businessId, callId, ...summarized.unanswered });
       return { status: result.finalized ? "completed" : "skipped", entityId: result.sessionId ?? callId };
     }
-    case "conversation.translate":
-    case "survey.fill":
-    case "survey.sortCohorts":
+    case "conversation.translate": case "survey.fill": case "survey.sortCohorts":
       return await jobModules[job.type](dependencies, job);
     case "conversation.expireTeamRequest": {
       // A website visitor asked for a person: hand the chat back to the receptionist if nobody joined.
@@ -1017,8 +1016,9 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
         }
         await withBusinessTransaction(dependencies.domain.db, { businessId, actorType: "worker" }, async (tx) => {
           const released = await tx.update(phoneNumbers).set({ status: "reclaimed", voiceEnabled: false, smsEnabled: false, reclaimScheduledAt: null, updatedAt: new Date() }).where(and(eq(phoneNumbers.id, claimed.id), eq(phoneNumbers.businessId, businessId), eq(phoneNumbers.status, "reclaiming"))).returning({ id: phoneNumbers.id });
-          // The receptionist's snapshot names the number it gives out, so it drops this one.
+          // The receptionist's snapshot names the number it gives out, and so may a starter contact answer, so both drop this one.
           if (released.length) await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId, aggregateType: "phone_number", aggregateId: claimed.id, dedupeKey: `phone-number:${claimed.id}:snapshot:released`, payload: { businessId, reason: "phone_number_released" } });
+          if (released.length) await queueStarterFactsRefreshInTransaction(tx, businessId);
         });
         return { status: "completed", entityId: phoneNumberId };
       } catch (error) {

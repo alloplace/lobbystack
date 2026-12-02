@@ -1,0 +1,32 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: De l'eau coule du plafond de ma salle de bain, qu'est-ce que je fais ?
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md, faq:ceiling-leak]
+- question: Le tuyau de mon voisin a éclaté et le corridor est inondé
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md]
+- question: Quelqu'un est coincé dans l'ascenseur de notre immeuble
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md]
+- question: Y a-t-il un numéro d'urgence le soir ?
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md, faq:after-hours]
+- question: L'alarme incendie n'arrête pas de sonner pour rien
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md]
+- question: Je vends mon condo et mon courtier a besoin d'un formulaire B
+  answered_by: [guides/01-what-the-strata-team-helps-with.md, faq:form-b]
+- question: Qui doit réparer la porte de mon balcon ?
+  answered_by: [guides/01-what-the-strata-team-helps-with.md]
+- question: Est-ce que je peux avoir une copie des règlements et du dernier procès-verbal de l'AGA ?
+  answered_by: [guides/01-what-the-strata-team-helps-with.md, guides/03-fees-bylaws-and-meetings.md]
+- question: Combien sont mes frais de copropriété et comment je les paie ?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md, faq:pay-fees]
+- question: Pourquoi je dois payer une cotisation spéciale ?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md]
+- question: Mon voisin d'en haut fait beaucoup de bruit tous les soirs, à qui je me plains ?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md, faq:noise-complaint]
+- question: Est-ce que j'ai le droit de louer mon logement sur Airbnb ?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md]
+- question: C'est quand la prochaine AGA ?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md]
+- question: J'ai perdu ma puce, comment en avoir une nouvelle ?
+  answered_by: [faq:fobs-keys]
+- question: Je suis locataire et mon lave-vaisselle est brisé
+  answered_by: [faq:tenant-repairs, guides/01-what-the-strata-team-helps-with.md]

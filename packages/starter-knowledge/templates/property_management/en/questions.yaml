@@ -1,0 +1,32 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: Do you have any two-bedroom apartments for rent?
+  answered_by: [guides/01-renting-viewings-and-applications.md, faq:availability]
+- question: Is the unit you posted last week still available?
+  answered_by: [faq:availability, guides/01-renting-viewings-and-applications.md]
+- question: Can I come see the apartment this weekend?
+  answered_by: [guides/01-renting-viewings-and-applications.md, faq:viewing]
+- question: What do I need to apply?
+  answered_by: [guides/01-renting-viewings-and-applications.md, faq:apply]
+- question: Do you allow dogs?
+  answered_by: [faq:pets]
+- question: I use a wheelchair, do you have accessible units?
+  answered_by: [guides/01-renting-viewings-and-applications.md, faq:accommodation]
+- question: My kitchen sink is leaking everywhere
+  answered_by: [guides/02-repairs-and-emergencies.md]
+- question: The heat isn't working in my apartment
+  answered_by: [guides/02-repairs-and-emergencies.md]
+- question: Who do I call for an emergency at night?
+  answered_by: [guides/02-repairs-and-emergencies.md, faq:emergency]
+- question: How do I put in a maintenance request?
+  answered_by: [guides/02-repairs-and-emergencies.md, faq:repair]
+- question: How can I pay my rent?
+  answered_by: [guides/03-rent-notices-and-moving-out.md, faq:rent]
+- question: I want to move out at the end of next month
+  answered_by: [guides/03-rent-notices-and-moving-out.md, faq:notice]
+- question: When will I get my security deposit back?
+  answered_by: [guides/03-rent-notices-and-moving-out.md, faq:deposit]
+- question: My neighbours are loud every night
+  answered_by: [guides/03-rent-notices-and-moving-out.md, faq:noise]
+- question: I locked myself out of my apartment
+  answered_by: [faq:lockout]

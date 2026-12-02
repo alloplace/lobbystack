@@ -188,6 +188,32 @@
       },
       "additionalProperties": false,
       "description": "The panel beside the sign-in and sign-up forms. The pages show the shared words for any part left out."
+    },
+    "starterKnowledge": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,62}$"
+          },
+          "description": "The only industries to offer, by key, in the order to show them. Left out, every industry is offered."
+        },
+        "exclude": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,62}$"
+          },
+          "description": "Industries to leave out, by key, from the ones included or from them all."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Which industries onboarding's industry step, the Knowledge page and the API offer, where industry starter knowledge is on. Left out, every industry is offered. A deployment's STARTER_KNOWLEDGE_INCLUDE and STARTER_KNOWLEDGE_EXCLUDE variables replace these lists."
     }
   },
   "required": [

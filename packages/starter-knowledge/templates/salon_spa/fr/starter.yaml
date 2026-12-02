@@ -1,0 +1,112 @@
+# Salon de coiffure, barbier ou spa, en français. Traduit de l'anglais ; à
+# faire relire par une personne francophone avant la mise en service (voir le
+# README.md de ce secteur, qui donne aussi les sources des consignes de
+# sécurité).
+knowledge:
+  files:
+    - path: guides/01-services-and-booking.md
+      title: Services et réservations au salon, chez le barbier et au spa
+    - path: guides/02-colour-patch-tests-and-reactions.md
+      title: Coloration, tests cutanés et réactions de la peau
+    - path: guides/03-prices-policies-and-gift-cards.md
+      title: Prix, annulations, cartes-cadeaux et paiement
+  faqs:
+    - key: book
+      question: Comment prendre rendez-vous ?
+      answer: >-
+        Donnez à la réceptionniste le service, les jours et les heures qui
+        vous conviennent, et le coiffeur que vous préférez si vous en avez un.
+        L'équipe confirme la réservation.
+    - key: stylist
+      question: Puis-je réserver avec un coiffeur en particulier ?
+      answer: >-
+        Dites qui vous aimeriez quand vous réservez, et l'équipe confirme ses
+        disponibilités.
+    - key: walk-ins
+      question: Acceptez-vous les clients sans rendez-vous ?
+      answer: >-
+        L'équipe confirme si les clients sans rendez-vous sont acceptés, et
+        quand. Réserver d'avance est la façon la plus sûre d'avoir une place.
+    - key: prices
+      question: Combien coûte une coupe ?
+      answer: >-
+        Les prix viennent de l'équipe, puisqu'ils dépendent du service, des
+        cheveux et du coiffeur. La réceptionniste prend les détails, et
+        l'équipe fait le suivi.
+    - key: patch-test
+      question: Ai-je besoin d'un test cutané avant une coloration ?
+      answer: >-
+        Les teintures permanentes et semi-permanentes demandent d'habitude un
+        test cutané avant chaque utilisation. Le salon confirme s'il vous en
+        faut un, et quand venir le faire.
+    - key: reaction
+      question: Je réagis à ma coloration. Que dois-je faire ?
+      answer: >-
+        Si vos lèvres, votre bouche, votre gorge ou votre langue enflent, ou si
+        vous avez du mal à respirer ou à avaler, appelez le 911 tout de suite.
+        Sinon, lavez vos cheveux et votre cuir chevelu avec un shampoing doux,
+        demandez conseil à un pharmacien, et dites-le à la réceptionniste, qui
+        le transmet à l'équipe comme urgent.
+    - key: consultation
+      question: Ai-je besoin d'une consultation pour une coloration ?
+      answer: >-
+        Pour un grand changement, comme devenir beaucoup plus pâle, l'équipe
+        peut demander une consultation d'abord. Dites ce que vous aimeriez
+        quand vous réservez.
+    - key: cancel
+      question: Comment annuler ou déplacer mon rendez-vous ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, et le jour et l'heure du
+        rendez-vous. L'équipe confirme le changement, et dit si une politique
+        d'annulation s'applique.
+    - key: late
+      question: Je suis en retard. Puis-je quand même venir ?
+      answer: >-
+        Dites à la réceptionniste combien de retard vous aurez, et le message
+        est transmis à l'équipe, qui confirme si le rendez-vous peut encore
+        avoir lieu.
+    - key: gift-cards
+      question: Vendez-vous des cartes-cadeaux ?
+      answer: >-
+        L'équipe confirme si des cartes-cadeaux sont offertes et comment en
+        acheter une. Laissez votre nom et votre numéro, et l'équipe fait le
+        suivi.
+    - key: kids
+      question: Coupez-vous les cheveux des enfants ?
+      answer: >-
+        L'équipe confirme si elle offre des coupes pour enfants, et à partir
+        de quel âge.
+    - key: products
+      question: Quels produits utilisez-vous et vendez-vous ?
+      answer: >-
+        L'équipe confirme quels produits elle utilise et vend. La
+        réceptionniste ne dit pas si un produit vous convient.
+rules:
+  - key: reactions
+    title: Réactions à une coloration ou à un soin
+    content: >-
+      Si les lèvres, la bouche, la gorge ou la langue de l'appelant enflent,
+      ou s'il a du mal à respirer, dites-lui d'appeler le 911 tout de suite.
+      Transmettez toute autre réaction à l'équipe comme urgente.
+  - key: no-safety-promises
+    title: Aucune promesse de sécurité
+    content: >-
+      Ne dites jamais qu'un produit ou un soin est sans danger, ni qu'on peut
+      sauter le test cutané. Dites que le coiffeur répondra.
+services:
+  - key: haircut
+    name: Coupe de cheveux
+    description: Une coupe et une mise en forme.
+    duration_minutes: 45
+  - key: colour
+    name: Coloration
+    description: Coloration, mèches ou matification.
+    duration_minutes: 120
+  - key: colour-consultation
+    name: Consultation pour une coloration
+    description: Une courte visite pour planifier un changement de couleur, avec un test cutané quand la teinture en demande un.
+    duration_minutes: 15
+  - key: beard-trim
+    name: Taille de barbe
+    description: Tailler et dessiner une barbe.
+    duration_minutes: 30

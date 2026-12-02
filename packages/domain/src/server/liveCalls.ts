@@ -197,11 +197,15 @@ export async function retryLiveCallRecording(context: DomainContext, input: { bu
   });
 }
 
-/** Whether the call already has a recording, so a repeated copy job stops. */
+/**
+ * Whether the call already has a recording, so a repeated copy job stops.
+ * A call that's gone, deleted from its page after it ended, counts as having
+ * one: there is nothing left to copy the recording to.
+ */
 export async function liveCallHasRecording(context: DomainContext, input: { businessId: string; callId: string }): Promise<boolean> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const [call] = await tx.select({ recordingObjectId: calls.recordingObjectId }).from(calls).where(and(eq(calls.id, input.callId), eq(calls.businessId, input.businessId))).limit(1);
-    return Boolean(call?.recordingObjectId);
+    return !call || Boolean(call.recordingObjectId);
   });
 }
 

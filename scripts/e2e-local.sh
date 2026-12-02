@@ -19,6 +19,8 @@
 # with the script nonce reported on and enforced, for e2e/script-nonce.e2e.ts.
 # And once more, on the port after those, as a deployment that takes payments,
 # whose onboarding has the plan step, for e2e/onboarding-plan-step.e2e.ts.
+# And once more, on the next port, with industry starter knowledge on, whose
+# onboarding ends with the industry step, for e2e/starter-knowledge.e2e.ts.
 # Custom targets skip those runs.
 #
 # Environment overrides: E2E_POSTGRES_PORT, E2E_REDIS_PORT, E2E_ADMIN_PORT,
@@ -50,6 +52,7 @@ TESTS=(
   e2e/business-timezone.e2e.ts
   e2e/call-archive.e2e.ts
   e2e/call-block.e2e.ts
+  e2e/call-delete.e2e.ts
   e2e/help-pages.e2e.ts
   e2e/message-archive.e2e.ts
   e2e/onboarding-flow.e2e.ts
@@ -134,4 +137,6 @@ if [[ "$OWN_SERVER_JOURNEYS" -eq 1 ]]; then
   CI=1 pnpm --filter @lobbystack/admin e2e:script-nonce
   echo "==> Running the plan step's journey against a server started with a billing provider's settings"
   CI=1 pnpm --filter @lobbystack/admin e2e:plan-step
+  echo "==> Running the starter knowledge journey against a server started with STARTER_KNOWLEDGE_ENABLED"
+  CI=1 pnpm --filter @lobbystack/admin e2e:starter-knowledge
 fi

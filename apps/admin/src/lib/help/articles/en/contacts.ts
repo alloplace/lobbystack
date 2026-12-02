@@ -11,7 +11,7 @@ const article: HelpArticle = {
   purpose: [
     "Contacts lists the people your AI receptionist has talked to. A contact is added by itself when someone calls or texts your business number for the first time, calls from a browser, books an appointment, or leaves their details in a website chat. Apps connected to your business can add contacts too. You don't add or edit contacts on this screen.",
     "Use it to find a customer, see how they reach you and how often, and open their page with their whole history, their answer about texts and their keypad PIN. The contacts with the most recent activity come first.",
-    "Owners and admins can also block a contact, which stops texts to them and hangs up their phone calls, see every blocked contact at once, and delete a contact that has no history.",
+    "Owners and admins can also block a contact, which stops texts to them and hangs up their phone calls, see every blocked contact at once, and delete a contact that has no history, or a **Web caller** or **Phone caller** contact together with its calls.",
   ],
   areas: [
     { name: "Search contacts...", description: "Finds contacts whose name, phone number or email contains what you type." },
@@ -69,8 +69,8 @@ const article: HelpArticle = {
       title: "Delete a contact",
       steps: [
         "Open **More options** at the end of the contact's row and select **Delete contact**.",
-        "In the **Delete contact?** dialog, confirm with **Delete contact**. The contact is removed for good.",
-        "If the contact has any call, conversation or appointment, a message says it can't be deleted, and the contact stays.",
+        "**Delete contact?** says what goes with it: a **Web caller** or **Phone caller** contact goes with its calls. Confirm with **Delete contact**. **Contact deleted.** shows, and the contact is removed for good.",
+        "A contact with a number or email that has any call, conversation or appointment can't be deleted. The dialog then reads **This contact can't be deleted** and says why, and the contact stays.",
       ],
     },
   ],
@@ -78,7 +78,8 @@ const article: HelpArticle = {
     "Blocking stops every text to the contact, your team's replies and appointment confirmations and reminders included, and hangs up their phone calls at once. Their texts still arrive in **Messages**, but your team isn't alerted. Blocking doesn't stop website chats or calls from a browser.",
     "The receptionist can block a caller by itself when it ends a phone call because the caller was abusive, and the call's page then says **Blocked by your receptionist**. Unblock the contact if that was a mistake.",
     "Owners and admins can also block or unblock a caller's number from a call's page, with **Block number** and **Unblock number**. It blocks the same contact.",
-    "A contact can only be deleted when it has no calls, conversations or appointments, so your history stays complete. Contacts that came from a call, a text or a booking always have one.",
+    "A contact with a phone number or email can only be deleted when it has no calls, conversations or appointments, so your history stays complete. Contacts that came from a call, a text or a booking always have one.",
+    "A **Web caller** or **Phone caller** contact holds nothing but its calls, so deleting it deletes them too, for good, with their transcripts, recordings and summaries. Your usage and bill stay the same. It stays while it has an appointment.",
     "One phone number belongs to one contact, so calls and texts from the same number are grouped together. A call from a browser, or from a hidden number, has no number to group by, so each one adds its own contact.",
     "Contact details can't be changed on this screen. They come from calls, texts, chats and bookings: for example, the receptionist saves a caller's name after the call when the contact had none.",
     "The list updates by itself when a call ends or a message comes in.",
@@ -86,8 +87,16 @@ const article: HelpArticle = {
   ],
   troubleshooting: [
     {
-      question: "Deleting shows This contact can't be deleted because it still has linked conversations or appointments.",
-      answer: "A contact with any call, conversation or appointment stays, so your records remain complete. Select **Cancel** to close the dialog. To stop hearing from the person, block the contact instead.",
+      question: "Why does Delete contact say This contact can't be deleted?",
+      answer: "A contact with a number or email that has any call, conversation or appointment stays, so your records remain complete. Select **Close**. To stop hearing from the person, block the contact instead. To remove one call, such as a test call, open it and select **Delete** on its page.",
+    },
+    {
+      question: "Deleting shows One of its calls is still going on. Try again once it ends.",
+      answer: "A call can't be deleted while it's going on. Nothing was deleted. Try again once the call ends.",
+    },
+    {
+      question: "Deleting shows It has calls, conversations or appointments, so it can't be deleted.",
+      answer: "Something came in after the list loaded, such as a website chat, so the contact now has history it keeps. Nothing was deleted. Select **Cancel**, and block the contact instead to stop hearing from the person.",
     },
     {
       question: "Blocking or unblocking shows Something went wrong. Please try again.",
@@ -99,7 +108,7 @@ const article: HelpArticle = {
     },
     {
       question: "Why does a contact show Phone caller or Web caller instead of a name?",
-      answer: "Neither a name nor a phone number is known for them. **Phone caller** means the call came from a hidden number, and **Web caller** means it came from a browser, which has no number. Test calls your team makes from the dashboard are browser calls too, so each one adds a **Web caller** contact, which can't be deleted because it has a call. The receptionist saves a caller's name after a call when they give it, and a website visitor's name comes from the details they fill in.",
+      answer: "Neither a name nor a phone number is known for them. **Phone caller** means the call came from a hidden number, and **Web caller** means it came from a browser, which has no number. Test calls your team makes from the dashboard are browser calls too, so each one adds a **Web caller** contact, which you can delete together with its call. The receptionist saves a caller's name after a call when they give it, and a website visitor's name comes from the details they fill in.",
     },
     {
       question: "The same person shows up as two contacts.",
@@ -119,7 +128,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["contact-details", "messages", "calls", "appointments", "team"],
-  keywords: ["customers", "callers", "clients", "people", "address book", "customer list", "block a caller", "blocked numbers", "blocked filter", "delete contact", "duplicate contacts", "CRM"],
+  keywords: ["customers", "callers", "clients", "people", "address book", "customer list", "block a caller", "blocked numbers", "blocked filter", "delete contact", "delete web caller", "delete test call", "duplicate contacts", "CRM"],
 };
 
 export default article;

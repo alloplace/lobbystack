@@ -1,0 +1,35 @@
+key: roofing
+version: 1
+order: 8
+group: home_services
+icon: house
+names:
+  en: Roofing
+  fr: Toiture
+  es: Techos
+  sr: Krovopokrivački radovi
+summaries:
+  en: Roof leaks and storm damage, inspections, repair or replacement estimates and insurance questions.
+  fr: Infiltrations d'eau et dommages de tempête, inspections, estimations et questions d'assurance.
+  es: Goteras y daños por tormenta, inspecciones, presupuestos de reparación o cambio y preguntas de seguro.
+  sr: Prokišnjavanje i štete od oluje, pregledi, procene popravke ili zamene i pitanja o osiguranju.
+phrases:
+  en: a roofing business
+  fr: une entreprise de toiture
+keywords:
+  - roofer
+  - roofing
+  - roof repair
+  - roof leak
+  - shingles
+  - flat roof
+  - gutters
+  - skylight
+  - couvreur
+  - toiture
+  - toit
+  - bardeaux
+  - techador
+  - techos
+  - krovopokrivač
+  - krov

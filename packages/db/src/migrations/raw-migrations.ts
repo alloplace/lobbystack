@@ -163,6 +163,7 @@ export const SCHEMA_MIGRATIONS = [
   "0157_business_activity.sql",
   "0158_conversations_business_waiting_index.sql",
   "0159_conversation_translations.sql",
+  "0160_starter_knowledge.sql",
   "0161_surveys.sql",
   "0162_survey_responses.sql",
   "0163_survey_answers.sql",

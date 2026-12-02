@@ -1,0 +1,35 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>). pnpm starter:build checks that each source exists
+# and that every guide answers at least one. A retrieval check, planned in
+# docs/features/starter-knowledge.md, will ask them through the
+# receptionist's search and expect the sources named among what it finds.
+- question: There's water dripping from my bathroom ceiling, what should I do?
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md, faq:ceiling-leak]
+- question: My neighbour's pipe burst and it's flooding the hallway
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md]
+- question: Someone is stuck in the elevator in our building
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md]
+- question: Is there an emergency number after hours?
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md, faq:after-hours]
+- question: The fire alarm keeps going off for no reason
+  answered_by: [guides/02-leaks-elevators-and-other-emergencies.md]
+- question: I'm selling my condo and my realtor needs a Form B
+  answered_by: [guides/01-what-the-strata-team-helps-with.md, faq:form-b]
+- question: Who is responsible for fixing my balcony door?
+  answered_by: [guides/01-what-the-strata-team-helps-with.md]
+- question: Can I get a copy of the bylaws and the last AGM minutes?
+  answered_by: [guides/01-what-the-strata-team-helps-with.md, guides/03-fees-bylaws-and-meetings.md]
+- question: How much are my strata fees and how do I pay them?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md, faq:pay-fees]
+- question: Why do I have to pay a special levy?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md]
+- question: My upstairs neighbour is very loud every night, who do I complain to?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md, faq:noise-complaint]
+- question: Am I allowed to rent my unit on Airbnb?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md]
+- question: When is the next AGM?
+  answered_by: [guides/03-fees-bylaws-and-meetings.md]
+- question: I lost my fob, how do I get a new one?
+  answered_by: [faq:fobs-keys]
+- question: I'm a tenant and my dishwasher is broken
+  answered_by: [faq:tenant-repairs, guides/01-what-the-strata-team-helps-with.md]

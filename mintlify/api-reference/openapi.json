@@ -16307,6 +16307,571 @@
         }
       }
     },
+    "/starter-knowledge/industries": {
+      "get": {
+        "operationId": "listStarterIndustries",
+        "summary": "List the starter knowledge industries",
+        "description": "The industries whose starter knowledge a business can add, in the order onboarding offers them, all in one page. A deployment may offer only some of them, as its brand or its STARTER_KNOWLEDGE_INCLUDE and STARTER_KNOWLEDGE_EXCLUDE variables say, and this lists those. Where the deployment doesn't offer industry starter knowledge, this and every other starter knowledge endpoint answer 403 forbidden.",
+        "tags": [
+          "Knowledge"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "knowledge:read",
+        "parameters": [
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Optional here: the answer is the same for every business. A per-business key never needs it.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "next_cursor",
+                    "has_more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StarterIndustry"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as cursor to get the next page. Null on the last page."
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the knowledge:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/starter-knowledge": {
+      "get": {
+        "operationId": "getStarterKnowledge",
+        "summary": "Get the starter knowledge",
+        "description": "The industry picked and the starter knowledge added for it: its status, its version and what it added, with what someone has changed since.",
+        "tags": [
+          "Knowledge"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "knowledge:read",
+        "parameters": [
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StarterKnowledge"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the knowledge:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "applyStarterKnowledge",
+        "summary": "Add an industry's starter knowledge",
+        "description": "Picks the industry and queues its starter knowledge, in the template's language for the business's calls: guides as file sources, answers as knowledge entries, safety rules, and suggested services switched off, through the same paths as an upload, POST /knowledge, POST /rules and POST /services. The worker adds them within a minute or two, and GET /starter-knowledge follows it. Another industry replaces the items of the current one that nobody changed. The same industry again tries a partial or failed one again from where it stopped, as it does one still queued or loading ten minutes after anything last happened to it, and otherwise changes nothing. Items someone changed stay the business's own. An industry not on offer is a 400, unless it is the one the business already has.",
+        "tags": [
+          "Knowledge"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "knowledge:write",
+        "parameters": [
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarterKnowledgeApply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StarterKnowledge"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the knowledge:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeStarterKnowledge",
+        "summary": "Remove the starter knowledge",
+        "description": "Deletes the starter items nobody changed. Those someone changed stay as the business's own, and the industry stays picked. A business without starter knowledge is a 404.",
+        "tags": [
+          "Knowledge"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "knowledge:write",
+        "parameters": [
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StarterKnowledgeRemoved"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the knowledge:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/starter-knowledge/upgrades": {
+      "post": {
+        "operationId": "upgradeStarterKnowledge",
+        "summary": "Move businesses to an industry's current starter knowledge",
+        "description": "Operator platform keys only; any other key gets a 403 forbidden. Takes the businesses whose starter knowledge for the industry is on an older template version, or in another language than their calls now open in, oldest first, and queues the current template for each, spread over time by per_hour. Until its start time a business's starter knowledge stays as it is, and later runs leave it out; then the upgrade is planned again, and it doesn't run if the starter knowledge was removed, moved to another industry or brought up to date in between. In each business, items nobody changed are rewritten, added or deleted as the template now has them, and items someone changed or deleted stay as they are. A business whose starter knowledge is still being added is left for the next run. With dry_run true it changes nothing and answers 200 with what it would do.",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "knowledge:write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarterKnowledgeUpgradeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StarterKnowledgeUpgrade"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the knowledge:write scope. forbidden: only platform keys can call this endpoint. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
     "/surveys": {
       "get": {
         "operationId": "listSurveys",
@@ -32461,6 +33026,552 @@
           "receptionist_id"
         ],
         "additionalProperties": false
+      },
+      "StarterIndustry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "What the API and lobbystack starter take, such as strata_management."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name in English."
+          },
+          "names": {
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              },
+              "es": {
+                "type": "string"
+              },
+              "sr": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "en",
+              "fr",
+              "es",
+              "sr"
+            ],
+            "additionalProperties": false,
+            "description": "Its name in each interface language."
+          },
+          "summary": {
+            "type": "string",
+            "description": "A line on what its starter knowledge covers, in English, which the picker shows under the name."
+          },
+          "summaries": {
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              },
+              "es": {
+                "type": "string"
+              },
+              "sr": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "en",
+              "fr",
+              "es",
+              "sr"
+            ],
+            "additionalProperties": false,
+            "description": "That line in each interface language."
+          },
+          "group": {
+            "type": "string",
+            "description": "Where the picker shows it: property, real_estate, home_services, auto, personal_services or other."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Its template's version now. A new version reaches businesses through POST /starter-knowledge/upgrades."
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The languages its template is written in: en, and fr where it has one. A business whose calls open in one of them gets that one, and any other gets English."
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "names",
+          "summary",
+          "summaries",
+          "group",
+          "version",
+          "languages"
+        ],
+        "additionalProperties": false,
+        "description": "An industry with starter knowledge: short guides, answers to the questions its callers ask most, safety rules and suggested services, written for any business of its kind."
+      },
+      "StarterKnowledge": {
+        "type": "object",
+        "properties": {
+          "industry": {
+            "description": "The industry picked at onboarding, on the Knowledge page or here. It stays when its starter knowledge is removed. Null until one is picked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "load": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  "industry": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The template version it applied."
+                  },
+                  "latest_version": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The industry's template version now, higher than version when an upgrade is waiting. Null for an industry no longer offered."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "The template's language: en or fr."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "loading",
+                      "loaded",
+                      "partial",
+                      "failed"
+                    ],
+                    "description": "queued and loading while the worker adds it, which takes a minute or two. loaded once all of it is in place. partial when some items couldn't be added, which failed lists. failed when the worker stopped before the end, as after repeated errors: what it added before stays, and error says why. POST /starter-knowledge with the same industry tries again from where it stopped, and does the same for one still queued or loading ten minutes after anything last happened to it, whose job was lost."
+                  },
+                  "origin": {
+                    "type": "string",
+                    "enum": [
+                      "onboarding",
+                      "knowledge_page",
+                      "api",
+                      "upgrade"
+                    ],
+                    "description": "Where it was asked for: onboarding's industry step, the Knowledge page, the API, or an operator's upgrade."
+                  },
+                  "error": {
+                    "description": "Why it is partial or failed.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "failed": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The items it couldn't add, with the reason, such as knowledge_storage_full when the plan's knowledge storage is full. A guide that couldn't take the place of an earlier version's leaves that one as it was until the next try."
+                  },
+                  "skipped": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The items it left out because the business already had one of its own like it, with the reason: service_exists for a service with the same name, and entry_exists or rule_exists for an active knowledge entry or rule with the same title, such as one the business kept when its starter knowledge was removed."
+                  },
+                  "owner_kept": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Titles of the items someone had changed, which it left as they were when it replaced an earlier version or industry: those it still lists in items, and those the new template no longer has."
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "description": "The item's key in the template, such as faq:contact."
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "file",
+                            "entry",
+                            "rule",
+                            "service"
+                          ],
+                          "description": "file: a knowledge source of type file. entry: a knowledge entry. rule: a rule, which is on. service: a suggested service, added switched off for the team to check and turn on."
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Its id in GET /knowledge/sources, /knowledge, /rules or /services."
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "changed": {
+                          "type": "boolean",
+                          "description": "true once someone changed it. It is then the business's own: upgrades, a change of industry and removal leave it as it is."
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "kind",
+                        "id",
+                        "title",
+                        "changed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "What it added that still exists."
+                  },
+                  "reviewed_at": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "ISO 8601 timestamp in UTC."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "When someone marked it reviewed on the Knowledge page."
+                  },
+                  "loaded_at": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "ISO 8601 timestamp in UTC."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 timestamp in UTC."
+                  }
+                },
+                "required": [
+                  "id",
+                  "industry",
+                  "version",
+                  "latest_version",
+                  "language",
+                  "status",
+                  "origin",
+                  "error",
+                  "failed",
+                  "skipped",
+                  "owner_kept",
+                  "items",
+                  "reviewed_at",
+                  "loaded_at",
+                  "created_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The business's starter knowledge. Null without any, as after it was removed."
+          }
+        },
+        "required": [
+          "industry",
+          "load"
+        ],
+        "additionalProperties": false,
+        "description": "A business's industry and its starter knowledge."
+      },
+      "StarterKnowledgeApply": {
+        "type": "object",
+        "properties": {
+          "industry": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "An industry's key, as GET /starter-knowledge/industries lists them, such as strata_management."
+          }
+        },
+        "required": [
+          "industry"
+        ],
+        "additionalProperties": false,
+        "description": "The industry whose starter knowledge to add."
+      },
+      "StarterKnowledgeRemoved": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many starter items were deleted: those nobody had changed."
+          },
+          "owner_kept": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Titles of the items someone had changed, which stay as the business's own."
+          }
+        },
+        "required": [
+          "deleted",
+          "owner_kept"
+        ],
+        "additionalProperties": false
+      },
+      "StarterKnowledgeUpgradeCreate": {
+        "type": "object",
+        "properties": {
+          "industry": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "An industry's key, as GET /starter-knowledge/industries lists them, such as strata_management."
+          },
+          "dry_run": {
+            "default": false,
+            "description": "true: lists what the run would change, and changes nothing.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 100,
+            "description": "How many businesses the run takes, up to 500, those whose starter knowledge is oldest first.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "per_hour": {
+            "default": 60,
+            "description": "How many of them the worker starts an hour, spread evenly, so its queue and the embedding provider see a trickle.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "industry"
+        ],
+        "additionalProperties": false,
+        "description": "Moves businesses whose starter knowledge for an industry is on an older template version, or in another language than their calls now open in, to the current one."
+      },
+      "StarterKnowledgeUpgrade": {
+        "type": "object",
+        "properties": {
+          "industry": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The template version the businesses move to."
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "businesses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "business_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stable identifier (UUID)."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "from_version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "from_language": {
+                  "type": "string"
+                },
+                "to_language": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "would_queue",
+                    "skipped"
+                  ],
+                  "description": "queued: the worker applies the current template at available_at, planned again then; until that time the business's starter knowledge stays as it is. would_queue: what a run without dry_run would do. skipped: reason says why."
+                },
+                "reason": {
+                  "description": "Why it was skipped: loading while its starter knowledge is still being added, up_to_date, no_starter_knowledge once it was removed, or error, which the next run tries again.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "available_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "ISO 8601 timestamp in UTC."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the worker may start it. Null unless queued."
+                },
+                "changes": {
+                  "type": "object",
+                  "properties": {
+                    "add": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "update": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "remove": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "unchanged": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "owner_keeps": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "add",
+                    "update",
+                    "remove",
+                    "unchanged",
+                    "owner_keeps"
+                  ],
+                  "additionalProperties": false,
+                  "description": "What the current template does to the business's starter items: adds, rewrites, deletes, leaves as they are, and leaves because someone changed or deleted them."
+                },
+                "owner_kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Titles of the items someone changed or deleted, which the upgrade leaves as they are."
+                }
+              },
+              "required": [
+                "business_id",
+                "name",
+                "from_version",
+                "from_language",
+                "to_language",
+                "status",
+                "reason",
+                "available_at",
+                "changes",
+                "owner_kept"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "true when more businesses wait than limit took. A run without dry_run takes the next ones the next time."
+          }
+        },
+        "required": [
+          "industry",
+          "version",
+          "dry_run",
+          "businesses",
+          "has_more"
+        ],
+        "additionalProperties": false,
+        "description": "What an upgrade run did, or on a dry run would do, business by business."
       },
       "Survey": {
         "type": "object",

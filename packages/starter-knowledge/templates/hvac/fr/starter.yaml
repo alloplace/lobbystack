@@ -1,0 +1,116 @@
+# Chauffage et climatisation, en français. Traduit de l'anglais ; à faire
+# relire par une personne francophone avant la mise en service (voir le
+# README.md de ce secteur, qui donne aussi les sources des consignes de
+# sécurité).
+knowledge:
+  files:
+    - path: guides/01-heating-and-cooling-services.md
+      title: Services de chauffage, de climatisation et de ventilation
+    - path: guides/02-no-heat-gas-and-carbon-monoxide.md
+      title: Pas de chauffage, odeurs de gaz et avertisseurs de monoxyde de carbone
+    - path: guides/03-estimates-new-systems-and-payment.md
+      title: Estimations, nouveaux systèmes et paiement pour le chauffage et la climatisation
+  faqs:
+    - key: gas-smell
+      question: Ça sent le gaz. Que dois-je faire ?
+      answer: >-
+        Sortez maintenant, et laissez la porte ouverte. N'utilisez ni
+        interrupteur, ni appareil, ni téléphone avant d'être dehors, puis
+        appelez le distributeur de gaz ou le 911. La réceptionniste transmet
+        un message à l'équipe une fois que vous êtes en sécurité.
+    - key: co-alarm
+      question: Mon avertisseur de monoxyde de carbone sonne. Que dois-je faire ?
+      answer: >-
+        Faites sortir tout le monde, les animaux aussi, et appelez le 911 de
+        l'extérieur. Ne retournez pas à l'intérieur avant que les pompiers ou
+        le distributeur de gaz disent que c'est sans danger.
+    - key: no-heat
+      question: Ma fournaise a arrêté de fonctionner. Quelqu'un peut-il venir ?
+      answer: >-
+        Donnez à la réceptionniste votre adresse et le type de système que
+        vous avez, et c'est transmis à l'équipe, comme urgent par temps froid.
+        Ne chauffez jamais la maison avec un four ou une cuisinière au gaz.
+    - key: ac-not-cooling
+      question: Mon climatiseur ne refroidit pas. Quelqu'un peut-il venir ?
+      answer: >-
+        Donnez à la réceptionniste votre adresse, le type de système et ce
+        qu'il fait, comme fonctionner sans refroidir, fuir ou ne pas démarrer.
+        L'équipe confirme quand quelqu'un peut venir.
+    - key: water-leak
+      question: De l'eau fuit de ma fournaise ou de mon climatiseur. Que dois-je faire ?
+      answer: >-
+        Tenez-vous loin de l'eau près des prises ou du panneau électrique, et
+        donnez votre adresse à la réceptionniste. C'est transmis à l'équipe,
+        qui fait le suivi.
+    - key: maintenance
+      question: Faites-vous l'entretien des fournaises ou des climatiseurs ?
+      answer: >-
+        L'équipe confirme quelles visites d'entretien elle offre et s'il y a
+        un plan d'entretien. Beaucoup de fabricants recommandent une
+        vérification une fois par année.
+    - key: new-system
+      question: Puis-je avoir une soumission pour une nouvelle thermopompe ou fournaise ?
+      answer: >-
+        Décrivez ce que vous aimeriez, avec l'âge et le type de votre système
+        actuel, et l'équipe fait le suivi. Un nouveau système demande
+        d'habitude une visite d'abord.
+    - key: rebates
+      question: Y a-t-il des subventions pour une thermopompe ?
+      answer: >-
+        Des programmes gouvernementaux et de fournisseurs d'énergie offrent
+        parfois des subventions pour les systèmes efficaces. L'équipe peut
+        dire lesquels pourraient s'appliquer, mais chaque programme décide qui
+        y a droit.
+    - key: come-today
+      question: Un technicien peut-il venir aujourd'hui ?
+      answer: >-
+        L'équipe confirme quand quelqu'un peut venir, selon l'urgence et qui
+        est disponible. Une panne de chauffage par temps froid lui est
+        transmise comme urgente.
+    - key: prices
+      question: Combien chargez-vous ?
+      answer: >-
+        Les prix viennent de l'équipe, puisqu'ils dépendent du système et des
+        travaux. La réceptionniste prend les détails, et l'équipe fait le
+        suivi.
+    - key: filter
+      question: À quelle fréquence dois-je changer le filtre de ma fournaise ?
+      answer: >-
+        Cela dépend du filtre et de la maison, et l'emballage du filtre
+        l'indique d'habitude. L'équipe peut vous conseiller lors d'une visite.
+    - key: brands
+      question: Travaillez-vous sur ma marque de fournaise ou de climatiseur ?
+      answer: >-
+        L'équipe confirme sur quelles marques et quels systèmes elle
+        travaille. Donnez la marque et le modèle, d'habitude sur une étiquette
+        sur l'appareil.
+rules:
+  - key: gas-and-co
+    title: Odeur de gaz ou avertisseur de CO
+    content: >-
+      Si l'appelant sent le gaz ou qu'un avertisseur de CO sonne, dites-lui de
+      faire sortir tout le monde, sans interrupteur ni téléphone à
+      l'intérieur, et d'appeler le distributeur de gaz ou le 911 de
+      l'extérieur.
+  - key: no-repair-steps
+    title: Aucune étape de réparation
+    content: >-
+      N'expliquez jamais une réparation, et ne dites jamais qu'un système peut
+      fonctionner sans danger. Prenez les détails pour l'équipe.
+services:
+  - key: furnace-maintenance
+    name: Entretien de fournaise
+    description: Une vérification et un nettoyage saisonniers d'une fournaise ou d'une chaudière.
+    duration_minutes: 60
+  - key: ac-maintenance
+    name: Entretien de climatiseur
+    description: Une vérification saisonnière d'un climatiseur ou d'une thermopompe.
+    duration_minutes: 60
+  - key: repair-visit
+    name: Visite de réparation
+    description: Trouver et régler un problème sur un système de chauffage ou de climatisation.
+    duration_minutes: 90
+  - key: new-system-consultation
+    name: Consultation pour un nouveau système
+    description: Une visite pour voir la maison et planifier une nouvelle fournaise, une thermopompe ou un climatiseur.
+    duration_minutes: 60

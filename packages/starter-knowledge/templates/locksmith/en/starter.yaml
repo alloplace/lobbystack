@@ -1,0 +1,103 @@
+# Locksmith, English: for a locksmith serving homes, cars or businesses in
+# Canada or the US. Safety lines and their sources: this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-locks-keys-and-lockouts.md
+      title: Locks, keys and lockouts
+    - path: guides/02-lockouts-and-urgent-calls.md
+      title: Lockouts and urgent calls, a child or pet in a car, and break-ins
+    - path: guides/03-prices-and-payment.md
+      title: Locksmith prices, rekeying and payment
+  faqs:
+    - key: locked-out-home
+      question: I'm locked out of my house. Can you help?
+      answer: >-
+        Give the receptionist the address and a number to reach you, and it's
+        passed to the team. The locksmith usually asks for ID with the address,
+        or other proof that you live there.
+    - key: locked-out-car
+      question: I locked my keys in my car. Can someone come?
+      answer: >-
+        Give the receptionist where the car is, its make, model and year, and
+        a number to reach you. The team confirms when someone can come. If a
+        child or a pet is inside, hang up and call 911.
+    - key: child-in-car
+      question: My child is locked in the car. What do I do?
+      answer: >-
+        Hang up and call 911 now. Once help is on the way, the receptionist
+        can take a message for the team.
+    - key: arrival
+      question: How long until the locksmith gets here?
+      answer: >-
+        The team confirms when someone can come, by where you are and who's
+        available. The receptionist doesn't promise a time.
+    - key: price
+      question: How much will it cost?
+      answer: >-
+        Prices come from the team, since they depend on the job and the lock.
+        Before any work starts, ask the locksmith for the total price.
+    - key: id
+      question: Do I need ID?
+      answer: >-
+        Usually, yes. A locksmith asks for proof that you live there or own
+        the car, such as photo ID with the address, or the registration. Say
+        if it's locked inside.
+    - key: lost-car-key
+      question: I lost my only car key. Can you make a new one?
+      answer: >-
+        The team confirms whether they make keys or fobs for your car. Have
+        the make, model, year, the VIN and proof of ownership ready.
+    - key: rekey
+      question: Can you rekey my locks?
+      answer: >-
+        The team confirms whether they rekey and change locks, and books a
+        time. Say how many locks, and what kind.
+    - key: key-copy
+      question: Can I get a key copied?
+      answer: >-
+        The team confirms whether they cut keys, and which kinds. Some keys
+        can only be copied with the owner's authorization.
+    - key: safe
+      question: Can you open a safe?
+      answer: >-
+        The team confirms whether they open safes. Have the make and model
+        ready, and proof that it's yours.
+    - key: break-in
+      question: Someone broke into my home. Can you fix the lock?
+      answer: >-
+        If anyone is hurt or someone may be inside, get to safety and call
+        911. Otherwise report it to the police, then give the receptionist the
+        address and what needs securing, and it's passed to the team as urgent.
+    - key: businesses
+      question: Do you work on business locks and access systems?
+      answer: >-
+        The team confirms whether they serve businesses, such as master key
+        systems, commercial locks or access control, and follows up.
+rules:
+  - key: child-or-pet-in-car
+    title: Child or pet locked in a car
+    content: >-
+      If a child is locked in a car, or a pet is and it's warm or the pet
+      seems in distress, tell the caller to hang up and call 911 now.
+  - key: no-prices-or-forced-entry
+    title: No prices, arrival times or forced entry
+    content: >-
+      Never quote a price or an arrival time, or suggest breaking a window or
+      forcing a door. Say the team will confirm.
+services:
+  - key: lockout
+    name: Lockout service
+    description: Opening a home, car or business for someone locked out.
+    duration_minutes: 30
+  - key: rekey
+    name: Lock rekeying
+    description: Rekeying locks so old keys no longer work.
+    duration_minutes: 60
+  - key: lock-installation
+    name: Lock installation
+    description: Installing or replacing locks and deadbolts.
+    duration_minutes: 60
+  - key: car-key
+    name: Car key or fob
+    description: Cutting or programming a car key or fob.
+    duration_minutes: 60

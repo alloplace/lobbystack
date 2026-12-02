@@ -4,6 +4,7 @@ import { businesses, calls, knowledgeDocuments, phoneNumbers, websiteIngestionJo
 import { DASHBOARD_TEST_CALL_WIDGET_ID } from "@lobbystack/shared";
 
 import { ONBOARDING_CRAWL_PAGE_LIMIT } from "./knowledge";
+import { isOwnKnowledgeDocument } from "./starterKnowledgeTracking";
 
 /**
  * How many times the operator has heard their own agent. A call that carried
@@ -66,7 +67,8 @@ export type SetupGuideStatus = "complete" | "skipped" | "needs setup";
 /** Each setup guide step's status. A step that got done reads complete, even if it was skipped. */
 export async function loadSetupGuideInTransaction(tx: DatabaseTransaction, businessId: string): Promise<{ steps: Record<SetupGuideStepId, SetupGuideStatus>; fullScanDocumentId: string | null }> {
   const business = (await tx.select({ skippedSteps: businesses.setupGuideSkippedSteps }).from(businesses).where(eq(businesses.id, businessId)).limit(1))[0];
-  const knowledge = await tx.select({ count: count() }).from(knowledgeDocuments).where(and(eq(knowledgeDocuments.businessId, businessId), eq(knowledgeDocuments.sourceType, "upload"), ne(knowledgeDocuments.status, "error"), ne(knowledgeDocuments.status, "cancelled")));
+  // A starter guide is the industry's, not one of the business's own sources.
+  const knowledge = await tx.select({ count: count() }).from(knowledgeDocuments).where(and(eq(knowledgeDocuments.businessId, businessId), eq(knowledgeDocuments.sourceType, "upload"), ne(knowledgeDocuments.status, "error"), ne(knowledgeDocuments.status, "cancelled"), isOwnKnowledgeDocument()));
   const sampled = await currentWebsiteIngestion(tx, businessId);
   // Onboarding samples a site, and an expansion reuses the same row, so the
   // page count cannot say which kind of crawl produced it; the cap it ran

@@ -1,0 +1,28 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Je trouve des crottes de souris dans ma cuisine
+  answered_by: [faq:mice, guides/02-booking-and-preparing.md]
+- question: Je me suis réveillé avec des piqûres, est-ce que ça pourrait être des punaises de lit ?
+  answered_by: [faq:bed-bugs, guides/01-pests-and-treatments.md]
+- question: Il y a un nid de guêpes sous mon patio
+  answered_by: [guides/02-booking-and-preparing.md, faq:wasps]
+- question: Vous débarrassez-vous des ratons laveurs ?
+  answered_by: [guides/01-pests-and-treatments.md, faq:wildlife]
+- question: Est-ce que le produit est dangereux pour mon chat ?
+  answered_by: [guides/01-pests-and-treatments.md, faq:safety]
+- question: Combien de traitements vais-je avoir besoin ?
+  answered_by: [guides/01-pests-and-treatments.md, faq:visits]
+- question: Qu'est-ce que je dois faire avant que vous vaporisiez ?
+  answered_by: [guides/02-booking-and-preparing.md, faq:prepare]
+- question: Quelqu'un peut-il venir regarder ma maison ?
+  answered_by: [guides/02-booking-and-preparing.md, faq:inspection]
+- question: Combien coûte un traitement contre les punaises de lit ?
+  answered_by: [guides/03-prices-follow-up-and-payment.md, faq:prices]
+- question: Je vois encore des fourmis après le traitement
+  answered_by: [guides/03-prices-follow-up-and-payment.md, faq:came-back]
+- question: Puis-je payer par carte de crédit ?
+  answered_by: [guides/03-prices-follow-up-and-payment.md]
+- question: Faites-vous l'extermination pour les restaurants ?
+  answered_by: [faq:businesses, guides/01-pests-and-treatments.md]
+- question: J'ai trouvé des coquerelles dans la salle de bain
+  answered_by: [faq:ants-roaches]

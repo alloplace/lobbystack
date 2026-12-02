@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveContactsSurface } from "./live-contacts-surface";
 import { createRecordedBrowserTelemetry } from "@/lib/telemetry-testing";
-const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 const telemetryRef = vi.hoisted(() => ({ current: null as ReturnType<typeof createRecordedBrowserTelemetry> | null }));
 vi.mock("@/components/product-analytics", () => ({ useTelemetry: () => telemetryRef.current!.telemetry }));
 vi.mock("sonner", () => ({ toast }));
@@ -14,29 +14,49 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en
 const clients: QueryClient[] = [];
 beforeEach(() => { telemetryRef.current = createRecordedBrowserTelemetry(); vi.stubGlobal("localStorage", { getItem: () => "en", setItem: vi.fn() }); vi.stubGlobal("EventSource", class { addEventListener() {} close() {} }); });
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
-function setup(deleteError?: string) {
+function setup({ deleteCode, phone = "+14155550100" as string | null }: { deleteCode?: string; phone?: string | null } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true, role: "business_owner" }] });
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (init?.method === "DELETE") return Response.json(deleteError ? { error: deleteError } : { ok: true }, { status: deleteError ? 409 : 200 });
+    if (init?.method === "DELETE") return Response.json(deleteCode ? { error: "Refused.", code: deleteCode } : { ok: true }, { status: deleteCode ? 409 : 200 });
     const params = new URL(url, "https://example.invalid").searchParams;
     const offset = Number(params.get("offset")); const search = params.get("search");
-    return Response.json({ contacts: [{ id: `contact-${offset}`, name: search ? "Matching contact beyond first 100" : `Contact ${offset + 1}`, phone: "+14155550100", email: null, operatorBlockedAt: null, createdAt: "2026-09-01T12:00:00Z", updatedAt: "2026-09-04T12:00:00Z", lastInteractionAt: "2026-09-02T12:00:00Z", callCount: 2, messageCount: 0, appointmentCount: 0 }], pagination: { total: search ? 1 : 101 } });
+    return Response.json({ contacts: [{ id: `contact-${offset}`, name: search ? "Matching contact beyond first 100" : `Contact ${offset + 1}`, phone, email: null, operatorBlockedAt: null, createdAt: "2026-09-01T12:00:00Z", updatedAt: "2026-09-04T12:00:00Z", lastInteractionAt: "2026-09-02T12:00:00Z", callCount: 2, messageCount: 0, appointmentCount: 0 }], pagination: { total: search ? 1 : 101 } });
   });
   vi.stubGlobal("fetch", fetchMock);
   const view = render(<QueryClientProvider client={client}><LiveContactsSurface /></QueryClientProvider>);
   return { ...view, fetchMock };
 }
 describe("contact list parity and pagination", () => {
-  it("keeps deletion confirmation open and reports the linked-history error", async () => {
-    const error = "This contact can't be deleted because it still has linked conversations or appointments.";
-    const { fetchMock } = setup(error);
+  async function openDelete() {
     await userEvent.click(await screen.findByRole("button", { name: "table.actions.moreOptions" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "table.actions.deleteContact" }));
-    const dialog = await screen.findByRole("alertdialog");
+    return await screen.findByRole("alertdialog");
+  }
+  it("explains why a contact with a number and calls stays, and never asks the server", async () => {
+    const { fetchMock } = setup();
+    const dialog = await openDelete();
+    expect(within(dialog).getByText("table.actions.deleteRefusedTitle")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "table.actions.deleteConfirm" })).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "table.actions.deleteClose" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    expect(screen.getByText("Contact 1")).toBeTruthy();
+  });
+  it("deletes a website caller together with its calls", async () => {
+    const { fetchMock } = setup({ phone: null });
+    const dialog = await openDelete();
+    expect(within(dialog).getByText("table.actions.deleteWithCallsDescription")).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "table.actions.deleteConfirm" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(error));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("table.actions.deleteSuccess"));
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE").map(([url]) => url)).toEqual(["/api/contacts/contact-0?businessId=business"]);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+  it("keeps the dialog open and says why when the server refuses", async () => {
+    setup({ phone: null, deleteCode: "contact_has_history" });
+    const dialog = await openDelete();
+    await userEvent.click(within(dialog).getByRole("button", { name: "table.actions.deleteConfirm" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("table.actions.deleteRefused"));
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     expect(screen.getByText("Contact 1")).toBeTruthy();
   });

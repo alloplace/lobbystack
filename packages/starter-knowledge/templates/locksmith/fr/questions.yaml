@@ -1,0 +1,28 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: J'ai barré mes clés dans l'auto à l'épicerie
+  answered_by: [guides/01-locks-keys-and-lockouts.md, faq:locked-out-car]
+- question: Mon bébé est enfermé dans l'auto et les clés sont à l'intérieur
+  answered_by: [guides/02-lockouts-and-urgent-calls.md, faq:child-in-car]
+- question: Je suis barré dehors de mon appartement
+  answered_by: [guides/02-lockouts-and-urgent-calls.md, faq:locked-out-home]
+- question: Dans combien de temps pouvez-vous être ici ?
+  answered_by: [faq:arrival, guides/02-lockouts-and-urgent-calls.md]
+- question: Combien chargez-vous pour ouvrir une porte ?
+  answered_by: [guides/03-prices-and-payment.md, faq:price]
+- question: Dois-je montrer une pièce d'identité ?
+  answered_by: [guides/01-locks-keys-and-lockouts.md, faq:id]
+- question: Je viens d'acheter une maison, devrais-je changer les serrures ?
+  answered_by: [guides/03-prices-and-payment.md, faq:rekey]
+- question: J'ai perdu la seule clé de mon auto
+  answered_by: [faq:lost-car-key]
+- question: Quelqu'un a défoncé ma porte hier soir
+  answered_by: [guides/02-lockouts-and-urgent-calls.md, faq:break-in]
+- question: Pouvez-vous faire des copies de ma clé de maison ?
+  answered_by: [faq:key-copy]
+- question: Pouvez-vous installer une serrure à clavier à mon bureau ?
+  answered_by: [guides/01-locks-keys-and-lockouts.md, faq:businesses]
+- question: Prenez-vous le débit ?
+  answered_by: [guides/03-prices-and-payment.md]
+- question: Quelles informations vous faut-il de ma part ?
+  answered_by: [guides/01-locks-keys-and-lockouts.md]

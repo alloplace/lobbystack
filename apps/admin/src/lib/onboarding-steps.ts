@@ -22,8 +22,8 @@ export function onboardingStagePath(stage: unknown): string | undefined {
   return typeof stage === "string" && Object.hasOwn(onboardingStagePaths, stage) ? onboardingStagePaths[stage as OnboardingStageName] : undefined;
 }
 
-type OnboardingStepWidth = "sm" | "md" | "lg" | "xl" | "wide";
-export type OnboardingRoute = { key: "brand" | "businessName" | "plan" | "website" | "knowledge" | "greeting" | "number" | "attribution"; step: number; width: OnboardingStepWidth };
+type OnboardingStepWidth = "sm" | "md" | "lg" | "xl" | "3xl" | "wide";
+export type OnboardingRoute = { key: "brand" | "businessName" | "plan" | "website" | "knowledge" | "greeting" | "number" | "attribution" | "industry"; step: number; width: OnboardingStepWidth };
 
 // The steps after sign-up (step 1), in the order a business takes them. The
 // plan comes right after the name, so the kind of account is chosen first.
@@ -44,12 +44,18 @@ const shownSteps = (planStep: boolean) => planStep ? steps : steps.filter((step)
  * takes no payments has no plan step (planStep false), so the steps after the
  * name move up one and the bar has seven dots, not eight. The brand step comes
  * before the business only for a deployment's first owner, so it shares step 2
- * and the dots keep linking that step to the business.
+ * and the dots keep linking that step to the business. The industry step
+ * shares the last dot with the attribution step it replaces.
  */
 export function onboardingRoutes(planStep: boolean): Record<string, OnboardingRoute> {
+  const shown = shownSteps(planStep);
   return {
     "/onboarding/brand": { key: "brand", step: 2, width: "md" },
-    ...Object.fromEntries(shownSteps(planStep).map((step, index) => [step.path, { key: step.key, step: index + 2, width: step.width }])),
+    ...Object.fromEntries(shown.map((step, index) => [step.path, { key: step.key, step: index + 2, width: step.width }])),
+    // Where industry starter knowledge is on, the industry step takes the last
+    // step's place on the same stored stage, so it shares that step's dot. It is
+    // wider than that step, for its industry cards to sit two to a row.
+    "/onboarding/industry": { key: "industry", step: shown.length + 1, width: "3xl" },
   };
 }
 

@@ -39,7 +39,15 @@
       "deleteDescription": "This will permanently remove the contact from your dashboard.",
       "deleteConfirm": "Delete contact",
       "deleteCancel": "Cancel",
-      "deleteFailed": "Couldn't delete the contact."
+      "deleteFailed": "Couldn't delete the contact.",
+      "deleteSuccess": "Contact deleted.",
+      "deleteWithCallsDescription_one": "Its call is deleted with it, for good: the transcript, recording, summary, follow-ups and the messages taken during it. Your usage and bill stay the same.",
+      "deleteWithCallsDescription_other": "Its {{count}} calls are deleted with it, for good: their transcripts, recordings, summaries, follow-ups and the messages taken during them. Your usage and bill stay the same.",
+      "deleteRefusedTitle": "This contact can't be deleted",
+      "deleteRefusedDescription": "Its calls, conversations or appointments keep your records complete. You can delete a call from its page, or block the contact to stop hearing from them.",
+      "deleteClose": "Close",
+      "deleteInProgress": "One of its calls is still going on. Try again once it ends.",
+      "deleteRefused": "It has calls, conversations or appointments, so it can't be deleted."
     }
   },
   "detail": {

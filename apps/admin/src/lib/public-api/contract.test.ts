@@ -57,7 +57,7 @@ describe("v1 contract", () => {
       }
       expect(header, `${operation.method} ${operation.path}`).toMatchObject({ in: "header" });
       expect(header?.required).toBeUndefined();
-      expect(header?.description).toContain(operation.path === "/me" ? "Optional here" : "Required with a platform key");
+      expect(header?.description).toContain(operation.business === "optional" ? "Optional here" : "Required with a platform key");
     }
   });
 

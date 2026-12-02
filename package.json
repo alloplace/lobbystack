@@ -55,6 +55,7 @@
     "api:openapi": "tsx --tsconfig scripts/tsconfig.json scripts/write-openapi.ts",
     "brands:build": "tsx --tsconfig scripts/tsconfig.json scripts/write-brands.ts",
     "help:kb": "tsx --tsconfig scripts/tsconfig.json scripts/help-kb.ts",
+    "starter:build": "tsx --tsconfig scripts/tsconfig.json scripts/starter-knowledge.ts",
     "billing": "tsx --tsconfig scripts/tsconfig.json scripts/billing.ts",
     "billing:scenarios": "tsx --tsconfig scripts/tsconfig.json scripts/billing-scenarios.ts",
     "db:check": "pnpm --filter @lobbystack/db db:check",
@@ -126,6 +127,7 @@
     "tsx": "^4.23.15",
     "twilio": "^6.1.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vitest": "^5.0.3"
+    "vitest": "^5.0.3",
+    "yaml": "^2.9.0"
   }
 }

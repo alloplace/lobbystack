@@ -1,0 +1,121 @@
+# Real estate brokerage, English: for the clients, the public, law offices and
+# other brokerages who call an office with several agents in Canada or the US.
+# Whom an agent represents, deposits, trust accounts and closings follow each
+# province's or state's rules, so the guides send those questions to an agent
+# or to the office. The receptionist takes no offers and gives no opinion on
+# value, price, a neighbourhood or the market. Safety and fair housing lines
+# and their sources: this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-reaching-an-agent-and-listings.md
+      title: Reaching an agent, listings, showings and offers
+    - path: guides/02-deposits-documents-and-the-office.md
+      title: Deposits, documents, complaints and joining the brokerage
+    - path: guides/03-advice-closing-and-the-neighbourhood.md
+      title: Whom an agent represents, advice, closing day and the neighbourhood
+  faqs:
+    - key: reach-agent
+      question: Can I speak to my agent?
+      answer: >-
+        Tell the receptionist the agent's name and what the call is about.
+        The receptionist takes your name, your number and a message, and the
+        agent calls you back.
+    - key: listing-agent
+      question: Who is the agent for a home I saw for sale?
+      answer: >-
+        Give the receptionist the address, or the listing number from the
+        sign or the ad. Your message goes to the agent who has that listing,
+        who replies.
+    - key: availability
+      question: Is the house still for sale?
+      answer: >-
+        Whether a home is still for sale can change in a day, so the listing
+        agent confirms it. Leave your name, your number and the address, and
+        the agent replies.
+    - key: showing
+      question: Can I book a showing?
+      answer: >-
+        Give the receptionist your name, your number, the home's address and
+        the times that suit you, and say whether you're working with an
+        agent. The listing agent or the office confirms the showing.
+    - key: find-agent
+      question: Can you connect me with an agent?
+      answer: >-
+        Tell the receptionist whether you're buying or selling, the area and
+        your timing. The office passes your details to an agent who works in
+        that area, who calls you back.
+    - key: home-value
+      question: What is my home worth?
+      answer: >-
+        The receptionist can't give a value. An agent prepares a home
+        evaluation and goes through it with you. Leave your name, your number
+        and the home's address, and an agent replies to arrange a visit.
+    - key: offer
+      question: Can I make an offer?
+      answer: >-
+        The receptionist doesn't take offers or say whether there are others.
+        An offer is made in writing through an agent. Leave your name, your
+        number and the address, and the listing agent calls you back.
+    - key: deposit
+      question: Where do I send my deposit?
+      answer: >-
+        The receptionist never gives or confirms bank or wiring details. Your
+        agent tells you how the deposit is paid. Before sending money,
+        confirm the instructions by calling your agent or the office at a
+        number you already have, not one from an email.
+    - key: documents
+      question: Can I get a copy of my contract?
+      answer: >-
+        Ask your agent first. If you can't reach them, leave your name, your
+        number, the property's address and the document you need, and the
+        office follows up. The office may ask for ID.
+    - key: law-office
+      question: I'm calling from a law office about a closing. Who do I talk to?
+      answer: >-
+        Give the receptionist your name, your firm, your number and the
+        property's address. The message goes to the agent on the file or to
+        the office's administrator, who calls back.
+    - key: join
+      question: Are you hiring agents?
+      answer: >-
+        Leave your name and number, and say whether you already work as an
+        agent. The message goes to the person who looks after recruiting,
+        who calls back.
+    - key: complaint
+      question: Who do I talk to about a complaint?
+      answer: >-
+        Tell the receptionist what happened, the agent's name and how to
+        reach you. The complaint goes to the person who manages the
+        brokerage, who follows up.
+    - key: advice
+      question: Can you give me advice on my mortgage, taxes or the contract?
+      answer: >-
+        The receptionist gives no legal, tax, mortgage or inspection advice.
+        Leave your question, and an agent follows up or points you to the
+        right professional.
+rules:
+  - key: no-opinions-or-advice
+    title: No opinions, advice or offers
+    content: >-
+      Never give an opinion on a home's value, a price, an offer, an area or
+      the market, or legal, tax, mortgage or inspection advice. Never take an
+      offer. Say an agent will call back.
+  - key: fair-housing-and-privacy
+    title: Fair housing and privacy
+    content: >-
+      Never describe who lives in an area or whom a home suits, raise
+      anyone's personal traits, or say a home is sold when it isn't. Never
+      share a client's details, other offers, entry codes or bank details.
+services:
+  - key: showing
+    name: Showing
+    description: A visit to a home for sale with an agent.
+    duration_minutes: 30
+  - key: agent-meeting
+    name: Meeting with an agent
+    description: A first meeting with an agent about buying or selling a property.
+    duration_minutes: 45
+  - key: home-evaluation
+    name: Home evaluation
+    description: A visit to a home whose owner is thinking of selling, to see it and talk about price and timing.
+    duration_minutes: 60

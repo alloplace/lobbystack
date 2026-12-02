@@ -1,0 +1,34 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Mon sous-sol est inondé, qu'est-ce que je fais ?
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md, faq:burst-pipe]
+- question: Il y a de l'eau qui gicle sous mon évier
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md, faq:burst-pipe]
+- question: Où est la valve principale pour fermer l'eau ?
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md, faq:shut-off]
+- question: La toilette déborde et l'égout remonte par le drain du plancher
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md, faq:sewage-backup]
+- question: Je pense que mes tuyaux ont gelé, il n'y a plus d'eau
+  answered_by: [guides/02-leaks-floods-and-urgent-problems.md]
+- question: Ça sent le gaz à côté du chauffe-eau
+  answered_by: [faq:gas-smell, guides/02-leaks-floods-and-urgent-problems.md]
+- question: Mon réservoir d'eau chaude coule
+  answered_by: [faq:leaking-water-heater]
+- question: On n'a plus d'eau chaude depuis ce matin
+  answered_by: [faq:no-hot-water]
+- question: Pouvez-vous envoyer quelqu'un aujourd'hui ?
+  answered_by: [guides/01-plumbing-jobs-and-visits.md, faq:come-today]
+- question: Installez-vous des chauffe-eau ?
+  answered_by: [guides/01-plumbing-jobs-and-visits.md]
+- question: L'évier de ma cuisine est bouché, pouvez-vous le réparer ?
+  answered_by: [guides/01-plumbing-jobs-and-visits.md, faq:clogged-drain]
+- question: Combien chargez-vous pour un appel de service ?
+  answered_by: [guides/03-prices-estimates-and-payment.md, faq:prices]
+- question: Puis-je avoir une soumission pour remplacer ma toilette ?
+  answered_by: [guides/03-prices-estimates-and-payment.md, faq:estimate]
+- question: Prenez-vous les cartes de crédit ?
+  answered_by: [guides/03-prices-estimates-and-payment.md]
+- question: La fuite que vous avez réparée la semaine passée est revenue
+  answered_by: [guides/03-prices-estimates-and-payment.md]
+- question: Êtes-vous des plombiers licenciés ?
+  answered_by: [faq:licence-insurance]

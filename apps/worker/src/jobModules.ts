@@ -1,3 +1,4 @@
+import type { SurveyAnswerReader } from "@lobbystack/agent-core";
 import type { JobEnvelope, JobType } from "@lobbystack/contracts";
 
 import { runTranslationJob } from "./conversationTranslations";
@@ -14,6 +15,16 @@ import { runSurveyFillJob } from "./surveyFill";
 // here, and dispatchJob only names its type, so the drift check
 // (scripts/check-drift.ts) still finds every job type in handlers.ts. An
 // older job moves here when a change touches it anyway.
+
+/**
+ * What the jobs here need of the worker beyond what handlers.ts lists itself.
+ * WorkerDependencies includes them, so a new job's dependency is declared
+ * beside its entry below and doesn't grow that file either.
+ */
+export type JobModuleDependencies = {
+  /** Reads a finished survey call's answers from its transcript. Without it, a call's response stays unread. */
+  surveyAnswerReader?: SurveyAnswerReader;
+};
 
 /** A job's handler: it is given what the worker has and the job, and says what became of it. */
 export type JobModule = (dependencies: WorkerDependencies, job: JobEnvelope) => Promise<JobResult>;

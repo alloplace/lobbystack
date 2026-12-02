@@ -15,6 +15,8 @@ const article: HelpArticle = {
     "When the business has several AI agents, they share this one list. Each entry can be available to every receptionist or only to the ones you choose, such as one location's pages for that location's receptionist.",
   ],
   areas: [
+    { name: "Starter knowledge", description: "A card above the list when the app offers industry starter knowledge. For a business with starter knowledge, it names the industry and shows whether it's being added, **Ready**, **Partly added** or **Couldn't add**, with **Show what was added**, and for owners and admins **Mark as reviewed**, **Try again**, **Change industry** and **Remove**. For a business without it, owners and admins see **Add starter knowledge for your industry** with **Choose an industry**." },
+    { name: "Starter badge", description: "Marks a guide or answer that the industry's starter knowledge added. It stays when you edit the entry, which then counts as your own." },
     { name: "Search", description: "Filters the list to entries whose title contains what you type. It also looks in the text of text entries and in the address of website pages, but not inside documents." },
     { name: "Receptionist filter", description: "Shows when the business has several AI agents. Choose a receptionist to see only the entries it can use, or **All receptionists** to see every entry. A line under the toolbar says what the list is showing." },
     { name: "Website rules", description: "Shows to owners and admins when the business has several AI agents and a website has been imported. It opens the rules that give a section of a website's pages to one receptionist." },
@@ -81,6 +83,22 @@ const article: HelpArticle = {
     },
   ],
   tasks: [
+    {
+      title: "Add starter knowledge for your industry",
+      steps: [
+        "Above the list, on the **Starter knowledge** card, select **Choose an industry**. The card shows only where the app offers industry starter knowledge.",
+        "Select the industry that best describes your business, then select **Add starter knowledge**. Each industry has a line under its name on what its starter knowledge covers. If none fits, select **Other local business** where the list has it. The list holds the industries the app offers, which may be only a few.",
+        "Wait a minute or two for the card to show **Ready**. Starter guides and answers then appear in the list with a **Starter** badge, rules for urgent and unsafe situations on the **Rules** screen, and suggested services, switched off, on the **Services** screen.",
+        "Read them, edit the ones that don't fit how you work, and select **Mark as reviewed**.",
+      ],
+    },
+    {
+      title: "Change the industry or remove the starter knowledge",
+      steps: [
+        "On the **Starter knowledge** card, select **Change industry** and pick another industry, or select **Remove** and confirm.",
+        "Starter items you haven't edited are replaced or deleted. The ones you edited stay as your own, and the card or a message says how many.",
+      ],
+    },
     {
       title: "Upload a document",
       steps: [
@@ -197,12 +215,17 @@ const article: HelpArticle = {
     "Documents and website pages can't be edited here. To change a document, upload the new version and delete the old one.",
     "Each receptionist uses up to 50 text entries that are turned on. When there are more, it uses the entries added on this screen first, then the answers saved on the **Questions** screen and the text added during setup, the most recently changed first in each group. Keep each entry to one topic, put long material in a document, and turn off or delete entries you no longer need.",
     "Text pasted while the business was being set up is here as a text entry called **Onboarding notes**, which you can edit like any other.",
+    "Starter knowledge is written for any business of its industry, so check it. Its answers about how to reach you, your hours, where you are and what you do are written from your business's details, and change by themselves when those details change, until you edit them. Starter guides count toward the plan's knowledge base like any document.",
     "**Available to** chooses what is relevant to each receptionist. It doesn't keep anything private: a receptionist set to answer from **Every article** uses every entry, and the default receptionist answers for one that is paused or archived. Add only what the receptionist may tell callers and visitors.",
     "A website rule gives the matching pages to its receptionist as soon as you add it, and again each time the site is read. Deleting a rule gives its pages back to everyone, unless another rule or your own choice also gives them to someone.",
     "The app also reads your knowledge to fill in the **Business summary** and **Opening hours** on the **AI settings** screen, unless you've set them yourself. Only entries available to everyone are read for them.",
     "How much document and website text the business can keep depends on its plan, and **Knowledge base** on the **Usage** screen shows how much is used. Only the text read from each file counts, not the file's size, and documents that are turned off count too. Text entries don't count.",
   ],
   troubleshooting: [
+    {
+      question: "The starter knowledge card says Partly added. What can I do?",
+      answer: "Some starter items couldn't be added, often because the plan's knowledge base is full. Make room by deleting documents you don't need, or move to a plan with more room on the **Plan** screen, then select **Try again**. It adds only what's missing.",
+    },
     {
       question: "A document shows Error. What can I do?",
       answer: "Select the document to see why. \"We couldn't read the text in this document.\" or \"No readable text was extracted from the document.\" means the app found no text it could use, as with a scan of more than 25 pages: upload a copy that has its text, or paste the text into a text entry. \"Knowledge storage limit reached.\" means the business holds all the text its plan includes: delete documents you don't need, or move to a plan with more room on the **Plan** screen, then delete the failed document and upload it again. For any other message, delete the document and upload it again.",
@@ -240,8 +263,8 @@ const article: HelpArticle = {
       answer: "Only owners and admins can change knowledge. Ask an owner or admin of the business to make the change, or to change your role on the **Team** screen.",
     },
   ],
-  related: ["questions", "rules", "services", "ai-settings", "ai-agents", "usage", "plan", "setup-guide"],
-  keywords: ["knowledge base", "documents", "upload", "PDF", "website import", "crawl website", "FAQ", "text entries", "training", "train the AI", "available to", "website rules", "onboarding notes"],
+  related: ["questions", "rules", "services", "ai-settings", "ai-agents", "usage", "plan", "setup-guide", "onboarding-industry"],
+  keywords: ["knowledge base", "documents", "upload", "PDF", "website import", "crawl website", "FAQ", "text entries", "training", "train the AI", "available to", "website rules", "onboarding notes", "starter knowledge", "industry", "templates"],
 };
 
 export default article;

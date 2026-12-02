@@ -8,6 +8,7 @@ import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
 import type { DomainContext } from "./context";
 import { candidateStartTimes } from "./receptionistActions";
+import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 
 // A business's public page at /profile/<slug>, and its receptionists' pages
 // at /profile/<slug>/<handle>. The pages read everything through
@@ -526,6 +527,8 @@ export async function savePublicProfileInTransaction(tx: DatabaseTransaction, in
     const reason = settings.published ? "public_profile_published" : "public_profile_unpublished";
     await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId: input.businessId, aggregateType: "business", aggregateId: input.businessId, dedupeKey: `snapshot:${input.businessId}:${reason}:${now.getTime()}`, payload: { businessId: input.businessId, reason } });
   }
+  // The starter answers give the page's email and city.
+  await queueStarterFactsRefreshInTransaction(tx, input.businessId);
 }
 
 /** Saves the page settings, for an owner or admin of the business. */

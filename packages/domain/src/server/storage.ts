@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, ne, notInArray, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import { businesses, calls, enqueueOutbox, knowledgeDocuments, storageObjects, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { KNOWLEDGE_UPLOAD_MAX_BYTES } from "@lobbystack/shared";
@@ -346,7 +346,18 @@ export async function deleteCallRecording(
         ...(input.objectId ? [eq(storageObjects.id, input.objectId)] : []),
       ))
       .limit(1))[0];
-    return row ?? null;
+    if (row || !input.objectId) return row ?? null;
+    // A deleted call (deleteCallInTransaction) leaves its recording to this job: found by its own ID, while no call holds it.
+    const orphan = (await tx.select({ objectId: storageObjects.id, objectKey: storageObjects.objectKey, status: storageObjects.status })
+      .from(storageObjects)
+      .where(and(
+        eq(storageObjects.id, input.objectId),
+        eq(storageObjects.businessId, input.businessId),
+        eq(storageObjects.purpose, "recording"),
+        sql`not exists (select 1 from ${calls} where ${calls.businessId} = ${input.businessId} and ${calls.recordingObjectId} = ${storageObjects.id})`,
+      ))
+      .limit(1))[0];
+    return orphan ?? null;
   });
   if (!object || object.status === "deleted") {
     return false;

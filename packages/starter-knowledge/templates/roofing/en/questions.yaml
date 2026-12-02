@@ -1,0 +1,26 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: Water is dripping from my ceiling after the rain
+  answered_by: [guides/02-roof-leaks-and-storm-damage.md, faq:roof-leak]
+- question: The wind blew a bunch of shingles off my roof
+  answered_by: [guides/02-roof-leaks-and-storm-damage.md, faq:storm-damage]
+- question: Can you put a tarp on until you can fix it?
+  answered_by: [guides/02-roof-leaks-and-storm-damage.md, faq:tarp]
+- question: Will my home insurance pay for the new roof?
+  answered_by: [guides/03-estimates-insurance-and-payment.md, faq:insurance]
+- question: How much for a new roof on a two-storey house?
+  answered_by: [guides/03-estimates-insurance-and-payment.md, faq:prices]
+- question: Do you offer financing for a roof?
+  answered_by: [guides/03-estimates-insurance-and-payment.md]
+- question: My roof is 20 years old, does it need replacing?
+  answered_by: [guides/01-roof-repairs-and-replacements.md, faq:repair-or-replace]
+- question: Can you inspect my roof before I buy the house?
+  answered_by: [guides/01-roof-repairs-and-replacements.md, faq:inspection]
+- question: Do you work on flat roofs?
+  answered_by: [guides/01-roof-repairs-and-replacements.md, faq:materials]
+- question: The leak you fixed is back
+  answered_by: [guides/03-estimates-insurance-and-payment.md]
+- question: Do you clean gutters?
+  answered_by: [faq:gutters]
+- question: Can someone come give me an estimate next week?
+  answered_by: [guides/01-roof-repairs-and-replacements.md, faq:estimate]

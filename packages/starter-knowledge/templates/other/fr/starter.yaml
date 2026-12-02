@@ -1,0 +1,73 @@
+# Autre entreprise locale, en français : pour toute entreprise dont le secteur
+# n'est pas dans la liste. Traduit de l'anglais ; à faire relire par une
+# personne francophone avant la mise en service (voir le README.md de ce
+# secteur).
+knowledge:
+  files:
+    - path: guides/01-booking-and-messages.md
+      title: Réservations, visites et messages
+    - path: guides/02-prices-quotes-and-payment.md
+      title: Prix, soumissions et paiement
+    - path: guides/03-changes-follow-up-and-feedback.md
+      title: Changements, suivi et commentaires
+  faqs:
+    - key: book
+      question: Comment prendre rendez-vous ?
+      answer: >-
+        La réceptionniste peut prendre une demande de réservation avec votre
+        nom, votre numéro, ce dont vous avez besoin et les jours et les heures
+        qui vous conviennent. L'équipe confirme l'heure avec vous.
+    - key: change-booking
+      question: Comment modifier ou annuler mon rendez-vous ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, le numéro utilisé pour réserver
+        et le jour et l'heure du rendez-vous, et dites ce que vous aimeriez
+        changer. L'équipe confirme le changement.
+    - key: prices
+      question: Combien ça coûte ?
+      answer: >-
+        Les prix viennent de l'équipe, puisqu'ils dépendent de ce qu'il faut
+        faire. La réceptionniste prend les détails de ce que vous cherchez, et
+        l'équipe fait le suivi avec un prix.
+    - key: quote
+      question: Puis-je obtenir une soumission ?
+      answer: >-
+        Oui, l'équipe peut préparer une soumission une fois qu'elle sait ce
+        dont vous avez besoin. Décrivez les travaux ou la demande à la
+        réceptionniste, avec des photos ou des mesures si elles aident, et
+        l'équipe fera le suivi.
+    - key: payment
+      question: Quels modes de paiement acceptez-vous ?
+      answer: >-
+        L'équipe confirme les modes de paiement. Demandez-le quand vous
+        réservez, ou laissez une question pour l'équipe à la réceptionniste.
+    - key: callback
+      question: Quand quelqu'un va-t-il me rappeler ?
+      answer: >-
+        La réceptionniste transmet chaque message à l'équipe tout de suite,
+        avec votre nom et votre numéro, et l'équipe répond dès que possible.
+    - key: speak-to-person
+      question: Puis-je parler à une personne ?
+      answer: >-
+        La réceptionniste peut prendre un message pour l'équipe, ou pour une
+        personne en particulier, avec votre nom, votre numéro et le sujet, et
+        on vous rappellera.
+    - key: feedback
+      question: Comment porter plainte ou donner mes commentaires ?
+      answer: >-
+        La réceptionniste prend vos commentaires mot pour mot, avec votre nom
+        et votre numéro si vous voulez une réponse, et les transmet à
+        l'équipe.
+services:
+  - key: consultation
+    name: Consultation
+    description: Une première conversation sur ce dont le client a besoin.
+    duration_minutes: 30
+  - key: appointment
+    name: Rendez-vous
+    description: Un rendez-vous ordinaire avec l'équipe.
+    duration_minutes: 60
+  - key: follow-up
+    name: Suivi
+    description: Un suivi après un rendez-vous ou des travaux.
+    duration_minutes: 30

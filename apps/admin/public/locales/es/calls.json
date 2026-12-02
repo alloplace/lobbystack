@@ -184,6 +184,17 @@
       "restored": "Llamada restaurada.",
       "restoreFailed": "No se pudo restaurar la llamada."
     },
+    "delete": {
+      "action": "Eliminar",
+      "title": "¿Eliminar esta llamada?",
+      "description": "La llamada se elimina para siempre, con su transcripción, grabación, resumen, tareas de seguimiento y los mensajes tomados durante ella. Su uso y su factura no cambian. Para solo ocultarla de Llamadas, archívela.",
+      "descriptionCallerOnly": "La llamada se elimina para siempre, con su transcripción, grabación, resumen, tareas de seguimiento y los mensajes tomados durante ella, y también el contacto de quien llamó si es su única llamada. Su uso y su factura no cambian.",
+      "cancel": "Cancelar",
+      "confirm": "Eliminar llamada",
+      "done": "Llamada eliminada.",
+      "failed": "No se pudo eliminar la llamada.",
+      "inProgress": "Esta llamada sigue en curso. Podrá eliminarla cuando termine."
+    },
     "details": {
       "outcomeTitle": "Resultado",
       "followUpTitle_one": "Tarea de seguimiento",

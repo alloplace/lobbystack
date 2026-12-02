@@ -37,6 +37,12 @@ const domain = vi.hoisted(() => ({
   listKnowledgeSourcesForApi: vi.fn(),
   getKnowledgeSourceForApi: vi.fn(),
   searchKnowledgeForApi: vi.fn(),
+  isStarterKnowledgeEnabled: vi.fn(() => true),
+  listStarterIndustriesForApi: vi.fn((): unknown[] => []),
+  getStarterKnowledgeForApi: vi.fn(),
+  applyStarterKnowledgeForApi: vi.fn(),
+  removeStarterKnowledgeForApi: vi.fn(),
+  upgradeStarterKnowledgeForApi: vi.fn(),
   updateKnowledgeSourceForApi: vi.fn(),
   deleteKnowledgeSourceForApi: vi.fn(async () => undefined),
   listServicesForApi: vi.fn(async () => []),
@@ -464,6 +470,107 @@ describe("knowledge search", () => {
     domain.resolveApiKey.mockResolvedValue({ businessId: "5d0bd9a4-7e1c-4a51-9a50-8e1b2c3d4e5f", apiKeyId: "0b7c1d2e-3f40-4a51-8b62-7c83d94ea5b6", scopes: ["business:read"] });
     expect((await v1.searchKnowledge(call("/knowledge/search", { method: "POST", body: JSON.stringify({ query: "parking" }) }))).status).toBe(403);
     expect(domain.searchKnowledgeForApi).not.toHaveBeenCalled();
+  });
+});
+
+describe("industry starter knowledge", () => {
+  const businessId = "5d0bd9a4-7e1c-4a51-9a50-8e1b2c3d4e5f";
+  const view = { industry: "strata_management", load: null };
+  const strata = { key: "strata_management", name: "Strata property management", names: { en: "Strata property management", fr: "Gestion de copropriétés (strata)", es: "Administración de condominios (strata)", sr: "Upravljanje stambenim zajednicama (strata)" }, group: "property", version: 1, languages: ["en", "fr"] };
+  const post = (path: string, body: unknown, key?: string) => new Request(`https://app.example.com/api/v1${path}`, { method: "POST", body: JSON.stringify(body), headers: { authorization: `Bearer ${key ?? "lsk_12345678_abcdefghijklmnopqrstuvwxyzABCDEF"}` } });
+
+  it("lists the industries, and reads, adds and removes the business's starter knowledge", async () => {
+    domain.listStarterIndustriesForApi.mockReturnValue([strata]);
+    const industries = await v1.listStarterIndustries(call("/starter-knowledge/industries"));
+    expect(industries.status).toBe(200);
+    expect(await industries.json()).toEqual({ data: [strata], next_cursor: null, has_more: false });
+
+    domain.getStarterKnowledgeForApi.mockResolvedValue(view);
+    expect(await (await v1.getStarterKnowledge(call("/starter-knowledge"))).json()).toEqual({ data: view });
+    expect(domain.getStarterKnowledgeForApi).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ businessId }));
+
+    // The worker adds it after the answer, so a POST answers 202 with the load queued.
+    domain.applyStarterKnowledgeForApi.mockResolvedValue(view);
+    const applied = await v1.applyStarterKnowledge(post("/starter-knowledge", { industry: " strata_management " }));
+    expect(applied.status).toBe(202);
+    expect(domain.applyStarterKnowledgeForApi).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ businessId }), { industry: "strata_management" });
+    for (const bad of [{}, { industry: "" }, { industry: "x".repeat(65) }, { industry: "plumbing", origin: "onboarding" }]) {
+      expect((await v1.applyStarterKnowledge(post("/starter-knowledge", bad))).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect(domain.applyStarterKnowledgeForApi).toHaveBeenCalledTimes(1);
+
+    domain.removeStarterKnowledgeForApi.mockResolvedValue({ deleted: 21, owner_kept: ["Paying strata fees"] });
+    const removed = await v1.removeStarterKnowledge(call("/starter-knowledge", { method: "DELETE" }));
+    expect(removed.status).toBe(200);
+    expect(await removed.json()).toEqual({ data: { deleted: 21, owner_kept: ["Paying strata fees"] } });
+  });
+
+  it("answers 403 forbidden where the deployment doesn't offer it, before the domain sees anything", async () => {
+    domain.isStarterKnowledgeEnabled.mockReturnValue(false);
+    try {
+      for (const response of [
+        await v1.listStarterIndustries(call("/starter-knowledge/industries")),
+        await v1.getStarterKnowledge(call("/starter-knowledge")),
+        await v1.applyStarterKnowledge(post("/starter-knowledge", { industry: "strata_management" })),
+        await v1.removeStarterKnowledge(call("/starter-knowledge", { method: "DELETE" })),
+      ]) {
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({ error: { code: "forbidden", message: "Industry starter knowledge isn't available on this deployment." } });
+      }
+      expect(domain.getStarterKnowledgeForApi).not.toHaveBeenCalled();
+      expect(domain.applyStarterKnowledgeForApi).not.toHaveBeenCalled();
+      expect(domain.removeStarterKnowledgeForApi).not.toHaveBeenCalled();
+    } finally {
+      domain.isStarterKnowledgeEnabled.mockReturnValue(true);
+    }
+  });
+
+  it("needs knowledge:read to read and knowledge:write to change", async () => {
+    domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId: "0b7c1d2e-3f40-4a51-8b62-7c83d94ea5b6", scopes: ["knowledge:read"] });
+    domain.getStarterKnowledgeForApi.mockResolvedValue(view);
+    expect((await v1.getStarterKnowledge(call("/starter-knowledge"))).status).toBe(200);
+    expect((await v1.applyStarterKnowledge(post("/starter-knowledge", { industry: "strata_management" }))).status).toBe(403);
+    expect((await v1.removeStarterKnowledge(call("/starter-knowledge", { method: "DELETE" }))).status).toBe(403);
+    domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId: "0b7c1d2e-3f40-4a51-8b62-7c83d94ea5b6", scopes: ["business:read"] });
+    expect((await v1.getStarterKnowledge(call("/starter-knowledge"))).status).toBe(403);
+    expect(domain.applyStarterKnowledgeForApi).not.toHaveBeenCalled();
+  });
+
+  it("lets only an operator's platform key run an upgrade, and answers a dry run with 200", async () => {
+    const result = { industry: "strata_management", version: 2, dry_run: false, businesses: [], has_more: false };
+    // A per-business key can't: the run reaches every business with the industry's starter knowledge.
+    expect((await v1.upgradeStarterKnowledge(post("/starter-knowledge/upgrades", { industry: "strata_management" }))).status).toBe(403);
+    const partner = generatePlatformKey({ name: "Partner", partner: "acme", ownerEmail: "ops@acme.example", access: "partner" });
+    const operator = generatePlatformKey({ name: "Operator", partner: "lobbystack", ownerEmail: "ops@example.com", access: "all" });
+    vi.stubEnv("PLATFORM_API_KEYS", JSON.stringify([partner.entry, operator.entry]));
+    try {
+      const refused = await v1.upgradeStarterKnowledge(post("/starter-knowledge/upgrades", { industry: "strata_management" }, partner.key));
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({ error: { code: "forbidden", message: expect.stringContaining("upgrade businesses' starter knowledge") } });
+      expect(domain.upgradeStarterKnowledgeForApi).not.toHaveBeenCalled();
+
+      domain.upgradeStarterKnowledgeForApi.mockResolvedValueOnce({ ...result, dry_run: true });
+      const plan = await v1.upgradeStarterKnowledge(post("/starter-knowledge/upgrades", { industry: "strata_management", dry_run: true }, operator.key));
+      expect(plan.status).toBe(200);
+      expect(domain.upgradeStarterKnowledgeForApi).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+        key: { platformKeyId: operator.entry.id, partnerId: "lobbystack", actingUserId: "0b7c1d2e-3f40-4a51-8b62-7c83d94ea5b6" },
+        body: { industry: "strata_management", dry_run: true, limit: 100, per_hour: 60 },
+      }));
+
+      domain.upgradeStarterKnowledgeForApi.mockResolvedValueOnce(result);
+      const queued = await v1.upgradeStarterKnowledge(post("/starter-knowledge/upgrades", { industry: "strata_management", limit: 500, per_hour: 30 }, operator.key));
+      expect(queued.status).toBe(202);
+      expect(await queued.json()).toEqual({ data: result });
+      expect(domain.upgradeStarterKnowledgeForApi).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ body: { industry: "strata_management", dry_run: false, limit: 500, per_hour: 30 } }));
+
+      const calls = domain.upgradeStarterKnowledgeForApi.mock.calls.length;
+      for (const bad of [{}, { industry: "strata_management", limit: 501 }, { industry: "strata_management", per_hour: 0 }, { industry: "strata_management", businesses: [] }]) {
+        expect((await v1.upgradeStarterKnowledge(post("/starter-knowledge/upgrades", bad, operator.key))).status, JSON.stringify(bad)).toBe(400);
+      }
+      expect(domain.upgradeStarterKnowledgeForApi.mock.calls.length).toBe(calls);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

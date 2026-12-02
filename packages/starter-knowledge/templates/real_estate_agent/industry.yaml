@@ -1,0 +1,37 @@
+key: real_estate_agent
+version: 1
+order: 4
+group: real_estate
+icon: map-pin-house
+names:
+  en: Real estate agent
+  fr: Courtier immobilier
+  es: Agente inmobiliario
+  sr: Agent za nekretnine
+summaries:
+  en: For an agent or a small team. Questions about a listing, showings and open houses, offers, home evaluations and deposits.
+  fr: Pour un courtier ou une petite équipe. Questions sur une propriété, visites et visites libres, offres, évaluations et acomptes.
+  es: Para un agente o un equipo pequeño. Preguntas sobre una propiedad, visitas y casas abiertas, ofertas, valuaciones y depósitos.
+  sr: Za agenta ili mali tim. Pitanja o nekretnini, razgledanja i dani otvorenih vrata, ponude, procene i depoziti.
+phrases:
+  en: a real estate agent's business
+  fr: l'entreprise d'un courtier immobilier
+keywords:
+  - real estate agent
+  - realtor
+  - real estate
+  - listing agent
+  - buyer's agent
+  - real estate team
+  - homes for sale
+  - showing
+  - open house
+  - home evaluation
+  - courtier immobilier
+  - courtière immobilière
+  - immobilier
+  - maisons à vendre
+  - agente inmobiliario
+  - bienes raíces
+  - agent za nekretnine
+  - nekretnine

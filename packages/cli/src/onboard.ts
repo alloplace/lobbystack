@@ -10,6 +10,7 @@ import { ApiError, CliError, exitCodes, type ExitCode } from "./errors";
 import { labelChanges, type WantedEntry } from "./entryLabels";
 import { nameKey, readManifest, readManifestFiles, websiteKey, type Manifest, type ManifestFile } from "./manifest";
 import { defaultSleep, listAll, waitUntilDone, type Row } from "./operations";
+import { syncStarter } from "./starter";
 import { completeUpload, uploadKnowledgeFile } from "./upload";
 import { userAgent } from "./version";
 import { checkoutWait, claimWait, sourceWait } from "./waits";
@@ -874,7 +875,7 @@ export const onboard: Command = {
     "Exit codes: 0 the business matches the manifest. 4 not finished: the rest waits on a payment or the owner's",
     "claim, so run it again once that's done. 1, 2 and 3 as for every command.",
   ].join("\n"),
-  operations: ["getMe", "listBusinesses", "createBusiness", "getBusiness", "updateBusiness", "getReceptionist", "updateReceptionist", "listServices", "createService", "updateService", "listRules", "createRule", "updateRule", "listKnowledgeSources", "createKnowledgeSource", "expandKnowledgeSource", "retryKnowledgeSource", "deleteKnowledgeSource", "getKnowledgeSource", "createKnowledgeUpload", "completeKnowledgeUpload", "listKnowledgeEntries", "createKnowledgeEntry", "updateKnowledgeEntry", "getPublicProfile", "updatePublicProfile", "getBilling", "setManagedPlan", "createCheckout", "getCheckout", "listPhoneNumbers", "searchPhoneNumbers", "createPhoneNumberClaim", "getPhoneNumberClaim", "getOnboarding", "completeOnboarding", "getTeam", "createClaimLink"],
+  operations: ["getMe", "listBusinesses", "createBusiness", "getBusiness", "updateBusiness", "getReceptionist", "updateReceptionist", "listServices", "createService", "updateService", "listRules", "createRule", "updateRule", "listKnowledgeSources", "createKnowledgeSource", "expandKnowledgeSource", "retryKnowledgeSource", "deleteKnowledgeSource", "getKnowledgeSource", "createKnowledgeUpload", "completeKnowledgeUpload", "listKnowledgeEntries", "createKnowledgeEntry", "updateKnowledgeEntry", "getPublicProfile", "updatePublicProfile", "getStarterKnowledge", "applyStarterKnowledge", "getBilling", "setManagedPlan", "createCheckout", "getCheckout", "listPhoneNumbers", "searchPhoneNumbers", "createPhoneNumberClaim", "getPhoneNumberClaim", "getOnboarding", "completeOnboarding", "getTeam", "createClaimLink"],
   async run(context: CommandContext): Promise<ExitCode> {
     const { io, output, values, positionals } = context;
     const [manifestPath, ...extra] = positionals;
@@ -918,7 +919,7 @@ export const onboard: Command = {
       const businessId = await ensureBusiness(run, make, named, fresh, connection.key.startsWith("lsk_"));
       if (!businessId) {
         // With --plan and no business yet there's nothing to compare against, so every section would be set up.
-        for (const section of ["receptionist", "receptionists", "services", "rules", "knowledge", "public_profile", "plan", "phone_number", "owner"] as const) {
+        for (const section of ["receptionist", "receptionists", "services", "rules", "knowledge", "public_profile", "starter", "plan", "phone_number", "owner"] as const) {
           if (manifest[section] !== undefined) run.log({ step: section.replace("_", " "), action: "would set up", detail: "" });
         }
       } else {
@@ -938,6 +939,7 @@ export const onboard: Command = {
         await syncRules(run);
         await syncKnowledge(run);
         await syncPublicProfile(run);
+        await syncStarter(run);
         // An operator's checkout goes to the business's owner, so the claim link goes out first; the operator's key keeps reaching the business.
         if (run.access === "all" && run.planPending) await handOver(run);
         if (run.billing && manifest.plan) await syncCheckout(run, run.billing);

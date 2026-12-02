@@ -167,6 +167,57 @@
           "deleteDescription": "The pages it gave to its receptionist go back to everyone, unless another rule or your own choice also gives them to someone.",
           "deleteConfirm": "Delete rule"
         }
+      },
+      "starter": {
+        "badge": "Starter",
+        "badgeHint": "Added from your industry's starter knowledge",
+        "title": "Starter knowledge: {{industry}}",
+        "addTitle": "Add starter knowledge for your industry",
+        "addDescription": "Guides, common questions and safety rules written for businesses like yours. You can review, change or remove them.",
+        "choose": "Choose an industry",
+        "status": {
+          "queued": "Adding",
+          "loading": "Adding",
+          "loaded": "Ready",
+          "partial": "Partly added",
+          "failed": "Couldn't add"
+        },
+        "adding": "Adding guides, common questions and safety rules for this industry. This takes a minute or two.",
+        "ready_one": "{{count}} starter item is in place: guides and answers in the list below, safety rules on the Rules page, and suggested services, switched off, on the Services page.",
+        "ready_other": "{{count}} starter items are in place: guides and answers in the list below, safety rules on the Rules page, and suggested services, switched off, on the Services page.",
+        "storageFull": "Your plan's knowledge storage is full, so some starter guides couldn't be added. Make room or upgrade your plan, then try again.",
+        "failed": "Adding the starter knowledge stopped before the end. What was added stays. Try again to add the rest.",
+        "partial": "Some starter items couldn't be added. Try again to add them.",
+        "ownerKept_one": "{{count}} item you had changed stays as your own.",
+        "ownerKept_other": "{{count}} items you had changed stay as your own.",
+        "reviewPrompt": "Callers already get these answers. Check that they fit how you work, and change any of them to make it yours.",
+        "reviewedOn": "Reviewed on {{date}}",
+        "markReviewed": "Mark as reviewed",
+        "retry": "Try again",
+        "showItems": "Show what was added",
+        "hideItems": "Hide what was added",
+        "kinds": {
+          "document": "Guides",
+          "snippet": "Answers",
+          "rule": "Rules",
+          "service": "Suggested services"
+        },
+        "changed": "Changed by you",
+        "changeIndustry": "Change industry",
+        "remove": "Remove",
+        "pickerTitle": "Choose your industry",
+        "pickerDescription": "We'll add starter answers for callers in this industry. You can review, change or remove them here.",
+        "changeDescription": "Starter items you haven't changed are replaced with the new industry's. Ones you changed stay as your own.",
+        "add": "Add starter knowledge",
+        "change": "Change industry",
+        "applying": "Adding...",
+        "cancel": "Cancel",
+        "removeTitle": "Remove the starter knowledge?",
+        "removeDescription": "Starter guides, answers, rules and services you haven't changed are deleted. Ones you changed stay as your own.",
+        "removed": "Starter knowledge removed.",
+        "removedKept_one": "Starter knowledge removed. {{count}} item you had changed stays as your own.",
+        "removedKept_other": "Starter knowledge removed. {{count}} items you had changed stay as your own.",
+        "requestFailed": "We couldn't do that right now. Please try again."
       }
     },
     "questions": {

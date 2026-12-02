@@ -1,0 +1,20 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Puis-je prendre rendez-vous pour mardi prochain ?
+  answered_by: [guides/01-booking-and-messages.md, faq:book]
+- question: Je veux parler au propriétaire
+  answered_by: [guides/01-booking-and-messages.md, faq:speak-to-person]
+- question: De quoi avez-vous besoin pour organiser une visite ?
+  answered_by: [guides/01-booking-and-messages.md]
+- question: Combien chargez-vous ?
+  answered_by: [guides/02-prices-quotes-and-payment.md, faq:prices]
+- question: Pouvez-vous m'envoyer une soumission ?
+  answered_by: [guides/02-prices-quotes-and-payment.md, faq:quote]
+- question: Prenez-vous les cartes de crédit ?
+  answered_by: [guides/02-prices-quotes-and-payment.md, faq:payment]
+- question: Je dois annuler mon rendez-vous de demain
+  answered_by: [guides/03-changes-follow-up-and-feedback.md, faq:change-booking]
+- question: Personne ne m'a encore rappelé
+  answered_by: [guides/03-changes-follow-up-and-feedback.md, faq:callback]
+- question: Je veux porter plainte
+  answered_by: [guides/03-changes-follow-up-and-feedback.md, faq:feedback]

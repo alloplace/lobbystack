@@ -20,6 +20,7 @@ import { resolveSmsSender } from "./smsSender";
 import { addWebsiteImportRulesInTransaction, applyWebsiteRulesInTransaction, setKnowledgeArticleAudienceInTransaction, type KnowledgeAudienceChoice, type WebsiteImportRule } from "./knowledgeAudience";
 import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotReceptionistOf } from "./snapshotKnowledge";
 import { loadSnapshotSurveys } from "./surveys/surveySnapshot";
+import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 
 const ragMeter = getMeter("lobbystack-rag");
 const searchDuration = ragMeter.createHistogram("rag.search.duration_ms", { unit: "ms" });
@@ -117,6 +118,7 @@ export async function createKnowledgeDocumentInTransaction(
     : undefined;
   if (isWebsite && (input.onboarding || business?.onboardingStage === "website")) {
     await tx.update(businesses).set({ websiteUrl: sourceUrl!, updatedAt: new Date() }).where(eq(businesses.id, input.businessId));
+    await queueStarterFactsRefreshInTransaction(tx, input.businessId);
     if (business?.onboardingStage === "website") {
       await moveOnboardingStageInTransaction(tx, { businessId: input.businessId, from: "website", to: "knowledge" });
     }

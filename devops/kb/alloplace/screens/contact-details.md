@@ -118,8 +118,9 @@ On the **Details** tab.
 ## How to delete the contact, on the Contact details screen
 
 1. Open **More options** at the top right of the page and select **Delete contact**.
-2. In the **Delete contact?** dialog, confirm with **Delete contact**.
-3. The contact is removed for good, and the **Contacts** list opens. A contact with calls, conversations or appointments can't be deleted: the dialog stays open, and **Something went wrong. Please try again.** shows.
+2. **Delete contact?** says what goes with it. A **Web caller** or **Phone caller** contact, who left no number or email, goes together with its calls. Confirm with **Delete contact**, or select **Cancel**.
+3. **Contact deleted.** shows, and the **Contacts** list opens.
+4. A contact with a number or email that has calls, conversations or appointments can't be deleted, nor can a **Web caller** with an appointment. The dialog then reads **This contact can't be deleted** and says why. Select **Close**.
 
 ## Good to know about the Contact details screen
 
@@ -133,7 +134,8 @@ On the **Details** tab.
 
 ## Good to know about the Contact details screen (continued)
 
-- A contact with calls, conversations or appointments can't be deleted, so your history stays complete.
+- A contact with a phone number or email can't be deleted while it has calls, conversations or appointments, so your history stays complete. To remove one call, such as a test call, delete it from its own page.
+- A **Web caller** or **Phone caller** contact holds nothing but its calls, so deleting it deletes them too, for good: their transcripts, recordings, summaries, follow-ups and the messages taken during them. Your usage and bill stay the same. It stays while it has an appointment.
 - The page shows what was on record when it opened. Reload it to see a call or message that came in since.
 - With several AI agents, the page shows the contact's calls, messages and appointments with every receptionist together, without saying which one answered.
 
@@ -153,9 +155,21 @@ PINs with one digit repeated or digits counting up or down, such as 1111, 1234 o
 
 Only owners and admins can set PINs, and block or delete contacts. Ask an owner or admin, or ask them to change your role on the **Team** screen.
 
-## Deleting or blocking shows Something went wrong. Please try again. (Contact details screen)
+## Why can't this contact be deleted? (Contact details screen)
 
-The change didn't go through, and the dialog stays open. On this page the message doesn't say why. A contact with calls, conversations or appointments can't be deleted, because they keep it in your records: select **Cancel**, and block the contact instead to stop hearing from the person. If blocking or unblocking failed, select **Cancel**, reload the page and try again.
+Its calls, conversations or appointments keep your records complete, so the dialog says **This contact can't be deleted** instead of asking. Select **Close**. To stop hearing from the person, block the contact. To remove a call you don't want to keep, open it from the **Activity** tab and select **Delete** on its page.
+
+## Deleting shows One of its calls is still going on. Try again once it ends. (Contact details screen)
+
+The contact is on a call right now, and a call can't be deleted while it's going on. Nothing was deleted. Try again once the call ends.
+
+## Deleting shows It has calls, conversations or appointments, so it can't be deleted. (Contact details screen)
+
+Something came in after the page opened, such as a website chat, so the contact now has history it keeps. Nothing was deleted. Select **Cancel** and reload the page to see it.
+
+## Deleting shows Couldn't delete the contact, or blocking shows Something went wrong. Please try again. (Contact details screen)
+
+The change didn't go through, and the dialog stays open. Select **Cancel**, reload the page and try again.
 
 ## Setting or removing a PIN shows The PIN couldn't be saved or The PIN couldn't be removed. (Contact details screen)
 
