@@ -98,6 +98,8 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
     queryKey: ["call", business?.businessId, callId],
     queryFn: () => requestJson<Detail>(`/api/calls/${encodeURIComponent(callId)}?businessId=${encodeURIComponent(business!.businessId)}`),
     enabled: Boolean(business?.businessId),
+    // A deleted call, or a wrong link, won't come back on a retry, so it says "Call not found." at once.
+    retry: (failures, error) => (error as { code?: string }).code !== "not_found" && failures < 3,
   });
   const recording = useQuery({
     queryKey: ["call-recording", callId],
