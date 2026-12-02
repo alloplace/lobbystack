@@ -1,25 +1,35 @@
-import type { DatabaseTransaction } from "@lobbystack/db";
+import { and, eq } from "drizzle-orm";
+
+import { surveyResponses, type DatabaseTransaction } from "@lobbystack/db";
 import {
+  isUuid,
   surveyAnswerText,
   type ApiSurvey,
   type ApiSurveyDefinition,
   type ApiSurveyDetail,
   type ApiSurveyResponse,
+  type ApiSurveyResponseCohortAssigned,
   type SurveyCondition,
   type SurveyDefinition,
   type SurveyIssue,
   type SurveyResultsVersion,
+  type WebhookEventType,
 } from "@lobbystack/shared";
 
 import { listSurveyResponsesInTransaction, type SurveyResponseItem, type SurveyResponsePage } from "../surveys/surveyResults";
 import type { Survey, SurveySummary } from "../surveys/surveys";
 
 // Surveys and their responses as the v1 API gives them (docs/features/surveys.md):
-// what its addresses answer with (surveys.ts).
+// what its addresses answer with (surveys.ts) and what its webhook events
+// carry (webhooks.ts).
 //
 // A definition is kept in the editor's field names. The API gives it in its
 // own snake_case, each field written out below, so a change to how a
 // definition is kept can't change the published contract by accident.
+//
+// The survey modules are named one by one here, not through their index. The
+// index also holds the writes that settle a response, and those send the
+// webhook events that read a response through this file.
 
 type ApiSurveyCondition = ApiSurveyDefinition["closings"][number]["when"];
 
@@ -156,4 +166,22 @@ export async function loadSurveyResponseResource(tx: DatabaseTransaction, busine
   const surveyId = input.surveyId.toLowerCase();
   const page = await listSurveyResponsesInTransaction(tx, { businessId, surveyId, only: input.responseId.toLowerCase() });
   return page ? serializeSurveyResponses(surveyId, page)[0] : undefined;
+}
+
+/**
+ * What a webhook event about a response carries: the response as
+ * GET /surveys/{survey_id}/responses/{response_id} gives it and, for
+ * survey_response.cohort_assigned, `cohort`: the cohort the event is about,
+ * as the response names it. Null when the business has no such response, and
+ * for a cohort the response isn't in, so no event says what isn't so.
+ */
+export async function loadSurveyResponseEventData(tx: DatabaseTransaction, businessId: string, input: { type: WebhookEventType; responseId: string; cohortId?: string | undefined }): Promise<ApiSurveyResponse | ApiSurveyResponseCohortAssigned | null> {
+  if (!isUuid(input.responseId)) return null;
+  const [found] = await tx.select({ surveyId: surveyResponses.surveyId }).from(surveyResponses).where(and(eq(surveyResponses.businessId, businessId), eq(surveyResponses.id, input.responseId.toLowerCase()))).limit(1);
+  if (!found) return null;
+  const response = await loadSurveyResponseResource(tx, businessId, { surveyId: found.surveyId, responseId: input.responseId });
+  if (!response) return null;
+  if (input.type !== "survey_response.cohort_assigned") return response;
+  const cohort = response.cohorts.find((entry) => entry.id === input.cohortId?.toLowerCase());
+  return cohort ? { ...response, cohort } : null;
 }

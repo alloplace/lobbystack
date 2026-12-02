@@ -10,6 +10,7 @@ import { appointmentChangeVerificationModes, bookingModes, CONTACT_PASSCODE_DEFA
 import { widgetPositions } from "../widget";
 import { CONTACT_PASSCODES_MAX_PER_REQUEST, KNOWLEDGE_UPLOAD_MAX_BYTES, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, webhookEventTypes, weekdays } from "./constants";
 import { id, nullableTimestamp, timestamp } from "./primitives";
+import { apiSurveyResponseCohortAssignedSchema, apiSurveyResponseSchema } from "./surveySchemas";
 import { apiBillingCodeTopUpCreateSchema, apiBillingCodeTopUpSchema, apiBillingTopUpSchema, requireTopUpGives } from "./topUpSchemas";
 
 // The v1 public contract. Responses built by packages/domain are typed from
@@ -1615,6 +1616,8 @@ export const apiWebhookEventSchemas = {
   "appointment.cancelled": eventEnvelope("appointment.cancelled", apiAppointmentSchema),
   "message.taken": eventEnvelope("message.taken", apiMessageSchema),
   "contact.created": eventEnvelope("contact.created", apiContactSchema),
+  "survey_response.completed": eventEnvelope("survey_response.completed", apiSurveyResponseSchema),
+  "survey_response.cohort_assigned": eventEnvelope("survey_response.cohort_assigned", apiSurveyResponseCohortAssignedSchema),
 } as const;
 
 export const apiWebhookTestEventSchema = eventEnvelope(WEBHOOK_TEST_EVENT_TYPE, z.object({ endpoint_id: id, message: z.string() }));

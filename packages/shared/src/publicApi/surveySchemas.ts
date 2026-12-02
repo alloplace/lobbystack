@@ -83,6 +83,13 @@ export const apiSurveyDetailSchema = apiSurveySchema.extend({
   published: apiSurveyDefinitionSchema.nullable().describe("What conversations ask now: the current version's definition. Null until the survey is first published."),
 });
 
+/** A cohort as a response names it: the group, and why the response is in it. */
+const apiSurveyResponseCohortSchema = z.object({
+  id,
+  name: z.string(),
+  reason: z.string().describe("The comparisons that put the response there, as short text: for each, the question's key, a sign and the value it was compared with."),
+});
+
 const apiSurveyAnswerSchema = z.object({
   question_key: z.string().describe("The question's key."),
   label: z.string().describe("The question's short name in the version the response answered."),
@@ -118,14 +125,16 @@ export const apiSurveyResponseSchema = z.object({
     email: z.string().nullable(),
   }).nullable().describe("Who to contact, only for a respondent who agreed and whose conversation knows them. Null otherwise: without that yes, a response names nobody."),
   answers: z.array(apiSurveyAnswerSchema).describe("The answers, in the order the version asks its questions. A question that hasn't come up has no entry."),
-  cohorts: z.array(z.object({
-    id,
-    name: z.string(),
-    reason: z.string().describe("The comparisons that put the response there, as short text: for each, the question's key, a sign and the value it was compared with."),
-  })).describe("The cohorts the response is in: the groups the team's rules sort responses into by their answers."),
+  cohorts: z.array(apiSurveyResponseCohortSchema).describe("The cohorts the response is in: the groups the team's rules sort responses into by their answers."),
 }).describe("One respondent's answers to one version of a survey, from a call or a website chat.");
+
+/** What the survey_response.cohort_assigned event carries: the response, and the cohort it has just joined. */
+export const apiSurveyResponseCohortAssignedSchema = apiSurveyResponseSchema.extend({
+  cohort: apiSurveyResponseCohortSchema.describe("The cohort the response has just joined. It is one of cohorts."),
+}).describe("A response to a survey, with the cohort it has just joined.");
 
 export type ApiSurveyDefinition = z.infer<typeof apiSurveyDefinitionSchema>;
 export type ApiSurvey = z.infer<typeof apiSurveySchema>;
 export type ApiSurveyDetail = z.infer<typeof apiSurveyDetailSchema>;
 export type ApiSurveyResponse = z.infer<typeof apiSurveyResponseSchema>;
+export type ApiSurveyResponseCohortAssigned = z.infer<typeof apiSurveyResponseCohortAssignedSchema>;

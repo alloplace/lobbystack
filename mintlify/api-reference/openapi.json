@@ -17942,6 +17942,106 @@
         }
       }
     },
+    "survey_response.completed": {
+      "post": {
+        "summary": "survey_response.completed",
+        "description": "Signed with the Standard Webhooks scheme: verify webhook-signature against webhook-id, webhook-timestamp and the raw body.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "Event id. The same for every retry of this event.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "Unix time in seconds when this attempt was signed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "Space-separated signatures, each v1,<base64 HMAC-SHA256>.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyResponseCompletedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status within 10 seconds to acknowledge the event."
+          }
+        }
+      }
+    },
+    "survey_response.cohort_assigned": {
+      "post": {
+        "summary": "survey_response.cohort_assigned",
+        "description": "Signed with the Standard Webhooks scheme: verify webhook-signature against webhook-id, webhook-timestamp and the raw body.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "Event id. The same for every retry of this event.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "Unix time in seconds when this attempt was signed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "Space-separated signatures, each v1,<base64 HMAC-SHA256>.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyResponseCohortAssignedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status within 10 seconds to acknowledge the event."
+          }
+        }
+      }
+    },
     "webhook.test": {
       "post": {
         "summary": "webhook.test",
@@ -32570,7 +32670,9 @@
                 "appointment.rescheduled",
                 "appointment.cancelled",
                 "message.taken",
-                "contact.created"
+                "contact.created",
+                "survey_response.completed",
+                "survey_response.cohort_assigned"
               ]
             }
           },
@@ -32645,7 +32747,9 @@
                 "appointment.rescheduled",
                 "appointment.cancelled",
                 "message.taken",
-                "contact.created"
+                "contact.created",
+                "survey_response.completed",
+                "survey_response.cohort_assigned"
               ]
             }
           },
@@ -32718,7 +32822,9 @@
                 "appointment.rescheduled",
                 "appointment.cancelled",
                 "message.taken",
-                "contact.created"
+                "contact.created",
+                "survey_response.completed",
+                "survey_response.cohort_assigned"
               ]
             }
           },
@@ -32753,7 +32859,9 @@
                 "appointment.rescheduled",
                 "appointment.cancelled",
                 "message.taken",
-                "contact.created"
+                "contact.created",
+                "survey_response.completed",
+                "survey_response.cohort_assigned"
               ]
             }
           },
@@ -33820,6 +33928,845 @@
               "updated_at"
             ],
             "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "api_version",
+          "created_at",
+          "business_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SurveyResponseCompletedEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id. Also sent as the webhook-id header; use it to ignore duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "survey_response.completed"
+          },
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "survey_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "version_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The published version whose questions it answered."
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "That version's number."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "started",
+                  "partial",
+                  "completed",
+                  "declined"
+                ],
+                "description": "started while the conversation runs. Then completed: no question was left to ask. partial: it ended with questions left. declined: it ended before any question came up."
+              },
+              "channel": {
+                "type": "string",
+                "enum": [
+                  "voice",
+                  "web_voice",
+                  "web_chat"
+                ],
+                "description": "voice: a phone call. web_voice: a call from a browser. web_chat: a website chat."
+              },
+              "test": {
+                "type": "boolean",
+                "description": "true for the team's own test conversation."
+              },
+              "repeat_of": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Stable identifier (UUID)."
+                      },
+                      "started_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "ISO 8601 timestamp in UTC."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "started_at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For a repeat, the same person's response that counts in its place, within the survey's repeat_days. Null for a response that counts."
+              },
+              "language": {
+                "description": "The language of the conversation, as a code such as en. Null when it isn't known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              "ended_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 timestamp in UTC."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "receptionist_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The receptionist that asked, from GET /receptionists."
+              },
+              "qr_link_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The QR link that brought the respondent, from GET /qr-links. Null without one."
+              },
+              "call_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The call it came from, for GET /calls/{call_id}, while the call is kept. Null for a website chat."
+              },
+              "conversation_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The website chat it came from, while the chat is kept. Null for a call."
+              },
+              "follow_up_consent": {
+                "description": "Whether the respondent agreed to be contacted about their answers: their answer to the survey's follow_up_consent question. Null when the survey has none or it wasn't answered.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "contact": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The contact, for GET /contacts/{contact_id}."
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "phone": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "phone",
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who to contact, only for a respondent who agreed and whose conversation knows them. Null otherwise: without that yes, a response names nobody."
+              },
+              "answers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "question_key": {
+                      "type": "string",
+                      "description": "The question's key."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "The question's short name in the version the response answered."
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "number",
+                            "yes_no",
+                            "single_choice",
+                            "multiple_choice",
+                            "rating",
+                            "nps",
+                            "date"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The question's type in that version. Null only when that version has no question with this key."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "answered",
+                        "unclear",
+                        "declined",
+                        "not_asked"
+                      ],
+                      "description": "answered: a value that fits the question's type. unclear: the respondent said something that doesn't. declined: they chose not to answer. not_asked: the conversation ended first, or the question's only_if didn't hold."
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The answer: text; a number, also for rating and nps; true for yes and false for no; a choice's key; several choices' keys; or a date as YYYY-MM-DD. Null unless status is answered."
+                    },
+                    "text": {
+                      "description": "The answer as plain text: a choice's label, several joined by commas, yes or no, or the number or date as written. Null unless status is answered.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "quote": {
+                      "description": "The respondent's own words the answer was read from, when they are kept.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "voice",
+                        "keypad",
+                        "chat",
+                        "edit"
+                      ],
+                      "description": "voice: said aloud. keypad: pressed on the phone's keypad. chat: typed. edit: corrected by the team."
+                    }
+                  },
+                  "required": [
+                    "question_key",
+                    "label",
+                    "type",
+                    "status",
+                    "value",
+                    "text",
+                    "quote",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The answers, in the order the version asks its questions. A question that hasn't come up has no entry."
+              },
+              "cohorts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Stable identifier (UUID)."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "The comparisons that put the response there, as short text: for each, the question's key, a sign and the value it was compared with."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The cohorts the response is in: the groups the team's rules sort responses into by their answers."
+              }
+            },
+            "required": [
+              "id",
+              "survey_id",
+              "version_id",
+              "version",
+              "status",
+              "channel",
+              "test",
+              "repeat_of",
+              "language",
+              "started_at",
+              "ended_at",
+              "receptionist_id",
+              "qr_link_id",
+              "call_id",
+              "conversation_id",
+              "follow_up_consent",
+              "contact",
+              "answers",
+              "cohorts"
+            ],
+            "additionalProperties": false,
+            "description": "One respondent's answers to one version of a survey, from a call or a website chat."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "api_version",
+          "created_at",
+          "business_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SurveyResponseCohortAssignedEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id. Also sent as the webhook-id header; use it to ignore duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "survey_response.cohort_assigned"
+          },
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "survey_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "version_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The published version whose questions it answered."
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "That version's number."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "started",
+                  "partial",
+                  "completed",
+                  "declined"
+                ],
+                "description": "started while the conversation runs. Then completed: no question was left to ask. partial: it ended with questions left. declined: it ended before any question came up."
+              },
+              "channel": {
+                "type": "string",
+                "enum": [
+                  "voice",
+                  "web_voice",
+                  "web_chat"
+                ],
+                "description": "voice: a phone call. web_voice: a call from a browser. web_chat: a website chat."
+              },
+              "test": {
+                "type": "boolean",
+                "description": "true for the team's own test conversation."
+              },
+              "repeat_of": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Stable identifier (UUID)."
+                      },
+                      "started_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "ISO 8601 timestamp in UTC."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "started_at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For a repeat, the same person's response that counts in its place, within the survey's repeat_days. Null for a response that counts."
+              },
+              "language": {
+                "description": "The language of the conversation, as a code such as en. Null when it isn't known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              "ended_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 timestamp in UTC."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "receptionist_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The receptionist that asked, from GET /receptionists."
+              },
+              "qr_link_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The QR link that brought the respondent, from GET /qr-links. Null without one."
+              },
+              "call_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The call it came from, for GET /calls/{call_id}, while the call is kept. Null for a website chat."
+              },
+              "conversation_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The website chat it came from, while the chat is kept. Null for a call."
+              },
+              "follow_up_consent": {
+                "description": "Whether the respondent agreed to be contacted about their answers: their answer to the survey's follow_up_consent question. Null when the survey has none or it wasn't answered.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "contact": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The contact, for GET /contacts/{contact_id}."
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "phone": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "phone",
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who to contact, only for a respondent who agreed and whose conversation knows them. Null otherwise: without that yes, a response names nobody."
+              },
+              "answers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "question_key": {
+                      "type": "string",
+                      "description": "The question's key."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "The question's short name in the version the response answered."
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "number",
+                            "yes_no",
+                            "single_choice",
+                            "multiple_choice",
+                            "rating",
+                            "nps",
+                            "date"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The question's type in that version. Null only when that version has no question with this key."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "answered",
+                        "unclear",
+                        "declined",
+                        "not_asked"
+                      ],
+                      "description": "answered: a value that fits the question's type. unclear: the respondent said something that doesn't. declined: they chose not to answer. not_asked: the conversation ended first, or the question's only_if didn't hold."
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The answer: text; a number, also for rating and nps; true for yes and false for no; a choice's key; several choices' keys; or a date as YYYY-MM-DD. Null unless status is answered."
+                    },
+                    "text": {
+                      "description": "The answer as plain text: a choice's label, several joined by commas, yes or no, or the number or date as written. Null unless status is answered.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "quote": {
+                      "description": "The respondent's own words the answer was read from, when they are kept.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "voice",
+                        "keypad",
+                        "chat",
+                        "edit"
+                      ],
+                      "description": "voice: said aloud. keypad: pressed on the phone's keypad. chat: typed. edit: corrected by the team."
+                    }
+                  },
+                  "required": [
+                    "question_key",
+                    "label",
+                    "type",
+                    "status",
+                    "value",
+                    "text",
+                    "quote",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The answers, in the order the version asks its questions. A question that hasn't come up has no entry."
+              },
+              "cohorts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Stable identifier (UUID)."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "The comparisons that put the response there, as short text: for each, the question's key, a sign and the value it was compared with."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The cohorts the response is in: the groups the team's rules sort responses into by their answers."
+              },
+              "cohort": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "The comparisons that put the response there, as short text: for each, the question's key, a sign and the value it was compared with."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "description": "The cohort the response has just joined. It is one of cohorts."
+              }
+            },
+            "required": [
+              "id",
+              "survey_id",
+              "version_id",
+              "version",
+              "status",
+              "channel",
+              "test",
+              "repeat_of",
+              "language",
+              "started_at",
+              "ended_at",
+              "receptionist_id",
+              "qr_link_id",
+              "call_id",
+              "conversation_id",
+              "follow_up_consent",
+              "contact",
+              "answers",
+              "cohorts",
+              "cohort"
+            ],
+            "additionalProperties": false,
+            "description": "A response to a survey, with the cohort it has just joined."
           }
         },
         "required": [
