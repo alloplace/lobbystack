@@ -193,6 +193,7 @@ The columns of the file, in order. The headings and the file's own words are in 
 - A condition counts only for responses that were asked its question with the type of answer it had when the rule was saved. A new name or description leaves a cohort's responses as they are.
 - A cohort's alert is sent once for a response, when the response joins the cohort after its conversation is over. Sorting earlier responses by a new or changed rule sends no alert, and neither does turning **Alert the team** on.
 - Every response that joins a cohort with **Alert the team** on sends an alert, so the switch suits a cohort that few responses join.
+- A response can also go to your own systems when it ends, and again for each cohort it joins, whether or not the cohort alerts the team. An owner or admin sets that up on the **Webhooks** screen.
 - The button in an alert's email opens its response even when the results leave it out, as they do a test conversation or a repeat. When the survey no longer has the response, the page says so in its place.
 - A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.
 
