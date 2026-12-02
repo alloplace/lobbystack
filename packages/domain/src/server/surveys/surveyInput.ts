@@ -19,8 +19,12 @@ import { failure, isRecord } from "../requestHelpers";
 // (validateSurveyDefinition). These readers refuse only what can't be a draft
 // at all.
 
-/** A new survey: its name and, when it starts from a template or a suggestion, its first draft. */
-export type SurveyCreateInput = { name: string; draft?: SurveyDefinition };
+/**
+ * A new survey: its name and, when it starts from a template or a suggestion,
+ * its first draft. `template` names the library's template it was installed
+ * from, for the audit row; only Install sets it, never a request.
+ */
+export type SurveyCreateInput = { name: string; draft?: SurveyDefinition; template?: { key: string; version: number; locale: string } };
 
 /** The draft as edited, with the revision the editor started from. */
 export type SurveyDraftEdit = { definition: SurveyDefinition; revision: number };

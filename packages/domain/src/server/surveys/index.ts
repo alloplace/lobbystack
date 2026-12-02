@@ -9,4 +9,5 @@ export * from "./surveyResponses";
 export * from "./surveyResults";
 export * from "./surveyRetention";
 export * from "./surveySnapshot";
+export * from "./surveyTemplates";
 export * from "./surveys";

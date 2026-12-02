@@ -72,8 +72,8 @@ const notFound = () => failure("Survey not found.", 404, "survey_not_found");
 const archived = () => failure("This survey is archived. Restore it to change it.", 409, "survey_archived");
 const draftConflict = () => failure("Someone else changed this survey's draft. Reload it to see their changes.", 409, "survey_draft_conflict");
 
-/** Holds the business's surveys until the transaction ends, so two adds can't both take the last place. */
-async function lockSurveys(tx: DatabaseTransaction, businessId: string): Promise<void> {
+/** Holds the business's surveys until the transaction ends, so two adds can't both take the last place, nor two installs the same name. */
+export async function lockSurveys(tx: DatabaseTransaction, businessId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`surveys:${businessId}`}, 0))`);
 }
 
@@ -211,7 +211,8 @@ async function refreshSnapshotForSurvey(tx: DatabaseTransaction, businessId: str
 
 /**
  * Adds a survey as a draft, empty unless it starts from one. A 409 error once
- * the business keeps the most surveys it may.
+ * the business keeps the most surveys it may. A survey installed from the
+ * template library names its template in the audit row.
  */
 export async function createSurveyInTransaction(
   tx: DatabaseTransaction,
@@ -227,7 +228,7 @@ export async function createSurveyInTransaction(
     ...(input.actorUserId ? { createdByUserId: input.actorUserId } : {}),
   }).returning({ id: surveys.id });
   if (!created) throw new Error("Survey could not be created.");
-  await writeAudit(tx, { businessId, actorUserId: input.actorUserId, eventType: "survey.created", surveyId: created.id, payload: { name: survey.name } });
+  await writeAudit(tx, { businessId, actorUserId: input.actorUserId, eventType: "survey.created", surveyId: created.id, payload: { name: survey.name, ...(survey.template ? { template: survey.template } : {}) } });
   return await requireSurvey(tx, { businessId, surveyId: created.id });
 }
 
