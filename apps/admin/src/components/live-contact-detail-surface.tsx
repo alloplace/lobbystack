@@ -21,6 +21,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
+import { ContactDeleteDialog, type ContactDeleteTarget } from "@/components/contact-delete-dialog";
 import { ContactPasscodeSection, type ContactPasscodeStatus } from "@/components/contact-passcode-section";
 import { CONTACT_CHANNEL_ICONS, ContactChannelIcons } from "@/components/contact-channel-icons";
 import { BackLink, DetailSection, MetadataField, truncateId, useCopiedField } from "@/components/detail-fields";
@@ -129,7 +130,7 @@ export function LiveContactDetailSurface({ contactId }: { contactId: string }) {
   const queryClient = useQueryClient();
   const { copiedField, copy } = useCopiedField();
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ContactDeleteTarget | null>(null);
   const { businesses, business } = useActiveBusiness();
   const canMutate = business ? ["business_owner", "business_admin"].includes(business.role) : false;
   const detail = useQuery({
@@ -140,10 +141,6 @@ export function LiveContactDetailSurface({ contactId }: { contactId: string }) {
   const updateBlock = useMutation({
     mutationFn: (blocked: boolean) => requestJson(`/api/contacts/${encodeURIComponent(contactId)}?businessId=${encodeURIComponent(business!.businessId)}`, { method: "PATCH", body: JSON.stringify({ smsBlocked: blocked }) }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["contact", business?.businessId, contactId] }),
-  });
-  const remove = useMutation({
-    mutationFn: () => requestJson(`/api/contacts/${encodeURIComponent(contactId)}?businessId=${encodeURIComponent(business!.businessId)}`, { method: "DELETE" }),
-    onSuccess: () => router.push("/contacts"),
   });
 
   if (businesses.isLoading || detail.isLoading) return <DetailSkeleton />;
@@ -169,7 +166,7 @@ export function LiveContactDetailSurface({ contactId }: { contactId: string }) {
           <DropdownMenuTrigger render={<Button aria-label={t("table.actions.moreOptions")} size="icon-sm" variant="ghost" />}><Ellipsis /></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem disabled={!canMutate} onClick={() => setBlockDialogOpen(true)}>{contact.operatorBlockedAt ? <ShieldCheck /> : <ShieldBan />}{contact.operatorBlockedAt ? t("detail.blocking.unblockAction") : t("detail.blocking.blockAction")}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!canMutate} onClick={() => setDeleteDialogOpen(true)} variant="destructive"><Trash2 />{t("table.actions.deleteContact")}</DropdownMenuItem>
+            <DropdownMenuItem disabled={!canMutate} onClick={() => setDeleteTarget({ id: contact.id, phone: contact.phone, email: contact.email, calls: data.activityCounts.calls, conversations: data.activityCounts.conversations, appointments: data.activityCounts.appointments })} variant="destructive"><Trash2 />{t("table.actions.deleteContact")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -199,7 +196,7 @@ export function LiveContactDetailSurface({ contactId }: { contactId: string }) {
       </Tabs>
 
       <ConfirmActionDialog cancelLabel={t("detail.blocking.cancel")} confirmLabel={contact.operatorBlockedAt ? t("detail.blocking.unblockConfirm") : t("detail.blocking.blockConfirm")} confirmVariant={contact.operatorBlockedAt ? "default" : "destructive"} description={contact.operatorBlockedAt ? t("detail.blocking.unblockDescription") : t("detail.blocking.blockDescription")} onConfirm={async () => { await updateBlock.mutateAsync(!contact.operatorBlockedAt); }} onOpenChange={(open) => { if (!updateBlock.isPending) setBlockDialogOpen(open); }} open={blockDialogOpen} pending={updateBlock.isPending} title={contact.operatorBlockedAt ? t("detail.blocking.unblockTitle") : t("detail.blocking.blockTitle")} />
-      <ConfirmActionDialog confirmVariant="destructive" cancelLabel={t("table.actions.deleteCancel")} confirmLabel={t("table.actions.deleteConfirm")} description={t("table.actions.deleteDescription")} onConfirm={async () => { await remove.mutateAsync(); }} onOpenChange={(open) => { if (!remove.isPending) setDeleteDialogOpen(open); }} open={deleteDialogOpen} pending={remove.isPending} title={t("table.actions.deleteTitle")} />
+      {business ? <ContactDeleteDialog businessId={business.businessId} onClose={() => setDeleteTarget(null)} onDeleted={() => router.push("/contacts")} target={deleteTarget} /> : null}
     </div>
   );
 }

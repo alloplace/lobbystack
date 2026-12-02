@@ -7,7 +7,7 @@ const article: HelpArticle = {
   summary: "Review the calls made to your AI receptionist, find one by name, number or topic, listen to recordings and open a call to see what was said.",
   screenPaths: ["/calls"],
   location: ["Sidebar", "General", "Calls"],
-  access: "Everyone on the team can see the calls, search them and play their recordings. Archiving a call, which hides it from this list, is done on the call's own page by owners and admins.",
+  access: "Everyone on the team can see the calls, search them and play their recordings. Archiving a call, which hides it from this list, and deleting one for good are done on the call's own page by owners and admins.",
   purpose: [
     "The Calls screen lists your business's calls, newest first, except the ones archived, so you can see who called, what they wanted and how each call ended.",
     "It covers phone calls to your business number and calls made in a web browser: calls from the website widget and the test calls your team makes from the dashboard.",
@@ -70,6 +70,14 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "Delete a call for good",
+      steps: [
+        "Select the call to open its page.",
+        "Select **Delete**, then confirm with **Delete call**. Only owners and admins can do this.",
+        "**Call deleted.** shows, and you return to **Calls**, where the call no longer shows. Its transcript, recording and summary are gone for good.",
+      ],
+    },
+    {
       title: "Open an archived call",
       steps: [
         "Open **Contacts** in the sidebar and select the caller.",
@@ -82,6 +90,7 @@ const article: HelpArticle = {
     "Phone numbers are saved with their country code and without spaces, so search for a number by its digits alone, such as 5551234.",
     "Archived calls are left out of this list and its search, but they still count on **Home**, on the **Analytics** screen and in your usage. The caller's **Activity** tab on the **Contacts** screen still lists them, marked **Archived**.",
     "Recordings, transcripts and summaries are kept for a limited time that depends on your plan. After that, the call stays in the list without them.",
+    "A deleted call is gone for good from this list, from **Home** and from the **Analytics** screen, but your usage and bill stay the same.",
     "Every call tells the caller, right after the greeting, that they're speaking with an AI and that the call is recorded and transcribed. Owners and admins can turn this off with **Tell callers about AI and recording** on the **AI settings** screen, when they tell callers another way.",
     "Calls from a blocked contact are hung up right away, and the list shows that the call was blocked. Block or unblock a caller on their page on the **Contacts** screen.",
     "Times show in your device's time zone, in the **Time format** chosen on the **Preferences** screen.",
@@ -113,7 +122,7 @@ const article: HelpArticle = {
     },
     {
       question: "Can I delete a call?",
-      answer: "No, calls can't be deleted. To hide one from this list, such as a test call, an owner or admin can archive it on the call's page. Nothing is deleted, and the call can be restored.",
+      answer: "Yes. An owner or admin can delete a call that has ended with **Delete** on its page. The call goes for good, with its transcript, recording, summary and follow-ups, and it can't be undone. To only hide a call from this list, such as a test call, archive it instead: nothing is deleted, and the call can be restored.",
     },
     {
       question: "Why can't I see the Receptionist column or the receptionist filter?",
@@ -121,7 +130,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["call-details", "home", "contacts", "contact-details", "analytics", "ai-settings", "ai-agents", "preferences"],
-  keywords: ["call log", "call history", "phone calls", "web calls", "recordings", "listen to calls", "play recording", "search calls", "missed calls", "live calls", "call list", "archived calls", "filter by receptionist"],
+  keywords: ["call log", "call history", "phone calls", "web calls", "recordings", "listen to calls", "play recording", "search calls", "missed calls", "live calls", "call list", "archived calls", "delete call", "filter by receptionist"],
 };
 
 export default article;

@@ -184,6 +184,17 @@
       "restored": "Call restored.",
       "restoreFailed": "Couldn't restore the call."
     },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete this call?",
+      "description": "The call is removed for good, with its transcript, recording, summary, follow-ups and the messages taken during it. Your usage and bill stay the same. To only hide it from Calls, archive it instead.",
+      "descriptionCallerOnly": "The call is removed for good, with its transcript, recording, summary, follow-ups and the messages taken during it, and so is the caller's contact when this is their only call. Your usage and bill stay the same.",
+      "cancel": "Cancel",
+      "confirm": "Delete call",
+      "done": "Call deleted.",
+      "failed": "Couldn't delete the call.",
+      "inProgress": "This call is still going on. You can delete it once it ends."
+    },
     "details": {
       "outcomeTitle": "Outcome",
       "followUpTitle_one": "Follow-up task",

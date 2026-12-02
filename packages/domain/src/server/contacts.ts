@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from "
 import { appointments, auditLogs, calls, contacts, conversations, enqueueOutbox, messages, searchPattern, services, smsConsentEvents, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
+import { contactHistoryInTransaction, deleteCallInTransaction, isCallerOnlyContact } from "./callDeletion";
 import { contactPasscodeStatusInTransaction } from "./contactPasscodes";
 import type { DomainContext } from "./context";
 
@@ -157,24 +158,32 @@ export async function getContactDetail(
   });
 }
 
-/** The dashboard can delete standalone contacts; linked history must remain intact. */
+/**
+ * Deletes a contact for the dashboard, owners and admins only. A caller-only
+ * contact (isCallerOnlyContact: a website caller, or a phone caller whose
+ * number was hidden) goes with its calls, which deleteCallInTransaction
+ * deletes for good and which must all have ended. Any other contact, and a
+ * caller-only one with a chat or an appointment, is refused with 409
+ * `contact_has_history` while calls, conversations or appointments point at
+ * it, so its history stays complete. False when the business has no such
+ * contact.
+ */
 export async function deleteContact(
   context: DomainContext,
   input: { userId: string; businessId: string; contactId: string },
 ): Promise<boolean> {
   return await withBusinessTransaction(context.db, { ...input, actorType: "operator" }, async tx => {
     await requireBusinessAdmin(tx, input);
-    const contact = (await tx.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId))).limit(1).for("update"))[0];
+    const contact = (await tx.select({ id: contacts.id, phone: contacts.phone, email: contacts.email }).from(contacts).where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId))).limit(1).for("update"))[0];
     if (!contact) return false;
-    const linkedCalls = await tx.select({ id: calls.id }).from(calls).where(and(eq(calls.businessId, input.businessId), eq(calls.contactId, input.contactId))).limit(1);
-    // Also count chats from the contact's widget visitors, so a chat that is not
-    // attributed yet keeps the contact, and its visitor link, in place.
-    const linkedConversations = await tx.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.businessId, input.businessId), or(eq(conversations.contactId, input.contactId), sql`${conversations.widgetVisitorId} in (select "linked_visitors"."id" from "widget_visitors" as "linked_visitors" where "linked_visitors"."business_id" = ${input.businessId} and "linked_visitors"."contact_id" = ${input.contactId})`))).limit(1);
-    const linkedAppointments = await tx.select({ id: appointments.id }).from(appointments).where(and(eq(appointments.businessId, input.businessId), eq(appointments.contactId, input.contactId))).limit(1);
-    if (linkedCalls.length || linkedConversations.length || linkedAppointments.length) {
-      throw Object.assign(new Error("This contact can't be deleted because it still has linked conversations or appointments."), { status: 409 });
+    const ownCalls = isCallerOnlyContact(contact) ? await tx.select({ id: calls.id }).from(calls).where(and(eq(calls.businessId, input.businessId), eq(calls.contactId, contact.id))) : [];
+    for (const call of ownCalls) await deleteCallInTransaction(tx, { businessId: input.businessId, callId: call.id, userId: input.userId, source: "contact", deleteEmptyContact: false });
+    const history = await contactHistoryInTransaction(tx, { businessId: input.businessId, contactId: contact.id });
+    if (history.calls || history.conversations || history.appointments) {
+      throw Object.assign(new Error("This contact can't be deleted while it has calls, conversations or appointments."), { status: 409, code: "contact_has_history" });
     }
     await tx.delete(contacts).where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId)));
+    await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.userId, eventType: "contact.deleted", entityType: "contact", entityId: contact.id, payload: { source: "contacts", calls: ownCalls.length } });
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "contact", aggregateId: input.contactId, dedupeKey: `contact:${input.contactId}:deleted`, payload: { type: "conversation.updated", entityId: input.contactId } });
     return true;
   });

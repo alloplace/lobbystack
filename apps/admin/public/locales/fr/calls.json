@@ -184,6 +184,17 @@
       "restored": "Appel restauré.",
       "restoreFailed": "Impossible de restaurer l'appel."
     },
+    "delete": {
+      "action": "Supprimer",
+      "title": "Supprimer cet appel ?",
+      "description": "L'appel est supprimé définitivement, avec sa transcription, son enregistrement, son résumé, ses tâches de suivi et les messages pris pendant l'appel. Votre consommation et votre facture ne changent pas. Pour seulement le masquer dans Appels, archivez-le.",
+      "descriptionCallerOnly": "L'appel est supprimé définitivement, avec sa transcription, son enregistrement, son résumé, ses tâches de suivi et les messages pris pendant l'appel, ainsi que le contact de l'appelant si c'est son seul appel. Votre consommation et votre facture ne changent pas.",
+      "cancel": "Annuler",
+      "confirm": "Supprimer l'appel",
+      "done": "Appel supprimé.",
+      "failed": "Impossible de supprimer l'appel.",
+      "inProgress": "Cet appel est encore en cours. Vous pourrez le supprimer une fois qu'il sera terminé."
+    },
     "details": {
       "outcomeTitle": "Résultat",
       "followUpTitle_one": "Tâche de suivi",

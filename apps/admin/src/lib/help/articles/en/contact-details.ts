@@ -132,8 +132,9 @@ const article: HelpArticle = {
       title: "Delete the contact",
       steps: [
         "Open **More options** at the top right of the page and select **Delete contact**.",
-        "In the **Delete contact?** dialog, confirm with **Delete contact**.",
-        "The contact is removed for good, and the **Contacts** list opens. A contact with calls, conversations or appointments can't be deleted: the dialog stays open, and **Something went wrong. Please try again.** shows.",
+        "**Delete contact?** says what goes with it. A **Web caller** or **Phone caller** contact, who left no number or email, goes together with its calls. Confirm with **Delete contact**, or select **Cancel**.",
+        "**Contact deleted.** shows, and the **Contacts** list opens.",
+        "A contact with a number or email that has calls, conversations or appointments can't be deleted, nor can a **Web caller** with an appointment. The dialog then reads **This contact can't be deleted** and says why. Select **Close**.",
       ],
     },
   ],
@@ -145,7 +146,8 @@ const article: HelpArticle = {
     "Five wrong PINs in a row, across calls, lock the PIN until someone sets a new one. Nobody is alerted when that happens, so check here when a customer says their PIN stopped working.",
     "In a text conversation where the contact has texted you, your team's replies reach them even when they never agreed to texts or said no, unless they texted STOP or are blocked.",
     "Blocking stops every text to the contact and hangs up their phone calls at once. It doesn't stop website chats or calls from a browser.",
-    "A contact with calls, conversations or appointments can't be deleted, so your history stays complete.",
+    "A contact with a phone number or email can't be deleted while it has calls, conversations or appointments, so your history stays complete. To remove one call, such as a test call, delete it from its own page.",
+    "A **Web caller** or **Phone caller** contact holds nothing but its calls, so deleting it deletes them too, for good: their transcripts, recordings, summaries, follow-ups and the messages taken during them. Your usage and bill stay the same. It stays while it has an appointment.",
     "The page shows what was on record when it opened. Reload it to see a call or message that came in since.",
     "With several AI agents, the page shows the contact's calls, messages and appointments with every receptionist together, without saying which one answered.",
   ],
@@ -167,8 +169,20 @@ const article: HelpArticle = {
       answer: "Only owners and admins can set PINs, and block or delete contacts. Ask an owner or admin, or ask them to change your role on the **Team** screen.",
     },
     {
-      question: "Deleting or blocking shows Something went wrong. Please try again.",
-      answer: "The change didn't go through, and the dialog stays open. On this page the message doesn't say why. A contact with calls, conversations or appointments can't be deleted, because they keep it in your records: select **Cancel**, and block the contact instead to stop hearing from the person. If blocking or unblocking failed, select **Cancel**, reload the page and try again.",
+      question: "Why can't this contact be deleted?",
+      answer: "Its calls, conversations or appointments keep your records complete, so the dialog says **This contact can't be deleted** instead of asking. Select **Close**. To stop hearing from the person, block the contact. To remove a call you don't want to keep, open it from the **Activity** tab and select **Delete** on its page.",
+    },
+    {
+      question: "Deleting shows One of its calls is still going on. Try again once it ends.",
+      answer: "The contact is on a call right now, and a call can't be deleted while it's going on. Nothing was deleted. Try again once the call ends.",
+    },
+    {
+      question: "Deleting shows It has calls, conversations or appointments, so it can't be deleted.",
+      answer: "Something came in after the page opened, such as a website chat, so the contact now has history it keeps. Nothing was deleted. Select **Cancel** and reload the page to see it.",
+    },
+    {
+      question: "Deleting shows Couldn't delete the contact, or blocking shows Something went wrong. Please try again.",
+      answer: "The change didn't go through, and the dialog stays open. Select **Cancel**, reload the page and try again.",
     },
     {
       question: "Setting or removing a PIN shows The PIN couldn't be saved or The PIN couldn't be removed.",

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { completeVoiceFollowUpTasks, getCallDetail, requestCallTranslation, setCallArchived, setCallCallerBlocked } from "@lobbystack/domain";
+import { completeVoiceFollowUpTasks, deleteCall, getCallDetail, requestCallTranslation, setCallArchived, setCallCallerBlocked } from "@lobbystack/domain";
 import { isUuid } from "@lobbystack/shared";
 import { asApiResponse, jsonError, readJson, requireOperatorBusiness } from "@/lib/api-helpers";
 import { createDomainContext } from "@/lib/domain-context";
@@ -46,6 +46,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ca
       return archived ? NextResponse.json(archived) : jsonError("Call not found.", 404, "not_found");
     }
     return NextResponse.json(await completeVoiceFollowUpTasks(createDomainContext(), { userId: session.user.id, businessId, callId, ...(inboxItemId ? { inboxItemId } : {}) }));
+  } catch (error) {
+    return asApiResponse(error);
+  }
+}
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ callId: string }> }) {
+  try {
+    const { session, businessId } = await requireOperatorBusiness(request);
+    const { callId } = await params;
+    if (!isUuid(callId)) return jsonError("Call not found.", 404, "not_found");
+    // Deletes an ended call for good, with what is only about it; 409 call_in_progress while it runs.
+    const deleted = await deleteCall(createDomainContext(), { userId: session.user.id, businessId, callId });
+    return deleted ? NextResponse.json(deleted) : jsonError("Call not found.", 404, "not_found");
   } catch (error) {
     return asApiResponse(error);
   }
