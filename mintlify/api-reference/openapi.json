@@ -17587,7 +17587,7 @@
       "get": {
         "operationId": "listSurveyResponses",
         "summary": "List a survey's responses",
-        "description": "Newest first, each with its answers. The team's own test conversations and repeats are left out unless asked for, as on the survey's results page. A response names its respondent only when they agreed to be contacted about their answers.",
+        "description": "Newest first, each with its answers. The team's own test conversations and repeats are left out unless asked for, as on the survey's results page. A response names its respondent only when they agreed to be contacted about their answers. A response is deleted 13 months after it started, with its answers, unless the deployment has turned content retention off.",
         "tags": [
           "Surveys"
         ],
