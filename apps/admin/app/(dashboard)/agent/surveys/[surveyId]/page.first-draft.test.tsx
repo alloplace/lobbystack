@@ -147,7 +147,7 @@ describe("writing a first draft", () => {
     expect(surveys.calls.filter((call) => call.method !== "GET").map((call) => call.path)).toEqual([FIRST_DRAFT]);
     expect(surveys.survey(ID)!.draft.questions).toEqual([]);
 
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0]!);
     await waitFor(() => expect(surveys.requests("PATCH", PATH)).toHaveLength(1));
     expect(surveys.requests("PATCH", PATH)[0]!.body).toMatchObject({ name: "Dental visit", draft: written() });
   });
@@ -158,7 +158,7 @@ describe("writing a first draft", () => {
     await write(await describe_(WORDS));
     await closed();
     expect(shortNames()).toEqual(["Recommend", "Main reason"]);
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0]!);
     await waitFor(() => expect(surveys.requests("PATCH", PATH)).toHaveLength(1));
     const patch = surveys.requests("PATCH", PATH)[0]!.body!;
     expect(patch.draft).toEqual(written());

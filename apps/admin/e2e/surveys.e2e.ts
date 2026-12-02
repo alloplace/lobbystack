@@ -15,6 +15,9 @@ const password = "Surveys-Password-123!";
 const prefix = "surveys";
 const copy = surveysCopy;
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((result, [key, value]) => result.replaceAll(`{{${key}}}`, String(value)), text);
+// The editor's buttons stand twice: in its header, and again under its last card for whoever stopped typing there.
+const headerButton = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first();
+const lowerButton = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).last();
 
 function migrator() {
   const databaseUrl = process.env.REPLACEMENT_E2E_DATABASE_URL;
@@ -156,9 +159,10 @@ test("an owner writes a survey, publishes it for a receptionist of its own, then
     await expect(page).toHaveURL(new RegExp(`/agent/surveys/${surveyId}$`));
     await expect(page.getByLabel(copy.fields.purpose, { exact: true })).toHaveValue("To hear how your visit went");
 
-    // Saving keeps the draft; no conversation uses it yet.
+    // Saving keeps the draft; no conversation uses it yet. The header and the end of the form both offer it.
+    await expect(page.getByRole("button", { name: copy.editor.save, exact: true })).toHaveCount(2);
     let saved = changed(surveyId, "PATCH");
-    await page.getByRole("button", { name: copy.editor.save, exact: true }).click();
+    await headerButton(page, copy.editor.save).click();
     expect((await saved).ok()).toBe(true);
     await expect(page.getByText(copy.toast.saved, { exact: true })).toBeVisible();
     let row = await stored(surveyId);
@@ -176,15 +180,18 @@ test("an owner writes a survey, publishes it for a receptionist of its own, then
     await offered.filter({ hasText: "Survey line" }).click();
     await page.keyboard.press("Escape");
 
-    // Publishing saves that first, then makes the draft the questions new conversations get.
+    // Publishing saves that first, then makes the draft the questions new conversations get. The buttons under the
+    // last card do it from where the receptionist was chosen, with nothing to scroll back to.
     saved = changed(surveyId, "PATCH");
     const published = changed(surveyId, "POST");
-    await page.getByRole("button", { name: copy.editor.publish, exact: true }).click();
+    await lowerButton(page, copy.editor.publish).click();
     expect((await saved).ok()).toBe(true);
     expect((await published).ok()).toBe(true);
     await expect(page.getByText(copy.toast.published, { exact: true })).toBeVisible();
     await expect(page.getByText(copy.status.running, { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: copy.editor.publishChanges, exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: copy.editor.publishChanges, exact: true })).toHaveCount(2);
+    await expect(headerButton(page, copy.editor.publishChanges)).toBeDisabled();
+    await expect(lowerButton(page, copy.editor.publishChanges)).toBeDisabled();
     row = await stored(surveyId);
     let versions = await versionsOf(surveyId);
     expect(versions.map((entry) => entry.version)).toEqual([1]);
@@ -197,15 +204,21 @@ test("an owner writes a survey, publishes it for a receptionist of its own, then
     await expect(page.getByLabel(copy.fields.purpose, { exact: true })).toHaveValue("To hear how your visit went");
     await expect(question(2).getByLabel(copy.questions.label, { exact: true })).toHaveValue("What went wrong");
     await expect(page.getByText(/^Version 1 is running, published /)).toBeVisible();
-    await expect(page.getByRole("button", { name: copy.editor.publishChanges, exact: true })).toBeDisabled();
+    await expect(headerButton(page, copy.editor.publishChanges)).toBeDisabled();
     await expect(page.getByText(copy.table.unpublishedChanges, { exact: true })).toHaveCount(0);
 
     // A question that conversations already answer keeps its key under a new short name, and the published version doesn't change.
     await question(1).getByLabel(copy.questions.label, { exact: true }).fill("Likely to recommend");
     await expect(page.getByText(copy.table.unpublishedChanges, { exact: true })).toBeVisible();
     saved = changed(surveyId, "PATCH");
-    await page.getByRole("button", { name: copy.editor.save, exact: true }).click();
+    await lowerButton(page, copy.editor.save).click();
     expect((await saved).ok()).toBe(true);
+    // The message that it was saved shows at the far end of the window's foot. The lower buttons start their row, so it
+    // covers none of them, the menu at the row's end included.
+    const message = page.locator("[data-sonner-toast]").filter({ hasText: copy.toast.saved }).last();
+    await expect(message).toBeVisible();
+    const [messageBox, menuBox] = [await message.boundingBox(), await menuOf("Visit survey").last().boundingBox()];
+    expect(menuBox!.x + menuBox!.width).toBeLessThan(messageBox!.x);
     draft = (await stored(surveyId)).draft as unknown as StoredDefinition;
     expect(draft.questions.map((entry) => [entry.key, entry.label])).toEqual([["recommend", "Likely to recommend"], ["what_went_wrong", "What went wrong"]]);
     versions = await versionsOf(surveyId);
@@ -261,9 +274,11 @@ test("an owner writes a survey, publishes it for a receptionist of its own, then
     await page.getByLabel(copy.page.view, { exact: true }).selectOption("current");
     await expect(rowOf("Visit survey")).toContainText(copy.table.noReceptionists);
 
-    // A survey that was never published can be deleted from its editor, which goes back to the list.
+    // A survey that was never published can be deleted from its editor, which goes back to the list. The editor has
+    // its menu twice, and this is the one under the last card.
     const scratchId = await addSurvey("Scratch");
-    await menuOf("Scratch").click();
+    await expect(menuOf("Scratch")).toHaveCount(2);
+    await menuOf("Scratch").last().click();
     await page.getByRole("menuitem", { name: copy.actions.delete, exact: true }).click();
     confirm = page.getByRole("alertdialog");
     await expect(confirm.getByText(fill(copy.delete.title, { name: "Scratch" }), { exact: true })).toBeVisible();
@@ -368,7 +383,7 @@ test("an owner has AI write a survey's first draft, changes it, saves it and pub
     // Its owner changes what the model wrote, and saves the draft as any other.
     await question(2).getByLabel(copy.questions.label, { exact: true }).fill("Why");
     const saved = changed("PATCH");
-    await page.getByRole("button", { name: copy.editor.save, exact: true }).click();
+    await headerButton(page, copy.editor.save).click();
     expect((await saved).ok()).toBe(true);
     await expect(page.getByText(copy.toast.saved, { exact: true })).toBeVisible();
     const draft = (await stored()).draft as unknown as StoredDefinition;
@@ -385,7 +400,7 @@ test("an owner has AI write a survey's first draft, changes it, saves it and pub
 
     // Once conversations can answer the survey, its questions keep their names, so no new draft is offered.
     const published = changed("POST");
-    await page.getByRole("button", { name: copy.editor.publish, exact: true }).click();
+    await headerButton(page, copy.editor.publish).click();
     expect((await published).ok()).toBe(true);
     await expect(page.getByText(copy.toast.publishedUnassigned, { exact: true })).toBeVisible();
     await expect(offer).toHaveCount(0);

@@ -47,7 +47,7 @@ type Api = ReturnType<typeof fakeSurveyApi>;
 /** Saves the draft and gives it as it was sent. */
 async function saved(api: Api): Promise<SurveyDefinition> {
   const before = api.requests("PATCH", PATH).length;
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0]!);
   await waitFor(() => expect(api.requests("PATCH", PATH)).toHaveLength(before + 1));
   return api.requests("PATCH", PATH).at(-1)!.body!.draft as SurveyDefinition;
 }
@@ -147,7 +147,7 @@ describe("a survey's questions", () => {
     expect(shortNames()).toEqual(["Recommend", "What went wrong", "Visit type"]);
     expect(screen.queryByRole("region")).toBeNull();
     // Back where it was, there is nothing to save.
-    expect(isOff(screen.getByRole("button", { name: "Save" }))).toBe(true);
+    expect(isOff(screen.getAllByRole("button", { name: "Save" })[0]!)).toBe(true);
 
     await userEvent.click(screen.getByRole("button", { name: "Move question 3 up" }));
     expect((await saved(api)).questions.map((entry) => entry.key)).toEqual(["recommend", "visit_type", "what_went_wrong"]);
@@ -426,7 +426,7 @@ describe("who asks", () => {
     expect(screen.getByRole("link", { name: "Add a receptionist" }).getAttribute("href")).toBe("/agent/receptionists?add=1");
 
     await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: /Survey line/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0]!);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Saved."));
     expect(api.requests("PATCH", PATH).map((call) => call.body)).toEqual([{ receptionistIds: [SURVEY_LINE.id] }]);
     expect(api.requests("GET", "/api/surveys").map((call) => call.query.toString())).toContain("businessId=business");
@@ -436,7 +436,7 @@ describe("who asks", () => {
     const api = fakeSurveyApi({ surveys: [draftSurvey({ status: "active", currentVersion: surveyVersion(1), receptionistIds: [SURVEY_LINE.id] })], receptionists: [FRONT_DESK, SURVEY_LINE] });
     await openEditor();
     await userEvent.click(await screen.findByRole("button", { name: "Remove Survey line" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0]!);
     await waitFor(() => expect(api.requests("PATCH", PATH).map((call) => call.body)).toEqual([{ receptionistIds: [] }]));
     expect(await screen.findByText("No receptionist")).toBeTruthy();
   });

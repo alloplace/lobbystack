@@ -62,15 +62,20 @@ const posts = (api: Api) => api.requests("POST", PATH).map((call) => call.body);
 const changes = (api: Api) => api.calls.filter((call) => call.method !== "GET").map((call) => [call.method, call.body]);
 
 const field = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
-const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+// The editor's buttons stand twice, in its header and again under its last card: these are the header's.
+const button = (name: string) => screen.getAllByRole("button", { name })[0] as HTMLButtonElement;
+/** The same button under the last card. */
+const lowerButton = (name: string) => screen.getAllByRole("button", { name })[1] as HTMLButtonElement;
+/** The link to the results, once the editor shows it: the header's, or the one under the last card. */
+const resultsLink = async (row: 0 | 1 = 0) => (await screen.findAllByRole("link", { name: "Results" }))[row]!;
 const repeatDays = () => screen.getByRole("spinbutton", { name: "Days before the same person counts again" }) as HTMLInputElement;
 const fill = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
 const alerts = () => screen.queryAllByRole("alert").map((alert) => alert.textContent);
 /** The lines of the list above the form of what the draft still needs. */
 const toFinish = () => within(screen.getByRole("region")).getAllByRole("listitem").map((line) => line.textContent);
 const isOff = (control: HTMLElement) => (control as HTMLButtonElement).disabled === true || control.getAttribute("aria-disabled") === "true" || control.hasAttribute("data-disabled");
-async function openMenu() {
-  await userEvent.click(await screen.findByRole("button", { name: "More options for Visit survey" }));
+async function openMenu(row: 0 | 1 = 0) {
+  await userEvent.click((await screen.findAllByRole("button", { name: "More options for Visit survey" }))[row]!);
   return await screen.findByRole("menu");
 }
 const items = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((item) => item.textContent);
@@ -271,11 +276,11 @@ describe("saving a draft", () => {
   it("links a published survey to its results, and asks first when something is unsaved", async () => {
     fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
     await openEditor();
-    const results = await screen.findByRole("link", { name: "Results" });
+    const results = await resultsLink();
     expect(results.getAttribute("href")).toBe(`/agent/surveys/${ID}/results`);
 
     fill(field("What the survey is for"), "To hear how your appointment went");
-    await userEvent.click(screen.getByRole("link", { name: "Results" }));
+    await userEvent.click(await resultsLink());
     const question = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
     expect(testNavigation.router.push).not.toHaveBeenCalled();
     await userEvent.click(within(question).getByRole("button", { name: "Leave" }));
@@ -287,7 +292,7 @@ describe("saving a draft", () => {
     for (const role of ["business_owner", "viewer"]) {
       fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
       await openEditor({ role });
-      await userEvent.click(await screen.findByRole("link", { name: "Results" }));
+      await userEvent.click(await resultsLink());
       expect(screen.queryByRole("alertdialog")).toBeNull();
       expect(testNavigation.router.push).toHaveBeenCalledWith(`/agent/surveys/${ID}/results`);
       cleanup();
@@ -308,7 +313,7 @@ describe("saving a draft", () => {
 
     fakeSurveyApi({ surveys: [runningSurvey({ status: "archived", archivedAt: "2026-11-25T12:00:00Z", receptionistIds: [] })], receptionists: [FRONT_DESK, SURVEY_LINE] });
     await openEditor();
-    expect((await screen.findByRole("link", { name: "Results" })).getAttribute("href")).toBe(`/agent/surveys/${ID}/results`);
+    expect((await resultsLink()).getAttribute("href")).toBe(`/agent/surveys/${ID}/results`);
     expect(button("Restore").disabled).toBe(false);
   });
 
@@ -408,7 +413,7 @@ describe("publishing", () => {
   it("says what each field lacks once its owner asks to publish, and publishes nothing", async () => {
     const api = fakeSurveyApi({ surveys: [surveyDetail("b1", "Visit survey")] });
     await openEditor();
-    await userEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "Publish" }))[0]!);
     expect(toast.error).toHaveBeenCalledWith("Finish what the list at the top names, then publish.");
     expect(alerts()).toEqual(["Say what the survey is for.", "Say who reads the answers.", "Write what the receptionist says first.", "Write what the receptionist says last.", "Add at least one question."]);
     expect(field("What the survey is for").getAttribute("aria-invalid")).toBe("true");
@@ -443,7 +448,7 @@ describe("publishing", () => {
   it("says what a published survey still waits for: a receptionist, or to be resumed", async () => {
     const first = fakeSurveyApi({ surveys: [draftSurvey()] });
     await openEditor();
-    await userEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "Publish" }))[0]!);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Published. Choose a receptionist to start asking."));
     expect(changes(first)).toEqual([["POST", { action: "publish", draftRevision: 1 }]]);
     expect(screen.getByText("No receptionist")).toBeTruthy();
@@ -466,7 +471,7 @@ describe("publishing", () => {
   it("offers to publish again only while the questions differ from the ones running", async () => {
     fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
     await openEditor();
-    const publish = await screen.findByRole("button", { name: "Publish changes" }) as HTMLButtonElement;
+    const publish = (await screen.findAllByRole("button", { name: "Publish changes" }))[0] as HTMLButtonElement;
     expect(publish.disabled).toBe(true);
     expect(screen.queryByText("Unpublished changes")).toBeNull();
 
@@ -490,7 +495,7 @@ describe("publishing", () => {
   it("says why a publication was refused and keeps the survey as it was", async () => {
     const api = fakeSurveyApi({ surveys: [draftSurvey()], reply: (call) => (call.method === "POST" ? { status: 422, body: { error: "Not yet.", code: "survey_incomplete" } } : undefined) });
     await openEditor();
-    await userEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "Publish" }))[0]!);
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(surveysCopy.errors.incomplete));
     expect(toast.success).not.toHaveBeenCalled();
     expect(posts(api)).toEqual([{ action: "publish", draftRevision: 1 }]);
@@ -621,5 +626,147 @@ describe("what a survey is doing", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(surveysCopy.errors.archived));
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("the same buttons under the last card", () => {
+  const RUNNING = ["Results", "Save", "Publish changes", "More options for Visit survey"];
+  const again = () => { cleanup(); closeSurveyPages(); vi.unstubAllGlobals(); vi.clearAllMocks(); };
+  /** The two rows of buttons, the header's first: each control by its name, with whether it can be pressed. */
+  const rows = (names: string[]) => [0, 1].map((row) => names.map((name) => {
+    const control = screen.getAllByRole(name === "Results" ? "link" : "button", { name })[row]!;
+    return `${name}: ${isOff(control) ? "off" : "on"}`;
+  }));
+  const comesAfter = (later: Element, earlier: Element) => Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const buttons = () => screen.queryAllByRole("button", { name: /^(Save|Publish|Restore|More options)/ });
+
+  it("stand in the header and again below the form, in the same state", async () => {
+    fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor();
+    await screen.findByRole("heading", { level: 2, name: "Visit survey" });
+    for (const name of RUNNING) expect(screen.getAllByRole(name === "Results" ? "link" : "button", { name })).toHaveLength(2);
+    const nothingToDo = ["Results: on", "Save: off", "Publish changes: off", "More options for Visit survey: on"];
+    expect(rows(RUNNING)).toEqual([nothingToDo, nothingToDo]);
+    // One row is above the form's first field, the other below its last one.
+    expect(comesAfter(field("Name"), button("Save"))).toBe(true);
+    expect(comesAfter(lowerButton("Save"), repeatDays())).toBe(true);
+    expect(comesAfter(await resultsLink(1), repeatDays())).toBe(true);
+
+    fill(repeatDays(), "7");
+    const toSave = ["Results: on", "Save: on", "Publish changes: off", "More options for Visit survey: on"];
+    expect(rows(RUNNING)).toEqual([toSave, toSave]);
+    fill(field("Closing"), "Thanks, that's all.");
+    const toPublish = ["Results: on", "Save: on", "Publish changes: on", "More options for Visit survey: on"];
+    expect(rows(RUNNING)).toEqual([toPublish, toPublish]);
+  });
+
+  it("save, publish and pause from the lower row as from the header", async () => {
+    const api = fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor();
+    fill(await screen.findByRole("spinbutton", { name: "Days before the same person counts again" }), "7");
+    await userEvent.click(lowerButton("Save"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Saved."));
+    expect(changes(api)).toEqual([["PATCH", { repeatDays: 7 }]]);
+    await waitFor(() => expect(rows(["Save"])).toEqual([["Save: off"], ["Save: off"]]));
+
+    fill(field("Closing"), "Thanks, that's all.");
+    await userEvent.click(lowerButton("Publish changes"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Published. New conversations get these questions."));
+    expect(changes(api).slice(1)).toEqual([
+      ["PATCH", { draft: { ...visitDraft(), closing: "Thanks, that's all." }, draftRevision: 1 }],
+      ["POST", { action: "publish", draftRevision: 2 }],
+    ]);
+    await waitFor(() => expect(rows(["Publish changes"])).toEqual([["Publish changes: off"], ["Publish changes: off"]]));
+
+    expect(items(await openMenu(1))).toEqual(["Pause", "Archive"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Pause" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Visit survey paused. Its receptionists answer as usual."));
+    expect(posts(api).at(-1)).toEqual({ action: "pause" });
+  });
+
+  it("ask once before the lower menu archives, and restore from the lower row", async () => {
+    const api = fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor();
+    await userEvent.click(within(await openMenu(1)).getByRole("menuitem", { name: "Archive" }));
+    const questions = await screen.findAllByRole("alertdialog");
+    expect(questions).toHaveLength(1);
+    expect(within(questions[0]!).getByText("Archive Visit survey?")).toBeTruthy();
+    expect(posts(api)).toEqual([]);
+    await userEvent.click(within(questions[0]!).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Visit survey archived."));
+    expect(posts(api)).toEqual([{ action: "archive" }]);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+    // An archived survey keeps its results and has Restore, in both rows.
+    expect(rows(["Results", "Restore"])).toEqual([["Results: on", "Restore: on"], ["Results: on", "Restore: on"]]);
+    expect(buttons()).toHaveLength(2);
+    await userEvent.click(lowerButton("Restore"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Visit survey restored, paused. Choose its receptionists, then resume it."));
+    expect(posts(api)).toEqual([{ action: "archive" }, { action: "restore" }]);
+  });
+
+  it("ask before the lower Results link leaves unsaved changes, as the header's does", async () => {
+    fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor();
+    expect((await resultsLink(1)).getAttribute("href")).toBe(`/agent/surveys/${ID}/results`);
+    fill(field("What the survey is for"), "To hear how your appointment went");
+    await userEvent.click(await resultsLink(1));
+    const question = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    expect(testNavigation.router.push).not.toHaveBeenCalled();
+    await userEvent.click(within(question).getByRole("button", { name: "Leave" }));
+    expect(testNavigation.router.push).toHaveBeenCalledWith(`/agent/surveys/${ID}/results`);
+    expect(testNavigation.router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("show someone who can't change the survey its results twice, and no row at all before there are results", async () => {
+    fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor({ role: "viewer" });
+    expect(await screen.findAllByRole("link", { name: "Results" })).toHaveLength(2);
+    expect(comesAfter(await resultsLink(1), repeatDays())).toBe(true);
+    expect(buttons()).toEqual([]);
+    again();
+
+    fakeSurveyApi({ surveys: [draftSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor({ role: "viewer" });
+    await screen.findByRole("heading", { level: 2, name: "Visit survey" });
+    expect(screen.queryAllByRole("link", { name: "Results" })).toEqual([]);
+    expect(buttons()).toEqual([]);
+    // Nothing stands under the last card, not even an empty row.
+    expect(document.querySelector("form")!.lastElementChild!.contains(repeatDays())).toBe(true);
+  });
+
+  it("say by both rows that someone else saved first, and announce it once", async () => {
+    const theirs = draftSurvey({ draftRevision: 2, draft: { ...visitDraft(), purpose: "Their purpose" } });
+    let refused = false;
+    fakeSurveyApi({
+      surveys: [draftSurvey()],
+      reply: (call) => {
+        if (call.method === "PATCH" && !refused) {
+          refused = true;
+          return { status: 409, body: { error: "The survey changed.", code: "survey_draft_conflict" } };
+        }
+        return refused && call.method === "GET" && call.path === PATH ? { status: 200, body: { survey: theirs } } : undefined;
+      },
+    });
+    await openEditor();
+    fill(await screen.findByRole("textbox", { name: "What the survey is for" }), "My purpose");
+    await userEvent.click(lowerButton("Save"));
+    await waitFor(() => expect(screen.getAllByText(surveysCopy.errors.conflict)).toHaveLength(2));
+    const [upper, lower] = screen.getAllByText(surveysCopy.errors.conflict).map((sentence) => sentence.parentElement!) as [HTMLElement, HTMLElement];
+    // Only the first is an alert, so a screen reader says it once.
+    expect(screen.getAllByRole("alert")).toEqual([upper]);
+    expect(lower.getAttribute("role")).toBeNull();
+    // The first stands under the header, the second between the last card and the lower buttons.
+    expect(comesAfter(field("Name"), upper)).toBe(true);
+    expect(comesAfter(lower, repeatDays())).toBe(true);
+    expect(comesAfter(lowerButton("Save"), lower)).toBe(true);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(field("What the survey is for").value).toBe("My purpose");
+
+    // Either notice reloads, and both go.
+    await userEvent.click(within(lower).getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(field("What the survey is for").value).toBe("Their purpose"));
+    expect(screen.queryByText(surveysCopy.errors.conflict)).toBeNull();
+    expect(rows(["Save"])).toEqual([["Save: off"], ["Save: off"]]);
   });
 });

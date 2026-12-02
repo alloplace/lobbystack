@@ -10,6 +10,7 @@ import { useActiveBusiness } from "@/hooks/use-active-business";
 import { BackLink } from "./detail-fields";
 import { PageSurface } from "./page-surface";
 import { useReceptionistChoices } from "./receptionists/receptionist-choices";
+import { SurveyEditorActions, type SurveyEditorActionsProps } from "./surveys/survey-editor-actions";
 import { SurveyEditorContext } from "./surveys/survey-editor-context";
 import { SurveyEditorHeader } from "./surveys/survey-editor-header";
 import { surveyErrorCode } from "./surveys/survey-errors";
@@ -31,7 +32,8 @@ import { Skeleton } from "./ui/skeleton";
 // before Publish: the receptionists keep asking the published questions. The
 // name, who asks and the days before a person counts again apply when saved.
 // A survey that was never published starts with a card that has AI write a
-// first draft into the editor (surveys/survey-first-draft.tsx).
+// first draft into the editor (surveys/survey-first-draft.tsx). The header's
+// buttons stand again under the last card, since a survey's form is long.
 
 export function LiveSurveyEditorSurface({ surveyId }: { surveyId: string }) {
   const { t } = useTranslation(["surveys", "agent"]);
@@ -78,31 +80,28 @@ function SurveyEditor({ businessId, canManage, survey }: { businessId: string; c
   const others = (surveys.data?.surveys ?? []).filter((entry) => entry.id !== survey.id);
   // Without the other surveys the editor still offers every receptionist: the server refuses one that is taken.
   const placement = choices.isError ? "unavailable" : choices.isPending || surveys.isPending ? "loading" : "ready";
+  // One set of values for the buttons in the header and for the same buttons under the last card.
+  const actions: SurveyEditorActionsProps = {
+    busy: editor.busy,
+    canManage,
+    canSave: editor.canSave,
+    guard: leave.guard,
+    onAction: editor.onAction,
+    onDelete: editor.onDelete,
+    onPublish: () => void editor.onPublish(),
+    saving: editor.saving,
+    survey,
+    unpublished: editor.unpublished,
+  };
+  const reload = () => void editor.reload();
 
   return (
     <SurveyEditorContext.Provider value={context}>
       <SurveyIssuesProvider issues={editor.issues} showAll={editor.attempted}>
         <form className="flex flex-col gap-6" noValidate onSubmit={(event) => { event.preventDefault(); void editor.onSave(); }}>
           <BackLink href={SURVEYS_PATH} label={t("editor.back")} onNavigate={leave.guard(SURVEYS_PATH)} />
-          <SurveyEditorHeader
-            busy={editor.busy}
-            canManage={canManage}
-            canSave={editor.canSave}
-            guard={leave.guard}
-            onAction={editor.onAction}
-            onDelete={editor.onDelete}
-            onPublish={() => void editor.onPublish()}
-            saving={editor.saving}
-            survey={survey}
-            unpublished={editor.unpublished}
-          />
-          {editor.conflict ? (
-            <Alert className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" variant="destructive">
-              <AlertDescription>{t("errors.conflict")}</AlertDescription>
-              {/* The button keeps its own colour inside the notice's. */}
-              <Button className="shrink-0 text-foreground" onClick={() => void editor.reload()} size="sm" type="button" variant="outline">{t("editor.reload")}</Button>
-            </Alert>
-          ) : null}
+          <SurveyEditorHeader {...actions} />
+          {editor.conflict ? <SurveyConflictNotice onReload={reload} /> : null}
           {readOnly ? null : <SurveyIssuesSummary issues={editor.issues} />}
           <SurveyFirstDraftCard businessId={businessId} draft={values.draft} name={values.name} onDraft={setDraft} />
           <SurveyAboutCard draft={values.draft} name={values.name} onDraft={setDraft} onName={(name) => setValues((current) => ({ ...current, name }))} />
@@ -119,9 +118,28 @@ function SurveyEditor({ businessId, canManage, survey }: { businessId: string; c
             repeatDays={values.repeatDays}
             state={placement}
           />
+          {/* Whoever saves from the end of the form sees there too why a save was refused. The lower buttons start
+              their row and don't end it as the header's do: a toast shows at that end of the window and would cover them. */}
+          {editor.conflict ? <SurveyConflictNotice onReload={reload} repeated /> : null}
+          <SurveyEditorActions {...actions} />
           {leave.dialog}
         </form>
       </SurveyIssuesProvider>
     </SurveyEditorContext.Provider>
+  );
+}
+
+/**
+ * The notice that someone else saved the survey first, with the way to read their version. It stands by both rows of
+ * buttons. A screen reader announces the first one, and the one that repeats it isn't announced a second time.
+ */
+function SurveyConflictNotice({ onReload, repeated = false }: { onReload: () => void; repeated?: boolean }) {
+  const { t } = useTranslation("surveys");
+  return (
+    <Alert className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" role={repeated ? undefined : "alert"} variant="destructive">
+      <AlertDescription>{t("errors.conflict")}</AlertDescription>
+      {/* The button keeps its own colour inside the notice's. */}
+      <Button className="shrink-0 text-foreground" onClick={onReload} size="sm" type="button" variant="outline">{t("editor.reload")}</Button>
+    </Alert>
   );
 }
