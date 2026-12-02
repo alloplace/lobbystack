@@ -83,6 +83,37 @@ describe("the start of a chat that runs a survey", () => {
     expect(screen.getByText("To answer by voice, tap “Say Allo!” above. To type, reply below.")).toBeTruthy();
   });
 
+  it("says how long the answers are kept when the settings say so, and nothing about it when they don't", () => {
+    const { show } = start(starting);
+    expect(screen.queryByText(/kept for/)).toBeNull();
+
+    show({ ...starting, survey: surveyChatCard(definition, 13) });
+    const shown = screen.getByRole("region", { name: "Survey" });
+    // Under the line that says an AI asks, and above the way to answer by voice.
+    expect([...shown.querySelectorAll("p")].map((line) => line.textContent).slice(4)).toEqual([
+      "An AI assistant asks the questions and saves your answers. You can skip a question or stop at any time.",
+      "Your answers are kept for 13 months, then deleted.",
+    ]);
+    show({ ...starting, voice: true, survey: surveyChatCard(definition, 13) });
+    expect([...screen.getByRole("region", { name: "Survey" }).querySelectorAll("p")].map((line) => line.textContent).slice(5)).toEqual([
+      "Your answers are kept for 13 months, then deleted.",
+      "To answer by voice, tap “Say Allo!” above. To type, reply below.",
+    ]);
+  });
+
+  it.each([
+    ["fr", 13, "Vos réponses sont conservées 13 mois, puis supprimées."],
+    ["es", 13, "Sus respuestas se conservan 13 meses y después se eliminan."],
+    ["es", 1, "Sus respuestas se conservan 1 mes y después se eliminan."],
+    ["sr", 13, "Vaši odgovori se čuvaju 13 meseci, a zatim se brišu."],
+    ["sr", 3, "Vaši odgovori se čuvaju 3 meseca, a zatim se brišu."],
+    ["sr", 1, "Vaši odgovori se čuvaju 1 mesec, a zatim se brišu."],
+    ["en", 1, "Your answers are kept for 1 month, then deleted."],
+  ] as const)("says it in the widget's language, %s, with the form %i months takes", (locale, months, line) => {
+    start({ ...starting, survey: surveyChatCard(definition, months) }, locale);
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
   it("counts one minute as one", () => {
     start({ ...starting, survey: surveyChatCard({ ...definition, maxMinutes: 1 }) });
     expect(screen.getByText("Takes about 1 minute")).toBeTruthy();

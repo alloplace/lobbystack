@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   keyReceptionistId: null as string | null,
   config: { title: "Acme Dental" } as Record<string, unknown>,
   snapshot: vi.fn(),
+  keptMonths: 13 as number | null,
 }));
 
 vi.mock("@/lib/widget-access", () => ({
@@ -29,6 +30,7 @@ vi.mock("@lobbystack/domain", () => ({
   getWidgetChatAllowance: async () => ({ allowed: true, plan: "scale" }),
   getWebVoiceBillingAllowance: async () => ({ allowed: mocks.voiceAllowed }),
   registerWidgetVisitor: mocks.registerWidgetVisitor,
+  surveyResponsesKeptMonths: () => mocks.keptMonths,
 }));
 
 import { GET } from "./route";
@@ -41,6 +43,7 @@ beforeEach(() => {
   mocks.receptionistId = null;
   mocks.keyReceptionistId = null;
   mocks.config = { title: "Acme Dental" };
+  mocks.keptMonths = 13;
   mocks.snapshot.mockReset();
   mocks.snapshot.mockImplementation(async () => ({ greeting: "Hi! How can we help?", contactChannels: { phoneNumber: "+15145550100" }, ...(mocks.recordingNotice !== undefined ? { recordingNotice: mocks.recordingNotice } : {}) }));
   vi.stubEnv("LIVE_PROTOTYPE_ENABLED", "true");
@@ -113,11 +116,12 @@ describe("GET /api/widget/config", () => {
       format: 1, purpose: "How your visit went", opening: "Thanks for taking our visit survey.", audience: "the store's manager", closing: "Thank you.", closings: [], maxMinutes: 2,
       questions: [{ key: "recommend", label: "Recommend", ask: "How likely are you to recommend us?", type: "nps", required: true }, { key: "why", label: "Why", ask: "Why is that?", type: "text", required: false }],
     };
-    mocks.snapshot.mockResolvedValueOnce({ greeting: "Hi, Kitsilano store!", contactChannels: {}, recordingNotice: true, receptionist: { id: kitsilano, name: "Kitsilano", isDefault: false }, survey: { id: "survey-1", versionId: "version-3", version: 3, definition } });
+    const running = { greeting: "Hi, Kitsilano store!", contactChannels: {}, recordingNotice: true, receptionist: { id: kitsilano, name: "Kitsilano", isDefault: false }, survey: { id: "survey-1", versionId: "version-3", version: 3, definition } };
+    mocks.snapshot.mockResolvedValueOnce(running);
 
     const body = await (await GET(new Request("http://localhost/api/widget/config", { headers: { authorization: "Bearer token" } }))).json();
 
-    expect(body.survey).toEqual({
+    const card = {
       purpose: "How your visit went",
       audience: "the store's manager",
       minutes: 2,
@@ -128,8 +132,15 @@ describe("GET /api/widget/config", () => {
         es: "Thanks for taking our visit survey. ¿Empezamos?",
         sr: "Thanks for taking our visit survey. Da počnemo?",
       },
-    });
+    };
+    // With how long the answers are kept, since this deployment deletes them after that.
+    expect(body.survey).toEqual({ ...card, keptMonths: 13 });
     expect(JSON.stringify(body)).not.toMatch(/How likely|Why is that|Thank you\.|survey-1|version-3/);
+
+    // A deployment that deletes no content says nothing about it.
+    mocks.keptMonths = null;
+    mocks.snapshot.mockResolvedValueOnce(running);
+    expect((await (await GET(new Request("http://localhost/api/widget/config", { headers: { authorization: "Bearer token" } }))).json()).survey).toEqual(card);
   });
 
   it("offers a call only when one can start", async () => {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getCachedReceptionistSnapshot, getWebVoiceBillingAllowance, getWidgetChatAllowance } from "@lobbystack/domain";
+import { getCachedReceptionistSnapshot, getWebVoiceBillingAllowance, getWidgetChatAllowance, surveyResponsesKeptMonths } from "@lobbystack/domain";
 
 import { asApiResponse } from "@/lib/api-helpers";
 import { createWorkerDomainContext } from "@/lib/domain-context";
@@ -47,7 +47,8 @@ export async function GET(request: Request) {
       // Who answers: the widget's receptionist, or the default one for a paused or archived one.
       ...(snapshot?.receptionist ? { receptionist: { id: snapshot.receptionist.id, name: snapshot.receptionist.name, isDefault: snapshot.receptionist.isDefault } } : {}),
       // A receptionist that runs a survey: what the chat shows of it before the visitor starts, never its questions.
-      ...(snapshot?.survey ? { survey: surveyChatCard(snapshot.survey.definition) } : {}),
+      // Where this deployment deletes responses after their months, the card says after how many.
+      ...(snapshot?.survey ? { survey: surveyChatCard(snapshot.survey.definition, surveyResponsesKeptMonths() ?? undefined) } : {}),
       snapshotPresent: snapshot !== null,
       businessSlug: session.businessSlug,
       // A call button shows only when a call can start: the business has a

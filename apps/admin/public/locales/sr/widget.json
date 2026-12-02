@@ -61,6 +61,9 @@
     "minutes_other": "Traje oko {{count}} minuta",
     "audience": "Ko čita Vaše odgovore: {{audience}}",
     "notice": "Pitanja postavlja AI asistent i čuva Vaše odgovore. Možete da preskočite pitanje ili da prekinete u bilo kom trenutku.",
+    "kept_one": "Vaši odgovori se čuvaju {{count}} mesec, a zatim se brišu.",
+    "kept_few": "Vaši odgovori se čuvaju {{count}} meseca, a zatim se brišu.",
+    "kept_other": "Vaši odgovori se čuvaju {{count}} meseci, a zatim se brišu.",
     "voiceHint": "Da odgovorite glasom, dodirnite „{{button}}“ iznad. Da pišete, odgovorite ispod."
   },
   "errors": {

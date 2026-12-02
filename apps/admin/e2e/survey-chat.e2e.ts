@@ -3,7 +3,7 @@ import { test, expect, type Browser, type BrowserContext } from "@playwright/tes
 import { and, asc, eq } from "drizzle-orm";
 import { billingAccounts, businesses, businessMemberships, businessPublicProfiles, conversations, createDatabaseClient, entryLinkDailyScans, messages, outboxMessages, surveyAnswers, surveyResponses, users, widgetKeys, type Database } from "@lobbystack/db";
 import { createBusiness, createEntryLinkInTransaction, createReceptionistInTransaction, createSurveyInTransaction, publishSurveyInTransaction, refreshBusinessSnapshot, updateSurveyInTransaction } from "@lobbystack/domain";
-import { SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
+import { SURVEY_DEFINITION_FORMAT, SURVEY_RESPONSE_RETENTION_MONTHS, type SurveyDefinition } from "@lobbystack/shared";
 import { startWidgetProvider } from "./fixtures/widget-provider";
 import english from "../public/locales/en/widget.json" with { type: "json" };
 
@@ -146,6 +146,8 @@ test("a website chat takes a visitor through its receptionist's survey and saves
     await expect(card).toContainText(english.survey.minutes_other.replace("{{count}}", "2"));
     await expect(card).toContainText(english.survey.audience.replace("{{audience}}", survey.audience));
     await expect(card).toContainText(english.survey.notice);
+    // The journeys' server deletes old responses, as a deployment does unless it is told not to, so the card says after how long.
+    await expect(card).toContainText(english.survey.kept_other.replace("{{count}}", String(SURVEY_RESPONSE_RETENTION_MONTHS)));
     await expect(frame.getByText(opening, { exact: true })).toBeVisible();
     await expect(frame.getByText(english.chat.welcome, { exact: true })).toHaveCount(0);
     // The settings never carry a question, and looking at the survey starts nothing.

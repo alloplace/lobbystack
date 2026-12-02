@@ -58,6 +58,7 @@ export function WidgetChatStart({ empty, greeting, survey, voice, inCall }: Widg
           {survey.minutes > 0 ? <p>{t("survey.minutes", { count: survey.minutes })}</p> : null}
           {survey.audience ? <p className="line-clamp-2">{t("survey.audience", { audience: survey.audience })}</p> : null}
           <p className="text-zinc-500">{t("survey.notice")}</p>
+          {survey.keptMonths ? <p className="text-zinc-500">{t("survey.kept", { count: survey.keptMonths })}</p> : null}
           {voice ? <p className="text-zinc-500">{t("survey.voiceHint", { button: t("chat.voiceStart") })}</p> : null}
         </section>
       ) : null}
