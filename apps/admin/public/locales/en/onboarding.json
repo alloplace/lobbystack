@@ -201,8 +201,6 @@
     "description": "We'll add starter answers for callers in your industry. You can review, change or remove them on the Knowledge page.",
     "starterKnowledge": "Add starter answers for this industry",
     "starterKnowledgeHint": "Guides, common questions and safety rules written for businesses like yours. Untick this to keep only what you add yourself.",
-    "sourceLabel": "How did you hear about {{appName}}? (optional)",
-    "sourcePlaceholder": "Choose an answer",
     "finish": "Finish",
     "finishing": "Finishing...",
     "skip": "Skip",

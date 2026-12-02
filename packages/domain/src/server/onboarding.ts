@@ -326,7 +326,11 @@ export async function saveOnboardingWebsite(
 export async function submitOnboardingAttribution(
   context: DomainContext,
   input: { userId: string; businessId: string; source?: string | null; referralCode?: string | null },
-  options: { alsoInTransaction?: (tx: DatabaseTransaction) => Promise<void> } = {},
+  options: {
+    alsoInTransaction?: (tx: DatabaseTransaction) => Promise<void>;
+    /** Leaves the saved "How did you hear about us?" answer as it is, for the industry step, which doesn't ask. */
+    keepSavedSource?: boolean;
+  } = {},
 ): Promise<void> {
   if (input.referralCode) {
     // Attribute before the stage moves to complete, so a retry after a failed
@@ -347,7 +351,7 @@ export async function submitOnboardingAttribution(
   await withBusinessTransaction(context.db, { ...input, actorType: "operator" }, async (tx) => {
     await requireBusinessAdmin(tx, input);
     const changed = await tx.update(businesses)
-      .set({ onboardingAttribution: input.source?.trim().slice(0, 120) || null, onboardingStage: "complete", updatedAt: new Date() })
+      .set({ ...(options.keepSavedSource ? {} : { onboardingAttribution: input.source?.trim().slice(0, 120) || null }), onboardingStage: "complete", updatedAt: new Date() })
       .where(and(eq(businesses.id, input.businessId), inArray(businesses.onboardingStage, ["attribution", "complete"])))
       .returning({ id: businesses.id });
     if (!changed.length) {

@@ -26,7 +26,7 @@ import { useTelemetry } from "@/components/product-analytics";
 import { clearAffiliateReferralCode, getStoredAffiliateReferralCode } from "@/lib/affiliate-referral";
 import { cn } from "@/lib/utils";
 
-export type AttributionSource = "ai_assistant" | "newsletter" | "podcast" | "news" | "work" | "school" | "x" | "reddit" | "facebook" | "youtube" | "instagram" | "linkedin" | "google" | "tiktok" | "other";
+type AttributionSource = "ai_assistant" | "newsletter" | "podcast" | "news" | "work" | "school" | "x" | "reddit" | "facebook" | "youtube" | "instagram" | "linkedin" | "google" | "tiktok" | "other";
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
 function XLogo(props: SVGProps<SVGSVGElement>) {
@@ -71,9 +71,6 @@ const options: Array<{ key: AttributionSource; Icon: Icon }> = [
   { key: "tiktok", Icon: Music2 },
   { key: "other", Icon: MessageCircleQuestion },
 ];
-
-/** The answers, in the order the step shows them, for the industry step's own list. */
-export const attributionSources: readonly AttributionSource[] = options.map(({ key }) => key);
 
 export function OnboardingAttributionSurface() {
   const { t } = useTranslation("onboarding");

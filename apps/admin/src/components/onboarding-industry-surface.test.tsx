@@ -104,7 +104,7 @@ describe("onboarding's industry step", () => {
     expect(screen.getByRole("button", { name: "Strata property management" }).getAttribute("aria-pressed")).toBe("true");
     await userEvent.click(finish);
     await waitFor(() => expect(route.router.push).toHaveBeenCalledWith("/"));
-    expect(sent(fetchMock)).toEqual({ industry: "strata_management", starterKnowledge: true, source: null, referralCode: "FRIEND" });
+    expect(sent(fetchMock)).toEqual({ industry: "strata_management", starterKnowledge: true, referralCode: "FRIEND" });
     telemetryRef.current!.expectEvent("web.onboarding.industry_selected", { businessId: "business", industry: "strata_management" });
     expect(telemetryRef.current!.events.some((event) => event.name === "web.onboarding.attribution_submitted")).toBe(false);
   });
@@ -125,19 +125,38 @@ describe("onboarding's industry step", () => {
     const fetchMock = setup();
     await userEvent.click(await screen.findByRole("button", { name: "industry.skip" }));
     await waitFor(() => expect(route.router.push).toHaveBeenCalledWith("/"));
-    expect(sent(fetchMock)).toEqual({ industry: null, starterKnowledge: false, source: null, referralCode: null });
+    expect(sent(fetchMock)).toEqual({ industry: null, starterKnowledge: false, referralCode: null });
     telemetryRef.current!.expectEvent("web.onboarding.industry_skipped", { businessId: "business" });
     expect(telemetryRef.current!.events.some((event) => event.name === "web.onboarding.industry_selected")).toBe(false);
   });
 
-  it("sends the optional answer to how they heard about the product", async () => {
+  it("doesn't ask how they heard about the product, and sends no answer to it", async () => {
     const fetchMock = setup();
-    await userEvent.selectOptions(await screen.findByLabelText("industry.sourceLabel"), "google");
-    await userEvent.click(screen.getByRole("button", { name: "Other local business" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Other local business" }));
+    // The cards, the starter answers checkbox, Finish and Skip are all there is to answer.
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(document.querySelector("select")).toBeNull();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "industry.finish" }));
     await waitFor(() => expect(route.router.push).toHaveBeenCalledWith("/"));
-    expect(sent(fetchMock)).toMatchObject({ industry: "other", source: "google" });
-    telemetryRef.current!.expectEvent("web.onboarding.attribution_submitted", { businessId: "business", source: "google" });
+    expect(Object.keys(sent(fetchMock)).sort()).toEqual(["industry", "referralCode", "starterKnowledge"]);
+    expect(telemetryRef.current!.events.some((event) => event.name === "web.onboarding.attribution_submitted")).toBe(false);
+  });
+
+  it("gives the starter answers card the width of the cards above it, and keeps Finish and Skip in the narrower column", async () => {
+    setup();
+    const card = (await screen.findByRole("checkbox", { name: "industry.starterKnowledge" })).closest<HTMLElement>("[data-slot=surface]")!;
+    const grid = screen.getAllByRole("region")[0]!.parentElement!;
+    // The card sits beside the grid in the step's own column, so it is as wide as the two columns of cards.
+    expect(card.parentElement).toBe(grid.parentElement);
+    expect(card.closest("[class*='max-w-']")).toBeNull();
+    // Its hint is the checkbox's description, as each industry's line is its card's.
+    expect(within(card).getByRole("checkbox").getAttribute("aria-describedby")).toBe(within(card).getByText("industry.starterKnowledgeHint").id);
+    const narrow = screen.getByRole("button", { name: "industry.finish" }).parentElement!;
+    expect(narrow.className).toContain("max-w-xl");
+    expect(narrow.contains(screen.getByRole("button", { name: "industry.skip" }))).toBe(true);
+    expect(narrow.contains(card)).toBe(false);
   });
 
   it("picks an industry from the keyboard", async () => {

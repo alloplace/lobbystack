@@ -8,13 +8,13 @@ import { createDomainContext } from "@/lib/domain-context";
 export const dynamic = "force-dynamic";
 
 // Onboarding's last step where STARTER_KNOWLEDGE_ENABLED is on: the industry
-// picked (null for Skip), whether to add its starter answers, and the optional
-// "How did you hear about us?" answer. Finishes onboarding as the attribution
-// step does.
+// picked (null for Skip) and whether to add its starter answers. Finishes
+// onboarding as the attribution step does, without that step's "How did you
+// hear about us?" answer, which this step doesn't ask. A page loaded before
+// the question went may still send `source`; it is left out, not refused.
 const industryStep = z.object({
   industry: z.string("industry is an industry's key, or null to skip.").trim().min(1).max(64).nullable(),
   starterKnowledge: z.boolean("starterKnowledge is true or false.").optional(),
-  source: z.string().trim().max(120).nullish(),
   referralCode: z.string().trim().max(200).nullish(),
 });
 
@@ -28,7 +28,6 @@ export async function POST(request: Request) {
       businessId,
       industry: body.industry,
       starterKnowledge: body.starterKnowledge ?? true,
-      source: body.source ?? null,
       referralCode: body.referralCode ?? null,
     });
     return NextResponse.json({ ok: true, stage: "complete", ...result });

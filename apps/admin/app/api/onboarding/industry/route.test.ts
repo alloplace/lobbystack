@@ -19,16 +19,22 @@ beforeEach(() => {
 afterEach(() => { vi.resetAllMocks(); });
 
 describe("finishing onboarding on the industry step", () => {
-  it("hands over the industry, the starter answers choice, the attribution answer and the referral code", async () => {
-    const response = await POST(post({ industry: "strata_management", starterKnowledge: false, source: "google", referralCode: "FRIEND" }));
+  it("hands over the industry, the starter answers choice and the referral code", async () => {
+    const response = await POST(post({ industry: "strata_management", starterKnowledge: false, referralCode: "FRIEND" }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, stage: "complete", industry: "strata_management", starterKnowledge: false });
-    expect(mocks.submit).toHaveBeenCalledWith({ db: "app-db" }, { userId: "user-1", businessId: "business-1", industry: "strata_management", starterKnowledge: false, source: "google", referralCode: "FRIEND" });
+    expect(mocks.submit).toHaveBeenCalledWith({ db: "app-db" }, { userId: "user-1", businessId: "business-1", industry: "strata_management", starterKnowledge: false, referralCode: "FRIEND" });
+  });
+
+  it("leaves out an answer to how they heard about the app, which a page loaded before the question went still sends", async () => {
+    const response = await POST(post({ industry: "strata_management", starterKnowledge: true, source: "google", referralCode: null }));
+    expect(response.status).toBe(200);
+    expect(mocks.submit).toHaveBeenCalledWith({ db: "app-db" }, { userId: "user-1", businessId: "business-1", industry: "strata_management", starterKnowledge: true, referralCode: null });
   });
 
   it("adds the starter answers unless asked not to, and takes a null industry as Skip", async () => {
     await POST(post({ industry: "other" }));
-    expect(mocks.submit).toHaveBeenLastCalledWith({ db: "app-db" }, { userId: "user-1", businessId: "business-1", industry: "other", starterKnowledge: true, source: null, referralCode: null });
+    expect(mocks.submit).toHaveBeenLastCalledWith({ db: "app-db" }, { userId: "user-1", businessId: "business-1", industry: "other", starterKnowledge: true, referralCode: null });
     const skipped = await POST(post({ industry: null }));
     expect(await skipped.json()).toMatchObject({ industry: null, starterKnowledge: false });
   });

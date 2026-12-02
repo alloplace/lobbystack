@@ -203,8 +203,6 @@
     "description": "Dodaćemo početne odgovore za pozivaoce iz vaše delatnosti. Možete ih pregledati, izmeniti ili ukloniti na stranici Znanje.",
     "starterKnowledge": "Dodaj početne odgovore za ovu delatnost",
     "starterKnowledgeHint": "Vodiči, česta pitanja i bezbednosna pravila napisani za poslove poput vašeg. Isključite ovo da biste zadržali samo ono što sami dodate.",
-    "sourceLabel": "Kako ste čuli za {{appName}}? (opciono)",
-    "sourcePlaceholder": "Izaberite odgovor",
     "finish": "Završi",
     "finishing": "Završavanje...",
     "skip": "Preskoči",

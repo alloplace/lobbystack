@@ -94,6 +94,14 @@ async function cardColumns(cards: ReturnType<Page["locator"]>): Promise<number> 
   return await cards.evaluateAll((all) => new Set(all.map((card) => Math.round(card.getBoundingClientRect().left))).size);
 }
 
+/** The leftmost and rightmost edges among some elements, to the pixel. */
+async function outerEdges(elements: ReturnType<Page["locator"]>): Promise<{ left: number; right: number }> {
+  return await elements.evaluateAll((all) => {
+    const boxes = all.map((element) => element.getBoundingClientRect());
+    return { left: Math.round(Math.min(...boxes.map((box) => box.left))), right: Math.round(Math.max(...boxes.map((box) => box.right))) };
+  });
+}
+
 /** Where the worker would put the starter guides; nothing in this journey reads them back. */
 function memoryStorage(): BinaryStorageProvider {
   const objects = new Map<string, Uint8Array>();
@@ -149,14 +157,22 @@ test("a new owner picks the industry at the end of onboarding and finds its star
   const finish = page.getByRole("button", { name: "Finish", exact: true });
   await expect(finish).toBeDisabled();
   await page.getByRole("button", { name: "Strata property management" }).click();
-  await expect(page.getByRole("checkbox", { name: "Add starter answers for this industry" })).toBeChecked();
-  await page.getByLabel(/How did you hear about/).selectOption("google");
+  const starter = page.getByRole("checkbox", { name: "Add starter answers for this industry" });
+  await expect(starter).toBeChecked();
+  // Its card is as wide as the two columns of industry cards above it: its edges are theirs, and its label starts where their names do.
+  const starterCard = page.locator("[data-slot=surface]").filter({ has: starter });
+  await expect(starterCard).toHaveCount(1);
+  expect(await outerEdges(starterCard)).toEqual(await outerEdges(cards));
+  expect((await outerEdges(starterCard.locator("label"))).left).toBe((await outerEdges(cards.first().locator('[id$="-name"]'))).left);
+  // The step doesn't ask how the owner heard about the app: the cards, the checkbox, Finish and Skip are all of it.
+  await expect(page.getByText(/How did you hear about/)).toHaveCount(0);
+  await expect(page.locator("main select, main [role=combobox]")).toHaveCount(0);
   await finish.click();
   await expect(page).toHaveURL("/");
 
-  // Finishing saved the industry and the answer, and queued the starter knowledge for the worker.
+  // Finishing saved the industry, with no answer to that question, and queued the starter knowledge for the worker.
   const finished = await stored(email);
-  expect(finished.business).toMatchObject({ industry: "strata_management", onboarding_stage: "complete", onboarding_attribution: "google" });
+  expect(finished.business).toMatchObject({ industry: "strata_management", onboarding_stage: "complete", onboarding_attribution: null });
   expect(finished.loads).toEqual([expect.objectContaining({ industry: "strata_management", status: "queued", origin: "onboarding" })]);
   const loadId = finished.loads[0]!.id;
   expect(finished.jobs).toEqual([{ payload: { loadId } }]);
