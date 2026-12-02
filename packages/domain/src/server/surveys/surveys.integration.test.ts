@@ -33,6 +33,7 @@ import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORM
 
 import { snapshotForReceptionist } from "../../snapshot";
 import { deleteBusiness } from "../businessDeletion";
+import { deleteCall } from "../callDeletion";
 import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
 import { followEntryLink } from "../entryLinks";
 import { loadLatestBusinessSnapshot, refreshBusinessSnapshot } from "../knowledge";
@@ -730,6 +731,57 @@ describe.skipIf(!testUrl)("a call's response to its survey, against PostgreSQL u
       expect(await links()).toEqual([{ callId: null, conversationId: null, contactId: call.contactId }]);
       await tx.delete(contacts).where(eq(contacts.id, call.contactId));
       expect(await links()).toEqual([]);
+    });
+  });
+
+  it("stays in the results when its call is deleted from the call's page, and goes with a website caller, whose contact goes with the call", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await publishedSurvey(tx, cafe);
+      const start = { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, receptionistId: cafe.visitsId };
+      /** Deletes an ended call for good, as the café's owner does from its page. */
+      const deleteFromPage = async (callId: string) => {
+        await as(tx, "lobbystack_app");
+        try {
+          return await deleteCall(cafe.context, { userId: cafe.userId, businessId: cafe.businessId, callId });
+        } finally {
+          await as(tx, null);
+        }
+      };
+      const left = (id: string) => tx.select({ status: surveyResponses.status, callId: surveyResponses.callId, conversationId: surveyResponses.conversationId, contactId: surveyResponses.contactId }).from(surveyResponses).where(eq(surveyResponses.id, id));
+      const words = (id: string) => tx.select({ key: surveyAnswers.questionKey, value: surveyAnswers.value, quote: surveyAnswers.quote }).from(surveyAnswers).where(eq(surveyAnswers.responseId, id));
+
+      // A caller with a number, whose answers were read. The contact stays, and so does the response, with the caller's words and without its call.
+      const phone = await surveyCall(tx, cafe);
+      const read = (await startResponse(tx, cafe, { ...start, channel: "voice", callId: phone.callId }))!;
+      expect(await endCall(tx, cafe, phone.callId, new Date())).toBe(true);
+      expect(await asWorker(tx, () => saveCallSurveyFill(cafe.context, { businessId: cafe.businessId, responseId: read, entries: [{ key: "recommend", status: "answered", value: 9, quote: "Nine, easily.", source: "voice" }], status: "partial" }))).toBe(true);
+      expect(await deleteFromPage(phone.callId)).toEqual({ callId: phone.callId, contactId: phone.contactId, contactDeleted: false });
+      expect(await tx.select({ id: conversations.id }).from(conversations).where(eq(conversations.id, phone.conversationId))).toEqual([]);
+      expect(await left(read)).toEqual([{ status: "partial", callId: null, conversationId: null, contactId: phone.contactId }]);
+      expect(await words(read)).toEqual([{ key: "recommend", value: 9, quote: "Nine, easily." }]);
+
+      // A call deleted before its answers were read leaves a response with nothing to read, which stays as it started.
+      const hasty = await surveyCall(tx, cafe, "+16045550143");
+      const unread = (await startResponse(tx, cafe, { ...start, channel: "voice", callId: hasty.callId }))!;
+      expect(await endCall(tx, cafe, hasty.callId, new Date())).toBe(true);
+      expect(await deleteFromPage(hasty.callId)).toMatchObject({ contactDeleted: false });
+      expect(await left(unread)).toEqual([{ status: "started", callId: null, conversationId: null, contactId: hasty.contactId }]);
+      expect(await asWorker(tx, () => loadSurveyFillInput(cafe.context, { businessId: cafe.businessId, responseId: unread }))).toBeUndefined();
+
+      // A website caller has no number and no email, so the contact holds nothing but the call and goes with it, and the response with the contact.
+      const [visitor] = await tx.insert(contacts).values({ businessId: cafe.businessId }).returning({ id: contacts.id });
+      const [conversation] = await tx.insert(conversations).values({ businessId: cafe.businessId, contactId: visitor!.id, channel: "voice", receptionistId: cafe.visitsId }).returning({ id: conversations.id });
+      const [browser] = await tx.insert(calls).values({ businessId: cafe.businessId, conversationId: conversation!.id, contactId: visitor!.id, provider: "openai_live", providerCallId: `sess_${randomUUID()}`, transport: "web_voice", startedAt: new Date(), receptionistId: cafe.visitsId }).returning({ id: calls.id });
+      const gone = (await startResponse(tx, cafe, { ...start, channel: "web_voice", callId: browser!.id }))!;
+      expect(await endCall(tx, cafe, browser!.id, new Date())).toBe(true);
+      expect(await asWorker(tx, () => saveCallSurveyFill(cafe.context, { businessId: cafe.businessId, responseId: gone, entries: [{ key: "recommend", status: "answered", value: 3, quote: "A three.", source: "voice" }], status: "partial" }))).toBe(true);
+      expect(await left(gone)).toEqual([{ status: "partial", callId: browser!.id, conversationId: conversation!.id, contactId: visitor!.id }]);
+      expect(await deleteFromPage(browser!.id)).toEqual({ callId: browser!.id, contactId: visitor!.id, contactDeleted: true });
+      expect(await left(gone)).toEqual([]);
+      expect(await words(gone)).toEqual([]);
+      // The first caller's response is still there.
+      expect(await left(read)).toHaveLength(1);
     });
   });
 
