@@ -7,5 +7,6 @@ export * from "./surveyInput";
 export * from "./surveyRepeats";
 export * from "./surveyResponses";
 export * from "./surveyResults";
+export * from "./surveyRetention";
 export * from "./surveySnapshot";
 export * from "./surveys";
