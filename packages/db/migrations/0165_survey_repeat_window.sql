@@ -2,7 +2,7 @@
 -- (docs/features/surveys.md).
 --
 -- A survey sets the days before the same person counts again (repeat_days,
--- migration 0160). A person is a phone number, which is a contact, or a
+-- migration 0161). A person is a phone number, which is a contact, or a
 -- browser, which is the visitor the website chat knows it as. A response
 -- already names its contact. This adds its visitor, and, for a response that
 -- repeats another of the same person within those days, the one that counts

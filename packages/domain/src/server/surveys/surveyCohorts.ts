@@ -25,7 +25,7 @@ import { queueSurveyCohortAlertsInTransaction } from "./surveyCohortAlerts";
 import type { SurveyCohortInput, SurveyCohortPatch } from "./surveyCohortInput";
 import { surveyDayAt } from "./surveyResponses";
 
-// A survey's cohorts (migration 0163, docs/features/surveys.md): groups of its
+// A survey's cohorts (migration 0164, docs/features/surveys.md): groups of its
 // responses that a rule defines, such as "0 to 6 on the recommend question".
 //
 // Membership is stored, one row for a response in a cohort, and only the
@@ -83,7 +83,7 @@ export const SURVEY_COHORT_SORT_PAGE = 500;
 
 /** The job that sorts a survey's earlier responses. */
 const SORT_TOPIC = "survey.sortCohorts";
-/** As long as the column that keeps it (migration 0163). */
+/** As long as the column that keeps it (migration 0164). */
 const REASON_MAX_LENGTH = 500;
 /** Rows one statement writes, well under what a statement's parameters allow. */
 const WRITE_BATCH = 1_000;

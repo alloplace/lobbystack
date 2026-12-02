@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migrations 0160 to 0164 add for surveys (docs/features/surveys.md).
+// The tables migrations 0161 to 0165 add for surveys (docs/features/surveys.md).
 // index.ts imports this module, through featureTables.ts, before it defines
 // its own tables, so nothing here may read one of them while this module
 // loads: only the references' callbacks, which Drizzle calls later, do.
@@ -86,7 +86,7 @@ export const surveyPlacements = pgTable(
 );
 
 /**
- * One conversation's response to a survey (migration 0161): the version it
+ * One conversation's response to a survey (migration 0162): the version it
  * was given, where it came from and how far it got. A row starts with the
  * conversation. A website chat saves its answers as they are given; a call's
  * are read from the call afterwards. The survey's version, the receptionist
@@ -110,11 +110,11 @@ export const surveyResponses = pgTable(
     conversationId: uuid("conversation_id").references(() => conversations.id, { onDelete: "set null" }),
     /** The person, when the conversation knows one. Their responses go with them. */
     contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "cascade" }),
-    /** The QR link whose sign brought the respondent, when the conversation came from one (migration 0162). */
+    /** The QR link whose sign brought the respondent, when the conversation came from one (migration 0163). */
     entryLinkId: uuid("entry_link_id"),
-    /** The browser it came from, as the website chat knows it: a chat's visitor, and a browser call's when its page has one (migration 0164). */
+    /** The browser it came from, as the website chat knows it: a chat's visitor, and a browser call's when its page has one (migration 0165). */
     widgetVisitorId: uuid("widget_visitor_id").references(() => widgetVisitors.id, { onDelete: "set null" }),
-    /** For a repeat, the response of the same person that counts in its place (migration 0164, surveyRepeats.ts). One that names none counts. */
+    /** For a repeat, the response of the same person that counts in its place (migration 0165, surveyRepeats.ts). One that names none counts. */
     repeatOf: uuid("repeat_of"),
     /** A call from the dashboard's test button: the team trying its own survey. */
     isTest: boolean("is_test").default(false).notNull(),
@@ -140,7 +140,7 @@ export const surveyResponses = pgTable(
 );
 
 /**
- * One question's place in one response (migration 0162): whether it was
+ * One question's place in one response (migration 0163): whether it was
  * answered, its value in the question's type, and the respondent's own words
  * when they were kept. One row for a question in a response; a new answer
  * replaces it. The response must be the business's own
@@ -169,7 +169,7 @@ export const surveyAnswers = pgTable(
 );
 
 /**
- * A group of a survey's responses that a rule defines (migration 0163): up to
+ * A group of a survey's responses that a rule defines (migration 0164): up to
  * five conditions on answers, joined by all or any, in the shape of shared's
  * surveys/cohorts.ts. Each change of the rule raises `revision`;
  * `appliedRevision` is the one the survey's earlier responses were last
@@ -202,7 +202,7 @@ export const surveyCohorts = pgTable(
 );
 
 /**
- * One response's place in one cohort (migration 0163), with the comparison
+ * One response's place in one cohort (migration 0164), with the comparison
  * that put it there and the cohort's revision whose rule did. Written once a
  * response is over, and again for every response when the cohort's rule
  * changes. The response and the cohort must be the business's own

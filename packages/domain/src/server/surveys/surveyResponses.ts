@@ -10,7 +10,7 @@ import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 // The day of a moment at the business has a module of its own, which the alert for a burst reads without reading this one.
 export { surveyDayAt } from "./surveyDay";
 
-// A conversation's response to the survey it ran (migration 0161,
+// A conversation's response to the survey it ran (migration 0162,
 // docs/features/surveys.md). The row starts with the conversation and names
 // the version it was given: the survey can be published again while a call is
 // under way, and the answers, read from the call once it is over

@@ -163,11 +163,11 @@ export const SCHEMA_MIGRATIONS = [
   "0157_business_activity.sql",
   "0158_conversations_business_waiting_index.sql",
   "0159_conversation_translations.sql",
-  "0160_surveys.sql",
-  "0161_survey_responses.sql",
-  "0162_survey_answers.sql",
-  "0163_survey_cohorts.sql",
-  "0164_survey_repeat_window.sql",
+  "0161_surveys.sql",
+  "0162_survey_responses.sql",
+  "0163_survey_answers.sql",
+  "0164_survey_cohorts.sql",
+  "0165_survey_repeat_window.sql",
 ] as const;
 
 const CONCURRENT_INDEX_DIRECTIVE = /^-- lobbystack:concurrent-index ([a-z][a-z0-9_]*)$/m;

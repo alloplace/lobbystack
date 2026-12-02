@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { DatabaseTransaction } from "@lobbystack/db";
 import { isUuid } from "@lobbystack/shared";
 
-// Which of a survey's responses repeat another (migration 0164,
+// Which of a survey's responses repeat another (migration 0165,
 // docs/features/surveys.md). A survey sets the days before the same person
 // counts again (surveys.repeat_days; 0 counts every response). Within those
 // days a person counts once, by the first response in which they answered

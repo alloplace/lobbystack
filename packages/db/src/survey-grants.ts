@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 
 import type { createDatabaseClient } from "./client";
 
-/** The tables surveys keep (migrations 0160 to 0163), each read and written by the dashboard and by the worker. */
+/** The tables surveys keep (migrations 0161 to 0164), each read and written by the dashboard and by the worker. */
 export const SURVEY_TABLES = ["surveys", "survey_versions", "survey_placements", "survey_responses", "survey_answers", "survey_cohorts", "survey_response_cohorts"] as const;
 
 /**

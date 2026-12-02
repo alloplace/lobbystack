@@ -27,7 +27,7 @@ import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 import { queueSurveyFillInTransaction, surveyResponseEndedAt, surveyResponseEntryLinkId } from "./surveyResponses";
 import { emitSurveyResponseEventsInTransaction } from "./surveyWebhooks";
 
-// A response's answers (migration 0162, docs/features/surveys.md), and the
+// A response's answers (migration 0163, docs/features/surveys.md), and the
 // response of a website chat, whose tools save each answer as the visitor
 // gives it. The state of a chat's survey is these rows, never the chat's
 // history: the receptionist reads only the last messages of a long chat, and
