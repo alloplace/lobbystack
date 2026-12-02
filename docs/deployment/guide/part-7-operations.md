@@ -432,6 +432,7 @@ Retention is on by default (`CONTENT_RETENTION_ENABLED`, `.env.example:147-152`)
 | Copies of the alerts sent to the team | 30 days, even with retention off |
 | The record of each email after a call (fork PR #84): who it went to and its subject, never the call's words | 30 days, even with retention off |
 | Each QR link's scan count per day (fork PR #129), with nothing about the visitor | 13 months, even with retention off |
+| On the branch `develop/survey`, each response to a survey, with its answers, the respondent's own words beside them and its places in cohorts ([how long a response is kept](../../features/surveys.md#know-how-long-a-response-is-kept)) | 13 months from the response's start, on every plan, the free one included. With retention off, until someone deletes them |
 | Contacts (name, phone, email), each call's time and outcome, appointments, the summaries of chats, each STOP or START, and the audit log | Until someone deletes them. Since migration `0152` a business's audit log outlives the business: see below |
 | The record of each incoming text, with its sender and its words (`provider_events`) | **Forever**: nothing deletes it |
 
@@ -471,13 +472,24 @@ With a key for that business ([6.7](part-6-first-run.md#67-optional-the-api-and-
      and (cv.contact_id = :'c' or cv.widget_visitor_id in (select id from widget_visitors where business_id = :'b' and contact_id = :'c'))
    order by m.created_at;
    ```
+6. On the branch `develop/survey`, their answers to surveys. The API names a response's respondent only when they agreed to a follow-up ([read surveys through the API](../../features/surveys.md#read-surveys-through-the-api)), so read them from the database, in the same session:
+
+   ```sql
+   select r.started_at, s.name as survey, r.channel, r.status, a.question_key, a.status as answer, a.value, a.quote
+   from survey_responses r
+   join surveys s on s.id = r.survey_id
+   left join survey_answers a on a.response_id = r.id
+   where r.business_id = :'b'
+     and (r.contact_id = :'c' or r.widget_visitor_id in (select id from widget_visitors where business_id = :'b' and contact_id = :'c'))
+   order by r.started_at, a.created_at;
+   ```
 
 **A person asks to be deleted**
 
 1. Cancel their future appointments in the dashboard first. That deletes the calendar events, and texts them a cancellation if they agreed to texts.
-2. If they have no call, chat or appointment, **Delete contact**, in the contact's row menu or on their page, removes them. Only an owner or an admin of the business can.
+2. If they have no call, chat or appointment, **Delete contact**, in the contact's row menu or on their page, removes them. Only an owner or an admin of the business can. On the branch `develop/survey`, the survey responses that name the contact go with it, answers included.
 3. Otherwise it refuses: "This contact can't be deleted because it still has linked conversations or appointments." (`packages/domain/src/server/contacts.ts:117-138`). The API and the command line can't delete them either. They can clear the name and the email, though not the phone number: `pnpm lobbystack contacts update <contact ID> --name null --email null`.
-4. Deleting everything means deleting rows in the database: their calls with the transcripts and recordings, their chats and texts, their appointments, the records of their website visits and of their incoming texts, then the contact, and afterwards the recordings' files in the bucket. No tested script for it exists yet, so it's a job for someone technical: make a backup first ([7.7](#77-back-up-the-database-and-files)), try it on the test environment, and run it in one transaction, so that a mistake changes nothing.
+4. Deleting everything means deleting rows in the database: their calls with the transcripts and recordings, their chats and texts, their appointments, on the branch `develop/survey` the survey responses that name only their browser (the ones that name the contact go with it), the records of their website visits and of their incoming texts, then the contact, and afterwards the recordings' files in the bucket. No tested script for it exists yet, so it's a job for someone technical: make a backup first ([7.7](#77-back-up-the-database-and-files)), try it on the test environment, and run it in one transaction, so that a mistake changes nothing.
 5. Their record of texting STOP is the proof that they asked not to be texted. Whether to delete it too is a legal question.
 6. The copies outside LobbyStack and in the backups (above) remain until they age out.
 
@@ -505,7 +517,7 @@ Since fork PR #102 an owner whose first business is the only one they own cancel
 - How long Railway takes to prepare a restore, for a given size.
 - The deletion statements outlined in the notes ([7.9](#79-data-retention-and-deletion-requests)), which have never been run.
 
-**[7.7](#77-back-up-the-database-and-files) to [7.9](#79-data-retention-and-deletion-requests) were checked against:** `scripts/replacement-backup.sh`, `scripts/replacement-restore.sh`, `scripts/replacement-restore-drill.sh`, `packages/contracts/src/index.ts`, `packages/providers/src/storage/local.ts`, `packages/domain/src/server/storage.ts`, `packages/domain/src/server/knowledge.ts`, `packages/domain/src/server/privacy.ts`, `packages/domain/src/server/contentRetentionPolicy.ts`, `packages/domain/src/server/contacts.ts`, `packages/domain/src/server/businessDeletion.ts` (fork PR #101), `packages/db/migrations/0152_audit_logs_outlive_business.sql`, `packages/shared/src/billing.ts`, `packages/shared/src/publicApi/operations.ts`, `packages/db/src/schema/index.ts`, `apps/worker/src/handlers.ts`, `apps/worker/src/calendarJobs.ts`, `docs/voice/runtime.md`, `docs/operations/remediation-rollout.md`, and Railway's, Cloudflare's and the AWS command-line tool's documentation as read on 2026-10-19. The lines on call summaries were checked against `packages/domain/src/server/privacy.ts`, `packages/domain/src/server/conversations.ts` and `packages/db/migrations/0126_clear_expired_call_summaries.sql` (fork PR #93).
+**[7.7](#77-back-up-the-database-and-files) to [7.9](#79-data-retention-and-deletion-requests) were checked against:** `scripts/replacement-backup.sh`, `scripts/replacement-restore.sh`, `scripts/replacement-restore-drill.sh`, `packages/contracts/src/index.ts`, `packages/providers/src/storage/local.ts`, `packages/domain/src/server/storage.ts`, `packages/domain/src/server/knowledge.ts`, `packages/domain/src/server/privacy.ts`, `packages/domain/src/server/contentRetentionPolicy.ts`, `packages/domain/src/server/contacts.ts`, `packages/domain/src/server/businessDeletion.ts` (fork PR #101), `packages/db/migrations/0152_audit_logs_outlive_business.sql`, `packages/shared/src/billing.ts`, `packages/shared/src/publicApi/operations.ts`, `packages/db/src/schema/index.ts`, `apps/worker/src/handlers.ts`, `apps/worker/src/calendarJobs.ts`, `docs/voice/runtime.md`, `docs/operations/remediation-rollout.md`, and Railway's, Cloudflare's and the AWS command-line tool's documentation as read on 2026-10-19. The lines on call summaries were checked against `packages/domain/src/server/privacy.ts`, `packages/domain/src/server/conversations.ts` and `packages/db/migrations/0126_clear_expired_call_summaries.sql` (fork PR #93). The lines on survey responses were checked against `packages/domain/src/server/surveys/surveyRetention.ts`, `packages/domain/src/server/privacy.ts`, `packages/db/migrations/0161_survey_responses.sql` and `0164_survey_repeat_window.sql` on the branch `develop/survey`, and the query of step 6 was run on a development database.
 
 ## Watching the system
 
