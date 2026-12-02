@@ -28,15 +28,16 @@ A survey that was never published can start from a first draft that AI writes fr
 
 ## What you see on the Survey editor screen (continued)
 
+- **The same buttons at the bottom**: The buttons at the top of the page stand again at the bottom, under **Who asks**. They do the same as the ones at the top, so you can save or publish a long survey from where you stopped typing, without scrolling back up.
 - **Things to finish before publishing**: A list above the cards of what the draft still needs before it can be published, such as an opening or a question's short name. It shows up to 8 lines and counts the rest, and it goes away when nothing is left. A draft can be saved with things still to finish.
 - **Start with a first draft**: The card above the others on a survey that was never published, for owners and admins. **Write a draft** opens a form where you say what you want to learn, and AI writes the survey's wording and questions into the page for you to change.
 - **About the survey**: The card with the survey's name, what it is for, who reads the answers and how long it takes.
 - **Opening and closing**: The card with what the receptionist says before the first question and after the last.
 - **Questions**: One card for each question, numbered in the order asked. The arrows at the top of a card move the question up or down, and the button beside them removes it. Below the cards, choose a **Type of answer** and select **Add question** to add a question at the end. A survey can have up to 20 questions.
-- **Closings by answer**: Closings for people who gave a certain answer, such as an apology after a low score. **Add closing** adds one, up to 5, once the survey has a question. When several fit a person's answers, the first one is used, and when none fits, the survey's usual closing is.
 
 ## What you see on the Survey editor screen (continued)
 
+- **Closings by answer**: Closings for people who gave a certain answer, such as an apology after a low score. **Add closing** adds one, up to 5, once the survey has a question. When several fit a person's answers, the first one is used, and when none fits, the survey's usual closing is.
 - **Who asks**: The receptionists that ask this survey, the days before the same person counts again, and **Add a receptionist**, which opens the **AI agents** screen with its form for a new receptionist.
 
 ## Write a first draft, on the Survey editor screen
