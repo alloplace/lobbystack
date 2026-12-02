@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { SurveyCohortListData } from "./survey-cohort-queries";
@@ -13,9 +12,11 @@ import { fetchSurveyResponse, surveyResponseQueryKey } from "./survey-results-qu
 // looked for in the list, which may not have reached it and leaves out what
 // the view does: a test conversation, or a response from before the period.
 // It opens beside the page once. Closing it leaves the page as it is: the
-// response is not read again, so nothing about it comes back later. A
-// response the survey no longer has, as after its contact was deleted, gets
-// a sentence in its place, and so does one that couldn't be read.
+// response is not read again, so nothing about it comes back later. The page
+// keeps that it was closed, since this component goes with the results when a
+// view of them can't be read, and comes back with them. A response the survey
+// no longer has, as after its contact was deleted, gets a sentence in its
+// place, and so does one that couldn't be read.
 
 type Props = {
   businessId: string;
@@ -26,15 +27,17 @@ type Props = {
   timezone: string;
   /** The survey's cohorts with their rules, once they are read. */
   cohorts?: SurveyCohortListData | undefined;
+  /** Whether its reader has closed it. */
+  closed: boolean;
+  onClose: () => void;
 };
 
-export function SurveyLinkedResponse({ businessId, surveyId, responseId, timezone, cohorts }: Props) {
+export function SurveyLinkedResponse({ businessId, surveyId, responseId, timezone, cohorts, closed, onClose }: Props) {
   const { t } = useTranslation("surveys");
-  const [closed, setClosed] = useState(false);
   const linked = useQuery({ queryKey: surveyResponseQueryKey(businessId, surveyId, responseId), queryFn: () => fetchSurveyResponse(businessId, surveyId, responseId), enabled: !closed, retry: 1 });
   const found = linked.data;
   // A reading that fails after the response was shown, as when its cohorts are read again, leaves what is shown.
   const missing = found === null ? "results.linked.gone" : found === undefined && linked.isError ? "results.linked.unavailable" : null;
   if (missing) return <p className="text-sm text-muted-foreground" role="status">{t(missing)}</p>;
-  return <SurveyResponseSheet cohorts={cohorts} onClose={() => setClosed(true)} open={Boolean(found) && !closed} response={found?.response ?? null} timezone={timezone} version={found?.version} />;
+  return <SurveyResponseSheet cohorts={cohorts} onClose={onClose} open={Boolean(found) && !closed} response={found?.response ?? null} timezone={timezone} version={found?.version} />;
 }

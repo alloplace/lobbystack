@@ -287,6 +287,25 @@ describe("a link to a survey's results that names a cohort and a response", () =
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("stays closed when a view of the results couldn't be read and is then read again", async () => {
+    let failing = false;
+    const api = linkApi({ refuse: (call) => (failing && call.path === `${PATH}/results` ? { status: 500, body: { error: "Boom." } } : undefined) });
+    await openAt(`response=${surveyId("a4")}`);
+    await panel();
+    await closePanel();
+    await waitFor(() => expect(listed()).toHaveLength(4));
+
+    // A view the server can't count takes the whole page away, and reading it again draws the page anew.
+    failing = true;
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Cohort" }), "Detractors");
+    const again = await screen.findByRole("button", { name: "Try again" });
+    failing = false;
+    await userEvent.click(again);
+    await waitFor(() => expect(listed()).toEqual([surveyId("a4"), surveyId("a3")]));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.linked()).toHaveLength(1);
+  });
+
   it("goes back to every response when the survey no longer has the cohort, and still opens the response", async () => {
     const api = linkApi();
     await openAt(`cohort=${surveyId("c9")}&response=${surveyId("a4")}`);

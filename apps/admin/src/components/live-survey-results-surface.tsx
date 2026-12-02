@@ -58,6 +58,9 @@ export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
   const search = useSearchParams();
   const link = useMemo(() => readSurveyResultsLink(search), [search]);
   const [view, setView] = useState<SurveyResultsView>(() => ({ ...SURVEY_RESULTS_EVERYTHING, cohortId: link.cohortId ?? null, signId: link.signId ?? null }));
+  // The response the address names opens once. That it was closed is kept here and not with the results
+  // below, which a view that couldn't be read takes off the page and reading it again brings back.
+  const [closedLink, setClosedLink] = useState<string>();
   // Today at the business, as the results last said: the named periods count back from it.
   const [today, setToday] = useState<string>();
   const query = useMemo(() => surveyResultsQuery(view, today), [view, today]);
@@ -105,7 +108,9 @@ export function LiveSurveyResultsSurface({ surveyId }: { surveyId: string }) {
     );
   }
   const canManage = ["business_owner", "business_admin"].includes(business.role);
-  return <SurveyResultsPage businessId={business.businessId} canManage={canManage} linkedId={link.responseId} onView={setView} query={query} results={results.data} stale={results.isPlaceholderData} surveyId={surveyId} view={view} />;
+  const linkedId = link.responseId;
+  const linked = linkedId ? { id: linkedId, closed: closedLink === linkedId, onClose: () => setClosedLink(linkedId) } : undefined;
+  return <SurveyResultsPage businessId={business.businessId} canManage={canManage} linked={linked} onView={setView} query={query} results={results.data} stale={results.isPlaceholderData} surveyId={surveyId} view={view} />;
 }
 
 type PageProps = {
@@ -119,11 +124,11 @@ type PageProps = {
   query: URLSearchParams;
   /** Whether the results shown are of the view before, while this one loads. */
   stale: boolean;
-  /** The response the page's address asks to open, if it names one. */
-  linkedId?: string | undefined;
+  /** The response the page's address asks to open, if it names one, and whether its reader has closed it. */
+  linked?: { id: string; closed: boolean; onClose: () => void } | undefined;
 };
 
-function SurveyResultsPage({ businessId, surveyId, canManage, results, view, onView, query, stale, linkedId }: PageProps) {
+function SurveyResultsPage({ businessId, surveyId, canManage, results, view, onView, query, stale, linked }: PageProps) {
   const { t } = useTranslation("surveys");
   const { survey, responses } = results;
   const range = useMemo(() => surveyPeriodRange(view, results.today), [view, results.today]);
@@ -156,7 +161,7 @@ function SurveyResultsPage({ businessId, surveyId, canManage, results, view, onV
       </div>
       {unpublished ? <Surface className="p-8 text-center text-sm text-muted-foreground">{t("results.notPublished")}</Surface> : (
         <>
-          {linkedId ? <SurveyLinkedResponse businessId={businessId} cohorts={cohorts.data} key={linkedId} responseId={linkedId} surveyId={surveyId} timezone={results.timezone} /> : null}
+          {linked ? <SurveyLinkedResponse businessId={businessId} closed={linked.closed} cohorts={cohorts.data} key={linked.id} onClose={linked.onClose} responseId={linked.id} surveyId={surveyId} timezone={results.timezone} /> : null}
           <SurveyResultsFilters onView={onView} results={results} view={view}>
             <SurveyExportButton businessId={businessId} query={query} results={results} stale={stale} surveyId={surveyId} />
           </SurveyResultsFilters>
