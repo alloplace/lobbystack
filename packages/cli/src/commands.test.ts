@@ -664,4 +664,84 @@ describe("surveys", () => {
     expect(JSON.parse(one.out)).toEqual(response);
     expect(api.sent.map((request) => request.path)).toEqual([`/api/v1/surveys/${surveyId}/responses`, `/api/v1/surveys/${surveyId}`, `/api/v1/surveys/${surveyId}/responses/${responseId}`]);
   });
+
+  const draft = {
+    purpose: "How your visit went",
+    opening: "Thanks for taking our short visit survey.",
+    audience: "The manager",
+    closing: "Thank you.",
+    closings: [],
+    questions: [{ key: "recommend", label: "Recommend", ask: "From 0 to 10, how likely are you to recommend us?", type: "nps", required: true }],
+    max_minutes: 2,
+  };
+
+  it("adds a survey by its name, with a draft from a file when one is given", async () => {
+    const dir = await tempDir();
+    try {
+      const file = join(dir.path, "draft.json");
+      await writeFile(file, JSON.stringify(draft));
+      const api = fakeApi({ "POST /api/v1/surveys": (request) => ({ status: 201, body: { data: { ...survey, status: "draft", name: (request.body as { name: string }).name } } }) });
+      const added = await runCli(["surveys", "add", "Visit feedback", "--draft", `@${file}`], { fetch: api.fetch });
+      expect(added.code).toBe(exitCodes.ok);
+      expect(added.out).toMatch(/Name:\s+Visit feedback/);
+      expect(api.sent[0]).toMatchObject({ method: "POST", path: "/api/v1/surveys", body: { name: "Visit feedback", draft } });
+      // Adding twice would make two surveys, so a retry is made safe.
+      expect(api.sent[0]!.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
+
+      expect((await runCli(["surveys", "add", "No questions yet"], { fetch: api.fetch })).code).toBe(exitCodes.ok);
+      expect(api.sent[1]!.body).toEqual({ name: "No questions yet" });
+      // A survey needs its name, and a draft is JSON.
+      expect((await runCli(["surveys", "add"], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+      expect(await runCli(["surveys", "add", "Visit feedback", "--draft", "three questions"], { fetch: api.fetch })).toMatchObject({ code: exitCodes.invalid, err: "--draft takes JSON, or @file with JSON in it." });
+      expect(api.sent).toHaveLength(2);
+    } finally {
+      await dir.remove();
+    }
+  });
+
+  it("changes a survey with the fields named, and publishes the draft at a revision", async () => {
+    const receptionists = ["0f9b2c4e-1a2b-4c3d-8e9f-001122334455", "1a9b2c4e-1a2b-4c3d-8e9f-001122334455"];
+    const api = fakeApi({
+      [`PATCH /api/v1/surveys/${surveyId}`]: { body: { data: { ...survey, name: "Visits" } } },
+      [`POST /api/v1/surveys/${surveyId}/publish`]: [{ body: { data: survey } }, { status: 409, body: { error: { code: "conflict", message: "The draft can't be published yet. The details name each thing it lacks, as the survey's draft_issues do.", details: [{ path: "purpose", message: "Required.", code: "required" }] } } }],
+    });
+    const updated = await runCli(["surveys", "update", surveyId, "--name", "Visits", "--repeat-days", "7", "--draft", JSON.stringify(draft), "--draft-revision", "3", "--receptionist-ids", receptionists[0]!, "--receptionist-ids", receptionists[1]!], { fetch: api.fetch });
+    expect(updated.code).toBe(exitCodes.ok);
+    expect(updated.out).toMatch(/Name:\s+Visits/);
+    expect(api.sent[0]).toMatchObject({ method: "PATCH", path: `/api/v1/surveys/${surveyId}`, body: { name: "Visits", repeat_days: 7, draft, draft_revision: 3, receptionist_ids: receptionists } });
+    // "none" takes the survey off every receptionist.
+    await runCli(["surveys", "update", surveyId, "--receptionist-ids", "none"], { fetch: api.fetch });
+    expect(api.sent[1]!.body).toEqual({ receptionist_ids: [] });
+
+    const published = await runCli(["surveys", "publish", surveyId, "--draft-revision", "3"], { fetch: api.fetch });
+    expect(published.code).toBe(exitCodes.ok);
+    expect(api.sent[2]).toMatchObject({ method: "POST", path: `/api/v1/surveys/${surveyId}/publish`, body: { draft_revision: 3 } });
+    // The API's refusal of an unfinished draft is shown as it is said, with each thing the draft lacks under it.
+    const refused = await runCli(["surveys", "publish", surveyId, "--draft-revision", "4"], { fetch: api.fetch });
+    expect(refused.code).not.toBe(exitCodes.ok);
+    expect(refused.err).toBe("The draft can't be published yet. The details name each thing it lacks, as the survey's draft_issues do.\n  purpose: Required.");
+    expect(api.sent[3]!.body).toEqual({ draft_revision: 4 });
+    // A survey is named by its id.
+    expect((await runCli(["surveys", "publish"], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+    expect(api.sent).toHaveLength(4);
+  });
+
+  it.each(["pause", "resume", "archive", "restore"])("can %s a survey by its id", async (action) => {
+    const api = fakeApi({ [`POST /api/v1/surveys/${surveyId}/${action}`]: { body: { data: { ...survey, status: "paused" } } } });
+    const result = await runCli(["surveys", action, surveyId], { fetch: api.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(result.out).toMatch(/Status:\s+paused/);
+    expect(api.sent).toHaveLength(1);
+    expect(api.sent[0]).toMatchObject({ method: "POST", path: `/api/v1/surveys/${surveyId}/${action}` });
+    expect(api.sent[0]!.body).toBeUndefined();
+    expect((await runCli(["surveys", action], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+  });
+
+  it("removes a survey that was never published, and shows the API's refusal of a published one", async () => {
+    const api = fakeApi({ [`DELETE /api/v1/surveys/${surveyId}`]: [{ body: { data: { id: surveyId, deleted: true } } }, { status: 409, body: { error: { code: "conflict", message: "A published survey is archived, not deleted, so its responses are kept." } } }] });
+    expect(await runCli(["surveys", "remove", surveyId], { fetch: api.fetch })).toMatchObject({ code: exitCodes.ok, out: `Deleted ${surveyId}.` });
+    const kept = await runCli(["surveys", "remove", surveyId], { fetch: api.fetch });
+    expect(kept.code).not.toBe(exitCodes.ok);
+    expect(kept.err).toBe("A published survey is archived, not deleted, so its responses are kept.");
+  });
 });

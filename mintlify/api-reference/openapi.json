@@ -16433,6 +16433,148 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "createSurvey",
+        "summary": "Add a survey",
+        "description": "Adds a survey as a draft, with no questions or starting from draft. Nobody is asked it until it is published and given a receptionist. A 409 conflict when the business already keeps the most surveys it may, archived ones aside.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:write",
+        "parameters": [
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A unique value, up to 255 characters, that makes retries of this request safe for 24 hours.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was already used with a different request body (idempotency_key_reused).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
       }
     },
     "/surveys/{survey_id}": {
@@ -16521,6 +16663,897 @@
           },
           "404": {
             "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateSurvey",
+        "summary": "Update a survey",
+        "description": "Changes its name, its repeat window, its draft or the receptionists that run it, and leaves what isn't sent. Values it already has change nothing. Saving a draft changes nothing conversations ask: publishing does. A 404 when a receptionist is unknown or archived. A 409 conflict for an archived survey, for a draft someone else saved since draft_revision, and for a receptionist that runs another survey or is the default one.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:write",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSurvey",
+        "summary": "Delete a survey",
+        "description": "Deletes a survey that was never published. A published one is a 409 conflict: archive it instead, so its responses are kept.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:write",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Deleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/surveys/{survey_id}/publish": {
+      "post": {
+        "operationId": "publishSurvey",
+        "summary": "Publish a survey's draft",
+        "description": "Makes the draft the survey's next version, which new conversations ask from then on. Conversations under way finish the version they started. A first publication starts the survey, and a paused survey stays paused. Publishing a draft that is what conversations already ask changes nothing. A 409 conflict while the draft lacks something, with each thing it lacks in details, when the survey is too long for a call, for a draft changed since draft_revision, and for an archived survey.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:write",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyPublish"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/surveys/{survey_id}/pause": {
+      "post": {
+        "operationId": "pauseSurvey",
+        "summary": "Pause a survey",
+        "description": "Its receptionists answer as they would without a survey until it's resumed. Pausing a paused one changes nothing. A 409 conflict for a survey that was never published, and for an archived one.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:write",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/surveys/{survey_id}/resume": {
+      "post": {
+        "operationId": "resumeSurvey",
+        "summary": "Resume a survey",
+        "description": "Its receptionists run it again. Resuming one that runs changes nothing. A 409 conflict for a survey that was never published, and for an archived one.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:write",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/surveys/{survey_id}/archive": {
+      "post": {
+        "operationId": "archiveSurvey",
+        "summary": "Archive a survey",
+        "description": "It stops running and leaves the list, and its receptionists are free for another survey. Its versions and responses are kept. Archiving an archived one changes nothing.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:write",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/surveys/{survey_id}/restore": {
+      "post": {
+        "operationId": "restoreSurvey",
+        "summary": "Restore a survey",
+        "description": "Brings an archived survey back, paused when it was published and as a draft otherwise, with no receptionists: give it its receptionists again, then resume it. Restoring one that isn't archived changes nothing. A 409 conflict when the business already keeps the most surveys it may.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:write",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18098,7 +19131,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, knowledge:read, knowledge:write, surveys:read, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
+        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, knowledge:read, knowledge:write, surveys:read, surveys:write, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
       }
     },
     "schemas": {
@@ -18205,6 +19238,7 @@
                     "knowledge:read",
                     "knowledge:write",
                     "surveys:read",
+                    "surveys:write",
                     "webhooks:manage",
                     "billing:manage",
                     "phone_numbers:manage",
@@ -32270,6 +33304,626 @@
           "draft_revision",
           "draft_issues",
           "published"
+        ],
+        "additionalProperties": false
+      },
+      "SurveyCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The survey's name, up to 80 characters."
+          },
+          "draft": {
+            "description": "The draft the survey starts with, whole. Left out, the survey starts with no questions.",
+            "type": "object",
+            "properties": {
+              "purpose": {
+                "type": "string",
+                "description": "One line on what the survey is for, up to 200 characters."
+              },
+              "opening": {
+                "type": "string",
+                "description": "What the receptionist says first, up to 400 characters."
+              },
+              "audience": {
+                "type": "string",
+                "description": "Who reads the answers, as the respondent is told, up to 120 characters."
+              },
+              "closing": {
+                "type": "string",
+                "description": "What the receptionist says last, unless one of closings fits the answers, up to 300 characters."
+              },
+              "closings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "when": {
+                      "type": "object",
+                      "properties": {
+                        "question": {
+                          "type": "string",
+                          "description": "The key of the question whose answer is tested."
+                        },
+                        "operator": {
+                          "type": "string",
+                          "enum": [
+                            "equals",
+                            "not_equals",
+                            "at_least",
+                            "at_most",
+                            "includes",
+                            "excludes",
+                            "within_days",
+                            "answered",
+                            "not_answered"
+                          ],
+                          "description": "How the answer is compared. number, rating and nps questions take equals, not_equals, at_least and at_most. yes_no and single_choice take equals and not_equals. multiple_choice takes includes and excludes. date takes at_least, at_most and within_days. Every type takes answered and not_answered, and a text question takes only those."
+                        },
+                        "value": {
+                          "description": "What the answer is compared with: a number, true or false, a choice's key, a date as YYYY-MM-DD, or a number of days for within_days. Left out or null for answered and not_answered.",
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "question",
+                        "operator"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A test on one question's answer."
+                    },
+                    "say": {
+                      "type": "string",
+                      "description": "What the receptionist says last to a respondent whose answers match when, up to 300 characters."
+                    }
+                  },
+                  "required": [
+                    "when",
+                    "say"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Closings that depend on an answer, up to 5. The first one whose condition holds replaces closing. An empty list for none."
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "What answers, conditions and cohort rules name the question by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and unlike the survey's other questions'. Keep it when the wording changes, so the question's answers stay together, and give a new question a key that no published version has used."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "The short name charts and exports show, up to 80 characters."
+                    },
+                    "ask": {
+                      "type": "string",
+                      "description": "The question as the receptionist asks it, up to 300 characters."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "number",
+                        "yes_no",
+                        "single_choice",
+                        "multiple_choice",
+                        "rating",
+                        "nps",
+                        "date"
+                      ],
+                      "description": "What counts as an answer. text: the respondent's own words. number: a quantity. yes_no: yes or no. single_choice: one of choices. multiple_choice: any number of them. rating: 1 to 5. nps: 0 to 10. date: a calendar day."
+                    },
+                    "required": {
+                      "description": "true asks the question once more when the answer is unclear. No question forces an answer. Defaults to false.",
+                      "type": "boolean"
+                    },
+                    "choices": {
+                      "description": "The choices a single_choice or multiple_choice question offers, 2 to 10 of them. Left out or null for a question of another type.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "What answers, conditions and cohort rules name the choice by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and unlike the question's other choices'. Keep it when the label changes."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "The choice as the receptionist says it, up to 60 characters."
+                              },
+                              "synonyms": {
+                                "description": "Other words people use for the choice, which also count as picking it: up to 8, of up to 40 characters each. Defaults to none.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rotate_choices": {
+                      "description": "true reads the choices in a different order in each conversation. Defaults to false.",
+                      "type": "boolean"
+                    },
+                    "min": {
+                      "description": "The lowest answer a number question takes. Left out or null for no limit.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "max": {
+                      "description": "The highest answer a number question takes. Left out or null for no limit.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "low_label": {
+                      "description": "What the lowest number of a rating or nps question means, up to 60 characters. Left out or null to leave it unnamed.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "high_label": {
+                      "description": "What the highest number of a rating or nps question means, up to 60 characters. Left out or null to leave it unnamed.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "keypad": {
+                      "description": "true lets a phone caller press the answer on the keypad: for a number, yes_no, rating or nps question, or a single_choice one with up to 9 choices. Defaults to false.",
+                      "type": "boolean"
+                    },
+                    "sensitive": {
+                      "description": "true keeps the receptionist from reading the answer back. Defaults to false.",
+                      "type": "boolean"
+                    },
+                    "only_if": {
+                      "description": "Asks the question only when this holds for a question asked before it. Left out or null to ask everyone.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "question": {
+                              "type": "string",
+                              "description": "The key of the question whose answer is tested."
+                            },
+                            "operator": {
+                              "type": "string",
+                              "enum": [
+                                "equals",
+                                "not_equals",
+                                "at_least",
+                                "at_most",
+                                "includes",
+                                "excludes",
+                                "within_days",
+                                "answered",
+                                "not_answered"
+                              ],
+                              "description": "How the answer is compared. number, rating and nps questions take equals, not_equals, at_least and at_most. yes_no and single_choice take equals and not_equals. multiple_choice takes includes and excludes. date takes at_least, at_most and within_days. Every type takes answered and not_answered, and a text question takes only those."
+                            },
+                            "value": {
+                              "description": "What the answer is compared with: a number, true or false, a choice's key, a date as YYYY-MM-DD, or a number of days for within_days. Left out or null for answered and not_answered.",
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "question",
+                            "operator"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A test on one question's answer."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "role": {
+                      "description": "follow_up_consent marks the one yes_no question that asks whether the team may contact the respondent about their answers. Left out or null for every other question.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "follow_up_consent"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label",
+                    "ask",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The questions, in the order they are asked, up to 20."
+              },
+              "max_minutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "About how many minutes the survey takes, 1 to 15, which the respondent is told."
+              }
+            },
+            "required": [
+              "purpose",
+              "opening",
+              "audience",
+              "closing",
+              "closings",
+              "questions",
+              "max_minutes"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "SurveyUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The survey's name, up to 80 characters."
+          },
+          "repeat_days": {
+            "description": "Days before the same phone or browser counts as a new respondent again, 0 to 365. 0 counts every response.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "draft": {
+            "description": "The draft, whole: it replaces the one that is saved, and changes nothing conversations ask until it is published. Send draft_revision with it.",
+            "type": "object",
+            "properties": {
+              "purpose": {
+                "type": "string",
+                "description": "One line on what the survey is for, up to 200 characters."
+              },
+              "opening": {
+                "type": "string",
+                "description": "What the receptionist says first, up to 400 characters."
+              },
+              "audience": {
+                "type": "string",
+                "description": "Who reads the answers, as the respondent is told, up to 120 characters."
+              },
+              "closing": {
+                "type": "string",
+                "description": "What the receptionist says last, unless one of closings fits the answers, up to 300 characters."
+              },
+              "closings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "when": {
+                      "type": "object",
+                      "properties": {
+                        "question": {
+                          "type": "string",
+                          "description": "The key of the question whose answer is tested."
+                        },
+                        "operator": {
+                          "type": "string",
+                          "enum": [
+                            "equals",
+                            "not_equals",
+                            "at_least",
+                            "at_most",
+                            "includes",
+                            "excludes",
+                            "within_days",
+                            "answered",
+                            "not_answered"
+                          ],
+                          "description": "How the answer is compared. number, rating and nps questions take equals, not_equals, at_least and at_most. yes_no and single_choice take equals and not_equals. multiple_choice takes includes and excludes. date takes at_least, at_most and within_days. Every type takes answered and not_answered, and a text question takes only those."
+                        },
+                        "value": {
+                          "description": "What the answer is compared with: a number, true or false, a choice's key, a date as YYYY-MM-DD, or a number of days for within_days. Left out or null for answered and not_answered.",
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "question",
+                        "operator"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A test on one question's answer."
+                    },
+                    "say": {
+                      "type": "string",
+                      "description": "What the receptionist says last to a respondent whose answers match when, up to 300 characters."
+                    }
+                  },
+                  "required": [
+                    "when",
+                    "say"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Closings that depend on an answer, up to 5. The first one whose condition holds replaces closing. An empty list for none."
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "What answers, conditions and cohort rules name the question by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and unlike the survey's other questions'. Keep it when the wording changes, so the question's answers stay together, and give a new question a key that no published version has used."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "The short name charts and exports show, up to 80 characters."
+                    },
+                    "ask": {
+                      "type": "string",
+                      "description": "The question as the receptionist asks it, up to 300 characters."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "number",
+                        "yes_no",
+                        "single_choice",
+                        "multiple_choice",
+                        "rating",
+                        "nps",
+                        "date"
+                      ],
+                      "description": "What counts as an answer. text: the respondent's own words. number: a quantity. yes_no: yes or no. single_choice: one of choices. multiple_choice: any number of them. rating: 1 to 5. nps: 0 to 10. date: a calendar day."
+                    },
+                    "required": {
+                      "description": "true asks the question once more when the answer is unclear. No question forces an answer. Defaults to false.",
+                      "type": "boolean"
+                    },
+                    "choices": {
+                      "description": "The choices a single_choice or multiple_choice question offers, 2 to 10 of them. Left out or null for a question of another type.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "What answers, conditions and cohort rules name the choice by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and unlike the question's other choices'. Keep it when the label changes."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "The choice as the receptionist says it, up to 60 characters."
+                              },
+                              "synonyms": {
+                                "description": "Other words people use for the choice, which also count as picking it: up to 8, of up to 40 characters each. Defaults to none.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rotate_choices": {
+                      "description": "true reads the choices in a different order in each conversation. Defaults to false.",
+                      "type": "boolean"
+                    },
+                    "min": {
+                      "description": "The lowest answer a number question takes. Left out or null for no limit.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "max": {
+                      "description": "The highest answer a number question takes. Left out or null for no limit.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "low_label": {
+                      "description": "What the lowest number of a rating or nps question means, up to 60 characters. Left out or null to leave it unnamed.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "high_label": {
+                      "description": "What the highest number of a rating or nps question means, up to 60 characters. Left out or null to leave it unnamed.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "keypad": {
+                      "description": "true lets a phone caller press the answer on the keypad: for a number, yes_no, rating or nps question, or a single_choice one with up to 9 choices. Defaults to false.",
+                      "type": "boolean"
+                    },
+                    "sensitive": {
+                      "description": "true keeps the receptionist from reading the answer back. Defaults to false.",
+                      "type": "boolean"
+                    },
+                    "only_if": {
+                      "description": "Asks the question only when this holds for a question asked before it. Left out or null to ask everyone.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "question": {
+                              "type": "string",
+                              "description": "The key of the question whose answer is tested."
+                            },
+                            "operator": {
+                              "type": "string",
+                              "enum": [
+                                "equals",
+                                "not_equals",
+                                "at_least",
+                                "at_most",
+                                "includes",
+                                "excludes",
+                                "within_days",
+                                "answered",
+                                "not_answered"
+                              ],
+                              "description": "How the answer is compared. number, rating and nps questions take equals, not_equals, at_least and at_most. yes_no and single_choice take equals and not_equals. multiple_choice takes includes and excludes. date takes at_least, at_most and within_days. Every type takes answered and not_answered, and a text question takes only those."
+                            },
+                            "value": {
+                              "description": "What the answer is compared with: a number, true or false, a choice's key, a date as YYYY-MM-DD, or a number of days for within_days. Left out or null for answered and not_answered.",
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "question",
+                            "operator"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A test on one question's answer."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "role": {
+                      "description": "follow_up_consent marks the one yes_no question that asks whether the team may contact the respondent about their answers. Left out or null for every other question.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "follow_up_consent"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label",
+                    "ask",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The questions, in the order they are asked, up to 20."
+              },
+              "max_minutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "About how many minutes the survey takes, 1 to 15, which the respondent is told."
+              }
+            },
+            "required": [
+              "purpose",
+              "opening",
+              "audience",
+              "closing",
+              "closings",
+              "questions",
+              "max_minutes"
+            ],
+            "additionalProperties": false
+          },
+          "draft_revision": {
+            "description": "The survey's draft_revision when the draft was read. It goes with draft: a draft someone else saved since is a 409 conflict, never overwritten unseen.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "receptionist_ids": {
+            "description": "The receptionists whose conversations are this survey, from GET /receptionists: these and no others, so an empty list takes the survey off every receptionist. A receptionist runs one survey at most, and the default receptionist none.",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Stable identifier (UUID)."
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SurveyPublish": {
+        "type": "object",
+        "properties": {
+          "draft_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The survey's draft_revision as it was last read: the draft to publish. A draft someone changed since is a 409 conflict, so nothing is published unseen."
+          }
+        },
+        "required": [
+          "draft_revision"
         ],
         "additionalProperties": false
       },

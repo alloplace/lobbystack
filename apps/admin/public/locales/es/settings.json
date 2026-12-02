@@ -1589,6 +1589,7 @@
       "knowledge_read": "Leer entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "knowledge_write": "Agregar, editar y eliminar entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "surveys_read": "Leer las encuestas, sus preguntas y las respuestas recibidas",
+      "surveys_write": "Agregar, editar, publicar, pausar, archivar y eliminar encuestas, y elegir sus recepcionistas",
       "billing_manage": "Ver el plan, fijar el límite de gasto e iniciar pagos",
       "phone_numbers_manage": "Buscar, comprar, reemplazar y liberar números de teléfono",
       "team_manage": "Invitar y quitar miembros del equipo, cambiar roles y entregar el negocio",
