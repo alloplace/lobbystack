@@ -113,6 +113,8 @@ export type ChatSurveyResponse = {
   status: SurveyResponseStatus;
   /** The version the chat was started with, which may no longer be the survey's current one. */
   surveyVersionId: string;
+  /** When the response started. Its day at the business is the day a condition that counts days counts from, for as long as the chat goes on. */
+  startedAt: Date;
   /** That version's questions, which the chat's answers are checked against. */
   definition: SurveyDefinition;
   answers: SurveyAnswers;
@@ -137,9 +139,11 @@ export type ChatSurveyOpen = {
  * response to a survey, so every later message finds the same one, with the
  * version it started with: a survey published again in the middle of a chat
  * doesn't change the questions that chat is asked. A response names the
- * chat's contact and visitor, and starts as a repeat when an earlier one of
- * theirs still counts (surveyRepeats.ts). One that a QR sign brought tells
- * the team when it is the newest of many from that sign (surveyBursts.ts).
+ * chat's contact and visitor, takes a contact the chat learns later with its
+ * next answer or when it is settled (adoptChatSurveyContactInTransaction),
+ * and starts as a repeat when an earlier one of theirs still counts
+ * (surveyRepeats.ts). One that a QR sign brought tells the team when it is
+ * the newest of many from that sign (surveyBursts.ts).
  *
  * Null when the chat isn't one of the business's website chats, and for a
  * chat that the receptionist or the team had already replied in before it had
@@ -151,7 +155,7 @@ export async function openChatSurveyResponseInTransaction(tx: DatabaseTransactio
     .where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId), eq(conversations.channel, "web_chat"))).limit(1);
   if (!chat) return null;
   const mine = and(eq(surveyResponses.businessId, input.businessId), eq(surveyResponses.conversationId, input.conversationId), eq(surveyResponses.surveyId, input.survey.id), eq(surveyResponses.channel, "web_chat"));
-  const fields = { id: surveyResponses.id, status: surveyResponses.status, surveyVersionId: surveyResponses.surveyVersionId };
+  const fields = { id: surveyResponses.id, status: surveyResponses.status, surveyVersionId: surveyResponses.surveyVersionId, startedAt: surveyResponses.startedAt };
   let [response] = await tx.select(fields).from(surveyResponses).where(mine).limit(1);
   if (!response) {
     const [replied] = await tx.select({ id: messages.id }).from(messages)
@@ -161,13 +165,13 @@ export async function openChatSurveyResponseInTransaction(tx: DatabaseTransactio
     const [started] = await tx.insert(surveyResponses)
       .values({ businessId: input.businessId, surveyId: input.survey.id, surveyVersionId: input.survey.versionId, receptionistId: input.receptionistId ?? null, channel: "web_chat", conversationId: input.conversationId, contactId: chat.contactId, widgetVisitorId: chat.visitorId, entryLinkId })
       .onConflictDoNothing({ target: [surveyResponses.conversationId, surveyResponses.surveyId], where: sql`${surveyResponses.channel} = 'web_chat' and ${surveyResponses.conversationId} is not null` })
-      .returning({ ...fields, startedAt: surveyResponses.startedAt });
+      .returning(fields);
     if (started) {
       await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: started.id });
       if (entryLinkId) await alertSurveyBurstInTransaction(tx, { businessId: input.businessId, responseId: started.id });
       // Nothing says when a visitor has left, so the response is looked at once the chat is over.
       await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: started.id, availableAt: chatSurveySettleAt(started.startedAt) });
-      return { responseId: started.id, status: started.status, surveyVersionId: started.surveyVersionId, definition: input.survey.definition, answers: {} };
+      return { responseId: started.id, status: started.status, surveyVersionId: started.surveyVersionId, startedAt: started.startedAt, definition: input.survey.definition, answers: {} };
     }
     // Two of the visitor's messages at once: the other one started it.
     [response] = await tx.select(fields).from(surveyResponses).where(mine).limit(1);
@@ -176,7 +180,7 @@ export async function openChatSurveyResponseInTransaction(tx: DatabaseTransactio
   const definition = response.surveyVersionId === input.survey.versionId
     ? input.survey.definition
     : readSurveyDefinition((await tx.select({ definition: surveyVersions.definition }).from(surveyVersions).where(and(eq(surveyVersions.businessId, input.businessId), eq(surveyVersions.id, response.surveyVersionId))).limit(1))[0]?.definition);
-  return { responseId: response.id, status: response.status, surveyVersionId: response.surveyVersionId, definition, answers: await loadSurveyAnswersInTransaction(tx, { businessId: input.businessId, responseId: response.id }) };
+  return { responseId: response.id, status: response.status, surveyVersionId: response.surveyVersionId, startedAt: response.startedAt, definition, answers: await loadSurveyAnswersInTransaction(tx, { businessId: input.businessId, responseId: response.id }) };
 }
 
 /** Opens a chat's survey response as the worker, which is what a website chat runs as. See openChatSurveyResponseInTransaction. */
@@ -208,6 +212,32 @@ async function lockChatResponse(tx: DatabaseTransaction, input: { businessId: st
     .where(and(eq(surveyResponses.id, input.responseId), eq(surveyResponses.businessId, input.businessId), eq(surveyResponses.channel, "web_chat"))).limit(1).for("update"))[0];
 }
 
+/**
+ * Gives a chat's response the person its chat has come to know since the
+ * response started. A visitor can say who they are in the middle of a chat,
+ * and the chat is then that contact's (registerWidgetVisitor in
+ * ../conversations.ts), while the response was started without one. A
+ * response that names a person keeps them. True when the response took one.
+ * Call it holding the response's row, and before the look for a response of
+ * the same person (surveyRepeats.ts).
+ */
+export async function adoptChatSurveyContactInTransaction(tx: DatabaseTransaction, input: { businessId: string; responseId: string; now: Date }): Promise<boolean> {
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    update public.survey_responses r
+    set contact_id = c.contact_id, updated_at = ${input.now.toISOString()}::timestamptz
+    from public.conversations c
+    where r.business_id = ${input.businessId}::uuid
+      and r.id = ${input.responseId}::uuid
+      and r.channel = 'web_chat'
+      and r.contact_id is null
+      and c.business_id = r.business_id
+      and c.id = r.conversation_id
+      and c.contact_id is not null
+    returning r.id
+  `);
+  return rows.length > 0;
+}
+
 async function setResponseStatus(tx: DatabaseTransaction, response: { id: string }, input: { businessId: string; status: SurveyResponseStatus; now: Date; endedAt?: Date | undefined }): Promise<void> {
   const endedAt = input.status === "started" ? null : surveyResponseEndedAt(input.endedAt ?? input.now);
   await tx.update(surveyResponses).set({ status: input.status, endedAt, updatedAt: input.now }).where(and(eq(surveyResponses.id, response.id), eq(surveyResponses.businessId, input.businessId)));
@@ -227,13 +257,16 @@ async function setResponseStatus(tx: DatabaseTransaction, response: { id: string
  * that it is looked at once more for a response of the same person that
  * counts in its place (surveyRepeats.ts), and after it the webhook events of
  * a response that has ended or joined a cohort are recorded
- * (surveyWebhooks.ts). Null when the response isn't a website chat's response
- * of this business.
+ * (surveyWebhooks.ts). A response takes the person its chat has come to know
+ * by now, and one that is started again is looked at once its chat is over,
+ * like one that has just started (settleChatSurveyResponse in surveyFill.ts).
+ * Null when the response isn't a website chat's response of this business.
  */
 export async function saveChatSurveyAnswersInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange & { answers: readonly ChatSurveyAnswer[] }): Promise<ChatSurveySaved | null> {
   const response = await lockChatResponse(tx, input);
   if (!response) return null;
   const now = input.now ?? new Date();
+  const adopted = await adoptChatSurveyContactInTransaction(tx, { businessId: input.businessId, responseId: response.id, now });
   const answers = await loadSurveyAnswersInTransaction(tx, input);
   const position = new Map(input.definition.questions.map((question, index) => [question.key, index]));
   const refused: ChatSurveyRefusal[] = [];
@@ -276,6 +309,8 @@ export async function saveChatSurveyAnswersInTransaction(tx: DatabaseTransaction
   // Nothing saved leaves the response as it was: a refused answer doesn't reopen a survey the visitor stopped.
   const status: SurveyResponseStatus = !entries.length && !removed.length ? response.status : nextSurveyQuestion(input.definition, answers, input.context) ? "started" : "completed";
   if (status !== response.status) await setResponseStatus(tx, response, { businessId: input.businessId, status, now });
+  // The look that settled it may have been the last one queued, so a response that is under way again gets a look of its own.
+  if (status === "started" && response.status !== "started") await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: response.id, availableAt: chatSurveySettleAt(now) });
   // A response under way is in no cohort. One that is over, or was until this save, is sorted by its answers as they now stand.
   const changed = entries.length > 0 || removed.length > 0 || status !== response.status;
   if (changed && (status !== "started" || response.status !== "started")) {
@@ -283,6 +318,9 @@ export async function saveChatSurveyAnswersInTransaction(tx: DatabaseTransaction
     const joins = await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
     // The response has ended when this save completed it. An answer changed in one that stays completed is no new end.
     await emitSurveyResponseEventsInTransaction(tx, { businessId: input.businessId, responseId: response.id, ended: status !== "started" && status !== response.status, joins });
+  } else if (adopted && status !== "started") {
+    // Nothing changed in a response that is over but whose it is: an earlier one of that person may count in its place.
+    await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
   }
   return { saved: entries.map((entry) => entry.key), refused, answers, status };
 }
@@ -302,19 +340,25 @@ export async function saveChatSurveyAnswers(context: DomainContext, input: ChatS
  * looked at once more for a response of the same person that counts in its
  * place (surveyRepeats.ts), sorted into its survey's cohorts
  * (surveyCohorts.ts), and its webhook events are recorded
- * (surveyWebhooks.ts). Null when the response isn't a website chat's response
- * of this business.
+ * (surveyWebhooks.ts). A response takes the person its chat has come to know
+ * by now. Null when the response isn't a website chat's response of this
+ * business.
  */
 export async function finishChatSurveyResponseInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange & { endedAt?: Date | undefined }): Promise<{ status: SurveyResponseStatus; answers: SurveyAnswers } | null> {
   const response = await lockChatResponse(tx, input);
   if (!response) return null;
+  const now = input.now ?? new Date();
+  const adopted = await adoptChatSurveyContactInTransaction(tx, { businessId: input.businessId, responseId: response.id, now });
   const answers = await loadSurveyAnswersInTransaction(tx, input);
   const status: SurveyResponseStatus = !nextSurveyQuestion(input.definition, answers, input.context) ? "completed" : Object.keys(answers).length ? "partial" : "declined";
   if (status !== response.status) {
-    await setResponseStatus(tx, response, { businessId: input.businessId, status, now: input.now ?? new Date(), endedAt: input.endedAt });
+    await setResponseStatus(tx, response, { businessId: input.businessId, status, now, endedAt: input.endedAt });
     await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
     const joins = await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
     await emitSurveyResponseEventsInTransaction(tx, { businessId: input.businessId, responseId: response.id, ended: true, joins });
+  } else if (adopted) {
+    // It was over already, and is the person's only now: an earlier response of theirs may count in its place.
+    await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
   }
   return { status, answers };
 }

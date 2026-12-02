@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import { surveyCohorts, surveyResponses, surveys, type DatabaseTransaction } from "@lobbystack/db";
 import { SURVEY_COHORT_ALERT_KIND, surveyCohortAlertKey, type SurveyResponseChannel } from "@lobbystack/shared";
+import { getMeter, recordException } from "@lobbystack/telemetry/node";
 
 import { queueOperatorAlertInTransaction, type OperatorAlertEventKey } from "../notifications";
 import type { SurveyCohortJoin } from "./surveyCohorts";
@@ -31,6 +32,8 @@ import type { SurveyCohortJoin } from "./surveyCohorts";
 
 /** The alert's kind is one of those a person's notification settings list. */
 const KIND = SURVEY_COHORT_ALERT_KIND satisfies OperatorAlertEventKey;
+
+const failures = getMeter("lobbystack-surveys").createCounter("lobbystack.surveys.cohort_alert_failures", { unit: "{alert}" });
 
 /** What an alert says of a response and the cohort it joined. */
 export type SurveyCohortAlertFacts = {
@@ -83,15 +86,28 @@ export function surveyCohortAlertText(facts: SurveyCohortAlertFacts): { subject:
  * the settling write added for the response. Call it in that write's
  * transaction, which runs as the worker, as every alert is queued: the
  * alert then goes out only if the response is saved.
+ *
+ * It never fails the write. It runs in a savepoint, so a failure undoes
+ * only what the alerts had done, is counted and recorded, and leaves the
+ * response saved and in its cohorts as it would be without an alert.
  */
 export async function queueSurveyCohortAlertsInTransaction(tx: DatabaseTransaction, input: { businessId: string; responseId: string; joins: readonly SurveyCohortJoin[] }): Promise<void> {
   const joined = [...new Set(input.joins.filter((join) => join.responseId === input.responseId).map((join) => join.cohortId))];
   if (!joined.length) return;
+  try {
+    await tx.transaction(async (savepoint) => await queueJoinedCohortAlerts(savepoint, { businessId: input.businessId, responseId: input.responseId, joined }));
+  } catch (error) {
+    failures.add(1);
+    recordException(error, { service: "surveys", operation: "cohort_alert" });
+  }
+}
+
+async function queueJoinedCohortAlerts(tx: DatabaseTransaction, input: { businessId: string; responseId: string; joined: string[] }): Promise<void> {
   const alerts = await tx.select({ surveyId: surveys.id, cohortId: surveyCohorts.id, cohort: surveyCohorts.name, description: surveyCohorts.description, survey: surveys.name, channel: surveyResponses.channel, test: surveyResponses.isTest, repeat: sql<boolean>`${surveyResponses.repeatOf} is not null` })
     .from(surveyCohorts)
     .innerJoin(surveys, and(eq(surveys.businessId, surveyCohorts.businessId), eq(surveys.id, surveyCohorts.surveyId)))
     .innerJoin(surveyResponses, and(eq(surveyResponses.businessId, surveyCohorts.businessId), eq(surveyResponses.surveyId, surveyCohorts.surveyId)))
-    .where(and(eq(surveyCohorts.businessId, input.businessId), eq(surveyResponses.id, input.responseId), eq(surveyCohorts.alert, "team"), inArray(surveyCohorts.id, joined)))
+    .where(and(eq(surveyCohorts.businessId, input.businessId), eq(surveyResponses.id, input.responseId), eq(surveyCohorts.alert, "team"), inArray(surveyCohorts.id, input.joined)))
     .orderBy(asc(surveyCohorts.createdAt), asc(surveyCohorts.id));
   for (const alert of alerts) {
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: KIND, eventKey: surveyCohortAlertKey({ surveyId: alert.surveyId, cohortId: alert.cohortId, responseId: input.responseId }), ...surveyCohortAlertText(alert) });

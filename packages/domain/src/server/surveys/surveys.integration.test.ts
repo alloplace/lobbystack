@@ -34,7 +34,7 @@ import { emptySurveyDefinition, MAX_SURVEYS_PER_BUSINESS, SURVEY_DEFINITION_FORM
 import { snapshotForReceptionist } from "../../snapshot";
 import { deleteBusiness } from "../businessDeletion";
 import { deleteCall } from "../callDeletion";
-import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
+import { registerWidgetVisitor, WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
 import { followEntryLink } from "../entryLinks";
 import { loadLatestBusinessSnapshot, refreshBusinessSnapshot } from "../knowledge";
 import { saveLiveCallTurn } from "../liveCalls";
@@ -869,7 +869,7 @@ describe.skipIf(!testUrl)("a website chat's response to its survey and its answe
       const [theirSign] = await tx.insert(entryLinks).values({ businessId: bakery.businessId, receptionistId: bakery.visitsId, code: "tst4b5", label: "Counter" }).returning({ id: entryLinks.id });
       const chat = await websiteChat(tx, cafe, { contactId: contact!.id });
       const opened = await asWorker(tx, () => openChatSurveyResponse(cafe.context, { businessId: cafe.businessId, conversationId: chat, survey, receptionistId: cafe.visitsId, entryLinkId: sign!.id }));
-      expect(opened).toEqual({ responseId: expect.any(String), status: "started", surveyVersionId: survey.versionId, definition: survey.definition, answers: {} });
+      expect(opened).toEqual({ responseId: expect.any(String), status: "started", surveyVersionId: survey.versionId, startedAt: expect.any(Date), definition: survey.definition, answers: {} });
       expect(await tx.select().from(surveyResponses).where(eq(surveyResponses.businessId, cafe.businessId))).toEqual([expect.objectContaining({
         id: opened!.responseId,
         surveyId: survey.id,
@@ -929,7 +929,7 @@ describe.skipIf(!testUrl)("a website chat's response to its survey and its answe
     });
   });
 
-  it("keeps the version a chat started with when the survey is published again, and starts another response for another survey", async () => {
+  it("keeps the version a chat started with when the survey is published again, and starts a response to another survey only while nobody has replied", async () => {
     await rollbackTest(async (tx) => {
       const cafe = await seedCafe(tx);
       const survey = await chatSurvey(tx, cafe);
@@ -941,17 +941,75 @@ describe.skipIf(!testUrl)("a website chat's response to its survey and its answe
       await owner(tx, cafe, (actor) => updateSurveyInTransaction(tx, { ...actor, surveyId: survey.id, patch: { draft: { definition: shorter, revision: 1 } } }));
       const republished = await owner(tx, cafe, (actor) => publishSurveyInTransaction(tx, { ...actor, surveyId: survey.id, draftRevision: 2 }));
       const again = await asWorker(tx, () => openChatSurveyResponse(cafe.context, { businessId: cafe.businessId, conversationId: chat, survey: { id: survey.id, versionId: republished.currentVersion!.id, definition: shorter } }));
-      // The chat goes on with the questions it was asked, read from the version it started with, and the answers it has.
-      expect(again).toEqual({ responseId: first!.responseId, status: "started", surveyVersionId: survey.versionId, definition: survey.definition, answers: { recommend: { status: "answered", value: 9 } } });
+      // The chat goes on with the questions it was asked, read from the version it started with, the answers it has, and the start its days are counted from.
+      expect(again).toEqual({ responseId: first!.responseId, status: "started", surveyVersionId: survey.versionId, startedAt: first!.startedAt, definition: survey.definition, answers: { recommend: { status: "answered", value: 9 } } });
       // A chat that starts now gets the new version.
       const newChat = await websiteChat(tx, cafe);
       const later = await asWorker(tx, () => openChatSurveyResponse(cafe.context, { businessId: cafe.businessId, conversationId: newChat, survey: { id: survey.id, versionId: republished.currentVersion!.id, definition: shorter } }));
       expect(later).toMatchObject({ surveyVersionId: republished.currentVersion!.id, definition: shorter, answers: {} });
-      // The chat's receptionist is given another survey: its answers go to a response of their own.
+      // The chat's receptionist is given another survey before anyone has replied in the chat: its answers go to a response of their own.
       const events = await chatSurvey(tx, cafe, "Events feedback");
       const second = await asWorker(tx, () => openChatSurveyResponse(cafe.context, { businessId: cafe.businessId, conversationId: chat, survey: events }));
       expect(second!.responseId).not.toBe(first!.responseId);
       expect(second).toMatchObject({ surveyVersionId: events.versionId, answers: {} });
+      // Once the receptionist has replied, the chat stays what its visitor was shown: a survey its receptionist is given now starts nothing in it.
+      await say(tx, cafe, chat, "outbound", "Thanks. What is one thing we could do better?");
+      const menu = await chatSurvey(tx, cafe, "Menu feedback");
+      expect(await asWorker(tx, () => openChatSurveyResponse(cafe.context, { businessId: cafe.businessId, conversationId: chat, survey: menu }))).toBeNull();
+      expect(await tx.select({ id: surveyResponses.id }).from(surveyResponses).where(eq(surveyResponses.conversationId, chat))).toHaveLength(2);
+      // The responses it has are still found, each by its own survey.
+      expect(await asWorker(tx, () => openChatSurveyResponse(cafe.context, { businessId: cafe.businessId, conversationId: chat, survey: events }))).toMatchObject({ responseId: second!.responseId });
+    });
+  });
+
+  it("takes the contact a visitor gives in the middle of the chat: with their next answer, when they stop, or once the chat is over", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const survey = await chatSurvey(tx, cafe);
+      const contactOf = async (responseId: string) => (await tx.select({ contactId: surveyResponses.contactId }).from(surveyResponses).where(eq(surveyResponses.id, responseId)))[0]?.contactId;
+      /** A visitor nobody knows starts the survey: their response names no contact. */
+      const start = async () => {
+        const chat = await websiteChat(tx, cafe);
+        const opened = (await asWorker(tx, () => openChatSurveyResponse(cafe.context, { businessId: cafe.businessId, conversationId: chat, survey })))!;
+        expect(await contactOf(opened.responseId)).toBeNull();
+        return { chat, of: { businessId: cafe.businessId, responseId: opened.responseId, definition: opened.definition, context: today } };
+      };
+      /** The visitor fills in the chat's form, as the widget hands it over: the chat is their contact's from then on. */
+      const identify = async (chat: string, email: string) => {
+        const [visitor] = await tx.select({ id: conversations.widgetVisitorId }).from(conversations).where(eq(conversations.id, chat));
+        const { contactId } = await asWorker(tx, () => registerWidgetVisitor(cafe.context, { businessId: cafe.businessId, visitorId: visitor!.id!, email }));
+        expect((await tx.select({ contactId: conversations.contactId }).from(conversations).where(eq(conversations.id, chat)))[0]?.contactId).toBe(contactId);
+        return contactId!;
+      };
+
+      // One answers, says who they are, and answers again: the response is theirs with that answer.
+      const first = await start();
+      await asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...first.of, answers: [{ key: "recommend", status: "answered", value: 9 }] }));
+      const sam = await identify(first.chat, "sam@example.invalid");
+      expect(await contactOf(first.of.responseId)).toBeNull();
+      await asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...first.of, answers: [{ key: "improve", status: "declined" }] }));
+      expect(await contactOf(first.of.responseId)).toBe(sam);
+
+      // Another says who they are and then stops the survey.
+      const second = await start();
+      const lee = await identify(second.chat, "lee@example.invalid");
+      expect(await asWorker(tx, () => finishChatSurveyResponse(cafe.context, second.of))).toMatchObject({ status: "declined" });
+      expect(await contactOf(second.of.responseId)).toBe(lee);
+
+      // A third finishes the survey first, with a yes to being contacted, and gives their email afterwards: the look that finds the chat over gives the response its contact.
+      const third = await start();
+      expect(await asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...third.of, answers: [{ key: "recommend", status: "answered", value: 8 }, { key: "improve", status: "declined" }, { key: "follow_up", status: "answered", value: true }] }))).toMatchObject({ status: "completed" });
+      const kim = await identify(third.chat, "kim@example.invalid");
+      expect(await contactOf(third.of.responseId)).toBeNull();
+      const dayLater = new Date(Date.now() + WIDGET_CHAT_IDLE_CLOSE_MS + SURVEY_CHAT_SETTLE_MARGIN_MS);
+      expect(await asWorker(tx, () => settleChatSurveyResponse(cafe.context, { businessId: cafe.businessId, responseId: third.of.responseId, now: dayLater }))).toEqual({ outcome: "settled", status: "completed", changed: false });
+      expect(await contactOf(third.of.responseId)).toBe(kim);
+
+      // A response that names a contact keeps it, whatever its chat is given later.
+      const [other] = await tx.insert(contacts).values({ businessId: cafe.businessId, email: "other@example.invalid" }).returning({ id: contacts.id });
+      await tx.update(conversations).set({ contactId: other!.id }).where(eq(conversations.id, first.chat));
+      await asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...first.of, answers: [{ key: "follow_up", status: "answered", value: true }] }));
+      expect(await contactOf(first.of.responseId)).toBe(sam);
     });
   });
 
@@ -1428,19 +1486,20 @@ describe.skipIf(!testUrl)("the reading of a finished call's answers, against Pos
     });
   });
 
-  it("is saved once: the answers with the caller's words, how far the response got, the caller's language, the call's end and its contact", async () => {
+  it("is saved once: the answers with the caller's words, how far the response got, the caller's language, the call's end and the contact the call has by then", async () => {
     await rollbackTest(async (tx) => {
       const cafe = await seedCafe(tx);
       const bakery = await seedCafe(tx, "Granville Bakery");
       const survey = await publishedSurvey(tx, cafe);
-      // A call from a browser knows nobody when it starts.
-      const [conversation] = await tx.insert(conversations).values({ businessId: cafe.businessId, channel: "web_voice", receptionistId: cafe.visitsId }).returning({ id: conversations.id });
-      const [call] = await tx.insert(calls).values({ businessId: cafe.businessId, conversationId: conversation!.id, provider: "openai_live", providerCallId: `sess_${randomUUID()}`, transport: "web_voice", startedAt: new Date(), receptionistId: cafe.visitsId }).returning({ id: calls.id });
+      // A call from a browser starts with a contact that names nobody, as every such call does, and its response starts with that one.
+      const [nobody] = await tx.insert(contacts).values({ businessId: cafe.businessId }).returning({ id: contacts.id });
+      const [conversation] = await tx.insert(conversations).values({ businessId: cafe.businessId, contactId: nobody!.id, channel: "web_voice", receptionistId: cafe.visitsId }).returning({ id: conversations.id });
+      const [call] = await tx.insert(calls).values({ businessId: cafe.businessId, conversationId: conversation!.id, contactId: nobody!.id, provider: "openai_live", providerCallId: `sess_${randomUUID()}`, transport: "web_voice", startedAt: new Date(), receptionistId: cafe.visitsId }).returning({ id: calls.id });
       const responseId = (await startResponse(tx, cafe, { surveyId: survey.id, surveyVersionId: survey.currentVersion!.id, receptionistId: cafe.visitsId, channel: "web_voice", callId: call!.id }))!;
       const [started] = await tx.select({ startedAt: surveyResponses.startedAt, contactId: surveyResponses.contactId }).from(surveyResponses).where(eq(surveyResponses.id, responseId));
-      expect(started!.contactId).toBeNull();
-      // The caller gave their name on the call, and it ended four minutes after it started.
-      const [contact] = await tx.insert(contacts).values({ businessId: cafe.businessId, name: "Sam Rivera" }).returning({ id: contacts.id });
+      expect(started!.contactId).toBe(nobody!.id);
+      // The caller gave their name and number on the call, which is theirs from then on, and it ended four minutes after it started.
+      const [contact] = await tx.insert(contacts).values({ businessId: cafe.businessId, name: "Sam Rivera", phone: "+16045550177" }).returning({ id: contacts.id });
       const endedAt = new Date(started!.startedAt.getTime() + 4 * 60_000);
       await tx.update(calls).set({ contactId: contact!.id }).where(eq(calls.id, call!.id));
       expect(await endCall(tx, cafe, call!.id, endedAt)).toBe(true);
@@ -1637,6 +1696,68 @@ describe.skipIf(!testUrl)("the settling of a chat's response once its visitor ha
       expect(await settle(tx, cafe, responseId, new Date(look.getTime() + HOUR))).toEqual({ outcome: "settled", status: "partial", changed: false });
       expect(await response(tx, responseId)).toEqual({ status: "partial", endedAt: last });
       expect(await fillJobs(tx, cafe, responseId)).toEqual(jobs);
+    });
+  });
+
+  it("looks again at a response its visitor goes on with after it was settled", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      const start = new Date("2026-12-01T18:00:00.000Z");
+      const { chat, responseId, definition } = await startedChat(tx, cafe, start);
+      const of = { businessId: cafe.businessId, responseId, definition, context: today };
+      await asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...of, answers: [{ key: "recommend", status: "answered", value: 4 }], now: new Date(start.getTime() + 60_000) }));
+      // The visitor left, and the look that found the chat over settled the response. It was the last look queued.
+      expect(await settle(tx, cafe, responseId, new Date(start.getTime() + 25 * HOUR))).toEqual({ outcome: "settled", status: "partial", changed: true });
+      const before = await fillJobs(tx, cafe, responseId);
+      // A team member writes to them the day after, the visitor answers within the day, and the receptionist takes one more answer.
+      await sayAt(tx, cafe, chat, "outbound", "Sorry about your visit. Can you tell us more?", new Date(start.getTime() + 30 * HOUR));
+      const back = new Date(start.getTime() + 31 * HOUR);
+      await sayAt(tx, cafe, chat, "inbound", "Yes, we waited a long time.", back);
+      expect(await asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...of, answers: [{ key: "waited", status: "answered", value: true }], now: back }))).toMatchObject({ status: "started" });
+      expect(await response(tx, responseId)).toEqual({ status: "started", endedAt: null });
+      // The response is under way again, so it gets a look of its own for when this chat would be over.
+      const lookAt = chatSurveySettleAt(back);
+      const queued = await fillJobs(tx, cafe, responseId);
+      expect(queued).toHaveLength(before.length + 1);
+      expect(queued.at(-1)).toMatchObject({ dedupeKey: `survey-response:${responseId}:fill:${lookAt.getTime()}`, availableAt: lookAt });
+      // An answer saved while it is under way queues nothing more, and that look settles it.
+      await asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...of, answers: [{ key: "improve", status: "declined" }], now: back }));
+      expect(await fillJobs(tx, cafe, responseId)).toHaveLength(queued.length);
+      expect(await settle(tx, cafe, responseId, lookAt)).toEqual({ outcome: "settled", status: "partial", changed: true });
+      expect(await response(tx, responseId)).toEqual({ status: "partial", endedAt: back });
+    });
+  });
+
+  it("counts the days of a condition from the day the response started, however long the chat went on", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedCafe(tx);
+      // A question that is asked only of a visitor who comes back within two days of the day they answer.
+      const draft: SurveyDefinition = {
+        ...visitDraft(),
+        closings: [],
+        questions: [
+          { key: "back", label: "Back", ask: "When will you visit us next?", type: "date", required: true },
+          { key: "table", label: "Table", ask: "Shall we keep a table for you?", type: "yes_no", required: false, onlyIf: { question: "back", operator: "within_days", value: 2 } },
+        ],
+      };
+      const published = await owner(tx, cafe, async (actor) => {
+        const created = await createSurveyInTransaction(tx, { ...actor, survey: { name: "Next visit", draft } });
+        return await publishSurveyInTransaction(tx, { ...actor, surveyId: created.id, draftRevision: created.draftRevision });
+      });
+      const chat = await websiteChat(tx, cafe);
+      const opened = (await asWorker(tx, () => openChatSurveyResponse(cafe.context, { businessId: cafe.businessId, conversationId: chat, survey: { id: published.id, versionId: published.currentVersion!.id, definition: draft } })))!;
+      // The chat starts at ten in the morning of December 1 at the café, and the visitor says they are back that same day.
+      const start = new Date("2026-12-01T18:00:00.000Z");
+      await tx.update(surveyResponses).set({ startedAt: start }).where(eq(surveyResponses.id, opened.responseId));
+      await sayAt(tx, cafe, chat, "inbound", "Yes, go ahead.", start);
+      const of = { businessId: cafe.businessId, responseId: opened.responseId, definition: draft };
+      expect(await asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...of, answers: [{ key: "back", status: "answered", value: "2026-12-01" }], context: { today: "2026-12-01" }, now: start }))).toMatchObject({ status: "started" });
+      // They chat about other things until the early hours of December 3 and leave without answering the second question.
+      await sayAt(tx, cafe, chat, "inbound", "Do you have oat milk?", new Date(start.getTime() + 20 * HOUR));
+      const last = new Date(start.getTime() + 40 * HOUR);
+      await sayAt(tx, cafe, chat, "inbound", "Thanks!", last);
+      // Counted from the chat's last day, December 1 would be in the past and the second question would no longer apply: the response would be complete.
+      expect(await settle(tx, cafe, opened.responseId, new Date(last.getTime() + 25 * HOUR))).toEqual({ outcome: "settled", status: "partial", changed: true });
     });
   });
 

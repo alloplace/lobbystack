@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@lobbystack/domain", async () => ({
   // The real cut, without the rest of the domain package and its database.
   snapshotForReceptionist: (await import("../../../../packages/domain/src/snapshot")).snapshotForReceptionist,
+  surveyDayAt: (await import("../../../../packages/domain/src/server/surveys/surveyDay")).surveyDayAt,
   announceLateWidgetReply: mocks.announceLateWidgetReply,
   recordAiTrace: mocks.recordAiTrace,
   appendMessage: mocks.appendMessage,
@@ -695,6 +696,8 @@ describe("POST /api/widget/chat", () => {
     const definition = { ...emptySurveyDefinition(), opening: "Thanks for taking our visit survey.", questions: [{ key: "recommend", label: "Recommend", ask: "How likely are you to recommend us?", type: "nps" as const, required: true }] };
     const survey = { id: "00000000-0000-4000-8000-0000000000b1", versionId: "00000000-0000-4000-8000-0000000000b2", version: 3, definition };
     const responseId = "3f2a9c10-7b1e-4c5d-9a8f-0123456789ab";
+    // The response started on the evening of November 30 in Vancouver.
+    const startedAt = new Date("2026-12-01T05:30:00Z");
     // Kitsilano runs the survey, in a business on Pacific time.
     const running = { ...chainSnapshot, timezone: "America/Vancouver", surveys: [survey], receptionists: chainSnapshot.receptionists!.map((entry) => entry.id === kitsilanoId ? { ...entry, surveyId: survey.id } : entry) } as BusinessContextSnapshot;
     const agentContext = () => (mocks.createReceptionistAgent.mock.calls[0]![0] as { context: { snapshot: BusinessContextSnapshot; surveyChat?: Record<string, unknown> } }).context;
@@ -704,20 +707,20 @@ describe("POST /api/widget/chat", () => {
       mocks.getCachedBusinessSnapshot.mockResolvedValue(running);
       mocks.getOrCreateWidgetConversation.mockResolvedValue({ conversationId, automationState: "ai_active", receptionistId: kitsilanoId });
       mocks.loadWidgetChatHistory.mockResolvedValue([{ id: "m1", direction: "inbound", body: "Yes, go ahead", createdAt: new Date() }]);
-      mocks.openChatSurveyResponse.mockResolvedValue({ responseId, status: "started", surveyVersionId: survey.versionId, definition, answers: {} });
+      mocks.openChatSurveyResponse.mockResolvedValue({ responseId, status: "started", surveyVersionId: survey.versionId, startedAt, definition, answers: {} });
     });
 
     it("opens the chat's response with the version in the receptionist's view, and gives the agent the survey as this message finds it", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
-      // The evening of November 30 in Vancouver.
-      vi.setSystemTime(new Date("2026-12-01T05:30:00Z"));
+      // The visitor writes again two days after the chat's first message.
+      vi.setSystemTime(new Date("2026-12-03T05:30:00Z"));
       const body = await readSse(await POST(widgetRequest({ locale: "fr" })));
       vi.useRealTimers();
 
       expect(body).toContain("Thanks");
       expect(mocks.openChatSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { businessId, conversationId, survey: { id: survey.id, versionId: survey.versionId, definition }, receptionistId: kitsilanoId });
       expect(agentContext().snapshot.survey).toEqual(survey);
-      // The opening the visitor read was in the widget's language, the choices turn by the response's id, and the day is the business's.
+      // The opening the visitor read was in the widget's language, the choices turn by the response's id, and the day is the one the response started on at the business, whenever the message comes.
       expect(agentContext().surveyChat).toEqual({ responseId, definition, status: "started", answers: {}, opening: "Thanks for taking our visit survey. Pouvons-nous commencer ?", rotation: 0x3f2a9c10, today: "2026-11-30" });
     });
 
@@ -731,7 +734,7 @@ describe("POST /api/widget/chat", () => {
     it("goes on with the version and the answers the chat's response has, whatever the survey asks now", async () => {
       const asked = { ...definition, opening: "Thanks for answering three questions.", questions: [...definition.questions, { key: "why", label: "Why", ask: "Why is that?", type: "text" as const, required: false }] };
       const answers = { recommend: { status: "answered", value: 4 } };
-      mocks.openChatSurveyResponse.mockResolvedValue({ responseId, status: "partial", surveyVersionId: "00000000-0000-4000-8000-0000000000b0", definition: asked, answers });
+      mocks.openChatSurveyResponse.mockResolvedValue({ responseId, status: "partial", surveyVersionId: "00000000-0000-4000-8000-0000000000b0", startedAt, definition: asked, answers });
 
       await readSse(await POST(widgetRequest()));
 

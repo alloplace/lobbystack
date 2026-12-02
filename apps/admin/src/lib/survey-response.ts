@@ -1,7 +1,5 @@
-import { DateTime } from "luxon";
-
 import type { SurveyChat } from "@lobbystack/agent-core/surveyChat";
-import { openChatSurveyResponse, startSurveyResponse } from "@lobbystack/domain";
+import { openChatSurveyResponse, startSurveyResponse, surveyDayAt } from "@lobbystack/domain";
 import { surveyChatOpening, surveyChatRotation, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
 
 import type { createWorkerDomainContext } from "@/lib/domain-context";
@@ -46,7 +44,10 @@ export function startCallSurveyResponse(
  * `snapshot` is the view of the receptionist that answers the chat, and
  * `locale` the widget's language, which the opening the visitor read was in.
  * `entryLinkId` is the QR sign that brought the visitor, when the chat's
- * session names one: a response that starts now names it.
+ * session names one: a response that starts now names it. The day a
+ * condition counts its days from is the day the response started at the
+ * business, in every message of the chat, as it is when the response is
+ * settled and sorted into cohorts.
  *
  * Nothing for a chat that runs no survey, and for one the receptionist or the
  * team had replied in before its receptionist was given the survey. A
@@ -68,7 +69,6 @@ export async function openChatSurvey(
       ...(input.entryLinkId ? { entryLinkId: input.entryLinkId } : {}),
     });
     if (!response) return undefined;
-    const now = DateTime.now().setZone(input.snapshot.timezone);
     return {
       responseId: response.responseId,
       definition: response.definition,
@@ -76,7 +76,7 @@ export async function openChatSurvey(
       answers: response.answers,
       opening: surveyChatOpening(response.definition, input.locale),
       rotation: surveyChatRotation(response.responseId),
-      today: (now.isValid ? now : DateTime.utc()).toISODate(),
+      today: surveyDayAt(response.startedAt, input.snapshot.timezone),
     };
   } catch (error) {
     void reportServerError(error, { operation: "survey.chat_open", conversationId: input.conversationId });

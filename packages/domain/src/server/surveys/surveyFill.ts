@@ -5,7 +5,7 @@ import { isUuid, normalizeSpokenLanguage, readSurveyDefinition, type SurveyDefin
 
 import type { DomainContext } from "../context";
 import { WIDGET_CHAT_IDLE_CLOSE_MS } from "../conversations";
-import { chatSurveySettleAt, finishChatSurveyResponseInTransaction, writeSurveyAnswersInTransaction, type SurveyResponseStatus } from "./surveyAnswers";
+import { adoptChatSurveyContactInTransaction, chatSurveySettleAt, finishChatSurveyResponseInTransaction, writeSurveyAnswersInTransaction, type SurveyResponseStatus } from "./surveyAnswers";
 import { sortSurveyResponseInTransaction } from "./surveyCohorts";
 import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 import { queueSurveyFillInTransaction, surveyDayAt, surveyResponseEndedAt } from "./surveyResponses";
@@ -94,9 +94,11 @@ export type CallSurveyFill = {
  * answers, how far it got, the language, and when the call ended. A response
  * is read once: true when this call saved it, false when it was settled
  * already, as by the same job delivered twice, or isn't a call's response of
- * this business. A response without a person takes the call's, which a call
- * can learn after it has started. The response is then looked at once more
- * for a response of the same person that counts in its place
+ * this business. The response's person is the call's as the call ended: a
+ * call can learn who its caller is after it has started, as when a caller
+ * from a browser gives a number, and the response then follows the call from
+ * the nameless contact it started with. The response is then looked at once
+ * more for a response of the same person that counts in its place
  * (surveyRepeats.ts), and sorted into its survey's cohorts (surveyCohorts.ts).
  * Last, its webhook events are recorded (surveyWebhooks.ts).
  */
@@ -115,7 +117,7 @@ export async function saveCallSurveyFillInTransaction(tx: DatabaseTransaction, i
       status: input.status,
       language: normalizeSpokenLanguage(input.language),
       endedAt: surveyResponseEndedAt(call?.endedAt ?? now),
-      contactId: response.contactId ?? call?.contactId ?? null,
+      contactId: call?.contactId ?? response.contactId ?? null,
       updatedAt: now,
     })
     .where(and(eq(surveyResponses.id, response.id), eq(surveyResponses.businessId, input.businessId)));
@@ -147,8 +149,14 @@ export type ChatSurveySettled =
  *
  * While the chat can go on, the response is left as it is and looked at again
  * later, whatever its status: a visitor who stopped can go on, and one who
- * finished can change an answer that brings a new question. Undefined when
- * the response isn't a website chat's response of this business.
+ * finished can change an answer that brings a new question. Once the chat is
+ * over, a response takes the person the chat came to know after it started,
+ * also when the visitor had ended it themselves, and is then looked at once
+ * more for a response of that person that counts in its place
+ * (surveyRepeats.ts). A condition that counts days counts them from the day
+ * the response started at the business, as the chat did and as its cohorts
+ * do. Undefined when the response isn't a website chat's response of this
+ * business.
  */
 export async function settleChatSurveyResponseInTransaction(tx: DatabaseTransaction, input: { businessId: string; responseId: string; now?: Date | undefined }): Promise<ChatSurveySettled | undefined> {
   if (!isUuid(input.responseId)) return undefined;
@@ -173,13 +181,16 @@ export async function settleChatSurveyResponseInTransaction(tx: DatabaseTransact
     await queueSurveyFillInTransaction(tx, { businessId: input.businessId, responseId: response.id, availableAt: lookAt });
     return { outcome: "waiting", lookAt };
   }
-  if (response.status !== "started") return { outcome: "settled", status: response.status, changed: false };
+  if (response.status !== "started") {
+    if (await adoptChatSurveyContactInTransaction(tx, { businessId: input.businessId, responseId: response.id, now })) await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+    return { outcome: "settled", status: response.status, changed: false };
+  }
   const [version] = await tx.select({ definition: surveyVersions.definition }).from(surveyVersions).where(and(eq(surveyVersions.businessId, input.businessId), eq(surveyVersions.id, response.surveyVersionId))).limit(1);
   const finished = await finishChatSurveyResponseInTransaction(tx, {
     businessId: input.businessId,
     responseId: response.id,
     definition: readSurveyDefinition(version?.definition),
-    context: { today: surveyDayAt(lastActiveAt, chat?.timezone) },
+    context: { today: surveyDayAt(response.startedAt, chat?.timezone) },
     now,
     endedAt: lastActiveAt,
   });

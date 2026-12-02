@@ -120,12 +120,14 @@ async function caller(tx: DatabaseTransaction, business: Business): Promise<stri
   return contact!.id;
 }
 
-type Outcome = "completed" | "partial" | "declined";
+type Outcome = "completed" | "partial" | "declined" | "skipped";
 
 /**
  * A phone call that ran the survey, from its start to the reading of its
  * answers, as the worker writes it: a score of 3 unless the test gives one,
  * which is low enough for the cohort, and nothing from a caller who said no.
+ * A caller who skipped heard both questions and answered neither, which
+ * leaves a complete response without an answer.
  * Every response of a test starts at the same moment, the start of the
  * test's transaction, until `at` moves it.
  */
@@ -135,8 +137,12 @@ async function called(tx: DatabaseTransaction, business: Business, survey: Surve
   const [call] = await tx.insert(calls).values({ businessId: business.businessId, conversationId: conversation!.id, contactId, provider: "openai_live", providerCallId: `sess_${randomUUID()}`, transport: "voice", startedAt: new Date(), receptionistId: business.visitsId }).returning({ id: calls.id });
   const responseId = await asWorker(tx, () => startSurveyResponse(business.context, { businessId: business.businessId, surveyId: survey.surveyId, surveyVersionId: survey.versionId, receptionistId: business.visitsId, callId: call!.id, channel: "voice" }));
   expect(responseId).not.toBeNull();
-  const entries = outcome === "declined" ? [] : [{ key: "recommend", status: "answered" as const, value: score, quote: "a three, I'm afraid", source: "voice" as const }];
-  expect(await asWorker(tx, () => saveCallSurveyFill(business.context, { businessId: business.businessId, responseId: responseId!, entries, status: outcome }))).toBe(true);
+  const entries = outcome === "declined"
+    ? []
+    : outcome === "skipped"
+      ? [{ key: "recommend", status: "declined" as const, quote: "I'd rather not say", source: "voice" as const }, { key: "party", status: "declined" as const, quote: "Skip that one", source: "voice" as const }]
+      : [{ key: "recommend", status: "answered" as const, value: score, quote: "a three, I'm afraid", source: "voice" as const }];
+  expect(await asWorker(tx, () => saveCallSurveyFill(business.context, { businessId: business.businessId, responseId: responseId!, entries, status: outcome === "skipped" ? "completed" : outcome }))).toBe(true);
   return responseId!;
 }
 
@@ -277,6 +283,29 @@ describe.skipIf(!testUrl)("how long a survey's responses are kept, against Postg
       expect(await sweep(tx, cafe)).toBe(0);
       expect(await repeats(tx, someoneElse)).toBeNull();
       expect(await repeats(tx, third)).toBe(second);
+    });
+  });
+
+  it("passes over a repeat in which every question was skipped for one with an answer", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedBusiness(tx);
+      const survey = await published(tx, cafe);
+      const regular = await caller(tx, cafe);
+      const first = await called(tx, cafe, survey, { contactId: regular });
+      // Two more calls within the survey's 30 days: one heard both questions and answered neither, the next gave a score.
+      const skipped = await called(tx, cafe, survey, { contactId: regular }, "skipped");
+      const second = await called(tx, cafe, survey, { contactId: regular });
+      expect((await tx.select({ status: surveyResponses.status }).from(surveyResponses).where(eq(surveyResponses.id, skipped)))[0]?.status).toBe("completed");
+      for (const id of [skipped, second]) expect(await repeats(tx, id)).toBe(first);
+      await at(tx, first, -5 * day);
+      await at(tx, skipped, 2 * day);
+      await at(tx, second, 5 * day);
+
+      expect(await sweep(tx, cafe)).toBe(1);
+
+      // The call with an answer stands for the caller, though the other came first and is complete.
+      expect(await repeats(tx, second)).toBeNull();
+      expect(await repeats(tx, skipped)).toBe(second);
     });
   });
 

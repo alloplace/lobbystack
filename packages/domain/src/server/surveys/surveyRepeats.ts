@@ -28,8 +28,10 @@ import { isUuid } from "@lobbystack/shared";
 
 /**
  * Marks a response as a repeat when the same person has another response to
- * its survey that counts: not a test, not itself a repeat, with an answer
- * (completed or partial), and started within the survey's days of this one.
+ * its survey that counts: not a test, not itself a repeat, over (completed
+ * or partial) with an answer to some question, and started within the
+ * survey's days of this one. A response in which every question was skipped
+ * or left unclear has no answer, like one whose person said no at once.
  * The mark names the latest of those. A test is never marked, nor is a
  * response of a survey that counts every response, and a response that is
  * marked already keeps its mark.
@@ -62,6 +64,10 @@ export async function markSurveyRepeatInTransaction(tx: DatabaseTransaction, inp
           and not other.is_test
           and other.repeat_of is null
           and other.status in ('completed', 'partial')
+          and exists (
+            select 1 from public.survey_answers given
+            where given.business_id = other.business_id and given.response_id = other.id and given.status = 'answered'
+          )
           and other.started_at > mine.started_at - make_interval(hours => 24 * s.repeat_days)
           and other.started_at < mine.started_at + make_interval(hours => 24 * s.repeat_days)
         order by other.started_at desc, other.id desc

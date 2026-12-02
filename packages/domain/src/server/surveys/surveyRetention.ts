@@ -21,6 +21,12 @@ import { isContentRetentionEnabled } from "../contentRetentionPolicy";
 // place: the first that has an answer, or the first of them all when none
 // has, and the others repeat that one from then on. A person who counted
 // once before the deletion counts once after it.
+//
+// The sweep holds the rows it deletes and the rows it marks again before it
+// changes any, and takes them in the order they started. The job that sorts
+// a survey's responses into its cohorts holds its page in the same order
+// (sortSurveyCohortsPageInTransaction), so one of the two waits for the
+// other, and neither is stopped for holding what the other needs.
 
 /**
  * How many months this deployment keeps a survey's responses, or null where
@@ -61,6 +67,7 @@ export async function deleteExpiredSurveyResponsesInTransaction(tx: DatabaseTran
       and r.started_at < ((${input.now.toISOString()}::timestamptz at time zone 'UTC') - make_interval(months => ${SURVEY_RESPONSE_RETENTION_MONTHS})) at time zone 'UTC'
     order by r.started_at, r.id
     limit ${limit}
+    for update of r
   `);
   if (!expired.length) return 0;
   const ids = expired.map((row) => row.id);
@@ -68,11 +75,20 @@ export async function deleteExpiredSurveyResponsesInTransaction(tx: DatabaseTran
   // The responses that stay and repeat one of those, each deleted response's together and the one that takes its place first.
   const { rows: repeats } = await tx.execute<{ id: string; repeatOf: string }>(sql`
     select r.id, r.repeat_of as "repeatOf"
-    from public.survey_responses r
-    where r.business_id = ${input.businessId}::uuid
-      and r.repeat_of = any(${sql.param(ids)}::uuid[])
-      and r.id <> all(${sql.param(ids)}::uuid[])
-    order by r.repeat_of, (r.status in ('completed', 'partial')) desc, r.started_at, r.id
+    from (
+      select held.id, held.repeat_of, held.started_at,
+        held.status in ('completed', 'partial') and exists (
+          select 1 from public.survey_answers given
+          where given.business_id = held.business_id and given.response_id = held.id and given.status = 'answered'
+        ) as answered
+      from public.survey_responses held
+      where held.business_id = ${input.businessId}::uuid
+        and held.repeat_of = any(${sql.param(ids)}::uuid[])
+        and held.id <> all(${sql.param(ids)}::uuid[])
+      order by held.started_at, held.id
+      for no key update of held
+    ) r
+    order by r.repeat_of, r.answered desc, r.started_at, r.id
   `);
 
   const { rows: deleted } = await tx.execute<{ id: string }>(sql`

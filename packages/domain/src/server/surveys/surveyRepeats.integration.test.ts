@@ -21,11 +21,12 @@ import {
 } from "@lobbystack/db";
 import { SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
 
+import { registerWidgetVisitor } from "../conversations";
 import { createReceptionistInTransaction } from "../receptionists";
 import { createBusiness } from "../tenancy";
 import { finishChatSurveyResponse, openChatSurveyResponse, saveChatSurveyAnswers } from "./surveyAnswers";
 import { createSurveyCohortInTransaction } from "./surveyCohorts";
-import { saveCallSurveyFill } from "./surveyFill";
+import { saveCallSurveyFill, settleChatSurveyResponse } from "./surveyFill";
 import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 import { startSurveyResponse } from "./surveyResponses";
 import { createSurveyInTransaction, publishSurveyInTransaction } from "./surveys";
@@ -191,6 +192,13 @@ async function chatted(tx: DatabaseTransaction, business: Business, survey: Surv
   };
 }
 
+/** A chat's visitor gives a caller's number in the chat's form, as the widget hands it over: their chats that had no contact are that caller's from then on. */
+async function identifies(tx: DatabaseTransaction, business: Business, visitorId: string, contactId: string): Promise<void> {
+  const [contact] = await tx.select({ phone: contacts.phone }).from(contacts).where(eq(contacts.id, contactId));
+  const linked = await asWorker(tx, () => registerWidgetVisitor(business.context, { businessId: business.businessId, visitorId, phone: contact!.phone! }));
+  expect(linked.contactId).toBe(contactId);
+}
+
 /**
  * Moves a response back in time, as if its conversation had been that long
  * ago. Every response of a test starts at the same moment, the start of the
@@ -289,6 +297,29 @@ describe.skipIf(!testUrl)("a survey's repeat responses, against PostgreSQL under
     });
   });
 
+  it("leaves a person who skipped every question to count when they answer", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedBusiness(tx);
+      const survey = await published(tx, cafe);
+      const regular = await caller(tx, cafe);
+
+      // A caller who heard both questions and answered neither: the response is complete, and has no answer in it.
+      const skipped = await startCall(tx, cafe, survey, { contactId: regular });
+      const nothing = [{ key: "recommend", status: "declined" as const, quote: "", source: "voice" as const }, { key: "party", status: "unclear" as const, quote: "", source: "voice" as const }];
+      expect(await asWorker(tx, () => saveCallSurveyFill(cafe.context, { businessId: cafe.businessId, responseId: skipped, entries: nothing, status: "completed" }))).toBe(true);
+      expect(await read(tx, skipped)).toMatchObject({ status: "completed", repeatOf: null });
+      await ago(tx, skipped, { days: 2 });
+
+      // Their next call gives a score. It is the first in which they answered, so it counts and is nobody's repeat.
+      const answered = await called(tx, cafe, survey, { contactId: regular });
+      expect(await repeats(tx, answered)).toBeNull();
+      expect(await repeats(tx, skipped)).toBeNull();
+      // From then on the number is a repeat, of the call with the answer.
+      await ago(tx, answered, { days: 1 });
+      expect(await repeats(tx, await called(tx, cafe, survey, { contactId: regular }))).toBe(answered);
+    });
+  });
+
   it("looks again when a response is over, for a conversation of the same person that ended meanwhile", async () => {
     await rollbackTest(async (tx) => {
       const cafe = await seedBusiness(tx);
@@ -374,6 +405,43 @@ describe.skipIf(!testUrl)("a survey's repeat responses, against PostgreSQL under
       // The chat knows its visitor as that contact, so its response is theirs.
       const chat = await chatted(tx, cafe, survey, await browser(tx, cafe), regular);
       expect(await read(tx, chat.responseId)).toMatchObject({ contactId: regular, repeatOf: byPhone });
+    });
+  });
+
+  it("knows a chat's visitor who says who they are in the middle of the chat, with their next answer or once the chat is over", async () => {
+    await rollbackTest(async (tx) => {
+      const cafe = await seedBusiness(tx);
+      const survey = await published(tx, cafe);
+      const everything = [{ key: "recommend", status: "answered" as const, value: 8 }, { key: "party", status: "answered" as const, value: 2 }];
+      const regular = await caller(tx, cafe);
+      const byPhone = await called(tx, cafe, survey, { contactId: regular });
+      await ago(tx, byPhone, { days: 1 });
+
+      // A browser nobody knows starts the survey in a chat: its response is nobody's repeat.
+      const visitorId = await browser(tx, cafe);
+      const chat = await chatted(tx, cafe, survey, visitorId);
+      expect(await read(tx, chat.responseId)).toMatchObject({ contactId: null, repeatOf: null });
+      // The visitor gives the caller's number, and answers. The response is that caller's with the answer, and repeats their call.
+      await identifies(tx, cafe, visitorId, regular);
+      expect((await chat.save(everything))?.status).toBe("completed");
+      expect(await read(tx, chat.responseId)).toMatchObject({ contactId: regular, repeatOf: byPhone });
+
+      // Another visitor answers everything first and says who they are afterwards: their response counts until the chat is over.
+      const other = await caller(tx, cafe);
+      const theirCall = await called(tx, cafe, survey, { contactId: other });
+      await ago(tx, theirCall, { days: 1 });
+      const lateVisitor = await browser(tx, cafe);
+      const late = await chatted(tx, cafe, survey, lateVisitor);
+      expect((await late.save(everything))?.status).toBe("completed");
+      await identifies(tx, cafe, lateVisitor, other);
+      expect(await read(tx, late.responseId)).toMatchObject({ contactId: null, repeatOf: null });
+      // The look that finds the chat over gives the response its person, and looks once more for the response it repeats.
+      const dayLater = new Date(Date.now() + 26 * 3_600_000);
+      expect(await asWorker(tx, () => settleChatSurveyResponse(cafe.context, { businessId: cafe.businessId, responseId: late.responseId, now: dayLater }))).toEqual({ outcome: "settled", status: "completed", changed: false });
+      expect(await read(tx, late.responseId)).toMatchObject({ contactId: other, repeatOf: theirCall });
+      // The same look made again changes nothing.
+      expect(await asWorker(tx, () => settleChatSurveyResponse(cafe.context, { businessId: cafe.businessId, responseId: late.responseId, now: dayLater }))).toEqual({ outcome: "settled", status: "completed", changed: false });
+      expect(await read(tx, late.responseId)).toMatchObject({ contactId: other, repeatOf: theirCall });
     });
   });
 
