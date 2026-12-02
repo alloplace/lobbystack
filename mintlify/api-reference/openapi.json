@@ -34573,7 +34573,7 @@
                   "properties": {
                     "key": {
                       "type": "string",
-                      "description": "What answers, conditions and cohort rules name the question by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and unlike the survey's other questions'. Keep it when the wording changes, so the question's answers stay together, and give a new question a key that no published version has used."
+                      "description": "What answers, conditions and cohort rules name the question by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and never the word constructor, and unlike the survey's other questions'. Keep it when the wording changes, so the question's answers stay together, and give a new question a key that no published version has used."
                     },
                     "label": {
                       "type": "string",
@@ -34611,14 +34611,14 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "description": "What answers, conditions and cohort rules name the choice by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and unlike the question's other choices'. Keep it when the label changes."
+                                "description": "What answers, conditions and cohort rules name the choice by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and never the word constructor, and unlike the question's other choices'. Keep it when the label changes."
                               },
                               "label": {
                                 "type": "string",
                                 "description": "The choice as the receptionist says it, up to 60 characters."
                               },
                               "synonyms": {
-                                "description": "Other words people use for the choice, which also count as picking it: up to 8, of up to 40 characters each. Defaults to none.",
+                                "description": "Other words people use for the choice, which also count as picking it: up to 8, of up to 40 characters each. A comma ends a word, so one entry with a comma is saved as two words. A word that is another choice's label or other word keeps the draft from being published. Defaults to none.",
                                 "type": "array",
                                 "items": {
                                   "type": "string"
@@ -34872,7 +34872,7 @@
                   "properties": {
                     "key": {
                       "type": "string",
-                      "description": "What answers, conditions and cohort rules name the question by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and unlike the survey's other questions'. Keep it when the wording changes, so the question's answers stay together, and give a new question a key that no published version has used."
+                      "description": "What answers, conditions and cohort rules name the question by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and never the word constructor, and unlike the survey's other questions'. Keep it when the wording changes, so the question's answers stay together, and give a new question a key that no published version has used."
                     },
                     "label": {
                       "type": "string",
@@ -34910,14 +34910,14 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "description": "What answers, conditions and cohort rules name the choice by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and unlike the question's other choices'. Keep it when the label changes."
+                                "description": "What answers, conditions and cohort rules name the choice by: lower-case letters, digits and underscores, starting with a letter, up to 40 characters, and never the word constructor, and unlike the question's other choices'. Keep it when the label changes."
                               },
                               "label": {
                                 "type": "string",
                                 "description": "The choice as the receptionist says it, up to 60 characters."
                               },
                               "synonyms": {
-                                "description": "Other words people use for the choice, which also count as picking it: up to 8, of up to 40 characters each. Defaults to none.",
+                                "description": "Other words people use for the choice, which also count as picking it: up to 8, of up to 40 characters each. A comma ends a word, so one entry with a comma is saved as two words. A word that is another choice's label or other word keeps the draft from being published. Defaults to none.",
                                 "type": "array",
                                 "items": {
                                   "type": "string"

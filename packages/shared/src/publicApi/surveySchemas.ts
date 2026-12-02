@@ -118,7 +118,7 @@ export const apiSurveyDetailSchema = apiSurveySchema.extend({
 // editor saves one, and the survey's draft_issues say what a publication
 // needs, so the limits named below are told, not enforced, by these schemas.
 
-const surveyKeyRule = `lower-case letters, digits and underscores, starting with a letter, up to ${SURVEY_KEY_MAX_LENGTH} characters`;
+const surveyKeyRule = `lower-case letters, digits and underscores, starting with a letter, up to ${SURVEY_KEY_MAX_LENGTH} characters, and never the word constructor`;
 
 const apiSurveyConditionInputSchema = z.strictObject({
   question: z.string().describe("The key of the question whose answer is tested."),
@@ -129,7 +129,7 @@ const apiSurveyConditionInputSchema = z.strictObject({
 const apiSurveyChoiceInputSchema = z.strictObject({
   key: z.string().describe(`What answers, conditions and cohort rules name the choice by: ${surveyKeyRule}, and unlike the question's other choices'. Keep it when the label changes.`),
   label: z.string().describe(`The choice as the receptionist says it, up to ${SURVEY_CHOICE_LABEL_MAX_LENGTH} characters.`),
-  synonyms: z.array(z.string()).optional().describe(`Other words people use for the choice, which also count as picking it: up to ${SURVEY_CHOICE_MAX_SYNONYMS}, of up to ${SURVEY_CHOICE_SYNONYM_MAX_LENGTH} characters each. Defaults to none.`),
+  synonyms: z.array(z.string()).optional().describe(`Other words people use for the choice, which also count as picking it: up to ${SURVEY_CHOICE_MAX_SYNONYMS}, of up to ${SURVEY_CHOICE_SYNONYM_MAX_LENGTH} characters each. A comma ends a word, so one entry with a comma is saved as two words. A word that is another choice's label or other word keeps the draft from being published. Defaults to none.`),
 });
 
 const apiSurveyQuestionInputSchema = z.strictObject({
