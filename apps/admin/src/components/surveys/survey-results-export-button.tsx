@@ -22,6 +22,8 @@ type Props = {
   /** The responses in view, as the results' query names them. */
   query: URLSearchParams;
   results: SurveyResultsData;
+  /** Whether `results` is still an earlier view's, shown while this one loads. The file's columns come from the results, so it waits for them. */
+  stale?: boolean | undefined;
 };
 
 /**
@@ -29,7 +31,7 @@ type Props = {
  * file is made in the browser from the list the page reads, so nothing is in
  * it that the page wouldn't show.
  */
-export function SurveyExportButton({ businessId, surveyId, query, results }: Props) {
+export function SurveyExportButton({ businessId, surveyId, query, results, stale = false }: Props) {
   const { i18n, t } = useTranslation(["surveys", "common"]);
   const locale = i18n.resolvedLanguage ?? i18n.language;
   // How many responses have been read, while an export is under way.
@@ -59,7 +61,7 @@ export function SurveyExportButton({ businessId, surveyId, query, results }: Pro
   }
 
   return (
-    <Button disabled={!results.responses.total} loading={read !== null} loadingLabel={t("results.export.reading", { count: read ?? 0 })} onClick={() => void save()} type="button" variant="outline">
+    <Button disabled={stale || !results.responses.total} loading={read !== null} loadingLabel={t("results.export.reading", { count: read ?? 0 })} onClick={() => void save()} type="button" variant="outline">
       <Download data-icon="inline-start" />{t("results.export.button")}
     </Button>
   );

@@ -3,8 +3,8 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { closeSurveyPages, openSurveyPage } from "@/components/surveys/survey-page-testing";
-import type { SurveyResponsePageData, SurveyResultsData } from "@/components/surveys/survey-results-queries";
+import { closeSurveyPages, openSurveyPage, surveyPageQueries } from "@/components/surveys/survey-page-testing";
+import { surveyResponsesQueryKey, type SurveyResponsePageData, type SurveyResultsData } from "@/components/surveys/survey-results-queries";
 import { fewVisitResults, FRONT_DESK, surveyResults, visitResponse, visitResponsePage, visitResults, WAITING_ROOM_SIGN } from "@/components/surveys/survey-results-testing";
 import { fakeSurveyApi, surveyId, visitDraft } from "@/components/surveys/survey-testing";
 import { testNavigation } from "@/lib/navigation-testing";
@@ -303,10 +303,14 @@ describe("choosing which responses are in view", () => {
     await choose("Channel", "web_chat");
     await waitFor(() => expect(figures().getAttribute("aria-busy")).toBe("true"));
     expect(tile("Responses")).toEqual(["58", "46 spoken, 12 typed"]);
+    // A file's columns come from the figures on the page, so the new view isn't exported until they are its own.
+    const exporting = () => screen.getByRole("button", { name: "Export CSV" }) as HTMLButtonElement;
+    expect(exporting().disabled).toBe(true);
 
     finish(surveyResults({ counts: { completed: 10, partial: 1, declined: 1, started: 0, spoken: 0, typed: 12 }, channels: [{ channel: "web_chat", responses: 12 }] }));
     await waitFor(() => expect(tile("Responses")).toEqual(["12", "0 spoken, 12 typed"]));
     expect(figures().getAttribute("aria-busy")).toBe("false");
+    expect(exporting().disabled).toBe(false);
   });
 });
 
@@ -376,6 +380,24 @@ describe("the responses behind the results", () => {
     ]);
   });
 
+  it("keep an open response's questions when the list is read again and no longer holds it", async () => {
+    let gone = false;
+    resultsApi({ responses: () => (gone ? { responses: [], versions: [], nextCursor: null } : visitResponsePage(first)) });
+    await openResults();
+    await opened();
+    await waitFor(() => expect(listed()).toHaveLength(2));
+    const panel = await openResponse("a3");
+    const questions = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"] [data-question]')].map((line) => line.querySelector("p")?.textContent);
+    expect(questions()).toEqual(["Recommend", "What went wrong", "Visit type"]);
+
+    // The response is removed meanwhile, as when it has been kept its thirteen months, and the list is read again.
+    gone = true;
+    await surveyPageQueries().invalidateQueries({ queryKey: surveyResponsesQueryKey("business", ID, new URLSearchParams()) });
+    await waitFor(() => expect(listed()).toEqual([]));
+    expect(panel.getByText("Finished")).toBeTruthy();
+    expect(questions()).toEqual(["Recommend", "What went wrong", "Visit type"]);
+  });
+
   it("say what a question came to when it wasn't answered, and leave out words that only repeat the answer", async () => {
     resultsApi({
       responses: () => visitResponsePage([visitResponse("a3", {
@@ -431,6 +453,20 @@ describe("the responses behind the results", () => {
     // A survey without a follow-up question says nothing about one.
     const unasked = await openResponse("a1");
     expect(unasked.queryByText(/follow-up/)).toBeNull();
+  });
+
+  it("show a contact's name and email as two lines when they read the same", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    resultsApi({ responses: () => visitResponsePage([visitResponse("a4", { followUp: true, contact: { id: "contact-2", name: "lee@example.com", phone: null, email: "lee@example.com" } })]) });
+    await openResults();
+    await opened();
+    await waitFor(() => expect(listed()).toHaveLength(1));
+    const agreed = await openResponse("a4");
+    const details = agreed.getAllByText("lee@example.com")[0]!.parentElement as HTMLElement;
+    expect([...details.children].map((detail) => detail.textContent)).toEqual(["lee@example.com", "lee@example.com"]);
+    // The lines are told apart by what they are, so the page never has two it can't tell apart.
+    expect(errors.mock.calls.map((call) => call.map(String).join(" ")).join("\n")).not.toMatch(/same key/);
+    errors.mockRestore();
   });
 
   it("link a call's response to its call, with the recording and the transcript", async () => {

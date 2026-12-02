@@ -103,12 +103,13 @@ function FollowUp({ response }: { response: SurveyResponseData }) {
   if (response.followUp === null) return null;
   const { contact } = response;
   if (!response.followUp || !contact) return <p className="text-sm text-muted-foreground">{t(response.followUp ? "results.response.followUpNoContact" : "results.response.followUpNo")}</p>;
-  const details = [contact.name, contact.phone ? formatPhoneNumberDisplay(contact.phone, locale) : null, contact.email].filter((detail): detail is string => Boolean(detail));
+  // Each line by what it is: a contact whose name is their email has two lines that read the same.
+  const details = ([["name", contact.name], ["phone", contact.phone ? formatPhoneNumberDisplay(contact.phone, locale) : null], ["email", contact.email]] as const).filter((detail): detail is readonly ["name" | "phone" | "email", string] => Boolean(detail[1]));
   return (
     <section className="flex flex-col gap-2">
       <h3 className="font-heading text-base font-medium">{t("results.response.followUpYes")}</h3>
       <div className="ph-no-capture flex flex-col text-sm">
-        {details.map((detail) => <span key={detail}>{detail}</span>)}
+        {details.map(([kind, detail]) => <span key={kind}>{detail}</span>)}
       </div>
       <Link className="w-fit text-sm font-medium underline-offset-4 hover:underline" href={`/contacts/${encodeURIComponent(contact.id)}`}>{t("results.response.openContact")}</Link>
     </section>

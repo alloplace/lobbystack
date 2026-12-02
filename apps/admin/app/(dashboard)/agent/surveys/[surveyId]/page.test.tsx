@@ -538,6 +538,52 @@ describe("what a survey is doing", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
+  it("saves what its owner typed before it archives, so a restore brings it back", async () => {
+    const api = fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor();
+    fill(await screen.findByRole("textbox", { name: "What the survey is for" }), "To hear what to change");
+    await userEvent.click(within(await openMenu()).getByRole("menuitem", { name: "Archive" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Visit survey archived."));
+    // The edit goes first, at the revision the editor read, and the archive after it.
+    expect(changes(api)).toEqual([["PATCH", { draft: { ...visitDraft(), purpose: "To hear what to change" }, draftRevision: 1 }], ["POST", { action: "archive" }]]);
+    expect(field("What the survey is for").value).toBe("To hear what to change");
+    expect(asksBeforeLeaving()).toBe(false);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("archives nothing when what was typed can't be saved first, and keeps it", async () => {
+    /** A field of the form while the question is still open over it. */
+    const behindDialog = (name: string) => screen.getByRole("textbox", { name, hidden: true }) as HTMLInputElement;
+    // An edit beside a name that was emptied can't be saved: the editor says so and asks nothing of the server.
+    const api = fakeSurveyApi({ surveys: [runningSurvey()], receptionists: [FRONT_DESK, SURVEY_LINE] });
+    await openEditor();
+    fill(await screen.findByRole("textbox", { name: "What the survey is for" }), "To hear what to change");
+    fill(field("Name"), "  ");
+    await userEvent.click(within(await openMenu()).getByRole("menuitem", { name: "Archive" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Give the survey a name."));
+    expect(changes(api)).toEqual([]);
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(behindDialog("What the survey is for").value).toBe("To hear what to change");
+    cleanup();
+    closeSurveyPages();
+    vi.clearAllMocks();
+
+    // Nor when the server refuses the save: the survey stays as it is, with what was typed.
+    const refusing = fakeSurveyApi({ surveys: [runningSurvey()], reply: (call) => (call.method === "PATCH" ? { status: 413, body: { error: "Too large.", code: "survey_too_large" } } : undefined) });
+    await openEditor();
+    fill(await screen.findByRole("textbox", { name: "What the survey is for" }), "Something much longer");
+    await userEvent.click(within(await openMenu()).getByRole("menuitem", { name: "Archive" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(surveysCopy.errors.tooLarge));
+    expect(posts(refusing)).toEqual([]);
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(behindDialog("What the survey is for").value).toBe("Something much longer");
+  });
+
   it("restores an archived survey, which can then be changed again", async () => {
     const api = fakeSurveyApi({ surveys: [runningSurvey({ status: "archived", archivedAt: "2026-11-25T12:00:00Z", receptionistIds: [] })] });
     await openEditor();

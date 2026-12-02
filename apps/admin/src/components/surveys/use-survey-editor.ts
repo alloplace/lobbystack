@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { sameSurveyDefinition } from "@lobbystack/shared";
+import { sameSurveyDefinition, SURVEY_REPEAT_DAYS_MAX } from "@lobbystack/shared";
 
 import { requestJson } from "@/lib/request-json";
 import { readRepeatDays, readSurveyName, surveyDraftIssues, surveyEditorValues, surveyPatch, type SurveyEditorValues } from "./survey-draft";
@@ -111,8 +111,19 @@ export function useSurveyEditor({ businessId, survey }: { businessId: string; su
     }
   };
 
-  /** Pauses, resumes, archives or restores the survey, and says whether it did: a refusal has been explained by then. */
+  /**
+   * Pauses, resumes, archives or restores the survey, and says whether it did: a refusal has been explained by then.
+   * Archiving starts the fields again from what the server has, so what was typed is saved first, as it is before
+   * publishing, and the survey isn't archived when that can't be saved.
+   */
   const onAction = async (action: RowAction): Promise<boolean> => {
+    if (action === "archive" && dirty) {
+      if (!fieldsValid) {
+        toast.error(readSurveyName(values.name) === "" ? t("fields.nameRequired") : t("placement.repeatDaysInvalid", { limit: SURVEY_REPEAT_DAYS_MAX }));
+        return false;
+      }
+      if (!(await saveChanges())) return false;
+    }
     try {
       const changed = await act.mutateAsync({ action });
       // An archived survey lets go of its receptionists, so the fields start again from what the server has.

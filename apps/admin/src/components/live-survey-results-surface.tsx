@@ -158,7 +158,7 @@ function SurveyResultsPage({ businessId, surveyId, canManage, results, view, onV
         <>
           {linkedId ? <SurveyLinkedResponse businessId={businessId} cohorts={cohorts.data} key={linkedId} responseId={linkedId} surveyId={surveyId} timezone={results.timezone} /> : null}
           <SurveyResultsFilters onView={onView} results={results} view={view}>
-            <SurveyExportButton businessId={businessId} query={query} results={results} surveyId={surveyId} />
+            <SurveyExportButton businessId={businessId} query={query} results={results} stale={stale} surveyId={surveyId} />
           </SurveyResultsFilters>
           <div aria-busy={stale} className={cn("flex flex-col gap-6 transition-opacity", stale && "opacity-60")}>
             {responses.total ? (

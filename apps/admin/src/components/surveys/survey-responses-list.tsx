@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import type { SurveyCohortListData } from "./survey-cohort-queries";
 import { SurveyResponseSheet, surveyResponseBadges } from "./survey-response-sheet";
 import { formatSurveyMoment, formatSurveyNumber } from "./survey-results-format";
-import { fetchSurveyResponses, surveyResponsesQueryKey, type SurveyResponseData, type SurveyResultsData } from "./survey-results-queries";
+import { fetchSurveyResponses, surveyResponsesQueryKey, type SurveyResponseData, type SurveyResponsePageData, type SurveyResultsData } from "./survey-results-queries";
 
 // The responses behind a survey's results, newest first, a page at a time.
 // A response opens beside the list with its answers. The list shows the same
@@ -44,8 +44,8 @@ export function SurveyResponsesList({ businessId, surveyId, query, results, coho
     // The list on the page stays while another view of it loads.
     placeholderData: keepPreviousData,
   });
-  // The panel keeps its response while it closes.
-  const [opened, setOpened] = useState<{ response: SurveyResponseData; open: boolean } | null>(null);
+  // The panel keeps its response while it closes, and the version it was asked, whatever the list reads next: a list read again may no longer hold that response.
+  const [opened, setOpened] = useState<{ response: SurveyResponseData; version: SurveyResponsePageData["versions"][number] | undefined; open: boolean } | null>(null);
   const responses = useMemo(() => list.data?.pages.flatMap((page) => page.responses) ?? [], [list.data]);
   const versions = useMemo(() => new Map((list.data?.pages ?? []).flatMap((page) => page.versions).map((version) => [version.id, version])), [list.data]);
   const withSign = results.signs.some((sign) => sign.id);
@@ -77,7 +77,7 @@ export function SurveyResponsesList({ businessId, surveyId, query, results, coho
               {responses.length ? responses.map((response) => (
                 <TableRow className="h-12" data-response={response.id} key={response.id}>
                   <TableCell>
-                    <button className="rounded-sm text-start font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => setOpened({ response, open: true })} type="button">
+                    <button className="rounded-sm text-start font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => setOpened({ response, version: versions.get(response.versionId), open: true })} type="button">
                       {formatSurveyMoment(response.startedAt, locale, results.timezone)}
                     </button>
                   </TableCell>
@@ -114,7 +114,7 @@ export function SurveyResponsesList({ businessId, surveyId, query, results, coho
         open={opened?.open ?? false}
         response={opened?.response ?? null}
         timezone={results.timezone}
-        version={opened ? versions.get(opened.response.versionId) : undefined}
+        version={opened?.version}
       />
     </section>
   );
