@@ -1588,6 +1588,7 @@
       "messages_read": "Lire les messages pris par la réceptionniste",
       "knowledge_read": "Lire les entrées de connaissances, les FAQ, les sites web et les fichiers",
       "knowledge_write": "Ajouter, modifier et supprimer des entrées de connaissances, des FAQ, des sites web et des fichiers",
+      "surveys_read": "Lire les sondages, leurs questions et les réponses reçues",
       "billing_manage": "Voir le forfait, fixer le plafond de dépenses et lancer des paiements",
       "phone_numbers_manage": "Rechercher, acheter, remplacer et libérer des numéros de téléphone",
       "team_manage": "Inviter et retirer des membres de l'équipe, changer les rôles et céder l'entreprise",

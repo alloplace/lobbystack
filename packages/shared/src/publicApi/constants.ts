@@ -24,6 +24,7 @@ export const apiKeyScopes = [
   "messages:read",
   "knowledge:read",
   "knowledge:write",
+  "surveys:read",
   "webhooks:manage",
   "billing:manage",
   "phone_numbers:manage",

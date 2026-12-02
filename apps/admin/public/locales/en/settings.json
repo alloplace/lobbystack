@@ -1560,6 +1560,7 @@
       "messages_read": "Read messages the receptionist took",
       "knowledge_read": "Read knowledge entries, FAQs, websites and files",
       "knowledge_write": "Add, edit and delete knowledge entries, FAQs, websites and files",
+      "surveys_read": "Read surveys, their questions and the responses to them",
       "billing_manage": "See the plan, set the spending cap and start checkouts",
       "phone_numbers_manage": "Find, buy, replace and release phone numbers",
       "team_manage": "Invite and remove team members, change roles and hand the business over",

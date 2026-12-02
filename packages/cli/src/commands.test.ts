@@ -631,3 +631,37 @@ describe("billing promo codes", () => {
     expect(revoked.out).toContain("revoked");
   });
 });
+
+describe("surveys", () => {
+  const surveyId = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+  const responseId = "0b7c1d2e-3f40-4a51-8b62-7c83d94ea5b6";
+  const survey = { id: surveyId, name: "Visit feedback", kind: "survey", status: "active", question_count: 5, current_version: { id: responseId, version: 2, published_at: "2026-11-03T17:00:00.000Z" }, unpublished_changes: false, receptionist_ids: [], repeat_days: 30, created_at: "2026-11-01T17:00:00.000Z", updated_at: "2026-11-03T17:00:00.000Z", archived_at: null };
+  const response = { id: responseId, survey_id: surveyId, started_at: "2026-11-04T17:00:00.000Z", status: "completed", channel: "web_chat", language: "fr", test: false };
+
+  it("lists the surveys in use, and the archived ones with --archived", async () => {
+    const api = fakeApi({ "GET /api/v1/surveys": { body: { data: [survey], next_cursor: null, has_more: false } } });
+    const list = await runCli(["surveys", "list"], { fetch: api.fetch });
+    expect(list.code).toBe(exitCodes.ok);
+    expect(list.out).toMatch(/Visit feedback\s+active\s+5\s+30\s+2026-11-03T17:00:00.000Z/);
+    await runCli(["surveys", "list", "--archived"], { fetch: api.fetch });
+    expect(api.sent.map((request) => request.query)).toEqual([{}, { archived: "true" }]);
+  });
+
+  it("lists a survey's responses with the results page's filters, and gets a survey and one response by their ids", async () => {
+    const api = fakeApi({
+      [`GET /api/v1/surveys/${surveyId}`]: { body: { data: survey } },
+      [`GET /api/v1/surveys/${surveyId}/responses`]: { body: { data: [response], next_cursor: null, has_more: false } },
+      [`GET /api/v1/surveys/${surveyId}/responses/${responseId}`]: { body: { data: response } },
+    });
+    const list = await runCli(["surveys", "responses", surveyId, "--start-date", "2026-11-01", "--end-date", "2026-11-30", "--channel", "web_chat", "--receptionist-id", surveyId, "--qr-link-id", "none", "--language", "fr", "--cohort-id", responseId, "--include-tests", "--include-repeats", "--limit", "5"], { fetch: api.fetch });
+    expect(list.code).toBe(exitCodes.ok);
+    expect(api.sent[0]!.query).toEqual({ start_date: "2026-11-01", end_date: "2026-11-30", channel: "web_chat", receptionist_id: surveyId, qr_link_id: "none", language: "fr", cohort_id: responseId, include_tests: "true", include_repeats: "true", limit: "5" });
+    expect(list.out).toMatch(new RegExp(`${responseId}\\s+2026-11-04T17:00:00.000Z\\s+completed\\s+web_chat\\s+fr\\s+false`));
+
+    expect((await runCli(["surveys", "get", surveyId], { fetch: api.fetch })).out).toMatch(/Name:\s+Visit feedback/);
+    const one = await runCli(["surveys", "response", surveyId, responseId, "--json"], { fetch: api.fetch });
+    expect(one.code).toBe(exitCodes.ok);
+    expect(JSON.parse(one.out)).toEqual(response);
+    expect(api.sent.map((request) => request.path)).toEqual([`/api/v1/surveys/${surveyId}/responses`, `/api/v1/surveys/${surveyId}`, `/api/v1/surveys/${surveyId}/responses/${responseId}`]);
+  });
+});

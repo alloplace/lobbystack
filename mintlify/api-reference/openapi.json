@@ -65,6 +65,9 @@
       "name": "Knowledge"
     },
     {
+      "name": "Surveys"
+    },
+    {
       "name": "Webhooks"
     },
     {
@@ -16304,6 +16307,603 @@
         }
       }
     },
+    "/surveys": {
+      "get": {
+        "operationId": "listSurveys",
+        "summary": "List surveys",
+        "description": "The surveys in use, newest first, all in one page, without their questions: GET /surveys/{survey_id} has them.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:read",
+        "parameters": [
+          {
+            "name": "archived",
+            "in": "query",
+            "description": "true lists the archived surveys instead: the 200 archived most recently.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "next_cursor",
+                    "has_more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Survey"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as cursor to get the next page. Null on the last page."
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/surveys/{survey_id}": {
+      "get": {
+        "operationId": "getSurvey",
+        "summary": "Get a survey",
+        "description": "With its draft, what keeps the draft from being published, and what conversations ask now.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:read",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/surveys/{survey_id}/responses": {
+      "get": {
+        "operationId": "listSurveyResponses",
+        "summary": "List a survey's responses",
+        "description": "Newest first, each with its answers. The team's own test conversations and repeats are left out unless asked for, as on the survey's results page. A response names its respondent only when they agreed to be contacted about their answers.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:read",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page, 1 to 100. Defaults to 25.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The next_cursor value from the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "description": "Only responses that started on this day or later, YYYY-MM-DD. A day runs from midnight to midnight in the business's time zone.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "description": "Only responses that started on this day or earlier, YYYY-MM-DD.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "voice for phone calls, web_voice for calls from a browser, or web_chat for website chats.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "voice",
+                "web_voice",
+                "web_chat"
+              ]
+            }
+          },
+          {
+            "name": "receptionist_id",
+            "in": "query",
+            "description": "Only the responses this receptionist took, from GET /receptionists.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "qr_link_id",
+            "in": "query",
+            "description": "Only the responses this QR link brought, from GET /qr-links, or none for the ones no QR link brought.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "Only the responses in this language, as a code such as en, or none for the ones whose language isn't known.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cohort_id",
+            "in": "query",
+            "description": "Only the responses in this cohort.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "include_tests",
+            "in": "query",
+            "description": "true also lists the team's own test conversations.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "include_repeats",
+            "in": "query",
+            "description": "true also lists repeats: what a person answered again within the survey's repeat_days of their response that counts.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "next_cursor",
+                    "has_more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SurveyResponse"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as cursor to get the next page. Null on the last page."
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/surveys/{survey_id}/responses/{response_id}": {
+      "get": {
+        "operationId": "getSurveyResponse",
+        "summary": "Get a survey response",
+        "description": "One response with its answers, a test conversation or a repeat included.",
+        "tags": [
+          "Surveys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "surveys:read",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "description": "The survey id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "response_id",
+            "in": "path",
+            "required": true,
+            "description": "The response id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the surveys:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
     "/webhooks": {
       "get": {
         "operationId": "listWebhooks",
@@ -17398,7 +17998,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, knowledge:read, knowledge:write, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
+        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, knowledge:read, knowledge:write, surveys:read, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
       }
     },
     "schemas": {
@@ -17504,6 +18104,7 @@
                     "messages:read",
                     "knowledge:read",
                     "knowledge:write",
+                    "surveys:read",
                     "webhooks:manage",
                     "billing:manage",
                     "phone_numbers:manage",
@@ -30664,6 +31265,1283 @@
           "receptionist_id"
         ],
         "additionalProperties": false
+      },
+      "Survey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "survey",
+              "form"
+            ],
+            "description": "survey: it asks for opinions. Other kinds may be added."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "archived"
+            ],
+            "description": "draft until it is first published. active while its receptionists run it. paused while they don't. archived once it is put away, with its responses kept."
+          },
+          "question_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Questions in the draft."
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "1 for the first publication, and one more with each one after."
+                  },
+                  "published_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 timestamp in UTC."
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "published_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The published version conversations run. Null until the survey is first published."
+          },
+          "unpublished_changes": {
+            "type": "boolean",
+            "description": "true when the draft differs from the current version, so publishing would change what conversations run."
+          },
+          "receptionist_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Stable identifier (UUID)."
+            },
+            "description": "The receptionists whose conversations are this survey, from GET /receptionists."
+          },
+          "repeat_days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Days before the same phone or browser counts as a new respondent again. 0 counts every response."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "status",
+          "question_count",
+          "current_version",
+          "unpublished_changes",
+          "receptionist_ids",
+          "repeat_days",
+          "created_at",
+          "updated_at",
+          "archived_at"
+        ],
+        "additionalProperties": false,
+        "description": "A survey a receptionist runs on a call or in a website chat. Editing its draft changes nothing that runs: conversations ask the current version until the survey is published again, and every response names the version it answered."
+      },
+      "SurveyDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "survey",
+              "form"
+            ],
+            "description": "survey: it asks for opinions. Other kinds may be added."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "archived"
+            ],
+            "description": "draft until it is first published. active while its receptionists run it. paused while they don't. archived once it is put away, with its responses kept."
+          },
+          "question_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Questions in the draft."
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "1 for the first publication, and one more with each one after."
+                  },
+                  "published_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 timestamp in UTC."
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "published_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The published version conversations run. Null until the survey is first published."
+          },
+          "unpublished_changes": {
+            "type": "boolean",
+            "description": "true when the draft differs from the current version, so publishing would change what conversations run."
+          },
+          "receptionist_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Stable identifier (UUID)."
+            },
+            "description": "The receptionists whose conversations are this survey, from GET /receptionists."
+          },
+          "repeat_days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Days before the same phone or browser counts as a new respondent again. 0 counts every response."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft": {
+            "type": "object",
+            "properties": {
+              "purpose": {
+                "type": "string",
+                "description": "One line on what the survey is for."
+              },
+              "opening": {
+                "type": "string",
+                "description": "What the receptionist says first."
+              },
+              "audience": {
+                "type": "string",
+                "description": "Who reads the answers, as the respondent is told."
+              },
+              "closing": {
+                "type": "string",
+                "description": "What the receptionist says last, unless one of closings fits the answers."
+              },
+              "closings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "when": {
+                      "type": "object",
+                      "properties": {
+                        "question": {
+                          "type": "string",
+                          "description": "The key of the question whose answer is tested."
+                        },
+                        "operator": {
+                          "type": "string",
+                          "enum": [
+                            "equals",
+                            "not_equals",
+                            "at_least",
+                            "at_most",
+                            "includes",
+                            "excludes",
+                            "within_days",
+                            "answered",
+                            "not_answered"
+                          ],
+                          "description": "How the answer is compared. Every operator but not_answered holds only for a question that was answered."
+                        },
+                        "value": {
+                          "description": "What the answer is compared with: a number, true or false, a choice's key, a date as YYYY-MM-DD, or a number of days for within_days. Null for answered and not_answered.",
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "question",
+                        "operator",
+                        "value"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A test on one question's answer."
+                    },
+                    "say": {
+                      "type": "string",
+                      "description": "What the receptionist says last to a respondent whose answers match when."
+                    }
+                  },
+                  "required": [
+                    "when",
+                    "say"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Closings that depend on an answer. The first one whose condition holds replaces closing."
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "What answers, conditions and cohort rules name the question by. It never changes once published."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "The short name charts and exports show."
+                    },
+                    "ask": {
+                      "type": "string",
+                      "description": "The question as the receptionist asks it."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "number",
+                        "yes_no",
+                        "single_choice",
+                        "multiple_choice",
+                        "rating",
+                        "nps",
+                        "date"
+                      ],
+                      "description": "What counts as an answer. text: the respondent's own words. number: a quantity. yes_no: yes or no. single_choice: one of choices. multiple_choice: any number of them. rating: 1 to 5. nps: 0 to 10. date: a calendar day."
+                    },
+                    "required": {
+                      "type": "boolean",
+                      "description": "A required question is asked once more when the answer is unclear. No question forces an answer."
+                    },
+                    "choices": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "What answers, conditions and cohort rules name the choice by. It never changes once published."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "The choice as the receptionist says it."
+                              },
+                              "synonyms": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Other words people use for the choice, which also count as picking it."
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "synonyms"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The choices a single_choice or multiple_choice question offers. Null for a question that has none."
+                    },
+                    "rotate_choices": {
+                      "type": "boolean",
+                      "description": "true reads the choices in a different order in each conversation."
+                    },
+                    "min": {
+                      "description": "The lowest answer a number question takes. Null for no limit.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "max": {
+                      "description": "The highest answer a number question takes. Null for no limit.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "low_label": {
+                      "description": "What the lowest number of a rating or nps question means. Null when it isn't named.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "high_label": {
+                      "description": "What the highest number of a rating or nps question means. Null when it isn't named.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "keypad": {
+                      "type": "boolean",
+                      "description": "true lets a phone caller press the answer on the keypad."
+                    },
+                    "sensitive": {
+                      "type": "boolean",
+                      "description": "true keeps the receptionist from reading the answer back."
+                    },
+                    "only_if": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "question": {
+                              "type": "string",
+                              "description": "The key of the question whose answer is tested."
+                            },
+                            "operator": {
+                              "type": "string",
+                              "enum": [
+                                "equals",
+                                "not_equals",
+                                "at_least",
+                                "at_most",
+                                "includes",
+                                "excludes",
+                                "within_days",
+                                "answered",
+                                "not_answered"
+                              ],
+                              "description": "How the answer is compared. Every operator but not_answered holds only for a question that was answered."
+                            },
+                            "value": {
+                              "description": "What the answer is compared with: a number, true or false, a choice's key, a date as YYYY-MM-DD, or a number of days for within_days. Null for answered and not_answered.",
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "question",
+                            "operator",
+                            "value"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A test on one question's answer."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The question is asked only when this holds for an earlier question. Null for a question everyone is asked."
+                    },
+                    "role": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "follow_up_consent"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "follow_up_consent marks the yes_no question that asks whether the team may contact the respondent about their answers. Null for every other question."
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label",
+                    "ask",
+                    "type",
+                    "required",
+                    "choices",
+                    "rotate_choices",
+                    "min",
+                    "max",
+                    "low_label",
+                    "high_label",
+                    "keypad",
+                    "sensitive",
+                    "only_if",
+                    "role"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The questions, in the order they are asked."
+              },
+              "max_minutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "About how many minutes the survey takes, which the respondent is told."
+              }
+            },
+            "required": [
+              "purpose",
+              "opening",
+              "audience",
+              "closing",
+              "closings",
+              "questions",
+              "max_minutes"
+            ],
+            "additionalProperties": false,
+            "description": "The draft the team edits. Nobody is asked it until it is published."
+          },
+          "draft_revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Goes up with every saved edit of the draft."
+          },
+          "draft_issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Where in the draft, such as questions.2.choices.0.label. Lists count from 0."
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "required",
+                    "too_long",
+                    "too_few",
+                    "too_many",
+                    "invalid",
+                    "duplicate",
+                    "unknown_question",
+                    "not_earlier",
+                    "operator_not_allowed",
+                    "value_invalid",
+                    "choices_not_allowed",
+                    "range_not_allowed",
+                    "range_invalid",
+                    "scale_labels_not_allowed",
+                    "keypad_not_allowed",
+                    "role_not_allowed"
+                  ],
+                  "description": "What is wrong there."
+                },
+                "limit": {
+                  "description": "The limit the issue is about when it has one, such as the most characters a too_long text may have. Null otherwise.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "code",
+                "limit"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What keeps the draft from being published. Empty when nothing does."
+          },
+          "published": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "purpose": {
+                    "type": "string",
+                    "description": "One line on what the survey is for."
+                  },
+                  "opening": {
+                    "type": "string",
+                    "description": "What the receptionist says first."
+                  },
+                  "audience": {
+                    "type": "string",
+                    "description": "Who reads the answers, as the respondent is told."
+                  },
+                  "closing": {
+                    "type": "string",
+                    "description": "What the receptionist says last, unless one of closings fits the answers."
+                  },
+                  "closings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "when": {
+                          "type": "object",
+                          "properties": {
+                            "question": {
+                              "type": "string",
+                              "description": "The key of the question whose answer is tested."
+                            },
+                            "operator": {
+                              "type": "string",
+                              "enum": [
+                                "equals",
+                                "not_equals",
+                                "at_least",
+                                "at_most",
+                                "includes",
+                                "excludes",
+                                "within_days",
+                                "answered",
+                                "not_answered"
+                              ],
+                              "description": "How the answer is compared. Every operator but not_answered holds only for a question that was answered."
+                            },
+                            "value": {
+                              "description": "What the answer is compared with: a number, true or false, a choice's key, a date as YYYY-MM-DD, or a number of days for within_days. Null for answered and not_answered.",
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "question",
+                            "operator",
+                            "value"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A test on one question's answer."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "What the receptionist says last to a respondent whose answers match when."
+                        }
+                      },
+                      "required": [
+                        "when",
+                        "say"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Closings that depend on an answer. The first one whose condition holds replaces closing."
+                  },
+                  "questions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "description": "What answers, conditions and cohort rules name the question by. It never changes once published."
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "The short name charts and exports show."
+                        },
+                        "ask": {
+                          "type": "string",
+                          "description": "The question as the receptionist asks it."
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "number",
+                            "yes_no",
+                            "single_choice",
+                            "multiple_choice",
+                            "rating",
+                            "nps",
+                            "date"
+                          ],
+                          "description": "What counts as an answer. text: the respondent's own words. number: a quantity. yes_no: yes or no. single_choice: one of choices. multiple_choice: any number of them. rating: 1 to 5. nps: 0 to 10. date: a calendar day."
+                        },
+                        "required": {
+                          "type": "boolean",
+                          "description": "A required question is asked once more when the answer is unclear. No question forces an answer."
+                        },
+                        "choices": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "description": "What answers, conditions and cohort rules name the choice by. It never changes once published."
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "description": "The choice as the receptionist says it."
+                                  },
+                                  "synonyms": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Other words people use for the choice, which also count as picking it."
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "synonyms"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The choices a single_choice or multiple_choice question offers. Null for a question that has none."
+                        },
+                        "rotate_choices": {
+                          "type": "boolean",
+                          "description": "true reads the choices in a different order in each conversation."
+                        },
+                        "min": {
+                          "description": "The lowest answer a number question takes. Null for no limit.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "max": {
+                          "description": "The highest answer a number question takes. Null for no limit.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "low_label": {
+                          "description": "What the lowest number of a rating or nps question means. Null when it isn't named.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "high_label": {
+                          "description": "What the highest number of a rating or nps question means. Null when it isn't named.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "keypad": {
+                          "type": "boolean",
+                          "description": "true lets a phone caller press the answer on the keypad."
+                        },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "true keeps the receptionist from reading the answer back."
+                        },
+                        "only_if": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "question": {
+                                  "type": "string",
+                                  "description": "The key of the question whose answer is tested."
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "enum": [
+                                    "equals",
+                                    "not_equals",
+                                    "at_least",
+                                    "at_most",
+                                    "includes",
+                                    "excludes",
+                                    "within_days",
+                                    "answered",
+                                    "not_answered"
+                                  ],
+                                  "description": "How the answer is compared. Every operator but not_answered holds only for a question that was answered."
+                                },
+                                "value": {
+                                  "description": "What the answer is compared with: a number, true or false, a choice's key, a date as YYYY-MM-DD, or a number of days for within_days. Null for answered and not_answered.",
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "question",
+                                "operator",
+                                "value"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A test on one question's answer."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The question is asked only when this holds for an earlier question. Null for a question everyone is asked."
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "follow_up_consent"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "follow_up_consent marks the yes_no question that asks whether the team may contact the respondent about their answers. Null for every other question."
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "ask",
+                        "type",
+                        "required",
+                        "choices",
+                        "rotate_choices",
+                        "min",
+                        "max",
+                        "low_label",
+                        "high_label",
+                        "keypad",
+                        "sensitive",
+                        "only_if",
+                        "role"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The questions, in the order they are asked."
+                  },
+                  "max_minutes": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "About how many minutes the survey takes, which the respondent is told."
+                  }
+                },
+                "required": [
+                  "purpose",
+                  "opening",
+                  "audience",
+                  "closing",
+                  "closings",
+                  "questions",
+                  "max_minutes"
+                ],
+                "additionalProperties": false,
+                "description": "What a survey says and asks: the words around its questions, and the questions with their types and choices."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What conversations ask now: the current version's definition. Null until the survey is first published."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "status",
+          "question_count",
+          "current_version",
+          "unpublished_changes",
+          "receptionist_ids",
+          "repeat_days",
+          "created_at",
+          "updated_at",
+          "archived_at",
+          "draft",
+          "draft_revision",
+          "draft_issues",
+          "published"
+        ],
+        "additionalProperties": false
+      },
+      "SurveyResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "survey_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The published version whose questions it answered."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That version's number."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "started",
+              "partial",
+              "completed",
+              "declined"
+            ],
+            "description": "started while the conversation runs. Then completed: no question was left to ask. partial: it ended with questions left. declined: it ended before any question came up."
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "web_voice",
+              "web_chat"
+            ],
+            "description": "voice: a phone call. web_voice: a call from a browser. web_chat: a website chat."
+          },
+          "test": {
+            "type": "boolean",
+            "description": "true for the team's own test conversation."
+          },
+          "repeat_of": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  "started_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 timestamp in UTC."
+                  }
+                },
+                "required": [
+                  "id",
+                  "started_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a repeat, the same person's response that counts in its place, within the survey's repeat_days. Null for a response that counts."
+          },
+          "language": {
+            "description": "The language of the conversation, as a code such as en. Null when it isn't known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receptionist_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist that asked, from GET /receptionists."
+          },
+          "qr_link_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The QR link that brought the respondent, from GET /qr-links. Null without one."
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call it came from, for GET /calls/{call_id}, while the call is kept. Null for a website chat."
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The website chat it came from, while the chat is kept. Null for a call."
+          },
+          "follow_up_consent": {
+            "description": "Whether the respondent agreed to be contacted about their answers: their answer to the survey's follow_up_consent question. Null when the survey has none or it wasn't answered.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The contact, for GET /contacts/{contact_id}."
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "phone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "phone",
+                  "email"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who to contact, only for a respondent who agreed and whose conversation knows them. Null otherwise: without that yes, a response names nobody."
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "question_key": {
+                  "type": "string",
+                  "description": "The question's key."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "The question's short name in the version the response answered."
+                },
+                "type": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "number",
+                        "yes_no",
+                        "single_choice",
+                        "multiple_choice",
+                        "rating",
+                        "nps",
+                        "date"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The question's type in that version. Null only when that version has no question with this key."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "answered",
+                    "unclear",
+                    "declined",
+                    "not_asked"
+                  ],
+                  "description": "answered: a value that fits the question's type. unclear: the respondent said something that doesn't. declined: they chose not to answer. not_asked: the conversation ended first, or the question's only_if didn't hold."
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The answer: text; a number, also for rating and nps; true for yes and false for no; a choice's key; several choices' keys; or a date as YYYY-MM-DD. Null unless status is answered."
+                },
+                "text": {
+                  "description": "The answer as plain text: a choice's label, several joined by commas, yes or no, or the number or date as written. Null unless status is answered.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quote": {
+                  "description": "The respondent's own words the answer was read from, when they are kept.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "voice",
+                    "keypad",
+                    "chat",
+                    "edit"
+                  ],
+                  "description": "voice: said aloud. keypad: pressed on the phone's keypad. chat: typed. edit: corrected by the team."
+                }
+              },
+              "required": [
+                "question_key",
+                "label",
+                "type",
+                "status",
+                "value",
+                "text",
+                "quote",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The answers, in the order the version asks its questions. A question that hasn't come up has no entry."
+          },
+          "cohorts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stable identifier (UUID)."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "The comparisons that put the response there, as short text: for each, the question's key, a sign and the value it was compared with."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The cohorts the response is in: the groups the team's rules sort responses into by their answers."
+          }
+        },
+        "required": [
+          "id",
+          "survey_id",
+          "version_id",
+          "version",
+          "status",
+          "channel",
+          "test",
+          "repeat_of",
+          "language",
+          "started_at",
+          "ended_at",
+          "receptionist_id",
+          "qr_link_id",
+          "call_id",
+          "conversation_id",
+          "follow_up_consent",
+          "contact",
+          "answers",
+          "cohorts"
+        ],
+        "additionalProperties": false,
+        "description": "One respondent's answers to one version of a survey, from a call or a website chat."
       },
       "WebhookEndpoint": {
         "type": "object",

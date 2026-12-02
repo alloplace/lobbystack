@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEFAULT_APP_NAME } from "../branding";
+import { SURVEY_RESULTS_NONE, surveyResponseChannels } from "../surveys/results";
 
 import { BUSINESS_HEADER, CONTACT_PASSCODES_MAX_PER_REQUEST, PUBLIC_API_AVAILABILITY_MAX_DAYS, PUBLIC_API_DEFAULT_PAGE_SIZE, PUBLIC_API_DEFAULT_RATE_LIMIT_PER_MINUTE, PUBLIC_API_MAX_PAGE_SIZE, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, businessApiKeyScopes, webhookEventScope, webhookEventTypes, type ApiKeyScope, type BusinessApiKeyScope, type WebhookEventType } from "./constants";
 import {
@@ -114,6 +115,7 @@ import {
   apiWidgetKeySchema,
   apiWidgetKeyUpdateSchema,
 } from "./schemas";
+import { apiSurveyDetailSchema, apiSurveyResponseSchema, apiSurveySchema } from "./surveySchemas";
 import { apiBillingTopUpCreateSchema, apiBillingTopUpSchema, apiTopUpCheckoutCreateSchema, apiTopUpCheckoutSchema } from "./topUpSchemas";
 
 type Param = { name: string; in: "path" | "query" | "header"; required?: boolean; description: string; schema: Record<string, unknown> };
@@ -148,6 +150,19 @@ const idParam = (name: string, what: string): Param => ({ name, in: "path", requ
 const pageParams: Param[] = [
   { name: "limit", in: "query", description: `Items per page, 1 to ${PUBLIC_API_MAX_PAGE_SIZE}. Defaults to ${PUBLIC_API_DEFAULT_PAGE_SIZE}.`, schema: { type: "integer", minimum: 1, maximum: PUBLIC_API_MAX_PAGE_SIZE } },
   { name: "cursor", in: "query", description: "The next_cursor value from the previous page.", schema: { type: "string" } },
+];
+
+/** What narrows a survey's responses, as the filters of its results page do. */
+const surveyResponseFilterParams: Param[] = [
+  { name: "start_date", in: "query", description: "Only responses that started on this day or later, YYYY-MM-DD. A day runs from midnight to midnight in the business's time zone.", schema: { type: "string", format: "date" } },
+  { name: "end_date", in: "query", description: "Only responses that started on this day or earlier, YYYY-MM-DD.", schema: { type: "string", format: "date" } },
+  { name: "channel", in: "query", description: "voice for phone calls, web_voice for calls from a browser, or web_chat for website chats.", schema: { type: "string", enum: [...surveyResponseChannels] } },
+  { name: "receptionist_id", in: "query", description: "Only the responses this receptionist took, from GET /receptionists.", schema: { type: "string", format: "uuid" } },
+  { name: "qr_link_id", in: "query", description: `Only the responses this QR link brought, from GET /qr-links, or ${SURVEY_RESULTS_NONE} for the ones no QR link brought.`, schema: { type: "string" } },
+  { name: "language", in: "query", description: `Only the responses in this language, as a code such as en, or ${SURVEY_RESULTS_NONE} for the ones whose language isn't known.`, schema: { type: "string" } },
+  { name: "cohort_id", in: "query", description: "Only the responses in this cohort.", schema: { type: "string", format: "uuid" } },
+  { name: "include_tests", in: "query", description: "true also lists the team's own test conversations.", schema: { type: "boolean" } },
+  { name: "include_repeats", in: "query", description: "true also lists repeats: what a person answered again within the survey's repeat_days of their response that counts.", schema: { type: "boolean" } },
 ];
 
 /**
@@ -281,6 +296,10 @@ export const apiOperations = {
   createWebsiteRule: { method: "POST", path: "/knowledge/website-rules", tag: "Knowledge", summary: "Add a website rule", description: "Gives a website's pages under a path to a receptionist, the pages already read and every crawl's. A 404 for a source or receptionist the business doesn't have, a 400 for a source that isn't a website with a crawl of its own, and a 409 for a rule the site already has or an archived receptionist.", scope: "knowledge:write", idempotent: true, request: "WebsiteRuleCreate", response: "WebsiteRule", status: 201 },
   deleteWebsiteRule: { method: "DELETE", path: "/knowledge/website-rules/{rule_id}", tag: "Knowledge", summary: "Delete a website rule", description: "Deletes a rule and the choices it made. A page it left chosen for nobody goes back to everyone; receptionists someone chose for a page stay.", scope: "knowledge:write", params: [idParam("rule_id", "website rule")], response: "Deleted", status: 200 },
   searchKnowledge: { method: "POST", path: "/knowledge/search", tag: "Knowledge", summary: "Search knowledge as the receptionist does", description: "Runs the receptionist's knowledge search for a query, with the same code a call or website chat runs, and shows every stage. It searches as the receptionist receptionist_id names, or the default one, with the articles, text entries and FAQs that receptionist may use; a paused, archived or unknown one searches as the default, as its calls would. evidence is what the search returned from the database after ranking: the passages the receptionist's searchKnowledge tool gets. receptionist_result is what its model receives, with the business's text entries and FAQs added, and call_answer what a phone call's voice model hears. trace has the keyword and semantic searches' results with their scores, and every candidate with what became of it. Nothing in the business changes, so the same query can be compared before and after a change to the knowledge.", scope: "knowledge:read", request: "KnowledgeSearch", response: "KnowledgeSearchResult", status: 200 },
+  listSurveys: { method: "GET", path: "/surveys", tag: "Surveys", summary: "List surveys", description: "The surveys in use, newest first, all in one page, without their questions: GET /surveys/{survey_id} has them.", scope: "surveys:read", list: true, params: [{ name: "archived", in: "query", description: "true lists the archived surveys instead: the 200 archived most recently.", schema: { type: "boolean" } }], response: "Survey", status: 200 },
+  getSurvey: { method: "GET", path: "/surveys/{survey_id}", tag: "Surveys", summary: "Get a survey", description: "With its draft, what keeps the draft from being published, and what conversations ask now.", scope: "surveys:read", params: [idParam("survey_id", "survey")], response: "SurveyDetail", status: 200 },
+  listSurveyResponses: { method: "GET", path: "/surveys/{survey_id}/responses", tag: "Surveys", summary: "List a survey's responses", description: "Newest first, each with its answers. The team's own test conversations and repeats are left out unless asked for, as on the survey's results page. A response names its respondent only when they agreed to be contacted about their answers.", scope: "surveys:read", list: true, params: [idParam("survey_id", "survey"), ...pageParams, ...surveyResponseFilterParams], response: "SurveyResponse", status: 200 },
+  getSurveyResponse: { method: "GET", path: "/surveys/{survey_id}/responses/{response_id}", tag: "Surveys", summary: "Get a survey response", description: "One response with its answers, a test conversation or a repeat included.", scope: "surveys:read", params: [idParam("survey_id", "survey"), idParam("response_id", "response")], response: "SurveyResponse", status: 200 },
   listWebhooks: { method: "GET", path: "/webhooks", tag: "Webhooks", summary: "List webhook endpoints", scope: "webhooks:manage", list: true, response: "WebhookEndpoint", status: 200 },
   // Not idempotent: a stored replay would keep the plain signing secret in idempotency_keys.
   createWebhook: { method: "POST", path: "/webhooks", tag: "Webhooks", summary: "Create a webhook endpoint", description: "Subscribes a URL to events. The key also needs the read scope for each event, such as calls:read for call.completed. The response includes the signing secret once. This endpoint ignores Idempotency-Key, so after a network error, check GET /webhooks before you retry.", scope: "webhooks:manage", request: "WebhookEndpointCreate", response: "WebhookEndpointWithSecret", status: 201 },
@@ -484,6 +503,9 @@ export const apiComponentSchemas = {
   UnansweredQuestionAnswer: apiUnansweredQuestionAnswerSchema,
   UnansweredQuestionDismissed: apiUnansweredQuestionDismissedSchema,
   WebsiteRuleCreate: apiWebsiteRuleCreateSchema,
+  Survey: apiSurveySchema,
+  SurveyDetail: apiSurveyDetailSchema,
+  SurveyResponse: apiSurveyResponseSchema,
   WebhookEndpoint: apiWebhookEndpointSchema,
   WebhookEndpointWithSecret: apiWebhookEndpointWithSecretSchema,
   WebhookEndpointCreate: apiWebhookEndpointCreateSchema,
@@ -610,7 +632,7 @@ export function buildOpenApiDocument(input: { serverUrl: string; appName?: strin
     },
     servers: [{ url: input.serverUrl }],
     security: [{ bearerAuth: [] }],
-    tags: ["Business", "Receptionist", "Billing", "Phone numbers", "Onboarding", "Team", "Website chat", "Public profile", "QR links", "Calendars", "Notifications", "Calls", "Contacts", "Appointments", "Messages", "Knowledge", "Webhooks", "Platform"].map((name) => ({ name })),
+    tags: ["Business", "Receptionist", "Billing", "Phone numbers", "Onboarding", "Team", "Website chat", "Public profile", "QR links", "Calendars", "Notifications", "Calls", "Contacts", "Appointments", "Messages", "Knowledge", "Surveys", "Webhooks", "Platform"].map((name) => ({ name })),
     paths,
     webhooks,
     components: {
