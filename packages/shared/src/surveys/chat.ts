@@ -74,17 +74,20 @@ export function surveyChatOpening(survey: { opening: string }, locale: Interface
 /**
  * What a website chat shows about its survey before the visitor starts it:
  * what it is for, who reads the answers, how long it takes at most, and its
- * opening in each of the widget's languages.
+ * opening in each of the widget's languages. keptMonths is how long the
+ * answers are kept before they are deleted, on a deployment that deletes
+ * them: a card without it says nothing about that.
  */
-export type SurveyChatCard = { purpose: string; audience: string; minutes: number; questions: number; openings: Record<InterfaceLocale, string> };
+export type SurveyChatCard = { purpose: string; audience: string; minutes: number; questions: number; openings: Record<InterfaceLocale, string>; keptMonths?: number };
 
-export function surveyChatCard(definition: SurveyDefinition): SurveyChatCard {
+export function surveyChatCard(definition: SurveyDefinition, keptMonths?: number): SurveyChatCard {
   return {
     purpose: flat(definition.purpose),
     audience: flat(definition.audience),
     minutes: definition.maxMinutes,
     questions: definition.questions.length,
     openings: Object.fromEntries(interfaceLocales.map((locale) => [locale, surveyChatOpening(definition, locale)])) as Record<InterfaceLocale, string>,
+    ...(keptMonths ? { keptMonths } : {}),
   };
 }
 

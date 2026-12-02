@@ -11,3 +11,4 @@ export * from "./cohorts";
 export * from "./stats";
 export * from "./results";
 export * from "./links";
+export * from "./retention";

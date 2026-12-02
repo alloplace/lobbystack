@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SurveyAnswerMap } from "./answers";
 import { surveyChatCard, surveyChatFinishResult, surveyChatNote, surveyChatOpening, surveyChatQuestion, surveyChatRefusal, surveyChatRotation, surveyChatSaveResult, surveyChatStep, surveyChatUnavailable } from "./chat";
 import { validateSurveyDefinition, type SurveyDefinition } from "./definition";
+import { SURVEY_RESPONSE_RETENTION_MONTHS } from "./retention";
 import { visitSurvey } from "./testing";
 
 const survey = visitSurvey();
@@ -50,6 +51,13 @@ describe("what a website chat that runs a survey shows before the visitor's firs
     });
     // The card carries nothing of the questions themselves, their conditions or the closings.
     expect(JSON.stringify(surveyChatCard(survey))).not.toMatch(/recommend|sorry|Thank you/);
+  });
+
+  it("says how long the answers are kept only when it is told, as on a deployment that deletes them", () => {
+    expect(surveyChatCard(survey)).not.toHaveProperty("keptMonths");
+    expect(surveyChatCard(survey, 0)).not.toHaveProperty("keptMonths");
+    expect(SURVEY_RESPONSE_RETENTION_MONTHS).toBe(13);
+    expect(surveyChatCard(survey, SURVEY_RESPONSE_RETENTION_MONTHS)).toEqual({ ...surveyChatCard(survey), keptMonths: 13 });
   });
 });
 
