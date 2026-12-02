@@ -14,7 +14,11 @@ import { businessIdOrThrow } from "./jobInput";
 // its transcript and proposes what became of each question, the shared
 // package checks every proposal against the caller's own words and the
 // survey (surveys/fill.ts), and what passes is saved with the response's
-// status, the caller's language and the call's end. A response is read once.
+// status, the caller's language and the call's end. A response is saved
+// once. A reading that fails, or one that found an answer and quoted nothing
+// the caller said, saves nothing: the job fails and is tried again, 12 times
+// in all (longRetryJobTypes in packages/jobs), and a response that no try
+// could read stays started.
 //
 // A chat saves each answer as the visitor gives it, so nothing is read: the
 // job only looks at the chat's response and closes it when the visitor has
@@ -29,7 +33,9 @@ export const SURVEY_FILL_OPERATION = "survey.fill";
  * Reads a finished call's answers and saves what the checks keep. A caller
  * who said and pressed nothing answered nothing, so no model is asked. A
  * reading that fails throws, so the job tries again later: nothing else
- * queues it again.
+ * queues it again. So does a reading that found an answer and of which the
+ * checks kept nothing because a quote isn't the caller's words: saved, it
+ * would settle a caller who answered as one who declined, for good.
  */
 async function fillCallResponse(dependencies: Dependencies, businessId: string, input: CallSurveyFillInput): Promise<JobResult> {
   const { responseId } = input;
@@ -43,7 +49,7 @@ async function fillCallResponse(dependencies: Dependencies, businessId: string, 
   }
   const reader = dependencies.surveyAnswerReader;
   if (!reader) {
-    // Without a text model the response stays started, with its transcript kept for a later reading.
+    // Without a text model the response stays started. Nothing reads the call later: a model set afterwards reads the calls that end from then on.
     logEvent("warn", "survey.fill_skipped", { ...ids, reason: "no_model" });
     return { status: "skipped", entityId: responseId };
   }
@@ -60,6 +66,10 @@ async function fillCallResponse(dependencies: Dependencies, businessId: string, 
   }
   await recordAiGenerationEvent(dependencies.domain, { ...reading.usage, ...call, operation: SURVEY_FILL_OPERATION }).catch(() => undefined);
   const fill = surveyFill(input.definition, { said, proposals: reading.proposals, context: { today: input.callDay } });
+  if (!fill.entries.length && fill.counts.unverified > 0 && reading.proposals.some((proposal) => proposal.status === "answered")) {
+    logEvent("warn", "survey.fill_failed", { ...ids, error: "nothing_verified", ...fill.counts });
+    throw new Error("Reading the survey call's answers failed (nothing_verified).");
+  }
   const saved = await saveCallSurveyFill(dependencies.domain, { businessId, responseId, entries: fill.entries, status: fill.status, language: reading.language });
   // How the reading went, in counts alone: never an answer or a caller's words.
   if (saved) logEvent("info", "survey.fill_completed", { ...ids, kind: "call", status: fill.status, read: true, ...fill.counts });

@@ -593,7 +593,7 @@ export class LiveCallController {
       this.callerDone = setup.callerDone;
       this.maskKeypad = setup.maskKeypad === true;
       this.callerDoneMaxMs = Math.max(CALLER_DONE_MAX_MS, setup.lastWordsMaxMs ?? 0);
-      if (setup.keypadAnswers) this.keypadAnswers = new KeypadAnswers(setup.keypadAnswers, { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at });
+      if (setup.keypadAnswers) this.keypadAnswers = new KeypadAnswers(setup.keypadAnswers, { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 });
     }, () => this.endSession());
   }
 

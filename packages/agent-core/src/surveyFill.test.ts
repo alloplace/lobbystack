@@ -143,21 +143,48 @@ describe("reading a finished survey call", () => {
     expect(fill.status).toBe("completed");
   });
 
-  it("passes several choices on as a list, and one as text", async () => {
+  it("passes a list on only for a question that takes several choices, and anything else as text", async () => {
+    const choices = [{ key: "coffee", label: "Coffee", synonyms: [] }, { key: "staff", label: "Staff", synonyms: [] }];
+    const tasting = visitSurvey({
+      closings: [],
+      questions: [
+        { key: "liked", label: "Liked", ask: "What did you like?", type: "multiple_choice", required: false, choices },
+        { key: "missed", label: "Missed", ask: "What did you miss?", type: "multiple_choice", required: false, choices },
+        { key: "best", label: "Best", ask: "Which was the best?", type: "single_choice", required: false, choices },
+        { key: "worst", label: "Worst", ask: "Which was the worst?", type: "single_choice", required: false, choices },
+        { key: "again", label: "Again", ask: "Will you come again?", type: "yes_no", required: false },
+        { key: "why", label: "Why", ask: "Why is that?", type: "text", required: false },
+      ],
+    });
     const answers = [
-      { key: "a", status: "answered", value: null, values: ["Coffee", "Staff"], quote: "the coffee and the staff" },
-      { key: "b", status: "answered", value: "Coffee", values: [], quote: "the coffee" },
-      { key: "c", status: "declined", value: null, values: null, quote: "skip" },
-      { key: "d", status: "not_asked", value: null, values: null, quote: null },
+      { key: "liked", status: "answered", value: null, values: ["Coffee", "Staff"], quote: "the coffee and the staff" },
+      { key: "missed", status: "answered", value: "Staff", values: [], quote: "nobody at the door" },
+      // The one choice of a question that takes one, put in the list all the same.
+      { key: "best", status: "answered", value: null, values: ["Coffee"], quote: "the coffee, easily" },
+      // Two choices are no answer to a question that takes one.
+      { key: "worst", status: "answered", value: null, values: ["Coffee", "Staff"], quote: "hard to say" },
+      { key: "again", status: "declined", value: null, values: null, quote: "skip that one" },
+      { key: "why", status: "not_asked", value: null, values: null, quote: null },
     ];
-    const result = await readSurveyAnswers({ model: mockModel({ language: null, answers }), definition, turns, callDay: "2026-12-01" });
+    const result = await readSurveyAnswers({ model: mockModel({ language: null, answers }), definition: tasting, turns, callDay: "2026-12-01" });
     expect(result.proposals).toEqual([
-      { key: "a", status: "answered", value: ["Coffee", "Staff"], quote: "the coffee and the staff" },
-      { key: "b", status: "answered", value: "Coffee", quote: "the coffee" },
-      { key: "c", status: "declined", value: undefined, quote: "skip" },
-      { key: "d", status: "not_asked", value: undefined, quote: null },
+      { key: "liked", status: "answered", value: ["Coffee", "Staff"], quote: "the coffee and the staff" },
+      { key: "missed", status: "answered", value: "Staff", quote: "nobody at the door" },
+      { key: "best", status: "answered", value: "Coffee", quote: "the coffee, easily" },
+      { key: "worst", status: "answered", value: undefined, quote: "hard to say" },
+      { key: "again", status: "declined", value: undefined, quote: "skip that one" },
+      { key: "why", status: "not_asked", value: undefined, quote: null },
     ]);
     expect(result.language).toBeNull();
+    // So the checks keep the choice, where a list of one would have fitted no choice of the question's.
+    const fill = surveyFill(tasting, { said: ["I liked the coffee and the staff.", "There was nobody at the door.", "Oh, the coffee, easily.", "That's hard to say.", "Skip that one."], proposals: result.proposals });
+    expect(fill.entries.map((entry) => [entry.key, entry.status, entry.value])).toEqual([
+      ["liked", "answered", ["coffee", "staff"]],
+      ["missed", "answered", ["staff"]],
+      ["best", "answered", "coffee"],
+      ["worst", "unclear", undefined],
+      ["again", "declined", undefined],
+    ]);
   });
 
   it("keeps the caller's language as a primary code, and none that isn't one", async () => {

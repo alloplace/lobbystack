@@ -25,7 +25,11 @@ export function surveyCallTakesKeypad(snapshot: SurveyCallSnapshot, channel: Age
 // for it to play, though not for ever: 20 seconds on any call (the call
 // controller's CALLER_DONE_MAX_MS). A goodbye never needs that long, and a
 // closing of 300 characters can. So a survey call may wait for as long as its
-// longest closing takes to say, with CLOSING_START_MS for it to start.
+// longest closing takes to say, and CLOSING_START_MS more. That moves only
+// the latest moment of the hangup. A closing still has to start as soon as
+// any goodbye: when nothing is said for 4 seconds after the call was ended
+// (the controller's GOODBYE_START_MS), the goodbye is taken as left unsaid
+// and the call hangs up.
 const CLOSING_START_MS = 8_000;
 // Counted slowly, at 10 letters a second, and at about 3 characters a second
 // in Chinese, Japanese and Korean, where a character is a syllable or more: a

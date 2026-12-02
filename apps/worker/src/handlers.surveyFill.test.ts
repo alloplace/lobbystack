@@ -200,6 +200,39 @@ describe("survey.fill for a call", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("forty");
   });
 
+  it("saves nothing and fails, so the job tries again, when a reading found answers and quoted none as the caller said it", async () => {
+    const businessId = randomUUID();
+    const call = finishedCall();
+    const { responseId, callId, conversationId } = call;
+    vi.mocked(loadSurveyFillInput).mockResolvedValue(call);
+    vi.mocked(saveCallSurveyFill).mockResolvedValue(true);
+    vi.mocked(recordAiGenerationEvent).mockResolvedValue("event");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    // The caller answered every question, and the model put each quote in words of its own. Saved, the response would be one whose caller declined.
+    const reworded = reader(async () => reading({
+      proposals: [
+        { key: "recommend", status: "answered", value: "4", quote: "The caller gave a four" },
+        { key: "why", status: "answered", quote: "They waited 40 minutes for their coffees" },
+        { key: "wrong", status: "answered", value: "The wait", quote: "The wait was the problem" },
+        { key: "call_back", status: "answered", value: "no", quote: "No call back wanted" },
+      ],
+    }));
+
+    await expect(handleJob(job(businessId, { responseId }), { domain, surveyAnswerReader: reworded })).rejects.toThrow("Reading the survey call's answers failed (nothing_verified).");
+
+    expect(saveCallSurveyFill).not.toHaveBeenCalled();
+    // The request was made, so it is recorded as any reading's is.
+    expect(recordAiGenerationEvent).toHaveBeenCalledWith(domain, { ...usage, businessId, callId, conversationId, operation: "survey.fill" });
+    expect(lines(warn)).toEqual([{ level: "warn", message: "survey.fill_failed", businessId, callId, conversationId, responseId, error: "nothing_verified", answered: 0, unclear: 0, declined: 0, unfit: 0, unverified: 3, notApplicable: 1, unknown: 0 }]);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/coffees|problem|wanted/);
+
+    // A reading that found no answer is saved as it is, whatever it quoted: its caller answered nothing.
+    const refused = reader(async () => reading({ proposals: [{ key: "recommend", status: "declined", quote: "The caller did not want to say" }], language: null }));
+    await expect(handleJob(job(businessId, { responseId }), { domain, surveyAnswerReader: refused })).resolves.toEqual({ status: "completed", entityId: responseId });
+    expect(saveCallSurveyFill).toHaveBeenCalledExactlyOnceWith(domain, { businessId, responseId, entries: [], status: "declined", language: null });
+  });
+
   it("saves the reading even when its request can't be recorded", async () => {
     const businessId = randomUUID();
     const call = finishedCall();

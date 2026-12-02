@@ -65,6 +65,8 @@ const scenarios = findScenarios(values.scenario).filter((scenario) => {
   if (skipped) console.log(`SKIP ${scenario.name.padEnd(17)} its caller presses keys, which a browser call doesn't have`);
   return !skipped;
 });
+// Nothing run is nothing passed: without this the summary would be empty and the exit code 0.
+if (!scenarios.length) throw new Error("No scenario is left to run: every one chosen has a caller who presses keys, which a browser call doesn't have.");
 const loaded: BusinessContextSnapshot = values.snapshot ? JSON.parse(readFileSync(values.snapshot, "utf8")) : demoSnapshot;
 // A stored snapshot holds every receptionist, and a call gets one receptionist's view of it.
 const snapshot = loaded.receptionists ? snapshotForReceptionist(loaded, values.receptionist) : loaded;

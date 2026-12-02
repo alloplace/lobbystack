@@ -127,9 +127,15 @@ export async function readSurveyAnswers(input: SurveyReadingInput & { model: Lan
     abortSignal: input.abortSignal,
     environment: input.environment,
   });
+  // Only a question that takes several choices is answered by a list. A model that puts another question's one
+  // answer in the list all the same is read as if it had written it as text: as a list it would fit no such question.
+  const several = new Set(input.definition.questions.filter((question) => question.type === "multiple_choice").map((question) => question.key));
+  const proposed = (answer: (typeof output.answers)[number]): string | string[] | undefined => several.has(answer.key)
+    ? answer.values?.length ? answer.values : answer.value ?? undefined
+    : answer.value ?? (answer.values?.length === 1 ? answer.values[0] : undefined);
   return {
-    // Several choices come as a list, anything else as text. The check decides what either is worth.
-    proposals: output.answers.map((answer) => ({ key: answer.key, status: answer.status, value: answer.values?.length ? answer.values : answer.value ?? undefined, quote: answer.quote })),
+    // The check decides what a value is worth.
+    proposals: output.answers.map((answer) => ({ key: answer.key, status: answer.status, value: proposed(answer), quote: answer.quote })),
     language: normalizeSpokenLanguage(output.language),
     usage,
   };

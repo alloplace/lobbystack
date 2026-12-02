@@ -1,7 +1,8 @@
 // Calls a receptionist's number with a scripted caller, to test a real phone
 // line end to end. After the scripted lines, the caller stays silent for 40
-// seconds, so a call much shorter than its script means the receptionist hung
-// up. See docs/voice/testing.md.
+// seconds, or for as long as its scenario gives the receptionist to hang up
+// when that is longer, so a call much shorter than its script means the
+// receptionist hung up. See docs/voice/testing.md.
 //
 // TWILIO_ACCOUNT_SID=... TWILIO_AUTH_TOKEN=... pnpm voice:call --from <number> --to <number> [--scenario <name>]...
 
@@ -19,6 +20,8 @@ const ANSWER_WAIT_S = 12;
 // A caller who answers a question waits for it. The script can't hear, so it
 // waits this long for the receptionist to take the answer before and ask the next.
 const QUESTION_WAIT_S = 15;
+// The silence after the last line, unless the scenario gives the receptionist longer to hang up (endWithinMs), as a
+// survey does for its closing: a script that hung up first would report a call the receptionist was about to end.
 const FINAL_SILENCE_S = 40;
 const DONE = new Set(["completed", "busy", "failed", "no-answer", "canceled"]);
 
@@ -50,7 +53,8 @@ for (const scenario of findScenarios(values.scenario)) {
   twiml.pause({ length: greetingWaitS });
   twiml.say({ voice: scenario.opening ? voice : VOICES.en }, scenario.opening ?? OPENING);
   twiml.pause({ length: ANSWER_WAIT_S });
-  let pausesS = greetingWaitS + ANSWER_WAIT_S + FINAL_SILENCE_S;
+  const finalSilenceS = Math.max(FINAL_SILENCE_S, Math.ceil((scenario.endWithinMs ?? 0) / 1000));
+  let pausesS = greetingWaitS + ANSWER_WAIT_S + finalSilenceS;
   for (const [index, line] of scenario.lines.entries()) {
     // TwiML pauses are whole seconds. A line that waits for its question gets
     // QUESTION_WAIT_S since the line before. The first one's question comes in
@@ -62,7 +66,7 @@ for (const scenario of findScenarios(values.scenario)) {
     if ("keys" in line) twiml.play({ digits: line.keys });
     else twiml.say({ voice }, line.text);
   }
-  twiml.pause({ length: FINAL_SILENCE_S });
+  twiml.pause({ length: finalSilenceS });
 
   const call = await client.calls.create({ from: values.from, to: values.to, twiml: twiml.toString() });
   let status = call.status as string;

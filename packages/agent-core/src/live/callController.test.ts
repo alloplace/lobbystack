@@ -2135,6 +2135,31 @@ describe("LiveCallController keypad answers", () => {
     expect(keypadAppends(socket)).toHaveLength(2);
   });
 
+  // A survey's last answer has GPT-Live ask the backend to end the call. It says nothing until it hears back, and
+  // the same press told again meanwhile could have it ask a second time.
+  it("doesn't tell GPT-Live again while the backend answers a request it handed over", async () => {
+    fakeTimers();
+    let finish!: () => void;
+    const generate = vi.fn<Generate>(async () => { await new Promise<void>((resolve) => { finish = resolve; }); return reply("That's everything. Thank you."); });
+    const { socket } = taking({ agent: { generate } as never });
+    await vi.advanceTimersByTimeAsync(0);
+    ask(socket);
+    await vi.advanceTimersByTimeAsync(3_000);
+    press(socket, "7");
+    await vi.advanceTimersByTimeAsync(500);
+    socket.emit("session.delegation.created", { delegation: { id: "dlg_1" }, offset_ms: 3_600 });
+    await vi.advanceTimersByTimeAsync(9_500);
+    expect(generate).toHaveBeenCalledOnce();
+    expect(keypadAppends(socket).map((event) => event.content)).toEqual(["The caller pressed 7."]);
+    // The backend answers and GPT-Live says it: that is its answer to the press, too.
+    finish();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sentOfType(socket, "session.commentary.append").at(-1)?.content).toBe("That's everything. Thank you.");
+    socket.emit("session.output_transcript.delta", { delta: "That's everything. Thank you.", start_ms: 14_000, end_ms: 15_500 });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(keypadAppends(socket)).toHaveLength(1);
+  });
+
   it("tells GPT-Live nothing on a call that takes no keypad answers", async () => {
     fakeTimers();
     const { socket } = setup();

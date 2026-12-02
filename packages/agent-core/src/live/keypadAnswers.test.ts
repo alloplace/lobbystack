@@ -12,12 +12,13 @@ const anyNumber: KeypadAnswerRules = { mayContinue: () => true, notice };
 function taking(rules: KeypadAnswerRules) {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   const told: Array<{ content: string; eventId: string; at: number }> = [];
-  // When the receptionist last spoke and whether it is speaking now, as the call controller keeps them.
-  const receptionist = { spokeAt: Number.NEGATIVE_INFINITY, speaking: false };
+  // When the receptionist last spoke, whether it is speaking now and whether it waits for a request's answer, as the call controller keeps them.
+  const receptionist = { spokeAt: Number.NEGATIVE_INFINITY, speaking: false, working: false };
   const answers = new KeypadAnswers(rules, {
     tell: (content, eventId) => told.push({ content, eventId, at: performance.now() }),
     speaking: () => receptionist.speaking,
     spokeSince: (at) => receptionist.speaking || receptionist.spokeAt >= at,
+    working: () => receptionist.working,
   });
   const press = (keys: string) => { for (const key of keys) answers.press(key); };
   // A few words, over by the time the call looks again.
@@ -25,7 +26,10 @@ function taking(rules: KeypadAnswerRules) {
   // Speech that goes on until stopSpeaking(), as while the receptionist reads a question's choices.
   const startSpeaking = () => { receptionist.spokeAt = performance.now(); receptionist.speaking = true; };
   const stopSpeaking = () => { receptionist.spokeAt = performance.now(); receptionist.speaking = false; };
-  return { answers, press, speak, startSpeaking, stopSpeaking, told, contents: () => told.map((entry) => entry.content) };
+  // A request handed over, as a survey's last answer has the receptionist ask for the call to be ended, until its answer is in.
+  const handOver = () => { receptionist.working = true; };
+  const hearBack = () => { receptionist.working = false; };
+  return { answers, press, speak, startSpeaking, stopSpeaking, handOver, hearBack, told, contents: () => told.map((entry) => entry.content) };
 }
 
 describe("an answer pressed on the keypad", () => {
@@ -122,6 +126,34 @@ describe("a keypad answer the receptionist hasn't answered", () => {
   });
 
   // Words the receptionist was saying before the press don't answer it.
+  it("isn't told again while the receptionist waits for the answer to a request it handed over", async () => {
+    const { press, speak, handOver, hearBack, contents } = taking(score);
+    press("7");
+    await vi.advanceTimersByTimeAsync(500);
+    handOver();
+    await vi.advanceTimersByTimeAsync(RETELL_MS * 3);
+    expect(contents()).toEqual(["pressed 7"]);
+    // It says the answer once it has it, and that is the end of the notice.
+    hearBack();
+    await vi.advanceTimersByTimeAsync(1_000);
+    speak();
+    await vi.advanceTimersByTimeAsync(RETELL_MS * NOTICES);
+    expect(contents()).toEqual(["pressed 7"]);
+  });
+
+  it("is told again when the receptionist stays silent once it has the answer to a request it handed over", async () => {
+    const { press, handOver, hearBack, contents } = taking(score);
+    press("7");
+    handOver();
+    await vi.advanceTimersByTimeAsync(RETELL_MS * 2);
+    hearBack();
+    // The wait starts over: the receptionist gets the usual time to say what it heard back.
+    await vi.advanceTimersByTimeAsync(RETELL_MS - 1);
+    expect(contents()).toEqual(["pressed 7"]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(contents()).toEqual(["pressed 7", "pressed 7 (again)"]);
+  });
+
   it("doesn't take what the receptionist said before the press for its answer", async () => {
     const { press, speak, contents } = taking(score);
     speak();

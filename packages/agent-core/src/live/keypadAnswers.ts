@@ -20,6 +20,14 @@
 // then pass for the answer to the notice, and one GPT-Live left unspoken
 // would never go out again. So a notice waits until the receptionist has
 // stopped speaking, as a wrap-up's goodbye command waits for a pause.
+//
+// A receptionist that has handed a request over says nothing until it has the
+// answer, and that request may be what it made of the press: a survey's last
+// answer has it ask for the call to be ended. Told the same press again
+// meanwhile, it could hand over a second request, which puts the first one's
+// answer aside and holds up the end of the call. So while a request is out a
+// notice isn't told again, and the wait for the receptionist's words starts
+// over, as the call's own waits for a goodbye do.
 
 /** How keys become answers on a call, and what GPT-Live is told of them. */
 export type KeypadAnswerRules = {
@@ -37,6 +45,8 @@ export type KeypadAnswerCall = {
   speaking: () => boolean;
   /** Whether the receptionist has spoken since `at`, in performance.now() time. */
   spokeSince: (at: number) => boolean;
+  /** Whether the receptionist has handed a request over and is waiting for its answer, saying nothing until it comes. */
+  working: () => boolean;
 };
 
 // The wait for a key that could still belong to the answer: time to press the
@@ -110,8 +120,12 @@ export class KeypadAnswers {
     }
     this.call.tell(this.rules.notice(keys, notice > 1), `keypad_${++this.told}`);
     if (notice >= NOTICES) return;
-    this.noticeTimer = setTimeout(() => {
-      if (!this.call.spokeSince(now)) this.tell(keys, notice + 1);
-    }, RETELL_MS);
+    const retell = () => {
+      if (this.call.spokeSince(now)) return;
+      // Silent for a reason: it waits for the answer to a request it handed over. It gets the same time again.
+      if (this.call.working()) this.noticeTimer = setTimeout(retell, RETELL_MS);
+      else this.tell(keys, notice + 1);
+    };
+    this.noticeTimer = setTimeout(retell, RETELL_MS);
   }
 }
