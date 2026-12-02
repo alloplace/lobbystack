@@ -17,8 +17,20 @@ Les webhooks envoient une requête HTTPS `POST` à votre URL quand quelque chose
 | `appointment.cancelled` | Un rendez-vous est annulé. | Rendez-vous | `appointments:read` |
 | `message.taken` | La réceptionniste prend un message pour votre équipe. | Message | `messages:read` |
 | `contact.created` | Un nouveau contact apparaît, à partir d'un appel, d'un texto, d'une réservation, du widget du site Web ou de l'API. | Contact | `contacts:read` |
+| `survey_response.completed` | La conversation d'un sondage se termine, que la personne ait répondu à toutes les questions, se soit arrêtée en cours de route ou ait refusé. | Réponse à un sondage | `surveys:read` |
+| `survey_response.cohort_assigned` | Une réponse à un sondage entre dans une cohorte lorsqu'elle se termine. Vous recevez un événement par cohorte. | Réponse à un sondage, avec `cohort` | `surveys:read` |
 
 `data` a la même forme que la ressource API correspondante. Par exemple, `GET /appointments` renvoie les objets que transporte un événement `appointment.booked`. Un point de terminaison de liste sert donc aussi de données d'exemple.
+
+### Événements de réponse à un sondage
+
+`survey_response.completed` transporte la réponse telle que `GET /surveys/{survey_id}/responses/{response_id}` la renvoie. Consultez `data.status` pour savoir jusqu'où la personne est allée : `completed`, `partial` ou `declined`. LobbyStack envoie aussi l'événement pour une conversation de test et pour une réponse répétée. Vérifiez donc `data.test` et `data.repeat_of` avant de compter une réponse.
+
+`survey_response.cohort_assigned` transporte la même réponse et ajoute `data.cohort` : les champs `id`, `name` et `reason` de la cohorte dans laquelle elle est entrée. LobbyStack ne l'envoie pas pour les réponses qu'un sondage a déjà lorsque vous ajoutez une cohorte ou modifiez sa règle.
+
+La réponse d'un appel téléphonique se termine une seule fois. Celle d'un clavardage du site Web peut se terminer plus d'une fois, car une personne qui s'est arrêtée peut continuer. Les deux événements arrivent alors de nouveau avec le même `data.id`. Une personne peut aussi corriger une réponse après la fin du sondage, ce qui peut faire entrer la réponse dans une autre cohorte et envoyer `survey_response.cohort_assigned` pour celle-ci. Conservez un seul enregistrement par réponse et remplacez-le lorsqu'un événement plus récent arrive.
+
+`data.contact` nomme la personne uniquement si elle a accepté d'être recontactée. Sinon, sa valeur est `null`.
 
 ## Ajouter un point de terminaison
 
