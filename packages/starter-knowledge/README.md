@@ -41,7 +41,7 @@ The industries onboarding's last step offers, and the starter knowledge each one
 
 Every industry also gets `_common`'s four managed answers and its rule. Each industry's README says who has reviewed it: all of version 1 waits for review.
 
-The picker shows the industries in groups, in the order of `STARTER_INDUSTRY_GROUPS` in `src/types.ts`: property management, real estate services, home services, auto, personal services, then other. Within a group they follow `order`. A deployment may offer only some of them, by its brand's `starterKnowledge` section or the admin's `STARTER_KNOWLEDGE_INCLUDE` and `STARTER_KNOWLEDGE_EXCLUDE` variables: [docs/features/starter-knowledge.md](../../docs/features/starter-knowledge.md#choose-which-industries-a-deployment-offers) says how. A template is the same whoever offers it, so nothing here changes for a deployment's list.
+The picker shows the industries in one grid, each group's together, in the order of `STARTER_INDUSTRY_GROUPS` in `src/types.ts`: property management, real estate services, home services, auto, personal services, then other. Within a group they follow `order`. The picker doesn't show the groups' names, so that every row of two cards is full. A deployment may offer only some of them, by its brand's `starterKnowledge` section or the admin's `STARTER_KNOWLEDGE_INCLUDE` and `STARTER_KNOWLEDGE_EXCLUDE` variables: [docs/features/starter-knowledge.md](../../docs/features/starter-knowledge.md#choose-which-industries-a-deployment-offers) says how. A template is the same whoever offers it, so nothing here changes for a deployment's list.
 
 ## What a template holds
 
@@ -138,7 +138,7 @@ pnpm --filter @lobbystack/starter-knowledge build   # so the admin, the worker a
 ## Adding an industry
 
 1. Draft it with [authoring/prompt.md](authoring/prompt.md), then rewrite the draft by hand against the rules on this page. Find each safety line's source and read it.
-2. Make `templates/<key>/` with `industry.yaml`. The key is the folder's name, in lowercase letters, digits and underscores. Give it the next `order`: `other` keeps the highest. Pick its `group` from `STARTER_INDUSTRY_GROUPS` and an `icon` from `STARTER_INDUSTRY_ICONS`, both in `src/types.ts`. A new icon is added there and in the admin's `src/components/starter-industry-grid.tsx` together, and a new group there and in the admin's `common.json` (`starterKnowledge.groups`) in every interface language. Write its `names` and `summaries` in all four interface languages: the build refuses an industry without them.
+2. Make `templates/<key>/` with `industry.yaml`. The key is the folder's name, in lowercase letters, digits and underscores. Give it the next `order`: `other` keeps the highest. Pick its `group` from `STARTER_INDUSTRY_GROUPS` and an `icon` from `STARTER_INDUSTRY_ICONS`, both in `src/types.ts`. A new icon is added there and in the admin's `src/components/starter-industry-grid.tsx` together. A new group's place in `STARTER_INDUSTRY_GROUPS` sets where its industries show. Write its `names` and `summaries` in all four interface languages: the build refuses an industry without them.
 3. Write `en/starter.yaml`, the guides, `en/questions.yaml` and the industry's README with its sources and review table.
 4. Run `pnpm starter:build` until it passes, then build the package and run `pnpm vitest run --config scripts/vitest.config.ts scripts/starter-knowledge.test.ts`.
 5. Have it reviewed: the maintainer, and someone in the trade for the safety lines. Then translate it.

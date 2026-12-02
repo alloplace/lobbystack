@@ -201,7 +201,7 @@ Since fork PR #266, a brand can choose which industries its deployments offer wh
 }
 ```
 
-- `include` names the only industries to offer, by their keys, at least one. Within each of the picker's groups they show in the order named. Without it, every industry is offered.
+- `include` names the only industries to offer, by their keys, at least one. The picker keeps each group's industries together, the groups in their order, and shows those of one group in the order named. Without it, every industry is offered.
 - `exclude` names industries to leave out of what would be offered, for a brand that wants all but a few.
 - RealInfoBot includes the two real estate industries, the agent first, so its onboarding shows those two cards. AlloPlace and LobbyStack have no section and offer every industry.
 - `pnpm brands:build` refuses a key no industry has, a key named twice, an empty `include`, and lists that together leave nothing. The keys are the folder names under `packages/starter-knowledge/templates/`.

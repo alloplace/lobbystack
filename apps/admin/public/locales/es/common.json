@@ -262,15 +262,5 @@
     "translating": "Traduciendo…",
     "byAi": "Traducción por IA",
     "failed": "No se pudo solicitar la traducción. Inténtelo de nuevo."
-  },
-  "starterKnowledge": {
-    "groups": {
-      "property": "Administración de propiedades",
-      "real_estate": "Servicios inmobiliarios",
-      "home_services": "Servicios para el hogar",
-      "auto": "Automotriz",
-      "personal_services": "Cuidado personal",
-      "other": "Otro"
-    }
   }
 }

@@ -94,6 +94,21 @@ async function cardColumns(cards: ReturnType<Page["locator"]>): Promise<number> 
   return await cards.evaluateAll((all) => new Set(all.map((card) => Math.round(card.getBoundingClientRect().left))).size);
 }
 
+/**
+ * How each row of a picker's cards is filled: "two" for a pair, "whole" for
+ * one card as wide as the grid, and "hole" for one card beside an empty place.
+ */
+async function rowFill(cards: ReturnType<Page["locator"]>): Promise<string[]> {
+  return await cards.evaluateAll((all) => {
+    const boxes = all.map((card) => card.getBoundingClientRect());
+    const left = Math.round(Math.min(...boxes.map((box) => box.left)));
+    const right = Math.round(Math.max(...boxes.map((box) => box.right)));
+    const rows = new Map<number, DOMRect[]>();
+    for (const box of boxes) rows.set(Math.round(box.top), [...(rows.get(Math.round(box.top)) ?? []), box]);
+    return [...rows.values()].map((row) => row.length === 2 ? "two" : row.length === 1 && Math.round(row[0]!.left) === left && Math.round(row[0]!.right) === right ? "whole" : "hole");
+  });
+}
+
 /** The leftmost and rightmost edges among some elements, to the pixel. */
 async function outerEdges(elements: ReturnType<Page["locator"]>): Promise<{ left: number; right: number }> {
   return await elements.evaluateAll((all) => {
@@ -143,17 +158,18 @@ test("a new owner picks the industry at the end of onboarding and finds its star
   await expect(cards.first()).toHaveAccessibleName("Strata property management");
   await expect(cards.first()).toHaveAccessibleDescription(/^Leaks and building emergencies/);
   await expect(cards.first().getByText("Leaks and building emergencies", { exact: false })).toBeVisible();
-  // Real estate comes right after property management. The server leaves auto repair out, so its card and its
-  // group are gone, and every other industry is there.
-  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Property management", "Real estate services", "Home services", "Personal services", "Other"]);
-  const realEstate = page.getByRole("region", { name: "Real estate services" }).locator("button[aria-pressed]");
-  await expect(realEstate).toHaveCount(2);
-  await expect(realEstate.first()).toHaveAccessibleName("Real estate brokerage");
-  await expect(realEstate.last()).toHaveAccessibleName("Real estate agent");
+  // Real estate comes right after property management, and other local business last. The server leaves auto
+  // repair out, so its card is gone, and every other industry is there.
+  await expect(cards.nth(2)).toHaveAccessibleName("Real estate brokerage");
+  await expect(cards.nth(3)).toHaveAccessibleName("Real estate agent");
+  await expect(cards.last()).toHaveAccessibleName("Other local business");
   await expect(page.getByRole("button", { name: "Auto repair" })).toHaveCount(0);
   await expect(cards).toHaveCount(STARTER_INDUSTRIES.length - 1);
-  // Two cards to a row, never more.
+  // One grid, with no group headings between the cards: two cards to a row, never more, and no row with a hole.
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(0);
   expect(await cardColumns(cards)).toBe(2);
+  const offered = STARTER_INDUSTRIES.length - 1;
+  expect(await rowFill(cards)).toEqual([...Array<string>(Math.floor(offered / 2)).fill("two"), ...(offered % 2 ? ["whole"] : [])]);
   const finish = page.getByRole("button", { name: "Finish", exact: true });
   await expect(finish).toBeDisabled();
   await page.getByRole("button", { name: "Strata property management" }).click();
@@ -206,6 +222,7 @@ test("a new owner picks the industry at the end of onboarding and finds its star
   await expect(picker.getByRole("button", { name: "Auto repair" })).toHaveCount(0);
   await expect(picker.locator("button[aria-pressed]")).toHaveCount(STARTER_INDUSTRIES.length - 1);
   expect(await cardColumns(picker.locator("button[aria-pressed]"))).toBe(2);
+  expect(await rowFill(picker.locator("button[aria-pressed]"))).not.toContain("hole");
   await picker.getByRole("button", { name: "Cancel" }).click();
   await expect(picker).toBeHidden();
   // The owner skipped the knowledge step, so nothing is left in the list.

@@ -249,15 +249,5 @@
     "translating": "Translating…",
     "byAi": "AI translation",
     "failed": "The translation couldn't be requested. Please try again."
-  },
-  "starterKnowledge": {
-    "groups": {
-      "property": "Property management",
-      "real_estate": "Real estate services",
-      "home_services": "Home services",
-      "auto": "Auto",
-      "personal_services": "Personal services",
-      "other": "Other"
-    }
   }
 }

@@ -53,22 +53,39 @@ const cardSummary = (button: Element | null | undefined) => document.getElementB
 const industry = (key: string) => STARTER_INDUSTRIES.find((candidate) => candidate.key === key)!;
 
 describe("onboarding's industry step", () => {
-  it("lists every industry, grouped, with strata property management first", async () => {
+  it("lists every industry in one grid, strata property management first and other local business last", async () => {
     setup();
-    const groups = await screen.findAllByRole("region");
-    expect(groups.map((group) => within(group).getByRole("heading").textContent)[0]).toBe("starterKnowledge.groups.property");
-    expect(cardName(within(groups[0]!).getAllByRole("button")[0])).toBe("Strata property management");
-    expect(industryButtons()).toHaveLength(STARTER_INDUSTRIES.length);
-    // Other local business closes the list.
-    expect(cardName(within(groups.at(-1)!).getAllByRole("button").at(-1))).toBe("Other local business");
+    await screen.findByRole("button", { name: "Strata property management" });
+    const cards = industryButtons();
+    expect(cards).toHaveLength(STARTER_INDUSTRIES.length);
+    expect(cardName(cards[0])).toBe("Strata property management");
+    expect(cardName(cards.at(-1))).toBe("Other local business");
+    // One grid, with no group headings between the cards, which left a hole beside a group's odd card.
+    expect(new Set(cards.map((card) => card.parentElement)).size).toBe(1);
+    expect(screen.queryAllByRole("heading")).toHaveLength(0);
+    expect(screen.queryAllByRole("region")).toHaveLength(0);
   });
 
-  it("puts the real estate group right after property management, the brokerage before the agent", async () => {
+  it("puts the real estate industries right after property management, the brokerage before the agent", async () => {
     setup();
-    const groups = await screen.findAllByRole("region");
-    expect(groups.slice(0, 3).map((group) => within(group).getByRole("heading").textContent)).toEqual(["starterKnowledge.groups.property", "starterKnowledge.groups.real_estate", "starterKnowledge.groups.home_services"]);
-    expect(within(groups[0]!).getAllByRole("button").map(cardName)).toEqual(["Strata property management", "Property management (rentals)"]);
-    expect(within(groups[1]!).getAllByRole("button").map(cardName)).toEqual(["Real estate brokerage", "Real estate agent"]);
+    await screen.findByRole("button", { name: "Strata property management" });
+    expect(industryButtons().slice(0, 4).map(cardName)).toEqual(["Strata property management", "Property management (rentals)", "Real estate brokerage", "Real estate agent"]);
+  });
+
+  it("fills every row with two cards, the odd card out taking the whole row", async () => {
+    const wholeRow = (card: Element) => card.className.split(" ").includes("sm:col-span-2");
+    setup();
+    await screen.findByRole("button", { name: "Strata property management" });
+    // Every industry: when there's an odd number of them, other local business, the last, takes the whole row.
+    expect(industryButtons().filter(wholeRow).map(cardName)).toEqual(STARTER_INDUSTRIES.length % 2 ? ["Other local business"] : []);
+    cleanup();
+    setup(undefined, ["plumbing", "strata_management", "real_estate_agent"]);
+    await screen.findByRole("button", { name: "Plumbing" });
+    expect(industryButtons().map((card) => [cardName(card), wholeRow(card)])).toEqual([["Strata property management", false], ["Real estate agent", false], ["Plumbing", true]]);
+    cleanup();
+    setup(undefined, ["real_estate_agent", "real_estate_brokerage"]);
+    await screen.findByRole("button", { name: "Real estate agent" });
+    expect(industryButtons().filter(wholeRow)).toEqual([]);
   });
 
   it("says under each industry's name what its starter knowledge covers, as the card's description", async () => {
@@ -85,8 +102,7 @@ describe("onboarding's industry step", () => {
 
   it("shows only the industries the deployment offers, in its order", async () => {
     const fetchMock = setup(undefined, ["real_estate_agent", "real_estate_brokerage"]);
-    const groups = await screen.findAllByRole("region");
-    expect(groups.map((group) => within(group).getByRole("heading").textContent)).toEqual(["starterKnowledge.groups.real_estate"]);
+    await screen.findByRole("button", { name: "Real estate agent" });
     expect(industryButtons().map(cardName)).toEqual(["Real estate agent", "Real estate brokerage"]);
     expect(screen.queryByRole("button", { name: "Strata property management" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Real estate brokerage" }));
@@ -147,7 +163,7 @@ describe("onboarding's industry step", () => {
   it("gives the starter answers card the width of the cards above it, and keeps Finish and Skip in the narrower column", async () => {
     setup();
     const card = (await screen.findByRole("checkbox", { name: "industry.starterKnowledge" })).closest<HTMLElement>("[data-slot=surface]")!;
-    const grid = screen.getAllByRole("region")[0]!.parentElement!;
+    const grid = industryButtons()[0]!.parentElement!;
     // The card sits beside the grid in the step's own column, so it is as wide as the two columns of cards.
     expect(card.parentElement).toBe(grid.parentElement);
     expect(card.closest("[class*='max-w-']")).toBeNull();
@@ -176,7 +192,8 @@ describe("onboarding's industry step", () => {
   ] as const)("names and describes the industries in the interface's language: %s", async (locale, name) => {
     language.current = locale;
     setup();
-    const first = (await screen.findAllByRole("region"))[0]?.querySelector("button");
+    await screen.findAllByRole("button", { pressed: false });
+    const first = industryButtons()[0];
     expect(cardName(first)).toBe(name);
     expect(cardSummary(first)).toBe(industry("strata_management").summaries[locale]);
   });
