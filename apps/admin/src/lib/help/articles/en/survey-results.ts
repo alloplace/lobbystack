@@ -187,9 +187,11 @@ const article: HelpArticle = {
   notes: [
     "Only a survey that was published has results. **Results** shows under its name on the **Surveys** screen and at the top of its editor.",
     "An archived survey keeps its results. Find it under **Archived** on the **Surveys** screen.",
+    "A response is kept for 13 months from the day it started, then deleted with its answers, and the results stop counting it. To keep responses for longer, save them with **Export CSV** before then.",
     "A person is a phone number or a browser. Within the days set under **Days before the same person counts again** in the survey's editor, a person counts by the first response in which they answered a question, and every other response they give in those days is a repeat. Once those days have passed, their next response counts again.",
     "Someone who only declined hasn't counted yet, so the response in which they first answer a question counts. A test conversation is never a repeat.",
     "A repeat is kept, read and sorted into cohorts like any response. A cohort's alert for a repeat says that it is one.",
+    "When a response is deleted after its 13 months, the earliest repeat of it that answered a question counts in its place.",
     "People who call from one shared phone number count as one person. Someone who answers from another phone or another browser counts as a new person.",
     "A change to the days in the survey's editor applies to the responses that come after it. The earlier ones stay as they were.",
     "A question you rename keeps its answers. A question whose type of answer you change counts only the answers given since, and its card says how many earlier responses it leaves out.",
@@ -256,6 +258,10 @@ const article: HelpArticle = {
     {
       question: "Why is a list such as QR sign missing from the top row?",
       answer: "A list shows only when the period's responses differ in it. When no sign has brought a response in the period, there is nothing to choose between, so **QR sign** is left out.",
+    },
+    {
+      question: "Why do the results for an old period count fewer responses than they did?",
+      answer: "A response is deleted 13 months after it started, with its answers, so a period that reaches further back counts only the responses that are left. Save the responses you want to keep with **Export CSV** before they reach that age.",
     },
     {
       question: "The export says the file holds only the newest 20,000 responses. What do I do?",

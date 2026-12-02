@@ -47,7 +47,7 @@ The form that opens from **Write a draft**. What you type stays in the form whil
 
 ## About the survey, on the Survey editor screen
 
-A website chat also shows what the survey is for, who reads the answers and how long it takes on a card, before the visitor's first message.
+A website chat also shows what the survey is for, who reads the answers and how long it takes on a card, before the visitor's first message. The card also says that the answers are kept for 13 months and then deleted.
 
 - **Name** (Required): What your team calls the survey. The people who answer never hear it. Up to 80 characters. A change applies as soon as you save.
 - **What the survey is for** (Sometimes required): One line the receptionist can say, such as "To hear how your visit went". Up to 200 characters. A draft saves without it, and publishing needs it.
@@ -151,6 +151,7 @@ What you choose here applies as soon as you save, with nothing to publish.
 
 - A paused receptionist can be chosen for a survey. The survey reaches people on its calls and chats once the receptionist resumes on the **AI agents** screen.
 - On a call, the receptionist starts the questions once the caller agrees to start, and ends the call itself after the closing.
+- A call doesn't tell the caller how long their answers are kept. To have callers hear it, write it into **Opening**, such as "We keep your answers for 13 months".
 - When **Caller verification** on the **AI settings** screen is set to **Keypad PIN**, calls keep every key a caller presses private. A survey's answers are then spoken only, whatever its questions say about the keypad.
 - Archiving a survey frees its receptionists. After **Restore**, choose them again.
 

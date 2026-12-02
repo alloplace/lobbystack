@@ -178,27 +178,29 @@ The columns of the file, in order. The headings and the file's own words are in 
 
 - Only a survey that was published has results. **Results** shows under its name on the **Surveys** screen and at the top of its editor.
 - An archived survey keeps its results. Find it under **Archived** on the **Surveys** screen.
+- A response is kept for 13 months from the day it started, then deleted with its answers, and the results stop counting it. To keep responses for longer, save them with **Export CSV** before then.
 - A person is a phone number or a browser. Within the days set under **Days before the same person counts again** in the survey's editor, a person counts by the first response in which they answered a question, and every other response they give in those days is a repeat. Once those days have passed, their next response counts again.
 - Someone who only declined hasn't counted yet, so the response in which they first answer a question counts. A test conversation is never a repeat.
 - A repeat is kept, read and sorted into cohorts like any response. A cohort's alert for a repeat says that it is one.
+- When a response is deleted after its 13 months, the earliest repeat of it that answered a question counts in its place.
 - People who call from one shared phone number count as one person. Someone who answers from another phone or another browser counts as a new person.
 - A change to the days in the survey's editor applies to the responses that come after it. The earlier ones stay as they were.
-- A question you rename keeps its answers. A question whose type of answer you change counts only the answers given since, and its card says how many earlier responses it leaves out.
-- Days and times are the business's own, whatever time zone your computer is in.
 
 ## Good to know about the Survey results screen (continued)
 
+- A question you rename keeps its answers. A question whose type of answer you change counts only the answers given since, and its card says how many earlier responses it leaves out.
+- Days and times are the business's own, whatever time zone your computer is in.
 - A response joins its cohorts once it is over. A response that is still **Under way** is in none.
 - A cohort's number counts the responses in view, so it changes with the period and the lists in the top row. A survey can have up to 20 cohorts.
 - A condition counts only for responses that were asked its question with the type of answer it had when the rule was saved. A new name or description leaves a cohort's responses as they are.
 - A cohort's alert is sent once for a response, when the response joins the cohort after its conversation is over. Sorting earlier responses by a new or changed rule sends no alert, and neither does turning **Alert the team** on.
 - Every response that joins a cohort with **Alert the team** on sends an alert, so the switch suits a cohort that few responses join.
 - A response can also go to your own systems when it ends, and again for each cohort it joins, whether or not the cohort alerts the team. An owner or admin sets that up on the **Webhooks** screen.
-- The button in an alert's email opens its response even when the results leave it out, as they do a test conversation or a repeat. When the survey no longer has the response, the page says so in its place.
-- A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.
 
 ## Good to know about the Survey results screen (continued)
 
+- The button in an alert's email opens its response even when the results leave it out, as they do a test conversation or a repeat. When the survey no longer has the response, the page says so in its place.
+- A QR sign is named only on a chat or a browser call that started on the page the sign opened. A phone call never names a sign.
 - When one QR sign brings 10 responses within an hour, everyone on the team who takes the alert **Many survey responses from one QR sign** gets it, at most once a day for each sign. Test conversations and repeats are not counted. The button in its email opens this screen with the sign selected under **QR sign**.
 - A browser that keeps nothing between visits counts as a new person each time, and so does everyone a sign's address was passed on to. That alert is how you learn of it, since the results can't tell such responses from any others.
 - Only a call whose answers were read has a language. A website chat's response has none, so chats count under **Not known**.
@@ -252,6 +254,10 @@ Select the sign under **QR sign** in the top row and read its responses in the l
 ## Why is a list such as QR sign missing from the top row? (Survey results screen)
 
 A list shows only when the period's responses differ in it. When no sign has brought a response in the period, there is nothing to choose between, so **QR sign** is left out.
+
+## Why do the results for an old period count fewer responses than they did? (Survey results screen)
+
+A response is deleted 13 months after it started, with its answers, so a period that reaches further back counts only the responses that are left. Save the responses you want to keep with **Export CSV** before they reach that age.
 
 ## The export says the file holds only the newest 20,000 responses. What do I do? (Survey results screen)
 

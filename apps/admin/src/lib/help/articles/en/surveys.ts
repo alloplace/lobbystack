@@ -78,6 +78,7 @@ const article: HelpArticle = {
     "A business can keep up to 50 surveys, not counting archived ones.",
     "A receptionist asks one survey at a time, and the default receptionist none. How many receptionists you can have depends on your plan.",
     "A survey that was published can't be deleted, only archived. Archiving keeps every version that was published and every response, and **Results** still opens them from the **Archived** list.",
+    "A response is kept for 13 months from the day it started, then deleted with its answers, whether its survey is published, paused or archived.",
     "While a survey is paused, its receptionists stay chosen, and they answer calls and chats as they would without a survey.",
     "Nobody is asked a draft's questions. A survey starts with its first publication.",
   ],

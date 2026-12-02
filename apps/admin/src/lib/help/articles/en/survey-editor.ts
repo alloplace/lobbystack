@@ -38,7 +38,7 @@ const article: HelpArticle = {
     },
     {
       title: "About the survey",
-      description: "A website chat also shows what the survey is for, who reads the answers and how long it takes on a card, before the visitor's first message.",
+      description: "A website chat also shows what the survey is for, who reads the answers and how long it takes on a card, before the visitor's first message. The card also says that the answers are kept for 13 months and then deleted.",
       fields: [
         { name: "Name", requirement: "required", description: "What your team calls the survey. The people who answer never hear it. Up to 80 characters. A change applies as soon as you save." },
         { name: "What the survey is for", requirement: "conditional", description: "One line the receptionist can say, such as \"To hear how your visit went\". Up to 200 characters. A draft saves without it, and publishing needs it." },
@@ -154,6 +154,7 @@ const article: HelpArticle = {
     "The browser asks before you reload or close the page with unsaved changes, and so do the **Surveys** link, **Results** and **Add a receptionist**. The sidebar doesn't ask, so save before you open another screen.",
     "A paused receptionist can be chosen for a survey. The survey reaches people on its calls and chats once the receptionist resumes on the **AI agents** screen.",
     "On a call, the receptionist starts the questions once the caller agrees to start, and ends the call itself after the closing.",
+    "A call doesn't tell the caller how long their answers are kept. To have callers hear it, write it into **Opening**, such as \"We keep your answers for 13 months\".",
     "When **Caller verification** on the **AI settings** screen is set to **Keypad PIN**, calls keep every key a caller presses private. A survey's answers are then spoken only, whatever its questions say about the keypad.",
     "Archiving a survey frees its receptionists. After **Restore**, choose them again.",
   ],
