@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 
 import { businesses, businessMemberships, calls, contacts, conversations, createDatabaseClient, users, withBusinessTransaction } from "@lobbystack/db";
-import { appendMessage, completeVoiceFollowUpTasks, listContacts, setAutomationState, setCallCallerBlocked, setContactSmsManualBlock } from "@lobbystack/domain";
+import { appendMessage, completeVoiceFollowUpTasks, deleteCall, listContacts, setAutomationState, setCallCallerBlocked, setContactSmsManualBlock } from "@lobbystack/domain";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -59,6 +59,13 @@ async function main(): Promise<void> {
     }
     assert((await setCallCallerBlocked({ db: app.db }, { userId: ownerId, businessId, callId, blocked: false }))?.blockedAt === null, "Owners could not unblock a caller's number from a call.");
 
+    // So is deleting a call for good, as archiving one is.
+    for (const userId of [schedulerId, viewerId]) {
+      let denied = false;
+      try { await deleteCall({ db: app.db }, { userId, businessId, callId }); } catch (error) { denied = (error as { status?: number }).status === 403; }
+      assert(denied, `Role ${userId === schedulerId ? "scheduler" : "viewer"} could delete a call.`);
+    }
+
     // Viewers are read-only: no operator replies, AI pause or follow-up completion. Schedulers can.
     const operatorActions = (userId: string) => [
       () => appendMessage({ db: app.db }, { userId, businessId, conversationId, body: "Role test reply", direction: "outbound", channel: "dashboard" }),
@@ -72,7 +79,9 @@ async function main(): Promise<void> {
       assert(denied, "A viewer could reply, pause the AI or complete a follow-up.");
     }
 
-    console.log(JSON.stringify({ viewerRead: true, ownerMutation: true, schedulerMutationDenied: true, viewerMutationDenied: true, callerBlockAdminOnly: true, schedulerOperatorActions: true, viewerOperatorActionsDenied: true }));
+    assert((await deleteCall({ db: app.db }, { userId: ownerId, businessId, callId }))?.callId === callId, "Owners could not delete a call.");
+
+    console.log(JSON.stringify({ viewerRead: true, ownerMutation: true, schedulerMutationDenied: true, viewerMutationDenied: true, callerBlockAdminOnly: true, callDeleteAdminOnly: true, schedulerOperatorActions: true, viewerOperatorActionsDenied: true }));
   } finally {
     await withBusinessTransaction(worker.db, { businessId, actorType: "worker" }, async (tx) => tx.delete(businesses).where(eq(businesses.id, businessId))).catch(() => undefined);
     await auth.db.delete(users).where(eq(users.id, ownerId)).catch(() => undefined);

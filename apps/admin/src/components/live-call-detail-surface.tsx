@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { CallRecordingPlayer } from "@/components/audio/call-recording-player";
+import { CallDeleteButton } from "@/components/call-delete";
 import { CallerBlockButton, CallerBlockStatus } from "@/components/caller-block";
 import { SurfaceErrorBoundary } from "@/components/surface-error-boundary";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
@@ -89,7 +90,7 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
   const { copiedField, copy } = useCopiedField();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const { businesses, business } = useActiveBusiness();
-  // Archiving hides the call from the whole team, and blocking stops a number's calls for it, so the server lets only owners and admins do either.
+  // Archiving hides the call from the whole team, deleting removes it for good, and blocking stops a number's calls for it, so the server lets only owners and admins do any of them.
   const canArchive = business ? ["business_owner", "business_admin"].includes(business.role) : false;
   // With several receptionists the call says which one answered.
   const several = useReceptionistChoices(business?.businessId).receptionists.length > 1;
@@ -177,6 +178,7 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
             {call.archivedAt
               ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
               : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>}
+            {business ? <CallDeleteButton businessId={business.businessId} callId={callId} callerOnly={contact ? contact.phone === null && contact.email === null : false} /> : null}
           </div>
         ) : null}
       </div>

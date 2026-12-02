@@ -31,6 +31,7 @@ export * from "./businessHours";
 export * from "./businessSummary";
 export * from "./calendar";
 export * from "./callBlocking";
+export * from "./callDeletion";
 export * from "./callTranscriptEmails";
 export * from "./catalog";
 export * from "./compliance";
