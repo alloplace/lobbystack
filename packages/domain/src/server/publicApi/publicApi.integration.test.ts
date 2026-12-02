@@ -2053,6 +2053,32 @@ describe.skipIf(!testUrl)("public API against PostgreSQL with RLS", () => {
     }
   });
 
+  it("reads and changes the two alerts about a survey's responses, which the dashboard's settings and the alerts' own code then read", async () => {
+    const context = { db: app!.db };
+    const options = { userId: ownerId, phoneVerified: false };
+    const own = and(eq(operatorNotificationPreferences.businessId, a.businessId), eq(operatorNotificationPreferences.userId, ownerId));
+    const dashboard = async () => (await getNotificationPreferences(context, { userId: ownerId, businessId: a.businessId })).eventPreferences;
+    try {
+      // Until the person says otherwise, both go by email, as every alert does.
+      expect((await getNotificationPreferencesForApi(context, a.caller, options)).events).toMatchObject({ survey_cohort: { email: true, sms: false }, survey_burst: { email: true, sms: false } });
+
+      const changed = await updateNotificationPreferencesForApi(context, a.caller, { events: { survey_cohort: { email: false } } }, options);
+      expect(changed.events).toMatchObject({ survey_cohort: { email: false, sms: false }, survey_burst: { email: true, sms: false }, voice_message: { email: true, sms: false } });
+      // surveyCohort and surveyBurst are the kinds the two alerts are queued as, so this is the choice that stops them.
+      expect(await dashboard()).toMatchObject({ surveyCohort: { email: false, sms: false }, surveyBurst: { email: true, sms: false } });
+
+      await updateNotificationPreferencesForApi(context, a.caller, { events: { survey_cohort: { email: true }, survey_burst: { email: false } } }, options);
+      expect(await dashboard()).toMatchObject({ surveyCohort: { email: true, sms: false }, surveyBurst: { email: false, sms: false } });
+      expect((await getNotificationPreferencesForApi(context, a.caller, options)).events).toMatchObject({ survey_cohort: { email: true, sms: false }, survey_burst: { email: false, sms: false } });
+
+      // A text for either needs what any alert's text needs.
+      await expectApiError(updateNotificationPreferencesForApi(context, a.caller, { events: { survey_burst: { sms: true } } }, options), 409, "conflict");
+      expect(await dashboard()).toMatchObject({ surveyBurst: { email: false, sms: false } });
+    } finally {
+      await admin!.db.delete(operatorNotificationPreferences).where(own);
+    }
+  });
+
   it("asks Google with a fresh token when the stored one is stale or revoked", async () => {
     const context = { db: worker!.db };
     const businessId = randomUUID();

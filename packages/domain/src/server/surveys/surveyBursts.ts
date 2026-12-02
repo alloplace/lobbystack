@@ -38,7 +38,7 @@ import { surveyDayAt } from "./surveyDay";
 // long. It carries no answer: an alert leaves the dashboard as an email or a
 // text, and what someone told a survey stays on its results page.
 
-/** How many responses from one sign, started within how many minutes, are a burst. The alert's row under Settings > Notifications, the help pages and docs/features/surveys.md write the two numbers out. */
+/** How many responses from one sign, started within how many minutes, are a burst. The alert's row under Settings > Notifications, its description in the API's alert settings, the help pages and docs/features/surveys.md write the two numbers out. */
 export const SURVEY_BURST = { responses: 10, minutes: 60 } as const;
 
 /** The alert's kind is one of those a person's notification settings list. */

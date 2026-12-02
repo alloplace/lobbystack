@@ -28634,6 +28634,40 @@
                 "additionalProperties": false,
                 "description": "A visitor in the website chat asked to talk with a person. Someone on the team has 3 minutes to reply from Messages before the receptionist offers to take a message."
               },
+              "survey_cohort": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "boolean"
+                  },
+                  "sms": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "email",
+                  "sms"
+                ],
+                "additionalProperties": false,
+                "description": "A new response to a survey joined a cohort whose alert is on. One alert for each such cohort the response joins."
+              },
+              "survey_burst": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "boolean"
+                  },
+                  "sms": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "email",
+                  "sms"
+                ],
+                "additionalProperties": false,
+                "description": "One QR sign brought 10 responses to a survey within an hour, which is many for one sign. At most one alert a day for a sign and a survey."
+              },
               "webhook_disabled": {
                 "type": "object",
                 "properties": {
@@ -28677,6 +28711,8 @@
               "transfer_failed",
               "website_chat",
               "website_live_chat",
+              "survey_cohort",
+              "survey_burst",
               "webhook_disabled",
               "call_transcript"
             ],
@@ -28885,6 +28921,32 @@
               },
               "website_live_chat": {
                 "description": "A visitor in the website chat asked to talk with a person. Someone on the team has 3 minutes to reply from Messages before the receptionist offers to take a message.",
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "boolean"
+                  },
+                  "sms": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "survey_cohort": {
+                "description": "A new response to a survey joined a cohort whose alert is on. One alert for each such cohort the response joins.",
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "boolean"
+                  },
+                  "sms": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "survey_burst": {
+                "description": "One QR sign brought 10 responses to a survey within an hour, which is many for one sign. At most one alert a day for a sign and a survey.",
                 "type": "object",
                 "properties": {
                   "email": {
