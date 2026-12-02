@@ -114,6 +114,8 @@ The journeys' own server has no billing provider's settings, so its onboarding h
 
 The journeys' own server has industry starter knowledge off too, so `e2e/operator-auth.e2e.ts` ends onboarding on the attribution step. `pnpm --filter @lobbystack/admin e2e:starter-knowledge` (`playwright.starter-knowledge.config.ts`) starts the same build once more with `STARTER_KNOWLEDGE_ENABLED=true` and `STARTER_KNOWLEDGE_EXCLUDE=auto_repair`, on the port after the plan step's server, and runs `e2e/starter-knowledge.e2e.ts` against it: the industry step shows its cards in one grid, two to every row, each with its name and its line, without the industry the server leaves out, the starter answers card as wide as they are, and nothing that asks how the owner heard about the app; a new owner picks Strata property management, the journey runs the worker's load itself, as no worker runs beside the server, and the Knowledge page's card shows it ready, offers the same industries in its picker, records the review and removes it ([starter knowledge](../features/starter-knowledge.md)). `scripts/e2e-local.sh` and the release gate run it after the plan step's.
 
+On the branch `develop/survey`, the journeys' own server has the survey template library on (`SURVEY_TEMPLATES_ENABLED=true` in `playwright.config.ts`), so that a journey can install a template; `scripts/survey-templates.test.ts` fails without it.
+
 **A Playwright config copied from `playwright.config.ts` must name its own report**, or it writes over the journeys' report; `scripts/flaky-journeys.test.ts` fails on one that doesn't. That is what happened from fork PR #194 until this was fixed: the access gate's run came last, so its journeys were the only ones the list ever covered.
 
 ## Check what a request sends

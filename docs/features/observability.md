@@ -44,6 +44,8 @@ The worker's `survey.sortCohorts` job, which sorts a survey's earlier responses 
 
 Also on `develop/survey`, a survey's first draft, which a text model writes for the editor ([surveys](surveys.md#start-a-survey-from-a-first-draft)), is the admin's own request. `survey.first_draft_written` is written for each proposal a model returned: `businessId`, `userId`, the length of what its owner wrote as `sourceLength`, how many `questions` the draft has, how many were `omitted` past a survey's 20, how many `issues` keep the draft from being published, and `durationMs`. It never carries the owner's words or anything of the draft. A request that failed is an `[admin] exception:` line, and a reported error, with the operation `survey.first_draft`, the `errorId` the dialog shows and a `category`: `generation_timeout`, `invalid_response` for an answer that isn't a survey, a provider's own with its status and code, or `generation_failed`. Each request is also an AI generation event with the operation `survey.first_draft`: an error event with the category alone when it failed, and with `generation_canceled` when the person stopped waiting, which reports nothing. `survey.first_draft_generation_unrecorded` is a warning, with the error's name, when that event couldn't be saved.
 
+A survey installed from the template library ([surveys](surveys.md#start-from-a-template)) writes `survey.template_installed` once its transaction is committed: `businessId`, `userId`, the new `surveyId`, and the `template`'s key, `version` and `locale`, the language copied. It never carries the survey's words. Counted by `template`, it says which templates businesses use.
+
 Since fork PR #174, three more lines watch the website chat's protection against scripts ([website widget](website-widget.md#stop-scripts-from-spending-a-businesss-chats)):
 
 - `widget.turnstile_off`, a warning as a production admin starts and the chat would answer without Turnstile's check, with the `reason`: `keys_missing` (no `NEXT_PUBLIC_TURNSTILE_SITE_KEY` or `TURNSTILE_SECRET_KEY`) or `turned_off` (`WIDGET_TURNSTILE=false`).
@@ -103,6 +105,8 @@ Since fork PR #266 on `develop/r3`, an admin with `STARTER_KNOWLEDGE_ENABLED=tru
 - `nothing_left`: the lists together leave no industry, so they are ignored and every industry is offered.
 
 The admin still starts, and `detail` says the same in a sentence. When the industry step shows more cards than expected, or fewer, look for this line.
+
+On the branch `develop/survey`, an admin with `SURVEY_TEMPLATES_ENABLED=true` writes the warning `survey_templates.offer` the same way as it starts, when its lists of survey templates don't read as typed ([choose which templates a deployment offers](surveys.md#choose-which-templates-a-deployment-offers)). The `reason` is `unknown_key` for a key no template has, which is passed over and listed in `unknown`, or `nothing_left` when the lists leave no template, so the deployment offers no library. When the library offers other templates than expected, or none, look for this line.
 
 ## Watch every copy
 
