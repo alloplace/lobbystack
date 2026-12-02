@@ -203,8 +203,6 @@
     "description": "Agregaremos respuestas iniciales para quienes llamen, propias de su sector. Puede revisarlas, cambiarlas o quitarlas en la página Conocimiento.",
     "starterKnowledge": "Agregar las respuestas iniciales de este sector",
     "starterKnowledgeHint": "Guías, preguntas frecuentes y reglas de seguridad escritas para negocios como el suyo. Desmarque esta opción para conservar solo lo que agregue usted.",
-    "sourceLabel": "¿Cómo conoció {{appName}}? (opcional)",
-    "sourcePlaceholder": "Elija una respuesta",
     "finish": "Finalizar",
     "finishing": "Finalizando...",
     "skip": "Omitir",

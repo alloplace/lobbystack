@@ -15,9 +15,8 @@ const article: HelpArticle = {
   ],
   areas: [
     { name: "Logo and name at the top", description: "The app's own logo and name, as on the sign-in page." },
-    { name: "Industries", description: "The industries, in groups, as cards two to a row, or one to a row on a phone. Each card has an icon, the industry's name and, under the name in smaller text, a line on who it's for and what its starter knowledge covers. Where the app offers every industry, **Strata property management** comes first, the real estate industries come right after property management, and **Other local business** comes last, for any business the list doesn't name. Some apps offer only the industries they're made for, so your list may be shorter. Select a card to choose it, and it's highlighted. Selecting another card changes your choice." },
-    { name: "Add starter answers for this industry", description: "A box that is ticked at first. Untick it to save the industry you picked without adding its starter knowledge. You can add it later from the **Knowledge** screen." },
-    { name: "How did you hear about the app?", description: "An optional list of fifteen answers, such as **Google** or **From work**. Your answer helps the people who run the app learn how businesses find it, and it doesn't change any of your settings." },
+    { name: "Industries", description: "The industries, as cards two to a row with no gaps between them, or one to a row on a phone. When the number of industries is odd, the last card takes the whole row. Each card has an icon, the industry's name and, under the name in smaller text, a line on who it's for and what its starter knowledge covers. Where the app offers every industry, **Strata property management** comes first, the real estate industries come right after property management, and **Other local business** comes last, for any business the list doesn't name. Some apps offer only the industries they're made for, so your list may be shorter. Select a card to choose it, and it's highlighted. Selecting another card changes your choice." },
+    { name: "Add starter answers for this industry", description: "A box under the industries that is ticked at first. Untick it to save the industry you picked without adding its starter knowledge. You can add it later from the **Knowledge** screen." },
     { name: "Finish", description: "Saves your choices, completes setup and opens the dashboard. It stays off until you pick an industry, and says **Finishing...** while it works. A problem with finishing shows just above it." },
     { name: "Skip", description: "The link under **Finish**. It completes setup without an industry or starter knowledge and opens the dashboard." },
     { name: "Progress dots", description: "The dots at the bottom show where you are in setup: the first is sign-up, and this step is the last: the eighth, or the seventh where setup has no plan step. From the second dot on, the dot of an earlier step opens that step." },
@@ -86,7 +85,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["knowledge", "rules", "services", "onboarding-attribution", "onboarding-number", "home", "setup-guide"],
-  keywords: ["industry", "kind of business", "starter knowledge", "starter answers", "templates", "strata", "finish setup", "last step", "skip", "how did you hear about us"],
+  keywords: ["industry", "kind of business", "starter knowledge", "starter answers", "templates", "strata", "finish setup", "last step", "skip"],
 };
 
 export default article;

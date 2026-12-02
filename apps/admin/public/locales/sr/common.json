@@ -268,15 +268,5 @@
     "translating": "Prevodi se…",
     "byAi": "AI prevod",
     "failed": "Prevod nije mogao da se zatraži. Pokušajte ponovo."
-  },
-  "starterKnowledge": {
-    "groups": {
-      "property": "Upravljanje nekretninama",
-      "real_estate": "Promet nekretnina",
-      "home_services": "Usluge za dom",
-      "auto": "Automobili",
-      "personal_services": "Lična nega",
-      "other": "Ostalo"
-    }
   }
 }

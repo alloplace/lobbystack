@@ -11,6 +11,7 @@ import { loadBusinessSummaryInput } from "./businessSummary";
 import { updateService } from "./catalog";
 import { deleteKnowledgeSnippet, updateKnowledgeSnippet } from "./knowledge";
 import { reorderAgentRules, updateAgentRule } from "./rules";
+import { submitOnboardingAttribution } from "./onboarding";
 import { submitOnboardingIndustry } from "./onboardingIndustry";
 import { PublicApiError } from "./publicApi/errors";
 import { applyStarterKnowledgeForApi, getStarterKnowledgeForApi, listStarterIndustriesForApi, removeStarterKnowledgeForApi, upgradeStarterKnowledgeForApi } from "./publicApi/starterKnowledgeApi";
@@ -713,9 +714,10 @@ describe.skipIf(!client)("onboarding's industry step", () => {
   it("finishes onboarding with the industry and queues its starter knowledge in the same transaction", async () => {
     await rollbackTest(async (tx) => {
       const { db, businessId, ownerId, read } = await onLastStep(tx);
-      expect(await submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: "strata_management", starterKnowledge: true, source: "google" })).toEqual({ industry: "strata_management", starterKnowledge: true });
+      expect(await submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: "strata_management", starterKnowledge: true })).toEqual({ industry: "strata_management", starterKnowledge: true });
       const { business, loads, topics } = await read();
-      expect(business).toEqual({ stage: "complete", industry: "strata_management", attribution: "google" });
+      // The step doesn't ask how the owner heard about the app, so it saves no answer.
+      expect(business).toEqual({ stage: "complete", industry: "strata_management", attribution: null });
       expect(loads).toMatchObject([{ industry: "strata_management", status: "queued", origin: "onboarding", requestedByUserId: ownerId }]);
       expect(topics).toEqual(expect.arrayContaining(["knowledge.loadStarter", "onboarding.sendFollowup"]));
     });
@@ -737,6 +739,23 @@ describe.skipIf(!client)("onboarding's industry step", () => {
       const { business, loads } = await read();
       expect(business).toEqual({ stage: "complete", industry: null, attribution: null });
       expect(loads).toEqual([]);
+    });
+  });
+
+  it("leaves the answer to how the owner heard about the app as it is, which only the attribution step changes", async () => {
+    await rollbackTest(async (tx) => {
+      const { db, businessId, ownerId, read, asMigrator } = await onLastStep(tx);
+      // A business that finished on the attribution step, before its deployment turned starter knowledge on, reopens the last step.
+      await asMigrator(() => tx.update(businesses).set({ onboardingStage: "complete", onboardingAttribution: "google" }).where(eq(businesses.id, businessId)));
+      await submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: "strata_management", starterKnowledge: false });
+      expect((await read()).business).toEqual({ stage: "complete", industry: "strata_management", attribution: "google" });
+      await submitOnboardingIndustry({ db }, { userId: ownerId, businessId, industry: null, starterKnowledge: false });
+      expect((await read()).business).toMatchObject({ stage: "complete", attribution: "google" });
+      // The attribution step still saves its own answer, and none when it is skipped.
+      await submitOnboardingAttribution({ db }, { userId: ownerId, businessId, source: "podcast" });
+      expect((await read()).business).toMatchObject({ attribution: "podcast" });
+      await submitOnboardingAttribution({ db }, { userId: ownerId, businessId, source: null });
+      expect((await read()).business).toMatchObject({ stage: "complete", attribution: null });
     });
   });
 
