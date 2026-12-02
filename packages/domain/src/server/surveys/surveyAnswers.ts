@@ -25,6 +25,7 @@ import { alertSurveyBurstInTransaction } from "./surveyBursts";
 import { sortSurveyResponseInTransaction } from "./surveyCohorts";
 import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 import { queueSurveyFillInTransaction, surveyResponseEndedAt, surveyResponseEntryLinkId } from "./surveyResponses";
+import { emitSurveyResponseEventsInTransaction } from "./surveyWebhooks";
 
 // A response's answers (migration 0162, docs/features/surveys.md), and the
 // response of a website chat, whose tools save each answer as the visitor
@@ -224,8 +225,10 @@ async function setResponseStatus(tx: DatabaseTransaction, response: { id: string
  * that is over is sorted into its survey's cohorts by its answers as they now
  * stand, and one that is started again is in none (surveyCohorts.ts). Before
  * that it is looked at once more for a response of the same person that
- * counts in its place (surveyRepeats.ts). Null when the response isn't a
- * website chat's response of this business.
+ * counts in its place (surveyRepeats.ts), and after it the webhook events of
+ * a response that has ended or joined a cohort are recorded
+ * (surveyWebhooks.ts). Null when the response isn't a website chat's response
+ * of this business.
  */
 export async function saveChatSurveyAnswersInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange & { answers: readonly ChatSurveyAnswer[] }): Promise<ChatSurveySaved | null> {
   const response = await lockChatResponse(tx, input);
@@ -277,7 +280,9 @@ export async function saveChatSurveyAnswersInTransaction(tx: DatabaseTransaction
   const changed = entries.length > 0 || removed.length > 0 || status !== response.status;
   if (changed && (status !== "started" || response.status !== "started")) {
     await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
-    await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+    const joins = await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+    // The response has ended when this save completed it. An answer changed in one that stays completed is no new end.
+    await emitSurveyResponseEventsInTransaction(tx, { businessId: input.businessId, responseId: response.id, ended: status !== "started" && status !== response.status, joins });
   }
   return { saved: entries.map((entry) => entry.key), refused, answers, status };
 }
@@ -295,8 +300,9 @@ export async function saveChatSurveyAnswers(context: DomainContext, input: ChatS
  * the response again. `endedAt` is when the survey ended, when that was
  * before now, as for a visitor who left a day ago. A response this ends is
  * looked at once more for a response of the same person that counts in its
- * place (surveyRepeats.ts), and sorted into its survey's cohorts
- * (surveyCohorts.ts). Null when the response isn't a website chat's response
+ * place (surveyRepeats.ts), sorted into its survey's cohorts
+ * (surveyCohorts.ts), and its webhook events are recorded
+ * (surveyWebhooks.ts). Null when the response isn't a website chat's response
  * of this business.
  */
 export async function finishChatSurveyResponseInTransaction(tx: DatabaseTransaction, input: ChatSurveyChange & { endedAt?: Date | undefined }): Promise<{ status: SurveyResponseStatus; answers: SurveyAnswers } | null> {
@@ -307,7 +313,8 @@ export async function finishChatSurveyResponseInTransaction(tx: DatabaseTransact
   if (status !== response.status) {
     await setResponseStatus(tx, response, { businessId: input.businessId, status, now: input.now ?? new Date(), endedAt: input.endedAt });
     await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
-    await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+    const joins = await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+    await emitSurveyResponseEventsInTransaction(tx, { businessId: input.businessId, responseId: response.id, ended: true, joins });
   }
   return { status, answers };
 }

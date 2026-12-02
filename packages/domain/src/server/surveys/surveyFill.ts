@@ -9,6 +9,7 @@ import { chatSurveySettleAt, finishChatSurveyResponseInTransaction, writeSurveyA
 import { sortSurveyResponseInTransaction } from "./surveyCohorts";
 import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 import { queueSurveyFillInTransaction, surveyDayAt, surveyResponseEndedAt } from "./surveyResponses";
+import { emitSurveyResponseEventsInTransaction } from "./surveyWebhooks";
 
 // Settling a response once its conversation is over (docs/features/surveys.md):
 // what the worker's survey.fill job reads and writes (apps/worker/src/surveyFill.ts).
@@ -97,6 +98,7 @@ export type CallSurveyFill = {
  * can learn after it has started. The response is then looked at once more
  * for a response of the same person that counts in its place
  * (surveyRepeats.ts), and sorted into its survey's cohorts (surveyCohorts.ts).
+ * Last, its webhook events are recorded (surveyWebhooks.ts).
  */
 export async function saveCallSurveyFillInTransaction(tx: DatabaseTransaction, input: CallSurveyFill): Promise<boolean> {
   if (!isUuid(input.responseId)) return false;
@@ -118,7 +120,8 @@ export async function saveCallSurveyFillInTransaction(tx: DatabaseTransaction, i
     })
     .where(and(eq(surveyResponses.id, response.id), eq(surveyResponses.businessId, input.businessId)));
   await markSurveyRepeatInTransaction(tx, { businessId: input.businessId, responseId: response.id });
-  await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+  const joins = await sortSurveyResponseInTransaction(tx, { businessId: input.businessId, responseId: response.id });
+  await emitSurveyResponseEventsInTransaction(tx, { businessId: input.businessId, responseId: response.id, ended: true, joins });
   return true;
 }
 
