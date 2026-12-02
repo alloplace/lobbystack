@@ -1626,7 +1626,9 @@
       "appointment_rescheduled": "Se cambió una cita a otro horario",
       "appointment_cancelled": "Se canceló una cita",
       "message_taken": "La recepcionista tomó un mensaje para su equipo",
-      "contact_created": "Se agregó un nuevo contacto"
+      "contact_created": "Se agregó un nuevo contacto",
+      "survey_response_completed": "Una respuesta a una encuesta terminó y está lista para leerse",
+      "survey_response_cohort_assigned": "Una respuesta a una encuesta entró en una cohorte"
     },
     "create": {
       "action": "Agregar endpoint",

@@ -1626,7 +1626,9 @@
       "appointment_rescheduled": "Termin je pomeren",
       "appointment_cancelled": "Termin je otkazan",
       "message_taken": "Recepcioner je primio poruku za Vaš tim",
-      "contact_created": "Dodat je novi kontakt"
+      "contact_created": "Dodat je novi kontakt",
+      "survey_response_completed": "Odgovor na anketu je završen i spreman za čitanje",
+      "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu"
     },
     "create": {
       "action": "Dodaj endpoint",

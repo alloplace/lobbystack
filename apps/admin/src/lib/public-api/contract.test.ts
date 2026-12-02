@@ -102,6 +102,12 @@ describe("v1 contract", () => {
     for (const scope of offeredApiKeyScopes) expect(settings.apiKeys.scopes[scope.replace(":", "_")], scope).toEqual(expect.any(String));
   });
 
+  it("labels every webhook event the dashboard offers an endpoint", () => {
+    const settings = JSON.parse(readFileSync(`${adminRoot}public/locales/en/settings.json`, "utf8")) as { webhooks: { events: Record<string, string> } };
+    // The dashboard looks an event's label up by its type with the dot as an underscore (live-webhooks-surface.tsx).
+    for (const type of webhookEventTypes) expect(settings.webhooks.events[type.replace(".", "_")], type).toEqual(expect.any(String));
+  });
+
   it("keeps the committed Mintlify OpenAPI file in sync with the schemas", () => {
     const committed = JSON.parse(readFileSync(`${repositoryRoot}mintlify/api-reference/openapi.json`, "utf8")) as unknown;
     const generated = buildOpenApiDocument({ serverUrl: "https://app.lobbystack.com/api/v1" });

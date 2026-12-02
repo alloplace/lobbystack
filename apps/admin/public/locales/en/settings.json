@@ -1598,7 +1598,9 @@
       "appointment_rescheduled": "An appointment moved to a new time",
       "appointment_cancelled": "An appointment was cancelled",
       "message_taken": "The receptionist took a message for your team",
-      "contact_created": "A new contact was added"
+      "contact_created": "A new contact was added",
+      "survey_response_completed": "A survey response ended and is ready to read",
+      "survey_response_cohort_assigned": "A survey response joined a cohort"
     },
     "create": {
       "action": "Add endpoint",
