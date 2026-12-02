@@ -1,0 +1,108 @@
+# Cleaning services, English: for a residential or commercial cleaning
+# business in Canada or the US. No trade safety lines were researched for
+# cleaning, so it carries the rule every business shares and two "never"
+# rules: see this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-cleaning-services.md
+      title: Cleaning services and what's included
+    - path: guides/02-booking-and-getting-ready.md
+      title: Booking, getting ready and changing a cleaning
+    - path: guides/03-prices-and-follow-up.md
+      title: Cleaning prices, payment and follow-up
+  faqs:
+    - key: book
+      question: How do I book a cleaning?
+      answer: >-
+        Give the receptionist the address, the type of cleaning, the size of
+        the home or space, any pets and the times that suit you. The team
+        confirms the booking.
+    - key: prices
+      question: How much does a cleaning cost?
+      answer: >-
+        Prices come from the team, since they depend on the type of cleaning,
+        the size and condition of the space, and any extras. The receptionist
+        takes the details, and the team follows up.
+    - key: included
+      question: What's included in a regular cleaning?
+      answer: >-
+        The team confirms what each cleaning includes and which extras they
+        offer, such as the inside of the oven or fridge. Say what matters most
+        when you book.
+    - key: deep-clean
+      question: What's the difference between a regular and a deep cleaning?
+      answer: >-
+        A deep cleaning usually goes further, such as baseboards, the inside
+        of appliances or built-up grime, and takes longer. The team confirms
+        what each includes.
+    - key: move-out
+      question: Do you do move-out cleanings?
+      answer: >-
+        The team confirms whether they offer move-in and move-out cleanings,
+        and when. Give the address, the size of the home and your moving date.
+    - key: supplies
+      question: Do the cleaners bring their own supplies?
+      answer: >-
+        The team confirms what the cleaners bring. If you'd like particular
+        products used, say so when you book.
+    - key: be-home
+      question: Do I need to be home during the cleaning?
+      answer: >-
+        The team confirms whether someone needs to be home and how the
+        cleaners get in. Give any door or alarm codes to the team directly,
+        not in a message.
+    - key: pets
+      question: I have pets. Is that a problem?
+      answer: >-
+        Say what pets you have when you book, so the team knows. Keeping them
+        in a room or out of the home during the cleaning helps.
+    - key: allergies
+      question: Can you use products that are safe for allergies?
+      answer: >-
+        Tell the team about any allergies or sensitivities and the products
+        you'd like used, and they'll say what they can do. The receptionist
+        doesn't say whether a product is safe.
+    - key: recurring
+      question: Can I book a cleaning every week or every other week?
+      answer: >-
+        The team confirms which schedules they offer, such as weekly, every
+        other week or monthly, and when they're available.
+    - key: cancel
+      question: How do I cancel or reschedule my cleaning?
+      answer: >-
+        Give the receptionist your name, the address and the day of the
+        cleaning. The team confirms the change, and says whether a
+        cancellation policy applies.
+    - key: not-happy
+      question: I'm not happy with my cleaning. Who do I tell?
+      answer: >-
+        Tell the receptionist what was missed or wrong, and take photos if you
+        can. It's passed to the team word for word, and they follow up.
+rules:
+  - key: access-codes
+    title: Door and alarm codes
+    content: >-
+      Never ask for or repeat a door, alarm or lockbox code. Ask the caller to
+      give it to the team directly.
+  - key: no-product-safety
+    title: No safety promises about products
+    content: >-
+      Never say a cleaning product is safe for children, pets, allergies or
+      health. Say the team will answer.
+services:
+  - key: regular-cleaning
+    name: Regular cleaning
+    description: A recurring cleaning of a home.
+    duration_minutes: 120
+  - key: deep-cleaning
+    name: Deep cleaning
+    description: A thorough cleaning of a home, room by room.
+    duration_minutes: 240
+  - key: move-cleaning
+    name: Move-in or move-out cleaning
+    description: A cleaning of an empty home before or after a move.
+    duration_minutes: 240
+  - key: office-cleaning
+    name: Office cleaning
+    description: A cleaning of an office or other commercial space.
+    duration_minutes: 120

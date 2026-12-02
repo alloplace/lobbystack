@@ -3,10 +3,10 @@
 Open one call to read the transcript, play or download the recording, follow the steps the call went through and close the follow-ups your AI receptionist took.
 
 - Where to find it: Sidebar > General > Calls > Select a call
-- Who can use it: Everyone on the team can open a call, read its transcript and play or download its recording. Owners, admins and schedulers can mark follow-ups done and select **Translate**, and only owners and admins can archive and restore calls and block or unblock the caller's number.
+- Who can use it: Everyone on the team can open a call, read its transcript and play or download its recording. Owners, admins and schedulers can mark follow-ups done and select **Translate**, and only owners and admins can archive, restore and delete calls and block or unblock the caller's number.
 - Address: `/calls/{callId}`
 
-Also known as: call page, transcript, call recording, download recording, follow-up, mark done, archive call, restore call, block number, block caller, unblock number, spam caller, call events, callback, call ID, copy phone number, keypad, translation, translate call.
+Also known as: call page, transcript, call recording, download recording, follow-up, mark done, archive call, restore call, delete call, remove call, delete recording, delete transcript, block number, block caller, unblock number, spam caller, call events, callback, call ID, copy phone number, keypad, translation, translate call.
 
 ## What the Call details screen is for
 
@@ -14,14 +14,14 @@ A call's page shows one call: who called, when and for how long, which reception
 
 You reach it by selecting a call on the **Calls** screen, the title of a callback or cancellation request that came from a call in **Action required** on **Home**, or a call on a contact's **Activity** tab. The email your team can get after a call the caller spoke on links to it too.
 
-Use it to check how the receptionist handled a caller, to follow up on a message, to block a number you don't want calls from, and to keep the **Calls** list tidy by archiving calls you don't need there, such as your own test calls.
+Use it to check how the receptionist handled a caller, to follow up on a message, to block a number you don't want calls from, to keep the **Calls** list tidy by archiving calls you don't need there, such as your own test calls, and to delete a call you don't want to keep at all.
 
 ## What you see on the Call details screen
 
 - **Calls**: The link at the top goes back to the **Calls** list.
 - **Caller**: The caller's name as the page title. Without a saved name, it shows their number or email address, or **Phone caller** or **Web caller** when the caller left no details. **Blocked** shows, with the date, while the caller's number is blocked, or **Blocked by your receptionist on** and the date when your receptionist blocked it after an abusive call. A call that was declined because its number was blocked shows **Blocked call**, even after the number is unblocked. **Archived** shows, with the date, when the call has been archived.
 - **Block number and Unblock number**: Owners and admins see **Block number** beside the caller's name on a phone call from a number the page shows, or **Unblock number** while that number is blocked. A call from a browser or from a hidden number has no number to block, so it has no button.
-- **Archive and Restore**: Owners and admins see **Archive** beside the caller's name, or **Restore** on an archived call.
+- **Archive, Restore and Delete**: Owners and admins see **Archive** beside the caller's name, or **Restore** on an archived call, and **Delete**, which removes the call for good.
 
 ## What you see on the Call details screen (continued)
 
@@ -99,6 +99,12 @@ The third tab of the page.
 1. Open the caller on the **Contacts** screen and select the call on their **Activity** tab, where it is marked **Archived**.
 2. Select **Restore**. **Call restored.** shows, the call goes back to the **Calls** list, and you stay on its page.
 
+## How to delete a call for good, on the Call details screen
+
+1. Select **Delete** beside the caller's name. Only owners and admins see it.
+2. **Delete this call?** says what goes with the call. Select **Delete call**, or **Cancel** to keep it. To only hide the call from the **Calls** list, archive it instead.
+3. **Call deleted.** shows, and you return to the **Calls** list, which no longer shows the call. Its page no longer opens.
+
 ## How to copy the caller's number or the call's reference, on the Call details screen
 
 1. Select the copy button beside **From** or **ID**.
@@ -108,16 +114,22 @@ The third tab of the page.
 
 - Archiving hides a call from the **Calls** list, its search and **Recent Calls** on **Home**. Nothing is deleted: the transcript, recording and follow-ups stay, the call still counts on **Home**, on the **Analytics** screen and in your usage, and its page still opens.
 - There is no list of archived calls. Reach one from the caller's **Activity** tab on the **Contacts** screen, which lists their 25 latest calls, or from a link to it, such as a follow-up on **Home** or the email after the call.
+- Deleting a call removes it for good, with its transcript, recording, summary, follow-ups and the messages your receptionist took during it. It can't be undone. The call no longer counts on **Home** or on the **Analytics** screen, but your usage and bill stay the same.
+- When the caller left no number or email, such as a **Web caller**, their contact goes with the call once it has no other call, conversation or appointment. A caller with a number or email keeps their contact and the rest of their history.
+- Copies made before a call is deleted stay where they are, such as the email your team got after the call or a recording you downloaded.
+
+## Good to know about the Call details screen (continued)
+
 - Blocking a number works for this business only, and blocks the contact behind it, the same as **Block contact** on the **Contacts** screen. A call that's still going when you block its number isn't cut off: the block applies from the number's next call. A blocked number's calls use none of your minutes.
 - The **Contacts** screen lists every blocked number under **Show**, **Blocked**, where you can unblock them too.
 - Marking the call's message done closes every message from that call. Each request to cancel an appointment is marked done on its own.
 - **Mark done** on a request to cancel closes the request without cancelling the appointment, so cancel the appointment first. **Approve cancellation** on **Home**, or **Cancel** on the **Appointments** screen, cancels it and also closes a request that names the appointment.
-
-## Good to know about the Call details screen (continued)
-
 - The page updates by itself while it is open. As the call ends, its steps, its length, the caller's name and the recording fill in.
 - A recording is saved a short while after the call ends, usually within a few minutes, and the **Recording** tab shows it as soon as it is ready, without reloading the page.
 - Transcripts, recordings and follow-ups are kept for a limited time that depends on your plan. After that, the call's page stays without them, and a follow-up still open shows as **Expired voice message**, without what the caller said.
+
+## Good to know about the Call details screen (continued)
+
 - Every call tells the caller, right after the greeting, that they're speaking with an AI and that the call is recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.
 - Times show in your device's time zone, in the **Time format** chosen on the **Preferences** screen.
 - A call is translated right after it ends, with its summary, so its translation shows when the summary does. The language your team reads is set in **Translate conversations into** on the **AI settings** screen. A turn already in that language, or one that is only a name or a number, gets no translation.
@@ -146,9 +158,9 @@ Reload the page and try again. The link to a recording only works for a few minu
 
 Viewers can see follow-ups but can't mark them done. Ask an owner, admin or scheduler to do it, or ask an owner or admin to change your role on the **Team** screen. If you are an owner, admin or scheduler, check your connection and try again.
 
-## Why can't I see the Archive button? (Call details screen)
+## Why can't I see the Archive or Delete button? (Call details screen)
 
-Only owners and admins can archive calls, because it hides the call from the whole team. Ask an owner or admin to archive it, or to change your role on the **Team** screen.
+Only owners and admins can archive or delete calls, because it changes what the whole team sees. Ask an owner or admin to do it, or to change your role on the **Team** screen.
 
 ## Why can't I see Block number? (Call details screen)
 
@@ -165,3 +177,11 @@ Nothing changed, and the dialog stays open. Check your connection and try again.
 ## Archiving shows Couldn't archive the call, or restoring shows Couldn't restore the call. (Call details screen)
 
 Nothing changed, and the call stays where it was. Check your connection and try again. If your role was changed meanwhile, only owners and admins can archive or restore a call.
+
+## Deleting shows This call is still going on. You can delete it once it ends. (Call details screen)
+
+A call can't be deleted while it's going on, because its minutes are still being counted. Nothing changed. Wait for the call to end, then try again.
+
+## Deleting shows Couldn't delete the call. (Call details screen)
+
+Nothing was deleted, and the dialog stays open. Check your connection and try again. If your role was changed meanwhile, only owners and admins can delete a call.

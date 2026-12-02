@@ -102,6 +102,8 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
     offers: new Map<string, number>(),
     onboarding: { complete: false },
     team: { members: [{ id: id(), email: PARTNER, role: "business_owner" }] as Row[], invitations: [] as Row[] },
+    /** Industry starter knowledge: whether the deployment offers it, the industry picked and its load. */
+    starter: { offered: true, industry: null as string | null, load: null as Row | null },
     idempotency: new Map<string, { body: string; status: number; reply: unknown }>(),
     writes: [] as string[],
     /** Requests whose next answer is lost after the work is done, as when the connection drops. */
@@ -290,6 +292,18 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
       world.onboarding = { complete: true };
       return ok({ ...world.onboarding, missing: [] });
     }
+    if (route === "GET /starter-knowledge" || route === "POST /starter-knowledge") {
+      if (!world.starter.offered) return error(403, "forbidden", "Industry starter knowledge isn't available on this deployment.");
+      if (method === "POST") {
+        if (body!.industry !== "plumbing" && body!.industry !== "strata_management") return error(400, "invalid_request", "There's no starter knowledge for that industry.", [{ path: "industry", message: "Not an industry on offer." }]);
+        // The same industry again changes nothing but a failed or partial load, which it tries again.
+        const load = world.starter.load;
+        if (!load || load.industry !== body!.industry || load.status === "failed" || load.status === "partial") world.starter.load = { id: id(), industry: body!.industry, version: 1, latest_version: 1, language: "en", status: "queued", origin: "api", error: null, failed: [], skipped: [], owner_kept: [], items: [] };
+        world.starter.industry = String(body!.industry);
+        return ok({ industry: world.starter.industry, load: world.starter.load }, 202);
+      }
+      return ok({ industry: world.starter.industry, load: world.starter.load });
+    }
     if (route === "GET /team") return ok(world.team);
     if (route === "POST /team/claim-link") {
       if (mode.key === "platform" && !world.team.members.some((member) => member.email === PARTNER && member.role === "business_owner")) return error(409, "conflict", "The account this key acts as doesn't own the business.");
@@ -446,6 +460,49 @@ describe("lobbystack onboard", () => {
     expect(second.code).toBe(exitCodes.ok);
     expect(world.writes).toEqual([]);
     expect(second.out).not.toMatch(/created|updated|added|uploaded|claimed|sent|reading/);
+  });
+
+  it("adds the manifest's industry starter knowledge, tries a failed one again, and changes another industry's", async () => {
+    await writeFile(manifest, `${manifestYaml}starter: { industry: plumbing }\n`);
+    const { world, fetch } = fakeWorld();
+    const first = await onboard(["--yes"], fetch);
+    expect(first.code).toBe(exitCodes.ok);
+    expect(first.out).toContain("starter        added        plumbing");
+    // After the public page, whose city and email its answers use, and before onboarding finishes.
+    expect(world.writes.indexOf("POST /starter-knowledge")).toBeLessThan(world.writes.indexOf("POST /onboarding/complete"));
+    expect(world.starter).toMatchObject({ industry: "plumbing", load: { industry: "plumbing", status: "queued" } });
+
+    // Queued, then added: a rerun leaves it alone, and says when a newer version is out.
+    world.writes.length = 0;
+    world.starter.load = { ...world.starter.load!, status: "loaded", latest_version: 2 };
+    const second = await onboard([], fetch);
+    expect(second.code).toBe(exitCodes.ok);
+    expect(world.writes).toEqual([]);
+    expect(second.out).toContain("starter        unchanged    plumbing");
+    expect(second.out).toContain("Starter knowledge for plumbing is on version 1, and version 2 is out. lobbystack starter apply plumbing moves this business to it.");
+
+    // A failed one is tried again, and another industry's is changed.
+    world.starter.load = { ...world.starter.load!, status: "failed", latest_version: 1 };
+    expect((await onboard(["--plan"], fetch)).out).toContain("starter        would retry  plumbing");
+    expect((await onboard([], fetch)).out).toContain("starter        retried      plumbing");
+    world.starter.load = { ...world.starter.load!, industry: "strata_management", status: "loaded" };
+    expect((await onboard([], fetch)).out).toContain("starter        changed      strata_management to plumbing");
+    expect(count(world.writes, /^POST \/starter-knowledge$/)).toBe(2);
+  });
+
+  it("reports an industry the deployment doesn't offer, or its starter knowledge being off, and finishes the rest", async () => {
+    await writeFile(manifest, `${manifestYaml}starter: { industry: hairdressing }\n`);
+    const { world, fetch } = fakeWorld();
+    const unknown = await onboard(["--yes"], fetch);
+    expect(unknown.code).toBe(exitCodes.failed);
+    expect(unknown.out).toContain("starter        failed       hairdressing: There's no starter knowledge for that industry.");
+    expect(world.onboarding.complete).toBe(true);
+
+    await writeFile(manifest, `${manifestYaml}starter: { industry: plumbing }\n`);
+    world.starter.offered = false;
+    const off = await onboard([], fetch);
+    expect(off.code).toBe(exitCodes.failed);
+    expect(off.out).toContain("Some steps failed:\n- Industry starter knowledge isn't available on this deployment.");
   });
 
   it("sets up receptionists besides the default one, then changes only what differs and leaves an archived one alone", async () => {
@@ -806,6 +863,8 @@ describe("lobbystack onboard", () => {
     expect(plan.code).toBe(exitCodes.ok);
     expect(world.writes).toEqual([]);
     expect(JSON.parse(plan.out)).toMatchObject({ business_id: null, plan: true, changes: [{ step: "business", action: "would create", detail: "Acme Plumbing" }, { step: "receptionist", action: "would set up" }, { step: "services", action: "would set up" }, { step: "knowledge", action: "would set up" }, { step: "plan", action: "would set up" }, { step: "phone number", action: "would set up" }, { step: "owner", action: "would set up" }] });
+    await writeFile(manifest, `${manifestYaml}starter: { industry: plumbing }\n`);
+    expect(JSON.parse((await onboard(["--plan", "--json"], fetch)).out).changes).toContainEqual({ step: "starter", action: "would set up", detail: "" });
     await expect(readFile(statePath, "utf8")).rejects.toThrow();
   });
 

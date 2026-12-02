@@ -11,7 +11,7 @@ import { businessForAllBusinesses, OnboardingRouteShell } from "./onboarding-rou
 const route = vi.hoisted(() => ({ pathname: "/onboarding/website", router: { push: vi.fn(), refresh: vi.fn() } }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => route.pathname, useRouter: () => route.router }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en", resolvedLanguage: "en" }, t: (key: string) => key }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en", resolvedLanguage: "en" }, t: (key: string, options?: Record<string, unknown>) => options ? `${key} ${JSON.stringify(options)}` : key }) }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/hooks/use-sign-out", () => ({ useSignOut: () => vi.fn() }));
 vi.mock("@/lib/workspace-analytics", () => ({ recordPendingWorkspaceSwitch: vi.fn() }));
@@ -93,5 +93,16 @@ describe("the way out of an unfinished business's setup", () => {
     await userEvent.click(screen.getByRole("button", { name: "shell.allBusinesses" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("common:errors.unexpected"));
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("the industry step's frame", () => {
+  afterEach(() => { route.pathname = "/onboarding/website"; });
+
+  it("asks what kind of business the business is, on the last dot, with the words under the title", async () => {
+    route.pathname = "/onboarding/industry";
+    setup([business("Harbour Strata", "attribution", { active: true })]);
+    expect(await screen.findByText(`industry.title ${JSON.stringify({ name: "Harbour Strata" })}`)).toBeTruthy();
+    expect(screen.getByText("industry.description")).toBeTruthy();
   });
 });

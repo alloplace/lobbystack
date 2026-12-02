@@ -6,7 +6,7 @@ Give your AI receptionist the facts it answers from: upload documents, import th
 - Who can use it: Everyone on the team can see the knowledge and read the text of documents and website pages. Only owners and admins can add, edit, turn off or delete entries, stop a website import, or choose which receptionists use them, including with website rules.
 - Address: https://ca.alloplace.com/agent/knowledge
 
-Also known as: knowledge base, documents, upload, PDF, website import, crawl website, FAQ, text entries, training, train the AI, available to, website rules, onboarding notes.
+Also known as: knowledge base, documents, upload, PDF, website import, crawl website, FAQ, text entries, training, train the AI, available to, website rules, onboarding notes, starter knowledge, industry, templates.
 
 ## What the Knowledge screen is for
 
@@ -20,6 +20,8 @@ When the business has several AI agents, they share this one list. Each entry ca
 
 ## What you see on the Knowledge screen
 
+- **Starter knowledge**: A card above the list when the app offers industry starter knowledge. For a business with starter knowledge, it names the industry and shows whether it's being added, **Ready**, **Partly added** or **Couldn't add**, with **Show what was added**, and for owners and admins **Mark as reviewed**, **Try again**, **Change industry** and **Remove**. For a business without it, owners and admins see **Add starter knowledge for your industry** with **Choose an industry**.
+- **Starter badge**: Marks a guide or answer that the industry's starter knowledge added. It stays when you edit the entry, which then counts as your own.
 - **Search**: Filters the list to entries whose title contains what you type. It also looks in the text of text entries and in the address of website pages, but not inside documents.
 - **Receptionist filter**: Shows when the business has several AI agents. Choose a receptionist to see only the entries it can use, or **All receptionists** to see every entry. A line under the toolbar says what the list is showing.
 - **Website rules**: Shows to owners and admins when the business has several AI agents and a website has been imported. It opens the rules that give a section of a website's pages to one receptionist.
@@ -82,6 +84,18 @@ The dialog that opens from **Website rules** above the list, or from **Page rule
 - **Website**: Shows when you open the dialog from **Website rules** and more than one website has been imported. Choose the site the rule is for.
 - **Path** (Required): The start of the addresses of the pages that should go to one receptionist, such as `/stores/downtown/`. A path covers its own page and the pages under it: `/stores/downtown` covers `/stores/downtown/hours` but not `/stores/downtown-west`. A full page address works too, and `/` covers the whole site. A path can't have `?`, `#`, spaces or two slashes in a row, and can be up to 300 characters long.
 - **Goes to** (Required): The receptionist that the matching pages go to.
+
+## How to add starter knowledge for your industry, on the Knowledge screen
+
+1. Above the list, on the **Starter knowledge** card, select **Choose an industry**. The card shows only where the app offers industry starter knowledge.
+2. Select the industry that best describes your business, then select **Add starter knowledge**. Each industry has a line under its name on what its starter knowledge covers. If none fits, select **Other local business** where the list has it. The list holds the industries the app offers, which may be only a few.
+3. Wait a minute or two for the card to show **Ready**. Starter guides and answers then appear in the list with a **Starter** badge, rules for urgent and unsafe situations on the **Rules** screen, and suggested services, switched off, on the **Services** screen.
+4. Read them, edit the ones that don't fit how you work, and select **Mark as reviewed**.
+
+## How to change the industry or remove the starter knowledge, on the Knowledge screen
+
+1. On the **Starter knowledge** card, select **Change industry** and pick another industry, or select **Remove** and confirm.
+2. Starter items you haven't edited are replaced or deleted. The ones you edited stay as your own, and the card or a message says how many.
 
 ## How to upload a document, on the Knowledge screen
 
@@ -176,13 +190,18 @@ The dialog that opens from **Website rules** above the list, or from **Page rule
 
 - Each receptionist uses up to 50 text entries that are turned on. When there are more, it uses the entries added on this screen first, then the answers saved on the **Questions** screen and the text added during setup, the most recently changed first in each group. Keep each entry to one topic, put long material in a document, and turn off or delete entries you no longer need.
 - Text pasted while the business was being set up is here as a text entry called **Onboarding notes**, which you can edit like any other.
+- Starter knowledge is written for any business of its industry, so check it. Its answers about how to reach you, your hours, where you are and what you do are written from your business's details, and change by themselves when those details change, until you edit them. Starter guides count toward the plan's knowledge base like any document.
 - **Available to** chooses what is relevant to each receptionist. It doesn't keep anything private: a receptionist set to answer from **Every article** uses every entry, and the default receptionist answers for one that is paused or archived. Add only what the receptionist may tell callers and visitors.
 - A website rule gives the matching pages to its receptionist as soon as you add it, and again each time the site is read. Deleting a rule gives its pages back to everyone, unless another rule or your own choice also gives them to someone.
-- The app also reads your knowledge to fill in the **Business summary** and **Opening hours** on the **AI settings** screen, unless you've set them yourself. Only entries available to everyone are read for them.
 
 ## Good to know about the Knowledge screen (continued)
 
+- The app also reads your knowledge to fill in the **Business summary** and **Opening hours** on the **AI settings** screen, unless you've set them yourself. Only entries available to everyone are read for them.
 - How much document and website text the business can keep depends on its plan, and **Knowledge base** on the **Usage** screen shows how much is used. Only the text read from each file counts, not the file's size, and documents that are turned off count too. Text entries don't count.
+
+## The starter knowledge card says Partly added. What can I do? (Knowledge screen)
+
+Some starter items couldn't be added, often because the plan's knowledge base is full. Make room by deleting documents you don't need, or move to a plan with more room on the **Plan** screen, then select **Try again**. It adds only what's missing.
 
 ## A document shows Error. What can I do? (Knowledge screen)
 

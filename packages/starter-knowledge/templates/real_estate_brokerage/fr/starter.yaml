@@ -1,0 +1,130 @@
+# Agence immobilière, en français. Traduit de l'anglais ; à faire relire par
+# une personne francophone avant la mise en service (voir le README.md de ce
+# secteur). La représentation, les acomptes, les comptes en fidéicommis et la
+# signature suivent les règles de chaque province ou État : les guides
+# renvoient ces questions à un courtier ou au bureau. La réceptionniste ne
+# prend aucune offre et ne donne aucune opinion sur une valeur, un prix, un
+# quartier ou le marché.
+knowledge:
+  files:
+    - path: guides/01-reaching-an-agent-and-listings.md
+      title: Joindre un courtier, propriétés à vendre, visites et offres
+    - path: guides/02-deposits-documents-and-the-office.md
+      title: Acomptes, documents, plaintes et se joindre à l'agence
+    - path: guides/03-advice-closing-and-the-neighbourhood.md
+      title: Qui un courtier représente, conseils, jour de la signature et quartier
+  faqs:
+    - key: reach-agent
+      question: Est-ce que je peux parler à mon courtier ?
+      answer: >-
+        Dites à la réceptionniste le nom du courtier et la raison de votre
+        appel. La réceptionniste prend votre nom, votre numéro et un message,
+        et le courtier vous rappelle.
+    - key: listing-agent
+      question: Qui est le courtier d'une propriété que j'ai vue à vendre ?
+      answer: >-
+        Donnez à la réceptionniste l'adresse, ou le numéro d'inscription
+        indiqué sur la pancarte ou dans l'annonce. Votre message va au
+        courtier qui a cette inscription, et ce courtier vous répond.
+    - key: availability
+      question: La maison est-elle encore à vendre ?
+      answer: >-
+        Une propriété peut cesser d'être à vendre du jour au lendemain : c'est
+        donc le courtier inscripteur qui le confirme. Laissez votre nom, votre
+        numéro et l'adresse, et le courtier vous répond.
+    - key: showing
+      question: Est-ce que je peux réserver une visite ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, votre numéro, l'adresse de la
+        propriété et les heures qui vous conviennent, et dites si vous
+        travaillez avec un courtier. Le courtier inscripteur ou le bureau
+        confirme la visite.
+    - key: find-agent
+      question: Pouvez-vous me mettre en contact avec un courtier ?
+      answer: >-
+        Dites à la réceptionniste si vous achetez ou si vous vendez, le
+        secteur et votre échéancier. Le bureau transmet vos coordonnées à un
+        courtier qui travaille dans ce secteur, et ce courtier vous rappelle.
+    - key: home-value
+      question: Combien vaut ma propriété ?
+      answer: >-
+        La réceptionniste ne peut pas donner de valeur. Un courtier prépare
+        une évaluation de la propriété et la passe en revue avec vous. Laissez
+        votre nom, votre numéro et l'adresse de la propriété, et un courtier
+        vous répond pour fixer une visite.
+    - key: offer
+      question: Est-ce que je peux faire une offre ?
+      answer: >-
+        La réceptionniste ne prend pas d'offres et ne dit pas s'il y en a
+        d'autres. Une offre se fait par écrit, par l'entremise d'un courtier.
+        Laissez votre nom, votre numéro et l'adresse, et le courtier
+        inscripteur vous rappelle.
+    - key: deposit
+      question: Où dois-je envoyer mon acompte ?
+      answer: >-
+        La réceptionniste ne donne et ne confirme jamais de coordonnées
+        bancaires ni d'instructions de virement. Votre courtier vous explique
+        comment l'acompte est versé. Avant d'envoyer de l'argent, confirmez
+        les instructions en appelant votre courtier ou le bureau à un numéro
+        que vous avez déjà, et non à un numéro reçu par courriel.
+    - key: documents
+      question: Est-ce que je peux avoir une copie de mon contrat ?
+      answer: >-
+        Demandez d'abord à votre courtier. Si vous n'arrivez pas à le joindre,
+        laissez votre nom, votre numéro, l'adresse de la propriété et le
+        document qu'il vous faut, et le bureau fait le suivi. Le bureau peut
+        demander une pièce d'identité.
+    - key: law-office
+      question: J'appelle d'une étude de notaire au sujet d'une vente. À qui dois-je parler ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, votre étude, votre numéro et
+        l'adresse de la propriété. Le message va au courtier responsable du
+        dossier ou à l'administration du bureau, qui rappelle.
+    - key: join
+      question: Embauchez-vous des courtiers ?
+      answer: >-
+        Laissez votre nom et votre numéro, et dites si vous exercez déjà comme
+        courtier. Le message va à la personne qui s'occupe du recrutement, qui
+        rappelle.
+    - key: complaint
+      question: À qui dois-je parler d'une plainte ?
+      answer: >-
+        Dites à la réceptionniste ce qui s'est passé, le nom du courtier et
+        comment vous joindre. La plainte va à la personne qui dirige l'agence,
+        qui fait le suivi.
+    - key: advice
+      question: Pouvez-vous me conseiller sur mon prêt hypothécaire, les taxes ou le contrat ?
+      answer: >-
+        La réceptionniste ne donne aucun conseil juridique, fiscal ou
+        hypothécaire, ni aucun conseil sur une inspection. Laissez votre
+        question, et un courtier fait le suivi ou vous dirige vers le bon
+        professionnel.
+rules:
+  - key: no-opinions-or-advice
+    title: Ni opinion, ni conseil, ni offre
+    content: >-
+      Ne donnez ni opinion sur la valeur d'une propriété, un prix, une offre,
+      un secteur ou le marché, ni conseil juridique, fiscal, hypothécaire ou
+      d'inspection. Ne prenez aucune offre. Dites qu'un
+      courtier rappellera.
+  - key: fair-housing-and-privacy
+    title: Équité et confidentialité
+    content: >-
+      Ne décrivez jamais qui habite un secteur ni à qui une propriété
+      convient, n'évoquez aucun trait personnel et ne dites pas qu'elle est
+      vendue si elle ne l'est pas. Ne donnez jamais les renseignements d'un
+      client, les autres offres, les codes d'accès ou les coordonnées
+      bancaires.
+services:
+  - key: showing
+    name: Visite
+    description: Visite d'une propriété à vendre avec un courtier.
+    duration_minutes: 30
+  - key: agent-meeting
+    name: Rencontre avec un courtier
+    description: Première rencontre avec un courtier au sujet de l'achat ou de la vente d'une propriété.
+    duration_minutes: 45
+  - key: home-evaluation
+    name: Évaluation de propriété
+    description: Visite d'une propriété que son propriétaire pense vendre, pour la voir et discuter du prix et du calendrier.
+    duration_minutes: 60

@@ -1,0 +1,30 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Puis-je réserver une coupe pour samedi matin ?
+  answered_by: [guides/01-services-and-booking.md, faq:book]
+- question: Puis-je réserver avec la même coiffeuse que la dernière fois ?
+  answered_by: [guides/01-services-and-booking.md, faq:stylist]
+- question: Prenez-vous des clients sans rendez-vous aujourd'hui ?
+  answered_by: [guides/01-services-and-booking.md, faq:walk-ins]
+- question: Faites-vous du balayage ?
+  answered_by: [guides/01-services-and-booking.md]
+- question: Ai-je besoin d'un test d'allergie avant que vous fassiez ma couleur ?
+  answered_by: [guides/02-colour-patch-tests-and-reactions.md, faq:patch-test]
+- question: J'ai déjà réagi à une teinture, puis-je quand même avoir une coloration ?
+  answered_by: [guides/02-colour-patch-tests-and-reactions.md]
+- question: Mon cuir chevelu brûle depuis ma coloration d'hier
+  answered_by: [guides/02-colour-patch-tests-and-reactions.md, faq:reaction]
+- question: Combien coûtent des mèches ?
+  answered_by: [guides/03-prices-policies-and-gift-cards.md, faq:prices]
+- question: Je dois annuler mon rendez-vous de demain
+  answered_by: [guides/03-prices-policies-and-gift-cards.md, faq:cancel]
+- question: Vendez-vous des cartes-cadeaux ?
+  answered_by: [guides/03-prices-policies-and-gift-cards.md, faq:gift-cards]
+- question: Je suis pris dans le trafic, je vais avoir 15 minutes de retard
+  answered_by: [faq:late]
+- question: Coupez-vous les cheveux des enfants ?
+  answered_by: [faq:kids]
+- question: Puis-je payer par carte de crédit ?
+  answered_by: [guides/03-prices-policies-and-gift-cards.md]
+- question: Je veux passer du noir au blond, qu'est-ce que je dois faire ?
+  answered_by: [faq:consultation, guides/01-services-and-booking.md]

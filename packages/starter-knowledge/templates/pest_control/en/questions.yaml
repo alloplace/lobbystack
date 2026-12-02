@@ -1,0 +1,28 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: I keep finding mouse droppings in my kitchen
+  answered_by: [faq:mice, guides/02-booking-and-preparing.md]
+- question: I woke up with bites, could it be bed bugs?
+  answered_by: [faq:bed-bugs, guides/01-pests-and-treatments.md]
+- question: There's a wasp nest under my deck
+  answered_by: [guides/02-booking-and-preparing.md, faq:wasps]
+- question: Do you get rid of raccoons?
+  answered_by: [guides/01-pests-and-treatments.md, faq:wildlife]
+- question: Is the spray safe for my cat?
+  answered_by: [guides/01-pests-and-treatments.md, faq:safety]
+- question: How many treatments will I need?
+  answered_by: [guides/01-pests-and-treatments.md, faq:visits]
+- question: What do I need to do before you spray?
+  answered_by: [guides/02-booking-and-preparing.md, faq:prepare]
+- question: Can someone come look at my house?
+  answered_by: [guides/02-booking-and-preparing.md, faq:inspection]
+- question: How much is a bed bug treatment?
+  answered_by: [guides/03-prices-follow-up-and-payment.md, faq:prices]
+- question: I still see ants after the treatment
+  answered_by: [guides/03-prices-follow-up-and-payment.md, faq:came-back]
+- question: Can I pay by credit card?
+  answered_by: [guides/03-prices-follow-up-and-payment.md]
+- question: Do you do pest control for restaurants?
+  answered_by: [faq:businesses, guides/01-pests-and-treatments.md]
+- question: I found cockroaches in the bathroom
+  answered_by: [faq:ants-roaches]

@@ -1,0 +1,30 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Combien ça coûterait pour nettoyer une maison de trois chambres ?
+  answered_by: [guides/03-prices-and-follow-up.md, faq:prices]
+- question: Est-ce que je peux avoir quelqu'un aux deux semaines ?
+  answered_by: [guides/02-booking-and-getting-ready.md, faq:recurring]
+- question: Je déménage le 30 et j'ai besoin de faire nettoyer l'appartement
+  answered_by: [guides/01-cleaning-services.md, faq:move-out]
+- question: Nettoyez-vous des bureaux ?
+  answered_by: [guides/01-cleaning-services.md]
+- question: Nettoyez-vous l'intérieur du frigo et du four ?
+  answered_by: [guides/01-cleaning-services.md, faq:included]
+- question: Est-ce que je dois être à la maison quand les préposés viennent ?
+  answered_by: [guides/01-cleaning-services.md, faq:be-home]
+- question: Apportez-vous votre aspirateur et vos produits ?
+  answered_by: [guides/01-cleaning-services.md, faq:supplies]
+- question: Qu'est-ce que je dois faire avant l'arrivée des préposés ?
+  answered_by: [guides/02-booking-and-getting-ready.md]
+- question: Je dois annuler le ménage de demain
+  answered_by: [guides/02-booking-and-getting-ready.md, faq:cancel]
+- question: Les préposés ont oublié la salle de bain
+  answered_by: [guides/03-prices-and-follow-up.md, faq:not-happy]
+- question: Acceptez-vous les virements Interac ?
+  answered_by: [guides/03-prices-and-follow-up.md]
+- question: Mon fils fait de l'asthme, quels produits utilisez-vous ?
+  answered_by: [faq:allergies]
+- question: J'ai deux chiens, est-ce que c'est correct ?
+  answered_by: [faq:pets]
+- question: C'est quoi un grand ménage ?
+  answered_by: [faq:deep-clean]

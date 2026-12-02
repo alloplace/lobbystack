@@ -31,6 +31,8 @@ Do not duplicate ownership between runtimes unless there is a specific analytics
 - `web.onboarding.number_claim_started`
 - `web.onboarding.number_claim_completed`
 - `web.onboarding.plan_checkout_completed`
+- `web.onboarding.industry_selected`: an industry picked on onboarding's industry step, with `industry` and `starterKnowledge`, whether its starter answers were added ([starter knowledge](../features/starter-knowledge.md#pick-the-industry))
+- `web.onboarding.industry_skipped`: **Skip** on the industry step
 - `web.activation.first_call_completed`
 - `web.activation.upgrade_prompt_shown`
 - `web.activation.upgrade_prompt_clicked`
@@ -109,6 +111,8 @@ The answer gap skips caller speech that ended while the receptionist was still t
 
 - `knowledge.document_indexed`
 - `knowledge.search_executed`
+- `knowledge.starter_loaded`: the worker finished adding an industry's starter knowledge, with `industry`, `status` (`loaded` or `partial`), `version`, `locale`, `origin`, and how many items it `written`, `kept` and `failed` ([starter knowledge](../features/starter-knowledge.md#know-how-it-loads))
+- `knowledge.starter_removed`: a business's starter knowledge removed, with `industry`, `version`, `status`, and how many items it `deleted` and the owner kept (`ownerKept`)
 
 ### Integration events
 
@@ -176,6 +180,7 @@ Add route or target identifiers when relevant:
 - message thread events: `conversationId`, `channel`
 - settings saves: `setting`
 - onboarding start events: `countryCode`
+- the onboarding industry step: `industry` when one was picked
 - knowledge uploads: `section`, `contentType`
 - calendar disconnects: `provider`, `scope`; add `staffId` only for staff scope
 - voice follow-up: `callId`, `inboxItemId`

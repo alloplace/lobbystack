@@ -1,7 +1,7 @@
 import { envFlag } from "../env";
 
-import { BILLING_PROFILE_HASHES, BRAND_ACCOUNT_LIMITS, BRAND_BILLING_PLANS, BRAND_INDEX, BRAND_PLAN_DISPLAYS, BRANDS } from "./generated";
-import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandImage, BrandIndex, BrandPlanDisplay } from "./types";
+import { BILLING_PROFILE_HASHES, BRAND_ACCOUNT_LIMITS, BRAND_BILLING_PLANS, BRAND_INDEX, BRAND_PLAN_DISPLAYS, BRAND_STARTER_KNOWLEDGE, BRANDS } from "./generated";
+import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandImage, BrandIndex, BrandPlanDisplay, BrandStarterKnowledge } from "./types";
 
 // Which brand a deployment shows. A deployment knows its own address
 // (APP_BASE_URL), and the domain it sits under picks the brand from
@@ -154,6 +154,16 @@ export function brandPlanDisplay(brandId: string, displays: Record<string, Brand
  */
 export function brandAccountLimits(brandId: string, limits: Record<string, BrandAccountLimits> = BRAND_ACCOUNT_LIMITS): BrandAccountLimits {
   return Object.hasOwn(limits, brandId) ? limits[brandId]! : {};
+}
+
+/**
+ * The starterKnowledge section of the brand's brand.json as this build carries
+ * it: the industries its deployments offer where industry starter knowledge
+ * is on (docs/features/starter-knowledge.md). Null for a brand whose file
+ * names none, which offers them all.
+ */
+export function brandStarterKnowledge(brandId: string, lists: Record<string, BrandStarterKnowledge> = BRAND_STARTER_KNOWLEDGE): BrandStarterKnowledge | null {
+  return Object.hasOwn(lists, brandId) ? lists[brandId]! : null;
 }
 
 /** Whether a brand file decides the name and logo, rather than onboarding's saved choice. */

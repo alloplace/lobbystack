@@ -184,6 +184,17 @@
       "restored": "Poziv je vraćen.",
       "restoreFailed": "Nije moguće vratiti poziv."
     },
+    "delete": {
+      "action": "Izbriši",
+      "title": "Izbrisati ovaj poziv?",
+      "description": "Poziv se trajno briše, zajedno sa transkriptom, snimkom, rezimeom, zadacima praćenja i porukama primljenim tokom poziva. Vaša potrošnja i račun ostaju isti. Da biste ga samo sakrili iz Poziva, arhivirajte ga.",
+      "descriptionCallerOnly": "Poziv se trajno briše, zajedno sa transkriptom, snimkom, rezimeom, zadacima praćenja i porukama primljenim tokom poziva, a briše se i kontakt pozivaoca ako mu je ovo jedini poziv. Vaša potrošnja i račun ostaju isti.",
+      "cancel": "Otkaži",
+      "confirm": "Izbriši poziv",
+      "done": "Poziv je izbrisan.",
+      "failed": "Nije moguće izbrisati poziv.",
+      "inProgress": "Ovaj poziv je još u toku. Možete ga izbrisati kada se završi."
+    },
     "details": {
       "outcomeTitle": "Ishod",
       "followUpTitle_one": "Zadatak praćenja",

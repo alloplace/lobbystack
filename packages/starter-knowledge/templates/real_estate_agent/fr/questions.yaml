@@ -1,0 +1,36 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Combien de chambres a la maison où il y a votre pancarte ?
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:listing-details]
+- question: Le condo que vous avez inscrit la semaine passée est-il encore disponible ?
+  answered_by: [faq:availability, guides/01-listings-showings-and-offers.md]
+- question: Est-ce que je peux voir la maison demain après-midi ?
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:showing]
+- question: Y a-t-il une visite libre en fin de semaine ?
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:open-house]
+- question: Je veux faire une offre sur la maison en rangée
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:offer]
+- question: Les vendeurs prendraient-ils moins que ce qu'ils demandent ?
+  answered_by: [faq:price, guides/01-listings-showings-and-offers.md]
+- question: Je suis courtier et mes clients veulent voir votre inscription samedi
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:agent-showing]
+- question: C'est quoi le code de la boîte à clés pour la visite ?
+  answered_by: [guides/01-listings-showings-and-offers.md, faq:agent-showing]
+- question: Combien vaut ma maison ?
+  answered_by: [guides/02-buying-selling-and-advice.md, faq:home-value]
+- question: On pense vendre au printemps, on commence par quoi ?
+  answered_by: [guides/02-buying-selling-and-advice.md, faq:sell]
+- question: C'est mon premier achat et je ne sais pas par où commencer
+  answered_by: [guides/02-buying-selling-and-advice.md, faq:buy]
+- question: Travaillez-vous pour le vendeur ou pour moi ?
+  answered_by: [guides/02-buying-selling-and-advice.md]
+- question: Est-ce que je devrais laisser tomber l'inspection pour avoir la maison ?
+  answered_by: [guides/02-buying-selling-and-advice.md, faq:advice]
+- question: J'ai reçu un courriel avec de nouvelles instructions de virement pour mon acompte
+  answered_by: [guides/03-deposits-closing-and-the-neighbourhood.md, faq:deposit]
+- question: Quand est-ce que j'ai les clés ?
+  answered_by: [guides/03-deposits-closing-and-the-neighbourhood.md]
+- question: Est-ce un secteur sécuritaire pour élever des enfants ?
+  answered_by: [guides/03-deposits-closing-and-the-neighbourhood.md, faq:neighbourhood]
+- question: La porte d'entrée de la maison que vous avez à vendre est grande ouverte
+  answered_by: [guides/03-deposits-closing-and-the-neighbourhood.md]

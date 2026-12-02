@@ -123,6 +123,8 @@ export default defineRailway((ctx) => {
       REQUIRE_EMAIL_VERIFICATION: "true",
       SEND_VERIFICATION_EMAIL_ON_SIGNUP: "false",
       WIDGET_KEY_ISSUANCE_ENABLED: "false",
+      // The onboarding industry step and its starter knowledge; off until the templates are reviewed.
+      STARTER_KNOWLEDGE_ENABLED: "false",
       // GPT-Live answers browser and phone calls; the worker runs each call.
       LIVE_PROTOTYPE_ENABLED: "true",
       WORKER_INTERNAL_URL: "http://${{worker.RAILWAY_PRIVATE_DOMAIN}}:3002",

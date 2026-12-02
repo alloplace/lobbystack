@@ -1,0 +1,109 @@
+# Strata property management, English. Written to British Columbia's strata
+# terms (strata lot, council, bylaws, special levy, Form B and Form F), which
+# the guides name as BC's where another province or state differs.
+knowledge:
+  files:
+    - path: guides/01-what-the-strata-team-helps-with.md
+      title: What a strata management team helps with
+    - path: guides/02-leaks-elevators-and-other-emergencies.md
+      title: Leaks, elevators and other strata emergencies
+    - path: guides/03-fees-bylaws-and-meetings.md
+      title: Strata fees, bylaws, records and meetings
+  faqs:
+    - key: ceiling-leak
+      question: Water is coming through my ceiling. What do I do?
+      answer: >-
+        It's passed to the team as urgent. If it's safe, turn off your unit's
+        water shut-off, and keep away from water near outlets, lights or the
+        electrical panel. Give the receptionist your unit number, and the unit
+        above if you know it. Photos help the team once they reply.
+    - key: after-hours
+      question: Is there anyone for emergencies after hours?
+      answer: >-
+        The receptionist answers at any hour and passes an emergency to the
+        team as urgent right away. For a fire, smoke or anyone hurt, call 911
+        first. If you smell gas, leave first, then call 911 from outside.
+    - key: form-b
+      question: How do I order a Form B or a Form F?
+      answer: >-
+        The team handles Form B information certificates and Form F
+        certificates of payment, which a sale or a mortgage usually needs.
+        Leave the strata lot or unit, the building's address, your name and
+        whether you're the owner, an agent or a lawyer. The team confirms how
+        to order it, any fee, and when it will be ready.
+    - key: pay-fees
+      question: How do I pay my strata fees?
+      answer: >-
+        The ways to pay are set by the strata and the team. Leave your name
+        and unit, and the team will send the details, including how to set up
+        regular payments if the building offers them.
+    - key: account-balance
+      question: Can you tell me my account balance?
+      answer: >-
+        An owner's account is discussed only with the owner, once the team
+        knows who they're speaking with. Leave your name, unit and number,
+        and the team will follow up.
+    - key: move-booking
+      question: Do I need to book the elevator for a move?
+      answer: >-
+        Many buildings ask residents to book a move in advance, and some need
+        the elevator padded or a deposit first, depending on the building's
+        rules. Leave the date, your unit and your number, and the team
+        confirms what this building needs.
+    - key: fobs-keys
+      question: How do I get a new fob, key or parking pass?
+      answer: >-
+        Fobs, keys and parking passes go through the team, who may ask for
+        proof that you own or live in the unit. Leave your name, unit and
+        what you need, and the team will explain the next step.
+    - key: noise-complaint
+      question: How do I report noise or a bylaw problem?
+      answer: >-
+        Note the dates, times and the unit if you know it. The receptionist
+        takes the details for the team, who bring complaints to the council
+        under the building's bylaws. The receptionist can't say whether a
+        bylaw was broken.
+    - key: tenant-repairs
+      question: I rent my unit. Who do I call about repairs?
+      answer: >-
+        For repairs inside the unit, tenants usually call their landlord or
+        the owner's rental manager first. Problems in common areas, such as
+        hallways, elevators, the parkade or the roof, can be reported to the
+        strata's management team.
+    - key: council-contact
+      question: How do I contact the strata council?
+      answer: >-
+        Messages for the council go through the management team, who pass
+        them on. Council members' personal contact details aren't given out.
+    - key: owner-details
+      question: Can you give me another owner's name or number?
+      answer: >-
+        No. Owners' and residents' names, units and contact details aren't
+        given out. The receptionist can take a message for the team to pass
+        on.
+rules:
+  - key: residents-privacy
+    title: Owners' and residents' privacy
+    content: >-
+      Never give out an owner's or resident's name, unit, number or account
+      details, or say whether someone lives in the building. Offer to take a
+      message for the team.
+  - key: no-rulings
+    title: No rulings on bylaws or repairs
+    content: >-
+      Never say whether something breaks a bylaw, who pays for a repair, or
+      what the law requires. Say the team or council decides, and take the
+      details.
+services:
+  - key: manager-meeting
+    name: Meeting with the strata manager
+    description: A meeting or call with the strata manager about the building or an owner's account.
+    duration_minutes: 30
+  - key: move-booking
+    name: Move-in or move-out booking
+    description: Reserving the elevator or loading area for a move, as the building's rules require.
+    duration_minutes: 120
+  - key: unit-inspection
+    name: Unit inspection
+    description: A visit to a strata lot to look at a reported problem, such as a leak.
+    duration_minutes: 60

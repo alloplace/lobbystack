@@ -1,0 +1,28 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: I locked my keys in the car at the grocery store
+  answered_by: [guides/01-locks-keys-and-lockouts.md, faq:locked-out-car]
+- question: My baby is locked in the car and the keys are inside
+  answered_by: [guides/02-lockouts-and-urgent-calls.md, faq:child-in-car]
+- question: I'm locked out of my apartment
+  answered_by: [guides/02-lockouts-and-urgent-calls.md, faq:locked-out-home]
+- question: How fast can you get here?
+  answered_by: [faq:arrival, guides/02-lockouts-and-urgent-calls.md]
+- question: How much do you charge to open a door?
+  answered_by: [guides/03-prices-and-payment.md, faq:price]
+- question: Do I need to show ID?
+  answered_by: [guides/01-locks-keys-and-lockouts.md, faq:id]
+- question: I just bought a house, should I change the locks?
+  answered_by: [guides/03-prices-and-payment.md, faq:rekey]
+- question: I lost the only key to my car
+  answered_by: [faq:lost-car-key]
+- question: Someone kicked in my door last night
+  answered_by: [guides/02-lockouts-and-urgent-calls.md, faq:break-in]
+- question: Can you make copies of my house key?
+  answered_by: [faq:key-copy]
+- question: Can you install a keypad lock at my office?
+  answered_by: [guides/01-locks-keys-and-lockouts.md, faq:businesses]
+- question: Do you take debit?
+  answered_by: [guides/03-prices-and-payment.md]
+- question: What information do you need from me?
+  answered_by: [guides/01-locks-keys-and-lockouts.md]

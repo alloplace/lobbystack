@@ -197,6 +197,17 @@
     "failed": "Podešavanje nije moglo da se završi.",
     "submitFailed": "Trenutno ne možemo to da sačuvamo. Pokušajte ponovo."
   },
+  "industry": {
+    "title": "Kakav je posao {{name}}?",
+    "titleWithoutName": "Kakav je ovo posao?",
+    "description": "Dodaćemo početne odgovore za pozivaoce iz vaše delatnosti. Možete ih pregledati, izmeniti ili ukloniti na stranici Znanje.",
+    "starterKnowledge": "Dodaj početne odgovore za ovu delatnost",
+    "starterKnowledgeHint": "Vodiči, česta pitanja i bezbednosna pravila napisani za poslove poput vašeg. Isključite ovo da biste zadržali samo ono što sami dodate.",
+    "finish": "Završi",
+    "finishing": "Završavanje...",
+    "skip": "Preskoči",
+    "submitFailed": "Trenutno ne možemo to da sačuvamo. Pokušajte ponovo."
+  },
   "plan": {
     "title": "Izaberite paket",
     "checkoutSuccess": "Plaćanje je uspešno završeno.",

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { JobEnvelope } from "@lobbystack/contracts";
 import { enqueueOutbox } from "@lobbystack/db";
+import { queueStarterFactsRefreshInTransaction } from "@lobbystack/domain";
 
 const mocks = vi.hoisted(() => {
   const numberId = "8b0f0f5e-3a43-4f4e-9d39-6f1f0c2b7a11";
@@ -17,6 +18,11 @@ vi.mock("@lobbystack/db", async (importOriginal) => ({
   ...await importOriginal<typeof import("@lobbystack/db")>(),
   withBusinessTransaction: async (_db: unknown, _scope: unknown, callback: (tx: unknown) => unknown) => await callback({ select: mocks.select, update: mocks.update }),
   enqueueOutbox: vi.fn(async () => randomUUID()),
+}));
+
+vi.mock("@lobbystack/domain", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@lobbystack/domain")>(),
+  queueStarterFactsRefreshInTransaction: vi.fn(async () => undefined),
 }));
 
 import { handleJob } from "./handlers";
@@ -45,7 +51,7 @@ describe("phoneNumber.reclaim sweep", () => {
 });
 
 describe("phoneNumber.reclaim release", () => {
-  it("refreshes the receptionist's snapshot once the number is released", async () => {
+  it("refreshes the receptionist's snapshot and the starter contact answer once the number is released", async () => {
     const businessId = randomUUID();
     const releasePhoneNumber = vi.fn(async () => undefined);
     const job: JobEnvelope = { jobId: randomUUID(), type: "phoneNumber.reclaim", queue: "maintenance", businessId, payload: { phoneNumberId: mocks.numberId }, trace: {}, idempotencyKey: `phone-number:${mocks.numberId}:reclaim`, scheduled: false };
@@ -53,5 +59,6 @@ describe("phoneNumber.reclaim release", () => {
 
     expect(releasePhoneNumber).toHaveBeenCalledWith({ providerPhoneId: "PN123" });
     expect(vi.mocked(enqueueOutbox)).toHaveBeenCalledWith(expect.anything(), { topic: "snapshot.refresh", businessId, aggregateType: "phone_number", aggregateId: mocks.numberId, dedupeKey: `phone-number:${mocks.numberId}:snapshot:released`, payload: { businessId, reason: "phone_number_released" } });
+    expect(vi.mocked(queueStarterFactsRefreshInTransaction)).toHaveBeenCalledWith(expect.anything(), businessId);
   });
 });

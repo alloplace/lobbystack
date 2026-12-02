@@ -14,6 +14,8 @@ const routeStages: Record<string, OnboardingStage> = {
   "/onboarding/greeting": "greeting",
   "/onboarding/number": "phone_number",
   "/onboarding/attribution": "attribution",
+  // The attribution step's replacement where industry starter knowledge is on, on the same stored stage.
+  "/onboarding/industry": "attribution",
 };
 
 export type OnboardingVisit = { userId: string; businessId: string | null; stage: OnboardingStage };

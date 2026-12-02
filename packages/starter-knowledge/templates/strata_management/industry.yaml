@@ -1,0 +1,30 @@
+key: strata_management
+version: 1
+order: 1
+group: property
+icon: building-2
+names:
+  en: Strata property management
+  fr: Gestion de copropriétés (strata)
+  es: Administración de condominios (strata)
+  sr: Upravljanje stambenim zajednicama (strata)
+summaries:
+  en: Leaks and building emergencies, strata fees, bylaws and records, Form B requests and move bookings.
+  fr: Fuites et urgences d'immeuble, frais de copropriété, règlements et registres, formulaire B et déménagements.
+  es: Fugas y emergencias del edificio, cuotas de condominio, reglamentos y registros, formulario B y mudanzas.
+  sr: Curenja i hitni slučajevi u zgradi, naknade, pravila i dokumenta zajednice, obrazac B i selidbe.
+phrases:
+  en: a strata management company
+  fr: une entreprise de gestion de copropriétés
+keywords:
+  - strata
+  - condo
+  - condominium
+  - HOA
+  - homeowners association
+  - building manager
+  - property manager
+  - copropriété
+  - syndicat de copropriété
+  - condominio
+  - stambena zajednica

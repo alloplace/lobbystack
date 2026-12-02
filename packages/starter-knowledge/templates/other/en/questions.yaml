@@ -1,0 +1,20 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: Can I book an appointment for next Tuesday?
+  answered_by: [guides/01-booking-and-messages.md, faq:book]
+- question: I want to talk to the owner
+  answered_by: [guides/01-booking-and-messages.md, faq:speak-to-person]
+- question: What do you need from me to set up a visit?
+  answered_by: [guides/01-booking-and-messages.md]
+- question: How much do you charge?
+  answered_by: [guides/02-prices-quotes-and-payment.md, faq:prices]
+- question: Can you send me a quote?
+  answered_by: [guides/02-prices-quotes-and-payment.md, faq:quote]
+- question: Do you take credit cards?
+  answered_by: [guides/02-prices-quotes-and-payment.md, faq:payment]
+- question: I need to cancel my appointment tomorrow
+  answered_by: [guides/03-changes-follow-up-and-feedback.md, faq:change-booking]
+- question: Nobody called me back yet
+  answered_by: [guides/03-changes-follow-up-and-feedback.md, faq:callback]
+- question: I want to make a complaint
+  answered_by: [guides/03-changes-follow-up-and-feedback.md, faq:feedback]

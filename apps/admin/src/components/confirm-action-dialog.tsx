@@ -15,14 +15,15 @@ import {
 
 type ConfirmActionDialogProps = {
   cancelLabel: string;
-  confirmLabel: string;
+  /** The action's button, with onConfirm. Without them the dialog only explains, and its cancel button closes it. */
+  confirmLabel?: string;
   confirmVariant?: "default" | "destructive";
   description: string;
   /** For example "ph-mask" when the description names a customer. */
   descriptionClassName?: string;
   /** More of what the action does, such as a list, under the description. */
   details?: ReactNode;
-  onConfirm: () => Promise<void> | void;
+  onConfirm?: () => Promise<void> | void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   pending?: boolean;
@@ -43,6 +44,7 @@ export function ConfirmActionDialog({
   title,
 }: ConfirmActionDialogProps) {
   const handleConfirm = useCallback(async () => {
+    if (!onConfirm) return;
     try {
       await onConfirm();
       onOpenChange(false);
@@ -65,16 +67,18 @@ export function ConfirmActionDialog({
           >
             {cancelLabel}
           </AlertDialogClose>
-          <Button
-            disabled={pending}
-            onClick={() => {
-              void handleConfirm();
-            }}
-            type="button"
-            variant={confirmVariant}
-          >
-            {confirmLabel}
-          </Button>
+          {onConfirm && confirmLabel ? (
+            <Button
+              disabled={pending}
+              onClick={() => {
+                void handleConfirm();
+              }}
+              type="button"
+              variant={confirmVariant}
+            >
+              {confirmLabel}
+            </Button>
+          ) : null}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

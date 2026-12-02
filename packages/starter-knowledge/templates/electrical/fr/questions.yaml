@@ -1,0 +1,28 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Il y a des étincelles qui sortent de ma prise
+  answered_by: [guides/02-sparks-burning-smells-and-outages.md, faq:sparking-outlet]
+- question: Ça sent le plastique brûlé près du panneau électrique
+  answered_by: [guides/02-sparks-burning-smells-and-outages.md, faq:burning-smell]
+- question: Un fil électrique est tombé dans ma cour
+  answered_by: [guides/02-sparks-burning-smells-and-outages.md, faq:downed-line]
+- question: La moitié de ma maison n'a plus de courant
+  answered_by: [guides/02-sparks-burning-smells-and-outages.md, faq:power-out]
+- question: Le disjoncteur de la cuisine saute tout le temps
+  answered_by: [faq:breaker-trips, guides/02-sparks-burning-smells-and-outages.md]
+- question: Mes lumières clignotent sans arrêt
+  answered_by: [faq:flickering-lights]
+- question: Pouvez-vous installer une borne pour mon auto électrique ?
+  answered_by: [guides/01-electrical-work-and-permits.md, faq:ev-charger, guides/03-estimates-upgrades-and-payment.md]
+- question: Ai-je besoin d'un permis pour ajouter un circuit ?
+  answered_by: [guides/01-electrical-work-and-permits.md, faq:permit]
+- question: J'ai besoin de plus de prises dans mon sous-sol
+  answered_by: [guides/01-electrical-work-and-permits.md]
+- question: Combien pour passer à une entrée de 200 ampères ?
+  answered_by: [guides/03-estimates-upgrades-and-payment.md, faq:panel-upgrade]
+- question: Prenez-vous les cartes de crédit ?
+  answered_by: [guides/03-estimates-upgrades-and-payment.md]
+- question: Êtes-vous un maître électricien ?
+  answered_by: [faq:licence-insurance]
+- question: Quelqu'un peut-il venir aujourd'hui ?
+  answered_by: [faq:come-today]

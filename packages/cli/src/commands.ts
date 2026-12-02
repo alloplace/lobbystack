@@ -7,6 +7,7 @@ import { CliError, errorJson, exitCodes } from "./errors";
 import { defaultSleep, operationCommand, showRecord, waitUntilDone, type Column, type OperationSpec, type Row } from "./operations";
 import { formatTable, print } from "./output";
 import { LOG_DIR_VARIABLE, logFolder, saveLog } from "./searchLog";
+import { starterRemoved, starterStatus, starterUpgrade, starterWait } from "./starter";
 import { readUploadFile, uploadKnowledgeFile } from "./upload";
 import { userAgent, version } from "./version";
 import { checkoutWait, claimWait, packCheckoutWait, sourceWait, subscriptionChangeWait, topUpCheckoutWait } from "./waits";
@@ -531,6 +532,13 @@ export const groups: Record<string, Group> = Object.fromEntries([
     rules: { operation: "listWebsiteRules", columns: columns("id", "site_url", "path_prefix", "receptionist_id", "pages") },
     "add-rule": { operation: "createWebsiteRule" },
     "remove-rule": { operation: "deleteWebsiteRule" },
+  }),
+  group("starter", "Industry starter knowledge: the industries on offer, the business's starter knowledge, and with an operator key moving businesses to an industry's new version.", {
+    industries: { operation: "listStarterIndustries", columns: columns("key", "name", "group", "version", "languages") },
+    status: { operation: "getStarterKnowledge", show: starterStatus },
+    apply: { operation: "applyStarterKnowledge", args: ["industry"], wait: starterWait, show: starterStatus },
+    remove: { operation: "removeStarterKnowledge", show: starterRemoved },
+    upgrade: starterUpgrade,
   }),
   group("billing", "The plan, its checkout, prepaid packs, top-ups on sale, cancelling and the spending cap, and with an operator key the deployment's billing catalog, promo codes and top-up grants.", {
     status: { operation: "getBilling", show: billingStatus },

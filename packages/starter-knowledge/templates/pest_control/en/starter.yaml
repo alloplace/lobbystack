@@ -1,0 +1,107 @@
+# Pest control, English: for a pest control business serving homes or
+# businesses in Canada or the US. No trade safety lines were researched for
+# pest control beyond stings: see this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-pests-and-treatments.md
+      title: Pests and how treatments work
+    - path: guides/02-booking-and-preparing.md
+      title: Booking an inspection and preparing for a treatment
+    - path: guides/03-prices-follow-up-and-payment.md
+      title: Pest control prices, follow-up visits and payment
+  faqs:
+    - key: mice
+      question: I have mice. Can you help?
+      answer: >-
+        The team confirms how they deal with mice, and books an inspection.
+        Give your address and where you've seen signs, such as droppings or
+        chewing.
+    - key: bed-bugs
+      question: I think I have bed bugs. What do I do?
+      answer: >-
+        Give the receptionist your address and what you've seen, such as
+        bites, spots on the mattress or the bugs themselves. The team confirms
+        the next step and how to prepare.
+    - key: wasps
+      question: There's a wasp nest by my door. Can you remove it?
+      answer: >-
+        Keep people and pets away from it, and don't disturb it. Give the
+        receptionist your address and where the nest is, and the team follows
+        up.
+    - key: ants-roaches
+      question: I'm seeing ants or cockroaches. What should I do?
+      answer: >-
+        Give the receptionist your address and where you've seen them, with
+        photos if you can. The team confirms the next step.
+    - key: wildlife
+      question: There's a raccoon in my attic. Do you handle wildlife?
+      answer: >-
+        The team confirms whether they handle wildlife such as raccoons,
+        squirrels or birds. Don't try to trap or handle the animal yourself.
+        Give your address and where it is.
+    - key: safety
+      question: Is the treatment safe for my kids and pets?
+      answer: >-
+        The technician explains the products they use and when people and
+        pets can go back in. Tell the team about children, pets, pregnancy,
+        asthma or allergies in the home when you book.
+    - key: prepare
+      question: How do I prepare for the treatment?
+      answer: >-
+        The team sends instructions for your treatment. Following them helps
+        it work, and the team answers any questions.
+    - key: visits
+      question: How many visits will it take?
+      answer: >-
+        It depends on the pest and how far it has spread. After the
+        inspection, the technician explains whether follow-up visits are
+        needed.
+    - key: came-back
+      question: The bugs came back after the treatment. What now?
+      answer: >-
+        Say when the treatment was done and what you're seeing. The team looks
+        at the plan and follows up.
+    - key: inspection
+      question: Can someone come for an inspection?
+      answer: >-
+        Give the receptionist your name, number, the address, what you've seen
+        and the times that suit you. The team confirms the visit.
+    - key: prices
+      question: How much does it cost?
+      answer: >-
+        Prices come from the team, since they depend on the pest, the size of
+        the place and the visits it takes. The receptionist takes the details,
+        and the team follows up.
+    - key: businesses
+      question: Do you treat restaurants or other businesses?
+      answer: >-
+        The team confirms whether they serve businesses, such as restaurants,
+        offices or rental buildings, and how visits are scheduled.
+rules:
+  - key: no-pesticide-advice
+    title: No pesticide advice
+    content: >-
+      Never say a treatment or product is safe for people, pets or food, or
+      tell a caller how to use one. Say the technician will explain.
+  - key: no-pest-diagnosis
+    title: No pest diagnosis
+    content: >-
+      Never say for sure which pest a caller has. Take what they've seen, and
+      any photos, for the team.
+services:
+  - key: inspection
+    name: Pest inspection
+    description: A visit to find the pest, where it comes from and how far it has spread.
+    duration_minutes: 60
+  - key: treatment
+    name: Pest treatment
+    description: A treatment visit for insects or rodents.
+    duration_minutes: 60
+  - key: follow-up
+    name: Follow-up visit
+    description: A visit after a treatment to check the results and treat again if needed.
+    duration_minutes: 45
+  - key: wasp-nest
+    name: Wasp nest removal
+    description: Treating or removing a wasp or hornet nest.
+    duration_minutes: 45

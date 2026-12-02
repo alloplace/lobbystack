@@ -1,0 +1,115 @@
+# Électricité, en français. Traduit de l'anglais ; à faire relire par une
+# personne francophone avant la mise en service (voir le README.md de ce
+# secteur, qui donne aussi les sources des consignes de sécurité).
+knowledge:
+  files:
+    - path: guides/01-electrical-work-and-permits.md
+      title: Travaux électriques, permis et réservation d'un électricien
+    - path: guides/02-sparks-burning-smells-and-outages.md
+      title: Étincelles, odeurs de brûlé, fils tombés et pannes de courant
+    - path: guides/03-estimates-upgrades-and-payment.md
+      title: Estimations, mises à niveau et paiement pour les travaux électriques
+  faqs:
+    - key: sparking-outlet
+      question: Une prise fait des étincelles. Que dois-je faire ?
+      answer: >-
+        Cessez de l'utiliser, avec tout ce qui y est branché, si vous pouvez
+        le faire sans toucher à rien de chaud ou de mouillé. S'il y a de la
+        fumée ou des flammes, sortez et appelez le 911. Sinon, donnez votre
+        adresse à la réceptionniste, et c'est transmis à l'équipe comme
+        urgent.
+    - key: burning-smell
+      question: Une prise ou le panneau sent le brûlé. Est-ce urgent ?
+      answer: >-
+        Oui. Cessez d'utiliser ce qui est touché, et s'il y a de la fumée ou
+        des flammes, sortez et appelez le 911. Sinon, donnez votre adresse à
+        la réceptionniste, et c'est transmis à l'équipe comme urgent.
+    - key: downed-line
+      question: Un fil électrique est tombé dans ma rue. Que dois-je faire ?
+      answer: >-
+        Restez à au moins 10 mètres (33 pieds), considérez-le comme sous
+        tension, gardez les autres à l'écart, et appelez le 911.
+    - key: power-out
+      question: Je n'ai plus de courant. Pouvez-vous m'aider ?
+      answer: >-
+        Si les voisins sont en panne aussi, c'est une panne du fournisseur
+        d'électricité. Si c'est seulement votre maison ou une partie, donnez à
+        la réceptionniste votre adresse et ce qui ne fonctionne plus, et
+        l'équipe fait le suivi.
+    - key: breaker-trips
+      question: Mon disjoncteur saute sans arrêt. Que dois-je faire ?
+      answer: >-
+        Ne le réarmez pas sans cesse : un disjoncteur qui saute encore est un
+        signe qu'il faut vérifier quelque chose. Donnez à la réceptionniste
+        votre adresse et ce qui a cessé de fonctionner, et l'équipe fait le
+        suivi.
+    - key: flickering-lights
+      question: Pourquoi mes lumières clignotent-elles ?
+      answer: >-
+        Il peut y avoir bien des causes, d'une ampoule au câblage, et seul un
+        électricien qui le voit peut le dire. Donnez à la réceptionniste
+        votre adresse et quand cela arrive, et l'équipe fait le suivi.
+    - key: ev-charger
+      question: Installez-vous des bornes de recharge ?
+      answer: >-
+        L'équipe confirme si elle installe des bornes et ce qu'il faut à votre
+        maison. Ayez la marque et le modèle de la borne en main si vous l'avez
+        choisie.
+    - key: panel-upgrade
+      question: Pouvez-vous changer mon panneau électrique ?
+      answer: >-
+        L'équipe confirme si elle fait les changements de panneau, et doit
+        d'habitude voir le panneau d'abord. Laissez votre adresse et votre
+        numéro, et elle fait le suivi.
+    - key: permit
+      question: Mes travaux exigent-ils un permis ?
+      answer: >-
+        Les règles varient selon la province, l'État et la ville. L'équipe
+        confirme ce que vos travaux exigent et qui s'en occupe.
+    - key: come-today
+      question: Un électricien peut-il venir aujourd'hui ?
+      answer: >-
+        L'équipe confirme quand quelqu'un peut venir, selon l'urgence et qui
+        est disponible. Des étincelles ou une odeur de brûlé lui sont
+        transmises comme urgentes.
+    - key: prices
+      question: Combien chargez-vous ?
+      answer: >-
+        Les prix viennent de l'équipe, puisqu'ils dépendent des travaux, des
+        pièces et d'un permis éventuel. La réceptionniste prend les détails, et
+        l'équipe fait le suivi.
+    - key: licence-insurance
+      question: Vos électriciens ont-ils une licence et des assurances ?
+      answer: >-
+        L'équipe répond aux questions sur ses licences, ses permis et ses
+        assurances. La réceptionniste prend votre question et la transmet.
+rules:
+  - key: downed-lines
+    title: Fils électriques tombés
+    content: >-
+      Si un fil électrique est tombé, dites à l'appelant de rester à au moins
+      10 mètres (33 pieds), de le considérer comme sous tension et d'appeler
+      le 911.
+  - key: no-electrical-steps
+    title: Aucune consigne électrique
+    content: >-
+      Ne dites jamais d'ouvrir, de réparer ou de réarmer quoi que ce soit
+      d'électrique, ni qu'une chose peut être utilisée sans danger. Prenez les
+      détails pour l'équipe.
+services:
+  - key: repair-visit
+    name: Visite de réparation électrique
+    description: Trouver et régler un problème de câblage, de prises, d'interrupteurs, de luminaires ou de disjoncteurs.
+    duration_minutes: 60
+  - key: panel-assessment
+    name: Évaluation pour changer le panneau
+    description: Une visite pour examiner le panneau électrique et planifier son remplacement.
+    duration_minutes: 60
+  - key: ev-charger-assessment
+    name: Évaluation pour une borne de recharge
+    description: Une visite pour planifier l'installation d'une borne de recharge pour véhicule électrique.
+    duration_minutes: 60
+  - key: lighting-installation
+    name: Installation d'éclairage
+    description: Installer des luminaires, des lumières encastrées ou des interrupteurs.
+    duration_minutes: 120

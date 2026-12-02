@@ -10,6 +10,7 @@ import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import { disconnectCalendarInTransaction } from "./calendar";
 import type { DomainContext } from "./context";
 import { onboardingStageAfterName } from "./onboarding";
+import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 import { loadBillingContext, planInForce, type PlanInForce } from "./usage";
 
 export type BusinessRole = "business_owner" | "business_admin" | "scheduler" | "viewer";
@@ -323,6 +324,8 @@ export async function updateBusinessInTransaction(
   if (timezone !== undefined) await tx.update(staff).set({ timezone, updatedAt: new Date() }).where(eq(staff.businessId, input.businessId));
   if (before && defaultLocale !== undefined) await renameDefaultReceptionistForLanguage(tx, { businessId: input.businessId, from: before.defaultLocale, to: defaultLocale, audit: input.audit });
   await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId: input.businessId, aggregateType: "business", aggregateId: input.businessId, dedupeKey: `business:${input.businessId}:snapshot:${Date.now()}`, payload: { businessId: input.businessId, reason: "business_updated" } });
+  // The starter answers that name the business or its website.
+  if (input.name !== undefined || input.websiteUrl !== undefined) await queueStarterFactsRefreshInTransaction(tx, input.businessId);
 }
 
 /**

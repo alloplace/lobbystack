@@ -13,11 +13,11 @@ import {
   type PaginationState,
 } from "@tanstack/react-table";
 import { Ellipsis, Search, ShieldBan, ShieldCheck, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
+import { ContactDeleteDialog, type ContactDeleteTarget } from "@/components/contact-delete-dialog";
 import { DataTablePagination, paginationFeatures } from "@/components/data-table/pagination";
 import { PageHeader } from "@/components/page-header";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
@@ -58,7 +58,7 @@ export function LiveContactsSurface() {
   const [blockedOnly, setBlockedOnly] = useState(false);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [pendingBlock, setPendingBlock] = useState<PendingBlock | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Contact | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ContactDeleteTarget | null>(null);
   const { businesses, business } = useActiveBusiness();
   const contacts = useQuery({
     queryKey: ["contacts", business?.businessId, search.trim(), blockedOnly, pagination.pageIndex, pagination.pageSize],
@@ -67,11 +67,6 @@ export function LiveContactsSurface() {
   });
   const updateBlock = useMutation({
     mutationFn: ({ contact, nextBlocked }: PendingBlock) => requestJson(`/api/contacts/${encodeURIComponent(contact.id)}?businessId=${encodeURIComponent(business!.businessId)}`, { method: "PATCH", body: JSON.stringify({ smsBlocked: nextBlocked }) }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["contacts", business?.businessId] }),
-  });
-  const remove = useMutation({
-    onError: error => toast.error(error instanceof Error ? error.message : t("table.actions.deleteFailed")),
-    mutationFn: (contact: Contact) => requestJson(`/api/contacts/${encodeURIComponent(contact.id)}?businessId=${encodeURIComponent(business!.businessId)}`, { method: "DELETE" }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["contacts", business?.businessId] }),
   });
 
@@ -134,7 +129,7 @@ export function LiveContactsSurface() {
           <DropdownMenuTrigger render={<Button aria-label={t("table.actions.moreOptions")} size="icon-sm" variant="ghost" />}><Ellipsis /></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem disabled={!canMutate} onClick={() => setPendingBlock({ contact: row.original, nextBlocked: !row.original.operatorBlockedAt })}>{row.original.operatorBlockedAt ? <ShieldCheck /> : <ShieldBan />}{row.original.operatorBlockedAt ? t("table.actions.unblockContact") : t("table.actions.blockContact")}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!canMutate} onClick={() => setPendingDelete(row.original)} variant="destructive"><Trash2 />{t("table.actions.deleteContact")}</DropdownMenuItem>
+            <DropdownMenuItem disabled={!canMutate} onClick={() => setPendingDelete({ id: row.original.id, phone: row.original.phone, email: row.original.email, calls: row.original.callCount, conversations: row.original.messageCount, appointments: row.original.appointmentCount })} variant="destructive"><Trash2 />{t("table.actions.deleteContact")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu></div>
       ),
@@ -182,7 +177,7 @@ export function LiveContactsSurface() {
         pending={updateBlock.isPending}
         title={pendingBlock?.nextBlocked ? t("table.actions.blockTitle") : t("table.actions.unblockTitle")}
       />
-      <ConfirmActionDialog confirmVariant="destructive" cancelLabel={t("table.actions.deleteCancel")} confirmLabel={t("table.actions.deleteConfirm")} description={t("table.actions.deleteDescription")} onConfirm={async () => { if (pendingDelete) await remove.mutateAsync(pendingDelete); }} onOpenChange={(open) => { if (!open && !remove.isPending) setPendingDelete(null); }} open={Boolean(pendingDelete)} pending={remove.isPending} title={t("table.actions.deleteTitle")} />
+      {business ? <ContactDeleteDialog businessId={business.businessId} onClose={() => setPendingDelete(null)} onDeleted={() => undefined} target={pendingDelete} /> : null}
     </div>
   );
 }

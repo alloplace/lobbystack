@@ -1,0 +1,99 @@
+# Landscaping and snow removal, English: for a landscaping, lawn care or snow
+# removal business in Canada or the US. Its one safety line, about trees and
+# power lines, and its source: this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-landscaping-and-lawn-care.md
+      title: Landscaping, lawn and garden care
+    - path: guides/02-snow-removal.md
+      title: Snow removal and winter service
+    - path: guides/03-scheduling-weather-and-payment.md
+      title: Scheduling, weather and payment for landscaping and snow removal
+  faqs:
+    - key: quote
+      question: Can I get a quote for landscaping?
+      answer: >-
+        Give the address, what you'd like done, and photos or measurements if
+        you have them, and the team follows up with a price or a time to see
+        the property.
+    - key: lawn-care
+      question: Do you offer weekly lawn mowing?
+      answer: >-
+        The team confirms which lawn care schedules and contracts they offer,
+        what's included and when the season starts.
+    - key: cleanup
+      question: Do you do spring or fall cleanups?
+      answer: >-
+        The team confirms whether they offer cleanups and when they're booking
+        them. Give the address and what you'd like done.
+    - key: snow-contract
+      question: Do you have snow removal contracts?
+      answer: >-
+        The team confirms whether they offer seasonal or per-visit snow
+        removal, what's cleared and how to sign up.
+    - key: snow-timing
+      question: When will you clear my driveway?
+      answer: >-
+        The team decides the order once a storm ends or has dropped enough
+        snow, so it differs with each storm. If you need to leave at a set
+        time, say so, and the message goes to the team.
+    - key: missed
+      question: My driveway was missed. What do I do?
+      answer: >-
+        Give the receptionist the address and when it was missed, and it's
+        passed to the team, who follow up.
+    - key: damage
+      question: The plow damaged my lawn or fence. Who do I tell?
+      answer: >-
+        Give the receptionist the address, what was damaged, and photos if you
+        can. The team follows up.
+    - key: power-lines
+      question: A tree is touching a power line. Can you remove it?
+      answer: >-
+        Stay at least 10 metres (33 feet) back from the tree and the line, and
+        call the power company, or 911 if the line is down or sparking. Work
+        near power lines is for the power company or crews trained for it.
+    - key: tree-work
+      question: Do you trim or remove trees?
+      answer: >-
+        The team confirms whether they take on tree work, and how large. Give
+        the address and photos of the tree.
+    - key: weather
+      question: Is my visit cancelled because of the rain?
+      answer: >-
+        The team decides when it's safe and worth working, and reschedules or
+        lets you know of a change.
+    - key: pay
+      question: How do I pay for my contract?
+      answer: >-
+        The team confirms the ways to pay, and whether a seasonal contract is
+        paid up front or in instalments.
+rules:
+  - key: power-lines
+    title: Trees and power lines
+    content: >-
+      If a tree or branch is touching a power line, or a line is down, tell
+      the caller to stay at least 10 metres (33 feet) away and call 911 or the
+      power company.
+  - key: no-chemical-advice
+    title: No advice on chemicals
+    content: >-
+      Never say a fertilizer, weed killer, de-icing salt or other product is
+      safe for children, pets, plants or health. Say the team will answer.
+services:
+  - key: lawn-mowing
+    name: Lawn mowing
+    description: A regular visit to mow and trim a lawn.
+    duration_minutes: 60
+  - key: seasonal-cleanup
+    name: Spring or fall cleanup
+    description: Clearing leaves, debris and garden beds at the start or end of a season.
+    duration_minutes: 180
+  - key: landscape-consultation
+    name: Landscape consultation
+    description: A visit to look at a property and plan a landscaping project.
+    duration_minutes: 60
+  - key: snow-removal-visit
+    name: Snow removal visit
+    description: Clearing snow from a driveway, walkways or steps.
+    duration_minutes: 60

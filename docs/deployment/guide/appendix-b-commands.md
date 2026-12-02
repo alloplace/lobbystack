@@ -35,6 +35,8 @@ The commands this guide uses, in one place. Each one names the section that expl
 | Make new local passwords | `pnpm env:generate --force`, then `docker compose down -v` | [2.9](part-2-local-development.md#29-stop-reset-and-update) |
 | Add a brand, after editing `brands/` | `pnpm brands:build` | [3.6](part-3-outside-services.md#36-your-brand) |
 | Bring a brand's support knowledge base up to date after a help page changes, then load it into the brand's support business | `pnpm help:kb`, then `pnpm lobbystack onboard devops/kb/<brand>/<manifest> --plan` and the same without `--plan` | [support knowledge base](../../features/support-knowledge-base.md) |
+| Check and build the industry starter knowledge after changing a template | `pnpm starter:build`, then `pnpm --filter @lobbystack/starter-knowledge build` | [templates' README](../../../packages/starter-knowledge/README.md#checks-and-building) |
+| Move the businesses on an older version of an industry's starter knowledge to the current one, with the operator's platform key | `pnpm -s lobbystack starter upgrade --industry <key> --plan`, then the same without `--plan` | [starter knowledge](../../features/starter-knowledge.md#move-businesses-to-a-new-version) |
 | Build the website chat's loader again | `pnpm widget:embed:build` | [8.7](part-8-troubleshooting.md#87-the-website-chat) |
 
 **Passwords and secrets** ([4.3](part-4-test-environment.md#43-make-the-passwords-and-secrets)). Each prints a new 64-character value: `openssl rand -hex 32` on a Mac, on Linux or in Git Bash, or `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` wherever Node.js is installed.

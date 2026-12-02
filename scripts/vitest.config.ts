@@ -12,6 +12,8 @@ export default defineConfig({
       "@lobbystack/jobs": `${root}/packages/jobs/src/index.ts`,
       "@lobbystack/providers/polar/polarCatalog": `${root}/packages/providers/src/polar/polarCatalog.ts`,
       "@lobbystack/shared": `${root}/packages/shared/src/index.ts`,
+      "@lobbystack/starter-knowledge/catalog": `${root}/packages/starter-knowledge/src/catalog.ts`,
+      "@lobbystack/starter-knowledge": `${root}/packages/starter-knowledge/src/index.ts`,
       "@lobbystack/telemetry/node": `${root}/packages/telemetry/src/node.ts`,
       "@lobbystack/telemetry": `${root}/packages/telemetry/src/index.ts`,
     },
