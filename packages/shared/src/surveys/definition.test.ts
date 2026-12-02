@@ -11,6 +11,7 @@ import {
   SURVEY_OPENING_MAX_LENGTH,
   emptySurveyDefinition,
   isSurveyDate,
+  isSurveyKey,
   readSurveyDefinition,
   sameSurveyDefinition,
   surveyKeyFrom,
@@ -61,6 +62,13 @@ describe("reading a definition", () => {
       // An unknown comparison reads as "answered", which takes no value.
       closings: [{ when: { question: "visit", operator: "answered" }, say: "Sorry." }],
     });
+  });
+
+  it("splits a choice's other words at their commas, as the editor's field writes them", () => {
+    const read = readSurveyDefinition({ questions: [{ key: "order", type: "single_choice", choices: [{ key: "yes", label: "Yes", synonyms: ["yes, please", " sure ,, of  course ", ","] }] }] });
+    expect(read.questions[0]!.choices).toEqual([{ key: "yes", label: "Yes", synonyms: ["yes", "please", "sure", "of course"] }]);
+    // Read again, it is the same: what was saved is what the editor shows.
+    expect(readSurveyDefinition(read)).toEqual(read);
   });
 
   it("keeps a condition's value in its own type", () => {
@@ -140,6 +148,14 @@ describe("checking a definition", () => {
     expect(issuesOf((definition) => { definition.questions[3]!.key = "service"; })).toEqual([{ path: "questions.3.key", code: "duplicate" }]);
   });
 
+  it("takes no key that every object already has a property of", () => {
+    // Answers are kept by key in plain objects, where `constructor` is there before anyone answered.
+    expect(issuesOf((definition) => { definition.questions[7]!.key = "constructor"; })).toEqual([{ path: "questions.7.key", code: "invalid" }]);
+    expect(issuesOf((definition) => { question(definition, "order").choices![2]!.key = "constructor"; })).toEqual([{ path: "questions.4.choices.2.key", code: "invalid" }]);
+    expect(isSurveyKey("constructor")).toBe(false);
+    expect(["constructor_2", "construct", "to_string", "value_of"].every(isSurveyKey)).toBe(true);
+  });
+
   it("wants two to ten choices on a choice question, each with its own key and label", () => {
     expect(issuesOf((definition) => { question(definition, "order").choices = [{ key: "eat_in", label: "Eat in", synonyms: [] }]; })).toEqual([{ path: "questions.4.choices", code: "too_few", limit: 2 }]);
     expect(issuesOf((definition) => { delete question(definition, "liked").choices; })).toEqual([{ path: "questions.5.choices", code: "too_few", limit: 2 }]);
@@ -157,6 +173,17 @@ describe("checking a definition", () => {
       "questions.4.choices.3.synonyms: too_many",
       ...Array.from({ length: SURVEY_CHOICE_MAX_SYNONYMS + 1 }, (_, index) => `questions.4.choices.3.synonyms.${index}: too_long`),
     ]);
+  });
+
+  it("refuses another word that names another choice too, by its label or one of its other words", () => {
+    const paths = (change: (definition: SurveyDefinition) => void) => issuesOf(change).map(({ path, code }) => `${path}: ${code}`);
+    // "take away" is the second choice's label, whatever the capitals and the spacing.
+    expect(paths((definition) => { question(definition, "order").choices![0]!.synonyms = ["dine in", "TAKE  away"]; })).toEqual(["questions.4.choices.0.synonyms.1: duplicate"]);
+    // The same word on two choices is marked on both: neither is the one to keep.
+    expect(paths((definition) => { question(definition, "order").choices![2]!.synonyms = ["To Go"]; })).toEqual(["questions.4.choices.1.synonyms.0: duplicate", "questions.4.choices.2.synonyms.0: duplicate"]);
+    // A choice may repeat its own label or word, and a word may be another choice's key, which no answer is read by first.
+    expect(paths((definition) => { question(definition, "order").choices![0]!.synonyms = ["eat in", "stayed", "stayed", "delivery_2"]; })).toEqual([]);
+    expect(paths((definition) => { question(definition, "order").choices![0]!.synonyms = ["take_away"]; })).toEqual([]);
   });
 
   it("refuses choices, a range, scale labels, the keypad and the consent role where the type has no use for them", () => {
@@ -222,6 +249,10 @@ describe("dates and keys", () => {
   it("takes only real calendar dates written as YYYY-MM-DD", () => {
     expect(["2026-12-01", "2028-02-29"].every(isSurveyDate)).toBe(true);
     expect(["2026-02-30", "2027-02-29", "2026-13-01", "26-12-01", "2026-12-1", "tomorrow", "", 20261201, null].some(isSurveyDate)).toBe(false);
+    // JavaScript has a year 0000 and PostgreSQL has none, so a date there would fail the query that compares with it.
+    expect(isSurveyDate("0000-01-01")).toBe(false);
+    expect(isSurveyDate("0000-12-31")).toBe(false);
+    expect(isSurveyDate("0001-01-01")).toBe(true);
   });
 
   it("makes a key from a label, numbered when it's taken", () => {
@@ -230,6 +261,9 @@ describe("dates and keys", () => {
     expect(surveyKeyFrom("5 stars", [], "choice")).toBe("choice_5_stars");
     expect(surveyKeyFrom("???")).toBe("question");
     expect(surveyKeyFrom("Service", ["service", "service_2"])).toBe("service_3");
+    // A label that would give a key no question may have gets the next one.
+    expect(surveyKeyFrom("Constructor")).toBe("constructor_2");
+    expect(surveyKeyFrom("Constructor", ["constructor_2"], "choice")).toBe("constructor_3");
     const long = surveyKeyFrom("a very long label that goes on and on well past forty characters in all");
     expect(long).toMatch(SURVEY_KEY_PATTERN);
     expect(surveyKeyFrom("a very long label that goes on and on well past forty characters in all", [long])).toMatch(SURVEY_KEY_PATTERN);

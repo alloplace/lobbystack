@@ -221,6 +221,30 @@ describe("an answer the caller pressed on the keypad", () => {
     expect(fill(["[pressed 1]", "[pressed 0]"], [answered("recommend", null, "[pressed 1]")]).entries[0]).toMatchObject({ value: 1, quote: "[pressed 1]" });
   });
 
+  it("ends where the call ended it: at a key no other key could add to, so the same key pressed twice is one answer given twice", () => {
+    const pressed = (said: string, key: string, definition: SurveyDefinition = survey) => fill([said], [answered(key, null, said)], definition).entries[0];
+    // No answer of this survey starts with a 5, so the call took each 5 as it came. It never heard a 55.
+    expect(pressed("[pressed 5] [pressed 5]", "recommend")).toEqual({ key: "recommend", status: "answered", value: 5, quote: "[pressed 5] [pressed 5]", source: "keypad" });
+    expect(pressed("[pressed 5] [pressed 5]", "service")).toMatchObject({ status: "answered", value: 5 });
+    // The caller changed their mind before the receptionist spoke: the last answer counts, as on the call.
+    expect(pressed("[pressed 9] [pressed 6]", "recommend")).toMatchObject({ status: "answered", value: 6 });
+    // A zero is an answer at once, since no number starts with one: the key after it is another answer.
+    expect(pressed("[pressed 0] [pressed 7]", "recommend")).toMatchObject({ status: "answered", value: 7 });
+    expect(pressed("[pressed 7] [pressed 0]", "recommend")).toMatchObject({ status: "answered", value: 0 });
+    // A key that could still grow into an answer of some question waits for the next one, as the call did:
+    // a group of up to 30 can be 25, so a 2 and a 1 are a 21, which is no choice.
+    expect(pressed("[pressed 2] [pressed 5]", "party")).toMatchObject({ value: 25 });
+    expect(pressed("[pressed 2] [pressed 5] [pressed 5]", "party")).toMatchObject({ value: 5 });
+    expect(pressed("[pressed 2] [pressed 1]", "order")).toMatchObject({ status: "unclear" });
+    // On a survey whose keypad answers are one key each, every key is an answer: a 1 and a 0 are no 10 there.
+    const oneKey = { ...survey, questions: survey.questions.filter((question) => question.key === "service" || question.key === "first_visit") };
+    expect(pressed("[pressed 1] [pressed 2]", "first_visit", oneKey)).toMatchObject({ status: "answered", value: false });
+    expect(pressed("[pressed 4] [pressed 4]", "service", oneKey)).toMatchObject({ status: "answered", value: 4 });
+    // The pound and star keys do what they did: one ends an answer, the other starts it over.
+    expect(pressed("[pressed 5] [pressed #] [pressed 5] [pressed #]", "service")).toMatchObject({ value: 5 });
+    expect(pressed("[pressed 5] [pressed *] [pressed 4]", "service")).toMatchObject({ value: 4 });
+  });
+
   it("is taken where its keys are an answer of their own, when the same keys were pressed for more than one question", () => {
     // A 10 for the score, then a 1 for the service, a 1 for yes and a 1 for eating in: none of them is the 1 of the 10.
     const result = fill(["[pressed 1] [pressed 0]", "[pressed 1]", "[pressed 1]", "[pressed 1]"], [
@@ -271,8 +295,9 @@ describe("an answer the caller pressed on the keypad", () => {
     unclear("[pressed 3]", "first_visit");
     unclear("[pressed 0]", "order");
     unclear("[pressed 4]", "order");
-    // A number typed with a leading zero was not meant as that number.
-    unclear("[pressed 0] [pressed 7]", "recommend");
+    // A number typed with a leading zero was not meant as that number, where no call split the keys.
+    const spokenOnly = { ...survey, questions: survey.questions.map((question) => ({ ...question, keypad: false })) };
+    expect(fill(["[pressed 0] [pressed 7]"], [answered("recommend", "7", "[pressed 0] [pressed 7]")], spokenOnly).entries).toEqual([{ key: "recommend", status: "unclear", quote: "[pressed 0] [pressed 7]", source: "keypad" }]);
     // Only the star key, or only keys a call takes no answer from.
     unclear("[pressed *]", "recommend");
     unclear("[pressed B]", "recommend");
@@ -302,6 +327,21 @@ describe("an answer the caller pressed on the keypad", () => {
     expect(fill(["Seven. [pressed 7]"], [answered("recommend", "7", "Seven. [pressed 7]")]).entries[0]).toEqual({ key: "recommend", status: "answered", value: 7, quote: "Seven. [pressed 7]", source: "voice" });
     // A note that the caller typed a PIN is neither.
     expect(fill(["[typed a PIN] Nine."], [answered("recommend", 9, "Nine")]).entries[0]).toMatchObject({ value: 9, quote: "Nine" });
+  });
+
+  it("doesn't hide words said around it: a quote that leaves the press out is still found, and kept as the transcript has it", () => {
+    // The caller pressed a key in the middle of a sentence, and the reading quoted the sentence.
+    expect(fill(["Honestly it was [pressed 4] great, really."], [answered("recommend", "9", "it was great")]).entries).toEqual([
+      { key: "recommend", status: "answered", value: 9, quote: "it was [pressed 4] great", source: "voice" },
+    ]);
+    // Across two of the caller's turns as well, and for a question that takes their own words.
+    const low = fill(["[pressed 3]", "The wait [pressed #]", "was far too long."], [answered("recommend", null, "[pressed 3]"), answered("why_low", null, "The wait was far too long.")]);
+    expect(low.entries[1]).toEqual({ key: "why_low", status: "answered", value: "The wait [pressed #] was far too long", quote: "The wait [pressed #] was far too long", source: "voice" });
+    // Words in their own order only, and never words the caller didn't say.
+    expect(fill(["It was [pressed 4] great."], [answered("recommend", "9", "great it was")]).counts.unverified).toBe(1);
+    expect(fill(["It was [pressed 4] great."], [answered("recommend", "9", "it was not great")]).counts.unverified).toBe(1);
+    // A quote that has a press in it is looked up as it is.
+    expect(fill(["It was [pressed 4] great."], [answered("recommend", "9", "was [pressed 5] great")]).counts.unverified).toBe(1);
   });
 
   it("keeps a skipped or unclear question as the model read it, with the presses as its words", () => {

@@ -197,7 +197,8 @@
     "choiceLabelTooLong": "Keep the choice to {{limit}} characters.",
     "choiceLabelDuplicate": "Another choice has this name.",
     "synonymsTooMany": "A choice can have up to {{limit}} other words.",
-    "synonymTooLong": "Keep each other word to {{limit}} characters."
+    "synonymTooLong": "Keep each other word to {{limit}} characters.",
+    "synonymDuplicate": "Another choice already goes by one of these words."
   },
   "condition": {
     "question": "Question",

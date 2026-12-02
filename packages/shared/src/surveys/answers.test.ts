@@ -34,6 +34,10 @@ describe("an answer's value", () => {
     for (const raw of [0, 31, "four", "1,200", "", Number.NaN, Number.POSITIVE_INFINITY, true]) expect(surveyAnswerValue(question("party"), raw)).toBeUndefined();
     const anyNumber: SurveyQuestion = { key: "spend", label: "Spend", ask: "How much did you spend?", type: "number", required: false };
     expect(surveyAnswerValue(anyNumber, "-3.75")).toBe(-3.75);
+    // Digits that spell more than a number can be: JSON would store it as null.
+    expect(surveyAnswerValue(anyNumber, "9".repeat(400))).toBeUndefined();
+    expect(surveyAnswerValue(anyNumber, `-${"9".repeat(400)}`)).toBeUndefined();
+    expect(surveyAnswerValue(anyNumber, "9".repeat(300))).toBe(Number("9".repeat(300)));
   });
 
   it("takes a yes or a no and nothing in between", () => {
@@ -49,6 +53,26 @@ describe("an answer's value", () => {
     expect(surveyAnswerValue(question("order"), "Eat In")).toBe("eat_in");
     expect(surveyAnswerValue(question("order"), "  to   go ")).toBe("take_away");
     for (const raw of ["drive through", "", 2, ["eat_in"], null]) expect(surveyAnswerValue(question("order"), raw)).toBeUndefined();
+  });
+
+  it("takes a choice's own label before another choice's other word or key, whatever their order", () => {
+    // "Very good" also goes by "good", and comes before the choice whose label is "Good".
+    // "great" is the key the first choice kept from the label it had once.
+    const quality: SurveyQuestion = {
+      key: "quality", label: "Quality", ask: "How was it?", type: "single_choice", required: false,
+      choices: [
+        { key: "great", label: "Very good", synonyms: ["good", "excellent"] },
+        { key: "good", label: "Good", synonyms: [] },
+        { key: "poor", label: "Great", synonyms: ["bad"] },
+      ],
+    };
+    expect(surveyAnswerValue(quality, "Good")).toBe("good");
+    expect(surveyAnswerValue(quality, "Very good")).toBe("great");
+    expect(surveyAnswerValue(quality, "excellent")).toBe("great");
+    // A model writes a choice as its question shows it, by its label: "Great" is the third choice, not the key of the first.
+    expect(surveyAnswerValue(quality, "great")).toBe("poor");
+    expect(surveyAnswerValue(quality, "poor")).toBe("poor");
+    expect(surveyAnswerValue({ ...quality, type: "multiple_choice" }, ["good", "Great"])).toEqual(["good", "poor"]);
   });
 
   it("keeps several choices in the question's order, once each, and refuses the lot when one is unknown", () => {

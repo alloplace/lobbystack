@@ -43,16 +43,25 @@ export function surveyChoiceIsPublished(published: Published, questionKey: strin
 /**
  * A key for a question from its short name, unlike the definition's other
  * questions' and unlike any the published version uses: a question added
- * after one was removed never takes over the removed one's answers. `index`
- * is the question's place, whose own key doesn't count; leave it out for a
- * new question.
+ * after one was removed doesn't take over the answers that conversations
+ * still give under the removed one's key. Only the version that runs now is
+ * looked at. A key an earlier version used and this one no longer has can
+ * come back with a question of the same short name, and the results then
+ * count both under it for as long as the type is the same (results.ts).
+ * `index` is the question's place, whose own key doesn't count; leave it out
+ * for a new question.
  */
 export function surveyQuestionKeyFor(definition: SurveyDefinition, label: string, index = -1, published?: Published): string {
   const others = definition.questions.filter((_, position) => position !== index).map((question) => question.key);
   return surveyKeyFrom(label, [...others, ...(published?.questions.map((question) => question.key) ?? [])].filter(Boolean), "question");
 }
 
-/** A key for a choice from its label, unlike the question's other choices'. `index` is the choice's place; leave it out for a new one. */
+/**
+ * A key for a choice from its label, unlike the question's other choices'.
+ * The published version isn't looked at: a choice added under the label of
+ * one that was removed takes its key again, and the results count it as the
+ * same choice. `index` is the choice's place; leave it out for a new one.
+ */
 export function surveyChoiceKeyFor(question: Pick<SurveyQuestion, "choices">, label: string, index = -1): string {
   return surveyKeyFrom(label, (question.choices ?? []).filter((_, position) => position !== index).map((choice) => choice.key).filter(Boolean), "choice");
 }

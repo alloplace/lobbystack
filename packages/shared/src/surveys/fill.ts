@@ -1,5 +1,5 @@
-import { surveyAnswerValue, surveyKeypadValue, type SurveyAnswerSource, type SurveyAnswerState, type SurveyAnswerStatus, type SurveyAnswerValue } from "./answers";
-import { surveyQuestionOffersKeypad, SURVEY_MAX_QUESTIONS, SURVEY_NPS_MAX, SURVEY_NPS_MIN, SURVEY_RATING_MAX, SURVEY_RATING_MIN, type SurveyDefinition, type SurveyQuestion } from "./definition";
+import { surveyAnswerValue, surveyKeypadMayContinue, surveyKeypadValue, type SurveyAnswerSource, type SurveyAnswerState, type SurveyAnswerStatus, type SurveyAnswerValue } from "./answers";
+import { surveyOffersKeypad, surveyQuestionOffersKeypad, SURVEY_MAX_QUESTIONS, SURVEY_NPS_MAX, SURVEY_NPS_MIN, SURVEY_RATING_MAX, SURVEY_RATING_MIN, type SurveyDefinition, type SurveyQuestion } from "./definition";
 import { nextSurveyQuestion, surveyQuestionApplies, type SurveyConditionContext } from "./flow";
 
 // What a finished call's answers are, once code has checked them
@@ -18,7 +18,8 @@ import { nextSurveyQuestion, surveyQuestionApplies, type SurveyConditionContext 
 // - An answer pressed on the keypad is worked out from the keys, which the
 //   transcript shows as "[pressed 7]". The model only points at them. Where
 //   the same keys were pressed more than once, what it read in them says
-//   which place it points at, and nothing more.
+//   which place it points at, and nothing more. A run of presses is split
+//   into answers where the call split it, and the last one counts.
 // - Which questions apply follows from the checked answers, in the survey's
 //   order, as in a chat (flow.ts): an answer to a question the survey
 //   wouldn't have asked is left out.
@@ -115,7 +116,9 @@ type Said = { text: string; presses?: string[] | undefined };
 /**
  * The respondent's turns, in order, as something a quote can be looked up in:
  * the places it was said, the likeliest first. Words have one place, where
- * they were first said: said again, they are the same words. Key presses can
+ * they were first said: said again, they are the same words. They are found
+ * too when the caller pressed a key in the middle of them and the quote
+ * leaves the press out. Key presses can
  * have several. The same keys get pressed for more than one question, and a
  * pressed answer is the whole run of presses around the quote, so a quoted
  * "[pressed 1]" is a yes where it stands alone and a 10 where a 0 follows it.
@@ -129,9 +132,17 @@ function saidIn(turns: readonly string[]): (quote: string) => Said[] {
   // The tokens on one line, each between two marks, so one search finds a quote's tokens and only whole ones match: "no" is not found in "know".
   const firstAt = new Map<number, number>();
   let line = BETWEEN;
+  // The same line without the presses, for words the caller pressed a key in the middle of: a reading quotes the words and leaves the note out.
+  const spoken: number[] = [];
+  const spokenAt = new Map<number, number>();
+  let spokenLine = BETWEEN;
   tokens.forEach((token, index) => {
     firstAt.set(line.length, index);
     line += token.plain + BETWEEN;
+    if (token.press !== undefined) return;
+    spokenAt.set(spokenLine.length, spoken.length);
+    spoken.push(index);
+    spokenLine += token.plain + BETWEEN;
   });
   /** The transcript's words from one token to another. A stretch that runs on from one of the respondent's turns into the next is each turn's part, a space between them. */
   const stretch = (first: number, last: number) => {
@@ -173,18 +184,40 @@ function saidIn(turns: readonly string[]): (quote: string) => Said[] {
       runs.add(`${first}:${last}`);
       (whole ? alone : within).push({ text: stretch(first, last), presses: tokens.slice(first, last + 1).map((token) => token.press!) });
     }
-    return [...alone, ...within];
+    if (alone.length || within.length || wanted.some((token) => token.press !== undefined)) return [...alone, ...within];
+    // Words that are nowhere on the line may still be there with a key pressed between them. The stretch kept has the note in it, as the transcript does.
+    const at = spokenLine.indexOf(needle);
+    const position = at === -1 ? undefined : spokenAt.get(at + 1);
+    return position === undefined ? [] : [{ text: stretch(spoken[position]!, spoken[position + wanted.length - 1]!) }];
   };
+}
+
+/** Whether the keys pressed so far are a whole answer on a call, so that the next key starts another. */
+type KeysAreWhole = (keys: string) => boolean;
+
+/**
+ * How a call that ran this survey ended a pressed answer before the pound
+ * key or a pause did (agent core's live/keypadAnswers.ts): as soon as no key
+ * could add to it on any question that offers the keypad, so a 5 pressed
+ * twice was two answers of 5 and never a 55. Undefined for a survey with no
+ * such question: its calls take no keys as answers, and a run of presses
+ * there is read as one number.
+ */
+function keysAreWholeOn(definition: SurveyDefinition): KeysAreWhole | undefined {
+  return surveyOffersKeypad(definition) ? (keys) => !surveyKeypadMayContinue(definition, keys) : undefined;
 }
 
 /**
  * The keys a run of presses ends on, as a call takes them (agent core's
- * keypadAnswers.ts): the star key starts an answer over, the pound key ends
- * it, and an answer that follows another replaces it. A key a call takes no
- * answer from, such as A, is left out. Nothing when a press was masked, since
- * the answer can't be read then.
+ * live/keypadAnswers.ts): the star key starts an answer over, the pound key
+ * ends it, so does a key that makes it `whole`, and an answer that follows
+ * another replaces it. A key a call takes no answer from, such as A, is left
+ * out. Nothing when a press was masked, since the answer can't be read then.
+ *
+ * A call also ends an answer when no key follows within a few seconds, which
+ * a transcript doesn't show: a 1 and, after a pause, a 0 read as a 10 here.
  */
-function pressedKeys(presses: readonly string[]): string {
+function pressedKeys(presses: readonly string[], whole: KeysAreWhole | undefined): string {
   let keys = "";
   let answer = "";
   for (const key of presses) {
@@ -193,7 +226,13 @@ function pressedKeys(presses: readonly string[]): string {
     else if (key === "#") {
       answer = keys || answer;
       keys = "";
-    } else if (/^[0-9]$/.test(key)) keys += key;
+    } else if (/^[0-9]$/.test(key)) {
+      keys += key;
+      if (whole?.(keys)) {
+        answer = keys;
+        keys = "";
+      }
+    }
   }
   return keys || answer;
 }
@@ -224,13 +263,15 @@ function pressedValue(question: SurveyQuestion, keys: string): SurveyAnswerValue
  * - A quote that is key presses and nothing else is a pressed answer: its
  *   value comes from the keys, whatever the model read in them. Keys pressed
  *   in more than one place are taken where they give the answer the model
- *   read, or else where they are an answer of their own.
+ *   read, or else where they are an answer of their own. A run of presses
+ *   holds an answer for each time the call took one, and the last counts.
  * - An answer that isn't one its question takes is kept as unclear.
  *
  * A question proposed as not asked, or not proposed at all, gets no entry.
  */
 export function surveyFill(definition: SurveyDefinition, input: { said: readonly string[]; proposals: readonly SurveyFillProposal[]; context?: SurveyConditionContext | undefined }): SurveyFill {
   const said = saidIn(input.said);
+  const whole = keysAreWholeOn(definition);
   const counts: SurveyFillCounts = { answered: 0, unclear: 0, declined: 0, unfit: 0, unverified: 0, notApplicable: 0, unknown: 0 };
   const known = new Set(definition.questions.map((question) => question.key));
   const proposed = new Map<string, SurveyFillProposal>();
@@ -251,7 +292,7 @@ export function surveyFill(definition: SurveyDefinition, input: { said: readonly
     const places = typeof proposal.quote === "string" ? said(proposal.quote) : [];
     // Keys pressed in more than one place: the place whose keys give the answer the model read is the one it quoted. The answer kept is the keys' all the same.
     const read = places.length > 1 && proposal.status === "answered" ? surveyAnswerValue(question, proposal.value) : undefined;
-    const found = (read === undefined ? undefined : places.find((place) => place.presses && pressedValue(question, pressedKeys(place.presses)) === read)) ?? places[0];
+    const found = (read === undefined ? undefined : places.find((place) => place.presses && pressedValue(question, pressedKeys(place.presses, whole)) === read)) ?? places[0];
     if (!found) {
       counts.unverified += 1;
       continue;
@@ -260,7 +301,7 @@ export function surveyFill(definition: SurveyDefinition, input: { said: readonly
     let status = proposal.status;
     let value: SurveyAnswerValue | undefined;
     if (status === "answered") {
-      value = found.presses ? pressedValue(question, pressedKeys(found.presses)) : surveyAnswerValue(question, question.type === "text" ? found.text : proposal.value);
+      value = found.presses ? pressedValue(question, pressedKeys(found.presses, whole)) : surveyAnswerValue(question, question.type === "text" ? found.text : proposal.value);
       if (value === undefined) {
         status = "unclear";
         counts.unfit += 1;

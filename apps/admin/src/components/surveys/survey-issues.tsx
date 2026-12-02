@@ -78,6 +78,7 @@ const messageKeys: Record<string, string> = {
   "choice.label:duplicate": "issues.choiceLabelDuplicate",
   "choice.synonyms:too_many": "issues.synonymsTooMany",
   "choice.synonym:too_long": "issues.synonymTooLong",
+  "choice.synonym:duplicate": "issues.synonymDuplicate",
 };
 
 /** Where an issue's path points, and which field of that place it is about. */

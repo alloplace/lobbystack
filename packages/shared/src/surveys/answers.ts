@@ -49,9 +49,9 @@ export function surveyKeptText(text: string, max: number): string {
 }
 
 function numberFrom(raw: unknown): number | undefined {
-  if (typeof raw === "number") return Number.isFinite(raw) ? raw : undefined;
-  if (typeof raw !== "string" || !/^-?\d+(\.\d+)?$/.test(raw.trim())) return undefined;
-  return Number(raw.trim());
+  const value = typeof raw === "number" ? raw : typeof raw === "string" && /^-?\d+(\.\d+)?$/.test(raw.trim()) ? Number(raw.trim()) : undefined;
+  // Digits can spell a number too large to be one: hundreds of them read as Infinity, which JSON stores as null.
+  return value !== undefined && Number.isFinite(value) ? value : undefined;
 }
 
 function wholeNumberIn(raw: unknown, min: number, max: number): number | undefined {
@@ -61,17 +61,28 @@ function wholeNumberIn(raw: unknown, min: number, max: number): number | undefin
 
 const words = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
 
-/** The key of the choice named by its key, its label or one of its other words, whatever the capitals. */
+/**
+ * The key of the choice named by its label, one of its other words or its
+ * key, whatever the capitals. A label comes first, then another word, then a
+ * key: the models that propose a choice write it the way its question shows
+ * it, by its label, and never see a key. So a choice's own name is never
+ * taken for another choice's other word, or for the key a choice keeps from
+ * the label it had before.
+ */
 function choiceKey(question: SurveyQuestion, raw: unknown): string | undefined {
   if (typeof raw !== "string" || !raw.trim()) return undefined;
   const named = words(raw);
-  return (question.choices ?? []).find((choice) => choice.key === named || words(choice.label) === named || choice.synonyms.some((synonym) => words(synonym) === named))?.key;
+  const choices = question.choices ?? [];
+  const found = choices.find((choice) => words(choice.label) === named)
+    ?? choices.find((choice) => choice.synonyms.some((synonym) => words(synonym) === named))
+    ?? choices.find((choice) => choice.key === named);
+  return found?.key;
 }
 
 /**
  * `raw` as an answer to `question`, or undefined when it doesn't fit: text
  * with something in it; a number within the question's range; a yes or no; a
- * choice of the question's, by key, label or one of its other words; a whole
+ * choice of the question's, by label, one of its other words or key; a whole
  * score on its scale; a real date. Nothing is rounded or guessed: 7.5 is not a
  * score, and an unknown choice is no choice.
  */

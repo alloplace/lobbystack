@@ -63,6 +63,16 @@ export const SURVEY_DEFINITION_MAX_CHARS = 60_000;
 /** A question's or choice's key: what exports, conditions and cohort rules name it by, so it never changes once published. */
 export const SURVEY_KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 export const SURVEY_KEY_MAX_LENGTH = 40;
+// Answers and counts are kept by key in plain objects, and every object
+// already has a `constructor`: the one name of that kind the pattern lets
+// through. A question or a choice under it would read as answered before
+// anyone answered, so it is no key.
+const RESERVED_KEYS: ReadonlySet<string> = new Set(["constructor"]);
+
+/** Whether text can be the key of a question or a choice: the pattern's, and not a name every object already has. */
+export function isSurveyKey(key: string): boolean {
+  return SURVEY_KEY_PATTERN.test(key) && !RESERVED_KEYS.has(key);
+}
 
 export const SURVEY_RATING_MIN = 1;
 export const SURVEY_RATING_MAX = 5;
@@ -210,9 +220,9 @@ export function surveyOperatorTakesValue(operator: SurveyConditionOperator): boo
   return operator !== "answered" && operator !== "not_answered";
 }
 
-/** Whether text is a calendar date written as YYYY-MM-DD. */
+/** Whether text is a calendar date written as YYYY-MM-DD. The year 0000 is none: PostgreSQL has no such year, so a query that compared with it would fail. */
 export function isSurveyDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
@@ -237,7 +247,9 @@ export function readSurveyCondition(input: unknown): SurveyCondition | undefined
 
 function readChoice(input: unknown): SurveyChoice {
   const record = isRecord(input) ? input : {};
-  return { key: text(record.key), label: text(record.label), synonyms: list(record.synonyms).map(text).filter(Boolean) };
+  // The editor writes a choice's other words in one field with commas between them, so a comma ends a word wherever a choice is read.
+  const synonyms = list(record.synonyms).flatMap((entry) => text(entry).split(",")).map((word) => word.trim()).filter(Boolean);
+  return { key: text(record.key), label: text(record.label), synonyms };
 }
 
 function readQuestion(input: unknown): SurveyQuestion {
@@ -266,8 +278,9 @@ function readQuestion(input: unknown): SurveyQuestion {
 
 /**
  * A definition from stored or posted JSON, in this module's shape: text
- * trimmed with its runs of white space joined, anything unknown dropped, and
- * whatever is missing empty. It never throws, and it checks nothing:
+ * trimmed with its runs of white space joined, a choice's other words split
+ * at their commas, anything unknown dropped, and whatever is missing empty.
+ * It never throws, and it checks nothing:
  * validateSurveyDefinition says what is wrong with what it returns.
  */
 export function readSurveyDefinition(input: unknown): SurveyDefinition {
@@ -352,26 +365,31 @@ function checkChoices(report: Report, path: string, question: SurveyQuestion): v
   if (choices.length > SURVEY_MAX_CHOICES) report(`${path}.choices`, "too_many", SURVEY_MAX_CHOICES);
   const keys = new Set<string>();
   const labels = new Set<string>();
+  // What each choice goes by when an answer names it (answers.ts): its label and its other words, whatever the capitals.
+  const named = (value: string) => text(value).toLowerCase();
+  const names = choices.map((choice) => new Set([choice.label, ...choice.synonyms].map(named).filter(Boolean)));
   choices.forEach((choice, index) => {
     const at = `${path}.choices.${index}`;
     if (!choice.key) report(`${at}.key`, "required");
-    else if (!SURVEY_KEY_PATTERN.test(choice.key)) report(`${at}.key`, "invalid");
+    else if (!isSurveyKey(choice.key)) report(`${at}.key`, "invalid");
     else if (keys.has(choice.key)) report(`${at}.key`, "duplicate");
     keys.add(choice.key);
     checkText(report, `${at}.label`, choice.label, SURVEY_CHOICE_LABEL_MAX_LENGTH);
-    const label = choice.label.toLowerCase();
+    const label = named(choice.label);
     if (label && labels.has(label)) report(`${at}.label`, "duplicate");
     labels.add(label);
     if (choice.synonyms.length > SURVEY_CHOICE_MAX_SYNONYMS) report(`${at}.synonyms`, "too_many", SURVEY_CHOICE_MAX_SYNONYMS);
     choice.synonyms.forEach((synonym, position) => {
       if (synonym.length > SURVEY_CHOICE_SYNONYM_MAX_LENGTH) report(`${at}.synonyms.${position}`, "too_long", SURVEY_CHOICE_SYNONYM_MAX_LENGTH);
+      // Another word that is also another choice's name or other word would name whichever of the two comes first.
+      else if (names.some((others, other) => other !== index && others.has(named(synonym)))) report(`${at}.synonyms.${position}`, "duplicate");
     });
   });
 }
 
 function checkQuestion(report: Report, path: string, question: SurveyQuestion): void {
   if (!question.key) report(`${path}.key`, "required");
-  else if (!SURVEY_KEY_PATTERN.test(question.key)) report(`${path}.key`, "invalid");
+  else if (!isSurveyKey(question.key)) report(`${path}.key`, "invalid");
   checkText(report, `${path}.label`, question.label, SURVEY_QUESTION_LABEL_MAX_LENGTH);
   checkText(report, `${path}.ask`, question.ask, SURVEY_QUESTION_ASK_MAX_LENGTH);
   checkChoices(report, path, question);
@@ -430,14 +448,15 @@ export function validateSurveyDefinition(definition: SurveyDefinition): SurveyIs
 /**
  * A key for a new question or choice, from its label: lower-case letters and
  * digits joined by underscores, starting with a letter, with a number added
- * when `taken` already has it. A label with no letters gives `fallback`.
+ * when `taken` already has it or it is no key (isSurveyKey). A label with no
+ * letters gives `fallback`.
  */
 export function surveyKeyFrom(label: string, taken: Iterable<string> = [], fallback = "question"): string {
   const words = label.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().match(/[a-z0-9]+/g) ?? [];
   let base = words.join("_");
   if (!/^[a-z]/.test(base)) base = base ? `${fallback}_${base}` : fallback;
   base = trimEndWhere(base.slice(0, SURVEY_KEY_MAX_LENGTH - 3), (character) => character === "_");
-  const used = new Set(taken);
+  const used = new Set([...taken, ...RESERVED_KEYS]);
   if (!used.has(base)) return base;
   for (let number = 2; ; number += 1) {
     const candidate = `${base}_${number}`;

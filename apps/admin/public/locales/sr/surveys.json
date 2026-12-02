@@ -202,7 +202,8 @@
     "choiceLabelTooLong": "Skratite izbor na najviše {{limit}} znakova.",
     "choiceLabelDuplicate": "Drugi izbor ima ovaj naziv.",
     "synonymsTooMany": "Izbor može da ima najviše {{limit}} drugih reči.",
-    "synonymTooLong": "Skratite svaku od drugih reči na najviše {{limit}} znakova."
+    "synonymTooLong": "Skratite svaku od drugih reči na najviše {{limit}} znakova.",
+    "synonymDuplicate": "Drugi izbor već koristi jednu od ovih reči."
   },
   "condition": {
     "question": "Pitanje",

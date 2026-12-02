@@ -202,7 +202,8 @@
     "choiceLabelTooLong": "Limitez le choix à {{limit}} caractères.",
     "choiceLabelDuplicate": "Un autre choix porte ce nom.",
     "synonymsTooMany": "Un choix peut avoir jusqu'à {{limit}} autres mots.",
-    "synonymTooLong": "Limitez chaque autre mot à {{limit}} caractères."
+    "synonymTooLong": "Limitez chaque autre mot à {{limit}} caractères.",
+    "synonymDuplicate": "Un autre choix porte déjà l'un de ces mots."
   },
   "condition": {
     "question": "Question",

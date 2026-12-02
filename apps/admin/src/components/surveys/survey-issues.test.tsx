@@ -36,7 +36,7 @@ const brokenDrafts: SurveyDefinition[] = [
     question("many_choices", { type: "single_choice", choices: Array.from({ length: 11 }, (_, index) => choice(`c${index}`)) }),
     question("bad_choices", {
       type: "multiple_choice",
-      choices: [choice(""), choice("Bad Key"), choice("twin"), choice("twin", { label: "other" }), choice("unnamed", { label: "" }), choice("wordy", { label: long(61) }), choice("first", { label: "Same" }), choice("second", { label: "same" }), choice("chatty", { synonyms: Array.from({ length: 9 }, (_, index) => `word ${index}`) }), choice("long_word", { synonyms: [long(41)] })],
+      choices: [choice(""), choice("Bad Key"), choice("twin"), choice("twin", { label: "other" }), choice("unnamed", { label: "" }), choice("wordy", { label: long(61) }), choice("first", { label: "Same" }), choice("second", { label: "same" }), choice("chatty", { synonyms: Array.from({ length: 9 }, (_, index) => `word ${index}`) }), choice("long_word", { synonyms: [long(41), "Chatty"] })],
     }),
   ]),
   withQuestions([
@@ -81,6 +81,12 @@ describe("the sentences for what a draft still needs", () => {
       expect(text, where).not.toMatch(/\{\{|\}\}/);
       if (issue.limit !== undefined && String(sentence(key)).includes("{{limit}}")) expect(text, where).toContain(String(issue.limit));
     }
+  });
+
+  it("says that another word names another choice too", () => {
+    const issue = everyIssue().find((entry) => entry.path.endsWith(".synonyms.1") && entry.code === "duplicate");
+    expect(issue).toBeDefined();
+    expect(surveyIssueText(issue!, t)).toBe(en.issues.synonymDuplicate);
   });
 
   it("falls back to a general sentence for a check it doesn't know", () => {

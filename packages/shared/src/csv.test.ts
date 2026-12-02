@@ -36,12 +36,30 @@ describe("a cell of a CSV file", () => {
     expect(csvCell("@SUM(A1:A9)")).toBe("'@SUM(A1:A9)");
     // Also behind spaces, and behind a tab or a carriage return, which some spreadsheets skip.
     expect(csvCell("  =cmd|' /C calc'!A0")).toBe("'  =cmd|' /C calc'!A0");
-    expect(csvCell("\t=1+1")).toBe("'\t=1+1");
+    // A reader that starts a cell at the tab finds an apostrophe there as well.
+    expect(csvCell("\t=1+1")).toBe("'\t'=1+1");
     expect(csvCell("\rtext")).toBe(`"'\rtext"`);
     expect(csvCell('=HYPERLINK("http://example.com","x")')).toBe(`"'=HYPERLINK(""http://example.com"",""x"")"`);
     // A sign in the middle starts nothing.
     expect(csvCell("5 - 3 = 2")).toBe("5 - 3 = 2");
     expect(csvCell("name@example.com")).toBe("name@example.com");
+  });
+
+  it("never starts a formula where another reader would start a cell: after a semicolon, a tab or a line break", () => {
+    // A spreadsheet that splits at semicolons would put "=cmd..." in a cell of its own.
+    expect(csvCell("thanks;=cmd|' /C calc'!A0")).toBe("thanks;'=cmd|' /C calc'!A0");
+    expect(csvCell("wait; -5 minutes")).toBe("wait; '-5 minutes");
+    expect(csvCell("a\t+1")).toBe("a\t'+1");
+    expect(csvCell(";@SUM(A1)")).toBe(";'@SUM(A1)");
+    // One that doesn't see the quotes starts a new row at the line break.
+    expect(csvCell("one\n=two")).toBe(`"one\n'=two"`);
+    expect(csvCell("one\r\n -two")).toBe(`"one\r\n '-two"`);
+    // Each place in a text, and its start as before.
+    expect(csvCell("=1;=2;\t=3")).toBe("'=1;'=2;\t'=3");
+    // A semicolon, a tab or a line break before anything else changes nothing.
+    expect(csvCell("first; second")).toBe("first; second");
+    expect(csvCell("a;b@example.com")).toBe("a;b@example.com");
+    expect(csvCell("one\ntwo - three")).toBe('"one\ntwo - three"');
   });
 
   it("drops a NUL character", () => {
