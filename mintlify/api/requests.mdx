@@ -38,6 +38,10 @@ Some list endpoints take filters as query parameters. Filters combine with each 
 | `GET /contacts` | `name` | Contacts whose name contains this text, ignoring case. Up to 200 characters. |
 | `GET /appointments` | `status`, `starts_after`, `starts_before` | Appointments with that status or start time |
 | `GET /messages` | `status` | Messages that are `open` or `done` |
+| `GET /surveys` | `archived` | With `true`, the archived surveys instead of the ones in use |
+| `GET /surveys/{survey_id}/responses` | `start_date`, `end_date` | Responses that started on those days. Send `YYYY-MM-DD`: a day runs from midnight to midnight in the business's time zone. |
+| `GET /surveys/{survey_id}/responses` | `channel`, `receptionist_id`, `qr_link_id`, `language`, `cohort_id` | Responses from that channel, receptionist, QR link or language, or in that cohort |
+| `GET /surveys/{survey_id}/responses` | `include_tests`, `include_repeats` | With `true`, also your team's test conversations, or what people answered again within the survey's `repeat_days` |
 
 To list yesterday's calls for a business in Toronto:
 
@@ -59,6 +63,7 @@ Network errors can leave you unsure whether a request worked. Send an `Idempoten
 - `POST /rules`
 - `POST /billing/checkout`
 - `POST /widget-keys`
+- `POST /surveys`
 - `POST /phone-numbers/claims` and `POST /phone-numbers/{phone_number_id}/replace`, which require it
 - `POST /team/invitations` and `POST /team/claim-link`, which require it
 
