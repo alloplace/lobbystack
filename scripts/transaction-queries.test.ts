@@ -123,9 +123,10 @@ describe("queries on one transaction", () => {
     `)).toEqual([]);
   });
 
+  // It reads every source file in the repository, which can pass Vitest's 5 s default on a busy runner.
   it("keeps every transaction's queries in order", () => {
     const violations = sourceDirectories.flatMap(sourceFiles)
       .flatMap((path) => concurrentTransactionQueries(readFileSync(join(root, path), "utf8"), path).map((line) => `${path}:${line}`));
     expect(violations).toEqual([]);
-  });
+  }, 60_000);
 });
