@@ -25,12 +25,12 @@ describe("what the survey pages say when the server refuses a change", () => {
 
   it("has a sentence of its own for every refusal the surveys API sends", () => {
     // The codes packages/domain/src/server/surveys and the routes refuse with.
-    const codes = ["survey_not_found", "survey_archived", "survey_draft_conflict", "survey_limit", "survey_incomplete", "survey_not_published", "survey_published", "survey_too_large", "survey_too_long_for_calls", "receptionist_not_found", "default_receptionist", "receptionist_has_survey", "invalid_name", "invalid_repeat_days", "cohort_not_found", "cohort_limit", "cohort_name_taken", "cohort_rule_invalid", "survey_first_draft_empty", "survey_first_draft_rate_limited", "ai_provider_unavailable"];
+    const codes = ["survey_not_found", "survey_archived", "survey_draft_conflict", "survey_limit", "survey_incomplete", "survey_not_published", "survey_published", "survey_too_large", "survey_too_long_for_calls", "receptionist_not_found", "default_receptionist", "receptionist_has_survey", "invalid_name", "invalid_repeat_days", "cohort_not_found", "cohort_limit", "cohort_name_taken", "cohort_rule_invalid", "survey_first_draft_empty", "survey_first_draft_rate_limited", "ai_provider_unavailable", "survey_template_not_found"];
     const sentences = codes.map((code) => surveyErrorMessage(refused(code), t));
     expect(new Set(sentences).size).toBe(codes.length);
     for (const text of sentences) {
       expect(text).not.toBe(en.errors.generic);
-      expect(text).not.toMatch(/\{\{|\}\}|^errors\.|^cohorts\./);
+      expect(text).not.toMatch(/\{\{|\}\}|^errors\.|^cohorts\.|^templates\./);
     }
   });
 
@@ -55,5 +55,13 @@ describe("what the survey pages say when the server refuses a change", () => {
     expect(surveyErrorMessage(refused("survey_archived", "err_123"), t)).toBe(en.errors.archived);
     // A first draft the model couldn't write is a logged failure, so it has no sentence of its own.
     expect(surveyErrorMessage(refused("survey_first_draft_failed", "err_123"), t)).toBe(`${en.errors.generic} Error ID: err_123`);
+  });
+
+  it("says what failed in the words a page asks for, where it knows better than a general message", () => {
+    const install = "templates.errors.install";
+    expect(surveyErrorMessage(refused("not_found"), t, install)).toBe(en.templates.errors.install);
+    expect(surveyErrorMessage(refused(undefined, "err_123"), t, install)).toBe(`${en.templates.errors.install} Error ID: err_123`);
+    expect(surveyErrorMessage(refused("survey_limit"), t, install)).toBe(`A business can keep up to ${MAX_SURVEYS_PER_BUSINESS} surveys. Archive one to add another.`);
+    expect(surveyErrorMessage(refused("survey_template_not_found"), t, install)).toBe(en.templates.errors.gone);
   });
 });

@@ -28,6 +28,7 @@
     "notPublished": "Još nije objavljena",
     "unpublishedChanges": "Neobjavljene izmene",
     "empty": "Još nema anketa. Dodajte jednu da biste počeli da postavljate svoja pitanja.",
+    "emptyTemplates": "Još nema anketa. Instalirajte šablon ispod ili dodajte praznu anketu.",
     "emptyArchived": "Nema arhiviranih anketa.",
     "emptyViewer": "Još nema anketa. Vlasnik ili administrator firme može da doda jednu.",
     "moreOptions": "Još opcija: {{name}}"
@@ -100,6 +101,56 @@
       "empty": "U onome što ste napisali nije nađeno ništa o čemu bi se pitalo. Recite šta želite da saznate, ili navedite svoja pitanja.",
       "rateLimited": "Traženo je mnogo nacrta za kratko vreme. Pokušajte kasnije, ili napišite anketu sami.",
       "unavailable": "Nacrt trenutno ne može da se napiše. Anketu i dalje možete da napišete sami."
+    }
+  },
+  "templates": {
+    "title": "Šabloni anketa",
+    "description": "Gotove ankete. Pregledajte jednu, pa instalirajte kopiju koju možete da menjate po svojoj volji.",
+    "browse": "Pregledaj šablone",
+    "filter": "Vrsta delatnosti",
+    "all": "Sve vrste",
+    "unavailable": "Šabloni trenutno ne mogu da se učitaju. Pokušajte ponovo za trenutak.",
+    "columns": {
+      "template": "Šablon",
+      "for": "Za",
+      "length": "Trajanje",
+      "actions": "Radnje"
+    },
+    "length": "{{questions}} · {{minutes}}",
+    "minutes_one": "oko {{count}} minut",
+    "minutes_few": "oko {{count}} minuta",
+    "minutes_other": "oko {{count}} minuta",
+    "groups": {
+      "general": "Svaka delatnost",
+      "property": "Upravljanje nekretninama",
+      "real_estate": "Promet nekretnina",
+      "home_services": "Usluge za dom",
+      "auto": "Auto-servisi",
+      "personal_services": "Lične usluge",
+      "hospitality": "Ugostiteljstvo"
+    },
+    "preview": "Pregled",
+    "previewNamed": "Pregled: {{name}}",
+    "install": "Instaliraj",
+    "installNamed": "Instaliraj: {{name}}",
+    "installing": "Šablon se instalira",
+    "installed": "Instalirano. Ova kopija je vaša: izmenite šta god želite, izaberite ko postavlja pitanja, pa je objavite.",
+    "errors": {
+      "gone": "Ovaj šablon više nije dostupan.",
+      "install": "Šablon nije mogao da se instalira. Pokušajte ponovo."
+    },
+    "dialog": {
+      "language": "Jezik ankete",
+      "languageHint": "Instalacija kopira anketu na ovom jeziku.",
+      "notice": "Zatim recepcioner kaže da je veštačka inteligencija i da se razgovor snima, pa pita da li može da počne.",
+      "scale": "{{min}} znači {{low}}, {{max}} znači {{high}}.",
+      "required": "Postavlja se ponovo ako odgovor nije jasan.",
+      "onlyIf": "Postavlja se samo ako {{condition}}.",
+      "consent": "Pita da li tim sme ponovo da kontaktira osobu. Rezultati pokazuju ko je odgovorio tek posle odgovora „da”.",
+      "instead": "Umesto toga, ako {{condition}}:",
+      "loading": "Šablon se učitava",
+      "unavailable": "Šablon trenutno ne može da se učita. Pokušajte ponovo za trenutak.",
+      "close": "Zatvori"
     }
   },
   "toast": {

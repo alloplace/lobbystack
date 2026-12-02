@@ -15,6 +15,8 @@ import AgentSurveysPage from "./page";
 vi.mock("next/navigation", async () => (await import("@/lib/navigation-testing")).nextNavigationMock);
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
+// The template library is off, as on a deployment that never set SURVEY_TEMPLATES_ENABLED: template-library.test.tsx has it on.
+vi.mock("@lobbystack/domain", () => ({ isSurveyTemplatesEnabled: () => false }));
 
 beforeEach(() => { testNavigation.reset("/agent/surveys"); });
 afterEach(() => {

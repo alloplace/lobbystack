@@ -28,6 +28,7 @@
     "notPublished": "Aún sin publicar",
     "unpublishedChanges": "Cambios sin publicar",
     "empty": "Aún no hay encuestas. Agregue una para empezar a hacer sus preguntas.",
+    "emptyTemplates": "Aún no hay encuestas. Instale una plantilla más abajo o agregue una encuesta vacía.",
     "emptyArchived": "No hay encuestas archivadas.",
     "emptyViewer": "Aún no hay encuestas. Un propietario o administrador del negocio puede agregar una.",
     "moreOptions": "Más opciones para {{name}}"
@@ -100,6 +101,56 @@
       "empty": "No se encontró nada que preguntar en lo que escribió. Diga qué quiere saber, o haga una lista de sus preguntas.",
       "rateLimited": "Se pidieron muchos borradores en poco tiempo. Inténtelo más tarde, o escriba la encuesta usted mismo.",
       "unavailable": "Ahora no se puede escribir un borrador. Aún puede escribir la encuesta usted mismo."
+    }
+  },
+  "templates": {
+    "title": "Plantillas de encuesta",
+    "description": "Encuestas listas para usar. Vea una vista previa y luego instale una copia que podrá cambiar a su gusto.",
+    "browse": "Ver plantillas",
+    "filter": "Tipo de negocio",
+    "all": "Todos los tipos",
+    "unavailable": "No se pudieron cargar las plantillas. Inténtelo de nuevo en un momento.",
+    "columns": {
+      "template": "Plantilla",
+      "for": "Para",
+      "length": "Duración",
+      "actions": "Acciones"
+    },
+    "length": "{{questions}} · {{minutes}}",
+    "minutes_one": "alrededor de {{count}} minuto",
+    "minutes_many": "alrededor de {{count}} minutos",
+    "minutes_other": "alrededor de {{count}} minutos",
+    "groups": {
+      "general": "Cualquier negocio",
+      "property": "Administración de propiedades",
+      "real_estate": "Bienes raíces",
+      "home_services": "Servicios para el hogar",
+      "auto": "Taller mecánico",
+      "personal_services": "Servicios personales",
+      "hospitality": "Restaurantes y hostelería"
+    },
+    "preview": "Vista previa",
+    "previewNamed": "Vista previa de {{name}}",
+    "install": "Instalar",
+    "installNamed": "Instalar {{name}}",
+    "installing": "Instalando la plantilla",
+    "installed": "Instalada. Esta copia es suya: cambie lo que quiera, elija quién pregunta y luego publíquela.",
+    "errors": {
+      "gone": "Esta plantilla ya no está disponible.",
+      "install": "No se pudo instalar la plantilla. Inténtelo de nuevo."
+    },
+    "dialog": {
+      "language": "Idioma de la encuesta",
+      "languageHint": "Al instalarla se copia la encuesta en este idioma.",
+      "notice": "Después, la recepcionista dice que es una IA y que la conversación se graba, y pregunta si puede empezar.",
+      "scale": "{{min}} significa {{low}}, {{max}} significa {{high}}.",
+      "required": "Se vuelve a hacer si la respuesta no es clara.",
+      "onlyIf": "Solo se hace si {{condition}}.",
+      "consent": "Pregunta si el equipo puede volver a contactar a la persona. Los resultados muestran quién respondió solo después de un sí.",
+      "instead": "En su lugar, si {{condition}}:",
+      "loading": "Cargando la plantilla",
+      "unavailable": "No se pudo cargar la plantilla. Inténtelo de nuevo en un momento.",
+      "close": "Cerrar"
     }
   },
   "toast": {

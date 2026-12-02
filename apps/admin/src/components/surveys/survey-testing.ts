@@ -1,13 +1,16 @@
 import { vi } from "vitest";
 
 import { emptySurveyDefinition, sameSurveyDefinition, validateSurveyDefinition, SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
+import { findSurveyTemplate, surveyTemplateDefinition, surveyTemplateLocale, surveyTemplateLocales, type SurveyTemplateLocale } from "@lobbystack/survey-templates";
 
 import type { ReceptionistOption } from "../receptionists/receptionist-choices";
 import type { SurveyDetail, SurveyRow } from "./survey-queries";
+import type { SurveyTemplateSummary } from "./survey-template-queries";
 
 // What the survey tests share: a small survey that can be published, rows and
-// details as the API gives them, and a stand-in for /api/surveys that keeps
-// its surveys between requests, so a test reads back what it saved.
+// details as the API gives them, templates of the library as its list gives
+// them, and a stand-in for /api/surveys that keeps its surveys between
+// requests, so a test reads back what it saved.
 
 /** A clinic's visit survey with nothing left to finish: a score, a follow-up after a low one, a choice and a closing by answer. */
 export function visitDraft(): SurveyDefinition {
@@ -85,10 +88,28 @@ export function receptionist(name: string, values: Partial<ReceptionistOption> =
   return { id: `00000000-0000-4000-8000-${(0xa000 + receptionists).toString(16).padStart(12, "0")}`, name, description: "", handle: null, isDefault: false, status: "active", listed: true, sortOrder: receptionists, locale: null, knowledgeScope: "audience", ...values };
 }
 
+/** A template of the library as GET /api/surveys/templates lists it, read from the template package itself. */
+export function templateSummary(key: string, values: Partial<SurveyTemplateSummary> = {}): SurveyTemplateSummary {
+  const template = findSurveyTemplate(key);
+  if (!template) throw new Error(`No survey template has the key ${key}.`);
+  const { questions, maxMinutes } = template.definitions.en;
+  return { key, version: template.version, group: template.group, ownGroup: false, names: { ...template.names }, summaries: { ...template.summaries }, questionCount: questions.length, maxMinutes, locales: surveyTemplateLocales(template), ...values };
+}
+
 export type SurveyApiCall = { method: string; path: string; query: URLSearchParams; body: Record<string, unknown> | undefined };
 type Reply = { status: number; body: unknown };
 
 const asRow = ({ draft: _draft, draftRevision: _revision, draftIssues: _issues, published: _published, ...row }: SurveyDetail): SurveyRow => row;
+
+type FakeApiOptions = {
+  surveys?: SurveyDetail[];
+  receptionists?: ReceptionistOption[];
+  /** The templates the library lists, in its order. */
+  templates?: SurveyTemplateSummary[];
+  /** The language the business's calls open in, which a template's preview and install start from. */
+  callLocale?: string;
+  reply?: (call: SurveyApiCall) => Reply | undefined | Promise<Reply | undefined>;
+};
 
 /**
  * A stand-in for the surveys API and the receptionist choices the pages
@@ -96,9 +117,10 @@ const asRow = ({ draft: _draft, draftRevision: _revision, draftIssues: _issues, 
  * every change, and records each request. `reply` answers a request itself,
  * for the refusals a test is about, at once or when the test lets it.
  */
-export function fakeSurveyApi(options: { surveys?: SurveyDetail[]; receptionists?: ReceptionistOption[]; reply?: (call: SurveyApiCall) => Reply | undefined | Promise<Reply | undefined> } = {}) {
+export function fakeSurveyApi(options: FakeApiOptions = {}) {
   const surveys = new Map((options.surveys ?? []).map((survey) => [survey.id, survey]));
   const calls: SurveyApiCall[] = [];
+  let installs = 0;
   const save = (survey: SurveyDetail) => { surveys.set(survey.id, survey); return Response.json({ survey }); };
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const address = new URL(url, "https://admin.example.invalid");
@@ -107,6 +129,23 @@ export function fakeSurveyApi(options: { surveys?: SurveyDetail[]; receptionists
     const replied = await options.reply?.(call);
     if (replied) return Response.json(replied.body, { status: replied.status });
     if (call.path === "/api/receptionists/choices") return Response.json({ receptionists: options.receptionists ?? [] });
+    if (call.path === "/api/surveys/templates") return Response.json({ templates: options.templates ?? [] });
+    if (call.path.startsWith("/api/surveys/templates/")) {
+      const key = decodeURIComponent(call.path.split("/").at(-1) ?? "");
+      const listed = options.templates?.find((entry) => entry.key === key);
+      const template = listed ? findSurveyTemplate(key) : undefined;
+      if (!listed || !template) return Response.json({ error: "Survey template not found.", code: "survey_template_not_found" }, { status: 404 });
+      const asked = (call.method === "GET" ? call.query.get("locale") : call.body?.locale) ?? undefined;
+      if (typeof asked === "string" && !(surveyTemplateLocales(template) as string[]).includes(asked)) return Response.json({ error: "Not a language of this template.", code: "invalid_locale" }, { status: 400 });
+      const locale = typeof asked === "string" ? asked as SurveyTemplateLocale : surveyTemplateLocale(template, options.callLocale ?? "en");
+      const definition = surveyTemplateDefinition(template, locale);
+      if (call.method === "GET") return Response.json({ template: { ...listed, locale, definition } });
+      installs += 1;
+      const taken = [...surveys.values()].some((survey) => survey.name.toLowerCase() === template.names[locale].toLowerCase());
+      const created = surveyDetail(`e${installs}`, taken ? `${template.names[locale]} 2` : template.names[locale], { draft: definition });
+      surveys.set(created.id, created);
+      return Response.json({ survey: created }, { status: 201 });
+    }
     if (call.path === "/api/surveys" && call.method === "GET") {
       const archived = call.query.get("view") === "archived";
       return Response.json({ surveys: [...surveys.values()].filter((survey) => (survey.status === "archived") === archived).map(asRow) });

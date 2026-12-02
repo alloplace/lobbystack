@@ -26,6 +26,7 @@
     "notPublished": "Not published yet",
     "unpublishedChanges": "Unpublished changes",
     "empty": "No surveys yet. Add one to start asking your questions.",
+    "emptyTemplates": "No surveys yet. Install a template below, or add an empty survey.",
     "emptyArchived": "No archived surveys.",
     "emptyViewer": "No surveys yet. An owner or admin of the business can add one.",
     "moreOptions": "More options for {{name}}"
@@ -97,6 +98,55 @@
       "empty": "Nothing to ask about was found in what you wrote. Say what you want to learn, or list your questions.",
       "rateLimited": "Many drafts were asked for in a short time. Try again later, or write the survey yourself.",
       "unavailable": "A draft can't be written right now. You can still write the survey yourself."
+    }
+  },
+  "templates": {
+    "title": "Survey templates",
+    "description": "Ready-made surveys. Preview one, then install a copy that is yours to change.",
+    "browse": "Browse templates",
+    "filter": "Kind of business",
+    "all": "All kinds",
+    "unavailable": "The templates couldn't be loaded. Try again in a moment.",
+    "columns": {
+      "template": "Template",
+      "for": "For",
+      "length": "Length",
+      "actions": "Actions"
+    },
+    "length": "{{questions}} · {{minutes}}",
+    "minutes_one": "about {{count}} minute",
+    "minutes_other": "about {{count}} minutes",
+    "groups": {
+      "general": "Any business",
+      "property": "Property management",
+      "real_estate": "Real estate",
+      "home_services": "Home services",
+      "auto": "Auto repair",
+      "personal_services": "Personal services",
+      "hospitality": "Restaurants and hospitality"
+    },
+    "preview": "Preview",
+    "previewNamed": "Preview {{name}}",
+    "install": "Install",
+    "installNamed": "Install {{name}}",
+    "installing": "Installing the template",
+    "installed": "Installed. This copy is yours: change anything, choose who asks, then publish.",
+    "errors": {
+      "gone": "This template is no longer available.",
+      "install": "The template couldn't be installed. Try again."
+    },
+    "dialog": {
+      "language": "Language of the survey",
+      "languageHint": "Install copies the survey in this language.",
+      "notice": "Then the receptionist says that it is an AI and that the conversation is recorded, and asks whether to start.",
+      "scale": "{{min}} means {{low}}, {{max}} means {{high}}.",
+      "required": "Asked again when the answer is unclear.",
+      "onlyIf": "Only asked when {{condition}}.",
+      "consent": "Asks whether the team may follow up. The results show who answered only after a yes.",
+      "instead": "Instead, when {{condition}}:",
+      "loading": "Loading the template",
+      "unavailable": "The template couldn't be loaded. Try again in a moment.",
+      "close": "Close"
     }
   },
   "toast": {

@@ -28,6 +28,7 @@
     "notPublished": "Pas encore publié",
     "unpublishedChanges": "Modifications non publiées",
     "empty": "Aucun sondage pour l'instant. Ajoutez-en un pour commencer à poser vos questions.",
+    "emptyTemplates": "Aucun sondage pour l'instant. Installez un modèle ci-dessous ou ajoutez un sondage vide.",
     "emptyArchived": "Aucun sondage archivé.",
     "emptyViewer": "Aucun sondage pour l'instant. Un propriétaire ou un administrateur de l'entreprise peut en ajouter un.",
     "moreOptions": "Plus d'options pour {{name}}"
@@ -100,6 +101,56 @@
       "empty": "Rien à demander n'a été trouvé dans ce que vous avez écrit. Dites ce que vous voulez apprendre, ou donnez la liste de vos questions.",
       "rateLimited": "Beaucoup de brouillons ont été demandés en peu de temps. Réessayez plus tard, ou rédigez le sondage vous-même.",
       "unavailable": "Un brouillon ne peut pas être rédigé pour le moment. Vous pouvez toujours rédiger le sondage vous-même."
+    }
+  },
+  "templates": {
+    "title": "Modèles de sondage",
+    "description": "Des sondages prêts à l'emploi. Prévisualisez-en un, puis installez une copie que vous pourrez modifier à votre guise.",
+    "browse": "Parcourir les modèles",
+    "filter": "Type d'entreprise",
+    "all": "Tous les types",
+    "unavailable": "Impossible de charger les modèles. Réessayez dans un instant.",
+    "columns": {
+      "template": "Modèle",
+      "for": "Pour",
+      "length": "Durée",
+      "actions": "Actions"
+    },
+    "length": "{{questions}} · {{minutes}}",
+    "minutes_one": "environ {{count}} minute",
+    "minutes_many": "environ {{count}} minutes",
+    "minutes_other": "environ {{count}} minutes",
+    "groups": {
+      "general": "Toute entreprise",
+      "property": "Gestion immobilière",
+      "real_estate": "Immobilier",
+      "home_services": "Services à domicile",
+      "auto": "Réparation automobile",
+      "personal_services": "Services personnels",
+      "hospitality": "Restauration et hôtellerie"
+    },
+    "preview": "Aperçu",
+    "previewNamed": "Aperçu de {{name}}",
+    "install": "Installer",
+    "installNamed": "Installer {{name}}",
+    "installing": "Installation du modèle",
+    "installed": "Installé. Cette copie est à vous : modifiez ce que vous voulez, choisissez qui pose les questions, puis publiez.",
+    "errors": {
+      "gone": "Ce modèle n'est plus disponible.",
+      "install": "Impossible d'installer le modèle. Réessayez."
+    },
+    "dialog": {
+      "language": "Langue du sondage",
+      "languageHint": "L'installation copie le sondage dans cette langue.",
+      "notice": "La réceptionniste dit ensuite qu'elle est une IA et que la conversation est enregistrée, puis demande si elle peut commencer.",
+      "scale": "{{min}} signifie {{low}}, {{max}} signifie {{high}}.",
+      "required": "Reposée si la réponse n'est pas claire.",
+      "onlyIf": "Posée seulement si {{condition}}.",
+      "consent": "Demande si l'équipe peut recontacter la personne. Les résultats ne montrent qui a répondu qu'après un oui.",
+      "instead": "À la place, si {{condition}} :",
+      "loading": "Chargement du modèle",
+      "unavailable": "Impossible de charger le modèle. Réessayez dans un instant.",
+      "close": "Fermer"
     }
   },
   "toast": {

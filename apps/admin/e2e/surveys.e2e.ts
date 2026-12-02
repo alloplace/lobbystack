@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { billingAccounts, businesses, createDatabaseClient, surveyPlacements, surveys, surveyVersions } from "@lobbystack/db";
 import { surveyFirstDraftFrom } from "@lobbystack/shared";
+import { findSurveyTemplate, SURVEY_TEMPLATE_KEYS } from "@lobbystack/survey-templates";
 
 import agent from "../public/locales/en/agent.json" with { type: "json" };
 import onboarding from "../public/locales/en/onboarding.json" with { type: "json" };
@@ -111,7 +112,8 @@ test("an owner writes a survey, publishes it for a receptionist of its own, then
     await expect(page.getByRole("heading", { level: 1, name: agent.sections.surveys.title, exact: true })).toBeVisible();
     const labels = (await sidebar.getByRole("link").allInnerTexts()).map((label) => label.trim());
     expect(labels.indexOf(agent.sections.surveys.title)).toBe(labels.indexOf(agent.sections.rules.title) + 1);
-    await expect(page.getByText(copy.table.empty, { exact: true })).toBeVisible();
+    // The journeys' server has the template library on, so an empty list points to it.
+    await expect(page.getByText(copy.table.emptyTemplates, { exact: true })).toBeVisible();
 
     // A new survey is a draft with everything still to write, and the editor lists it.
     const surveyId = await addSurvey("Visit survey");
@@ -405,6 +407,72 @@ test("an owner has AI write a survey's first draft, changes it, saves it and pub
     await expect(page.getByText(copy.toast.publishedUnassigned, { exact: true })).toBeVisible();
     await expect(offer).toHaveCount(0);
     await expect(page.getByText(copy.firstDraft.title, { exact: true })).toHaveCount(0);
+  } finally {
+    await removeFixtures(database, email, businessId);
+    await database.pool.end();
+  }
+});
+
+test("an owner previews a template, installs a copy with one click and publishes it unchanged", async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const database = migrator();
+  const email = `${prefix}-template-${randomUUID()}@example.invalid`;
+  let businessId: string | undefined;
+  try {
+    businessId = await signUpWithBusiness(page, testInfo, database, email, `Kitsilano Realty ${randomUUID().slice(0, 8)}`);
+    // A real estate agency, as the industry step would have it: its own templates come first.
+    await database.db.update(businesses).set({ industry: "real_estate_agent" }).where(eq(businesses.id, businessId));
+    const template = findSurveyTemplate("customer_satisfaction")!;
+    const library = page.getByRole("region", { name: copy.templates.title, exact: true });
+    const names = library.locator("tbody tr td:first-child button");
+    const dialog = page.getByRole("dialog", { name: template.names.en, exact: true });
+
+    // An empty list points to the library, and the button beside New survey jumps to it.
+    await page.goto("/agent/surveys");
+    await expect(page.getByText(copy.table.emptyTemplates, { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: copy.templates.browse, exact: true }).click();
+    await expect(page).toHaveURL(/\/agent\/surveys#survey-templates$/);
+    await expect(library.getByRole("heading", { level: 2, name: copy.templates.title, exact: true })).toBeInViewport();
+    await expect(names).toHaveCount(SURVEY_TEMPLATE_KEYS.length);
+    expect((await names.allInnerTexts()).slice(0, 3)).toEqual(["Showing feedback", "Open house visitors", "After the sale"]);
+    await page.screenshot({ path: testInfo.outputPath("survey-template-library.png"), fullPage: true });
+
+    // The preview reads the whole survey as it is heard, in English, and in French on request.
+    await library.getByRole("button", { name: fill(copy.templates.previewNamed, { name: template.names.en }), exact: true }).click();
+    await expect(dialog.getByText(template.definitions.en.opening, { exact: true })).toBeVisible();
+    await expect(dialog.locator("[data-question]")).toHaveCount(template.definitions.en.questions.length);
+    await expect(dialog.getByText(template.definitions.en.questions[0]!.ask, { exact: true })).toBeVisible();
+    const language = dialog.getByRole("combobox", { name: copy.templates.dialog.language, exact: true });
+    await expect(language).toHaveValue("en");
+    await language.selectOption("fr");
+    await expect(dialog.getByText(template.definitions.fr!.opening, { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("survey-template-preview.png") });
+    // The dialog's corner X is named Close too: the button under the survey is the last of the two.
+    await dialog.getByRole("button", { name: copy.templates.dialog.close, exact: true }).last().click();
+    await expect(dialog).toBeHidden();
+
+    // One click on the row installs the copy in the language the business's calls open in, and opens the editor on it.
+    const installed = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/surveys/templates/customer_satisfaction" && response.request().method() === "POST");
+    await library.getByRole("button", { name: fill(copy.templates.installNamed, { name: template.names.en }), exact: true }).click();
+    const response = await installed;
+    expect(response.status()).toBe(201);
+    const surveyId = (await response.json() as { survey: { id: string } }).survey.id;
+    await expect(page).toHaveURL(new RegExp(`/agent/surveys/${surveyId}$`));
+    await expect(page.getByText(copy.templates.installed, { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: template.names.en, exact: true })).toBeVisible();
+    await expect(page.getByLabel(copy.fields.opening, { exact: true })).toHaveValue(template.definitions.en.opening);
+    await expect(page.locator("#survey-issues")).toHaveCount(0);
+    const [row] = await database.db.select().from(surveys).where(eq(surveys.id, surveyId));
+    expect(row).toEqual(expect.objectContaining({ businessId, name: template.names.en, status: "draft", currentVersionId: null }));
+    expect(row!.draft).toEqual(template.definitions.en);
+
+    // The copy is the business's own survey, ready to publish without a change.
+    const published = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/surveys/${surveyId}` && response.request().method() === "POST");
+    await headerButton(page, copy.editor.publish).click();
+    expect((await published).ok()).toBe(true);
+    await expect(page.getByText(copy.toast.publishedUnassigned, { exact: true })).toBeVisible();
+    const versions = await database.db.select().from(surveyVersions).where(eq(surveyVersions.surveyId, surveyId));
+    expect(versions.map((version) => [version.version, version.definition])).toEqual([[1, template.definitions.en]]);
   } finally {
     await removeFixtures(database, email, businessId);
     await database.pool.end();

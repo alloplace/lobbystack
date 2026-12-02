@@ -32,6 +32,7 @@ const keysByCode: Record<string, string> = {
   cohort_limit: "cohorts.errors.limit",
   cohort_name_taken: "cohorts.errors.nameTaken",
   cohort_rule_invalid: "cohorts.errors.ruleInvalid",
+  survey_template_not_found: "templates.errors.gone",
 };
 
 /** The code the server sent with a refusal, if it sent one. */
@@ -40,11 +41,11 @@ export function surveyErrorCode(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
-/** Explains a refused survey change in the dashboard's language. */
-export function surveyErrorMessage(error: unknown, t: Translate): string {
+/** Explains a refused survey change in the dashboard's language, with `fallback` for a refusal the pages don't know. */
+export function surveyErrorMessage(error: unknown, t: Translate, fallback = "errors.generic"): string {
   const code = surveyErrorCode(error);
   if (code && Object.hasOwn(keysByCode, code)) return t(keysByCode[code]!, limits);
   const errorId = typeof error === "object" && error !== null ? (error as { errorId?: unknown }).errorId : undefined;
-  if (typeof errorId === "string" && errorId) return t("errors.withErrorId", { message: t("errors.generic", {}), errorId });
-  return t("errors.generic", {});
+  if (typeof errorId === "string" && errorId) return t("errors.withErrorId", { message: t(fallback, {}), errorId });
+  return t(fallback, {});
 }

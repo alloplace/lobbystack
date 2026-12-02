@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, MoreHorizontal, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, LayoutTemplate, MoreHorizontal, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -20,8 +20,10 @@ import { NewSurveyDialog } from "./surveys/new-survey-dialog";
 import { surveyErrorMessage } from "./surveys/survey-errors";
 import { fetchSurveys, surveyEditorPath, surveyListQueryKey, surveyListsQueryKey, surveyState, surveyUrl, type SurveyAction, type SurveyDetail, type SurveyListView, type SurveyRow, type SurveyState } from "./surveys/survey-queries";
 import { surveyResultsPath } from "./surveys/survey-results-queries";
+import { SURVEY_TEMPLATES_SECTION_ID, SurveyTemplateLibrary } from "./surveys/survey-template-library";
+import { fetchSurveyTemplates, surveyTemplatesQueryKey } from "./surveys/survey-template-queries";
 import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
+import { Button, buttonVariants } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { NativeSelect, NativeSelectOption } from "./ui/native-select";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -31,13 +33,16 @@ import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRo
 // published. A survey that was ever published links to its results. Everyone
 // on the team reads the list and the results; owners and admins add a
 // survey, open one to edit it, pause, resume, archive and restore it, and
-// delete one that was never published.
+// delete one that was never published. Where the deployment has the template
+// library on, it stands under the surveys in use, with a button beside New
+// survey that jumps to it (docs/features/surveys.md#start-from-a-template).
 
 type RowAction = Exclude<SurveyAction, "publish"> | "delete";
 
 const badgeVariants: Record<SurveyState, "default" | "secondary" | "outline"> = { draft: "outline", running: "default", unassigned: "secondary", paused: "outline", archived: "outline" };
 
-export function LiveSurveysSurface() {
+/** `templates`: whether the deployment has the template library on, as the page reads it on the server. */
+export function LiveSurveysSurface({ templates: templatesOn = false }: { templates?: boolean }) {
   const { t } = useTranslation(["surveys", "agent"]);
   const queryClient = useQueryClient();
   const viewId = useId();
@@ -51,6 +56,9 @@ export function LiveSurveysSurface() {
 
   const list = useQuery({ queryKey: surveyListQueryKey(businessId, view), queryFn: () => fetchSurveys(businessId!, view), enabled: Boolean(businessId) });
   const choices = useReceptionistChoices(businessId);
+  const templates = useQuery({ queryKey: surveyTemplatesQueryKey(businessId), queryFn: () => fetchSurveyTemplates(businessId!), enabled: Boolean(businessId) && templatesOn });
+  // Drawn while the page shows the surveys in use, once the deployment offers a template, or to say the list failed.
+  const library = templatesOn && view === "current" && (templates.isError || Boolean(templates.data?.templates.length));
 
   const act = useMutation({
     mutationFn: async ({ survey, action }: { survey: SurveyRow; action: RowAction }) => {
@@ -86,7 +94,10 @@ export function LiveSurveysSurface() {
               <NativeSelectOption value="archived">{t("page.views.archived")}</NativeSelectOption>
             </NativeSelect>
           </div>
-          {canManage ? <Button onClick={() => setAdding(true)}><Plus data-icon="inline-start" />{t("page.new")}</Button> : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {library ? <a className={buttonVariants({ variant: "outline" })} href={`#${SURVEY_TEMPLATES_SECTION_ID}`}><LayoutTemplate data-icon="inline-start" />{t("templates.browse")}</a> : null}
+            {canManage ? <Button onClick={() => setAdding(true)}><Plus data-icon="inline-start" />{t("page.new")}</Button> : null}
+          </div>
         </div>
 
         {list.isPending ? <TableCardSkeleton columns={5} /> : (
@@ -99,9 +110,11 @@ export function LiveSurveysSurface() {
             }}
             receptionists={choices.receptionists}
             surveys={list.data.surveys}
+            templatesBelow={library && !templates.isError}
             view={view}
           />
         )}
+        {library ? <SurveyTemplateLibrary businessId={business.businessId} canManage={canManage} failed={templates.isError} templates={templates.data?.templates ?? null} /> : null}
 
         <NewSurveyDialog businessId={business.businessId} onOpenChange={setAdding} open={adding} />
         <ConfirmActionDialog
@@ -125,12 +138,14 @@ type TableProps = {
   receptionists: ReceptionistOption[];
   view: SurveyListView;
   canManage: boolean;
+  /** Whether the template library stands under the table, which an empty list then points to. */
+  templatesBelow: boolean;
   /** The survey a change is under way for. */
   busyId: string | null;
   onAction: (survey: SurveyRow, action: RowAction) => void;
 };
 
-function SurveysTable({ surveys, receptionists, view, canManage, busyId, onAction }: TableProps) {
+function SurveysTable({ surveys, receptionists, view, canManage, templatesBelow, busyId, onAction }: TableProps) {
   const { i18n, t } = useTranslation("surveys");
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const date = (value: string) => formatDateTime(value, locale, { dateStyle: "medium" });
@@ -192,7 +207,7 @@ function SurveysTable({ surveys, receptionists, view, canManage, busyId, onActio
             );
           }) : (
             <TableRow>
-              <TableCell className="h-24 text-center text-muted-foreground" colSpan={canManage ? 5 : 4}>{t(view === "archived" ? "table.emptyArchived" : canManage ? "table.empty" : "table.emptyViewer")}</TableCell>
+              <TableCell className="h-24 text-center text-muted-foreground" colSpan={canManage ? 5 : 4}>{t(view === "archived" ? "table.emptyArchived" : !canManage ? "table.emptyViewer" : templatesBelow ? "table.emptyTemplates" : "table.empty")}</TableCell>
             </TableRow>
           )}
         </TableBody>
