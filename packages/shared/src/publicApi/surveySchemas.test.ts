@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { MAX_RECEPTIONISTS_PER_REQUEST } from "../receptionists";
 import { SURVEY_NAME_MAX_LENGTH, SURVEY_REPEAT_DAYS_MAX } from "../surveys/definition";
+import { SURVEY_RESPONSE_RETENTION_MONTHS } from "../surveys/retention";
+import { apiOperations } from "./operations";
 import { parseApiInput } from "./schemas";
 import { apiSurveyCreateSchema, apiSurveyDefinitionInputSchema, apiSurveyDefinitionSchema, apiSurveyPublishSchema, apiSurveyUpdateSchema } from "./surveySchemas";
 
@@ -152,5 +154,12 @@ describe("the request that publishes a survey", () => {
     expect(paths(parseApiInput(apiSurveyPublishSchema, { draft_revision: 0 }))).toEqual(["draft_revision"]);
     expect(paths(parseApiInput(apiSurveyPublishSchema, { draft_revision: 1.5 }))).toEqual(["draft_revision"]);
     expect(parseApiInput(apiSurveyPublishSchema, { draft_revision: 3, draft: least })).toEqual({ ok: false, details: [{ path: "(body)", message: "Unrecognized key: \"draft\"" }] });
+  });
+});
+
+describe("what the API reference says of how long a response is kept", () => {
+  // The sentence is written out in the operation's description, so a change to the months has to change it too.
+  it("names the months after which the code deletes a response", () => {
+    expect(apiOperations.listSurveyResponses.description).toContain(`deleted ${SURVEY_RESPONSE_RETENTION_MONTHS} months after it started`);
   });
 });
