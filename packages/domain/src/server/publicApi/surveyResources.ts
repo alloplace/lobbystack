@@ -6,26 +6,29 @@ import {
   surveyAnswerText,
   type ApiSurvey,
   type ApiSurveyDefinition,
+  type ApiSurveyDefinitionInput,
   type ApiSurveyDetail,
   type ApiSurveyResponse,
   type ApiSurveyResponseCohortAssigned,
   type SurveyCondition,
   type SurveyDefinition,
   type SurveyIssue,
+  type SurveyIssueCode,
   type SurveyResultsVersion,
   type WebhookEventType,
 } from "@lobbystack/shared";
 
 import { listSurveyResponsesInTransaction, type SurveyResponseItem, type SurveyResponsePage } from "../surveys/surveyResults";
+import type { PublicApiErrorDetail } from "./errors";
 import type { Survey, SurveySummary } from "../surveys/surveys";
 
 // Surveys and their responses as the v1 API gives them (docs/features/surveys.md):
 // what its addresses answer with (surveys.ts) and what its webhook events
-// carry (webhooks.ts).
+// carry (webhooks.ts). And the other way round, a draft as a request sends it.
 //
-// A definition is kept in the editor's field names. The API gives it in its
-// own snake_case, each field written out below, so a change to how a
-// definition is kept can't change the published contract by accident.
+// A definition is kept in the editor's field names. The API gives it, and
+// takes it, in its own snake_case, each field written out below, so a change
+// to how a definition is kept can't change the published contract by accident.
 //
 // The survey modules are named one by one here, not through their index. The
 // index also holds the writes that settle a response, and those send the
@@ -66,6 +69,44 @@ export function serializeSurveyDefinition(definition: SurveyDefinition): ApiSurv
   };
 }
 
+type ApiSurveyConditionInput = ApiSurveyDefinitionInput["closings"][number]["when"];
+
+/**
+ * A draft as a request sends it, in the names the dashboard's editor sends
+ * one, so the one reader both go through (readSurveyDefinition) saves them
+ * alike. It is serializeSurveyDefinition the other way round: a draft the
+ * API gave reads back as the definition it was written from. What a request
+ * leaves out or sends as null is left out here.
+ */
+export function surveyDraftBody(draft: ApiSurveyDefinitionInput): Record<string, unknown> {
+  const condition = (when: ApiSurveyConditionInput) => ({ question: when.question, operator: when.operator, value: when.value ?? undefined });
+  return {
+    purpose: draft.purpose,
+    opening: draft.opening,
+    audience: draft.audience,
+    closing: draft.closing,
+    closings: draft.closings.map((closing) => ({ when: condition(closing.when), say: closing.say })),
+    questions: draft.questions.map((question) => ({
+      key: question.key,
+      label: question.label,
+      ask: question.ask,
+      type: question.type,
+      required: question.required,
+      choices: question.choices?.map((choice) => ({ key: choice.key, label: choice.label, synonyms: choice.synonyms })),
+      rotateChoices: question.rotate_choices,
+      min: question.min ?? undefined,
+      max: question.max ?? undefined,
+      lowLabel: question.low_label ?? undefined,
+      highLabel: question.high_label ?? undefined,
+      keypad: question.keypad,
+      sensitive: question.sensitive,
+      onlyIf: question.only_if ? condition(question.only_if) : undefined,
+      role: question.role ?? undefined,
+    })),
+    maxMinutes: draft.max_minutes,
+  };
+}
+
 /**
  * Where an issue is, in the API's names: the definition's own path with each
  * field in snake_case, so "questions.2.lowLabel" is "questions.2.low_label".
@@ -76,6 +117,31 @@ export function surveyIssueApiPath(path: string): string {
 
 function serializeIssue(issue: SurveyIssue): ApiSurveyDetail["draft_issues"][number] {
   return { path: surveyIssueApiPath(issue.path), code: issue.code, limit: issue.limit ?? null };
+}
+
+/** Each kind of issue in a sentence, with {limit} where the issue has one. Every code has its words, or this doesn't compile. */
+const issueWords: Record<SurveyIssueCode, string> = {
+  required: "Required.",
+  too_long: "Too long: up to {limit} characters.",
+  too_few: "Too few: at least {limit}.",
+  too_many: "Too many: up to {limit}.",
+  invalid: "Not a value this takes.",
+  duplicate: "Used more than once.",
+  unknown_question: "Names a question the survey doesn't have.",
+  not_earlier: "Names a question that is asked later. A question can depend only on one asked before it.",
+  operator_not_allowed: "The question's type doesn't take this comparison.",
+  value_invalid: "Not a value the question's answer can be compared with.",
+  choices_not_allowed: "Only single_choice and multiple_choice questions have choices.",
+  range_not_allowed: "Only a number question has min and max.",
+  range_invalid: "min and max must be numbers, with min no higher than max.",
+  scale_labels_not_allowed: "Only rating and nps questions have low_label and high_label.",
+  keypad_not_allowed: "This question's answer can't be pressed on a keypad.",
+  role_not_allowed: "Only a yes_no question can be the follow_up_consent question.",
+};
+
+/** A draft's issues as the details of an error: where each is, in the API's names as draft_issues gives it, its code, and the code in a sentence. */
+export function surveyIssueDetails(issues: readonly SurveyIssue[]): PublicApiErrorDetail[] {
+  return issues.map((issue) => ({ path: surveyIssueApiPath(issue.path), message: issueWords[issue.code].replace("{limit}", String(issue.limit ?? "")), code: issue.code }));
 }
 
 /** A survey as a list gives it, without its questions. */

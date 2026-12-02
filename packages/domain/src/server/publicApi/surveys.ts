@@ -1,18 +1,50 @@
-import { isSurveyDate, isUuid, normalizeSpokenLanguage, surveyResponseChannels, SURVEY_RESULTS_NONE, type ApiSurvey, type ApiSurveyDetail, type ApiSurveyResponse, type SurveyResponseChannel } from "@lobbystack/shared";
+import type { DatabaseTransaction } from "@lobbystack/db";
+import {
+  isSurveyDate,
+  isUuid,
+  normalizeSpokenLanguage,
+  surveyResponseChannels,
+  SURVEY_RESULTS_NONE,
+  type ApiSurvey,
+  type ApiSurveyCreate,
+  type ApiSurveyDetail,
+  type ApiSurveyPublish,
+  type ApiSurveyResponse,
+  type ApiSurveyUpdate,
+  type SurveyResponseChannel,
+} from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
-import { getSurveyInTransaction, listSurveyResponsesInTransaction, listSurveysInTransaction, type SurveyResultsFilter } from "../surveys";
-import { invalidRequest, notFound } from "./errors";
-import { inBusiness, type ApiCaller } from "./operations";
+import {
+  archiveSurveyInTransaction,
+  createSurveyInTransaction,
+  deleteSurveyInTransaction,
+  getSurveyInTransaction,
+  listSurveyResponsesInTransaction,
+  listSurveysInTransaction,
+  publishSurveyInTransaction,
+  readSurveyCreateInput,
+  readSurveyPatch,
+  restoreSurveyInTransaction,
+  setSurveyStatusInTransaction,
+  updateSurveyInTransaction,
+  type Survey,
+  type SurveyResultsFilter,
+} from "../surveys";
+import { conflict, invalidRequest, notFound, PublicApiError } from "./errors";
+import { audit, callerAudit, inBusiness, type ApiCaller } from "./operations";
 import { pageSize, type Page, type PageRequest } from "./resources";
-import { loadSurveyResponseResource, serializeSurvey, serializeSurveyDetail, serializeSurveyResponses } from "./surveyResources";
+import { loadSurveyResponseResource, serializeSurvey, serializeSurveyDetail, serializeSurveyResponses, surveyDraftBody, surveyIssueDetails } from "./surveyResources";
 
 // Surveys in the v1 API (docs/features/surveys.md): a business's surveys,
 // and the responses to one with their answers. Every read goes through the
 // function the dashboard reads with, so the API shows what the team sees and
 // no more: a response names its respondent only when they agreed to be
 // contacted, and the same filters choose the same responses as the survey's
-// results page. surveyResources.ts writes each of them out in the API's shape.
+// results page. Every change goes through the function the dashboard changes
+// a survey with, so the API can do what an owner can on the Surveys page and
+// is refused what an owner is. surveyResources.ts writes each of them out in
+// the API's shape, and reads a draft in.
 
 // The query of a request is read here, by the API's names, into what the
 // dashboard's own functions take. Each refusal names the parameter that is
@@ -120,5 +152,145 @@ export async function getSurveyResponseForApi(context: DomainContext, caller: Ap
     const response = await loadSurveyResponseResource(tx, caller.businessId, { surveyId, responseId });
     if (!response) throw notFound("Survey response");
     return response;
+  });
+}
+
+// Changing a survey. A request is read by the dashboard's own readers, in
+// the editor's names, and the change is made by the dashboard's own
+// functions, so the API saves exactly what the dashboard would and is
+// refused where the dashboard is. Those functions record each change. A
+// second record, written here, says which key made it.
+
+/**
+ * A refusal by the dashboard's survey functions as the v1 API gives it, in
+ * the dashboard's own words: a 404 is not_found, a 400 invalid_request, and
+ * every other refusal a 409 conflict, since each says the survey as it stands
+ * can't take the change. A draft saved meanwhile, which the dashboard words
+ * for its editor, is said in the API's words.
+ */
+function asApiRefusal(error: unknown): unknown {
+  if (error instanceof PublicApiError || !(error instanceof Error)) return error;
+  const { status, code } = error as Error & { status?: unknown; code?: unknown };
+  if (code === "survey_draft_conflict") return conflict("The draft was saved again after the draft_revision sent. Get the survey, and send its draft_revision with the change.");
+  if (status === 404) return new PublicApiError(404, "not_found", error.message);
+  if (status === 409 || status === 422) return conflict(error.message);
+  if (status === 400) return invalidRequest(error.message);
+  return error;
+}
+
+function refusingAsApi<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    throw asApiRefusal(error);
+  }
+}
+
+type SurveyTarget = { businessId: string; actorUserId: string | null; surveyId: string };
+
+/**
+ * Makes one of the dashboard's changes to a survey for a caller, and gives
+ * the survey as it was just before and as it is now, so the caller's own
+ * record of the change says what it changed. A 404 for a survey the business
+ * doesn't have.
+ */
+async function changeSurvey(tx: DatabaseTransaction, caller: ApiCaller, surveyId: string, change: (target: SurveyTarget) => Promise<Survey>): Promise<{ before: Survey; after: Survey }> {
+  const target = { businessId: caller.businessId, actorUserId: callerAudit(caller).actorUserId, surveyId: surveyId.toLowerCase() };
+  const before = await getSurveyInTransaction(tx, target);
+  if (!before) throw notFound("Survey");
+  const after = await change(target).catch((error: unknown) => { throw asApiRefusal(error); });
+  return { before, after };
+}
+
+/** Adds a survey as a draft, with no questions or starting from the draft sent, as the Surveys page does. */
+export async function createSurveyForApi(context: DomainContext, caller: ApiCaller, input: ApiSurveyCreate): Promise<ApiSurveyDetail> {
+  const survey = refusingAsApi(() => readSurveyCreateInput({ name: input.name, ...(input.draft ? { draft: surveyDraftBody(input.draft) } : {}) }));
+  return await inBusiness(context, caller, async (tx) => {
+    const created = await createSurveyInTransaction(tx, { businessId: caller.businessId, actorUserId: callerAudit(caller).actorUserId, survey }).catch((error: unknown) => { throw asApiRefusal(error); });
+    await audit(tx, caller, { eventType: "api.survey.created", entityType: "survey", entityId: created.id });
+    return serializeSurveyDetail(created);
+  });
+}
+
+const sameIds = (one: readonly string[], other: readonly string[]) => one.length === other.length && one.every((id) => other.includes(id));
+
+/**
+ * Changes a survey's name, repeat window, draft or receptionists: the fields
+ * sent, and of those the ones that differ. A draft comes whole, with the
+ * revision it was read at, and saving it changes nothing conversations ask.
+ */
+export async function updateSurveyForApi(context: DomainContext, caller: ApiCaller, surveyId: string, input: ApiSurveyUpdate): Promise<ApiSurveyDetail> {
+  if (Object.values(input).every((value) => value === undefined)) throw invalidRequest("Send at least one field to update.");
+  const patch = refusingAsApi(() => readSurveyPatch({
+    name: input.name,
+    repeatDays: input.repeat_days,
+    draft: input.draft ? surveyDraftBody(input.draft) : undefined,
+    draftRevision: input.draft_revision,
+    receptionistIds: input.receptionist_ids,
+  }));
+  return await inBusiness(context, caller, async (tx) => {
+    const { before, after } = await changeSurvey(tx, caller, surveyId, (target) => updateSurveyInTransaction(tx, { ...target, patch }));
+    // Only what this request sent: a change someone else made meanwhile to another field is theirs.
+    const fields = [
+      ...(input.name !== undefined && after.name !== before.name ? ["name"] : []),
+      ...(input.repeat_days !== undefined && after.repeatDays !== before.repeatDays ? ["repeat_days"] : []),
+      ...(input.draft !== undefined && after.draftRevision !== before.draftRevision ? ["draft"] : []),
+      ...(input.receptionist_ids !== undefined && !sameIds(after.receptionistIds, before.receptionistIds) ? ["receptionist_ids"] : []),
+    ];
+    if (fields.length) await audit(tx, caller, { eventType: "api.survey.updated", entityType: "survey", entityId: after.id, payload: { fields } });
+    return serializeSurveyDetail(after);
+  });
+}
+
+/**
+ * Publishes the draft at the revision sent as the survey's next version.
+ * While the draft lacks something, the 409 names each thing in its details,
+ * as the survey's draft_issues do.
+ */
+export async function publishSurveyForApi(context: DomainContext, caller: ApiCaller, surveyId: string, input: ApiSurveyPublish): Promise<ApiSurveyDetail> {
+  return await inBusiness(context, caller, async (tx) => {
+    const { before, after } = await changeSurvey(tx, caller, surveyId, async (target) => {
+      try {
+        return await publishSurveyInTransaction(tx, { ...target, draftRevision: input.draft_revision });
+      } catch (error) {
+        if ((error as { code?: unknown } | null)?.code !== "survey_incomplete") throw error;
+        // The refusal holds the survey's row until this transaction ends, so the draft read here is the one that was refused.
+        const refused = await getSurveyInTransaction(tx, target);
+        throw new PublicApiError(409, "conflict", "The draft can't be published yet. The details name each thing it lacks, as the survey's draft_issues do.", surveyIssueDetails(refused?.draftIssues ?? []));
+      }
+    });
+    const published = after.currentVersion;
+    if (published && published.id !== before.currentVersion?.id) await audit(tx, caller, { eventType: "api.survey.published", entityType: "survey", entityId: after.id, payload: { version: published.version, versionId: published.id } });
+    return serializeSurveyDetail(after);
+  });
+}
+
+export type SurveyAction = "pause" | "resume" | "archive" | "restore";
+
+const surveyActionEvents: Record<SurveyAction, string> = { pause: "api.survey.paused", resume: "api.survey.resumed", archive: "api.survey.archived", restore: "api.survey.restored" };
+
+/**
+ * Pauses, resumes, archives or restores a survey, with the dashboard's rules.
+ * Asking for the state it's already in changes nothing, so a retry is safe.
+ */
+export async function changeSurveyForApi(context: DomainContext, caller: ApiCaller, surveyId: string, action: SurveyAction): Promise<ApiSurveyDetail> {
+  return await inBusiness(context, caller, async (tx) => {
+    const { before, after } = await changeSurvey(tx, caller, surveyId, async (target) => {
+      if (action === "pause" || action === "resume") return await setSurveyStatusInTransaction(tx, { ...target, status: action === "pause" ? "paused" : "active" });
+      return action === "archive" ? await archiveSurveyInTransaction(tx, target) : await restoreSurveyInTransaction(tx, target);
+    });
+    if (after.status !== before.status) await audit(tx, caller, { eventType: surveyActionEvents[action], entityType: "survey", entityId: after.id });
+    return serializeSurveyDetail(after);
+  });
+}
+
+/** Deletes a survey that was never published. A published one is a 409: it is archived, so its responses are kept. */
+export async function deleteSurveyForApi(context: DomainContext, caller: ApiCaller, surveyId: string): Promise<void> {
+  await inBusiness(context, caller, async (tx) => {
+    const target = { businessId: caller.businessId, actorUserId: callerAudit(caller).actorUserId, surveyId: surveyId.toLowerCase() };
+    const survey = await getSurveyInTransaction(tx, target);
+    if (!survey) throw notFound("Survey");
+    await deleteSurveyInTransaction(tx, target).catch((error: unknown) => { throw asApiRefusal(error); });
+    await audit(tx, caller, { eventType: "api.survey.deleted", entityType: "survey", entityId: survey.id, payload: { name: survey.name } });
   });
 }

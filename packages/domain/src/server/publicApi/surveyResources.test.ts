@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { apiSurveyDefinitionSchema, validateSurveyDefinition, SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
+import { apiSurveyDefinitionInputSchema, apiSurveyDefinitionSchema, readSurveyDefinition, surveyIssueCodes, validateSurveyDefinition, SURVEY_DEFAULT_MINUTES, SURVEY_DEFINITION_FORMAT, type SurveyDefinition } from "@lobbystack/shared";
 
-import { serializeSurveyDefinition, surveyIssueApiPath } from "./surveyResources";
+import { serializeSurveyDefinition, surveyDraftBody, surveyIssueApiPath, surveyIssueDetails } from "./surveyResources";
 
 /** A survey that uses every field a definition has. */
 const visit: SurveyDefinition = {
@@ -52,6 +52,81 @@ describe("a survey's definition as the v1 API gives it", () => {
     const given = serializeSurveyDefinition(visit);
     given.questions[2]!.choices![0]!.synonyms.push("latte");
     expect(visit.questions[2]!.choices![0]!.synonyms).toEqual(["espresso"]);
+  });
+});
+
+describe("a survey's draft as a request sends it", () => {
+  /** A draft the way a request's body is saved: checked by the request's schema, then read by the reader the dashboard's editor goes through. */
+  const saved = (draft: unknown) => readSurveyDefinition(surveyDraftBody(apiSurveyDefinitionInputSchema.parse(draft)));
+
+  it("reads back, as the API gave it, as the definition it was written from", () => {
+    expect(saved(serializeSurveyDefinition(visit))).toEqual(visit);
+    const empty: SurveyDefinition = { format: SURVEY_DEFINITION_FORMAT, purpose: "", opening: "", audience: "", closing: "", closings: [], questions: [], maxMinutes: SURVEY_DEFAULT_MINUTES };
+    expect(saved(serializeSurveyDefinition(empty))).toEqual(empty);
+    // A question that has an empty list of choices keeps it: only a question without one reads as having none.
+    const unfinished: SurveyDefinition = { ...empty, questions: [{ key: "pick", label: "Pick", ask: "Which one?", type: "single_choice", required: false, choices: [] }] };
+    expect(saved(serializeSurveyDefinition(unfinished))).toEqual(unfinished);
+  });
+
+  it("gives a question what it leaves out, as the editor does, and no field of its own", () => {
+    const sent = {
+      purpose: "How your visit went", opening: "Thanks for calling.", audience: "The manager", closing: "Thank you.",
+      closings: [{ when: { question: "pick", operator: "answered" }, say: "Thanks for choosing." }],
+      questions: [
+        { key: "pick", label: "Pick", ask: "Which one?", type: "single_choice", choices: [{ key: "one", label: "One" }, { key: "two", label: "Two", synonyms: ["second"] }] },
+        { key: "score", label: "Score", ask: "How was it, from 1 to 5?", type: "rating", required: true, choices: null, min: null, max: null, low_label: null, high_label: "Great", only_if: null, role: null },
+      ],
+      max_minutes: 2,
+    };
+    expect(saved(sent)).toEqual({
+      format: SURVEY_DEFINITION_FORMAT,
+      purpose: "How your visit went", opening: "Thanks for calling.", audience: "The manager", closing: "Thank you.",
+      closings: [{ when: { question: "pick", operator: "answered" }, say: "Thanks for choosing." }],
+      questions: [
+        { key: "pick", label: "Pick", ask: "Which one?", type: "single_choice", required: false, choices: [{ key: "one", label: "One", synonyms: [] }, { key: "two", label: "Two", synonyms: ["second"] }] },
+        { key: "score", label: "Score", ask: "How was it, from 1 to 5?", type: "rating", required: true, highLabel: "Great" },
+      ],
+      maxMinutes: 2,
+    });
+  });
+
+  it("is written in the editor's names, which the API's own never reach the reader in", () => {
+    const body = surveyDraftBody(apiSurveyDefinitionInputSchema.parse(serializeSurveyDefinition(visit)));
+    expect(JSON.stringify(body)).not.toMatch(/max_minutes|low_label|high_label|only_if|rotate_choices/);
+    expect(body).toMatchObject({ maxMinutes: 3, questions: [{ lowLabel: "Not at all", highLabel: "Certainly", keypad: true }, { onlyIf: { question: "recommend", operator: "answered" }, sensitive: true }, { rotateChoices: true }, { min: 1, max: 30 }, { role: "follow_up_consent" }] });
+  });
+});
+
+describe("a draft's issues as the details of an error", () => {
+  it("names where each is as draft_issues does, with its code and the code in a sentence", () => {
+    const draft: SurveyDefinition = {
+      format: SURVEY_DEFINITION_FORMAT,
+      purpose: "",
+      opening: "x".repeat(401),
+      audience: "Our team",
+      closing: "Thanks.",
+      closings: [],
+      questions: [{ key: "score", label: "Score", ask: "Score?", type: "rating", required: false, lowLabel: "l".repeat(61), onlyIf: { question: "later", operator: "answered" } }, { key: "later", label: "Later", ask: "Later?", type: "yes_no", required: false }],
+      maxMinutes: 2,
+    };
+    expect(surveyIssueDetails(validateSurveyDefinition(draft))).toEqual([
+      { path: "purpose", code: "required", message: "Required." },
+      { path: "opening", code: "too_long", message: "Too long: up to 400 characters." },
+      { path: "questions.0.low_label", code: "too_long", message: "Too long: up to 60 characters." },
+      { path: "questions.0.only_if.question", code: "not_earlier", message: "Names a question that is asked later. A question can depend only on one asked before it." },
+    ]);
+    expect(surveyIssueDetails([])).toEqual([]);
+  });
+
+  it("has a sentence for every kind of issue, with its limit filled in", () => {
+    for (const code of surveyIssueCodes) {
+      const [detail] = surveyIssueDetails([{ path: "questions.0.choices", code, limit: 2 }]);
+      expect(detail).toMatchObject({ path: "questions.0.choices", code });
+      expect(detail!.message, code).toMatch(/^\S.*\.$/);
+      expect(detail!.message, code).not.toContain("{");
+    }
+    expect(surveyIssueDetails([{ path: "questions.0.choices", code: "too_few", limit: 2 }])[0]!.message).toBe("Too few: at least 2.");
+    expect(surveyIssueDetails([{ path: "questions", code: "too_many", limit: 20 }])[0]!.message).toBe("Too many: up to 20.");
   });
 });
 
