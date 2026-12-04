@@ -48,6 +48,18 @@ describe("a scan of a QR link", () => {
     }
   });
 
+  it("adds the sign's code for a receptionist that runs a survey, so a response can name the sign", async () => {
+    mocks.follow.mockResolvedValue({ ...destination, code: "a9fp8b", survey: true });
+    // The code as it is stored, whatever the scan sent.
+    expect((await GET(...scan("A9FP8B"))).headers.get("location")).toBe("/profile/acme-dental/kitsilano?via=a9fp8b");
+    expect((await GET(...scan("a9fp8b", { query: "?lng=fr" }))).headers.get("location")).toBe("/profile/acme-dental/kitsilano?lng=fr&via=a9fp8b");
+    // Nothing the scan's own address says about a sign is passed on.
+    expect((await GET(...scan("a9fp8b", { query: "?via=zzzzzz&utm_source=window" }))).headers.get("location")).toBe("/profile/acme-dental/kitsilano?via=a9fp8b");
+    // A receptionist that runs none keeps its page's address as it was, whatever the scan's address says.
+    mocks.follow.mockResolvedValue({ ...destination, code: "a9fp8b", survey: false });
+    expect((await GET(...scan("a9fp8b", { query: "?via=a9fp8b" }))).headers.get("location")).toBe("/profile/acme-dental/kitsilano");
+  });
+
   it("follows without counting when a link preview or checker only looks", async () => {
     const response = await HEAD(...scan());
     expect(response.status).toBe(307);

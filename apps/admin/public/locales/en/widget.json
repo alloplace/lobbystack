@@ -54,6 +54,16 @@
     "beforeChatHeading": "Before we start",
     "skip": "Skip"
   },
+  "survey": {
+    "label": "Survey",
+    "minutes_one": "Takes about {{count}} minute",
+    "minutes_other": "Takes about {{count}} minutes",
+    "audience": "Who reads your answers: {{audience}}",
+    "notice": "An AI assistant asks the questions and saves your answers. You can skip a question or stop at any time.",
+    "kept_one": "Your answers are kept for {{count}} month, then deleted.",
+    "kept_other": "Your answers are kept for {{count}} months, then deleted.",
+    "voiceHint": "To answer by voice, tap “{{button}}” above. To type, reply below."
+  },
   "errors": {
     "configLoad": "The widget could not be loaded.",
     "invalidKey": "This widget is not available.",

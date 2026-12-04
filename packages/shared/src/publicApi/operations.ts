@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEFAULT_APP_NAME } from "../branding";
+import { SURVEY_RESULTS_NONE, surveyResponseChannels } from "../surveys/results";
 
 import { BUSINESS_HEADER, CONTACT_PASSCODES_MAX_PER_REQUEST, PUBLIC_API_AVAILABILITY_MAX_DAYS, PUBLIC_API_DEFAULT_PAGE_SIZE, PUBLIC_API_DEFAULT_RATE_LIMIT_PER_MINUTE, PUBLIC_API_MAX_PAGE_SIZE, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, businessApiKeyScopes, webhookEventScope, webhookEventTypes, type ApiKeyScope, type BusinessApiKeyScope, type WebhookEventType } from "./constants";
 import {
@@ -115,6 +116,7 @@ import {
   apiWidgetKeyUpdateSchema,
 } from "./schemas";
 import { apiStarterIndustrySchema, apiStarterKnowledgeApplySchema, apiStarterKnowledgeRemovedSchema, apiStarterKnowledgeSchema, apiStarterKnowledgeUpgradeCreateSchema, apiStarterKnowledgeUpgradeSchema } from "./starterKnowledgeSchemas";
+import { apiSurveyCreateSchema, apiSurveyDetailSchema, apiSurveyPublishSchema, apiSurveyResponseSchema, apiSurveySchema, apiSurveyUpdateSchema } from "./surveySchemas";
 import { apiBillingTopUpCreateSchema, apiBillingTopUpSchema, apiTopUpCheckoutCreateSchema, apiTopUpCheckoutSchema } from "./topUpSchemas";
 
 type Param = { name: string; in: "path" | "query" | "header"; required?: boolean; description: string; schema: Record<string, unknown> };
@@ -149,6 +151,19 @@ const idParam = (name: string, what: string): Param => ({ name, in: "path", requ
 const pageParams: Param[] = [
   { name: "limit", in: "query", description: `Items per page, 1 to ${PUBLIC_API_MAX_PAGE_SIZE}. Defaults to ${PUBLIC_API_DEFAULT_PAGE_SIZE}.`, schema: { type: "integer", minimum: 1, maximum: PUBLIC_API_MAX_PAGE_SIZE } },
   { name: "cursor", in: "query", description: "The next_cursor value from the previous page.", schema: { type: "string" } },
+];
+
+/** What narrows a survey's responses, as the filters of its results page do. */
+const surveyResponseFilterParams: Param[] = [
+  { name: "start_date", in: "query", description: "Only responses that started on this day or later, YYYY-MM-DD. A day runs from midnight to midnight in the business's time zone.", schema: { type: "string", format: "date" } },
+  { name: "end_date", in: "query", description: "Only responses that started on this day or earlier, YYYY-MM-DD.", schema: { type: "string", format: "date" } },
+  { name: "channel", in: "query", description: "voice for phone calls, web_voice for calls from a browser, or web_chat for website chats.", schema: { type: "string", enum: [...surveyResponseChannels] } },
+  { name: "receptionist_id", in: "query", description: "Only the responses this receptionist took, from GET /receptionists.", schema: { type: "string", format: "uuid" } },
+  { name: "qr_link_id", in: "query", description: `Only the responses this QR link brought, from GET /qr-links, or ${SURVEY_RESULTS_NONE} for the ones no QR link brought.`, schema: { type: "string" } },
+  { name: "language", in: "query", description: `Only the responses in this language, as a code such as en, or ${SURVEY_RESULTS_NONE} for the ones whose language isn't known.`, schema: { type: "string" } },
+  { name: "cohort_id", in: "query", description: "Only the responses in this cohort.", schema: { type: "string", format: "uuid" } },
+  { name: "include_tests", in: "query", description: "true also lists the team's own test conversations.", schema: { type: "boolean" } },
+  { name: "include_repeats", in: "query", description: "true also lists repeats: what a person answered again within the survey's repeat_days of their response that counts.", schema: { type: "boolean" } },
 ];
 
 /**
@@ -288,6 +303,18 @@ export const apiOperations = {
   applyStarterKnowledge: { method: "POST", path: "/starter-knowledge", tag: "Knowledge", summary: "Add an industry's starter knowledge", description: "Picks the industry and queues its starter knowledge, in the template's language for the business's calls: guides as file sources, answers as knowledge entries, safety rules, and suggested services switched off, through the same paths as an upload, POST /knowledge, POST /rules and POST /services. The worker adds them within a minute or two, and GET /starter-knowledge follows it. Another industry replaces the items of the current one that nobody changed. The same industry again tries a partial or failed one again from where it stopped, as it does one still queued or loading ten minutes after anything last happened to it, and otherwise changes nothing. Items someone changed stay the business's own. An industry not on offer is a 400, unless it is the one the business already has.", scope: "knowledge:write", request: "StarterKnowledgeApply", response: "StarterKnowledge", status: 202 },
   removeStarterKnowledge: { method: "DELETE", path: "/starter-knowledge", tag: "Knowledge", summary: "Remove the starter knowledge", description: "Deletes the starter items nobody changed. Those someone changed stay as the business's own, and the industry stays picked. A business without starter knowledge is a 404.", scope: "knowledge:write", response: "StarterKnowledgeRemoved", status: 200 },
   upgradeStarterKnowledge: { method: "POST", path: "/starter-knowledge/upgrades", tag: "Platform", summary: "Move businesses to an industry's current starter knowledge", description: "Operator platform keys only; any other key gets a 403 forbidden. Takes the businesses whose starter knowledge for the industry is on an older template version, or in another language than their calls now open in, oldest first, and queues the current template for each, spread over time by per_hour. Until its start time a business's starter knowledge stays as it is, and later runs leave it out; then the upgrade is planned again, and it doesn't run if the starter knowledge was removed, moved to another industry or brought up to date in between. In each business, items nobody changed are rewritten, added or deleted as the template now has them, and items someone changed or deleted stay as they are. A business whose starter knowledge is still being added is left for the next run. With dry_run true it changes nothing and answers 200 with what it would do.", scope: "knowledge:write", business: "none", request: "StarterKnowledgeUpgradeCreate", response: "StarterKnowledgeUpgrade", status: 202 },
+  listSurveys: { method: "GET", path: "/surveys", tag: "Surveys", summary: "List surveys", description: "The surveys in use, newest first, all in one page, without their questions: GET /surveys/{survey_id} has them.", scope: "surveys:read", list: true, params: [{ name: "archived", in: "query", description: "true lists the archived surveys instead: the 200 archived most recently.", schema: { type: "boolean" } }], response: "Survey", status: 200 },
+  getSurvey: { method: "GET", path: "/surveys/{survey_id}", tag: "Surveys", summary: "Get a survey", description: "With its draft, what keeps the draft from being published, and what conversations ask now.", scope: "surveys:read", params: [idParam("survey_id", "survey")], response: "SurveyDetail", status: 200 },
+  createSurvey: { method: "POST", path: "/surveys", tag: "Surveys", summary: "Add a survey", description: "Adds a survey as a draft, with no questions or starting from draft. Nobody is asked it until it is published and given a receptionist. A 409 conflict when the business already keeps the most surveys it may, archived ones aside.", scope: "surveys:write", idempotent: true, request: "SurveyCreate", response: "SurveyDetail", status: 201 },
+  updateSurvey: { method: "PATCH", path: "/surveys/{survey_id}", tag: "Surveys", summary: "Update a survey", description: "Changes its name, its repeat window, its draft or the receptionists that run it, and leaves what isn't sent. Values it already has change nothing. Saving a draft changes nothing conversations ask: publishing does. A 404 when a receptionist is unknown or archived. A 409 conflict for an archived survey, for a draft someone else saved since draft_revision, and for a receptionist that runs another survey or is the default one.", scope: "surveys:write", params: [idParam("survey_id", "survey")], request: "SurveyUpdate", response: "SurveyDetail", status: 200 },
+  deleteSurvey: { method: "DELETE", path: "/surveys/{survey_id}", tag: "Surveys", summary: "Delete a survey", description: "Deletes a survey that was never published. A published one is a 409 conflict: archive it instead, so its responses are kept.", scope: "surveys:write", params: [idParam("survey_id", "survey")], response: "Deleted", status: 200 },
+  publishSurvey: { method: "POST", path: "/surveys/{survey_id}/publish", tag: "Surveys", summary: "Publish a survey's draft", description: "Makes the draft the survey's next version, which new conversations ask from then on. Conversations under way finish the version they started. A first publication starts the survey, and a paused survey stays paused. Publishing a draft that is what conversations already ask changes nothing. A 409 conflict while the draft lacks something, with each thing it lacks in details, when the survey is too long for a call, for a draft changed since draft_revision, and for an archived survey.", scope: "surveys:write", params: [idParam("survey_id", "survey")], request: "SurveyPublish", response: "SurveyDetail", status: 200 },
+  pauseSurvey: { method: "POST", path: "/surveys/{survey_id}/pause", tag: "Surveys", summary: "Pause a survey", description: "Its receptionists answer as they would without a survey until it's resumed. Pausing a paused one changes nothing. A 409 conflict for a survey that was never published, and for an archived one.", scope: "surveys:write", params: [idParam("survey_id", "survey")], response: "SurveyDetail", status: 200 },
+  resumeSurvey: { method: "POST", path: "/surveys/{survey_id}/resume", tag: "Surveys", summary: "Resume a survey", description: "Its receptionists run it again. Resuming one that runs changes nothing. A 409 conflict for a survey that was never published, and for an archived one.", scope: "surveys:write", params: [idParam("survey_id", "survey")], response: "SurveyDetail", status: 200 },
+  archiveSurvey: { method: "POST", path: "/surveys/{survey_id}/archive", tag: "Surveys", summary: "Archive a survey", description: "It stops running and leaves the list, and its receptionists are free for another survey. Its versions and responses are kept. Archiving an archived one changes nothing.", scope: "surveys:write", params: [idParam("survey_id", "survey")], response: "SurveyDetail", status: 200 },
+  restoreSurvey: { method: "POST", path: "/surveys/{survey_id}/restore", tag: "Surveys", summary: "Restore a survey", description: "Brings an archived survey back, paused when it was published and as a draft otherwise, with no receptionists: give it its receptionists again, then resume it. Restoring one that isn't archived changes nothing. A 409 conflict when the business already keeps the most surveys it may.", scope: "surveys:write", params: [idParam("survey_id", "survey")], response: "SurveyDetail", status: 200 },
+  listSurveyResponses: { method: "GET", path: "/surveys/{survey_id}/responses", tag: "Surveys", summary: "List a survey's responses", description: "Newest first, each with its answers. The team's own test conversations and repeats are left out unless asked for, as on the survey's results page. A response names its respondent only when they agreed to be contacted about their answers. A response is deleted 13 months after it started, with its answers, unless the deployment has turned content retention off.", scope: "surveys:read", list: true, params: [idParam("survey_id", "survey"), ...pageParams, ...surveyResponseFilterParams], response: "SurveyResponse", status: 200 },
+  getSurveyResponse: { method: "GET", path: "/surveys/{survey_id}/responses/{response_id}", tag: "Surveys", summary: "Get a survey response", description: "One response with its answers, a test conversation or a repeat included.", scope: "surveys:read", params: [idParam("survey_id", "survey"), idParam("response_id", "response")], response: "SurveyResponse", status: 200 },
   listWebhooks: { method: "GET", path: "/webhooks", tag: "Webhooks", summary: "List webhook endpoints", scope: "webhooks:manage", list: true, response: "WebhookEndpoint", status: 200 },
   // Not idempotent: a stored replay would keep the plain signing secret in idempotency_keys.
   createWebhook: { method: "POST", path: "/webhooks", tag: "Webhooks", summary: "Create a webhook endpoint", description: "Subscribes a URL to events. The key also needs the read scope for each event, such as calls:read for call.completed. The response includes the signing secret once. This endpoint ignores Idempotency-Key, so after a network error, check GET /webhooks before you retry.", scope: "webhooks:manage", request: "WebhookEndpointCreate", response: "WebhookEndpointWithSecret", status: 201 },
@@ -497,6 +524,12 @@ export const apiComponentSchemas = {
   StarterKnowledgeRemoved: apiStarterKnowledgeRemovedSchema,
   StarterKnowledgeUpgradeCreate: apiStarterKnowledgeUpgradeCreateSchema,
   StarterKnowledgeUpgrade: apiStarterKnowledgeUpgradeSchema,
+  Survey: apiSurveySchema,
+  SurveyDetail: apiSurveyDetailSchema,
+  SurveyCreate: apiSurveyCreateSchema,
+  SurveyUpdate: apiSurveyUpdateSchema,
+  SurveyPublish: apiSurveyPublishSchema,
+  SurveyResponse: apiSurveyResponseSchema,
   WebhookEndpoint: apiWebhookEndpointSchema,
   WebhookEndpointWithSecret: apiWebhookEndpointWithSecretSchema,
   WebhookEndpointCreate: apiWebhookEndpointCreateSchema,
@@ -625,7 +658,7 @@ export function buildOpenApiDocument(input: { serverUrl: string; appName?: strin
     },
     servers: [{ url: input.serverUrl }],
     security: [{ bearerAuth: [] }],
-    tags: ["Business", "Receptionist", "Billing", "Phone numbers", "Onboarding", "Team", "Website chat", "Public profile", "QR links", "Calendars", "Notifications", "Calls", "Contacts", "Appointments", "Messages", "Knowledge", "Webhooks", "Platform"].map((name) => ({ name })),
+    tags: ["Business", "Receptionist", "Billing", "Phone numbers", "Onboarding", "Team", "Website chat", "Public profile", "QR links", "Calendars", "Notifications", "Calls", "Contacts", "Appointments", "Messages", "Knowledge", "Surveys", "Webhooks", "Platform"].map((name) => ({ name })),
     paths,
     webhooks,
     components: {

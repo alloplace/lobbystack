@@ -1402,6 +1402,14 @@
         "title": "Nova SMS poruka",
         "description": "Kada klijent pošalje SMS na Vaš poslovni broj."
       },
+      "surveyCohort": {
+        "title": "Odgovor na anketu je ušao u kohortu",
+        "description": "Kada novi odgovor na anketu uđe u kohortu koja upozorava tim."
+      },
+      "surveyBurst": {
+        "title": "Mnogo odgovora na anketu sa jednog QR znaka",
+        "description": "Kada jedan QR znak donese 10 odgovora na anketu u roku od sat vremena, što vredi pogledati pre nego što se oslonite na brojke. Najviše jednom dnevno za svaki znak."
+      },
       "smsFailed": {
         "title": "SMS obaveštenje klijentu nije uspelo",
         "description": "Kada SMS za potvrdu termina ili podsetnik ne uspe ili ne bude isporučen."
@@ -1580,6 +1588,8 @@
       "messages_read": "Čitanje poruka koje je primio recepcioner",
       "knowledge_read": "Čitanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "knowledge_write": "Dodavanje, izmena i brisanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
+      "surveys_read": "Čitanje anketa, njihovih pitanja i dobijenih odgovora",
+      "surveys_write": "Dodavanje, izmena, objavljivanje, pauziranje, arhiviranje i brisanje anketa, i izbor njihovih recepcionera",
       "billing_manage": "Pregled plana, podešavanje limita potrošnje i pokretanje plaćanja",
       "phone_numbers_manage": "Pretraga, kupovina, zamena i oslobađanje brojeva telefona",
       "team_manage": "Pozivanje i uklanjanje članova tima, promena uloga i predaja firme",
@@ -1617,7 +1627,9 @@
       "appointment_rescheduled": "Termin je pomeren",
       "appointment_cancelled": "Termin je otkazan",
       "message_taken": "Recepcioner je primio poruku za Vaš tim",
-      "contact_created": "Dodat je novi kontakt"
+      "contact_created": "Dodat je novi kontakt",
+      "survey_response_completed": "Odgovor na anketu je završen i spreman za čitanje",
+      "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu"
     },
     "create": {
       "action": "Dodaj endpoint",

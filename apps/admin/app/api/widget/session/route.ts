@@ -54,15 +54,16 @@ export async function POST(request: Request) {
     // the visitor; the last use only shows on the dashboard, so failing to
     // save it doesn't stop the chat.
     // A business or receptionist page names the receptionist its chat is for
-    // with a token it signed; on any other website the key decides.
-    const [receptionistId] = await Promise.all([
+    // with a token it signed, and the QR sign that brought the visitor when
+    // it has one; on any other website the key decides.
+    const [named] = await Promise.all([
       receptionistToken ? receptionistFromPageToken(receptionistToken, { businessId, widgetKeyId }) : undefined,
       registerWidgetVisitor(createWorkerDomainContext(), { businessId, visitorId, metadata: { userAgent: request.headers.get("user-agent") ?? undefined, pageUrl: origin } }),
       touchWidgetKeyLastUsed({ businessId, widgetKeyId }).catch((error: unknown) => {
         runAfterResponse(() => reportServerError(error, { operation: "widget_key_last_used", route: ROUTE }));
       }),
     ]);
-    const token = createWidgetSessionToken({ widgetKeyId, businessId, visitorId, origin, ...(receptionistId ? { receptionistId } : {}) });
+    const token = createWidgetSessionToken({ widgetKeyId, businessId, visitorId, origin, ...(named ? { receptionistId: named.receptionistId } : {}), ...(named?.entryLinkId ? { entryLinkId: named.entryLinkId } : {}) });
     return NextResponse.json(widgetSessionResponseSchema.parse({ token: token.token, expiresAt: token.expiresAt, ...(token.expiresIn ? { expiresIn: token.expiresIn } : {}), visitorId }), { headers: corsHeaders(request) });
   } catch (error) {
     if (error instanceof Response) {

@@ -17,8 +17,20 @@ Webhooks send an HTTPS `POST` to your URL when something happens in a business, 
 | `appointment.cancelled` | An appointment is cancelled. | Appointment | `appointments:read` |
 | `message.taken` | The receptionist takes a message for your team. | Message | `messages:read` |
 | `contact.created` | A new contact appears, from a call, a text, a booking, the website widget or the API. | Contact | `contacts:read` |
+| `survey_response.completed` | A survey's conversation ends, whether the respondent answered every question, stopped part-way or declined. | Survey response | `surveys:read` |
+| `survey_response.cohort_assigned` | A survey response joins a cohort when it ends. You get one event for each cohort. | Survey response, with `cohort` | `surveys:read` |
 
 `data` has the same shape as the matching API resource. For example, `GET /appointments` returns the objects an `appointment.booked` event carries, so a list endpoint doubles as sample data.
+
+### Survey response events
+
+`survey_response.completed` carries the response as `GET /surveys/{survey_id}/responses/{response_id}` returns it. Check `data.status` to see how far the respondent got: `completed`, `partial` or `declined`. LobbyStack also sends the event for a test conversation and for a repeat response, so check `data.test` and `data.repeat_of` before you count a response.
+
+`survey_response.cohort_assigned` carries the same response and adds `data.cohort`: the `id`, `name` and `reason` of the cohort it joined. LobbyStack doesn't send it for the responses a survey already has when you add a cohort or change its rule.
+
+A phone call's response ends once. A website chat's response can end more than once, because a visitor who stopped can continue. Both events then arrive again with the same `data.id`. A visitor can also correct an answer after the survey ended, which can move the response into another cohort and send `survey_response.cohort_assigned` for it. Keep one record for each response and replace it when a newer event arrives.
+
+`data.contact` names the respondent only when they agreed to a follow-up. Otherwise it's `null`.
 
 ## Add an endpoint
 

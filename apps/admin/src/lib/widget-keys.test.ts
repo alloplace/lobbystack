@@ -196,6 +196,21 @@ describe("the receptionist a page names for its chat", () => {
     expect(verifyWidgetSessionToken(created.token)).toBeNull();
   });
 
+  it("carries the QR sign's link from the page's token to the chat's session, when the page named one", () => {
+    const LINK = "00000000-0000-4000-8000-0000000000cc";
+    const pageToken = createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: RECEPTIONIST, entryLinkId: LINK.toUpperCase() });
+    expect(verifyReceptionistPageToken(pageToken)).toMatchObject({ receptionistId: RECEPTIONIST, entryLinkId: LINK });
+    expect(verifyReceptionistPageToken(createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: RECEPTIONIST }))).not.toHaveProperty("entryLinkId");
+    const created = createWidgetSessionToken({ ...session, receptionistId: RECEPTIONIST, entryLinkId: LINK });
+    expect(verifyWidgetSessionToken(created.token)).toMatchObject({ ...session, receptionistId: RECEPTIONIST, entryLinkId: LINK });
+    expect(verifyWidgetSessionToken(createWidgetSessionToken({ ...session, receptionistId: RECEPTIONIST }).token)).not.toHaveProperty("entryLinkId");
+  });
+
+  it("refuses a token whose sign isn't an id, however it was signed", () => {
+    expect(verifyReceptionistPageToken(createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: RECEPTIONIST, entryLinkId: "front-window" }))).toBeNull();
+    expect(verifyWidgetSessionToken(createWidgetSessionToken({ ...session, entryLinkId: "front-window" }).token)).toBeNull();
+  });
+
   it("signs the page's token for one business, widget and receptionist, for 30 days", () => {
     vi.useFakeTimers({ now: new Date("2026-11-03T12:00:00Z"), toFake: ["Date"] });
     try {

@@ -305,6 +305,10 @@
       "deleteTitle": "¿Eliminar el servicio?",
       "deleteDescription": "Su recepcionista dejará de ofrecerlo. Las citas pasadas lo siguen mostrando."
     },
+    "surveys": {
+      "title": "Encuestas",
+      "description": "Listas cortas de preguntas que una recepcionista hace en llamadas y chats."
+    },
     "rules": {
       "title": "Reglas",
       "description": "Instrucciones que indican cómo debe gestionar su recepcionista las llamadas y los mensajes.",

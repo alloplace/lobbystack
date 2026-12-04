@@ -155,6 +155,11 @@
   "0158_conversations_business_waiting_index.sql": "fe42b9831088c3f2681c2dc1ff3874aa15f6145f13c173cd74223d1c80f700f9",
   "0159_conversation_translations.sql": "7df7c1662bb04fa9a3d8f70563e8a1c5befe2f63365ce930c3b6f003fe6893b6",
   "0160_starter_knowledge.sql": "d6538aac72b2f4d1e699f18bf2fb0b07161b48b164a842323d9b6481af91cc2f",
+  "0161_surveys.sql": "7762d41b43fcfb8fe839551c52cba7597bd87636e2a453fedf2f471943f8a98b",
+  "0162_survey_responses.sql": "b62144316c5ce904870a1f2cc3b76f910a9fc2bc6a13dad24ad51dd2559ecb64",
+  "0163_survey_answers.sql": "3faa42b73a67add0dbc4f617ed08e644394c6bf1034fa61d7dc33437e1dfb93b",
+  "0164_survey_cohorts.sql": "54424a8e1685bdbac4d5cdaaebaa8db9be3de0aaea3205976e39463084090752",
+  "0165_survey_repeat_window.sql": "d2aa209be757722f53075f49e46f446b2dda7dd297ff856c429d7cba5904fc69",
   "generated/0000_noisy_weapon_omega.sql": "faf67061a09ff1ea18aa3f660e71d4e00e3ba6fb4ef97c91d5881b44df4a7af9",
   "generated/0001_wet_mauler.sql": "02548b98bde85f9358272d1a996b5523d708c5899468e50ba906e8dc7c1a3886"
 }

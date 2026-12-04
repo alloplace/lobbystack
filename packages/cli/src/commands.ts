@@ -648,4 +648,18 @@ export const groups: Record<string, Group> = Object.fromEntries([
   group("messages", "Messages the receptionist took for the team.", {
     list: { operation: "listMessages", columns: columns("id", "created_at", "status", "urgency", "caller_name", "title") },
   }),
+  group("surveys", "The surveys receptionists run on calls and in chats, and the responses to them: add, change, publish, pause and archive them.", {
+    list: { operation: "listSurveys", columns: columns("id", "name", "status", "question_count", "repeat_days", "updated_at") },
+    get: { operation: "getSurvey" },
+    add: { operation: "createSurvey", args: ["name"] },
+    update: { operation: "updateSurvey" },
+    publish: { operation: "publishSurvey" },
+    pause: { operation: "pauseSurvey" },
+    resume: { operation: "resumeSurvey" },
+    archive: { operation: "archiveSurvey" },
+    restore: { operation: "restoreSurvey" },
+    remove: { operation: "deleteSurvey" },
+    responses: { operation: "listSurveyResponses", columns: columns("id", "started_at", "status", "channel", "language", "test") },
+    response: { operation: "getSurveyResponse" },
+  }),
 ]);

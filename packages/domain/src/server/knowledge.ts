@@ -19,6 +19,7 @@ import { loadBusinessPlanLimits } from "./usage";
 import { resolveSmsSender } from "./smsSender";
 import { addWebsiteImportRulesInTransaction, applyWebsiteRulesInTransaction, setKnowledgeArticleAudienceInTransaction, type KnowledgeAudienceChoice, type WebsiteImportRule } from "./knowledgeAudience";
 import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotReceptionistOf } from "./snapshotKnowledge";
+import { loadSnapshotSurveys } from "./surveys/surveySnapshot";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 
 const ragMeter = getMeter("lobbystack-rag");
@@ -874,7 +875,8 @@ export async function refreshBusinessSnapshot(
     // sender for a cloud business without one.
     const smsNumber = await resolveSmsSender(tx, input.businessId);
     const publicPageUrl = businessPageUrl(business.slug, found.published === true);
-    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [] }));
+    const running = await loadSnapshotSurveys(tx, { businessId: input.businessId, receptionistIds: profiles.filter((row) => !row.isDefault).map((row) => row.id) });
+    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [], surveyId: running.byReceptionist.get(row.id) }));
     const version = `${Date.now()}`;
     builtSnapshot = buildBusinessContextSnapshot({
       businessId: input.businessId,
@@ -916,6 +918,7 @@ export async function refreshBusinessSnapshot(
       bookingMode: normalizeBookingMode(defaultProfile.bookingMode),
       transferPolicy: { mode: normalizeTransferMode(defaultProfile.transferMode), ...(defaultProfile.transferNumber ? { transferNumber: defaultProfile.transferNumber } : {}) },
       receptionists,
+      surveys: running.surveys,
       ...(knowledge.extraSnippets.length ? { extraSnippets: knowledge.extraSnippets } : {}),
       ...(knowledge.documents ? { knowledgeDocuments: knowledge.documents } : {}),
       ...(publicPageUrl ? { publicPageUrl } : {}),

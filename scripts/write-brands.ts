@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { brandJsonSchemas, brandsModuleSource, compileBrands, type BrandSources } from "../packages/shared/src/brands/schema";
 import { STARTER_INDUSTRIES } from "../packages/starter-knowledge/src/generated/catalog";
+import { SURVEY_TEMPLATE_KEYS } from "../packages/survey-templates/src/catalog";
 
 // Compiles the brands under brands/ into the files the apps read:
 // packages/shared/src/brands/generated.ts, each brand's images under
@@ -11,7 +12,8 @@ import { STARTER_INDUSTRIES } from "../packages/starter-knowledge/src/generated/
 // billing.json is checked, hashed and its four standard plans resolved into
 // generated.ts, but the file is never copied anywhere. A brand's
 // starterKnowledge lists are checked against the industries
-// packages/starter-knowledge has. A test in scripts/brands.test.ts fails when
+// packages/starter-knowledge has, and its surveyTemplates lists against the
+// templates packages/survey-templates has. A test in scripts/brands.test.ts fails when
 // any of them falls behind brands/.
 
 export const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -41,7 +43,7 @@ export function readBrandSources(root = repositoryRoot): BrandSources {
 
 /** Every file the build writes, by its path from the repository root. */
 export function brandOutputs(sources: BrandSources): Map<string, string | Uint8Array> {
-  const compiled = compileBrands(sources, { industries: STARTER_INDUSTRIES.map((industry) => industry.key) });
+  const compiled = compileBrands(sources, { industries: STARTER_INDUSTRIES.map((industry) => industry.key), surveyTemplates: SURVEY_TEMPLATE_KEYS });
   const schemas = brandJsonSchemas();
   const outputs = new Map<string, string | Uint8Array>();
   outputs.set("packages/shared/src/brands/generated.ts", brandsModuleSource(compiled));

@@ -20,6 +20,7 @@ import { recordProductEventBestEffort } from "./productEvents";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { recordReceptionistJoin } from "./receptionistRecords";
 import { loadCallTranslationStateInTransaction } from "./conversationTranslations";
+import { queueCallSurveyFillInTransaction } from "./surveys/surveyResponses";
 
 /** Live calls run over either the phone carrier or the browser; only the transport is durable. */
 function voiceChannelForTransport(transport: string): "voice" | "web_voice" {
@@ -306,6 +307,8 @@ export async function completeCall(
       dedupeKey: `call:${call.id}:finalize`,
       payload: { callId: call.id },
     });
+    // A call that ran a survey has its answers read from the transcript now that it is over (docs/features/surveys.md).
+    await queueCallSurveyFillInTransaction(tx, { businessId: input.businessId, callId: call.id });
     for (const message of input.outbox ?? []) await enqueueOutbox(tx, message);
     // The short-call exemption, as opposed to spam or a non-billable call: the
     // business pays nothing, but the provider may still bill us.

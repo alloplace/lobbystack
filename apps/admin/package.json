@@ -33,6 +33,7 @@
     "@lobbystack/providers": "workspace:*",
     "@lobbystack/shared": "workspace:*",
     "@lobbystack/starter-knowledge": "workspace:*",
+    "@lobbystack/survey-templates": "workspace:*",
     "@lobbystack/telemetry": "workspace:*",
     "@lobbystack/web-voice": "workspace:*",
     "@modelcontextprotocol/server": "2.3.1",

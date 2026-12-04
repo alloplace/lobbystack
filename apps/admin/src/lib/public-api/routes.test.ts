@@ -1764,6 +1764,21 @@ describe("webhook event scopes", () => {
     expect(response.status).toBe(200);
     expect(domain.getWebhookEndpoint).not.toHaveBeenCalled();
   });
+
+  it("ties the events about a survey response to surveys:read", async () => {
+    const surveyEvents = ["survey_response.completed", "survey_response.cohort_assigned"];
+    domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId, scopes: ["webhooks:manage", "calls:read"] });
+    const refused = await post(["call.completed", ...surveyEvents]);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ error: { code: "insufficient_scope", message: "This API key needs surveys:read to subscribe to these events." } });
+    expect(domain.createWebhookEndpoint).not.toHaveBeenCalled();
+
+    domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId, scopes: ["webhooks:manage", "surveys:read"] });
+    domain.createWebhookEndpoint.mockResolvedValue({ endpoint: { ...endpoint, events: surveyEvents }, secret: "whsec_x" });
+    const response = await post(surveyEvents);
+    expect(response.status).toBe(201);
+    expect(domain.createWebhookEndpoint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ businessId, events: surveyEvents }));
+  });
 });
 
 describe("platform keys on v1 routes", () => {

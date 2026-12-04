@@ -6,11 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { billingIntervals, billingProfileSchema, brandBillingPlans, brandPlanDisplay, perMonthCents, resolveBillingPacks, resolveBillingPlans, type BillingDisplay, type BillingPlanList, type BrandBillingPlan, type CloudBillingPlanSlug } from "@lobbystack/shared";
+import { billingIntervals, billingProfileSchema, brandBillingPlans, brandPlanDisplay, perMonthCents, resolveBillingPacks, resolveBillingPlans, type BillingDisplay, type BillingPlanList, type BrandBillingPlan, type CloudBillingPlanSlug, type PlanDisplayEntry } from "@lobbystack/shared";
 
 import { createI18nInstance } from "@/i18n";
 import { formatMoney } from "@/lib/billing-plans";
 import { localeResources } from "@/lib/i18n-resources";
+import { offersFree } from "@/lib/plan-display";
 import type { SupportedLocale } from "@/lib/locale";
 import { createRecordedBrowserTelemetry } from "@/lib/telemetry-testing";
 import exampleFile from "../../../../packages/shared/src/brands/testing/plans-and-packs.billing.json";
@@ -67,12 +68,12 @@ function i18nFor(locale: SupportedLocale) {
 
 const onboardingWords = (locale: SupportedLocale) => (localeResources[locale] as Record<string, Bundle>).onboarding!.plan;
 
-/** The onboarding plan step for a business on Free, with nothing to buy yet. */
+/** The onboarding plan step for a business on Free, with nothing to buy yet, offering Free as its page does: where the section gives it a card. */
 function renderPlanStep(locale: SupportedLocale, billing: Record<string, unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true }] });
   client.setQueryData(["billing", "business"], { checkoutAvailable: false, effectivePlan: "free_cloud", availableCheckoutPlans: [], availableCheckoutIntervals: { starter: [], pro: [] }, ...billing });
-  return render(<I18nextProvider i18n={i18nFor(locale)}><QueryClientProvider client={client}><OnboardingPlanSurface /></QueryClientProvider></I18nextProvider>);
+  return render(<I18nextProvider i18n={i18nFor(locale)}><QueryClientProvider client={client}><OnboardingPlanSurface freeOffered={offersFree(billing.planDisplay as BillingDisplay | null | undefined)} /></QueryClientProvider></I18nextProvider>);
 }
 
 function renderDialog(locale: SupportedLocale, plans: BillingPlanList, display: BillingDisplay | null, extra: Partial<DialogProps> = {}) {
@@ -265,10 +266,16 @@ describe("RealInfoBot's listing packs", () => {
   ];
   /** The card a text is on, by its name. */
   const cardOf = (text: string) => screen.getByText(text).closest("section")!.querySelector("h3")!.textContent;
+  // The Free card the brand's file had until 2026-12-04, when RealInfoBot stopped offering Free at sign-up: a plan's card to draw a pack's beside.
+  const freeCard: PlanDisplayEntry = { plan: "free_cloud", bullets: ["voiceMinutes", "receptionists", "businessNumbers", { en: "Community support", fr: "Support communautaire", es: "Soporte de la comunidad", sr: "Podrška zajednice" }] };
+  const withFree: BillingDisplay = { ...display!, plans: [freeCard, ...display!.plans!] };
 
-  it("shows Free and a card for each pack on the plan step, as on the brand's pricing table, with no tabs, comparison or Prepaid plans section", () => {
+  it("offers no Free: a card for each pack on the plan step, as on the brand's pricing table, with no tabs, comparison or Prepaid plans section", () => {
+    expect(offersFree(display)).toBe(false);
     renderPlanStep("en", { plans, planDisplay: display, ...onSale });
-    expect(cardBullets(document.body)).toEqual([["Free", ["30 browser voice minutes included", "1 receptionist", "No telephone number", "Community support"]], ...packCards]);
+    expect(cardBullets(document.body)).toEqual(packCards);
+    expect(screen.queryByRole("heading", { level: 3, name: "Free" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start free" })).toBeNull();
     expect(screen.queryAllByRole("tab")).toEqual([]);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
@@ -283,42 +290,45 @@ describe("RealInfoBot's listing packs", () => {
     expect(cardOf("One payment for one listing, with no subscription.")).toBe("Try it: 1 listing, 180 days");
     expect(cardOf("CA$83 per listing (save CA$48)")).toBe("3 listings, 365 days");
     expect(cardOf("CA$75 per listing (save CA$145)")).toBe("Pro: 6 listings, 365 days");
-    for (const name of ["Start free", "Add it to your listing", "Get 3 listings", "Get 6 listings"]) expect(screen.getByRole("button", { name })).toBeTruthy();
+    for (const name of ["Add it to your listing", "Get 3 listings", "Get 6 listings"]) expect(screen.getByRole("button", { name })).toBeTruthy();
   });
 
   it("speaks the visitor's language on the pack cards", () => {
     renderPlanStep("fr", { plans, planDisplay: display, ...onSale });
-    expect(cardBullets(document.body)[2]).toEqual(["3 inscriptions, 365 jours", ["Tout ce qu'offre une inscription, multiplié par trois", "Jusqu'à 3 inscriptions à la fois", "750 minutes vocales incluses"]]);
+    expect(cardBullets(document.body)[1]).toEqual(["3 inscriptions, 365 jours", ["Tout ce qu'offre une inscription, multiplié par trois", "Jusqu'à 3 inscriptions à la fois", "750 minutes vocales incluses"]]);
     expect(cardOf("Meilleure offre")).toBe("3 inscriptions, 365 jours");
     expect(screen.getAllByText("/365 jours")).toHaveLength(2);
     expect(screen.getAllByText("/180 jours")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Obtenir 3 inscriptions" })).toBeTruthy();
   });
 
-  it("shows Free alone until the packs are on sale", () => {
+  it("shows no card until the packs are on sale, and says the plans couldn't load, with Try again and no Free", () => {
     renderPlanStep("en", { plans, planDisplay: display });
-    expect(cardBullets(document.body).map(([name]) => name)).toEqual(["Free"]);
+    expect(screen.queryAllByRole("heading", { level: 3 })).toEqual([]);
+    expect(screen.getByText("We couldn't load the plans. Please try again.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start free" })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
   });
 
   it("draws a pack's card as a plan's, part for part, on the plan step and in the upgrade dialog", () => {
     // Each element's tag and classes, children in order, without the words.
     const skeleton = (element: Element): string => `${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}(${[...element.children].map(skeleton).join(",")})`;
-    const step = renderPlanStep("en", { plans, planDisplay: display, ...onSale });
+    const step = renderPlanStep("en", { plans, planDisplay: withFree, ...onSale });
     expect(skeleton(cardOfName("Try it: 1 listing, 180 days"))).toBe(skeleton(cardOfName("Free")));
     step.unmount();
-    renderDialog("en", plans, display, { onBuyPack: vi.fn(), packOffers, currentPlan: "prepaid" });
+    renderDialog("en", plans, withFree, { onBuyPack: vi.fn(), packOffers, currentPlan: "prepaid" });
     // The dialog writes no /mo after Free's price, where a paid plan's and a pack's say what the price is for.
     const suffix = ",span.text-sm text-muted-foreground()";
     expect(skeleton(cardOfName("Try it: 1 listing, 180 days"))).toContain(suffix);
     expect(skeleton(cardOfName("Try it: 1 listing, 180 days")).replace(suffix, "")).toBe(skeleton(cardOfName("Free")));
   });
 
-  it("gives the upgrade dialog the same cards, each buying its pack", async () => {
+  it("gives the upgrade dialog the same cards, with no Free, each buying its pack", async () => {
     const onBuyPack = vi.fn();
     renderDialog("en", plans, display, { onBuyPack, packOffers });
     const dialog = screen.getByRole("dialog");
-    expect(cardBullets(dialog)).toEqual([["Free", ["30 browser voice minutes included", "1 receptionist", "No telephone number", "Community support"]], ...packCards]);
+    expect(cardBullets(dialog)).toEqual(packCards);
     expect(within(dialog).getAllByText("/365 days")).toHaveLength(2);
     expect(within(dialog).getAllByText("/180 days")).toHaveLength(1);
     expect(cardOf("Best value")).toBe("3 listings, 365 days");

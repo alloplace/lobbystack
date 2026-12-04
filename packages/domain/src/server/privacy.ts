@@ -6,11 +6,12 @@ import { EXPIRED_FOLLOW_UP_BODY, EXPIRED_FOLLOW_UP_TITLE } from "./followUpReten
 import type { DomainContext } from "./context";
 import { isContentRetentionEnabled } from "./contentRetentionPolicy";
 import { deleteExpiredEntryLinkScansInTransaction } from "./entryLinks";
+import { deleteExpiredSurveyResponsesInTransaction } from "./surveys/surveyRetention";
 
 export async function runPrivacyRetentionSweep(
   context: DomainContext,
   input: { businessId: string; now?: Date },
-): Promise<{ scrubbedFollowUps: number; scrubbedMessages: number; scrubbedOperatorDeliveries: number; deletedTranscripts: number; deletedUnansweredQuestions: number; deletedAiTraces: number; deletedEntryLinkScanDays: number; queuedRecordings: number }> {
+): Promise<{ scrubbedFollowUps: number; scrubbedMessages: number; scrubbedOperatorDeliveries: number; deletedTranscripts: number; deletedUnansweredQuestions: number; deletedAiTraces: number; deletedEntryLinkScanDays: number; deletedSurveyResponses: number; queuedRecordings: number }> {
   const now = input.now ?? new Date();
   const contentRetentionEnabled = isContentRetentionEnabled();
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
@@ -58,6 +59,9 @@ export async function runPrivacyRetentionSweep(
     // on content retention: days older than ENTRY_LINK_SCAN_RETENTION_MONTHS
     // (13) go on every sweep, as the feature page says.
     const deletedEntryLinkScanDays = await deleteExpiredEntryLinkScansInTransaction(tx, { businessId: input.businessId, now });
+    // A survey's response holds what a person answered, with their own words, so it waits on content retention
+    // as a transcript does: one that started more than SURVEY_RESPONSE_RETENTION_MONTHS (13) ago goes, with its answers.
+    const deletedSurveyResponses = !contentRetentionEnabled ? 0 : await deleteExpiredSurveyResponsesInTransaction(tx, { businessId: input.businessId, now });
     const scrubbedOperatorDeliveries = await tx.update(operatorNotificationDeliveries)
       .set({ subject: "[content expired]", body: "[content expired]", destination: "[expired]", sender: null, contentExpiresAt: new Date("9999-12-31T00:00:00.000Z"), updatedAt: now })
       .where(and(eq(operatorNotificationDeliveries.businessId, input.businessId), lt(operatorNotificationDeliveries.contentExpiresAt, now)))
@@ -105,6 +109,7 @@ export async function runPrivacyRetentionSweep(
       deletedUnansweredQuestions: deletedUnansweredQuestions.length,
       deletedAiTraces: deletedAiTraces.length,
       deletedEntryLinkScanDays,
+      deletedSurveyResponses,
       queuedRecordings: expiredRecordings.length,
     };
   });

@@ -33,6 +33,8 @@ export default defineConfig({
       "@lobbystack/shared": `${root}/packages/shared/src/index.ts`,
       "@lobbystack/starter-knowledge/catalog": `${root}/packages/starter-knowledge/src/catalog.ts`,
       "@lobbystack/starter-knowledge": `${root}/packages/starter-knowledge/src/index.ts`,
+      "@lobbystack/survey-templates/catalog": `${root}/packages/survey-templates/src/catalog.ts`,
+      "@lobbystack/survey-templates": `${root}/packages/survey-templates/src/index.ts`,
       "@lobbystack/telemetry/node": `${root}/packages/telemetry/src/node.ts`,
       "@lobbystack/telemetry": `${root}/packages/telemetry/src/index.ts`,
     },

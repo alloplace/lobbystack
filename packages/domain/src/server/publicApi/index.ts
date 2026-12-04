@@ -8,6 +8,8 @@ export * from "./packCheckouts";
 export * from "./platformKeys";
 export * from "./resources";
 export * from "./starterKnowledgeApi";
+export * from "./surveyResources";
+export * from "./surveys";
 export * from "./webhookNetwork";
 export * from "./webhookTransport";
 export * from "./webhooks";

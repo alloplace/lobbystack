@@ -1402,6 +1402,14 @@
         "title": "Nouveau SMS",
         "description": "Quand un client envoie un SMS à votre numéro d’entreprise."
       },
+      "surveyCohort": {
+        "title": "Réponse de sondage entrée dans une cohorte",
+        "description": "Quand une nouvelle réponse à un sondage entre dans une cohorte qui alerte l'équipe."
+      },
+      "surveyBurst": {
+        "title": "Beaucoup de réponses à un sondage depuis une même affiche QR",
+        "description": "Quand une même affiche QR amène 10 réponses à un sondage en une heure, ce qui mérite un coup d'œil avant de se fier aux chiffres. Au plus une fois par jour pour chaque affiche."
+      },
       "smsFailed": {
         "title": "Notification SMS client échouée",
         "description": "Quand un SMS de confirmation ou de rappel de rendez-vous échoue ou n'est pas livré."
@@ -1580,6 +1588,8 @@
       "messages_read": "Lire les messages pris par la réceptionniste",
       "knowledge_read": "Lire les entrées de connaissances, les FAQ, les sites web et les fichiers",
       "knowledge_write": "Ajouter, modifier et supprimer des entrées de connaissances, des FAQ, des sites web et des fichiers",
+      "surveys_read": "Lire les sondages, leurs questions et les réponses reçues",
+      "surveys_write": "Ajouter, modifier, publier, mettre en pause, archiver et supprimer des sondages, et choisir leurs réceptionnistes",
       "billing_manage": "Voir le forfait, fixer le plafond de dépenses et lancer des paiements",
       "phone_numbers_manage": "Rechercher, acheter, remplacer et libérer des numéros de téléphone",
       "team_manage": "Inviter et retirer des membres de l'équipe, changer les rôles et céder l'entreprise",
@@ -1617,7 +1627,9 @@
       "appointment_rescheduled": "Un rendez-vous a été déplacé",
       "appointment_cancelled": "Un rendez-vous a été annulé",
       "message_taken": "La réceptionniste a pris un message pour votre équipe",
-      "contact_created": "Un nouveau contact a été ajouté"
+      "contact_created": "Un nouveau contact a été ajouté",
+      "survey_response_completed": "Une réponse à un sondage est terminée et prête à lire",
+      "survey_response_cohort_assigned": "Une réponse à un sondage est entrée dans une cohorte"
     },
     "create": {
       "action": "Ajouter un point de terminaison",

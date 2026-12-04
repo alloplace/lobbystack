@@ -1,3 +1,5 @@
+import { WEBHOOK_TEST_EVENT_TYPE, webhookEventTypes } from "@lobbystack/shared";
+
 import { HELP_REQUIREMENTS, HELP_SECTIONS, type HelpArticle } from "./types";
 
 /**
@@ -34,6 +36,8 @@ const SCREEN_PATH = /^\/(?:[a-z0-9-]+|\{[a-zA-Z]+\})(?:\/(?:[a-z0-9-]+|\{[a-zA-Z
 const ENDS_A_SENTENCE = /[.?!](?:\*\*|[)"'”’])*$/;
 // An API scope as the API keys screen shows it, such as `phone_numbers:manage`.
 const API_SCOPE = /^[a-z]+(?:_[a-z0-9]+)*:[a-z]+(?:_[a-z0-9]+)*$/;
+// A webhook event as the Webhooks screen names it, such as `survey_response.completed`.
+const WEBHOOK_EVENTS: ReadonlySet<string> = new Set([...webhookEventTypes, WEBHOOK_TEST_EVENT_TYPE]);
 
 export type HelpValidationOptions = {
   /** Brand names, domains, contact addresses and any other words to refuse, matched as whole words in any letter case. */
@@ -81,7 +85,7 @@ function textProblems(text: string, banned: readonly RegExp[], bannedTerms: read
   if (/\b(?:TODO|TBD|FIXME|XXX)\b|lorem ipsum/i.test(text)) problems.push("has a placeholder");
   // A screen never shows a setting's name, even as code.
   if (/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/.test(text)) problems.push("names a setting from the code; describe what it does instead");
-  const codeNames = [prose, ...[...text.matchAll(/`([^`]*)`/g)].map((match) => match[1] ?? "").filter((code) => !API_SCOPE.test(code))];
+  const codeNames = [prose, ...[...text.matchAll(/`([^`]*)`/g)].map((match) => match[1] ?? "").filter((code) => !API_SCOPE.test(code) && !WEBHOOK_EVENTS.has(code))];
   if (codeNames.some((part) => /\b[a-z]+(?:_[a-z0-9]+)+\b/.test(part))) problems.push("names something from the code; use the words the screen shows");
   if (/\/api\//.test(text)) problems.push("names an API address");
   return problems;

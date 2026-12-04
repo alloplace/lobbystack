@@ -1,6 +1,7 @@
 import { demoSnapshot } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
+import { surveyCallView } from "../surveyTesting";
 import { buildBrowserSessionConfig, buildPhoneSessionConfig, LIVE_MODEL } from "./session";
 
 // The greeting, then the notice that the call is with an AI and recorded.
@@ -33,6 +34,19 @@ describe("GPT-Live session config", () => {
     expect(buildPhoneSessionConfig(demoSnapshot, { greetingRecorded: true }).input).toEqual(said);
     expect(buildBrowserSessionConfig({ ...demoSnapshot, greeting: " ", recordingNotice: false }, { greetingRecorded: true })).not.toHaveProperty("input");
     expect(buildPhoneSessionConfig({ ...demoSnapshot, greeting: " ", recordingNotice: false }, { greetingRecorded: true })).not.toHaveProperty("input");
+  });
+
+  // The opening ends by asking, so the command's "then stop and listen" leaves the caller the next turn.
+  it("opens a call that runs a survey with the survey's opening, the notice and the question whether to start", () => {
+    const surveyOpening = "Thanks for taking our short visit survey. You're speaking with an AI assistant, and this call is recorded and transcribed. Shall we start?";
+    const view = surveyCallView(demoSnapshot);
+    expect(buildPhoneSessionConfig(view).input).toEqual(command(surveyOpening));
+    expect(buildBrowserSessionConfig(view).input).toEqual(command(surveyOpening));
+    // A recording of it plays like any opening's, and the survey's script is in the instructions either way.
+    const recorded = buildPhoneSessionConfig(view, { greetingRecorded: true });
+    expect(recorded.input).toEqual([{ role: "assistant", content: [{ type: "output_text", text: surveyOpening }] }]);
+    expect(recorded.instructions).toContain("How to run the survey:");
+    expect(buildPhoneSessionConfig(demoSnapshot).instructions).not.toContain("How to run the survey:");
   });
 
   // Only a phone call can be transferred, so a browser call gives the number to call instead.

@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useTranslation } from "react-i18next";
-import { normalizeInterfaceLocale, withoutSoundTags, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared";
+import { normalizeInterfaceLocale, withoutSoundTags, type InterfaceLocale, type RuntimeLocale, type SurveyChatCard } from "@lobbystack/shared";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { renderSafeMarkdown } from "@/lib/widget-markdown";
 import { useWebVoiceCall, type WebVoiceErrorKey, type WebVoiceTranscriptTurn } from "@lobbystack/web-voice";
 
 import { useWidgetChallenge } from "./widget-challenge";
+import { WidgetChatStart } from "./widget-chat-start";
 
 type WidgetConfigPayload = {
   key: string;
@@ -34,6 +35,8 @@ type WidgetConfigPayload = {
   voiceEnabled?: boolean;
   /** Whether calls say they're with an AI and recorded; absent from an older server, which says it. */
   recordingNotice?: boolean;
+  /** The survey the chat's receptionist runs, when it runs one: what the chat shows before the visitor starts. */
+  survey?: SurveyChatCard;
 };
 
 /** What the voice button shares with the chat: whether a call is live, and its captions. */
@@ -680,12 +683,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
             <div className="h-14 w-4/5 animate-pulse rounded-xl rounded-bl-sm bg-zinc-100" aria-hidden="true" />
           </div>
         ) : null}
-        {chatLoaded && messages.length === 0 && !showLeadBeforeChat ? (
-          <div className="flex flex-col gap-1 text-sm text-zinc-600">
-            <p className="font-medium text-zinc-800">{t("chat.welcome")}</p>
-            {configState?.config?.greeting ? <p className="rounded-xl rounded-bl-sm bg-zinc-100 px-3 py-2 whitespace-pre-wrap">{configState.config.greeting}</p> : null}
-          </div>
-        ) : null}
+        {chatLoaded && !showLeadBeforeChat ? <WidgetChatStart empty={messages.length === 0} greeting={configState?.config?.greeting} survey={configState?.survey} voice={voiceEnabled} inCall={voiceTranscriptShown} /> : null}
         {chatLoaded ? thread.map(({ message, teamMemberName, joined, showName }) => (
           <Fragment key={message.id}>
             {joined ? <p className="text-center text-xs text-zinc-500">{teamMemberName ? t("chat.teamJoined", { name: teamMemberName }) : t("chat.teamJoinedNoName")}</p> : null}

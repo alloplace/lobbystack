@@ -4,7 +4,7 @@ Short answers to common questions about RealInfoBot that the other documents don
 
 ## Is there a free trial? Do I need a credit card to start?
 
-The free plan is the way to try RealInfoBot, with no end date. Choose it on the setup's plan step and no payment is needed: you set up one listing, build its page and QR code, and test the assistant with your own calls from the dashboard. Payment details are asked only when you buy a listing pack, on Polar's secure payment page. The free plan has no phone number, so buyers reach its assistant by chat.
+No. There's no free trial and no free plan to sign up on. Right after your business's name, setup asks you to choose a listing pack, and goes on once you've paid for it on Polar's secure payment page. The smallest, **Try it: 1 listing, 180 days**, is CA$99 paid once, and nothing renews. Before you buy, you can talk to a sample listing's assistant from the RealInfoBot website.
 
 Also asked as: trial, free trial, credit card required, try before I buy, demo account.
 
@@ -14,7 +14,7 @@ Yes. The RealInfoBot website, https://realinfobot.com/ca, has a sample listing's
 
 ## Is there a contract or a commitment?
 
-No. There's no contract, no subscription and nothing that renews. A listing pack is paid once and ends on its date, and the free plan costs nothing. You can stop using RealInfoBot whenever you like.
+No. There's no contract, no subscription and nothing that renews. A listing pack is paid once and ends on its date. You can stop using RealInfoBot whenever you like.
 
 Also asked as: contract, commitment, lock-in, cancel anytime, monthly fee.
 

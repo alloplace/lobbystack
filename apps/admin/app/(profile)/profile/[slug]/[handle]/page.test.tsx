@@ -9,6 +9,8 @@ import { verifyReceptionistPageToken } from "@/lib/widget-keys";
 const mocks = vi.hoisted(() => ({
   requestHeaders: new Headers(),
   getPublicProfilePage: vi.fn(),
+  followEntryLink: vi.fn(),
+  logEvent: vi.fn(),
   getSession: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
@@ -20,7 +22,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/headers", () => ({ headers: async () => mocks.requestHeaders }));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: mocks.redirect }));
-vi.mock("@lobbystack/domain", () => ({ getPublicProfilePage: mocks.getPublicProfilePage }));
+vi.mock("@lobbystack/domain", () => ({ getPublicProfilePage: mocks.getPublicProfilePage, followEntryLink: mocks.followEntryLink }));
+vi.mock("@lobbystack/telemetry/node", async (importOriginal) => ({ ...(await importOriginal<typeof import("@lobbystack/telemetry/node")>()), logEvent: mocks.logEvent }));
 vi.mock("@/lib/auth", () => ({ getSession: mocks.getSession }));
 vi.mock("@/lib/domain-context", () => ({ createWorkerDomainContext: () => ({ db: {} }) }));
 vi.mock("@/lib/branding", () => ({ loadBranding: async () => ({ appName: "AlloPlace", logoUrl: "/brand/alloplace/logo.svg" }) }));
@@ -136,6 +139,76 @@ describe("a receptionist's page", () => {
     const links = [...html.matchAll(/<a href="(\/profile\/[^"]*)"/g)].map((match) => match[1]);
     expect(links).toEqual(["/profile/acme-dental", "/profile/acme-dental/billing", "/profile/acme-dental/kitsilano"]);
     expect(html).toContain('<a href="/profile/acme-dental/billing" aria-current="page"');
+  });
+});
+
+describe("a page opened from a QR sign of a receptionist that runs a survey", () => {
+  const SIGN_ID = "55555555-5555-4555-8555-555555555555";
+  // What following the sign's code gives, as /q/<code> gets it.
+  const sign = { businessId: BUSINESS_ID, entryLinkId: SIGN_ID, code: "a9fp8b", receptionistId: KITSILANO_ID, path: "/profile/acme-dental/kitsilano", survey: true };
+
+  /** The page as its address with ?via= renders it. */
+  async function open(via: string | string[] | undefined): Promise<string> {
+    return renderToStaticMarkup(await ReceptionistProfileRoute({ ...params(), searchParams: Promise.resolve({ via }) }) as ReactElement);
+  }
+
+  const signed = (html: string) => verifyReceptionistPageToken(pageToken(html)!);
+  const languageLinks = (html: string) => [...html.matchAll(/href="(\?lng=[^"]*)"/g)].map((match) => match[1]);
+
+  // In braces: Vitest would call a mock that beforeEach returned as the test's cleanup.
+  beforeEach(() => {
+    mocks.followEntryLink.mockResolvedValue(sign);
+  });
+
+  it("signs the sign's link into its chat's token once the code checks out, and counts no scan", async () => {
+    const html = await open(" A9FP8B ");
+    expect(mocks.followEntryLink).toHaveBeenCalledExactlyOnceWith(expect.anything(), { code: "a9fp8b", count: false });
+    expect(signed(html)).toMatchObject({ businessId: BUSINESS_ID, widgetKeyId: WIDGET_KEY_ID, receptionistId: KITSILANO_ID, entryLinkId: SIGN_ID });
+  });
+
+  it("keeps the sign in the address when the visitor changes the language", async () => {
+    const links = languageLinks(await open("a9fp8b"));
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link).toMatch(/^\?lng=[a-z]{2}&amp;via=a9fp8b$/);
+    // And leaves the other receptionists' pages, which the sign doesn't open, as they were.
+    expect(await open("a9fp8b")).toContain('<a href="/profile/acme-dental"');
+  });
+
+  it("names no sign for a code that is no link, another business's, or one that opens another receptionist by now", async () => {
+    for (const found of [null, { ...sign, businessId: "99999999-9999-4999-8999-999999999999" }, { ...sign, receptionistId: "66666666-6666-4666-8666-666666666666" }]) {
+      mocks.followEntryLink.mockResolvedValue(found);
+      const html = await open("a9fp8b");
+      expect(signed(html)).toMatchObject({ receptionistId: KITSILANO_ID });
+      expect(signed(html)).not.toHaveProperty("entryLinkId");
+      for (const link of languageLinks(html)) expect(link).toMatch(/^\?lng=[a-z]{2}$/);
+    }
+  });
+
+  it("never looks up what can't be a code, or an address that names two", async () => {
+    for (const via of ["", "abc", "a9fp8b!", "a".repeat(13), "../q/a9fp8b", ["a9fp8b", "b8fp9a"], undefined]) {
+      expect(signed(await open(via))).not.toHaveProperty("entryLinkId");
+    }
+    // Nor on a page whose address says nothing of a sign.
+    expect(signed(await render())).not.toHaveProperty("entryLinkId");
+    expect(mocks.followEntryLink).not.toHaveBeenCalled();
+  });
+
+  it("shows the page and its chat all the same when the sign can't be looked up, and says so in the log", async () => {
+    mocks.followEntryLink.mockRejectedValue(new Error("database unavailable"));
+    const html = await open("a9fp8b");
+    expect(html).toContain(">Acme Dental</h1>");
+    expect(signed(html)).toMatchObject({ receptionistId: KITSILANO_ID });
+    expect(signed(html)).not.toHaveProperty("entryLinkId");
+    expect(mocks.logEvent).toHaveBeenCalledExactlyOnceWith("error", "public_profile.entry_link_failed", { businessId: BUSINESS_ID, error: "database unavailable" });
+  });
+
+  it("has no use for a sign on a page without a chat, or on a preview", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page({ widgetKey: null }, { widgetKeyId: null }));
+    expect(pageToken(await open("a9fp8b"))).toBeNull();
+    mocks.getPublicProfilePage.mockImplementation(async (_context, input: { previewUserId?: string }) => (input.previewUserId === "member" ? page({ published: false }) : null));
+    mocks.getSession.mockResolvedValue({ user: { id: "member" }, session: { id: "s", userId: "member", expiresAt: NOW } });
+    expect(pageToken(await open("a9fp8b"))).toBeNull();
+    expect(mocks.followEntryLink).not.toHaveBeenCalled();
   });
 });
 

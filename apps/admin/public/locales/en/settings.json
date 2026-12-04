@@ -1374,6 +1374,14 @@
         "title": "New text message",
         "description": "When a customer texts your business number."
       },
+      "surveyCohort": {
+        "title": "Survey response joined a cohort",
+        "description": "When a new survey response joins a cohort that alerts the team."
+      },
+      "surveyBurst": {
+        "title": "Many survey responses from one QR sign",
+        "description": "When one QR sign brings 10 survey responses within an hour, which is worth a look before you trust the numbers. At most once a day for each sign."
+      },
       "smsFailed": {
         "title": "Customer SMS notification failed",
         "description": "When an appointment confirmation or reminder SMS fails or is undelivered."
@@ -1552,6 +1560,8 @@
       "messages_read": "Read messages the receptionist took",
       "knowledge_read": "Read knowledge entries, FAQs, websites and files",
       "knowledge_write": "Add, edit and delete knowledge entries, FAQs, websites and files",
+      "surveys_read": "Read surveys, their questions and the responses to them",
+      "surveys_write": "Add, edit, publish, pause, archive and delete surveys, and choose their receptionists",
       "billing_manage": "See the plan, set the spending cap and start checkouts",
       "phone_numbers_manage": "Find, buy, replace and release phone numbers",
       "team_manage": "Invite and remove team members, change roles and hand the business over",
@@ -1589,7 +1599,9 @@
       "appointment_rescheduled": "An appointment moved to a new time",
       "appointment_cancelled": "An appointment was cancelled",
       "message_taken": "The receptionist took a message for your team",
-      "contact_created": "A new contact was added"
+      "contact_created": "A new contact was added",
+      "survey_response_completed": "A survey response ended and is ready to read",
+      "survey_response_cohort_assigned": "A survey response joined a cohort"
     },
     "create": {
       "action": "Add endpoint",

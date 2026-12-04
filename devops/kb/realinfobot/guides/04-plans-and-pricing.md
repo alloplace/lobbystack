@@ -1,12 +1,11 @@
 # RealInfoBot plans and pricing
 
-RealInfoBot has a free plan and three listing packs you pay for once, with no subscription, plus a top-up of extra minutes. Prices are in Canadian dollars (CAD), and tax is added at checkout.
+RealInfoBot sells three listing packs you pay for once, with no subscription, plus a top-up of extra minutes. There's no free plan to sign up on: setup asks you to choose a pack. Prices are in Canadian dollars (CAD), and tax is added at checkout.
 
 ## How much does RealInfoBot cost?
 
 | Plan | Price | Listings at once | Lasts | Voice minutes | Website chats | Phone number |
 | --- | --- | --- | --- | --- | --- | --- |
-| Free | CA$0 | 1 | No end, allowances reset monthly | 30 a month | 5 a month | None |
 | Try it: 1 listing, 180 days | CA$99 once | 1 | 180 days | 250 | 300 | 1 |
 | 3 listings, 365 days | CA$249 once | 3 | 365 days | 750 | 1,800 | 1 |
 | Pro: 6 listings, 365 days | CA$449 once | 6 | 365 days | 1,500 | 3,600 | 1 |
@@ -21,11 +20,11 @@ Also asked as: price, prices, pricing, cost, costs, how much, fees, plans, packa
 
 No. Each listing pack is paid once, lasts a set number of days from your payment, and then ends by itself. Nothing renews, there's no monthly bill, no overage bill and nothing to cancel. When the home sells, you simply stop: buy another pack when you take your next listing.
 
-The free plan has no end date and costs nothing.
+An account whose packs have all ended stays open on the free plan, which costs nothing and has no end date.
 
 ## What does the free plan include?
 
-The free plan lets you set up and try RealInfoBot before you buy. Each month it includes:
+The free plan isn't offered at sign-up: a new account chooses a listing pack during setup. An account is on the free plan once all its packs have ended, or if it chose the free plan before RealInfoBot stopped offering it. Each month it includes:
 
 - 30 voice minutes, for calls made from a web browser, such as your own test calls from the dashboard;
 - 5 website chats;
@@ -35,7 +34,7 @@ The free plan lets you set up and try RealInfoBot before you buy. Each month it 
 - 1 MB of knowledge storage;
 - no phone number, so buyers reach the assistant by chat, from your QR code and your listing's page. Calls from the page's chat need a phone number too, so they start with a pack.
 
-The allowances start again on the first day of each month (UTC). When one runs out, that kind of use stops until the next month, or until you buy a pack or a top-up. The free plan's card lists community support, and you can still email support@realinfobot.com about your account. On the free plan, recordings, transcripts and messages are deleted after 30 days.
+The allowances start again on the first day of each month (UTC). When one runs out, that kind of use stops until the next month, or until you buy a pack or a top-up. On the free plan you can still email support@realinfobot.com about your account. On the free plan, recordings, transcripts and messages are deleted after 30 days.
 
 Also asked as: free trial, is it free, try for free, free account, test before buying.
 

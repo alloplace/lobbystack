@@ -134,6 +134,8 @@ type WidgetSessionTokenPayload = {
   exp: number;
   /** The receptionist a business or receptionist page named with its signed token; it answers instead of the key's. */
   receptionistId?: string;
+  /** The QR link whose sign brought the visitor to that page, when its token named one: a survey's response names it (docs/features/surveys.md). */
+  entryLinkId?: string;
   /**
    * When the visitor passed the chat's Turnstile check, in seconds since the
    * epoch. Only /api/widget/session/verify signs it, and the chat route wants
@@ -203,6 +205,7 @@ export function createWidgetSessionToken(input: Omit<WidgetSessionTokenPayload, 
     origin: normalizeOrigin(input.origin),
     exp: Math.floor(Date.now() / 1000) + (input.ttlSeconds ?? WIDGET_SESSION_TTL_SECONDS),
     ...(input.receptionistId ? { receptionistId: input.receptionistId } : {}),
+    ...(input.entryLinkId ? { entryLinkId: input.entryLinkId } : {}),
     ...(input.verifiedAt !== undefined ? { verifiedAt: input.verifiedAt } : {}),
   };
   return { token: signToken(payload, "session"), expiresAt: new Date(payload.exp * 1000).toISOString(), expiresIn: payload.exp - Math.floor(Date.now() / 1000) };
@@ -213,6 +216,7 @@ export function verifyWidgetSessionToken(token: string): WidgetSessionTokenPaylo
   if (!parsed) return null;
   if (parsed.v !== 1 || typeof parsed.widgetKeyId !== "string" || typeof parsed.businessId !== "string" || typeof parsed.visitorId !== "string" || typeof parsed.origin !== "string" || typeof parsed.exp !== "number" || parsed.exp <= Math.floor(Date.now() / 1000)) return null;
   if (parsed.receptionistId !== undefined && !isUuid(parsed.receptionistId)) return null;
+  if (parsed.entryLinkId !== undefined && !isUuid(parsed.entryLinkId)) return null;
   return {
     v: 1,
     widgetKeyId: parsed.widgetKeyId,
@@ -221,6 +225,7 @@ export function verifyWidgetSessionToken(token: string): WidgetSessionTokenPaylo
     origin: normalizeOrigin(parsed.origin),
     exp: parsed.exp,
     ...(typeof parsed.receptionistId === "string" ? { receptionistId: parsed.receptionistId.toLowerCase() } : {}),
+    ...(typeof parsed.entryLinkId === "string" ? { entryLinkId: parsed.entryLinkId.toLowerCase() } : {}),
     ...(typeof parsed.verifiedAt === "number" && Number.isFinite(parsed.verifiedAt) ? { verifiedAt: parsed.verifiedAt } : {}),
   };
 }
@@ -231,19 +236,24 @@ export function verifyWidgetSessionToken(token: string): WidgetSessionTokenPaylo
  * hands it to the loader, and the session route checks it, so a visitor can't
  * reach an unlisted receptionist by editing a request. It names no visitor,
  * so any visitor of the page may use it.
+ *
+ * A page opened from a QR sign of a receptionist that runs a survey also
+ * signs the sign's link (entryLinkId), which the page checked, so the
+ * survey's response can name the sign (docs/features/surveys.md).
  */
-export type ReceptionistPageTokenPayload = { v: 1; purpose: "receptionist_page"; businessId: string; widgetKeyId: string; receptionistId: string; exp: number };
+export type ReceptionistPageTokenPayload = { v: 1; purpose: "receptionist_page"; businessId: string; widgetKeyId: string; receptionistId: string; entryLinkId?: string; exp: number };
 
 // A page left open renews its chat's session every hour with the same token, so it lasts long past any visit.
 const RECEPTIONIST_PAGE_TOKEN_TTL_SECONDS = 30 * 86_400;
 
-export function createReceptionistPageToken(input: { businessId: string; widgetKeyId: string; receptionistId: string; ttlSeconds?: number }): string {
+export function createReceptionistPageToken(input: { businessId: string; widgetKeyId: string; receptionistId: string; entryLinkId?: string | undefined; ttlSeconds?: number }): string {
   const payload: ReceptionistPageTokenPayload = {
     v: 1,
     purpose: "receptionist_page",
     businessId: input.businessId,
     widgetKeyId: input.widgetKeyId,
     receptionistId: input.receptionistId.toLowerCase(),
+    ...(input.entryLinkId ? { entryLinkId: input.entryLinkId.toLowerCase() } : {}),
     exp: Math.floor(Date.now() / 1000) + (input.ttlSeconds ?? RECEPTIONIST_PAGE_TOKEN_TTL_SECONDS),
   };
   return signToken(payload, "receptionist");
@@ -253,7 +263,8 @@ export function verifyReceptionistPageToken(token: string): ReceptionistPageToke
   const parsed = verifiedPayload(token, "receptionist");
   if (!parsed) return null;
   if (parsed.v !== 1 || parsed.purpose !== "receptionist_page" || typeof parsed.businessId !== "string" || typeof parsed.widgetKeyId !== "string" || !isUuid(parsed.receptionistId) || typeof parsed.exp !== "number" || parsed.exp <= Math.floor(Date.now() / 1000)) return null;
-  return { v: 1, purpose: "receptionist_page", businessId: parsed.businessId, widgetKeyId: parsed.widgetKeyId, receptionistId: parsed.receptionistId.toLowerCase(), exp: parsed.exp };
+  if (parsed.entryLinkId !== undefined && !isUuid(parsed.entryLinkId)) return null;
+  return { v: 1, purpose: "receptionist_page", businessId: parsed.businessId, widgetKeyId: parsed.widgetKeyId, receptionistId: parsed.receptionistId.toLowerCase(), ...(typeof parsed.entryLinkId === "string" ? { entryLinkId: parsed.entryLinkId.toLowerCase() } : {}), exp: parsed.exp };
 }
 
 export function serializeWidgetKeyConfig(row: { id: string; status: string | null; label: string | null; allowedOrigins: unknown; config: unknown; lastUsedAt: Date | null; createdAt: Date }): WidgetKeyConfig {

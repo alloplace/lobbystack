@@ -15,6 +15,7 @@ import { runAfterResponse } from "@/lib/after-response";
 import { getWorkerDatabase, readJson } from "@/lib/api-helpers";
 import { createWorkerDomainContext } from "@/lib/domain-context";
 import { reportServerError } from "@/lib/error-reporting";
+import { openChatSurvey } from "@/lib/survey-response";
 import { resolveWidgetSessionAccess, type WidgetSession } from "@/lib/widget-access";
 import { widgetChallengeRequired } from "@/lib/widget-challenge";
 import { requestIpHash } from "@/lib/widget-keys";
@@ -194,6 +195,9 @@ async function answerChat(request: Request) {
           // from before it sent one shows its settings' language, or else the
           // business's when the widget is translated into it, or else English.
           const locale: InterfaceLocale = body.locale ?? normalizeInterfaceLocale(session.config.localeOverride) ?? normalizeInterfaceLocale(session.defaultLocale) ?? "en";
+          // A chat whose receptionist runs a survey is the survey: its response, as this message finds it.
+          // One that starts now names the QR sign that brought the visitor, when the session has one.
+          const surveyChat = await openChatSurvey(context, { snapshot: activeSnapshot, conversationId, locale, entryLinkId: session.entryLinkId });
           const agentInput = {
             model: model!,
             context: {
@@ -203,6 +207,7 @@ async function answerChat(request: Request) {
               conversationId,
               // With live chat on, a visitor who asks for a person can get someone from the team here.
               ...(session.config.liveChat?.enabled ? { liveChat: { locale, onTeamRequested: () => { teamRequested = true; } } } : {}),
+              ...(surveyChat ? { surveyChat } : {}),
             },
             // The chat starts in the widget's language and then follows the
             // visitor's, as a call follows the caller's. Documents and tool

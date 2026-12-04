@@ -732,6 +732,7 @@ export const notificationEventKeys = {
   transfer_failed: "transferFailed",
   website_chat: "widgetChat",
   website_live_chat: "liveChatRequest",
+  survey_cohort: "surveyCohort", survey_burst: "surveyBurst",
   webhook_disabled: "webhookDisabled",
   call_transcript: "callTranscript",
 } as const satisfies Record<ApiNotificationEvent, OperatorNotificationEventKey>;

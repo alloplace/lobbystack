@@ -54,6 +54,18 @@
     "beforeChatHeading": "Antes de empezar",
     "skip": "Omitir"
   },
+  "survey": {
+    "label": "Encuesta",
+    "minutes_one": "Dura alrededor de {{count}} minuto",
+    "minutes_many": "Dura alrededor de {{count}} minutos",
+    "minutes_other": "Dura alrededor de {{count}} minutos",
+    "audience": "Quién lee sus respuestas: {{audience}}",
+    "notice": "Un asistente de IA hace las preguntas y guarda sus respuestas. Puede saltarse una pregunta o parar en cualquier momento.",
+    "kept_one": "Sus respuestas se conservan {{count}} mes y después se eliminan.",
+    "kept_many": "Sus respuestas se conservan {{count}} meses y después se eliminan.",
+    "kept_other": "Sus respuestas se conservan {{count}} meses y después se eliminan.",
+    "voiceHint": "Para responder de viva voz, toque «{{button}}» arriba. Para escribir, responda abajo."
+  },
   "errors": {
     "configLoad": "No se pudo cargar el widget.",
     "invalidKey": "Este widget no está disponible.",

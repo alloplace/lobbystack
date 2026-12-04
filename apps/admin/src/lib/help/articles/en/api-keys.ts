@@ -41,6 +41,7 @@ const article: HelpArticle = {
         { name: "Appointments", description: "`appointments:read` reads appointments and open times. `appointments:write` books, cancels and reschedules appointments." },
         { name: "Messages", description: "`messages:read` reads the messages the receptionist took." },
         { name: "Knowledge", description: "`knowledge:read` reads knowledge entries, FAQs, websites and files. `knowledge:write` adds, edits and deletes them." },
+        { name: "Surveys", description: "`surveys:read` reads surveys, their questions and the responses to them. `surveys:write` adds, edits, publishes, pauses, archives and deletes surveys, and chooses their receptionists." },
         { name: "Webhooks", description: "`webhooks:manage` creates and deletes webhook endpoints. Zapier and Make need it to start an automation when something happens, such as a call ending." },
         { name: "Billing", description: "`billing:manage` sees the plan, sets the spending cap and starts checkouts." },
         { name: "Phone numbers", description: "`phone_numbers:manage` finds, buys, replaces and releases phone numbers." },

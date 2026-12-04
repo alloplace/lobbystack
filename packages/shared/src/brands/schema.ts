@@ -6,7 +6,7 @@ import { billingProfileSchema, canonicalBillingProfileJson, resolveBillingPlans,
 import { MAX_APP_NAME_LENGTH, brandLogoContentType, normalizeAccentColor, normalizeAppName } from "../branding";
 import { normalizeEmailAddress, normalizeMakeUrl, normalizePageUrl, normalizeSiteUrl, normalizeZapierUrl } from "../brandLinks";
 import type { InterfaceLocale } from "../locales";
-import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandImage, BrandIndex, BrandPlanDisplay, BrandStarterKnowledge } from "./types";
+import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandImage, BrandIndex, BrandPlanDisplay, BrandStarterKnowledge, BrandSurveyTemplates } from "./types";
 
 // The files under brands/ and how `pnpm brands:build` turns them into
 // generated.ts. Only the build script and tests import this module, so the
@@ -20,6 +20,8 @@ const ASSET_NAME = /^[a-z0-9][a-z0-9._-]*\.(?:svg|png|jpg|jpeg|webp)$/;
 const PNG_NAME = /^[a-z0-9][a-z0-9._-]*\.png$/;
 // An industry's key, as packages/starter-knowledge names its template folders.
 const INDUSTRY_KEY = /^[a-z][a-z0-9_]{1,62}$/;
+// A survey template's key, as packages/survey-templates names its templates.
+const SURVEY_TEMPLATE_KEY = /^[a-z][a-z0-9_]{1,62}$/;
 
 const checked = (normalize: (value: unknown) => string | null, message: string) => z.string().refine((value) => normalize(value) !== null, message);
 
@@ -32,6 +34,8 @@ const brandText = (max: number) => {
 // A description is the last call on a schema: zod keeps it for that one instance only.
 const industryKeys = () => z.array(z.string().regex(INDUSTRY_KEY, "an industry's key, such as real_estate_agent")).max(100)
   .refine((keys) => new Set(keys).size === keys.length, "name each industry once");
+const surveyTemplateKeys = () => z.array(z.string().regex(SURVEY_TEMPLATE_KEY, "a survey template's key, such as customer_satisfaction")).max(100)
+  .refine((keys) => new Set(keys).size === keys.length, "name each template once");
 
 export const brandIndexSchema = z.strictObject({
   $schema: z.string().optional(),
@@ -76,6 +80,12 @@ export const brandFileSchema = z.strictObject({
     include: industryKeys().min(1, "name at least one industry, or leave include out to offer them all").describe("The only industries to offer, by key, in the order to show them. Left out, every industry is offered.").optional(),
     exclude: industryKeys().describe("Industries to leave out, by key, from the ones included or from them all.").optional(),
   }).describe("Which industries onboarding's industry step, the Knowledge page and the API offer, where industry starter knowledge is on. Left out, every industry is offered. A deployment's STARTER_KNOWLEDGE_INCLUDE and STARTER_KNOWLEDGE_EXCLUDE variables replace these lists.").optional(),
+  // Which survey templates the brand's deployments offer (docs/features/surveys.md).
+  // The build checks each key against the templates there are.
+  surveyTemplates: z.strictObject({
+    include: surveyTemplateKeys().min(1, "name at least one template, or leave include out to offer them all").describe("The only survey templates to offer, by key. The library shows them in its own order. Left out, every template is offered.").optional(),
+    exclude: surveyTemplateKeys().describe("Survey templates to leave out, by key, from the ones included or from them all.").optional(),
+  }).describe("Which templates the Surveys page's template library offers, where the library is on. Left out, every template is offered. A deployment's SURVEY_TEMPLATES_INCLUDE and SURVEY_TEMPLATES_EXCLUDE variables replace these lists.").optional(),
 });
 
 export type BrandFile = z.infer<typeof brandFileSchema>;
@@ -99,6 +109,8 @@ export type CompiledBrands = {
   accountLimits: Record<string, BrandAccountLimits>;
   /** The starterKnowledge section of each brand's brand.json, for the brands whose file has one. */
   starterKnowledge: Record<string, BrandStarterKnowledge>;
+  /** The surveyTemplates section of each brand's brand.json, for the brands whose file has one. */
+  surveyTemplates: Record<string, BrandSurveyTemplates>;
   /** The files the admin serves, by their path under its public folder. */
   publicAssets: Record<string, Uint8Array>;
 };
@@ -146,11 +158,12 @@ function issues(prefix: string, error: z.ZodError): string[] {
 /**
  * Checks every brand and compiles them for generated.ts. Throws one error that
  * lists every problem, so a broken brand never reaches a build. `industries`
- * is every industry key there is (packages/starter-knowledge), which the build
- * passes so a brand can't name one that doesn't exist; without it, the keys
- * are checked for their shape only.
+ * is every industry key there is (packages/starter-knowledge) and
+ * `surveyTemplates` every survey template's key (packages/survey-templates),
+ * which the build passes so a brand can't name one that doesn't exist;
+ * without them, the keys are checked for their shape only.
  */
-export function compileBrands(sources: BrandSources, options: { industries?: readonly string[] } = {}): CompiledBrands {
+export function compileBrands(sources: BrandSources, options: { industries?: readonly string[]; surveyTemplates?: readonly string[] } = {}): CompiledBrands {
   const errors: string[] = [];
   const index = brandIndexSchema.safeParse(sources.index);
   if (!index.success) errors.push(...issues("brands/index.json", index.error));
@@ -160,6 +173,7 @@ export function compileBrands(sources: BrandSources, options: { industries?: rea
   const planDisplays: Record<string, BrandPlanDisplay> = {};
   const accountLimits: Record<string, BrandAccountLimits> = {};
   const starterKnowledge: Record<string, BrandStarterKnowledge> = {};
+  const surveyTemplates: Record<string, BrandSurveyTemplates> = {};
   const publicAssets: Record<string, Uint8Array> = {};
   for (const id of Object.keys(sources.brands).sort()) {
     const where = `brands/${id}/brand.json`;
@@ -236,6 +250,19 @@ export function compileBrands(sources: BrandSources, options: { industries?: rea
       if ((offer.include || known) && !offered.length) errors.push(`${where} starterKnowledge: include and exclude together leave no industry to offer`);
       starterKnowledge[id] = offer;
     }
+    // The survey templates the brand offers, checked the same way.
+    if (file.surveyTemplates) {
+      const offer: BrandSurveyTemplates = { include: file.surveyTemplates.include ?? null, exclude: file.surveyTemplates.exclude ?? [] };
+      const known = options.surveyTemplates;
+      if (known) {
+        for (const [list, keys] of [["include", offer.include ?? []], ["exclude", offer.exclude]] as const) {
+          for (const key of keys) if (!known.includes(key)) errors.push(`${where} surveyTemplates.${list}: no survey template has the key ${key}`);
+        }
+      }
+      const offered = (offer.include ?? known ?? []).filter((key) => !offer.exclude.includes(key));
+      if ((offer.include || known) && !offered.length) errors.push(`${where} surveyTemplates: include and exclude together leave no template to offer`);
+      surveyTemplates[id] = offer;
+    }
     brands[id] = {
       id,
       appName: normalizeAppName(file.appName)!,
@@ -273,15 +300,15 @@ export function compileBrands(sources: BrandSources, options: { industries?: rea
   }
   if (errors.length) throw new Error(`Brand files have problems:\n- ${errors.join("\n- ")}`);
   const { default: defaultId, domains } = index.data!;
-  return { index: { default: defaultId, domains: Object.fromEntries(Object.entries(domains).sort(([a], [b]) => a.localeCompare(b))) }, brands, billingHashes, billingPlans, planDisplays, accountLimits, starterKnowledge, publicAssets };
+  return { index: { default: defaultId, domains: Object.fromEntries(Object.entries(domains).sort(([a], [b]) => a.localeCompare(b))) }, brands, billingHashes, billingPlans, planDisplays, accountLimits, starterKnowledge, surveyTemplates, publicAssets };
 }
 
 /** generated.ts for compiled brands. */
-export function brandsModuleSource(compiled: Pick<CompiledBrands, "index" | "brands" | "billingHashes" | "billingPlans" | "planDisplays" | "accountLimits" | "starterKnowledge">): string {
+export function brandsModuleSource(compiled: Pick<CompiledBrands, "index" | "brands" | "billingHashes" | "billingPlans" | "planDisplays" | "accountLimits" | "starterKnowledge" | "surveyTemplates">): string {
   return [
     "// Generated by `pnpm brands:build` from the files under brands/. Do not edit.",
     "",
-    'import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandIndex, BrandPlanDisplay, BrandStarterKnowledge } from "./types";',
+    'import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandIndex, BrandPlanDisplay, BrandStarterKnowledge, BrandSurveyTemplates } from "./types";',
     "",
     `export const BRAND_INDEX: BrandIndex = ${JSON.stringify(compiled.index, null, 2)};`,
     "",
@@ -301,6 +328,9 @@ export function brandsModuleSource(compiled: Pick<CompiledBrands, "index" | "bra
     "",
     "/** The starterKnowledge section of each brand's brand.json: the industries its deployments offer, for the brands that name them. */",
     `export const BRAND_STARTER_KNOWLEDGE: Record<string, BrandStarterKnowledge> = ${JSON.stringify(compiled.starterKnowledge, null, 2)};`,
+    "",
+    "/** The surveyTemplates section of each brand's brand.json: the survey templates its deployments offer, for the brands that name them. */",
+    `export const BRAND_SURVEY_TEMPLATES: Record<string, BrandSurveyTemplates> = ${JSON.stringify(compiled.surveyTemplates, null, 2)};`,
     "",
   ].join("\n");
 }

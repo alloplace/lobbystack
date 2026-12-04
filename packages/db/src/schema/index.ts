@@ -5,8 +5,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { topUpCheckoutColumns, topUpCodeColumns, topUpPackPlanColumns, topUpTables, topUpUsageColumns } from "./billingTopUps";
 export * from "./billingTopUps";
-import { businessActivityTables } from "./businessActivity";
-export * from "./businessActivity";
+import { featureTables } from "./featureTables";
+export * from "./featureTables";
 import { starterKnowledgeBusinessColumns, starterKnowledgeTables } from "./starterKnowledge";
 export * from "./starterKnowledge";
 
@@ -2624,7 +2624,7 @@ export const schema = {
   billingCodes,
   billingCodeRedemptions,
   ...topUpTables,
-  ...businessActivityTables,
+  ...featureTables,
   ...starterKnowledgeTables,
   complianceRecords,
   feedbackSubmissions,

@@ -11,7 +11,8 @@ import type { HelpArticle } from "../apps/admin/src/lib/help/types";
 // devops/kb/ with a help-kb.json gets its own copy, and the lines of its
 // manifest between "# screens:start" and "# screens:end", which list the files
 // for lobbystack onboard. A test in scripts/help-kb.test.ts fails when they fall
-// behind the help pages: run pnpm help:kb.
+// behind the help pages: run pnpm help:kb. A copy of the manifest for one
+// deployment beside it, such as dev3-kb.yaml, gets the same lines.
 //
 // The knowledge base cuts a document at every Markdown heading and into pieces
 // of at most 1,800 characters, and a piece is found and read on its own. So
@@ -55,6 +56,14 @@ export function readHelpKbConfig(folder: string): HelpKbConfig {
 export function helpKbFolders(root = kbRoot): string[] {
   if (!existsSync(root)) return [];
   return readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, "help-kb.json"))).map((entry) => join(root, entry.name));
+}
+
+/**
+ * The manifest's copies for one deployment each, every other <name>-kb.yaml in its folder, such as dev3-kb.yaml: the
+ * manifest with a setting changed, such as no managed plan for a business API key. They list the manifest's documents.
+ */
+export function manifestCopies(folder: string, manifest: string): string[] {
+  return readdirSync(folder).filter((name) => name.endsWith("-kb.yaml") && name !== manifest).sort();
 }
 
 const isSetupStep = (article: HelpArticle) => article.slug.startsWith("onboarding-");
@@ -155,6 +164,7 @@ export function helpKbOutputs(folder: string): { files: Map<string, string>; sta
   const files = new Map<string, string>(guides.map((guide) => [guide.path, guide.markdown]));
   const manifestPath = join(folder, config.manifest);
   files.set(config.manifest, withScreensBlock(readFileSync(manifestPath, "utf8").replace(/\r\n/g, "\n"), guides, config.manifest));
+  for (const copy of manifestCopies(folder, config.manifest)) files.set(copy, withScreensBlock(readFileSync(join(folder, copy), "utf8").replace(/\r\n/g, "\n"), guides, copy));
   const screens = join(folder, config.folder);
   const stale = existsSync(screens) ? readdirSync(screens).filter((name) => name.endsWith(".md") && !files.has(`${config.folder}/${name}`)).map((name) => `${config.folder}/${name}`) : [];
   return { files, stale };

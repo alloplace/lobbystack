@@ -60,3 +60,46 @@ describe("receptionists in the snapshot contract", () => {
     expect(snapshotSchema.safeParse({ ...stored, knowledgeDocuments: [{ ...stored.knowledgeDocuments[0], audience: "some" }] }).success).toBe(false);
   });
 });
+
+describe("surveys in the snapshot contract", () => {
+  const receptionist = {
+    id: "00000000-0000-4000-8000-0000000000a1", name: "Front desk", description: "", isDefault: true, status: "active", listed: true, order: 0, knowledgeScope: "all",
+    greeting: "Hello", voiceInstructions: "", smsInstructions: "", chatInstructions: "", bookingPolicy: "", bookingMode: "instant", transferPolicy: { mode: "never" }, snippetIds: [],
+  };
+  // A definition in the shape of @lobbystack/shared's surveys/definition.ts, with every nested part a question can have.
+  const survey = {
+    id: "00000000-0000-4000-8000-0000000000b1",
+    versionId: "00000000-0000-4000-8000-0000000000b2",
+    version: 3,
+    definition: {
+      format: 1, purpose: "How the visit went", opening: "Thanks for calling about your visit.", audience: "the clinic's manager", closing: "Thank you.", maxMinutes: 3,
+      closings: [{ when: { question: "score", operator: "at_most", value: 6 }, say: "Sorry we let you down." }],
+      questions: [
+        { key: "score", label: "Score", ask: "How likely are you to recommend us, from 0 to 10?", type: "nps", required: true, keypad: true, lowLabel: "not at all", highLabel: "certainly" },
+        { key: "reason", label: "Reason", ask: "What went wrong?", type: "single_choice", required: false, rotateChoices: true, onlyIf: { question: "score", operator: "at_most", value: 6 }, choices: [{ key: "wait", label: "The wait", synonyms: ["waiting", "queue"] }, { key: "price", label: "The price", synonyms: [] }] },
+        { key: "call_back", label: "Call back", ask: "May we call you back?", type: "yes_no", required: false, role: "follow_up_consent", sensitive: true },
+      ],
+    },
+  };
+  const surveyor = { ...receptionist, id: "00000000-0000-4000-8000-0000000000a3", name: "Visit survey", isDefault: false, order: 1, surveyId: survey.id };
+
+  // A web call parses the stored snapshot before cutting its receptionist's view, and the cache parses it again:
+  // a question, a choice or a condition dropped on the way would change what a person is asked.
+  it("keeps each running survey whole, and which receptionist runs it, through parsing", () => {
+    const stored = { ...snapshot, receptionists: [receptionist, surveyor], surveys: [survey] };
+    expect(snapshotSchema.parse(stored)).toEqual(stored);
+  });
+
+  it("keeps a cut view's survey whole", () => {
+    const view = { ...snapshot, recordingNotice: true, receptionist: { id: surveyor.id, name: surveyor.name, description: "", isDefault: false }, survey };
+    expect(snapshotSchema.parse(view)).toEqual(view);
+  });
+
+  it("refuses a survey that doesn't name its version, since a response must say which questions it answered", () => {
+    for (const change of [{ versionId: undefined }, { versionId: "v3" }, { version: 0 }, { version: 1.5 }, { id: "survey" }, { definition: "questions" }, { definition: undefined }]) {
+      expect(snapshotSchema.safeParse({ ...snapshot, surveys: [{ ...survey, ...change }] }).success).toBe(false);
+      expect(snapshotSchema.safeParse({ ...snapshot, survey: { ...survey, ...change } }).success).toBe(false);
+    }
+    expect(snapshotSchema.safeParse({ ...snapshot, receptionists: [{ ...surveyor, surveyId: "survey" }] }).success).toBe(false);
+  });
+});

@@ -18,7 +18,7 @@ type CallTranscriptState = { available: boolean; unavailableReason: "turned_off"
 function setup(reason: "phone_unverified" | "sender_missing" | null = null, widgetOnly = false, smsConsent = false, callTranscript?: CallTranscriptState) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business-1", active: true }] });
-  let preferences = { emailEnabled: true, smsEnabled: false, smsConsent, canUseSms: reason === null, smsUnavailableReason: reason, eventPreferences: { ...Object.fromEntries(["voiceMessage", "pausedSms", "widgetChat", "widgetChatLimit", "liveChatRequest", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"].map(key => [key, { email: true, sms: false }])), callTranscript: { email: false, sms: false } }, dailySummaryEnabled: false, dailySummarySendTime: null, ...(callTranscript ? { callTranscript } : {}) };
+  let preferences = { emailEnabled: true, smsEnabled: false, smsConsent, canUseSms: reason === null, smsUnavailableReason: reason, eventPreferences: { ...Object.fromEntries(["voiceMessage", "pausedSms", "surveyCohort", "surveyBurst", "widgetChat", "widgetChatLimit", "liveChatRequest", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"].map(key => [key, { email: true, sms: false }])), callTranscript: { email: false, sms: false } }, dailySummaryEnabled: false, dailySummarySendTime: null, ...(callTranscript ? { callTranscript } : {}) };
   client.setQueryData(["notification-preferences", "business-1"], preferences);
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     // The server records consent and turns SMS on when it approves the code.
@@ -108,6 +108,49 @@ describe("original notification controls", () => {
     const mutation = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
     expect(JSON.parse(String(mutation?.[1]?.body))).toMatchObject({ smsEnabled: true, smsConsent: true });
     await waitFor(() => expect(screen.getByRole("switch", { name: "notifications.sources.sms.title" }).getAttribute("aria-checked")).toBe("true"));
+  });
+});
+describe("the alert for a survey response that joins a cohort", () => {
+  const email = "notifications.sources.email.title - notifications.events.surveyCohort.title";
+  it("is listed with what a person hears from customers, on by email, and saves their choice", async () => {
+    const fetchMock = setup();
+    const row = await screen.findByRole("checkbox", { name: email });
+    expect(screen.getByText("notifications.events.surveyCohort.description")).toBeTruthy();
+    expect(row.getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(row);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url.startsWith("/api/notification-preferences") && init?.method === "PUT")).toBe(true));
+    const save = fetchMock.mock.calls.find(([url, init]) => url.startsWith("/api/notification-preferences") && init?.method === "PUT");
+    expect(JSON.parse(String(save?.[1]?.body)).eventPreferences.surveyCohort).toEqual({ email: false, sms: false });
+    // Every other alert is sent back as it was.
+    expect(JSON.parse(String(save?.[1]?.body)).eventPreferences.voiceMessage).toEqual({ email: true, sms: false });
+  });
+  it("stays out of the website widget's notification settings", async () => {
+    setup(null, true);
+    expect(await screen.findByText("notifications.events.widgetChat.title")).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: email })).toBeNull();
+  });
+});
+describe("the alert for many survey responses from one QR sign", () => {
+  const email = "notifications.sources.email.title - notifications.events.surveyBurst.title";
+  it("is listed after the cohort's alert, on by email, and saves the person's choice", async () => {
+    const fetchMock = setup();
+    const row = await screen.findByRole("checkbox", { name: email });
+    expect(screen.getByText("notifications.events.surveyBurst.description")).toBeTruthy();
+    expect(row.getAttribute("aria-checked")).toBe("true");
+    // The two alerts a survey sends are listed together, the cohort's first.
+    const titles = screen.getAllByText(/^notifications\.events\.[A-Za-z]+\.title$/).map((title) => title.textContent);
+    expect(titles.indexOf("notifications.events.surveyBurst.title")).toBe(titles.indexOf("notifications.events.surveyCohort.title") + 1);
+    await userEvent.click(row);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url.startsWith("/api/notification-preferences") && init?.method === "PUT")).toBe(true));
+    const save = fetchMock.mock.calls.find(([url, init]) => url.startsWith("/api/notification-preferences") && init?.method === "PUT");
+    expect(JSON.parse(String(save?.[1]?.body)).eventPreferences.surveyBurst).toEqual({ email: false, sms: false });
+    // The cohort's alert is sent back as it was.
+    expect(JSON.parse(String(save?.[1]?.body)).eventPreferences.surveyCohort).toEqual({ email: true, sms: false });
+  });
+  it("stays out of the website widget's notification settings", async () => {
+    setup(null, true);
+    expect(await screen.findByText("notifications.events.widgetChat.title")).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: email })).toBeNull();
   });
 });
 describe("the email after each call", () => {
