@@ -35,7 +35,8 @@ overrides:
   # GHSA-ghv9-86vm-4v8m (7.1.0): command injection on Windows when spawning batch files. Review 2027-03.
   cross-spawn: ^7.1.0
   devalue: ^5.9.3
-  dompurify: ^3.4.17
+  # GHSA-qm7q-q8h9-jg8q (3.4.18), GHSA-hrxw-jjj6-2g2j (3.5.0): SAFE_FOR_TEMPLATES bypass when sanitized output is parsed again. Review 2027-03.
+  dompurify: ^3.5.0
   drizzle-orm: ^0.45.3
   engine.io: ^6.6.10
   esbuild: ^0.28.1
