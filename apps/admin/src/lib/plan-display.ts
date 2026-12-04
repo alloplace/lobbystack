@@ -51,6 +51,16 @@ export function planCards(display: BillingDisplay | null | undefined): PlanCard[
   return display?.plans ? display.plans.filter(isPlanDisplayCard).map((card) => ({ plan: card.plan, popular: card.popular === true, display: card })) : builtInCards;
 }
 
+/**
+ * Whether the plan step offers Free: on the built-in screens it does, and with
+ * a section only when one of its cards is Free's. A brand that leaves Free out,
+ * as RealInfoBot's does, sells a new business a plan or a pack before it goes
+ * on, so its plan step offers no Free even when the plans can't load.
+ */
+export function offersFree(display: BillingDisplay | null | undefined): boolean {
+  return planCards(display).some((card) => card.plan === "free_cloud");
+}
+
 /** A pack's card: the code of the pack it sells, whether it's marked popular, and the section's words for it. */
 export type PackCard = { pack: string; popular: boolean; display: PlanDisplayPackCard };
 
