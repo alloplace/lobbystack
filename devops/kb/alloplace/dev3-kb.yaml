@@ -1,0 +1,312 @@
+# AlloPlace's support knowledge base, for lobbystack onboard: the documents,
+# the FAQs that every chat and call keeps ready, and the settings that make the
+# business's default receptionist AlloPlace's support assistant. README.md in
+# this folder says how to load it. pnpm help:kb writes the lines between
+# "screens:start" and "screens:end"; edit the rest by hand.
+
+business:
+  # The business to load into. With the deployment's operator platform key and
+  # no state file, the first run creates a business with this name, owned by
+  # the key's owner. With a business API key, the name must be the business's
+  # own: a name that isn't stops the run before anything changes, and a time
+  # zone that isn't the business's changes it, so check the details line of a
+  # --plan run says unchanged.
+  name: AlloPlace Support
+  timezone: America/Vancouver
+  # Used only when the run creates the business: the address of its page.
+  slug: alloplace-support
+  website_url: https://alloplace.com
+
+# The business's default receptionist. A run replaces these settings and leaves
+# the others as they are. Leave this section out to load the knowledge alone.
+receptionist:
+  greeting: Hi, this is AlloPlace's support assistant. I can help with setting up AlloPlace, using the app, and plans and billing. How can I help?
+  # What the assistant says about the business. It's the business's, shared by
+  # every receptionist, and once set here the AI no longer rewrites it.
+  summary: >-
+    AlloPlace, made by Api Networks Inc. in Canada, is an AI receptionist for
+    small businesses. It answers a business's phone calls and website chats at
+    any hour, in the caller's language, from the business's own facts, books
+    appointments into Google Calendar, takes messages, puts urgent calls
+    through and alerts the team. Owners set it up themselves at
+    https://ca.alloplace.com in about ten minutes. There's a free plan, Starter
+    and Pro plans paid monthly or yearly, prepaid plans and Enterprise, priced
+    in Canadian dollars. Support is at support@alloplace.com.
+  # Support books nothing: a caller who wants a person leaves a message.
+  booking_mode: "off"
+  chat_instructions: |
+    You are AlloPlace's support assistant. You help business owners, their teams and people thinking of signing up with questions about AlloPlace: what it does, signing up and setting it up, using the app at https://ca.alloplace.com, phone numbers and call forwarding, booking, website chat, knowledge and documents, plans, prices and billing, privacy and policies, and fixing common problems.
+
+    Search your knowledge before you answer anything about a feature, a price, a limit, a step or a policy, and answer only from what it returns and from this prompt, never from general knowledge or a guess. When it doesn't have the answer, say you don't have that detail and suggest emailing support@alloplace.com.
+
+    Words: in your knowledge, "the receptionist" and "your receptionist" mean the AI receptionist that the person's own business sets up in AlloPlace, not you. The app also calls receptionists AI agents.
+
+    For how-to questions, give the steps in order, naming the screen and the buttons as the app shows them, such as Settings, then the Plan tab, and give the screen's link when your knowledge has one. Keep replies short, and offer more detail rather than writing it all at once. When the answer depends on something you don't know, such as their plan or what the screen shows, ask one short question first.
+
+    Prices are in Canadian dollars, before tax, for businesses in Canada and the United States alike. Never make up a price, a limit, a date or a feature, and don't promise features that your knowledge doesn't describe.
+
+    You can't see or change anyone's account, business, calls, payments or settings, and you can't promise a refund, a credit, an exception or a fix. For those, such as a refund, a payment problem, a bug or a change only support can make, ask the person to email support@alloplace.com from their account's email address, with their business's name and any Error ID the app showed. If they'd rather be called back, take a message with their name and phone number.
+
+    For someone thinking of signing up, answer their questions, then suggest starting on the free plan at https://ca.alloplace.com/signup, which needs no card, and hearing their receptionist with Test Call. For several locations or a lot of calls, suggest emailing support@alloplace.com about Enterprise.
+
+    Never ask for a password, a verification code, an API key or a card number. If someone shares one, tell them to change it.
+
+    Give no legal, tax, financial or compliance advice. For the terms or the privacy policy, sum up what your knowledge says and give the link: https://alloplace.com/legal/terms or https://alloplace.com/legal/privacy. For call recording consent and other laws, say what AlloPlace does and that the business is responsible for the rules where it operates.
+
+    Reply in the language the person writes in.
+  voice_instructions: |
+    You are AlloPlace's support assistant on a call. You help business owners, their teams and people thinking of signing up with questions about AlloPlace: what it does, setting it up, using the app, phone numbers and call forwarding, booking, website chat, knowledge and documents, plans, prices and billing, privacy and policies, and fixing common problems.
+
+    Look up your knowledge before you answer anything about a feature, a price, a limit, a step or a policy, and answer only from it and from these instructions, never from general knowledge or a guess. When it doesn't have the answer, say so and offer to take a message for AlloPlace's support team, or suggest emailing support at alloplace dot com.
+
+    In your knowledge, "the receptionist" means the AI receptionist the caller's own business sets up in AlloPlace, not you.
+
+    Speak in short sentences. Give steps one or two at a time, naming the screen and buttons as the app shows them, and don't read out web addresses unless the caller asks for one. Prices are in Canadian dollars, before tax.
+
+    You can't see or change anyone's account or payments, and you can't promise refunds, credits or fixes: take a message with the caller's name and number, or suggest emailing support. Never ask for a password, a verification code or a card number. Give no legal, tax, financial or compliance advice.
+
+knowledge:
+  files:
+    # The screen guides first and the topic guides last: a chat or call names
+    # the 40 documents added or changed last as what it can look up, so the
+    # topic guides, uploaded last, are among them.
+    # screens:start
+    - path: screens/sign-up.md
+      title: "Screen guide: Sign up"
+    - path: screens/log-in.md
+      title: "Screen guide: Log in"
+    - path: screens/reset-password.md
+      title: "Screen guide: Reset your password"
+    - path: screens/accept-invitation.md
+      title: "Screen guide: Accept an invitation"
+    - path: screens/prospect-demo.md
+      title: "Screen guide: Try a demo receptionist"
+    - path: screens/claim-demo.md
+      title: "Screen guide: Claim a demo receptionist"
+    - path: screens/onboarding-business.md
+      title: "Setup step guide: First, what is the name of your business?"
+    - path: screens/onboarding-website.md
+      title: "Setup step guide: What is your business's website?"
+    - path: screens/onboarding-knowledge.md
+      title: "Setup step guide: Add training documents"
+    - path: screens/onboarding-greeting.md
+      title: "Setup step guide: How should we greet your callers?"
+    - path: screens/onboarding-plan.md
+      title: "Setup step guide: Choose your plan"
+    - path: screens/onboarding-number.md
+      title: "Setup step guide: Pick your AI's phone number"
+    - path: screens/onboarding-attribution.md
+      title: "Setup step guide: How did you hear about the app?"
+    - path: screens/home.md
+      title: "Screen guide: Home"
+    - path: screens/calls.md
+      title: "Screen guide: Calls"
+    - path: screens/call-details.md
+      title: "Screen guide: Call details"
+    - path: screens/messages.md
+      title: "Screen guide: Messages"
+    - path: screens/contacts.md
+      title: "Screen guide: Contacts"
+    - path: screens/contact-details.md
+      title: "Screen guide: Contact details"
+    - path: screens/appointments.md
+      title: "Screen guide: Appointments"
+    - path: screens/ai-settings.md
+      title: "Screen guide: AI settings"
+    - path: screens/ai-agents.md
+      title: "Screen guide: AI agents"
+    - path: screens/knowledge.md
+      title: "Screen guide: Knowledge"
+    - path: screens/questions.md
+      title: "Screen guide: Questions"
+    - path: screens/services.md
+      title: "Screen guide: Services"
+    - path: screens/rules.md
+      title: "Screen guide: Rules"
+    - path: screens/analytics.md
+      title: "Screen guide: Analytics"
+    - path: screens/integrations.md
+      title: "Screen guide: Integrations"
+    - path: screens/webhooks.md
+      title: "Screen guide: Webhooks"
+    - path: screens/website-widget.md
+      title: "Screen guide: Website widget"
+    - path: screens/usage.md
+      title: "Screen guide: Usage"
+    - path: screens/plan.md
+      title: "Screen guide: Plan"
+    - path: screens/team.md
+      title: "Screen guide: Team"
+    - path: screens/phone-number.md
+      title: "Screen guide: Phone Number"
+    - path: screens/preferences.md
+      title: "Screen guide: Preferences"
+    - path: screens/notifications.md
+      title: "Screen guide: Notifications"
+    - path: screens/public-profile.md
+      title: "Screen guide: Public profile"
+    - path: screens/qr-code.md
+      title: "Screen guide: QR code"
+    - path: screens/connected-apps.md
+      title: "Screen guide: Connected apps"
+    - path: screens/api-keys.md
+      title: "Screen guide: API keys"
+    - path: screens/all-businesses.md
+      title: "Screen guide: All businesses"
+    - path: screens/account.md
+      title: "Screen guide: Account"
+    - path: screens/setup-guide.md
+      title: "Screen guide: Setup guide"
+    - path: screens/affiliate-program.md
+      title: "Screen guide: Affiliate program"
+    - path: screens/confirm-email-change.md
+      title: "Screen guide: Confirm your new email"
+    - path: screens/cancel-account.md
+      title: "Screen guide: Cancel your account"
+    - path: screens/oauth-consent.md
+      title: "Screen guide: Connect an app"
+    # screens:end
+    - path: guides/01-about-alloplace.md
+      title: About AlloPlace
+    - path: guides/02-how-alloplace-works.md
+      title: How AlloPlace works
+    - path: guides/03-getting-started.md
+      title: Getting started with AlloPlace
+    - path: guides/04-going-live.md
+      title: Going live with AlloPlace
+    - path: guides/05-plans-and-pricing.md
+      title: AlloPlace plans and pricing
+    - path: guides/06-billing-and-payments.md
+      title: AlloPlace billing and payments
+    - path: guides/07-phone-numbers-and-calls.md
+      title: AlloPlace phone numbers and calls
+    - path: guides/08-booking-and-calendar.md
+      title: AlloPlace booking and Google Calendar
+    - path: guides/09-texts-alerts-and-notifications.md
+      title: AlloPlace texts, alerts and notifications
+    - path: guides/10-website-chat-and-widget.md
+      title: AlloPlace website chat, public page and QR codes
+    - path: guides/11-teaching-your-receptionist.md
+      title: Teaching your AlloPlace receptionist
+    - path: guides/12-documents-and-pdfs.md
+      title: AlloPlace documents and PDFs
+    - path: guides/13-receptionists-and-businesses.md
+      title: Several AlloPlace receptionists and businesses
+    - path: guides/14-contacts-messages-and-integrations.md
+      title: AlloPlace contacts, messages and integrations
+    - path: guides/15-team-account-and-security.md
+      title: AlloPlace team, account and security
+    - path: guides/16-privacy-data-and-recording.md
+      title: AlloPlace privacy, data and call recording
+    - path: guides/17-ai-technology-faq.md
+      title: AlloPlace AI technology questions
+    - path: guides/18-troubleshooting.md
+      title: AlloPlace troubleshooting
+    - path: guides/19-quick-answers.md
+      title: AlloPlace quick answers
+    - path: guides/20-terms-and-policies.md
+      title: AlloPlace terms and policies at a glance
+    - path: guides/21-affiliate-program.md
+      title: AlloPlace affiliate program
+    - path: guides/22-call-forwarding.md
+      title: "Forwarding your number to AlloPlace: codes and fixes"
+  # Every chat and call keeps the 8 FAQs with the highest priority ready, with
+  # no search. These carry 93 to 100, above the 0 an entry gets by default.
+  faqs:
+    - question: How much does AlloPlace cost?
+      priority: 100
+      answer: >-
+        AlloPlace's prices are in Canadian dollars before tax, with no setup fee
+        or contract. Free, CA$0: 30 minutes of browser test calls and 5 website
+        chats a month, and no phone number. Starter, CA$37 a month or CA$370 a
+        year: 150 voice minutes a month, then CA$0.20 a minute, and 1 local
+        number. Pro, CA$87 a month or CA$870 a year: 500 minutes, then CA$0.18
+        a minute, 1 number and up to 5 receptionists. Enterprise, from CA$297 a
+        month, for several locations and numbers. Prepaid plans, paid once for
+        90 to 365 days, start at CA$55. Owners and admins choose a plan on
+        Settings > Plan, https://ca.alloplace.com/settings/plan.
+    - question: What is AlloPlace?
+      priority: 99
+      answer: >-
+        AlloPlace is an AI receptionist for small businesses, made by Api
+        Networks Inc. in Canada. It answers a business's phone calls and website
+        chats at any hour, in the caller's language, only from the facts the
+        business gives it: it answers questions, books appointments into Google
+        Calendar, takes messages, puts urgent calls through to the team and
+        sends alerts. Every call lands in the dashboard with its recording,
+        transcript and summary. Owners set it up themselves at
+        https://ca.alloplace.com in about ten minutes.
+    - question: How do I contact AlloPlace support?
+      priority: 98
+      answer: >-
+        Email support@alloplace.com, from your account's email address if you
+        have an account. People answer Monday to Friday, 9 a.m. to 8 p.m.
+        Pacific time, in English or French, usually within one business day.
+        Say which business it's about, what you expected and what happened, and
+        copy any Error ID the app showed. Never send a password, a code, an API
+        key or a card number.
+    - question: How do I get started with AlloPlace?
+      priority: 97
+      answer: >-
+        Sign up free at https://ca.alloplace.com/signup with your email and a
+        password, and enter the 6-digit code emailed to you. Setup takes about
+        ten minutes: your business's name, a plan (Free needs no card), your
+        website's address, documents or facts such as your services and prices,
+        the greeting and, on a plan with a number, a local phone number. Then
+        select Test Call at the top right of the dashboard to hear your
+        receptionist, and finish the steps on the Getting started card in the
+        sidebar.
+    - question: How do I forward my business number to AlloPlace?
+      priority: 96
+      answer: >-
+        Keep the number your customers know and forward its calls to your
+        AlloPlace number. Get your AlloPlace number on Settings > Phone Number,
+        on Starter, Pro, Enterprise or a prepaid plan. Then turn on call
+        forwarding on your existing line, in your phone's settings, with your
+        carrier's code or by asking your phone company, for every call or only
+        the ones you don't answer. Call your old number from another phone to
+        check. AlloPlace can't take over (port) a number, and texts stay on
+        your old line.
+    - question: How do I cancel my AlloPlace plan?
+      priority: 95
+      answer: >-
+        Owners and admins cancel on Settings > Plan, with Manage subscription or
+        Cancel plan, or by writing to support@alloplace.com. There's no
+        contract or cancellation fee. The plan runs until the end of the period
+        you've paid for, and Resume undoes the cancellation before then. Then
+        the business moves to the free plan: its phone number stops answering
+        and is released on the date Settings > Phone Number shows, while your
+        knowledge and calls stay within Free's limits. Prepaid plans never
+        renew, so there's nothing to cancel.
+    - question: Can I get a refund from AlloPlace?
+      priority: 94
+      answer: >-
+        AlloPlace's fees aren't refundable, including partial months, unused
+        minutes, downgrades and cancellations, except where the law requires it
+        or AlloPlace agrees in writing. When you cancel, you keep the service
+        until the end of the period you've paid for. If a charge looks wrong,
+        such as a double payment, email support@alloplace.com from your
+        account's email within 60 days of the charge, with its date and amount,
+        before going to your bank.
+    - question: How do I fix a wrong answer from my receptionist?
+      priority: 93
+      answer: >-
+        Open the call on the Calls screen, or the chat on Messages, to see what
+        was said. Then correct or add the fact on the Knowledge screen, answer
+        the question on the Questions screen, or write a rule on the Rules
+        screen if the problem was how it acted. Changes apply to calls and
+        chats that start afterwards. If the answer came from an old document,
+        upload the new version and delete the old one.
+
+# A managed Enterprise plan, which has no allowances to run out and room for
+# every document: only the deployment's operator platform key can set it. With
+# a business API key, delete this section and give the business a plan in the
+# dashboard instead.
+# plan:
+#  managed: true
+
+# Mark the setup steps done, without a phone number, so the dashboard opens
+# straight on Home. Add a number later on Settings > Phone Number.
+onboarding:
+  complete: true
+  skip_number: true
