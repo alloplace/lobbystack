@@ -208,7 +208,7 @@ Since fork PR #266, a brand can choose which industries its deployments offer wh
 - On one deployment, the admin's `STARTER_KNOWLEDGE_INCLUDE` and `STARTER_KNOWLEDGE_EXCLUDE` variables take the place of the brand's list of the same name, with no rebuild ([variables](deployment/guide/appendix-a-variables.md)).
 - A business keeps an industry it already has when a later change leaves it out.
 
-On the branch `develop/survey`, a brand can choose the same way which ready-made surveys the [survey template library](features/surveys.md#start-from-a-template) offers on its deployments:
+Since fork PR #273, on `develop/r3`, a brand can choose the same way which ready-made surveys the [survey template library](features/surveys.md#start-from-a-template) offers on its deployments:
 
 ```json
 "surveyTemplates": {
