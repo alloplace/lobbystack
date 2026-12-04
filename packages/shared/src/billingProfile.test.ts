@@ -393,8 +393,9 @@ describe("prepaid packs", () => {
       ["listings_3_365", 750, 365, 1_800, 720, 1_800, 3, 1, 24900],
       ["listings_6_365", 1500, 365, 3_600, 1_440, 3_600, 6, 1, 44900],
     ]);
-    // The plan screens show Free and a card for each pack, the middle one popular, with no comparison and no packs' heading.
-    expect(profile.display?.plans?.map((card) => [card.plan ?? card.pack, card.popular === true])).toEqual([["free_cloud", false], ["listing_1_180", false], ["listings_3_365", true], ["listings_6_365", false]]);
+    // The plan screens show a card for each pack and, since 2026-12-04, no Free card, so sign-up offers no Free; the middle
+    // pack is popular, with no comparison and no packs' heading.
+    expect(profile.display?.plans?.map((card) => [card.plan ?? card.pack, card.popular === true])).toEqual([["listing_1_180", false], ["listings_3_365", true], ["listings_6_365", false]]);
     expect(profile.display?.comparison).toEqual([]);
     expect(profile.display?.packs).toBeUndefined();
     // Its packs' Polar checkouts take a discount code made in Polar's dashboard, such as a promotion's.
@@ -694,10 +695,10 @@ describe("the plan screens' display section", () => {
     expect(problems(withDisplay({ plans: cards, comparison: [] }))).toEqual([]);
     // A pack's card is no column: a row of the brand's own needs only the plans' values.
     expect(displayProblems(withDisplay({ plans: cards, comparison: [{ group: words("Booking"), rows: [{ label: words("Booking"), values: { free_cloud: true } }] }] }))).toEqual([]);
-    // RealInfoBot's own file: Free and a card for each of its three listing packs.
+    // RealInfoBot's own file: a card for each of its three listing packs, and no Free card.
     const realinfobot = JSON.parse(readFileSync(new URL("../../../brands/realinfobot/billing.json", import.meta.url), "utf8"));
     expect(problems(realinfobot)).toEqual([]);
-    expect(realinfobot.display.plans.map((card: { plan?: string; pack?: string }) => card.plan ?? card.pack)).toEqual(["free_cloud", "listing_1_180", "listings_3_365", "listings_6_365"]);
+    expect(realinfobot.display.plans.map((card: { plan?: string; pack?: string }) => card.plan ?? card.pack)).toEqual(["listing_1_180", "listings_3_365", "listings_6_365"]);
   });
 
   it("refuses a pack's card the screens can't show, with the path to fix", () => {
