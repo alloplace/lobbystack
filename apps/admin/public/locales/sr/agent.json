@@ -305,6 +305,10 @@
       "deleteTitle": "Obrisati uslugu?",
       "deleteDescription": "Recepcioner prestaje da je nudi. Prošli termini je i dalje prikazuju."
     },
+    "surveys": {
+      "title": "Ankete",
+      "description": "Kratke liste pitanja koje recepcioner postavlja u pozivima i četovima."
+    },
     "rules": {
       "title": "Pravila",
       "description": "Uputstva po kojima recepcioner obrađuje pozive i poruke.",

@@ -1,7 +1,7 @@
 import { envFlag } from "../env";
 
-import { BILLING_PROFILE_HASHES, BRAND_ACCOUNT_LIMITS, BRAND_BILLING_PLANS, BRAND_INDEX, BRAND_PLAN_DISPLAYS, BRAND_STARTER_KNOWLEDGE, BRANDS } from "./generated";
-import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandImage, BrandIndex, BrandPlanDisplay, BrandStarterKnowledge } from "./types";
+import { BILLING_PROFILE_HASHES, BRAND_ACCOUNT_LIMITS, BRAND_BILLING_PLANS, BRAND_INDEX, BRAND_PLAN_DISPLAYS, BRAND_STARTER_KNOWLEDGE, BRAND_SURVEY_TEMPLATES, BRANDS } from "./generated";
+import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandImage, BrandIndex, BrandPlanDisplay, BrandStarterKnowledge, BrandSurveyTemplates } from "./types";
 
 // Which brand a deployment shows. A deployment knows its own address
 // (APP_BASE_URL), and the domain it sits under picks the brand from
@@ -163,6 +163,16 @@ export function brandAccountLimits(brandId: string, limits: Record<string, Brand
  * names none, which offers them all.
  */
 export function brandStarterKnowledge(brandId: string, lists: Record<string, BrandStarterKnowledge> = BRAND_STARTER_KNOWLEDGE): BrandStarterKnowledge | null {
+  return Object.hasOwn(lists, brandId) ? lists[brandId]! : null;
+}
+
+/**
+ * The surveyTemplates section of the brand's brand.json as this build carries
+ * it: the templates the Surveys page's library offers on its deployments
+ * (docs/features/surveys.md). Null for a brand whose file names none, which
+ * offers them all.
+ */
+export function brandSurveyTemplates(brandId: string, lists: Record<string, BrandSurveyTemplates> = BRAND_SURVEY_TEMPLATES): BrandSurveyTemplates | null {
   return Object.hasOwn(lists, brandId) ? lists[brandId]! : null;
 }
 

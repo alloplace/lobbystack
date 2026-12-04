@@ -1425,6 +1425,51 @@ describe("LiveCallController ending when the caller is done", () => {
     expect(hangup).toHaveBeenCalledWith("live_1");
   });
 
+  // A survey's closing can take longer to say than any goodbye (../surveyCall.ts).
+  it("waits longer than 20 seconds for last words the setup says take longer, and no longer than that", async () => {
+    fakeTimers();
+    const holder: { controller?: LiveCallController } = {};
+    const { socket, controller, hangup } = setup({ setup: Promise.resolve({ agent: { generate: endingAgent(holder, "caller_finished") } as never, greeting: "Hi.", lastWordsMaxMs: 38_000 }) });
+    holder.controller = controller;
+    await sayGoodbye(socket);
+    // GPT-Live is still saying the closing, always 1.5 seconds ahead of playback.
+    for (let at = 1_000; at < 38_000; at += 1_000) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(hangup).not.toHaveBeenCalled();
+      socket.emit("session.output_transcript.delta", { delta: " Thank you for telling us about your visit.", start_ms: 1_000 + at, end_ms: 2_500 + at });
+    }
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(hangup).toHaveBeenCalledWith("live_1");
+  });
+
+  it("hangs up 2 seconds after long last words have played, without waiting for their longest time", async () => {
+    fakeTimers();
+    const holder: { controller?: LiveCallController } = {};
+    const { socket, controller, hangup } = setup({ setup: Promise.resolve({ agent: { generate: endingAgent(holder, "caller_finished") } as never, greeting: "Hi.", lastWordsMaxMs: 38_000 }) });
+    holder.controller = controller;
+    // The goodbye finishes playing 1.5 seconds from now.
+    await sayGoodbye(socket);
+    await vi.advanceTimersByTimeAsync(3_400);
+    expect(hangup).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(hangup).toHaveBeenCalledWith("live_1");
+  });
+
+  it("never waits less than the 20 seconds every call has, whatever the setup says", async () => {
+    fakeTimers();
+    const holder: { controller?: LiveCallController } = {};
+    const { socket, controller, hangup } = setup({ setup: Promise.resolve({ agent: { generate: endingAgent(holder, "caller_finished") } as never, greeting: "Hi.", lastWordsMaxMs: 5_000 }) });
+    holder.controller = controller;
+    await sayGoodbye(socket);
+    for (let at = 1_000; at < 20_000; at += 1_000) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(hangup).not.toHaveBeenCalled();
+      socket.emit("session.output_transcript.delta", { delta: " And one more thing about parking.", start_ms: 1_000 + at, end_ms: 2_500 + at });
+    }
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(hangup).toHaveBeenCalledWith("live_1");
+  });
+
   it("sends no update while the agent finishes a slow request that ended the call, then says the call is ending", async () => {
     fakeTimers();
     const holder: { controller?: LiveCallController } = {};
@@ -2015,6 +2060,171 @@ describe("LiveCallController keypad input", () => {
     socket.emit("transport.dtmf.received", { type: "transport.dtmf.received", event: "1", event_id: "evt_1" });
     socket.emit("session.closed", { reason: "remote_hangup" });
     expect(turns).toEqual([{ sequence: 1, speaker: "caller", text: "Hi, [pressed a key] [pressed a key] [pressed 1]" }]);
+  });
+});
+
+// GPT-Live never hears a key press. On a call that takes keys as answers, as a
+// survey with keypad questions does, the controller hands each press to
+// keypadAnswers.ts, whose own tests cover how keys become an answer.
+describe("LiveCallController keypad answers", () => {
+  const press = (socket: FakeSocket, keys: string) => {
+    for (const key of keys) socket.emit("transport.dtmf.received", { type: "transport.dtmf.received", event: key, event_id: `evt_${key}` });
+  };
+  const keypadAppends = (socket: FakeSocket) => sentOfType(socket, "session.instructions.append").filter((event) => event.event_id.startsWith("keypad_"));
+  // A 0 to 10 score: a 1 may go on to 10.
+  const rules = { mayContinue: (keys: string) => keys === "1", notice: (keys: string, again: boolean) => `The caller pressed ${keys}${again ? ", as said" : ""}.` };
+  const taking = (more: Partial<LiveCallSetup> = {}) => setup({ setup: Promise.resolve({ agent: { generate: vi.fn<Generate>(async () => reply("Sure.")) } as never, greeting: "Hi.", keypadAnswers: rules, ...more }) });
+  const ask = (socket: FakeSocket) => socket.emit("session.output_transcript.delta", { delta: "From 0 to 10, how likely are you to recommend us?", start_ms: 500, end_ms: 3_000 });
+
+  it("tells GPT-Live what the caller pressed, and still writes the press into the transcript", async () => {
+    fakeTimers();
+    const { socket, turns } = taking();
+    await vi.advanceTimersByTimeAsync(0);
+    ask(socket);
+    await vi.advanceTimersByTimeAsync(3_000);
+    press(socket, "7");
+    expect(keypadAppends(socket)).toEqual([expect.objectContaining({ delegation_id: null, event_id: "keypad_1", content: "The caller pressed 7." })]);
+    socket.emit("session.closed", { reason: "remote_hangup" });
+    expect(turns).toEqual([
+      { sequence: 1, speaker: "assistant", text: "From 0 to 10, how likely are you to recommend us?" },
+      { sequence: 2, speaker: "caller", text: " [pressed 7]" },
+    ]);
+  });
+
+  // Words under way at the press aren't its answer, so the notice waits for them to end.
+  it("holds a key pressed while the receptionist is speaking until it has stopped, then tells GPT-Live", async () => {
+    fakeTimers();
+    const { socket } = taking();
+    await vi.advanceTimersByTimeAsync(0);
+    ask(socket);
+    press(socket, "7");
+    // The receptionist goes on reading the question.
+    await vi.advanceTimersByTimeAsync(800);
+    socket.emit("session.output_transcript.delta", { delta: " Zero is not at all likely, and ten is very likely.", start_ms: 3_000, end_ms: 6_000 });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(keypadAppends(socket)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(keypadAppends(socket).map((event) => event.content)).toEqual(["The caller pressed 7."]);
+    // It was silent after the notice, so the notice goes out again.
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(keypadAppends(socket).map((event) => event.content)).toEqual(["The caller pressed 7.", "The caller pressed 7, as said."]);
+  });
+
+  it("waits for a key that could still belong to the answer", async () => {
+    fakeTimers();
+    const { socket } = taking();
+    await vi.advanceTimersByTimeAsync(0);
+    press(socket, "1");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(keypadAppends(socket)).toEqual([]);
+    press(socket, "0");
+    expect(keypadAppends(socket).map((event) => event.content)).toEqual(["The caller pressed 10."]);
+  });
+
+  it("tells GPT-Live again while it stays silent, and no more once it has spoken", async () => {
+    fakeTimers();
+    const { socket } = taking();
+    await vi.advanceTimersByTimeAsync(0);
+    ask(socket);
+    await vi.advanceTimersByTimeAsync(3_000);
+    press(socket, "7");
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(keypadAppends(socket).map((event) => `${event.event_id} ${event.content}`)).toEqual(["keypad_1 The caller pressed 7.", "keypad_2 The caller pressed 7, as said."]);
+    socket.emit("session.output_transcript.delta", { delta: "Seven, thank you.", start_ms: 8_000, end_ms: 9_000 });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(keypadAppends(socket)).toHaveLength(2);
+  });
+
+  // A survey's last answer has GPT-Live ask the backend to end the call. It says nothing until it hears back, and
+  // the same press told again meanwhile could have it ask a second time.
+  it("doesn't tell GPT-Live again while the backend answers a request it handed over", async () => {
+    fakeTimers();
+    let finish!: () => void;
+    const generate = vi.fn<Generate>(async () => { await new Promise<void>((resolve) => { finish = resolve; }); return reply("That's everything. Thank you."); });
+    const { socket } = taking({ agent: { generate } as never });
+    await vi.advanceTimersByTimeAsync(0);
+    ask(socket);
+    await vi.advanceTimersByTimeAsync(3_000);
+    press(socket, "7");
+    await vi.advanceTimersByTimeAsync(500);
+    socket.emit("session.delegation.created", { delegation: { id: "dlg_1" }, offset_ms: 3_600 });
+    await vi.advanceTimersByTimeAsync(9_500);
+    expect(generate).toHaveBeenCalledOnce();
+    expect(keypadAppends(socket).map((event) => event.content)).toEqual(["The caller pressed 7."]);
+    // The backend answers and GPT-Live says it: that is its answer to the press, too.
+    finish();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sentOfType(socket, "session.commentary.append").at(-1)?.content).toBe("That's everything. Thank you.");
+    socket.emit("session.output_transcript.delta", { delta: "That's everything. Thank you.", start_ms: 14_000, end_ms: 15_500 });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(keypadAppends(socket)).toHaveLength(1);
+  });
+
+  it("tells GPT-Live nothing on a call that takes no keypad answers", async () => {
+    fakeTimers();
+    const { socket } = setup();
+    await vi.advanceTimersByTimeAsync(0);
+    press(socket, "7#");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(keypadAppends(socket)).toEqual([]);
+  });
+
+  it("leaves the keys to a PIN check while one runs", async () => {
+    fakeTimers();
+    const { socket, controller } = taking();
+    await vi.advanceTimersByTimeAsync(0);
+    const check = vi.fn(async () => ({ status: "accepted" as const, result: { ok: true } }));
+    controller.collectPasscode(check);
+    press(socket, "4806#");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(check).toHaveBeenCalledWith("4806");
+    expect(keypadAppends(socket)).toEqual([]);
+  });
+
+  it("tells GPT-Live nothing once the call is ending, or while it is being transferred", async () => {
+    fakeTimers();
+    const ending = taking();
+    await vi.advanceTimersByTimeAsync(0);
+    void ending.controller.wrapUp("silence_timeout");
+    press(ending.socket, "7");
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(keypadAppends(ending.socket)).toEqual([]);
+
+    const transferring = taking();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transferring.controller.transferAfterAnnouncement("tel:+14165550199")).toBe(true);
+    press(transferring.socket, "7");
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(keypadAppends(transferring.socket)).toEqual([]);
+  });
+
+  // The caller check decides whether a press after the hand-over keeps the call going.
+  it("holds a press made while the call waits to hang up, and tells GPT-Live once the call goes on", async () => {
+    fakeTimers();
+    const callerDone = vi.fn(async () => false);
+    const { socket, controller, hangup } = taking({ callerDone });
+    await vi.advanceTimersByTimeAsync(0);
+    // The caller's words place the session's timeline, so the press falls after the hand-over.
+    socket.emit("session.input_transcript.delta", { delta: "Nothing else.", start_ms: 500, end_ms: 1_000 });
+    controller.endWhenCallerDone();
+    await vi.advanceTimersByTimeAsync(500);
+    press(socket, "7");
+    expect(keypadAppends(socket)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(callerDone).toHaveBeenCalledOnce();
+    expect(hangup).not.toHaveBeenCalled();
+    expect(keypadAppends(socket).map((event) => event.content)).toEqual(["The caller pressed 7, as said."]);
+  });
+
+  it("stops with the call", async () => {
+    fakeTimers();
+    const { socket } = taking();
+    await vi.advanceTimersByTimeAsync(0);
+    press(socket, "71");
+    socket.emit("session.closed", { reason: "remote_hangup" });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(keypadAppends(socket).map((event) => event.content)).toEqual(["The caller pressed 7."]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

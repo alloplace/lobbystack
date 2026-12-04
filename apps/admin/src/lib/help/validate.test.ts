@@ -37,6 +37,9 @@ describe("validateHelpArticle", () => {
     expect(step("The role is shown as `business_admin` in exports.")).toEqual([expect.stringContaining("names something from the code")]);
     expect(step("Ask for `SERVICE_SECRET_KEY`.")).toEqual([expect.stringContaining("names a setting from the code")]);
     expect(step("Give the key the `phone_numbers:manage` scope.")).toEqual([]);
+    // The Webhooks screen names each event, so a page may name one of them, and nothing shaped like one.
+    expect(step("It is sent as `survey_response.completed` when the conversation ends.")).toEqual([]);
+    expect(step("It is sent as `survey_response.started` when the conversation starts.")).toEqual([expect.stringContaining("names something from the code")]);
   });
 
   it("refuses a banned word joined to others by underscores", () => {

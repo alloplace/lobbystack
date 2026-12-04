@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { webhookEventTypes } from "@lobbystack/shared";
 
 import { LiveWebhooksSurface } from "./live-webhooks-surface";
 
@@ -43,6 +45,30 @@ describe("webhooks integration page", () => {
     expect(screen.getByText("503")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /webhooks.deliveries.resend/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/webhook-deliveries/d1/resend?businessId=b1", expect.objectContaining({ method: "POST" })));
+  });
+
+  it("offers a new endpoint every event, the two about a survey response among them, all ticked", async () => {
+    const user = userEvent.setup();
+    const fetchMock = setup();
+    await user.click(await screen.findByRole("button", { name: /webhooks.create.action/ }));
+    const form = within(await screen.findByRole("dialog"));
+    const boxes = form.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(webhookEventTypes.length);
+    expect(boxes.every((box) => box.getAttribute("aria-checked") === "true")).toBe(true);
+    // Each is named by its type and by its label in the settings' words.
+    for (const event of webhookEventTypes) {
+      expect(form.getByText(event)).toBeTruthy();
+      expect(form.getByText(`webhooks.events.${event.replace(".", "_")}`)).toBeTruthy();
+    }
+    expect(webhookEventTypes).toEqual(expect.arrayContaining(["survey_response.completed", "survey_response.cohort_assigned"]));
+    // Unticking one leaves it out of what is saved.
+    await user.click(form.getByRole("checkbox", { name: /survey_response\.cohort_assigned/ }));
+    expect(boxes.filter((box) => box.getAttribute("aria-checked") === "true")).toHaveLength(webhookEventTypes.length - 1);
+    await user.type(form.getByLabelText("webhooks.form.urlLabel"), "https://hooks.example.com/surveys");
+    await user.click(form.getByRole("button", { name: "webhooks.create.submit" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/webhook-endpoints?businessId=b1", expect.objectContaining({ method: "POST" })));
+    const [, init] = fetchMock.mock.calls.find(([url, request]) => url === "/api/webhook-endpoints?businessId=b1" && request?.method === "POST")!;
+    expect(JSON.parse(String(init!.body))).toEqual({ url: "https://hooks.example.com/surveys", description: "", events: webhookEventTypes.filter((event) => event !== "survey_response.cohort_assigned") });
   });
 
   it("turns an endpoint back on", async () => {

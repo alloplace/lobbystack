@@ -3,7 +3,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { InvalidWebhookSignatureError } from "openai";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-const mocks = vi.hoisted(() => ({ unwrap: vi.fn(), reject: vi.fn(), accept: vi.fn(), hangup: vi.fn(), execute: vi.fn(), snapshot: vi.fn(), startLivePhoneCall: vi.fn(), finishLiveCall: vi.fn(), attach: vi.fn(), sessionConfig: vi.fn((..._args: unknown[]) => ({ model: "gpt-live-1.1", instructions: "Answer calls." })), recordedGreeting: vi.fn() }));
+const mocks = vi.hoisted(() => ({ unwrap: vi.fn(), reject: vi.fn(), accept: vi.fn(), hangup: vi.fn(), execute: vi.fn(), snapshot: vi.fn(), startLivePhoneCall: vi.fn(), finishLiveCall: vi.fn(), startSurveyResponse: vi.fn(), attach: vi.fn(), sessionConfig: vi.fn((..._args: unknown[]) => ({ model: "gpt-live-1.1", instructions: "Answer calls." })), recordedGreeting: vi.fn() }));
 
 vi.mock("@lobbystack/agent-core/live/session", () => ({ buildPhoneSessionConfig: mocks.sessionConfig }));
 // The cut of the business's snapshot for one receptionist is the domain's own.
@@ -13,6 +13,7 @@ vi.mock("@lobbystack/domain", async () => ({
   recordAiTrace: vi.fn(async () => null),
   snapshotForReceptionist: (await import("../../../../../../../packages/domain/src/snapshot")).snapshotForReceptionist,
   startLivePhoneCall: mocks.startLivePhoneCall,
+  startSurveyResponse: mocks.startSurveyResponse,
 }));
 vi.mock("@/lib/api-helpers", () => ({ getAppDatabase: () => ({ db: { execute: mocks.execute } }) }));
 vi.mock("@/lib/domain-context", () => ({ createWorkerDomainContext: () => ({}) }));
@@ -33,6 +34,7 @@ beforeEach(() => {
   mocks.execute.mockResolvedValue({ rows: [{ business_id: null, position: 1 }] });
   // No recording plays unless a test says otherwise.
   mocks.recordedGreeting.mockResolvedValue(undefined);
+  mocks.startSurveyResponse.mockResolvedValue("response_1");
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
@@ -564,6 +566,62 @@ describe("POST /api/webhooks/openai/live", () => {
       expect(mocks.startLivePhoneCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ receptionistId: kitsilanoId }));
       // The worker still learns which receptionist the number has, for the call's record.
       await vi.waitFor(() => expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ receptionistId: kitsilanoId })));
+    });
+
+    // The response names the version the caller is asked, for the answers read from the call afterwards.
+    describe("that runs a survey", () => {
+      const survey = { id: "00000000-0000-4000-8000-0000000000b1", versionId: "00000000-0000-4000-8000-0000000000b2", version: 3, definition: { opening: "Thanks for taking our visit survey.", questions: [] } };
+      const running = (kitsilano: Record<string, unknown> = {}) => ({ ...stored({ surveyId: survey.id, ...kitsilano }), surveys: [survey] });
+      const response = { businessId: "biz_1", surveyId: survey.id, surveyVersionId: survey.versionId, receptionistId: kitsilanoId, channel: "voice", callId: "call_1", test: false };
+
+      beforeEach(() => {
+        mocks.execute.mockResolvedValue({ rows: [{ business_id: "biz_1", receptionist_id: kitsilanoId, position: 1 }] });
+        mocks.snapshot.mockResolvedValue(running());
+      });
+
+      it("starts the call's response once the call is accepted, with the survey's version from the view the call opens with", async () => {
+        await ring();
+        expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.objectContaining({ survey }), expect.anything());
+        expect(mocks.startSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), response);
+      });
+
+      it("starts none for a call another receptionist answers, or while the survey's own is paused", async () => {
+        mocks.execute.mockResolvedValue({ rows: [{ business_id: "biz_1", receptionist_id: frontDeskId, position: 1 }] });
+        await ring();
+        mocks.execute.mockResolvedValue({ rows: [{ business_id: "biz_1", receptionist_id: kitsilanoId, position: 1 }] });
+        mocks.snapshot.mockResolvedValue(running({ status: "paused" }));
+        await ring();
+        expect(mocks.accept).toHaveBeenCalledTimes(2);
+        expect(mocks.startSurveyResponse).not.toHaveBeenCalled();
+      });
+
+      it("starts none for a call it couldn't accept", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => undefined);
+        mocks.accept.mockRejectedValue(new Error("OpenAI is down"));
+        await ring();
+        expect(mocks.finishLiveCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ callId: "call_1", end: "setup_failed" }));
+        expect(mocks.startSurveyResponse).not.toHaveBeenCalled();
+      });
+
+      it("starts it from a retried delivery whose accept took the call, and leaves it to the first delivery otherwise", async () => {
+        mocks.startLivePhoneCall.mockResolvedValue({ callId: "call_1", conversationId: "conv_1", duplicate: true, blocked: false });
+        // The first delivery already accepted the call, and started its response.
+        mocks.accept.mockRejectedValueOnce(new Error("already accepted"));
+        await ring();
+        expect(mocks.startSurveyResponse).not.toHaveBeenCalled();
+        // The first delivery died before it accepted, so this one's accept takes the call.
+        await ring();
+        expect(mocks.startSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), response);
+      });
+
+      it("answers the call all the same when the response can't be started, and reports it", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        mocks.startSurveyResponse.mockRejectedValue(new Error("the database is away"));
+        expect((await ring()).status).toBe(200);
+        await vi.waitFor(() => expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ callId: "call_1", receptionistId: kitsilanoId })));
+        await vi.waitFor(() => expect(error.mock.calls.flat().join(" ")).toContain("survey.response_start"));
+        expect(mocks.finishLiveCall).not.toHaveBeenCalled();
+      });
     });
 
     it("leaves the receptionist of a canceled business's earlier number out", async () => {

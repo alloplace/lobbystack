@@ -17,6 +17,11 @@ export const dynamic = "force-dynamic";
 // answers 404 itself and counts nothing. The link can be pointed elsewhere at
 // any time, so the redirect is temporary and never cached. Nothing about the
 // visitor is kept.
+//
+// A receptionist that runs a survey (docs/features/surveys.md) gets the code
+// in its page's address as ?via=<code>, so a response the visitor starts on
+// that page, in its chat or on a call from it, can name the sign that brought
+// them. Any other page's address stays as it was.
 
 type Params = { params: Promise<{ code: string }> };
 
@@ -46,10 +51,12 @@ async function follow(request: Request, code: string, count: boolean): Promise<R
     return new Response("The page couldn't open. Try again in a moment.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "private, no-store", "retry-after": "5" } });
   }
   if (!destination) return await notFound(request);
-  // A relative address keeps the visitor on the domain the sign named. The page's language choice, if any, goes along.
+  // A relative address keeps the visitor on the domain the sign named. The page's language choice, if any, goes along,
+  // and the sign's code for a receptionist that runs a survey.
   // The proxy and next.config.ts send the same referrer policy (entryLinkSecurityHeaders), since their headers replace a route's.
   const language = new URL(request.url).searchParams.get("lng");
-  const location = language && /^[a-z]{2}$/.test(language) ? `${destination.path}?lng=${language}` : destination.path;
+  const query = [language && /^[a-z]{2}$/.test(language) ? `lng=${language}` : "", destination.survey ? `via=${destination.code}` : ""].filter(Boolean).join("&");
+  const location = query ? `${destination.path}?${query}` : destination.path;
   return new Response(null, { status: 307, headers: { location, "cache-control": "private, no-store", "referrer-policy": "no-referrer" } });
 }
 

@@ -208,6 +208,21 @@ Since fork PR #266, a brand can choose which industries its deployments offer wh
 - On one deployment, the admin's `STARTER_KNOWLEDGE_INCLUDE` and `STARTER_KNOWLEDGE_EXCLUDE` variables take the place of the brand's list of the same name, with no rebuild ([variables](deployment/guide/appendix-a-variables.md)).
 - A business keeps an industry it already has when a later change leaves it out.
 
+Since fork PR #273, on `develop/r3`, a brand can choose the same way which ready-made surveys the [survey template library](features/surveys.md#start-from-a-template) offers on its deployments:
+
+```json
+"surveyTemplates": {
+  "include": ["customer_satisfaction", "quick_rating", "showing_feedback"]
+}
+```
+
+- `include` names the only templates to offer, by their keys, at least one. The library keeps its own order, the business's own industry first, whatever order they are named in. Without it, every template is offered.
+- `exclude` names templates to leave out of what would be offered.
+- RealInfoBot includes 11: the 8 for any business and the 3 for real estate. AlloPlace and LobbyStack have no section and offer all 21.
+- `pnpm brands:build` refuses a key no template has, a key named twice, an empty `include`, and lists that together leave nothing. The keys are `SURVEY_TEMPLATE_KEYS` in `packages/survey-templates/src/catalog.ts`, and its README lists them.
+- On one deployment, the admin's `SURVEY_TEMPLATES_INCLUDE` and `SURVEY_TEMPLATES_EXCLUDE` variables take the place of the brand's list of the same name, with no rebuild ([variables](deployment/guide/appendix-a-variables.md)).
+- A survey already installed from a template stays when a later change leaves the template out: it is the business's own.
+
 ## How it works
 
 - `brands/`: the brand folders and the domain index. `packages/shared/src/brands/schema.ts` checks and compiles them; `scripts/write-brands.ts` writes `packages/shared/src/brands/generated.ts`; `packages/shared/src/brands/resolve.ts` picks the brand (`resolveBrand`, `currentBrand`).

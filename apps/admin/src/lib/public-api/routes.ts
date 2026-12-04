@@ -227,6 +227,7 @@ import { getStorageProvider } from "../storage";
 import { getNumberClaimTokenSecret, getTwilioProvider, twilioConfigured } from "../twilio-provider";
 import { hasVerifiedPhone } from "../verified-phone";
 import { data, handleApiRequest, pageQuery, queryParam, readApiBody, uuidParam, type ApiCredential, type RestApiCaller } from "./http";
+import { surveyRoutes } from "./survey-routes";
 
 // One function per v1 operation. The route files under app/api/v1 only bind
 // these to HTTP methods, so tests can call the same functions.
@@ -768,6 +769,8 @@ export const v1 = {
     const result = await upgradeStarterKnowledgeForApi(context, { key: { platformKeyId: credential.platformKeyId, partnerId: credential.partnerId, actingUserId }, body, onError });
     return { status: body.dry_run ? 200 : 202, body: data(result) };
   }),
+
+  ...surveyRoutes,
 
   listWebhooks: (request: Request) => handleApiRequest(request, "listWebhooks", async ({ context, caller }) => ({ body: { data: (await listWebhookEndpoints(context, { businessId: caller.businessId, manager: webhookManager(caller) })).map(toApiEndpoint), next_cursor: null, has_more: false } })),
   createWebhook: (request: Request) => handleApiRequest(request, "createWebhook", async ({ context, caller, credential }) => {

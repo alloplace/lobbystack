@@ -30,7 +30,7 @@ const article: HelpArticle = {
       title: "New link and Edit link",
       description: "The form that opens from **New link**, or from **Edit** in a link's menu.",
       fields: [
-        { name: "Label", requirement: "required", description: "A name for the link, such as where its sign hangs: `Front window`. Only your team sees it, here and in the scan counts. Up to 80 characters. Without one, the form asks you to give the link a label." },
+        { name: "Label", requirement: "required", description: "A name for the link, such as where its sign hangs: `Front window`. Only your team sees it: here, in the scan counts and in a survey's results. Up to 80 characters. Without one, the form asks you to give the link a label." },
         { name: "Answered by", description: "Shown when the business has several AI agents. Scans open the page of the receptionist you pick, and while it's paused, the default receptionist answers. It starts with the receptionist the table is filtered to, or the default one." },
         { name: "Address", description: "The link's short address, which its code holds. It's made for you when you create the link and never changes, so signs you've printed keep working after you edit the link." },
       ],
@@ -116,6 +116,7 @@ const article: HelpArticle = {
     "While your business page isn't published, a link's code says the QR code doesn't open a page, and the business page's code says the page doesn't exist.",
     "Each sign prints your business name, your message, the code, a line inviting people to scan, the code's address and, at the bottom, **Answered by** with the app's name. The line reads **Scan to chat with us** when your page has a chat, naming the receptionist on a link to another receptionist than the default one, and **Scan to visit our page** when it doesn't.",
     "For the best results, print at actual size (100%), not Fit to page, on A4 paper. Matte paper scans best. For a PDF, choose Save as PDF in the print window.",
+    "When a link opens a receptionist that asks a survey, the survey's results say which link each response came from, under **QR sign**, by the link's label. That covers chats and browser calls started on the page the code opened, not phone calls.",
     "Nothing about a sign is saved. Print it or download its code once it looks right.",
   ],
   troubleshooting: [
@@ -164,7 +165,7 @@ const article: HelpArticle = {
       answer: "Select **Try again** beside the message. If the whole screen says \"Your QR code can't be loaded right now.\", reload the page. If it keeps happening, check your connection and try again later.",
     },
   ],
-  related: ["public-profile", "website-widget", "ai-agents"],
+  related: ["public-profile", "website-widget", "ai-agents", "survey-results"],
   keywords: ["QR", "QR sign", "printable sign", "poster", "door sign", "table sign", "scan code", "scan count", "download QR code", "QR link", "tracking link", "flyer"],
 };
 

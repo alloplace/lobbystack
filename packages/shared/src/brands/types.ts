@@ -92,3 +92,11 @@ export type BrandAccountLimits = BillingAccounts;
  * `exclude` then leaves some out.
  */
 export type BrandStarterKnowledge = { include: string[] | null; exclude: string[] };
+
+/**
+ * A brand's brand.json surveyTemplates section: which templates the Surveys
+ * page's template library offers on its deployments (docs/features/surveys.md).
+ * `include` names the ones to offer and null offers every template; `exclude`
+ * then leaves some out. The library keeps its own order either way.
+ */
+export type BrandSurveyTemplates = { include: string[] | null; exclude: string[] };

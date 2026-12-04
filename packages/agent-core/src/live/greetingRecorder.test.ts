@@ -19,6 +19,7 @@ vi.mock("openai/resources/live/ws", () => ({
   },
 }));
 
+import { surveyCallView } from "../surveyTesting";
 import { greetingCommand } from "./greeting";
 import { recordGreeting, saidOpening } from "./greetingRecorder";
 import { recordingMs } from "./greetingRecording";
@@ -84,6 +85,32 @@ describe("recordGreeting", () => {
     expect(socket.sent.at(-1)).toEqual({ type: "session.close" });
     await vi.advanceTimersByTimeAsync(500);
     expect(socket.closed).toBe(true);
+  });
+
+  // With the script in the session, GPT-Live could go on to the first question, and the recording would hold it.
+  it("records the opening of a receptionist that runs a survey in a session without the survey's script", async () => {
+    const view = surveyCallView(demoSnapshot);
+    const surveyOpening = callOpening(view);
+    expect(surveyOpening).toBe("Thanks for taking our short visit survey. You're speaking with an AI assistant, and this call is recorded and transcribed. Shall we start?");
+    const recording = recordGreeting({} as never, { greeting: surveyOpening, voice: "marin", snapshot: view });
+    const socket = await started(1);
+    const { session } = socket.sent[0] as { session: { instructions: string; input: unknown } };
+    expect(session.input).toEqual([{ role: "developer", content: [{ type: "input_text", text: greetingCommand(surveyOpening) }] }]);
+    expect(session.instructions).toContain(`Open the call with this greeting as soon as you're told to start: "${surveyOpening}"`);
+    expect(session.instructions).not.toMatch(/How to run the survey|This call is a survey/);
+    say(socket, surveyOpening);
+    await vi.advanceTimersByTimeAsync(1_500);
+    await expect(recording).resolves.toMatchObject({ tries: 1 });
+  });
+
+  // The words to record are the caller's to give, whatever the snapshot would open with.
+  it("says the opening it was given, even when the snapshot's survey would open with other words", async () => {
+    const recording = recordGreeting({} as never, { greeting: "Welcome to our survey line.", voice: "marin", snapshot: surveyCallView(demoSnapshot) });
+    const socket = await started(1);
+    expect((socket.sent[0] as { session: { instructions: string } }).session.instructions).toContain("as soon as you're told to start: \"Welcome to our survey line.\" Say it once");
+    say(socket, "Welcome to our survey line.");
+    await vi.advanceTimersByTimeAsync(1_500);
+    await expect(recording).resolves.toMatchObject({ tries: 1 });
   });
 
   // The voice eval's --model records the receptionist's opening on the model under test.

@@ -10,6 +10,7 @@ import { appointmentChangeVerificationModes, bookingModes, CONTACT_PASSCODE_DEFA
 import { widgetPositions } from "../widget";
 import { CONTACT_PASSCODES_MAX_PER_REQUEST, KNOWLEDGE_UPLOAD_MAX_BYTES, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, webhookEventTypes, weekdays } from "./constants";
 import { id, nullableTimestamp, timestamp } from "./primitives";
+import { apiSurveyResponseCohortAssignedSchema, apiSurveyResponseSchema } from "./surveySchemas";
 import { apiBillingCodeTopUpCreateSchema, apiBillingCodeTopUpSchema, apiBillingTopUpSchema, requireTopUpGives } from "./topUpSchemas";
 
 // The v1 public contract. Responses built by packages/domain are typed from
@@ -930,6 +931,8 @@ const notificationEventDescriptions = {
   transfer_failed: "The receptionist tried to transfer a caller to a person, and the transfer didn't complete.",
   website_chat: "A visitor wrote through the website chat widget. At most one alert per chat a day.",
   website_live_chat: "A visitor in the website chat asked to talk with a person. Someone on the team has 3 minutes to reply from Messages before the receptionist offers to take a message.",
+  survey_cohort: "A new response to a survey joined a cohort whose alert is on. One alert for each such cohort the response joins.",
+  survey_burst: "One QR sign brought 10 responses to a survey within an hour, which is many for one sign. At most one alert a day for a sign and a survey.",
   webhook_disabled: "Events stopped going to a webhook endpoint after its deliveries failed for about a day.",
   call_transcript: "After each call the caller spoke on, an email with the call's summary, and the whole conversation when the business's call_transcript_content is transcript. It starts off, goes by email only, so sms is always false, and goes out only while call_transcript.available is true.",
 } as const;
@@ -1615,6 +1618,8 @@ export const apiWebhookEventSchemas = {
   "appointment.cancelled": eventEnvelope("appointment.cancelled", apiAppointmentSchema),
   "message.taken": eventEnvelope("message.taken", apiMessageSchema),
   "contact.created": eventEnvelope("contact.created", apiContactSchema),
+  "survey_response.completed": eventEnvelope("survey_response.completed", apiSurveyResponseSchema),
+  "survey_response.cohort_assigned": eventEnvelope("survey_response.cohort_assigned", apiSurveyResponseCohortAssignedSchema),
 } as const;
 
 export const apiWebhookTestEventSchema = eventEnvelope(WEBHOOK_TEST_EVENT_TYPE, z.object({ endpoint_id: id, message: z.string() }));

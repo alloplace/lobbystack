@@ -25,6 +25,7 @@ import type { DomainContext } from "../context";
 import { queueOperatorAlertInTransaction } from "../notifications";
 import { conflict, invalidRequest, notFound } from "./errors";
 import { loadAppointmentResource, loadCallResource, loadContactResource, loadMessageResource, serializeWebhookEndpoint } from "./resources";
+import { loadSurveyResponseEventData } from "./surveyResources";
 import { assertWebhookUrlAllowed } from "./webhookNetwork";
 import { decryptWebhookSecret, encryptWebhookSecret, generateWebhookSecret, type WebhookSender } from "./webhookTransport";
 
@@ -165,12 +166,14 @@ async function queueDelivery(tx: DatabaseTransaction, input: { businessId: strin
   return delivery.id;
 }
 
-async function loadEventData(tx: DatabaseTransaction, businessId: string, type: WebhookEventType, resourceId: string): Promise<Record<string, unknown> | null> {
+async function loadEventData(tx: DatabaseTransaction, businessId: string, input: { type: WebhookEventType; resourceId: string; cohortId?: string | undefined }): Promise<Record<string, unknown> | null> {
+  const { type, resourceId } = input;
   switch (webhookEventResource[type]) {
     case "call": return await loadCallResource(tx, businessId, resourceId);
     case "appointment": return await loadAppointmentResource(tx, businessId, resourceId);
     case "message": return await loadMessageResource(tx, businessId, resourceId);
     case "contact": return await loadContactResource(tx, businessId, resourceId);
+    case "survey_response": return await loadSurveyResponseEventData(tx, businessId, { type, responseId: resourceId, cohortId: input.cohortId });
   }
 }
 
@@ -179,9 +182,10 @@ async function loadEventData(tx: DatabaseTransaction, businessId: string, type: 
  * per subscribed endpoint through the outbox, so the event exists exactly when
  * the domain change commits. The payload is the v1 REST resource as of this
  * transaction. A failure here is contained in a savepoint and never rolls back
- * the domain change that triggered it.
+ * the domain change that triggered it. `cohortId` is for
+ * survey_response.cohort_assigned alone: the cohort its response has joined.
  */
-export async function emitWebhookEventInTransaction(tx: DatabaseTransaction, input: { businessId: string; type: WebhookEventType; resourceId: string }): Promise<string | null> {
+export async function emitWebhookEventInTransaction(tx: DatabaseTransaction, input: { businessId: string; type: WebhookEventType; resourceId: string; cohortId?: string | undefined }): Promise<string | null> {
   try {
     return await tx.transaction(async (savepoint) => {
       const endpoints = await savepoint.select({ id: webhookEndpoints.id }).from(webhookEndpoints).where(and(
@@ -190,7 +194,7 @@ export async function emitWebhookEventInTransaction(tx: DatabaseTransaction, inp
         sql`${webhookEndpoints.events} @> ${JSON.stringify([input.type])}::jsonb`,
       ));
       if (endpoints.length === 0) return null;
-      const data = await loadEventData(savepoint, input.businessId, input.type, input.resourceId);
+      const data = await loadEventData(savepoint, input.businessId, input);
       if (!data) return null;
       const eventId = randomUUID();
       const createdAt = new Date();

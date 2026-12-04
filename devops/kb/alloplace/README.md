@@ -10,7 +10,7 @@ For business owners thinking of buying AlloPlace, the sales knowledge base in [`
 | --- | --- |
 | `alloplace-kb.yaml` | The import file for `lobbystack onboard`: the business, the 69 documents, 8 FAQs, the support assistant's greeting, summary and instructions, a managed plan and finished setup steps. |
 | `guides/` | 22 topic guides, written for this knowledge base from the app, its billing settings, alloplace.com and the legal pages. Edit them by hand. |
-| `screens/` | 47 screen guides, one for each help page of the app. `pnpm help:kb` writes them from the help center, so don't edit them by hand. |
+| `screens/` | 50 screen guides, one for each help page of the app. `pnpm help:kb` writes them from the help center, so don't edit them by hand. |
 | `help-kb.json` | The settings `pnpm help:kb` reads: the app's name and address, and the help pages left out, each with why. |
 | `questions.yaml` | 129 support questions worded the way owners and their teams ask them, each with the documents that answer it. |
 

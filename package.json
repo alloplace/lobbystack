@@ -56,6 +56,7 @@
     "brands:build": "tsx --tsconfig scripts/tsconfig.json scripts/write-brands.ts",
     "help:kb": "tsx --tsconfig scripts/tsconfig.json scripts/help-kb.ts",
     "starter:build": "tsx --tsconfig scripts/tsconfig.json scripts/starter-knowledge.ts",
+    "survey-templates:lock": "tsx --tsconfig scripts/tsconfig.json scripts/survey-templates-lock.ts",
     "billing": "tsx --tsconfig scripts/tsconfig.json scripts/billing.ts",
     "billing:scenarios": "tsx --tsconfig scripts/tsconfig.json scripts/billing-scenarios.ts",
     "db:check": "pnpm --filter @lobbystack/db db:check",

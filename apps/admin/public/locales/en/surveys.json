@@ -1,0 +1,663 @@
+{
+  "page": {
+    "intro": "Give each survey a receptionist of its own: every call and chat that receptionist answers becomes the survey. Changes to what a survey says and asks reach conversations only once you publish them.",
+    "unavailable": "Surveys couldn't be loaded. Try again in a moment.",
+    "new": "New survey",
+    "view": "Show",
+    "views": {
+      "current": "In use",
+      "archived": "Archived"
+    }
+  },
+  "table": {
+    "survey": "Survey",
+    "status": "Status",
+    "receptionists": "Receptionists",
+    "published": "Published",
+    "actions": "Actions",
+    "questions_one": "{{count}} question",
+    "questions_other": "{{count}} questions",
+    "receptionistCount_one": "{{count}} receptionist",
+    "receptionistCount_other": "{{count}} receptionists",
+    "archivedOn": "Archived {{date}}",
+    "none": "None",
+    "noReceptionists": "None chosen",
+    "version": "Version {{version}}, {{date}}",
+    "notPublished": "Not published yet",
+    "unpublishedChanges": "Unpublished changes",
+    "empty": "No surveys yet. Add one to start asking your questions.",
+    "emptyTemplates": "No surveys yet. Install a template below, or add an empty survey.",
+    "emptyArchived": "No archived surveys.",
+    "emptyViewer": "No surveys yet. An owner or admin of the business can add one.",
+    "moreOptions": "More options for {{name}}"
+  },
+  "status": {
+    "draft": "Draft",
+    "running": "Running",
+    "unassigned": "No receptionist",
+    "paused": "Paused",
+    "archived": "Archived"
+  },
+  "actions": {
+    "edit": "Edit",
+    "pause": "Pause",
+    "resume": "Resume",
+    "archive": "Archive",
+    "restore": "Restore",
+    "delete": "Delete",
+    "cancel": "Cancel"
+  },
+  "archive": {
+    "title": "Archive {{name}}?",
+    "description": "It stops running, and its receptionists answer as usual and are free for another survey. What was published stays, and you can restore the survey from Archived.",
+    "confirm": "Archive"
+  },
+  "delete": {
+    "title": "Delete {{name}}?",
+    "description": "This survey was never published, so no conversation has used it. Deleting it can't be undone.",
+    "confirm": "Delete"
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "description": "What you changed since your last save will be lost.",
+    "confirm": "Leave",
+    "stay": "Keep editing"
+  },
+  "create": {
+    "title": "New survey",
+    "description": "It starts as a draft that no conversation uses. You write its questions next.",
+    "name": "Name",
+    "nameHint": "For your team. The people who answer never hear it.",
+    "nameRequired": "Give the survey a name.",
+    "add": "Add survey",
+    "adding": "Adding the survey"
+  },
+  "firstDraft": {
+    "title": "Start with a first draft",
+    "description": "Say what you want to learn, or paste the questions you already ask, and AI writes a draft for you to change.",
+    "open": "Write a draft",
+    "dialog": {
+      "title": "Write a first draft",
+      "description": "AI proposes the survey's wording and questions from what you write here. Nothing is saved until you save the survey, and nobody is asked until you publish it.",
+      "source": "What should the survey ask about?",
+      "sourceHint": "Describe what you want to learn and who answers, or paste your questions. Write in the language the survey should be in.",
+      "sourcePlaceholder": "Such as: We are a dental clinic. After a visit we want to know how booking went, how long people waited and whether they would recommend us.",
+      "replaces": "The new draft takes the place of the wording, questions and closings by answer that are in the editor now. The survey's name and who asks it stay.",
+      "wait": "This can take up to a minute.",
+      "write": "Write draft",
+      "writing": "Writing the draft",
+      "tooShort": "Say what the survey should ask about, in a sentence or more.",
+      "tooLong": "This can be up to {{limit}} characters long. Shorten it."
+    },
+    "toast": {
+      "ready": "The draft is in the editor. Read it through, then save.",
+      "omitted_one": "The draft is in the editor. {{count}} more question was left out, because a survey can have up to {{limit}}.",
+      "omitted_other": "The draft is in the editor. {{count}} more questions were left out, because a survey can have up to {{limit}}."
+    },
+    "errors": {
+      "empty": "Nothing to ask about was found in what you wrote. Say what you want to learn, or list your questions.",
+      "rateLimited": "Many drafts were asked for in a short time. Try again later, or write the survey yourself.",
+      "unavailable": "A draft can't be written right now. You can still write the survey yourself."
+    }
+  },
+  "templates": {
+    "title": "Survey templates",
+    "description": "Ready-made surveys. Preview one, then install a copy that is yours to change.",
+    "browse": "Browse templates",
+    "filter": "Kind of business",
+    "all": "All kinds",
+    "unavailable": "The templates couldn't be loaded. Try again in a moment.",
+    "columns": {
+      "template": "Template",
+      "for": "For",
+      "length": "Length",
+      "actions": "Actions"
+    },
+    "length": "{{questions}} · {{minutes}}",
+    "minutes_one": "about {{count}} minute",
+    "minutes_other": "about {{count}} minutes",
+    "groups": {
+      "general": "Any business",
+      "property": "Property management",
+      "real_estate": "Real estate",
+      "home_services": "Home services",
+      "auto": "Auto repair",
+      "personal_services": "Personal services",
+      "hospitality": "Restaurants and hospitality"
+    },
+    "preview": "Preview",
+    "previewNamed": "Preview {{name}}",
+    "install": "Install",
+    "installNamed": "Install {{name}}",
+    "installing": "Installing the template",
+    "installed": "Installed. This copy is yours: change anything, choose who asks, then publish.",
+    "errors": {
+      "gone": "This template is no longer available.",
+      "install": "The template couldn't be installed. Try again."
+    },
+    "dialog": {
+      "language": "Language of the survey",
+      "languageHint": "Install copies the survey in this language.",
+      "notice": "Then the receptionist says that it is an AI and that the conversation is recorded, and asks whether to start.",
+      "scale": "{{min}} means {{low}}, {{max}} means {{high}}.",
+      "required": "Asked again when the answer is unclear.",
+      "onlyIf": "Only asked when {{condition}}.",
+      "consent": "Asks whether the team may follow up. The results show who answered only after a yes.",
+      "instead": "Instead, when {{condition}}:",
+      "loading": "Loading the template",
+      "unavailable": "The template couldn't be loaded. Try again in a moment.",
+      "close": "Close"
+    }
+  },
+  "toast": {
+    "saved": "Saved.",
+    "deleted": "{{name}} deleted.",
+    "published": "Published. New conversations get these questions.",
+    "publishedPaused": "Published. The survey is paused, so resume it to start asking.",
+    "publishedUnassigned": "Published. Choose a receptionist to start asking.",
+    "paused": "{{name}} paused. Its receptionists answer as usual.",
+    "resumed": "{{name}} runs again.",
+    "archived": "{{name}} archived.",
+    "restored": "{{name}} restored, paused. Choose its receptionists, then resume it.",
+    "restoredDraft": "{{name}} restored as a draft."
+  },
+  "errors": {
+    "notFound": "This survey isn't there any more.",
+    "archived": "This survey is archived. Restore it to change it.",
+    "conflict": "Someone else saved this survey while you were editing it. Reload to see their version. What you typed since your last save will be lost.",
+    "limit": "A business can keep up to {{surveys}} surveys. Archive one to add another.",
+    "incomplete": "The survey still has something to finish before it can be published.",
+    "notPublished": "Publish the survey first.",
+    "published": "A published survey can't be deleted. Archive it instead.",
+    "tooLarge": "The survey is too long to save. Remove some questions or choices.",
+    "tooLongForCalls": "The survey is too long for a call. Shorten its questions and choices, or remove some.",
+    "receptionistGone": "One of the receptionists isn't there any more. Reload and choose again.",
+    "defaultReceptionist": "The default receptionist can't run a survey: it answers the business's own calls.",
+    "receptionistTaken": "One of the receptionists already runs another survey.",
+    "name": "Give the survey a name of up to {{characters}} characters.",
+    "repeatDays": "Enter a whole number of days from 0 to {{days}}.",
+    "generic": "That didn't work. Try again in a moment.",
+    "withErrorId": "{{message}} Error ID: {{errorId}}"
+  },
+  "editor": {
+    "back": "Surveys",
+    "fixFirst": "Finish what the list at the top names, then publish.",
+    "reload": "Reload",
+    "save": "Save",
+    "publish": "Publish",
+    "publishChanges": "Publish changes",
+    "viewOnly": "Owners and admins of the business can change a survey.",
+    "state": {
+      "draft": "Not published yet, so no conversation uses it.",
+      "running": "Version {{version}} is running, published {{date}}.",
+      "unassigned": "Version {{version}} was published {{date}}. It runs once a receptionist is chosen.",
+      "paused": "Paused. Version {{version}} was published {{date}}.",
+      "archived": "Archived {{date}}. Restore it to change it."
+    }
+  },
+  "issues": {
+    "title_one": "{{count}} thing to finish before publishing",
+    "title_other": "{{count}} things to finish before publishing",
+    "more_one": "And {{count}} more.",
+    "more_other": "And {{count}} more.",
+    "line": "{{where}}: {{what}}",
+    "other": "Something here isn't right.",
+    "where": {
+      "question": "Question {{number}}",
+      "choice": "Question {{number}}, choice {{choice}}",
+      "onlyIf": "Question {{number}}, only ask if",
+      "closing": "Closing {{number}}",
+      "condition": "Condition {{number}}"
+    },
+    "purposeRequired": "Say what the survey is for.",
+    "purposeTooLong": "Keep what the survey is for to {{limit}} characters.",
+    "openingRequired": "Write what the receptionist says first.",
+    "openingTooLong": "Keep the opening to {{limit}} characters.",
+    "audienceRequired": "Say who reads the answers.",
+    "audienceTooLong": "Keep who reads the answers to {{limit}} characters.",
+    "closingRequired": "Write what the receptionist says last.",
+    "closingTooLong": "Keep the closing to {{limit}} characters.",
+    "minutesInvalid": "Choose how long the survey takes, up to {{limit}} minutes.",
+    "questionsTooFew": "Add at least one question.",
+    "questionsTooMany": "A survey can have up to {{limit}} questions.",
+    "closingsTooMany": "A survey can have up to {{limit}} closings by answer.",
+    "sayRequired": "Write what the receptionist says.",
+    "sayTooLong": "Keep this closing to {{limit}} characters.",
+    "conditionQuestionRequired": "Choose the question this depends on.",
+    "conditionQuestionUnknown": "This depends on a question that was removed. Choose another one.",
+    "conditionQuestionLater": "This depends on a question that is asked later. Move this question below it.",
+    "conditionOperator": "That question's answers can't be compared this way. Choose another comparison.",
+    "conditionValueRequired": "Choose what the answer is compared with.",
+    "conditionValueInvalid": "That question can't have this answer. Choose another one.",
+    "questionKey": "Change this question's short name. It needs one that no other question has.",
+    "labelRequired": "Give the question a short name.",
+    "labelTooLong": "Keep the short name to {{limit}} characters.",
+    "askRequired": "Write the question as the receptionist asks it.",
+    "askTooLong": "Keep the question to {{limit}} characters.",
+    "choicesTooFew": "Add at least {{limit}} choices.",
+    "choicesTooMany": "A question can have up to {{limit}} choices.",
+    "settingNotUsed": "This question keeps a setting that its type doesn't use. Choose another type, then this one again, to clear it.",
+    "keypadNotAllowed": "The keypad takes a number, a yes or no, a score, or one of up to {{keypadChoices}} choices. Turn it off for this question.",
+    "consentNotAllowed": "Only a yes or no question can ask for permission to follow up. Turn that off for this question.",
+    "rangeInvalid": "The lowest number can't be above the highest.",
+    "scaleLabelTooLong": "Keep what each end means to {{limit}} characters.",
+    "consentDuplicate": "Only one question can ask for permission to follow up.",
+    "choiceKey": "Change this choice's name. It needs one that no other choice of the question has.",
+    "choiceLabelRequired": "Name the choice.",
+    "choiceLabelTooLong": "Keep the choice to {{limit}} characters.",
+    "choiceLabelDuplicate": "Another choice has this name.",
+    "synonymsTooMany": "A choice can have up to {{limit}} other words.",
+    "synonymTooLong": "Keep each other word to {{limit}} characters.",
+    "synonymDuplicate": "Another choice already goes by one of these words."
+  },
+  "condition": {
+    "question": "Question",
+    "operator": "Comparison",
+    "value": "Answer",
+    "days": "Days",
+    "questionGone": "A question that was removed",
+    "chooseQuestion": "Choose a question",
+    "chooseValue": "Choose an answer",
+    "yes": "Yes",
+    "no": "No",
+    "operators": {
+      "equals": "is",
+      "not_equals": "is not",
+      "at_least": "is at least",
+      "at_most": "is at most",
+      "includes": "includes",
+      "excludes": "doesn't include",
+      "within_days": "is within the next (days)",
+      "answered": "was answered",
+      "not_answered": "wasn't answered"
+    },
+    "dateOperators": {
+      "at_least": "is on or after",
+      "at_most": "is on or before"
+    }
+  },
+  "questions": {
+    "title": "Questions",
+    "description": "Asked in this order, one at a time. A survey can have up to {{limit}}.",
+    "empty": "No questions yet.",
+    "addType": "Type of answer",
+    "add": "Add question",
+    "full": "This survey has all {{limit}} questions it can have.",
+    "numbered": "Question {{number}}",
+    "moveUp": "Move question {{number}} up",
+    "moveDown": "Move question {{number}} down",
+    "remove": "Remove question {{number}}",
+    "ask": "Question",
+    "askHint": "As the receptionist asks it. A question with fixed answers is asked in these exact words.",
+    "label": "Short name",
+    "labelHint": "What results and exports call it, such as Recommend or Wait time.",
+    "type": "Type of answer",
+    "typeHint": "What counts as an answer. Every answer is checked against it.",
+    "min": "Lowest number",
+    "max": "Highest number",
+    "noLimit": "No limit",
+    "scaleEnd": "What {{number}} means",
+    "lowPlaceholder": "Such as Not at all likely",
+    "highPlaceholder": "Such as Extremely likely",
+    "required": "Ask again when the answer is unclear",
+    "requiredHint": "Once more, then the receptionist moves on. Nobody is made to answer.",
+    "keypad": "Take the answer on the phone keypad",
+    "keypadHint": "A caller can press the answer instead of saying it.",
+    "sensitive": "Don't read the answer back",
+    "sensitiveHint": "For an answer people may not want to hear repeated aloud.",
+    "consent": "This question asks whether you may follow up",
+    "consentHint": "Without a yes, the response counts in the totals only.",
+    "onlyIf": "Only ask if",
+    "onlyIfHint": "Ask it only of people who gave a certain answer to an earlier question.",
+    "onlyIfFirst": "This is the first question, so there is no earlier answer for it to depend on."
+  },
+  "types": {
+    "text": "Open answer",
+    "number": "Number",
+    "yes_no": "Yes or no",
+    "single_choice": "One choice",
+    "multiple_choice": "Several choices",
+    "rating": "Rating from 1 to 5",
+    "nps": "Score from 0 to 10",
+    "date": "Date"
+  },
+  "choices": {
+    "title": "Choices",
+    "hint": "The receptionist reads the names. Other words, with commas between them, count as the same choice.",
+    "add": "Add choice",
+    "rotate": "Read the choices in a different order each time",
+    "rotateHint": "For choices with no natural order. On the phone, people favour the last one they hear.",
+    "label": "Question {{question}}, choice {{choice}}",
+    "labelPlaceholder": "Choice {{number}}",
+    "synonyms": "Other words for choice {{choice}} of question {{question}}",
+    "synonymsPlaceholder": "Other words, such as cheap, low price",
+    "remove": "Remove choice {{choice}} of question {{question}}",
+    "numbered": "Choice {{number}}"
+  },
+  "fields": {
+    "name": "Name",
+    "nameHint": "For your team. The people who answer never hear it.",
+    "nameRequired": "Give the survey a name.",
+    "purpose": "What the survey is for",
+    "purposeHint": "One line the receptionist can say, such as To hear how your visit went.",
+    "audience": "Who reads the answers",
+    "audienceHint": "The receptionist tells people, such as The clinic's manager.",
+    "opening": "Opening",
+    "openingHint": "What the receptionist says first. It then says that it is an AI and that the conversation is recorded, and asks whether to start, so don't end your words with a question.",
+    "closing": "Closing",
+    "closingHint": "What the receptionist says after the last question.",
+    "minutes": "How long it takes",
+    "minutesHint": "The receptionist tells people, and keeps the survey to about this long.",
+    "minutesChoose": "Choose",
+    "minutesOption_one": "About {{count}} minute",
+    "minutesOption_other": "About {{count}} minutes"
+  },
+  "about": {
+    "title": "About the survey",
+    "description": "What it is for and who reads the answers. The receptionist tells people when they ask."
+  },
+  "words": {
+    "title": "Opening and closing",
+    "description": "What the receptionist says before the first question and after the last."
+  },
+  "closings": {
+    "title": "Closings by answer",
+    "description": "Say something else at the end to people who gave a certain answer, such as an apology after a low score. The first one that fits is used.",
+    "add": "Add closing",
+    "needsQuestion": "Add a question first. A closing depends on an answer.",
+    "numbered": "Closing {{number}}",
+    "remove": "Remove closing {{number}}",
+    "when": "When",
+    "say": "The receptionist says"
+  },
+  "placement": {
+    "title": "Who asks",
+    "description": "Every call and chat these receptionists answer becomes the survey while it is running. A receptionist runs one survey at a time, and the default receptionist none: it answers the business's own calls. What you choose here applies as soon as you save, with nothing to publish.",
+    "receptionists": "Receptionists",
+    "allTaken": "Every receptionist already runs another survey.",
+    "none": "Add a receptionist for this survey. The default one can't run it.",
+    "taken": "Already running another survey: {{list}}.",
+    "takenBy": "{{receptionist}} ({{survey}})",
+    "addReceptionist": "Add a receptionist",
+    "repeatDays": "Days before the same person counts again",
+    "repeatDaysHint": "A phone or browser that answers again within this many days is the same person, and counts once. The results leave their other responses out as repeats unless you count them. 0 counts every response.",
+    "repeatDaysInvalid": "Enter a whole number of days from 0 to {{limit}}."
+  },
+  "results": {
+    "heading": "Results: {{name}}",
+    "intro": "What people answered, counted for the responses you choose below. People decide for themselves whether to answer, so these numbers describe the ones who did, not everyone you serve.",
+    "open": "Results",
+    "openEditor": "Edit survey",
+    "unavailable": "The results couldn't be loaded. Try again in a moment.",
+    "retry": "Try again",
+    "notPublished": "This survey hasn't been published, so nobody has been asked yet.",
+    "empty": "No responses yet. A response shows here as soon as someone calls or writes to one of the survey's receptionists.",
+    "emptyNarrowed": "No responses match what you chose.",
+    "emptyTests_one": "{{count}} test conversation is left out. Turn on the switch above to count it.",
+    "emptyTests_other": "{{count}} test conversations are left out. Turn on the switch above to count them.",
+    "emptyRepeats_one": "{{count}} repeat response is left out. Turn on the switch above to count it.",
+    "emptyRepeats_other": "{{count}} repeat responses are left out. Turn on the switch above to count them.",
+    "spoken": "Spoken",
+    "typed": "Typed",
+    "yes": "Yes",
+    "no": "No",
+    "countAndShare": "{{count}} · {{share}}%",
+    "scaleValue": "{{value}}: {{count}}",
+    "periods": {
+      "all": "All time",
+      "today": "Today",
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "last90": "Last 90 days",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "thisYear": "This year"
+    },
+    "filters": {
+      "period": "Period",
+      "calendar": "Choose the days",
+      "channel": "Channel",
+      "allChannels": "All channels",
+      "receptionist": "Receptionist",
+      "allReceptionists": "All receptionists",
+      "sign": "QR sign",
+      "allSigns": "All signs",
+      "noSign": "No sign",
+      "language": "Language",
+      "allLanguages": "All languages",
+      "unknownLanguage": "Not known",
+      "notInPeriod": "Not in this period",
+      "tests_one": "Count {{count}} test conversation",
+      "tests_other": "Count {{count}} test conversations",
+      "repeats_one": "Count {{count}} repeat response",
+      "repeats_other": "Count {{count}} repeat responses",
+      "clear": "Clear filters"
+    },
+    "summary": {
+      "responses": "Responses",
+      "responsesDetail": "{{spoken}} spoken, {{typed}} typed",
+      "tookPart": "Took part",
+      "tookPartShare": "{{share}}% of the responses that are over",
+      "tookPartDetail": "Answered at least one question",
+      "finished": "Finished",
+      "finishedShare": "{{share}}% of those who took part",
+      "finishedDetail": "Reached the end of the survey",
+      "declined": "Declined",
+      "declinedDetail": "Answered no question",
+      "started_one": "{{count}} response is still under way or hasn't been read yet.",
+      "started_other": "{{count}} responses are still under way or haven't been read yet."
+    },
+    "trend": {
+      "title": "Responses over time",
+      "day": "By day, counted in the business's time zone ({{zone}}).",
+      "week": "By week, from each Sunday, counted in the business's time zone ({{zone}}).",
+      "month": "By month, counted in the business's time zone ({{zone}}).",
+      "weekOf": "Week of {{date}}",
+      "steps": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month"
+      }
+    },
+    "sources": {
+      "title": "Where responses came from",
+      "description": "How the responses in view split.",
+      "channels": "Channel",
+      "signs": "QR sign",
+      "receptionists": "Receptionist",
+      "languages": "Language"
+    },
+    "questions": {
+      "title": "Answers by question",
+      "description": "A question with fewer than {{limit}} answers shows its counts only. A share or an average of so few swings on a single answer."
+    },
+    "question": {
+      "counts": "Answered: {{answered}} · Unclear: {{unclear}} · Skipped: {{declined}}",
+      "removed": "No longer asked",
+      "none": "No answers yet.",
+      "small": "Fewer than {{limit}} answers, so only counts are shown.",
+      "otherType_one": "{{count}} response from when this question took another type of answer is left out.",
+      "otherType_other": "{{count}} responses from when this question took another type of answer are left out."
+    },
+    "score": {
+      "title": "Recommend score",
+      "margin": "Give or take {{points}} points.",
+      "promoters": "Promoters (9 and 10)",
+      "passives": "Passives (7 and 8)",
+      "detractors": "Detractors (0 to 6)",
+      "scale": "Answers from 0 to 10"
+    },
+    "rating": {
+      "title": "Average out of {{max}}",
+      "margin": "Give or take {{points}}.",
+      "scale": "Answers from {{min}} to {{max}}"
+    },
+    "number": {
+      "average": "Average",
+      "middle": "Middle",
+      "lowest": "Lowest",
+      "highest": "Highest"
+    },
+    "choices": {
+      "removed": "{{label}} (no longer offered)",
+      "several": "People could pick several, so the shares add up to more than 100%."
+    },
+    "text": {
+      "latest": "The latest answers. Every answer is in the responses below."
+    },
+    "byMode": {
+      "answers_one": "from {{count}} answer",
+      "answers_other": "from {{count}} answers",
+      "tooFew_one": "{{count}} answer, too few to compute from",
+      "tooFew_other": "{{count}} answers, too few to compute from",
+      "note": "People tend to rate more kindly aloud than in writing, so compare spoken answers with spoken ones."
+    },
+    "status": {
+      "completed": "Finished",
+      "partial": "Stopped part-way",
+      "declined": "Declined",
+      "started": "Under way"
+    },
+    "responses": {
+      "title": "Responses",
+      "description": "Newest first, with the times at the business. Select a time to read the answers.",
+      "unavailable": "The responses couldn't be loaded. Try again in a moment.",
+      "started": "Started",
+      "status": "Status",
+      "answers": "Answers",
+      "test": "Test",
+      "repeat": "Repeat",
+      "empty": "No responses.",
+      "more": "Show more"
+    },
+    "response": {
+      "title": "Response",
+      "version": "Version",
+      "repeatOf": "The same person's response of {{when}} is the one that counts. This one is a repeat.",
+      "openCall": "Open the call",
+      "answers": "Answers",
+      "noVersion": "The questions this response was asked couldn't be read.",
+      "followUpYes": "Agreed to a follow-up",
+      "followUpNo": "Didn't agree to a follow-up, so no contact details are shown.",
+      "followUpNoContact": "Agreed to a follow-up, but left no contact details.",
+      "openContact": "Open the contact",
+      "quote": "“{{quote}}”",
+      "states": {
+        "notAsked": "Not asked",
+        "unclear": "Unclear answer",
+        "declined": "Skipped"
+      },
+      "sources": {
+        "voice": "Said aloud",
+        "keypad": "Pressed on the keypad",
+        "chat": "Typed in the chat",
+        "edit": "Changed by the team"
+      }
+    },
+    "linked": {
+      "gone": "The response this link opens is no longer among this survey's responses.",
+      "unavailable": "The response this link opens couldn't be loaded. Reload the page to try again."
+    },
+    "export": {
+      "button": "Export CSV",
+      "reading_one": "Reading {{count}} response",
+      "reading_other": "Reading {{count}} responses",
+      "failed": "The export didn't finish. Try again in a moment.",
+      "cut": "The file holds the newest {{limit}} responses. Choose a shorter period to export the rest.",
+      "columns": {
+        "response": "Response",
+        "started": "Started ({{zone}})",
+        "startedUtc": "Started (UTC)",
+        "status": "Status",
+        "channel": "Channel",
+        "language": "Language",
+        "version": "Version",
+        "receptionist": "Receptionist",
+        "sign": "QR sign",
+        "test": "Test",
+        "repeat": "Repeat",
+        "cohorts": "Cohorts",
+        "followUp": "May follow up",
+        "contactName": "Contact name",
+        "contactPhone": "Contact phone",
+        "contactEmail": "Contact email"
+      }
+    }
+  },
+  "cohorts": {
+    "title": "Cohorts",
+    "description": "Groups of responses that a rule defines, such as everyone who gave a low score. A response can be in more than one.",
+    "add": "Add cohort",
+    "empty": "No cohorts yet. Add one to follow a group of responses, such as everyone who gave 0 to 6.",
+    "full": "This survey has all {{limit}} cohorts it can have.",
+    "unavailable": "The cohorts' rules couldn't be loaded. Reload the page to see them.",
+    "filter": "Cohort",
+    "all": "All cohorts",
+    "showOnly": "Show only these responses",
+    "showAll": "Show all responses again",
+    "sorting": "Sorting earlier responses",
+    "unfit": "Rule needs a look",
+    "unfitHint": "A question this rule names was changed or removed. Edit the cohort and save its rule again.",
+    "alerts": "Alerts the team",
+    "moreOptions": "More options for {{name}}",
+    "edit": "Edit",
+    "remove": "Remove",
+    "dialog": {
+      "addTitle": "New cohort",
+      "editTitle": "Edit cohort",
+      "description": "A cohort holds the responses that meet its rule. When the rule is saved, the survey's earlier responses are sorted by it too.",
+      "name": "Name",
+      "nameHint": "For your team, such as Detractors or First visits.",
+      "nameRequired": "Give the cohort a name.",
+      "about": "Description",
+      "aboutHint": "Optional. A line on what the cohort is for.",
+      "conditions": "Rule",
+      "match": "A response is in the cohort when it meets",
+      "matches": {
+        "all": "all of the conditions",
+        "any": "any of the conditions"
+      },
+      "condition": "Condition {{number}}",
+      "addCondition": "Add condition",
+      "removeCondition": "Remove condition {{number}}",
+      "full": "A rule can have up to {{limit}} conditions.",
+      "alert": "Alert the team",
+      "alertHint": "Sends an email or a text for each new response that joins, to everyone on the team who has this alert turned on in their notification settings.",
+      "add": "Add cohort",
+      "adding": "Adding the cohort",
+      "save": "Save",
+      "saving": "Saving the cohort"
+    },
+    "removal": {
+      "title": "Remove {{name}}?",
+      "description": "The cohort is removed, with the record of which responses were in it. The responses themselves stay.",
+      "confirm": "Remove cohort"
+    },
+    "toast": {
+      "added": "{{name}} added. Earlier responses are being sorted.",
+      "saved": "{{name}} saved.",
+      "savedSorting": "{{name}} saved. Earlier responses are being sorted.",
+      "removed": "{{name}} removed."
+    },
+    "errors": {
+      "gone": "This cohort isn't there any more.",
+      "limit": "A survey can have up to {{cohorts}} cohorts. Remove one to add another.",
+      "nameTaken": "Another cohort of this survey has that name.",
+      "ruleInvalid": "The rule no longer fits the survey's questions. Check its conditions and save again."
+    },
+    "rule": {
+      "equals": "{{question}} is {{value}}",
+      "not_equals": "{{question}} is not {{value}}",
+      "at_least": "{{question}} is at least {{value}}",
+      "at_most": "{{question}} is at most {{value}}",
+      "date_at_least": "{{question}} is on or after {{value}}",
+      "date_at_most": "{{question}} is on or before {{value}}",
+      "includes": "{{question}} includes {{value}}",
+      "excludes": "{{question}} doesn't include {{value}}",
+      "within_days_one": "{{question}} is within the next {{count}} day",
+      "within_days_other": "{{question}} is within the next {{count}} days",
+      "answered": "{{question}} was answered",
+      "not_answered": "{{question}} wasn't answered"
+    }
+  }
+}

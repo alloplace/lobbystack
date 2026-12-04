@@ -1,4 +1,4 @@
-import { billingProviderNames, intlLocale, normalizeInterfaceLocale, withoutCardAndIdNumbers, type BrandImage, type InterfaceLocale } from "@lobbystack/shared";
+import { billingProviderNames, intlLocale, normalizeInterfaceLocale, readSurveyBurstAlertKey, readSurveyCohortAlertKey, SURVEY_BURST_ALERT_KIND, SURVEY_COHORT_ALERT_KIND, surveyResultsPath, withoutCardAndIdNumbers, type BrandImage, type InterfaceLocale } from "@lobbystack/shared";
 
 import { CALL_EMAIL_COPY, type CallEmailCopy } from "./callEmailCopy";
 
@@ -763,6 +763,10 @@ const ALERTS: Record<string, { path: string; label: string; about: string }> = {
   widgetChat: { path: "/messages", label: "Open Messages", about: "website chat messages" },
   widgetChatLimit: { path: "/messages", label: "Open Messages", about: "the website chat's daily limit" },
   liveChatRequest: { path: "/messages", label: "Open Messages", about: "visitors asking for a person" },
+  // The button opens the response itself when the alert's key comes with it (operatorAlert), and the list of surveys without.
+  surveyCohort: { path: "/agent/surveys", label: "Open Surveys", about: "survey responses that join a cohort" },
+  // The button opens the survey's results at the sign when the alert's key comes with it, and the list of surveys without.
+  surveyBurst: { path: "/agent/surveys", label: "Open Surveys", about: "many survey responses from one QR sign" },
   transferFailed: { path: "/calls", label: "Open Calls", about: "failed call transfers" },
   calendarSync: { path: "/integrations", label: "Open Integrations", about: "calendar sync issues" },
   webhookDisabled: { path: "/integrations/webhooks", label: "Open Webhooks", about: "webhook endpoints turned off" },
@@ -773,14 +777,20 @@ const ALERTS: Record<string, { path: string; label: string; about: string }> = {
  * An alert to a business's team. Its subject and message are written in
  * English when the alert is queued, the same words a text alert gets, so the
  * email around them is in English too. The worker adds the business, the
- * kind of alert and the dashboard's address; without them the email is just
- * the message.
+ * kind of alert, its key and the dashboard's address; without them the email
+ * is just the message.
  */
 function operatorAlert({ app, heading }: { app: string; heading: string }, variables: Record<string, string>): EmailContent {
   const message = variables.message?.trim() || `${app} notification`;
   const business = variables.businessName?.trim();
   const kind = variables.eventKind ?? "";
   const alert = ALERTS[kind];
+  // A survey's alerts are keyed by what their page needs: the survey's results at the cohort with the response open, or at the sign.
+  const response = kind === SURVEY_COHORT_ALERT_KIND ? readSurveyCohortAlertKey(variables.eventKey) : undefined;
+  const burst = kind === SURVEY_BURST_ALERT_KIND ? readSurveyBurstAlertKey(variables.eventKey) : undefined;
+  const button = response
+    ? { label: "Open the response", path: surveyResultsPath(response.surveyId, response) }
+    : burst ? { label: "Open the sign's responses", path: surveyResultsPath(burst.surveyId, { signId: burst.signId }) } : alert;
   const base = variables.appUrl ? withoutTrailingSlashes(variables.appUrl) : undefined;
   const paragraphs = paragraphsOf(message);
   const blocks: Block[] = kind === "widgetChat"
@@ -790,7 +800,7 @@ function operatorAlert({ app, heading }: { app: string; heading: string }, varia
       { kind: "paragraph", text: "You get one alert per chat each day, so later messages in this chat today won't send another email. Open Messages to read the whole chat and reply." },
     ]
     : paragraphs.map((text): Block => ({ kind: "paragraph", text }));
-  if (alert && base) blocks.push({ kind: "button", label: alert.label, url: `${base}${alert.path}` });
+  if (button && base) blocks.push({ kind: "button", label: button.label, url: `${base}${button.path}` });
   const settings = base ? { label: "Settings > Notifications", url: `${base}/settings/notifications` } : undefined;
   const goTo = settings ? "go to" : "go to Settings > Notifications.";
   const reason = !business || !alert

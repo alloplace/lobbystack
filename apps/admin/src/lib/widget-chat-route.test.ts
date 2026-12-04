@@ -1,7 +1,7 @@
 import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { BusinessContextSnapshot } from "@lobbystack/shared";
+import { emptySurveyDefinition, type BusinessContextSnapshot } from "@lobbystack/shared";
 
 const mocks = vi.hoisted(() => ({
   readJson: vi.fn(),
@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   queueOperatorAlert: vi.fn(),
   getCachedBusinessSnapshot: vi.fn(),
   loadWidgetChatHistory: vi.fn(),
+  openChatSurveyResponse: vi.fn(),
   recordAiGenerationEvent: vi.fn(),
   withBusinessTransaction: vi.fn(),
   reserveWidgetChatUsageInTransaction: vi.fn(),
@@ -29,12 +30,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@lobbystack/domain", async () => ({
   // The real cut, without the rest of the domain package and its database.
   snapshotForReceptionist: (await import("../../../../packages/domain/src/snapshot")).snapshotForReceptionist,
+  surveyDayAt: (await import("../../../../packages/domain/src/server/surveys/surveyDay")).surveyDayAt,
   announceLateWidgetReply: mocks.announceLateWidgetReply,
   recordAiTrace: mocks.recordAiTrace,
   appendMessage: mocks.appendMessage,
   getOrCreateWidgetConversation: mocks.getOrCreateWidgetConversation,
   getCachedBusinessSnapshot: mocks.getCachedBusinessSnapshot,
   loadWidgetChatHistory: mocks.loadWidgetChatHistory,
+  openChatSurveyResponse: mocks.openChatSurveyResponse,
   recordAiGenerationEvent: mocks.recordAiGenerationEvent,
   registerWidgetVisitor: mocks.registerWidgetVisitor,
   reserveWidgetChatUsageInTransaction: mocks.reserveWidgetChatUsageInTransaction,
@@ -686,5 +689,92 @@ describe("POST /api/widget/chat", () => {
     expect(body).toMatchObject({ code: "chat_failed", errorId: expect.any(String) });
     expect(response.headers.get("x-error-id")).toBe(body.errorId);
     await vi.waitFor(() => expect(mocks.reportServerError).toHaveBeenCalledExactlyOnceWith(failure, { operation: "widget.chat", route: "/api/widget/chat", errorId: body.errorId }));
+  });
+
+  // The chat's agent runs the survey from what it is given here (packages/agent-core/src/surveyChat.ts).
+  describe("of a receptionist that runs a survey", () => {
+    const definition = { ...emptySurveyDefinition(), opening: "Thanks for taking our visit survey.", questions: [{ key: "recommend", label: "Recommend", ask: "How likely are you to recommend us?", type: "nps" as const, required: true }] };
+    const survey = { id: "00000000-0000-4000-8000-0000000000b1", versionId: "00000000-0000-4000-8000-0000000000b2", version: 3, definition };
+    const responseId = "3f2a9c10-7b1e-4c5d-9a8f-0123456789ab";
+    // The response started on the evening of November 30 in Vancouver.
+    const startedAt = new Date("2026-12-01T05:30:00Z");
+    // Kitsilano runs the survey, in a business on Pacific time.
+    const running = { ...chainSnapshot, timezone: "America/Vancouver", surveys: [survey], receptionists: chainSnapshot.receptionists!.map((entry) => entry.id === kitsilanoId ? { ...entry, surveyId: survey.id } : entry) } as BusinessContextSnapshot;
+    const agentContext = () => (mocks.createReceptionistAgent.mock.calls[0]![0] as { context: { snapshot: BusinessContextSnapshot; surveyChat?: Record<string, unknown> } }).context;
+
+    beforeEach(() => {
+      mocks.resolveWidgetSessionAccess.mockResolvedValue({ ok: true, session: { ...session, receptionistId: kitsilanoId } });
+      mocks.getCachedBusinessSnapshot.mockResolvedValue(running);
+      mocks.getOrCreateWidgetConversation.mockResolvedValue({ conversationId, automationState: "ai_active", receptionistId: kitsilanoId });
+      mocks.loadWidgetChatHistory.mockResolvedValue([{ id: "m1", direction: "inbound", body: "Yes, go ahead", createdAt: new Date() }]);
+      mocks.openChatSurveyResponse.mockResolvedValue({ responseId, status: "started", surveyVersionId: survey.versionId, startedAt, definition, answers: {} });
+    });
+
+    it("opens the chat's response with the version in the receptionist's view, and gives the agent the survey as this message finds it", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // The visitor writes again two days after the chat's first message.
+      vi.setSystemTime(new Date("2026-12-03T05:30:00Z"));
+      const body = await readSse(await POST(widgetRequest({ locale: "fr" })));
+      vi.useRealTimers();
+
+      expect(body).toContain("Thanks");
+      expect(mocks.openChatSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { businessId, conversationId, survey: { id: survey.id, versionId: survey.versionId, definition }, receptionistId: kitsilanoId });
+      expect(agentContext().snapshot.survey).toEqual(survey);
+      // The opening the visitor read was in the widget's language, the choices turn by the response's id, and the day is the one the response started on at the business, whenever the message comes.
+      expect(agentContext().surveyChat).toEqual({ responseId, definition, status: "started", answers: {}, opening: "Thanks for taking our visit survey. Pouvons-nous commencer ?", rotation: 0x3f2a9c10, today: "2026-11-30" });
+    });
+
+    it("names the QR sign that brought the visitor, when the chat's session has one", async () => {
+      const entryLinkId = "00000000-0000-4000-8000-0000000000c1";
+      mocks.resolveWidgetSessionAccess.mockResolvedValue({ ok: true, session: { ...session, receptionistId: kitsilanoId, entryLinkId } });
+      await readSse(await POST(widgetRequest()));
+      expect(mocks.openChatSurveyResponse).toHaveBeenCalledExactlyOnceWith(expect.anything(), { businessId, conversationId, survey: { id: survey.id, versionId: survey.versionId, definition }, receptionistId: kitsilanoId, entryLinkId });
+    });
+
+    it("goes on with the version and the answers the chat's response has, whatever the survey asks now", async () => {
+      const asked = { ...definition, opening: "Thanks for answering three questions.", questions: [...definition.questions, { key: "why", label: "Why", ask: "Why is that?", type: "text" as const, required: false }] };
+      const answers = { recommend: { status: "answered", value: 4 } };
+      mocks.openChatSurveyResponse.mockResolvedValue({ responseId, status: "partial", surveyVersionId: "00000000-0000-4000-8000-0000000000b0", startedAt, definition: asked, answers });
+
+      await readSse(await POST(widgetRequest()));
+
+      expect(agentContext().surveyChat).toMatchObject({ definition: asked, status: "partial", answers, opening: "Thanks for answering three questions. Shall we start?" });
+    });
+
+    it("answers as in any chat when the chat has no response to the survey, as one already under way", async () => {
+      mocks.openChatSurveyResponse.mockResolvedValue(null);
+
+      const body = await readSse(await POST(widgetRequest()));
+
+      expect(body).toContain("Thanks");
+      expect(agentContext()).not.toHaveProperty("surveyChat");
+      expect(mocks.reportServerError).not.toHaveBeenCalled();
+    });
+
+    it("answers as in any chat when the response can't be opened, and reports it", async () => {
+      const failure = new Error("the database is away");
+      mocks.openChatSurveyResponse.mockRejectedValue(failure);
+
+      const body = await readSse(await POST(widgetRequest()));
+
+      expect(body).toContain("Thanks");
+      expect(savedReplies()).toEqual([expect.objectContaining({ body: "Thanks", aiGenerated: true })]);
+      expect(agentContext()).not.toHaveProperty("surveyChat");
+      expect(mocks.reportServerError).toHaveBeenCalledExactlyOnceWith(failure, { operation: "survey.chat_open", conversationId });
+    });
+
+    it("opens none in a chat another receptionist answers, or one the team has", async () => {
+      // The visitor's chat with the front desk, which runs no survey, on the survey receptionist's page.
+      mocks.getOrCreateWidgetConversation.mockResolvedValue({ conversationId, automationState: "human_handoff", receptionistId: frontDeskId });
+      mocks.returnQuietTeamChat.mockResolvedValue("ai_active");
+      await readSse(await POST(widgetRequest()));
+      expect(agentContext().snapshot.receptionist).toMatchObject({ id: frontDeskId });
+      expect(agentContext()).not.toHaveProperty("surveyChat");
+
+      mocks.getOrCreateWidgetConversation.mockResolvedValue({ conversationId, automationState: "human_handoff", receptionistId: kitsilanoId });
+      mocks.returnQuietTeamChat.mockResolvedValue("human_handoff");
+      await readSse(await POST(widgetRequest()));
+      expect(mocks.openChatSurveyResponse).not.toHaveBeenCalled();
+    });
   });
 });

@@ -10,7 +10,7 @@ For the people thinking of buying RealInfoBot, the sales knowledge base in [`../
 | --- | --- |
 | `realinfobot-kb.yaml` | The import file for `lobbystack onboard`: the 60 documents, 8 FAQs, and the support assistant's greeting, summary and instructions. |
 | `guides/` | 19 topic guides, written for this knowledge base from the app, its billing settings, realinfobot.com and the legal pages. Edit them by hand. |
-| `screens/` | 41 screen guides, one for each help page of the app. `pnpm help:kb` writes them from the help center, so don't edit them by hand. |
+| `screens/` | 45 screen guides, one for each help page of the app. `pnpm help:kb` writes them from the help center, so don't edit them by hand. |
 | `help-kb.json` | The settings `pnpm help:kb` reads: the app's name and address, and the help pages left out, each with why. |
 | `questions.yaml` | 86 support questions worded the way agents ask them, each with the documents that answer it. |
 

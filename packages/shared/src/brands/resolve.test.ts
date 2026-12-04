@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { brandAccountLimits, brandBillingPlans, brandFileMatched, brandHost, brandImage, brandStarterKnowledge, brandStartupReport, claimedDomain, onlyBrand, resolveBrand, type BrandData } from "./resolve";
+import { brandAccountLimits, brandBillingPlans, brandFileMatched, brandHost, brandImage, brandStarterKnowledge, brandStartupReport, brandSurveyTemplates, claimedDomain, onlyBrand, resolveBrand, type BrandData } from "./resolve";
 import type { BrandDefinition } from "./types";
 
 const links = { siteUrl: null, termsUrl: null, privacyUrl: null, docsUrl: null, contactEmail: null, zapierUrl: null, makeUrl: null };
@@ -169,6 +169,25 @@ describe("brandStarterKnowledge", () => {
     expect(brandStarterKnowledge("realinfobot")).toEqual({ include: ["real_estate_agent", "real_estate_brokerage"], exclude: [] });
     expect(brandStarterKnowledge("alloplace")).toBeNull();
     expect(brandStarterKnowledge("lobbystack")).toBeNull();
+  });
+});
+
+describe("brandSurveyTemplates", () => {
+  it("gives a brand's template lists, and null for a brand that names none or has no file", () => {
+    const lists = { realinfobot: { include: ["quick_rating"], exclude: [] } };
+    expect(brandSurveyTemplates("realinfobot", lists)).toEqual({ include: ["quick_rating"], exclude: [] });
+    expect(brandSurveyTemplates("alloplace", lists)).toBeNull();
+    expect(brandSurveyTemplates("toString", {})).toBeNull();
+  });
+
+  it("has RealInfoBot offer the eight templates for any business and the three for real estate, and the other brands every template", () => {
+    expect(brandSurveyTemplates("realinfobot")?.include).toEqual([
+      "customer_satisfaction", "recommend_score", "how_easy", "how_did_you_hear", "problem_follow_up", "why_customers_leave", "event_feedback", "quick_rating",
+      "showing_feedback", "open_house_visitors", "after_the_sale",
+    ]);
+    expect(brandSurveyTemplates("realinfobot")?.exclude).toEqual([]);
+    expect(brandSurveyTemplates("alloplace")).toBeNull();
+    expect(brandSurveyTemplates("lobbystack")).toBeNull();
   });
 });
 

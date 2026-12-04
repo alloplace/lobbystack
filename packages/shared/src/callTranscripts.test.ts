@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { callOpening, callRecordingNotices, callTranscriptUnavailableReason, isCallTranscriptContent, isCallTranscriptRecipients, withoutCardAndIdNumbers } from "./callTranscripts";
 import { runtimeLocales } from "./locales";
+import { surveyStartQuestions } from "./surveys/opening";
 
 describe("the email after each call", () => {
   it("goes to owners and admins, everyone on the team, or nobody, as the business chooses", () => {
@@ -73,5 +74,40 @@ describe("what a call says when it opens", () => {
   it("has the notice in every language a call can open in", () => {
     expect(Object.keys(callRecordingNotices).sort()).toEqual([...runtimeLocales].sort());
     for (const locale of runtimeLocales) expect(callRecordingNotices[locale].trim().length, locale).toBeGreaterThan(20);
+  });
+});
+
+describe("what a call that runs a survey says when it opens", () => {
+  const survey = { definition: { opening: " Thanks for taking our short visit survey. " } };
+
+  it("is the survey's opening, the notice, then a question that asks the caller to start", () => {
+    expect(callOpening({ greeting: "Thanks for calling Kitsilano Coffee.", defaultLocale: "en", survey })).toBe("Thanks for taking our short visit survey. You're speaking with an AI assistant, and this call is recorded and transcribed. Shall we start?");
+    expect(callOpening({ defaultLocale: "fr", survey: { definition: { opening: "Merci de répondre à notre sondage." } } })).toBe("Merci de répondre à notre sondage. Vous parlez avec un assistant IA, et cet appel est enregistré et transcrit. Pouvons-nous commencer ?");
+  });
+
+  // The receptionist's view sets the notice on for a survey; the opening says it even when handed a snapshot that doesn't.
+  it("says the notice whatever the business chose for its own calls", () => {
+    expect(callOpening({ defaultLocale: "en", recordingNotice: false, survey })).toContain(callRecordingNotices.en);
+  });
+
+  it("says an opening typed on several lines as one", () => {
+    expect(callOpening({ defaultLocale: "en", survey: { definition: { opening: "Thanks for taking our survey.\n\nIt is short." } } })).toBe(`Thanks for taking our survey. It is short. ${callRecordingNotices.en} Shall we start?`);
+  });
+
+  it("still tells the caller about the AI and asks to start when the survey has no opening of its own", () => {
+    expect(callOpening({ greeting: "Thanks for calling.", defaultLocale: "es", survey: { definition: { opening: " " } } })).toBe(`${callRecordingNotices.es} ${surveyStartQuestions.es}`);
+  });
+
+  it("has the question in every language a call can open in, each ending as a question does", () => {
+    expect(Object.keys(surveyStartQuestions).sort()).toEqual([...runtimeLocales].sort());
+    for (const locale of runtimeLocales) {
+      expect(surveyStartQuestions[locale].trim().length, locale).toBeGreaterThan(3);
+      // Japanese asks with its closing particle and a full stop.
+      expect(surveyStartQuestions[locale], locale).toMatch(locale === "ja" ? /か。$/ : /[?？؟]$/);
+    }
+  });
+
+  it("leaves a call without a survey as it was", () => {
+    expect(callOpening({ greeting: "Thanks for calling.", defaultLocale: "en", survey: undefined })).toBe(`Thanks for calling. ${callRecordingNotices.en}`);
   });
 });

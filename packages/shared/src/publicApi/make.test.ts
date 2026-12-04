@@ -7,6 +7,7 @@ import { z } from "zod";
 import { webhookEventResource, type WebhookEventType } from "./constants";
 import { apiComponentSchemas, apiOperations, makeApiKeyScopes, makeOperationIds, makeWebhookEvents, offeredApiKeyScopes, type ApiOperation, type ApiOperationId } from "./operations";
 import { apiAppointmentSchema, apiCallSchema, apiContactSchema, apiMessageSchema } from "./schemas";
+import { apiSurveyResponseSchema } from "./surveySchemas";
 
 // The Make app in integrations/make, in the local format of Make's Apps Editor:
 // makecomapp.json names each component's code files, which are JSON with IML
@@ -129,7 +130,7 @@ describe("the Make app's API calls", () => {
 });
 
 describe("the Make app's samples and output fields", () => {
-  const eventSchemas = { call: apiCallSchema, appointment: apiAppointmentSchema, message: apiMessageSchema, contact: apiContactSchema };
+  const eventSchemas = { call: apiCallSchema, appointment: apiAppointmentSchema, message: apiMessageSchema, contact: apiContactSchema, survey_response: apiSurveyResponseSchema };
   const modules = Object.entries(app.components.module).filter(([, module]) => module.moduleType !== "universal");
 
   it.each(modules.map(([id]) => id))("%s matches what the API returns", (id) => {

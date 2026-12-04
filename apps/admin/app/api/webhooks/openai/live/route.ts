@@ -12,6 +12,7 @@ import { createWorkerDomainContext } from "@/lib/domain-context";
 import { reportServerError } from "@/lib/error-reporting";
 import { recordedGreetingFor, type RecordedGreeting } from "@/lib/live-greeting";
 import { attachWorkerToLiveSession, getLiveClient } from "@/lib/live-prototype";
+import { startCallSurveyResponse } from "@/lib/survey-response";
 import { envFlag, withLiveModelFallback } from "@lobbystack/shared";
 
 export const runtime = "nodejs";
@@ -265,6 +266,8 @@ async function answerCall(client: LiveClient, input: { sessionId: string; busine
     // Known only when this delivery's accept is the one that took the call.
     const model = await acceptCall(client, input.sessionId, buildPhoneSessionConfig(snapshot)).then((session) => session.model, () => undefined);
     input.timing.model = model;
+    // This delivery's accept took the call, so a survey's response starts here, as below.
+    if (model) startCallSurveyResponse(domain, { businessId: input.businessId, snapshot, callId: call.callId, channel: "voice" });
     input.timing.afterResponse(async () => { await attach({ resume: true, ...(model ? { model } : {}) }).catch(() => undefined); });
     return new NextResponse(null, { status: 200 });
   }
@@ -281,6 +284,8 @@ async function answerCall(client: LiveClient, input: { sessionId: string; busine
     input.timing.mark("accept");
     // The instructions the call's voice model starts with, for its AI debug trace (ADR 0009). The call doesn't wait for it.
     void recordAiTrace(domain, { businessId: input.businessId, kind: "voice_session", channel: "voice", callId: call.callId, ...(call.conversationId ? { conversationId: call.conversationId } : {}), model: sessionConfig.model, snapshot, instructions: sessionConfig.instructions ?? undefined }).catch((error: unknown) => logEvent("warn", "live.ai_trace_unsaved", { errorType: error instanceof Error ? error.name : typeof error }));
+    // A call that runs a survey starts its response, which names the version the caller is asked. The call doesn't wait for it either.
+    startCallSurveyResponse(domain, { businessId: input.businessId, snapshot, callId: call.callId, channel: "voice" });
   } catch (error) {
     // OpenAI's answer when another decision on the call came first, in
     // practice a retried delivery's accept. The call goes on as that

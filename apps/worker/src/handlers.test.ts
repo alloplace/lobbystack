@@ -380,7 +380,7 @@ describe("worker handlers", () => {
   it("runs all tenant retention work from the hourly privacy job", async () => {
     const businessId = randomUUID();
     const domain = { db: undefined as never };
-    vi.mocked(runPrivacyRetentionSweep).mockResolvedValue({ scrubbedFollowUps: 1, scrubbedMessages: 2, scrubbedOperatorDeliveries: 1, deletedTranscripts: 3, deletedUnansweredQuestions: 2, deletedAiTraces: 0, deletedEntryLinkScanDays: 0, queuedRecordings: 1 });
+    vi.mocked(runPrivacyRetentionSweep).mockResolvedValue({ scrubbedFollowUps: 1, scrubbedMessages: 2, scrubbedOperatorDeliveries: 1, deletedTranscripts: 3, deletedUnansweredQuestions: 2, deletedAiTraces: 0, deletedEntryLinkScanDays: 0, deletedSurveyResponses: 4, queuedRecordings: 1 });
     vi.mocked(deleteSentProductEventsBefore).mockResolvedValueOnce(1_000).mockResolvedValueOnce(7);
 
     const result = await handleJob({
@@ -395,7 +395,7 @@ describe("worker handlers", () => {
       recurring: true,
     }, { domain });
 
-    expect(result).toEqual({ status: "completed", entityId: JSON.stringify({ scrubbedFollowUps: 1, scrubbedMessages: 2, scrubbedOperatorDeliveries: 1, deletedTranscripts: 3, deletedUnansweredQuestions: 2, deletedAiTraces: 0, deletedEntryLinkScanDays: 0, queuedRecordings: 1 }) });
+    expect(result).toEqual({ status: "completed", entityId: JSON.stringify({ scrubbedFollowUps: 1, scrubbedMessages: 2, scrubbedOperatorDeliveries: 1, deletedTranscripts: 3, deletedUnansweredQuestions: 2, deletedAiTraces: 0, deletedEntryLinkScanDays: 0, deletedSurveyResponses: 4, queuedRecordings: 1 }) });
     expect(runPrivacyRetentionSweep).toHaveBeenCalledWith(domain, { businessId });
     expect(deleteSentProductEventsBefore).toHaveBeenCalledWith(domain, {
       businessId,
@@ -434,7 +434,7 @@ describe("worker handlers", () => {
     const domain = { db: undefined as never };
     const enqueueProductEventRetentionContinuation = vi.fn().mockResolvedValue(undefined);
     const queuedAtMs = Date.parse("2026-09-21T12:00:00.000Z");
-    vi.mocked(runPrivacyRetentionSweep).mockResolvedValue({ scrubbedFollowUps: 0, scrubbedMessages: 0, scrubbedOperatorDeliveries: 0, deletedTranscripts: 0, deletedUnansweredQuestions: 0, deletedAiTraces: 0, deletedEntryLinkScanDays: 0, queuedRecordings: 0 });
+    vi.mocked(runPrivacyRetentionSweep).mockResolvedValue({ scrubbedFollowUps: 0, scrubbedMessages: 0, scrubbedOperatorDeliveries: 0, deletedTranscripts: 0, deletedUnansweredQuestions: 0, deletedAiTraces: 0, deletedEntryLinkScanDays: 0, deletedSurveyResponses: 0, queuedRecordings: 0 });
     vi.mocked(deleteSentProductEventsBefore).mockResolvedValue(1_000);
 
     await handleJob({
@@ -789,12 +789,12 @@ describe("worker handlers", () => {
     const result = await handleJob({ ...notificationJob({ operatorDeliveryId: deliveryId }), businessId }, { domain, email: { sendTemplate } });
 
     expect(result).toEqual({ status: "completed", entityId: deliveryId });
-    // The email names the business and the alert, and links into the dashboard.
+    // The email names the business and the alert, with its key, and links into the dashboard.
     expect(sendTemplate).toHaveBeenCalledWith(expect.objectContaining({
       template: "operator_alert",
       to: "operator@example.test",
       subject: "New message",
-      variables: { message: "A caller left a message.", eventKind: "voiceMessage", appUrl: "https://app.example.test", businessName: "Maple Dental" },
+      variables: { message: "A caller left a message.", eventKind: "voiceMessage", eventKey: "voice:1", appUrl: "https://app.example.test", businessName: "Maple Dental" },
       idempotencyKey: `operator-notification:${deliveryId}`,
     }));
     expect(markOperatorNotificationSent).toHaveBeenCalledWith(domain, { businessId, deliveryId, providerMessageId: "email-123" });

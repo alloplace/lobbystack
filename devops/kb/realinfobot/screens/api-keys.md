@@ -43,9 +43,13 @@ The choices under **Access**, with the code each one shows. The same codes show 
 - **Appointments**: `appointments:read` reads appointments and open times. `appointments:write` books, cancels and reschedules appointments.
 - **Messages**: `messages:read` reads the messages the receptionist took.
 - **Knowledge**: `knowledge:read` reads knowledge entries, FAQs, websites and files. `knowledge:write` adds, edits and deletes them.
+- **Surveys**: `surveys:read` reads surveys, their questions and the responses to them. `surveys:write` adds, edits, publishes, pauses, archives and deletes surveys, and chooses their receptionists.
 - **Webhooks**: `webhooks:manage` creates and deletes webhook endpoints. Zapier and Make need it to start an automation when something happens, such as a call ending.
 - **Billing**: `billing:manage` sees the plan, sets the spending cap and starts checkouts.
 - **Phone numbers**: `phone_numbers:manage` finds, buys, replaces and releases phone numbers.
+
+## Access choices, on the API keys screen (continued)
+
 - **Team**: `team:manage` invites and removes team members, changes roles and hands the business over to a new owner.
 
 ## Key is ready, on the API keys screen

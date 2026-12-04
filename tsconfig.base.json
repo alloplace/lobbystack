@@ -27,6 +27,8 @@
       "@lobbystack/shared": ["./packages/shared/src"],
       "@lobbystack/starter-knowledge": ["./packages/starter-knowledge/src"],
       "@lobbystack/starter-knowledge/*": ["./packages/starter-knowledge/src/*"],
+      "@lobbystack/survey-templates": ["./packages/survey-templates/src"],
+      "@lobbystack/survey-templates/*": ["./packages/survey-templates/src/*"],
       "@lobbystack/telemetry": ["./packages/telemetry/src"],
       "@lobbystack/telemetry/*": ["./packages/telemetry/src/*"]
     }
