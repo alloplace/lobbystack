@@ -52,6 +52,8 @@ import { useOpenUpgradePlanDialog } from "./upgrade-plan-dialog-context";
 
 type DashboardShellProps = {
   children: React.ReactNode;
+  /** Whether SURVEY_ENABLED is on, which the layout reads on the server: the Surveys link shows only then. */
+  surveys?: boolean;
   user: {
     email: string;
     name: string;
@@ -74,7 +76,7 @@ function getSidebarDefaultOpen(): boolean {
   return value?.split("=")[1] !== "false";
 }
 
-export function DashboardShell({ children, user }: DashboardShellProps) {
+export function DashboardShell({ children, surveys = false, user }: DashboardShellProps) {
   const { t } = useTranslation("common");
   const pathname = usePathname();
   const contentScrollRef = useRef<HTMLElement>(null);
@@ -96,7 +98,7 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
         defaultOpen={getSidebarDefaultOpen()}
         style={{ "--sidebar-width": "16rem" } as React.CSSProperties}
       >
-        <ReplacementSidebar user={user} />
+        <ReplacementSidebar surveys={surveys} user={user} />
         <SidebarInset
           ref={contentScrollRef}
           className="@container/content min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain has-data-[layout=fixed]:h-full peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100%-(var(--spacing)*4))]"
@@ -125,7 +127,7 @@ function BillingBanner() {
   return <BillingPastDueBanner businessId={business.businessId} plan={billing.data.account.plan} subscriptionState={billing.data.account.subscriptionState} permissions={billing.data.permissions} />;
 }
 
-function ReplacementSidebar({ user }: Pick<DashboardShellProps, "user">) {
+function ReplacementSidebar({ surveys, user }: Pick<DashboardShellProps, "surveys" | "user">) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { t } = useTranslation(["nav", "settings", "agent"]);
@@ -142,7 +144,7 @@ function ReplacementSidebar({ user }: Pick<DashboardShellProps, "user">) {
     { label: t("agent:sections.questions.title"), href: "/agent/questions", icon: MessageCircleQuestionMark },
     { label: t("agent:sections.services.title"), href: "/agent/services", icon: Blocks },
     { label: t("agent:sections.rules.title"), href: "/agent/rules", icon: Workflow },
-    { label: t("agent:sections.surveys.title"), href: "/agent/surveys", icon: ListChecks },
+    ...(surveys ? [{ label: t("agent:sections.surveys.title"), href: "/agent/surveys", icon: ListChecks }] : []),
   ];
   const other: NavigationItem[] = [
     { label: t("nav:items.analytics"), href: "/analytics", icon: ChartColumnIncreasing },

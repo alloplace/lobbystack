@@ -22,13 +22,13 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", vi.fn(query => ({ get matches() { return query === "(max-width: 767px)" && window.innerWidth < 768; }, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
 });
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
-function setup(role = "business_owner", billing: Record<string, unknown> = {}) {
+function setup(role = "business_owner", billing: Record<string, unknown> = {}, { surveys = false }: { surveys?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Tenant name", active: true, role }] });
   client.setQueryData(["billing", "business"], { plans: builtInBillingPlanList(), account: null, permissions: { hasCheckoutAccess: false }, availableCheckoutPlans: [], availableCheckoutIntervals: { starter: [], pro: [] }, ...billing });
   client.setQueryData(["phone-numbers", "business"], { phoneNumbers: [] });
   client.setQueryData(["setup", "business"], { steps: [] });
-  const content = () => <QueryClientProvider client={client}><DashboardShell user={{ email: "operator@example.invalid", name: "Operator" }}><p>Page content</p></DashboardShell></QueryClientProvider>;
+  const content = () => <QueryClientProvider client={client}><DashboardShell surveys={surveys} user={{ email: "operator@example.invalid", name: "Operator" }}><p>Page content</p></DashboardShell></QueryClientProvider>;
   const view = render(content());
   return { ...view, navigate(pathname: string) { route.pathname = pathname; view.rerender(content()); } };
 }
@@ -37,8 +37,19 @@ describe("original shared navigation", () => {
     setup();
     // The sidebar header carries the workspace switcher alone; no brand mark.
     expect(screen.queryByRole("img", { name: "LobbyStack" })).toBeNull();
-    expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["#dashboard-main-content", "/", "/calls", "/messages", "/contacts", "/agent", "/agent/receptionists", "/agent/knowledge", "/agent/questions", "/agent/services", "/agent/rules", "/agent/surveys", "/analytics", "/integrations", "/settings/widget", "/settings/usage"]);
+    expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["#dashboard-main-content", "/", "/calls", "/messages", "/contacts", "/agent", "/agent/receptionists", "/agent/knowledge", "/agent/questions", "/agent/services", "/agent/rules", "/analytics", "/integrations", "/settings/widget", "/settings/usage"]);
     expect(document.getElementById("dashboard-main-content")?.tabIndex).toBe(-1);
+  });
+  it("lists Surveys right below Rules only where SURVEY_ENABLED is on, and marks it active on its pages", () => {
+    setup();
+    expect(screen.queryByRole("link", { name: "agent:sections.surveys.title" })).toBeNull();
+    cleanup();
+    const view = setup("viewer", {}, { surveys: true });
+    const hrefs = screen.getAllByRole("link").map(link => link.getAttribute("href"));
+    expect(hrefs.indexOf("/agent/surveys")).toBe(hrefs.indexOf("/agent/rules") + 1);
+    view.navigate("/agent/surveys");
+    expect(screen.getByRole("link", { name: "agent:sections.surveys.title" }).hasAttribute("data-active")).toBe(true);
+    expect(screen.getByRole("link", { name: "agent:sections.rules.title" }).hasAttribute("data-active")).toBe(false);
   });
   it("links the website widget and messages from every page", () => {
     setup();
