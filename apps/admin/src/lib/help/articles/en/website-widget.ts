@@ -156,7 +156,7 @@ const article: HelpArticle = {
     "Website chats show on the **Messages** screen, where your team can read them, reply and take over. A chat closes when the visitor writes again after a day without messages.",
     "Chatting with your team works during the opening hours set on the **AI settings** screen, or at any time when no hours are set. The visitor sees the first name of the person who joins. If your team goes quiet for 10 minutes, the receptionist answers the visitor's next message.",
     "When a visitor's contact details include an email address or phone number, the chat is added to a contact on the **Contacts** screen: a new one, or the contact that already has that email or phone number. An existing contact isn't changed by what the visitor typed. A name alone doesn't make a contact.",
-    "The chat offers a call from the browser when the business has a phone number, calls from the browser are available for your account and the business has voice minutes left. These calls use voice minutes like phone calls do. A line under the call button says calls are answered by an AI assistant and are recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.",
+    "The chat offers a call from the browser when calls from the browser are available for your account and the business has voice minutes left. The business doesn't need a phone number for it. These calls use voice minutes like phone calls do. A line under the call button says calls are answered by an AI assistant and are recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.",
     "When the business has used all the website chats its plan or packs include, chats the receptionist already answers keep getting replies, but it doesn't answer new ones, and those visitors are told your team will reply. Their messages still reach **Messages** and still send alerts.",
     "In one day, the receptionist starts at most a quarter of the website chats your plan or packs include, and never fewer than 10, so a program sending messages through your widget can't use them all at once. Past that, new visitors are told your team will reply, their messages still reach **Messages**, and chats the receptionist already answers keep getting replies. It starts again at midnight UTC.",
     "Before the receptionist answers, the chat quietly checks that the visitor is a person and not a program. Most visitors never notice it. Now and then it asks them to tick a box above the message field.",
@@ -190,7 +190,7 @@ const article: HelpArticle = {
     },
     {
       question: "Why doesn't the chat offer a call?",
-      answer: "The call button shows only when the business has a phone number, calls from the browser are available for your account and the business has voice minutes left. Get a number on the **Phone Number** screen, and check your minutes on the **Usage** screen.",
+      answer: "The call button shows only when calls from the browser are available for your account and the business has voice minutes left. Check your minutes on the **Usage** screen. The business doesn't need a phone number for it.",
     },
     {
       question: "A visitor asked for a person, but nobody from the team joined. Why?",
