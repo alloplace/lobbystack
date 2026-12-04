@@ -220,6 +220,42 @@ describe("original onboarding plan behavior with asynchronous checkout", () => {
     await userEvent.click(screen.getByRole("button", { name: "plan.retry" }));
     expect(await screen.findByRole("button", { name: "plan.tiers.pro.cta.monthly" })).toBeTruthy();
   });
+  it("offers only a retry, and no Free, when the plans don't load where the brand offers no Free", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
+    client.setQueryData(["businesses"], { businesses: [business()] });
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith("/api/billing?")) return Response.json({ error: "Billing is unavailable" }, { status: 500 });
+      throw new Error(`Unexpected request ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<QueryClientProvider client={client}><OnboardingPlanSurface freeOffered={false} /></QueryClientProvider>);
+    expect(await screen.findByText("plan.loadFailed")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "plan.retry" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "plan.tiers.free_cloud.cta" })).toBeNull();
+    expect(stageMoves(fetchMock)).toEqual([]);
+  });
+  it("says the plans couldn't load, with a retry and no Free, while a section's cards are all packs' and none is on sale", async () => {
+    // A section like RealInfoBot's: no Free card, and a card for a pack, which shows only while the pack is on sale.
+    const planDisplay = { plans: [{ pack: "pack-500-180" }] };
+    const onSale = { packOffers: [{ code: "pack-500-180", names: { en: "500 minutes" }, minutes: 500, voiceSeconds: 30_000, days: 180, amountCents: 9_900, currency: "cad", smsSegments: 50, outboundCalls: 20, chatUnits: 50, knowledgeStorageBytes: 20_971_520, numbers: 1, receptionists: 1, checkoutAvailable: true }], packCheckout: { refusal: null, endsSubscription: null } };
+    const status = { checkoutAvailable: true, effectivePlan: "free_cloud", availableCheckoutPlans: [], availableCheckoutIntervals: { starter: [], pro: [] }, plans: builtInBillingPlanList(), planDisplay };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
+    client.setQueryData(["businesses"], { businesses: [business()] });
+    client.setQueryData(["billing", "business"], { ...status, packOffers: [] });
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith("/api/billing?")) return Response.json({ ...status, ...onSale });
+      throw new Error(`Unexpected request ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<QueryClientProvider client={client}><OnboardingPlanSurface freeOffered={false} /></QueryClientProvider>);
+    expect(screen.getByText("plan.loadFailed")).toBeTruthy();
+    expect(screen.queryAllByRole("heading", { level: 3 })).toEqual([]);
+    expect(screen.queryByRole("button", { name: "plan.tiers.free_cloud.cta" })).toBeNull();
+    // Once an apply has put the pack on sale, Try again shows its card.
+    await userEvent.click(screen.getByRole("button", { name: "plan.retry" }));
+    expect(await screen.findByRole("heading", { level: 3, name: "500 minutes" })).toBeTruthy();
+    expect(screen.queryByText("plan.loadFailed")).toBeNull();
+  });
   it("selects the only configured interval and disables unavailable plans", async () => {
     setup(false, true);
     await waitFor(() => expect(screen.getByRole("tab", { name: "plan.billingInterval.monthly" }).getAttribute("aria-selected")).toBe("true"));

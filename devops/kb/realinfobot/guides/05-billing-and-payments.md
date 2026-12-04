@@ -7,7 +7,7 @@ How to buy a listing pack or a top-up, who handles the payment, receipts, discou
 Owners and admins buy packs, on the setup's plan step or later from the app:
 
 1. Open **Settings** in the sidebar and select the **Plan** tab, at https://ca.realinfobot.com/settings/plan.
-2. Select **Upgrade plan** under **Your plan**. The **Upgrade plan** dialog shows the free plan and a card for each pack.
+2. Select **Upgrade plan** under **Your plan**. The **Upgrade plan** dialog shows a card for each pack.
 3. Select the pack's button, such as **Add it to your listing**, **Get 3 listings** or **Get 6 listings**.
 4. Pay on the secure payment page that opens. Nothing is charged until you pay there.
 5. When you come back, a message says the pack was added, and it shows under **Your plan**. If the payment is still processing, the pack shows once it arrives, usually within moments.

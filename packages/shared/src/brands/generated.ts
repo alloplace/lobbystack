@@ -338,32 +338,6 @@ export const BRAND_PLAN_DISPLAYS: Record<string, BrandPlanDisplay> = {
   "realinfobot": {
     "plans": [
       {
-        "plan": "free_cloud",
-        "description": {
-          "en": "Try {{appName}} with enough usage to see it work.",
-          "fr": "Essayez {{appName}} avec assez d'utilisation pour le voir en action.",
-          "es": "Pruebe {{appName}} con suficiente uso para verlo en acción.",
-          "sr": "Isprobajte {{appName}} uz dovoljno potrošnje da vidite kako radi."
-        },
-        "button": {
-          "en": "Start free",
-          "fr": "Commencer gratuitement",
-          "es": "Empezar gratis",
-          "sr": "Počnite besplatno"
-        },
-        "bullets": [
-          "voiceMinutes",
-          "receptionists",
-          "businessNumbers",
-          {
-            "en": "Community support",
-            "fr": "Support communautaire",
-            "es": "Soporte de la comunidad",
-            "sr": "Podrška zajednice"
-          }
-        ]
-      },
-      {
         "pack": "listing_1_180",
         "description": {
           "en": "One payment for one listing, with no subscription.",

@@ -101,7 +101,7 @@ const article: HelpArticle = {
       title: "Change the plan during setup",
       steps: [
         "On a later setup step, select the third progress dot at the bottom.",
-        "While the business is on the free plan, choose a plan from the cards and pay for it as above, or select the free plan's button to keep it. Once the business has a paid or prepaid plan, the step says so in place of the cards, with **Continue**.",
+        "While the business is on the free plan, choose a plan from the cards and pay for it as above, or, where the free plan is on offer, select its button to keep it. Once the business has a paid or prepaid plan, the step says so in place of the cards, with **Continue**.",
         "While your business is on the website, documents or greeting step, you return to that step, and nothing you finished is repeated.",
         "Once your business is on the phone number step or the last step, the phone number step opens when the plan you have now includes a number, else the last step.",
       ],
@@ -116,12 +116,13 @@ const article: HelpArticle = {
     "Purchases for a business go one at a time. While the payment page for one purchase is being prepared, another purchase for the same business is refused. Wait a minute and try again.",
     "Only owners and admins can buy a plan or a prepaid plan, or use a promo code. If plans can't be bought here for your account, their buttons are turned off and the promo code link doesn't show.",
     "Setup has this step only where plans can be bought in the app. Where they can't, setup goes from the business's name straight to the website step, and has seven dots instead of eight.",
+    "A free plan is on offer only where its card shows. Where it isn't, setup goes on once you've bought a plan or a prepaid plan.",
     "After setup, see your plan, change it or buy another on the **Plan** screen under **Settings**.",
   ],
   troubleshooting: [
     {
       question: "The step says \"We couldn't load the plans. Please try again.\" What can I do?",
-      answer: "Select **Try again**. If the plans still don't load, you can select **Start free** to go on with setup and choose a paid plan later on the **Plan** screen.",
+      answer: "Select **Try again**. If the plans still don't load and a free plan is on offer, you can select **Start free** to go on with setup and choose a paid plan later on the **Plan** screen. Where there's no free plan, the same message also shows while no plan can be bought here, and setup goes on once one can: try again later, or contact support if it stays.",
     },
     {
       question: "Why is the button on a plan's card turned off?",
