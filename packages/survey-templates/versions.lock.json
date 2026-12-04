@@ -1,0 +1,65 @@
+{
+  "customer_satisfaction": {
+    "1": "a51f5b7ff5bd7f1cc52334c284edc6c16f952e9ec0b0aea17cb116c50b8ae6d0"
+  },
+  "recommend_score": {
+    "1": "e29210ddc1ab7299f8c4d98560d3d47c0824097c6469792fab6b1f063b66e8e4"
+  },
+  "how_easy": {
+    "1": "dd0e980a39d83e35958a617fd5ab4c21cb7fe3ec3c6b2f9d6aa5f154008c9b59"
+  },
+  "how_did_you_hear": {
+    "1": "73b73ce34428af3c23a4d104b0afaecfdc3fc08cf9b4ab5bdf51bca883dc3bfd"
+  },
+  "problem_follow_up": {
+    "1": "fd7af5fffa381cc105af3f557ff23ccdff398c016d855692aa0057c89501c228"
+  },
+  "why_customers_leave": {
+    "1": "50bd030e387a73e9b50fc66fdd2d75f99ab590afd885ca0ca093bb13ba2a8889"
+  },
+  "event_feedback": {
+    "1": "7c62d82d78ad223afbe1578aec521a51312759b442adfd16d354aaef0e2c0845"
+  },
+  "quick_rating": {
+    "1": "71b3bfa6289576eb91e2152c101757d97ff5d61f432661e9f1bfcee866dd22b2"
+  },
+  "resident_satisfaction": {
+    "1": "d41523f704a50c4f4879786be547d3e8e55165a4a6769c191e8d342cf040f2f7"
+  },
+  "after_a_repair": {
+    "1": "2d5017335ae98c499e0a3e8ac62fa76540a841a1a0f3d498731bf4f73e38c023"
+  },
+  "move_in_check_in": {
+    "1": "e73ca0e9e140ecbf6fc1eb2191fd5426b1bc9e5c214fe9cc02acfcc8ce8f240d"
+  },
+  "move_out_survey": {
+    "1": "4b0faa654f610cf8ad19074ddc137bbb1e5645127257fb8587ee44362204917a"
+  },
+  "building_priorities": {
+    "1": "60b363fe3294e937fe5d616105900f737904d9e38b6589805a1209afe7e652ef"
+  },
+  "showing_feedback": {
+    "1": "79ee79245da2d057e1c81428733501121631133ff10423c0c48f30bf018c9813"
+  },
+  "open_house_visitors": {
+    "1": "a04ad1c416b0260fe87841a64620eb8cb062817cb5ecbbc07454c59fae2ae3ac"
+  },
+  "after_the_sale": {
+    "1": "9329a9eea28dfbf2ceaf87ffc487024a1bf8657b12421c2b2a2a7e00777588fc"
+  },
+  "after_the_job": {
+    "1": "7ff9c7a21bc08a5f896c7e9d46b4e8de01fc930d72e484ab37417a9ee62572fa"
+  },
+  "estimate_follow_up": {
+    "1": "09cd2e2bd34723ab0f153ff8cf423e6b993df49b1e9c700586daea5075cd9a34"
+  },
+  "after_a_vehicle_service": {
+    "1": "d0a90d0f975f003d8756bb2bd125f0ed3ece15eae93597e6d61d34132a04606c"
+  },
+  "after_an_appointment": {
+    "1": "ae77362348353b8ad1463c8b8ebd08c51945b6467b4697abb1d030b26bfe9ffc"
+  },
+  "dining_feedback": {
+    "1": "bc349ec143f1ebfeae2c24bb521c3a617002d22a2066c4f3aca42881ba2ed5aa"
+  }
+}

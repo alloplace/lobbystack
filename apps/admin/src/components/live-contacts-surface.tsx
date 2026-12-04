@@ -13,11 +13,11 @@ import {
   type PaginationState,
 } from "@tanstack/react-table";
 import { Ellipsis, Search, ShieldBan, ShieldCheck, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
+import { ContactDeleteDialog, type ContactDeleteTarget } from "@/components/contact-delete-dialog";
 import { DataTablePagination, paginationFeatures } from "@/components/data-table/pagination";
 import { PageHeader } from "@/components/page-header";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ContactChannelIcons } from "@/components/contact-channel-icons";
 import { getChannelLabel, getContactChannels, getContactDisplayName, getContactSecondaryDetails } from "@/lib/contact-display";
@@ -53,22 +54,19 @@ export function LiveContactsSurface() {
   const telemetry = useTelemetry();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  // Blocked only: the contacts whose calls are declined and whose texts get no replies.
+  const [blockedOnly, setBlockedOnly] = useState(false);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [pendingBlock, setPendingBlock] = useState<PendingBlock | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Contact | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ContactDeleteTarget | null>(null);
   const { businesses, business } = useActiveBusiness();
   const contacts = useQuery({
-    queryKey: ["contacts", business?.businessId, search.trim(), pagination.pageIndex, pagination.pageSize],
-    queryFn: () => requestJson<{ contacts: Contact[]; pagination: { total: number } }>(`/api/contacts?businessId=${encodeURIComponent(business!.businessId)}&limit=${pagination.pageSize}&offset=${pagination.pageIndex * pagination.pageSize}&search=${encodeURIComponent(search.trim())}`),
+    queryKey: ["contacts", business?.businessId, search.trim(), blockedOnly, pagination.pageIndex, pagination.pageSize],
+    queryFn: () => requestJson<{ contacts: Contact[]; pagination: { total: number } }>(`/api/contacts?businessId=${encodeURIComponent(business!.businessId)}&limit=${pagination.pageSize}&offset=${pagination.pageIndex * pagination.pageSize}&search=${encodeURIComponent(search.trim())}${blockedOnly ? "&blocked=true" : ""}`),
     enabled: Boolean(business),
   });
   const updateBlock = useMutation({
     mutationFn: ({ contact, nextBlocked }: PendingBlock) => requestJson(`/api/contacts/${encodeURIComponent(contact.id)}?businessId=${encodeURIComponent(business!.businessId)}`, { method: "PATCH", body: JSON.stringify({ smsBlocked: nextBlocked }) }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["contacts", business?.businessId] }),
-  });
-  const remove = useMutation({
-    onError: error => toast.error(error instanceof Error ? error.message : t("table.actions.deleteFailed")),
-    mutationFn: (contact: Contact) => requestJson(`/api/contacts/${encodeURIComponent(contact.id)}?businessId=${encodeURIComponent(business!.businessId)}`, { method: "DELETE" }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["contacts", business?.businessId] }),
   });
 
@@ -131,7 +129,7 @@ export function LiveContactsSurface() {
           <DropdownMenuTrigger render={<Button aria-label={t("table.actions.moreOptions")} size="icon-sm" variant="ghost" />}><Ellipsis /></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem disabled={!canMutate} onClick={() => setPendingBlock({ contact: row.original, nextBlocked: !row.original.operatorBlockedAt })}>{row.original.operatorBlockedAt ? <ShieldCheck /> : <ShieldBan />}{row.original.operatorBlockedAt ? t("table.actions.unblockContact") : t("table.actions.blockContact")}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!canMutate} onClick={() => setPendingDelete(row.original)} variant="destructive"><Trash2 />{t("table.actions.deleteContact")}</DropdownMenuItem>
+            <DropdownMenuItem disabled={!canMutate} onClick={() => setPendingDelete({ id: row.original.id, phone: row.original.phone, email: row.original.email, calls: row.original.callCount, conversations: row.original.messageCount, appointments: row.original.appointmentCount })} variant="destructive"><Trash2 />{t("table.actions.deleteContact")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu></div>
       ),
@@ -143,9 +141,15 @@ export function LiveContactsSurface() {
   return (
     <div className="flex flex-1 flex-col gap-6">
       <PageHeader title={t("page.title")} />
-      <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input className="pl-10" onChange={(event) => { setSearch(event.target.value); setPagination((current) => ({ ...current, pageIndex: 0 })); }} placeholder={t("page.searchPlaceholder")} value={search} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative w-full max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input className="pl-10" onChange={(event) => { setSearch(event.target.value); setPagination((current) => ({ ...current, pageIndex: 0 })); }} placeholder={t("page.searchPlaceholder")} value={search} />
+        </div>
+        <NativeSelect aria-label={t("page.filterLabel")} className="w-full sm:w-48" onChange={(event) => { setBlockedOnly(event.target.value === "blocked"); setPagination((current) => ({ ...current, pageIndex: 0 })); }} value={blockedOnly ? "blocked" : "all"}>
+          <NativeSelectOption value="all">{t("page.filterAll")}</NativeSelectOption>
+          <NativeSelectOption value="blocked">{t("page.filterBlocked")}</NativeSelectOption>
+        </NativeSelect>
       </div>
       {businesses.isLoading || contacts.isLoading ? <TableCardSkeleton columns={6} /> : (
         <>
@@ -155,7 +159,7 @@ export function LiveContactsSurface() {
               <TableHeader>{table.getHeaderGroups().map((group) => <TableRow key={group.id}>{group.headers.map((header) => <TableHead className={header.column.id === "lastInteraction" || header.column.id === "actions" ? "text-right" : header.column.id === "contact" ? "min-w-[12rem]" : header.column.id === "channels" ? "min-w-[8rem]" : header.column.id === "activity" ? "min-w-[10rem]" : header.column.id === "appointments" ? "min-w-[7rem] text-center" : undefined} key={header.id}>{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}</TableHead>)}</TableRow>)}</TableHeader>
               <TableBody>
                 {table.getRowModel().rows.map((row) => <TableRow className="h-12 cursor-pointer transition-colors hover:bg-muted/40" key={row.id} onClick={() => { if (business) telemetry.track("web.contacts.contact_opened", { businessId: business.businessId, contactId: row.original.id }); router.push(`/contacts/${row.original.id}`); }}>{row.getAllCells().map((cell) => <TableCell className={cell.column.id === "lastInteraction" ? "min-w-[11rem] max-w-0 whitespace-nowrap text-right" : cell.column.id === "actions" ? "w-16 text-right" : cell.column.id === "contact" ? "min-w-[12rem]" : cell.column.id === "channels" ? "min-w-[8rem]" : cell.column.id === "activity" ? "min-w-[10rem]" : cell.column.id === "appointments" ? "min-w-[7rem] text-center" : undefined} key={cell.id} onClick={cell.column.id === "actions" ? (event) => event.stopPropagation() : undefined}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>)}
-                {table.getRowModel().rows.length === 0 ? <TableRow><TableCell className="h-24 text-center text-muted-foreground" colSpan={6}>{t("table.empty")}</TableCell></TableRow> : null}
+                {table.getRowModel().rows.length === 0 ? <TableRow><TableCell className="h-24 text-center text-muted-foreground" colSpan={6}>{blockedOnly && !search.trim() ? t("page.emptyBlocked") : t("table.empty")}</TableCell></TableRow> : null}
               </TableBody>
             </Table>
           </TableCard>
@@ -173,7 +177,7 @@ export function LiveContactsSurface() {
         pending={updateBlock.isPending}
         title={pendingBlock?.nextBlocked ? t("table.actions.blockTitle") : t("table.actions.unblockTitle")}
       />
-      <ConfirmActionDialog confirmVariant="destructive" cancelLabel={t("table.actions.deleteCancel")} confirmLabel={t("table.actions.deleteConfirm")} description={t("table.actions.deleteDescription")} onConfirm={async () => { if (pendingDelete) await remove.mutateAsync(pendingDelete); }} onOpenChange={(open) => { if (!open && !remove.isPending) setPendingDelete(null); }} open={Boolean(pendingDelete)} pending={remove.isPending} title={t("table.actions.deleteTitle")} />
+      {business ? <ContactDeleteDialog businessId={business.businessId} onClose={() => setPendingDelete(null)} onDeleted={() => undefined} target={pendingDelete} /> : null}
     </div>
   );
 }

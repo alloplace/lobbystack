@@ -33,7 +33,8 @@ export default defineConfig({
   // access-gate.e2e.ts needs a server started with PROTECTION_TOKEN: playwright.access-gate.config.ts runs it.
   // script-nonce.e2e.ts needs servers started with CSP_SCRIPT_NONCE: playwright.script-nonce.config.ts runs it.
   // onboarding-plan-step.e2e.ts needs a server started with a billing provider's settings: playwright.plan-step.config.ts runs it.
-  testIgnore: ["**/visual-parity.e2e.ts", "**/new-operator-visual.e2e.ts", "**/loading-parity.e2e.ts", "**/invitation-parity.e2e.ts", "**/access-gate.e2e.ts", "**/script-nonce.e2e.ts", "**/onboarding-plan-step.e2e.ts"],
+  // starter-knowledge.e2e.ts needs a server started with STARTER_KNOWLEDGE_ENABLED: playwright.starter-knowledge.config.ts runs it.
+  testIgnore: ["**/visual-parity.e2e.ts", "**/new-operator-visual.e2e.ts", "**/loading-parity.e2e.ts", "**/invitation-parity.e2e.ts", "**/access-gate.e2e.ts", "**/script-nonce.e2e.ts", "**/onboarding-plan-step.e2e.ts", "**/starter-knowledge.e2e.ts"],
   fullyParallel: false,
   // Operator fixtures share persisted active-workspace state across spec files.
   ...(process.env.PARITY_OPERATOR_USER_ID ? { workers: 1 } : {}),
@@ -65,6 +66,10 @@ export default defineConfig({
       TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
       // The widget settings journey creates a widget key, which stays off unless an operator opts in.
       WIDGET_KEY_ISSUANCE_ENABLED: "true",
+      // The survey journeys open the Surveys page from the sidebar, which shows neither unless an operator opts in.
+      SURVEY_ENABLED: "true",
+      // The surveys journey installs a template from the library, which is off unless an operator opts in.
+      SURVEY_TEMPLATES_ENABLED: "true",
       DATABASE_URL: roleDatabaseUrl(baseDatabaseUrl, "lobbystack_app", process.env.LOBBYSTACK_APP_PASSWORD ?? replacement.LOBBYSTACK_APP_PASSWORD ?? "app", process.env.LOBBYSTACK_APP_DATABASE_URL),
       LOBBYSTACK_APP_DATABASE_URL: roleDatabaseUrl(baseDatabaseUrl, "lobbystack_app", process.env.LOBBYSTACK_APP_PASSWORD ?? replacement.LOBBYSTACK_APP_PASSWORD ?? "app", process.env.LOBBYSTACK_APP_DATABASE_URL),
       LOBBYSTACK_AUTH_DATABASE_URL: roleDatabaseUrl(baseDatabaseUrl, "lobbystack_auth", process.env.LOBBYSTACK_AUTH_PASSWORD ?? replacement.LOBBYSTACK_AUTH_PASSWORD ?? "auth", process.env.LOBBYSTACK_AUTH_DATABASE_URL),

@@ -94,7 +94,7 @@ Shows only when the step asks for it.
 ## How to change the plan during setup, on the setup step "Choose your plan"
 
 1. On a later setup step, select the third progress dot at the bottom.
-2. While the business is on the free plan, choose a plan from the cards and pay for it as above, or select the free plan's button to keep it. Once the business has a paid or prepaid plan, the step says so in place of the cards, with **Continue**.
+2. While the business is on the free plan, choose a plan from the cards and pay for it as above, or, where the free plan is on offer, select its button to keep it. Once the business has a paid or prepaid plan, the step says so in place of the cards, with **Continue**.
 3. While your business is on the website, documents or greeting step, you return to that step, and nothing you finished is repeated.
 4. Once your business is on the phone number step or the last step, the phone number step opens when the plan you have now includes a number, else the last step.
 
@@ -111,11 +111,12 @@ Shows only when the step asks for it.
 ## Good to know about the setup step "Choose your plan" (continued)
 
 - Setup has this step only where plans can be bought in the app. Where they can't, setup goes from the business's name straight to the website step, and has seven dots instead of eight.
+- A free plan is on offer only where its card shows. Where it isn't, setup goes on once you've bought a plan or a prepaid plan.
 - After setup, see your plan, change it or buy another on the **Plan** screen under **Settings**.
 
 ## The step says "We couldn't load the plans. Please try again." What can I do? (setup step "Choose your plan")
 
-Select **Try again**. If the plans still don't load, you can select **Start free** to go on with setup and choose a paid plan later on the **Plan** screen.
+Select **Try again**. If the plans still don't load and a free plan is on offer, you can select **Start free** to go on with setup and choose a paid plan later on the **Plan** screen. Where there's no free plan, the same message also shows while no plan can be bought here, and setup goes on once one can: try again later, or contact support if it stays.
 
 ## Why is the button on a plan's card turned off? (setup step "Choose your plan")
 

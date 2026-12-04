@@ -9,6 +9,7 @@ For AlloPlace's customers, the support knowledge base in [`../alloplace/`](../al
 | Path | What it is |
 | --- | --- |
 | `alloplace-sales-kb.yaml` | The import file for `lobbystack onboard`: the business, the 19 documents, 8 FAQs, the sales assistant's greeting, summary and instructions, a managed plan and finished setup steps. |
+| `dev3-kb.yaml` | The same import file for dev3, with the `plan:` section left out so that a business's own key can load it. A test fails when it lists other documents than `alloplace-sales-kb.yaml`. |
 | `guides/` | 19 sales guides, written for this knowledge base from the app, its billing settings, alloplace.com, the legal pages, market research done in November 2026 and the Strata Property Act. Edit them by hand. |
 | `questions.yaml` | 153 questions worded the way business owners and property managers ask them before they buy, each with the documents that answer it. |
 
@@ -54,7 +55,7 @@ A state file belongs to one dashboard. To load the same knowledge into a test de
 
 ### Load it again after a change
 
-Run the same commands, with the same profile, manifest and state file as the first load. `--plan` then shows `would replace` for each document that changed, `would upload` for each new one, `would update` for changed FAQs and receptionist settings, and `unchanged` for the rest; the real run uploads only those and deletes the old copies. A business key's copy of the manifest, without the `plan:` section, needs making again from the new manifest, keeping its name and file name so it keeps its state file.
+Run the same commands, with the same profile, manifest and state file as the first load. `--plan` then shows `would replace` for each document that changed, `would upload` for each new one, `would update` for changed FAQs and receptionist settings, and `unchanged` for the rest; the real run uploads only those and deletes the old copies. Load dev3 with `dev3-kb.yaml` and its own state file the same way; change it along with `alloplace-sales-kb.yaml`, since it must list the same documents.
 
 ### Knowledge only
 
@@ -92,10 +93,10 @@ A keyword-only run of the 153 questions in `questions.yaml`, with the app's own 
 
 ## Keep it current
 
-- **A price changed:** edit `guides/08-plans-and-choosing.md`, the other guides that give prices (`02`, `03`, `05`, `09`, `10`, `15`, `16` and `17`), the first and fourth FAQs, and the summary and both instructions in the manifest. Then run the import again: only the changed documents are uploaded, and their old copies deleted.
+- **A price changed:** edit `guides/08-plans-and-choosing.md`, the other guides that give prices (`02`, `03`, `05`, `09`, `10`, `15`, `16` and `17`), the first and fourth FAQs, and the summary and both instructions, in `alloplace-sales-kb.yaml` and `dev3-kb.yaml`. Then run the import again: only the changed documents are uploaded, and their old copies deleted.
 - **A feature changed:** the support knowledge base's guides in `../alloplace/guides/` are the reference for what the app does; update both.
 - **Statistics and market prices** date from November 2026: the missed-call and survey figures in `guides/15-cost-of-missed-calls.md` and `guides/09-concerns-and-honest-answers.md`, and the price ranges for answering services and other AI receptionists in `guides/10-comparisons.md`. Check them once a year.
-- **The Strata Property Act changed:** `guides/19-strata-property-act-for-managers.md` follows the Act as current to September 22, 2026. After an amendment, check the sections it names against the Act's current text on BC Laws, and update the date in that guide's opening and in both instructions.
+- **The Strata Property Act changed:** `guides/19-strata-property-act-for-managers.md` follows the Act as current to September 22, 2026. After an amendment, check the sections it names against the Act's current text on BC Laws, and update the date in that guide's opening and in both instructions, in `alloplace-sales-kb.yaml` and `dev3-kb.yaml`.
 - **A document left the manifest:** the import never deletes, so delete the document on the **Knowledge** screen.
 
 ## Where the website and the app differ

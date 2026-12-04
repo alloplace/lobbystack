@@ -2,7 +2,11 @@
   "page": {
     "title": "Contactos",
     "description": "Gestione las personas detrás de sus llamadas, mensajes y reservas.",
-    "searchPlaceholder": "Buscar contactos..."
+    "searchPlaceholder": "Buscar contactos...",
+    "filterLabel": "Mostrar",
+    "filterAll": "Todos los contactos",
+    "filterBlocked": "Bloqueados",
+    "emptyBlocked": "No hay contactos bloqueados."
   },
   "table": {
     "contact": "Contacto",
@@ -35,7 +39,16 @@
       "deleteDescription": "El contacto se eliminará de su panel de forma permanente.",
       "deleteConfirm": "Eliminar contacto",
       "deleteCancel": "Cancelar",
-      "deleteFailed": "No se pudo eliminar el contacto."
+      "deleteFailed": "No se pudo eliminar el contacto.",
+      "deleteSuccess": "Contacto eliminado.",
+      "deleteWithCallsDescription_one": "También se elimina para siempre la llamada de este contacto, con su transcripción, grabación, resumen, tareas de seguimiento y los mensajes tomados durante ella. Su uso y su factura no cambian.",
+      "deleteWithCallsDescription_other": "También se eliminan para siempre las {{count}} llamadas de este contacto, con sus transcripciones, grabaciones, resúmenes, tareas de seguimiento y los mensajes tomados durante ellas. Su uso y su factura no cambian.",
+      "deleteWithCallsDescription_many": "También se eliminan para siempre las {{count}} llamadas de este contacto, con sus transcripciones, grabaciones, resúmenes, tareas de seguimiento y los mensajes tomados durante ellas. Su uso y su factura no cambian.",
+      "deleteRefusedTitle": "Este contacto no se puede eliminar",
+      "deleteRefusedDescription": "Tiene llamadas, conversaciones o citas, que se conservan para que su historial quede completo. Puede eliminar una llamada desde su página, o bloquear el contacto para no recibir más sus llamadas ni sus mensajes.",
+      "deleteClose": "Cerrar",
+      "deleteInProgress": "Una de sus llamadas sigue en curso. Inténtelo de nuevo cuando termine.",
+      "deleteRefused": "Tiene llamadas, conversaciones o citas, así que no se puede eliminar."
     }
   },
   "detail": {

@@ -151,7 +151,24 @@
     },
     "blocking": {
       "badge": "Blokiran",
-      "blockedAtInline": "Blokiran {{time}}"
+      "blockedAtInline": "Blokiran {{time}}",
+      "blockedByReceptionistInline": "Blokirao Vaš recepcioner {{time}}",
+      "callBadge": "Blokiran poziv",
+      "callBlockedInline": "Ovaj broj je bio blokiran kada je poziv stigao.",
+      "blockAction": "Blokiraj broj",
+      "unblockAction": "Odblokiraj broj",
+      "blockTitle": "Blokirati ovaj broj?",
+      "blockDescription": "Pozivi sa broja {{number}} biće odbijeni pre nego što se Vaš recepcioner javi, a SMS poruke sa njega neće dobiti odgovore ni obaveštenja. Možete ga odblokirati ovde ili u Kontaktima.",
+      "blockConfirm": "Blokiraj broj",
+      "blockSuccess": "Broj je blokiran.",
+      "unblockTitle": "Odblokirati ovaj broj?",
+      "unblockDescription": "Pozivi sa broja {{number}} ponovo će stizati do Vašeg recepcionera, a SMS poruke sa njega do Vašeg tima.",
+      "unblockConfirm": "Odblokiraj broj",
+      "unblockSuccess": "Broj je odblokiran.",
+      "cancel": "Otkaži",
+      "updateFailed": "Nije moguće ažurirati blokadu.",
+      "ownNumber": "Ovo je jedan od brojeva Vašeg preduzeća, pa ne može da se blokira.",
+      "noNumber": "Ovaj poziv nema broj telefona koji bi se blokirao."
     },
     "archive": {
       "action": "Arhiviraj",
@@ -166,6 +183,17 @@
       "restore": "Vrati",
       "restored": "Poziv je vraćen.",
       "restoreFailed": "Nije moguće vratiti poziv."
+    },
+    "delete": {
+      "action": "Izbriši",
+      "title": "Izbrisati ovaj poziv?",
+      "description": "Poziv se trajno briše, zajedno sa transkriptom, snimkom, rezimeom, zadacima praćenja i porukama primljenim tokom poziva. Vaša potrošnja i račun ostaju isti. Da biste ga samo sakrili iz Poziva, arhivirajte ga.",
+      "descriptionCallerOnly": "Poziv se trajno briše, zajedno sa transkriptom, snimkom, rezimeom, zadacima praćenja i porukama primljenim tokom poziva, a briše se i kontakt pozivaoca ako mu je ovo jedini poziv. Vaša potrošnja i račun ostaju isti.",
+      "cancel": "Otkaži",
+      "confirm": "Izbriši poziv",
+      "done": "Poziv je izbrisan.",
+      "failed": "Nije moguće izbrisati poziv.",
+      "inProgress": "Ovaj poziv je još u toku. Možete ga izbrisati kada se završi."
     },
     "details": {
       "outcomeTitle": "Ishod",

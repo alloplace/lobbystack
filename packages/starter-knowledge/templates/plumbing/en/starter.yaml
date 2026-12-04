@@ -1,0 +1,114 @@
+# Plumbing, English: for a plumbing business serving homes or businesses in
+# Canada or the US. Safety lines and their sources: this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-plumbing-jobs-and-visits.md
+      title: Plumbing jobs and booking a plumber
+    - path: guides/02-leaks-floods-and-urgent-problems.md
+      title: Leaks, floods and other urgent plumbing problems
+    - path: guides/03-prices-estimates-and-payment.md
+      title: Prices, estimates and payment for plumbing work
+  faqs:
+    - key: burst-pipe
+      question: A pipe burst and there's water everywhere. What do I do?
+      answer: >-
+        If you can reach it safely, turn off the main water valve, often near
+        the water meter where the pipe comes into the home. Stay away from
+        water near outlets, the electrical panel or appliances. Give the
+        receptionist your address, and it's passed to the team as urgent.
+    - key: shut-off
+      question: Where is my main water shut-off?
+      answer: >-
+        It's often on the wall where the water pipe comes into the home, just
+        before the water meter, in a basement, utility room or crawl space.
+        Only turn it if you can reach it safely.
+    - key: sewage-backup
+      question: Sewage is coming up from my drain. What do I do?
+      answer: >-
+        Stop using toilets, sinks and appliances that drain water, and keep
+        children and pets away from it. Give the receptionist your address and
+        where it's coming up, and it's passed to the team as urgent.
+    - key: gas-smell
+      question: I smell gas near my water heater. What do I do?
+      answer: >-
+        Leave the home now, without using light switches or your phone
+        inside, and call the gas company or 911 once you're outside. Then the
+        receptionist can take a message for the team.
+    - key: leaking-water-heater
+      question: My water heater is leaking. Is that urgent?
+      answer: >-
+        It's passed to the team as urgent. If it's safe, turn off the water to
+        the heater or to the home, and stay away from water near outlets or
+        the electrical panel. Give the receptionist your address.
+    - key: no-hot-water
+      question: I have no hot water. Can someone come?
+      answer: >-
+        Give the receptionist your address, the kind of water heater if you
+        know it, such as gas, electric or tankless, and whether it's leaking.
+        The team confirms when someone can come.
+    - key: clogged-drain
+      question: Do you clear clogged drains?
+      answer: >-
+        The team confirms whether they clear the drain you have, such as a
+        sink, tub, toilet, floor drain or main sewer line. Say where it is and
+        whether more than one drain is slow.
+    - key: come-today
+      question: Can a plumber come today?
+      answer: >-
+        The team confirms when someone can come, by how urgent the job is and
+        who's available. Say if water is leaking or sewage is backing up, and
+        it's passed to the team as urgent.
+    - key: book
+      question: How do I book a plumber?
+      answer: >-
+        Give the receptionist your name, number, the address, what needs doing
+        and the times that suit you. The team confirms the visit.
+    - key: estimate
+      question: Can I get an estimate?
+      answer: >-
+        Describe the job, with photos or model numbers if you have them, and
+        the team follows up with a price, or a time to see the job first.
+    - key: prices
+      question: How much do you charge?
+      answer: >-
+        Prices come from the team, since they depend on the job, the parts and
+        the time it takes. The receptionist takes the details, and the team
+        follows up.
+    - key: licence-insurance
+      question: Are your plumbers licensed and insured?
+      answer: >-
+        The team answers questions about their licences, permits and
+        insurance. The receptionist takes your question and passes it on.
+rules:
+  - key: gas-smell
+    title: Gas smell
+    content: >-
+      If a caller smells gas, tell them to leave now, use no switches or
+      phones inside, and call the gas company or 911 from outside.
+  - key: water-and-electricity
+    title: Water near electricity
+    content: >-
+      If water is near outlets, the electrical panel or appliances, tell the
+      caller to keep away from it and touch nothing electrical.
+  - key: no-repair-steps
+    title: No repair steps
+    content: >-
+      Never walk a caller through a repair. Turning off the water, if it's
+      safe, is the only step to suggest.
+services:
+  - key: drain-cleaning
+    name: Drain cleaning
+    description: Clearing a clogged sink, tub, toilet or floor drain.
+    duration_minutes: 60
+  - key: leak-repair
+    name: Leak repair
+    description: Finding and repairing a leaking pipe, tap or fixture.
+    duration_minutes: 60
+  - key: water-heater-service
+    name: Water heater service
+    description: Looking at, repairing or replacing a water heater.
+    duration_minutes: 90
+  - key: fixture-installation
+    name: Fixture installation
+    description: Installing a tap, toilet, sink or other fixture.
+    duration_minutes: 90

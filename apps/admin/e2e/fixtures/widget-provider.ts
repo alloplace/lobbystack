@@ -4,15 +4,44 @@ type ChatMessage = { role: string; content?: string | null; tool_calls?: unknown
 type ChatRequest = { model: string; messages: ChatMessage[]; tools?: Array<{ function: { name: string } }> };
 type ScriptedTurn = { kind: "text"; text: string } | { kind: "tool"; name: string; arguments: Record<string, unknown> };
 
+// A respondent's chat with a receptionist that runs a survey
+// (docs/features/surveys.md). The stand-in does what the survey's note in its
+// instructions says and nothing of its own: it asks the question under "Next
+// question" once the visitor agrees, saves what the visitor writes under that
+// question's key, says what the tool's result gives it to say, and ends the
+// survey for a visitor who says no. So a journey with it shows what the chat
+// hands a model and what its tools do, never a model's judgment.
+function surveyTurn(body: ChatRequest, userText: string, lastResult: Record<string, unknown> | undefined): ScriptedTurn {
+  if (lastResult) {
+    const next = (lastResult.next as { ask?: unknown } | undefined)?.ask;
+    if (typeof lastResult.closing === "string") return { kind: "text", text: lastResult.closing };
+    if (typeof next === "string") return { kind: "text", text: lastResult.ok === false ? `Sorry, that isn't an answer I can take. ${next}` : `Thanks. ${next}` };
+    return { kind: "text", text: typeof lastResult.status === "string" ? "Thank you for your time." : "Your answer is changed." };
+  }
+  const instructions = body.messages.filter(message => message.role === "system").map(message => message.content ?? "").join("\n");
+  const [, key, ask] = instructions.match(/Next question:\n- Key: ([a-z0-9_]+)\n- Ask: "(.*)"/) ?? [];
+  if (/^(no|stop)\b/i.test(userText.trim())) return { kind: "tool", name: "finishSurvey", arguments: {} };
+  // The opening's rule is in the note only until an answer is saved: a yes to it gets the first question.
+  if (ask && instructions.includes("the visitor read the survey's opening") && /^(yes|sure|ok)\b/i.test(userText.trim())) return { kind: "text", text: ask };
+  if (key) return { kind: "tool", name: "saveSurveyAnswers", arguments: { answers: [{ key, status: "answered", value: userText.trim() }] } };
+  // A finished survey: an answer the visitor changes is saved under its question's key, as the note lists it.
+  const changed = userText.match(/change my (\w+) answer to (.+)$/i);
+  const listed = changed ? instructions.match(new RegExp(`^- (${changed[1]!.toLowerCase()}), "`, "m"))?.[1] : undefined;
+  if (changed && listed) return { kind: "tool", name: "saveSurveyAnswers", arguments: { answers: [{ key: listed, status: "answered", value: changed[2]!.trim() }] } };
+  return { kind: "text", text: "Thank you." };
+}
+
 // A tiny stand-in for the agent's model. It follows one script: look up
 // openings for a date, book the first one when asked, or pass on a request.
 // Anything else gets the plain opening-hours reply the widget test expects.
+// A chat that has the survey's tools follows the survey's script above.
 function scriptedTurn(body: ChatRequest): ScriptedTurn {
   const french = body.messages.some(message => (message.content ?? "").includes("Reply in French"));
   const tools = new Set((body.tools ?? []).map(tool => tool.function.name));
   const userText = [...body.messages].reverse().find(message => message.role === "user")?.content ?? "";
   const toolResults = body.messages.filter(message => message.role === "tool").map(message => JSON.parse(message.content ?? "{}") as Record<string, unknown>);
   const lastResult = body.messages.at(-1)?.role === "tool" ? toolResults.at(-1) : undefined;
+  if (tools.has("saveSurveyAnswers")) return surveyTurn(body, userText, lastResult);
   const date = userText.match(/\d{4}-\d{2}-\d{2}/)?.[0];
   if (lastResult) {
     const openings = lastResult.openings as Array<{ startsAt: string; displayTime: string }> | undefined;

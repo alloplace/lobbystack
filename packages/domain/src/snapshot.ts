@@ -7,6 +7,7 @@ import type {
   ServiceSummary,
   SnapshotKnowledgeDocument,
   SnapshotReceptionist,
+  SnapshotSurvey,
   TransferPolicy,
   AppointmentChangePolicy,
   BookingMode,
@@ -51,6 +52,8 @@ type SnapshotBuilderInput = {
   extraSnippets?: Array<KnowledgeSnippet>;
   /** The documents the receptionists' digests list, newest first. */
   knowledgeDocuments?: Array<SnapshotKnowledgeDocument>;
+  /** The running surveys the receptionists' surveyId names, each once. */
+  surveys?: Array<SnapshotSurvey>;
   publicPageUrl?: string;
 };
 
@@ -135,6 +138,7 @@ export function buildBusinessContextSnapshot(
     ...(input.receptionists?.length ? { receptionists: input.receptionists } : {}),
     ...(input.extraSnippets?.length ? { extraKnowledgeSnippets: input.extraSnippets } : {}),
     ...(input.knowledgeDocuments ? { knowledgeDocuments: input.knowledgeDocuments } : {}),
+    ...(input.surveys?.length ? { surveys: input.surveys } : {}),
     ...(input.publicPageUrl ? { publicPageUrl: input.publicPageUrl } : {}),
   };
 }
@@ -148,10 +152,15 @@ export function buildBusinessContextSnapshot(
  * page's order). A receptionist that is paused, archived or unknown gets the
  * default's view, as its entry points answer as the default; so does null. A
  * snapshot built before receptionists is already the default's view. Nothing
- * about other receptionists' settings or entries is left in the view.
+ * about other receptionists' settings, entries or surveys is left in the view.
+ *
+ * A receptionist that runs a survey gets it as `survey`, and its view always
+ * says the recording notice: a survey tells every respondent that it is an AI
+ * and that the conversation is recorded, whatever the business chose for its
+ * other calls. The default receptionist never runs one.
  */
 export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, receptionistId?: string | null): BusinessContextSnapshot {
-  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, ...base } = snapshot;
+  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, ...base } = snapshot;
   const fallback = receptionists?.find((entry) => entry.isDefault) ?? receptionists?.[0];
   if (!receptionists || !fallback) return base;
   const named = receptionistId ? receptionists.find((entry) => entry.id === receptionistId) : undefined;
@@ -167,6 +176,7 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
   const listedOthers = receptionists.filter((entry) => entry.id !== chosen.id && entry.listed && entry.status === "active");
   const otherReceptionists = listedOthers.slice(0, MAX_OTHER_RECEPTIONISTS_IN_PROMPT)
     .map((entry) => ({ name: entry.name, description: entry.description, ...(entry.pageUrl ? { pageUrl: entry.pageUrl } : {}) }));
+  const survey = chosen.isDefault || !chosen.surveyId ? undefined : surveys?.find((entry) => entry.id === chosen.surveyId);
   return {
     ...base,
     defaultLocale: chosen.locale ?? base.defaultLocale,
@@ -182,5 +192,6 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
     receptionist: { id: chosen.id, name: chosen.name, description: chosen.description, isDefault: chosen.isDefault },
     ...(otherReceptionists.length ? { otherReceptionists } : {}),
     ...(listedOthers.length > otherReceptionists.length ? { moreReceptionists: listedOthers.length - otherReceptionists.length } : {}),
+    ...(survey ? { survey, recordingNotice: true } : {}),
   };
 }

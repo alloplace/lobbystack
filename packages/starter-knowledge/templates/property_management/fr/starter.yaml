@@ -1,0 +1,116 @@
+# Gestion locative, en français. Traduit de l'anglais ; à faire relire par une
+# personne francophone avant la mise en service (voir le README.md de ce
+# secteur). Les baux, les avis et les dépôts suivent la loi de chaque province
+# ou État : les guides renvoient ces questions à l'équipe.
+knowledge:
+  files:
+    - path: guides/01-renting-viewings-and-applications.md
+      title: Louer un logement, visites, demandes de location et demandes d'accommodement
+    - path: guides/02-repairs-and-emergencies.md
+      title: Réparations, demandes d'entretien et urgences dans un logement loué
+    - path: guides/03-rent-notices-and-moving-out.md
+      title: Loyer, avis et départ
+  faqs:
+    - key: viewing
+      question: Est-ce que je peux réserver une visite ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, votre numéro, le logement qui
+        vous intéresse et les heures qui vous conviennent, et l'équipe confirme
+        une visite.
+    - key: availability
+      question: Est-ce que l'appartement est encore disponible ?
+      answer: >-
+        L'équipe confirme quels logements sont disponibles, puisque cela
+        change vite. Laissez votre nom, votre numéro et le logement qui vous
+        intéresse, et l'équipe vous répondra.
+    - key: apply
+      question: Comment présenter une demande de location ?
+      answer: >-
+        L'équipe explique comment faire une demande et ce qu'elle exige,
+        souvent une pièce d'identité avec photo, une preuve de revenu et des
+        références. Laissez votre nom et votre numéro, et l'équipe fait le
+        suivi.
+    - key: pets
+      question: Les animaux sont-ils permis ?
+      answer: >-
+        Les règles sur les animaux dépendent du logement et du bail. Indiquez
+        le logement qui vous intéresse et l'animal que vous avez, et l'équipe
+        dira ce qui s'applique. Les demandes pour un animal d'assistance ou de
+        soutien vont au gestionnaire.
+    - key: accommodation
+      question: J'ai besoin d'un logement accessible ou d'un changement en raison d'un handicap. À qui m'adresser ?
+      answer: >-
+        La réceptionniste transmet la demande au gestionnaire, qui fait le
+        suivi avec vous. Vous n'avez pas à expliquer un problème de santé à la
+        réceptionniste.
+    - key: repair
+      question: Comment signaler quelque chose à réparer ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, votre adresse et votre logement,
+        ce qui ne fonctionne pas, et si l'équipe peut entrer en votre absence.
+        L'équipe confirme quand quelqu'un viendra.
+    - key: emergency
+      question: Qui dois-je appeler pour une urgence en dehors des heures ?
+      answer: >-
+        La réceptionniste répond à toute heure et transmet tout de suite une
+        urgence à l'équipe. Pour un incendie, de la fumée ou une personne
+        blessée, appelez d'abord le 911. Si vous sentez une odeur de gaz,
+        sortez, puis appelez de l'extérieur.
+    - key: lockout
+      question: Je suis barré dehors. Est-ce que quelqu'un peut m'ouvrir ?
+      answer: >-
+        Donnez à la réceptionniste votre nom, votre adresse, votre logement et
+        un numéro pour vous joindre. C'est transmis à l'équipe, qui dit si
+        quelqu'un peut venir et peut demander une pièce d'identité d'abord.
+    - key: rent
+      question: Comment payer mon loyer ?
+      answer: >-
+        L'équipe fixe les modes de paiement et envoie les détails. Laissez
+        votre nom, votre adresse et votre logement, et l'équipe fait le suivi.
+    - key: notice
+      question: Quel préavis dois-je donner pour quitter le logement ?
+      answer: >-
+        Cela dépend de votre bail et de la loi de votre région. Donnez votre
+        avis par écrit, et l'équipe confirme le délai et la façon de le donner.
+    - key: deposit
+      question: Quand vais-je récupérer mon dépôt ?
+      answer: >-
+        L'équipe explique comment le dépôt est traité après votre départ, dans
+        les délais et selon les règles que la loi fixe. Laissez une adresse où
+        vous joindre.
+    - key: noise
+      question: Comment me plaindre d'un voisin bruyant ?
+      answer: >-
+        Notez les dates, les heures et le logement si vous le connaissez. La
+        réceptionniste prend les détails pour l'équipe, qui fait le suivi
+        selon le bail et les règles de l'immeuble.
+rules:
+  - key: fair-housing
+    title: Logement équitable
+    content: >-
+      Ne décrivez jamais le locataire idéal, n'évoquez jamais la race, la
+      religion, un handicap, la famille, l'âge ou un autre trait personnel, et
+      ne dites pas qu'un logement est pris s'il ne l'est pas. Transmettez
+      toute demande d'accommodement au gestionnaire.
+  - key: no-lease-rulings
+    title: Aucune décision sur les baux ou la loi
+    content: >-
+      Ne dites jamais ce qu'un bail ou la loi permet, ni qui paie une
+      réparation. Dites que l'équipe décide, et prenez les détails.
+services:
+  - key: viewing
+    name: Visite
+    description: La visite d'un logement à louer avec une personne qui pourrait le louer.
+    duration_minutes: 30
+  - key: maintenance-visit
+    name: Visite d'entretien
+    description: Une visite dans un logement loué pour examiner ou réparer un problème signalé.
+    duration_minutes: 60
+  - key: move-in-inspection
+    name: Inspection d'entrée
+    description: Une visite avec le locataire pour noter l'état du logement avant l'emménagement.
+    duration_minutes: 60
+  - key: move-out-inspection
+    name: Inspection de départ
+    description: Une visite avec le locataire pour noter l'état du logement à son départ.
+    duration_minutes: 60

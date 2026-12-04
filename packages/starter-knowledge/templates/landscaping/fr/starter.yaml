@@ -1,0 +1,103 @@
+# Aménagement paysager et déneigement, en français. Traduit de l'anglais ; à
+# faire relire par une personne francophone avant la mise en service (voir le
+# README.md de ce secteur, qui donne aussi la source de la consigne sur les
+# fils électriques).
+knowledge:
+  files:
+    - path: guides/01-landscaping-and-lawn-care.md
+      title: Aménagement paysager, entretien de pelouse et de jardin
+    - path: guides/02-snow-removal.md
+      title: Déneigement et service d'hiver
+    - path: guides/03-scheduling-weather-and-payment.md
+      title: Horaire, météo et paiement pour l'aménagement paysager et le déneigement
+  faqs:
+    - key: quote
+      question: Puis-je avoir une soumission pour de l'aménagement paysager ?
+      answer: >-
+        Donnez l'adresse, ce que vous aimeriez faire faire, et des photos ou
+        des mesures si vous en avez, et l'équipe fait le suivi avec un prix ou
+        un moment pour voir le terrain.
+    - key: lawn-care
+      question: Offrez-vous la tonte de pelouse chaque semaine ?
+      answer: >-
+        L'équipe confirme quels horaires et quels contrats d'entretien de
+        pelouse elle offre, ce qui est inclus et quand la saison commence.
+    - key: cleanup
+      question: Faites-vous le nettoyage du printemps ou de l'automne ?
+      answer: >-
+        L'équipe confirme si elle offre le nettoyage de terrain et quand elle
+        les réserve. Donnez l'adresse et ce que vous aimeriez faire faire.
+    - key: snow-contract
+      question: Avez-vous des contrats de déneigement ?
+      answer: >-
+        L'équipe confirme si elle offre le déneigement à la saison ou à la
+        visite, ce qui est déneigé et comment s'inscrire.
+    - key: snow-timing
+      question: Quand allez-vous déneiger mon entrée ?
+      answer: >-
+        L'équipe décide de l'ordre une fois la tempête finie ou quand il est
+        tombé assez de neige, donc cela change à chaque tempête. Si vous devez
+        partir à une heure précise, dites-le, et le message est transmis à
+        l'équipe.
+    - key: missed
+      question: Mon entrée a été oubliée. Que dois-je faire ?
+      answer: >-
+        Donnez à la réceptionniste l'adresse et quand elle a été oubliée, et
+        c'est transmis à l'équipe, qui fait le suivi.
+    - key: damage
+      question: La charrue a abîmé ma pelouse ou ma clôture. À qui le dire ?
+      answer: >-
+        Donnez à la réceptionniste l'adresse, ce qui a été endommagé, et des
+        photos si vous pouvez. L'équipe fait le suivi.
+    - key: power-lines
+      question: Un arbre touche un fil électrique. Pouvez-vous l'enlever ?
+      answer: >-
+        Restez à au moins 10 mètres (33 pieds) de l'arbre et du fil, et
+        appelez le fournisseur d'électricité, ou le 911 si le fil est tombé ou
+        fait des étincelles. Le travail près des fils électriques revient au
+        fournisseur d'électricité ou à des équipes formées pour cela.
+    - key: tree-work
+      question: Taillez-vous ou abattez-vous des arbres ?
+      answer: >-
+        L'équipe confirme si elle fait des travaux sur les arbres, et de
+        quelle taille. Donnez l'adresse et des photos de l'arbre.
+    - key: weather
+      question: Ma visite est-elle annulée à cause de la pluie ?
+      answer: >-
+        L'équipe décide quand on peut travailler sans danger et quand ça vaut
+        la peine, et reporte la visite ou vous avise d'un changement.
+    - key: pay
+      question: Comment payer mon contrat ?
+      answer: >-
+        L'équipe confirme les modes de paiement, et si un contrat saisonnier
+        se paie d'avance ou en plusieurs versements.
+rules:
+  - key: power-lines
+    title: Arbres et fils électriques
+    content: >-
+      Si un arbre ou une branche touche un fil électrique, ou si un fil est
+      tombé, dites à l'appelant de rester à au moins 10 mètres (33 pieds) et
+      d'appeler le 911 ou le fournisseur d'électricité.
+  - key: no-chemical-advice
+    title: Aucun conseil sur les produits chimiques
+    content: >-
+      Ne dites jamais qu'un engrais, un herbicide, un sel de déglaçage ou un
+      autre produit est sans danger pour les enfants, les animaux, les
+      plantes ou la santé. Dites que l'équipe répondra.
+services:
+  - key: lawn-mowing
+    name: Tonte de pelouse
+    description: Une visite régulière pour tondre et tailler la bordure d'une pelouse.
+    duration_minutes: 60
+  - key: seasonal-cleanup
+    name: Nettoyage du printemps ou de l'automne
+    description: Ramasser les feuilles et les débris et nettoyer les plates-bandes au début ou à la fin d'une saison.
+    duration_minutes: 180
+  - key: landscape-consultation
+    name: Consultation en aménagement paysager
+    description: Une visite pour voir un terrain et planifier un projet d'aménagement paysager.
+    duration_minutes: 60
+  - key: snow-removal-visit
+    name: Visite de déneigement
+    description: Déneiger une entrée, des allées ou des marches.
+    duration_minutes: 60

@@ -1,0 +1,36 @@
+import type { SurveyAnswerReader } from "@lobbystack/agent-core";
+import type { JobEnvelope, JobType } from "@lobbystack/contracts";
+
+import { runTranslationJob } from "./conversationTranslations";
+import type { JobResult, WorkerDependencies } from "./handlers";
+import { runSurveyCohortSortJob } from "./surveyCohortSort";
+import { runSurveyFillJob } from "./surveyFill";
+
+// The jobs whose whole handler is a module of its own, by job type.
+//
+// dispatchJob (handlers.ts) is a switch that grew a case at a time, and its
+// file is held to a size budget whose ceilings only come down
+// (scripts/module-size.ts). This map is the seam the switch is taken apart
+// along (docs/development/README.md): a new job gets its module and an entry
+// here, and dispatchJob only names its type, so the drift check
+// (scripts/check-drift.ts) still finds every job type in handlers.ts. An
+// older job moves here when a change touches it anyway.
+
+/**
+ * What the jobs here need of the worker beyond what handlers.ts lists itself.
+ * WorkerDependencies includes them, so a new job's dependency is declared
+ * beside its entry below and doesn't grow that file either.
+ */
+export type JobModuleDependencies = {
+  /** Reads a finished survey call's answers from its transcript. Without it, a call's response stays unread. */
+  surveyAnswerReader?: SurveyAnswerReader;
+};
+
+/** A job's handler: it is given what the worker has and the job, and says what became of it. */
+export type JobModule = (dependencies: WorkerDependencies, job: JobEnvelope) => Promise<JobResult>;
+
+export const jobModules = {
+  "conversation.translate": runTranslationJob,
+  "survey.fill": runSurveyFillJob,
+  "survey.sortCohorts": runSurveyCohortSortJob,
+} as const satisfies Partial<Record<JobType, JobModule>>;

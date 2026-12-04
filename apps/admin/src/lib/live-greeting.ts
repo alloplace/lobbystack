@@ -1,13 +1,14 @@
 import { greetingRecordingFailedKey, greetingRecordingInProgressKey, greetingRecordingKey, recordedGreetingEnabled } from "@lobbystack/agent-core/live/greetingRecording";
 import { LIVE_VOICE } from "@lobbystack/agent-core/live/session";
-import { callOpening, envFlag, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { callOpening, envFlag } from "@lobbystack/shared";
 
 import { getRedis, waitForRedis } from "./redis";
 
 /** The opening a call starts with, greeting and notice, and whether its recording plays (the worker's AttachRequest). */
 export type RecordedGreeting = { text: string; play: boolean };
 
-type OpeningSnapshot = Pick<BusinessContextSnapshot, "greeting" | "defaultLocale" | "recordingNotice">;
+// What a call's opening is made from: a receptionist that runs a survey opens with the survey's.
+type OpeningSnapshot = Parameters<typeof callOpening>[0];
 
 // The caller is waiting, or hearing a phone call ring, while this runs.
 const CHECK_TIMEOUT_MS = 1_000;

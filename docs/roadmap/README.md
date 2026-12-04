@@ -24,6 +24,7 @@ Each feature has a status:
 | --- | --- | --- | --- | --- |
 | [Carry the brand's colours into onboarding](onboarding-brand-colours.md) | The brand's accent on onboarding's main buttons and progress dots, as on the sign-in pages | About 1 day | Ready when needed | None; the sign-in pages' design of 2026-11-15 ([branding](../branding.md#color-the-sign-in-pages)) |
 | [Read the business's website during onboarding, as an option](onboarding-website-option.md) | The website read during onboarding again, where and when the deployment chooses, now that fork PR #127 makes the website step only save the address | Not estimated; most of the code is kept | Waiting on 3 decisions | None; the maintainer's request of 2026-11-02 |
+| [Take industry starter knowledge further](starter-knowledge-next.md) | A retrieval check and call scenarios for the templates, a newer version from the Knowledge page, a brand's own list of industries, more industries and Spanish | A quarter of a day to 2 days each, and half a day for each industry in each language | Ready when needed | None; the design of 2026-12-01, approved the same day |
 
 **Receptionists**
 
@@ -39,6 +40,8 @@ Each feature has a status:
 | [Give calls a custom voice](custom-voices.md) | A voice of the deployment's own, a clone of a real person's voice, or a choice per business | 2 days for one voice; 3 to 4 for a picker; 8 to 12 for clones per business | Waiting on OpenAI and 7 decisions | [2026-10-25](../research/custom-voices.md) |
 | [Make the voice engine swappable](voice-provider-seam.md) | Calls that can move off GPT-Live, or add a second voice source, by configuration | 3 to 5 weeks for phone calls | Waiting on a decision | [2026-10-06 to 10-08](../research/voice-platforms.md) |
 | [Show why a call went wrong](call-diagnostics.md) | A diagnostics tab on each call page | 1 to 2 days for a first cut, 4 to 6 in full | Waiting on a decision | [2026-10-09](../research/observability-options.md) |
+| [Take number blocking further](number-blocking-next.md) | Blocking a number before it calls, blocking it in all of an account's businesses, declining calls with no caller ID, and a blocked number's texts left out of **Messages** | A quarter of a day to a day each | Ready when needed; declining hidden numbers waits on the spam settings | The plan of 2026-11-30 behind [blocking a caller's number](../features/calls.md#block-a-callers-number), fork PR #262 |
+| [Translate the team's replies into the visitor's language](reply-translation.md) | A reply typed in the team's language reaching a visitor who wrote in Spanish in Spanish, with the typed words kept beside it | About 3 days | Ready when needed | The research of 2026-11-30 behind [translations](../features/translations.md) |
 | [Run the phone path on Azure in C#](azure-phone-path.md) | The phone path as Azure Functions, for needs only Azure meets | 44 to 65 days, plus a pilot | On hold | [2026-10-07](../research/azure-port.md) |
 
 **The website, scale and operations**

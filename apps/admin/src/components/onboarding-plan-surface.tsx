@@ -93,7 +93,13 @@ function markCheckoutReported(key: string): void {
   }
 }
 
-export function OnboardingPlanSurface() {
+/**
+ * The plan step. freeOffered says whether the brand offers Free here, from its
+ * billing.json as the build carries it (offersFree), so the step knows it even
+ * when the plans can't load: a brand that leaves Free out, as RealInfoBot's
+ * does, offers it nowhere on the step.
+ */
+export function OnboardingPlanSurface({ freeOffered = true }: { freeOffered?: boolean } = {}) {
   const { i18n, t } = useTranslation("onboarding");
   const { t: billingT } = useTranslation("settings");
   const { navigate, navigating, router } = useStepNavigation();
@@ -278,17 +284,20 @@ export function OnboardingPlanSurface() {
     </section>;
   }
 
+  // No plan to show, because the plans didn't load or nothing on the step can be bought: it says so and offers Try
+  // again, and Free where the brand offers it, since Free needs no plan list, so onboarding can still go on.
+  const plansUnavailable = () => <section className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border/60 bg-background p-8 text-center">
+    <p className="text-sm leading-relaxed text-muted-foreground">{t("plan.loadFailed")}</p>
+    <Button className="w-full rounded-full" onClick={() => void billing.refetch()} type="button">{t("plan.retry")}</Button>
+    {freeOffered ? <Button className="w-full rounded-full" disabled={!business || Boolean(pendingPlan)} onClick={() => act("free_cloud")} type="button" variant="outline">{pendingPlan === "free_cloud" ? <LoaderCircle className="size-4 animate-spin" /> : t("plan.tiers.free_cloud.cta")}</Button> : null}
+    {selectFree.isError ? <FieldError>{selectFree.error?.message ?? t("plan.continueFailed")}</FieldError> : null}
+  </section>;
+
   // Prices and allowances come from the deployment's plan list, so the cards wait for it.
   const plans = billing.data?.plans;
   if (!plans) {
     if (!billing.isError) return <div className="flex justify-center py-16"><LoaderCircle aria-hidden="true" className="size-6 animate-spin text-muted-foreground" /></div>;
-    return <section className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border/60 bg-background p-8 text-center">
-      <p className="text-sm leading-relaxed text-muted-foreground">{t("plan.loadFailed")}</p>
-      <Button className="w-full rounded-full" onClick={() => void billing.refetch()} type="button">{t("plan.retry")}</Button>
-      {/* Free needs no plan list, so onboarding can still go on without it. */}
-      <Button className="w-full rounded-full" disabled={!business || Boolean(pendingPlan)} onClick={() => act("free_cloud")} type="button" variant="outline">{pendingPlan === "free_cloud" ? <LoaderCircle className="size-4 animate-spin" /> : t("plan.tiers.free_cloud.cta")}</Button>
-      {selectFree.isError ? <FieldError>{selectFree.error?.message ?? t("plan.continueFailed")}</FieldError> : null}
-    </section>;
+    return plansUnavailable();
   }
   const locale = i18n.language;
   const translate: PlanDisplayTranslate = (key, options) => t(key, options ?? {});
@@ -364,9 +373,10 @@ export function OnboardingPlanSurface() {
       </div> : null}
       {/* A promo link's code waits here from sign-up, filled in and checked. */}
       {business && billing.data?.checkoutAvailable ? <div className="-mt-6 flex justify-center"><PromoCodeEntry businessId={business.businessId} /></div> : null}
-      <div className={cn("grid gap-6", planCardColumns(shownCards.length))}>
+      {/* A section whose cards are all packs', as RealInfoBot's, has none to show while no pack is on sale, such as before an apply. */}
+      {shownCards.length > 0 ? <div className={cn("grid gap-6", planCardColumns(shownCards.length))}>
         {shownCards.map((shown) => <PlanStepCard card={shown.kind === "pack" ? packCard(packOffers.find((entry) => entry.code === shown.pack)!, shown.popular, shown.display) : planCard(shown.plan, shown.popular, shown.display)} key={shown.kind === "pack" ? `pack:${shown.pack}` : shown.plan} />)}
-      </div>
+      </div> : plansUnavailable()}
       {packSection ? <section className="flex flex-col gap-6">
         <div className="mx-auto flex max-w-2xl flex-col gap-2 text-center"><h2 className="font-heading text-xl font-semibold tracking-tight">{packSectionText(display, "title", locale, pageValues) ?? t("plan.packs.title")}</h2><p className="text-sm leading-relaxed text-muted-foreground">{packSectionText(display, "description", locale, pageValues) ?? t("plan.packs.description")}</p></div>
         {lengths.length > 1 ? <div className="flex justify-center">

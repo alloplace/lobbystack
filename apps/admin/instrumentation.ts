@@ -66,6 +66,14 @@ export async function register(): Promise<void> {
         : "NEXT_PUBLIC_TURNSTILE_SITE_KEY or TURNSTILE_SECRET_KEY is missing, so the receptionist answers website chats without Turnstile's check, and a script can spend the businesses' chats.",
     });
   }
+  // A key no industry has, or lists that leave none, would change what the industry pickers offer without a word on any page.
+  const { starterIndustryOfferProblem } = await import("./src/lib/starter-industry-offer");
+  const industryOfferProblem = starterIndustryOfferProblem(process.env);
+  if (industryOfferProblem) logEvent("warn", "starter_knowledge.industry_offer", industryOfferProblem);
+  // The same for the survey template library, which a key no template has, or lists that leave none, would change or hide.
+  const { surveyTemplateOfferProblem } = await import("./src/lib/survey-template-offer");
+  const templateOfferProblem = surveyTemplateOfferProblem(process.env);
+  if (templateOfferProblem) logEvent("warn", "survey_templates.offer", templateOfferProblem);
   const { fleetStatusTokenProblem } = await import("./src/lib/fleet-status");
   const fleetTokenProblem = fleetStatusTokenProblem(process.env);
   if (fleetTokenProblem && process.env.NEXT_PHASE !== "phase-production-build") logEvent("warn", "fleet.status_token_too_short", { detail: fleetTokenProblem });

@@ -1402,6 +1402,14 @@
         "title": "Nuevo mensaje de texto",
         "description": "Cuando un cliente envía un mensaje de texto al número de su negocio."
       },
+      "surveyCohort": {
+        "title": "Respuesta de encuesta que entra en una cohorte",
+        "description": "Cuando una nueva respuesta a una encuesta entra en una cohorte que alerta al equipo."
+      },
+      "surveyBurst": {
+        "title": "Muchas respuestas a una encuesta desde un mismo cartel QR",
+        "description": "Cuando un mismo cartel QR trae 10 respuestas a una encuesta en una hora, lo que merece una revisión antes de confiar en las cifras. Como máximo una vez al día por cada cartel."
+      },
       "smsFailed": {
         "title": "Falló una notificación por SMS al cliente",
         "description": "Cuando un SMS de confirmación o recordatorio de cita falla o no se entrega."
@@ -1580,6 +1588,8 @@
       "messages_read": "Leer los mensajes que tomó la recepcionista",
       "knowledge_read": "Leer entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "knowledge_write": "Agregar, editar y eliminar entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
+      "surveys_read": "Leer las encuestas, sus preguntas y las respuestas recibidas",
+      "surveys_write": "Agregar, editar, publicar, pausar, archivar y eliminar encuestas, y elegir sus recepcionistas",
       "billing_manage": "Ver el plan, fijar el límite de gasto e iniciar pagos",
       "phone_numbers_manage": "Buscar, comprar, reemplazar y liberar números de teléfono",
       "team_manage": "Invitar y quitar miembros del equipo, cambiar roles y entregar el negocio",
@@ -1617,7 +1627,9 @@
       "appointment_rescheduled": "Se cambió una cita a otro horario",
       "appointment_cancelled": "Se canceló una cita",
       "message_taken": "La recepcionista tomó un mensaje para su equipo",
-      "contact_created": "Se agregó un nuevo contacto"
+      "contact_created": "Se agregó un nuevo contacto",
+      "survey_response_completed": "Una respuesta a una encuesta terminó y está lista para leerse",
+      "survey_response_cohort_assigned": "Una respuesta a una encuesta entró en una cohorte"
     },
     "create": {
       "action": "Agregar endpoint",

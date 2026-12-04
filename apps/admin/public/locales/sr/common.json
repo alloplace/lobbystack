@@ -257,5 +257,16 @@
     "perDays_other": "/{{amount}} dana",
     "paidOnce": "jednokratno",
     "noEndDate": "Bez datuma isteka"
+  },
+  "translations": {
+    "translatedFrom": "Izvorni jezik: {{sources}}. AI je preveo na {{target}}.",
+    "translatedInto": "AI je preveo na {{target}}.",
+    "notTranslated": "Još nema prevoda na {{target}}.",
+    "partly": "Deo još nije preveden na {{target}}.",
+    "show": "Prikaži prevode",
+    "translate": "Prevedi",
+    "translating": "Prevodi se…",
+    "byAi": "AI prevod",
+    "failed": "Prevod nije mogao da se zatraži. Pokušajte ponovo."
   }
 }

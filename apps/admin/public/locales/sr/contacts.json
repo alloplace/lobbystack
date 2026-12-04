@@ -2,7 +2,11 @@
   "page": {
     "title": "Kontakti",
     "description": "Upravljajte ljudima koji stoje iza Vaših poziva, poruka i zakazivanja.",
-    "searchPlaceholder": "Pretražite kontakte..."
+    "searchPlaceholder": "Pretražite kontakte...",
+    "filterLabel": "Prikaži",
+    "filterAll": "Svi kontakti",
+    "filterBlocked": "Blokirani",
+    "emptyBlocked": "Nema blokiranih kontakata."
   },
   "table": {
     "contact": "Kontakt",
@@ -35,7 +39,16 @@
       "deleteDescription": "Kontakt će biti trajno uklonjen sa Vaše kontrolne table.",
       "deleteConfirm": "Izbriši kontakt",
       "deleteCancel": "Otkaži",
-      "deleteFailed": "Nije moguće izbrisati kontakt."
+      "deleteFailed": "Nije moguće izbrisati kontakt.",
+      "deleteSuccess": "Kontakt je izbrisan.",
+      "deleteWithCallsDescription_one": "Trajno se briše i poziv ovog kontakta, sa transkriptom, snimkom, rezimeom, zadacima praćenja i porukama primljenim tokom poziva. Vaša potrošnja i račun ostaju isti.",
+      "deleteWithCallsDescription_few": "Trajno se brišu i pozivi ovog kontakta (ukupno: {{count}}), sa transkriptima, snimcima, rezimeima, zadacima praćenja i porukama primljenim tokom poziva. Vaša potrošnja i račun ostaju isti.",
+      "deleteWithCallsDescription_other": "Trajno se brišu i pozivi ovog kontakta (ukupno: {{count}}), sa transkriptima, snimcima, rezimeima, zadacima praćenja i porukama primljenim tokom poziva. Vaša potrošnja i račun ostaju isti.",
+      "deleteRefusedTitle": "Ovaj kontakt ne može da se izbriše",
+      "deleteRefusedDescription": "Ima pozive, razgovore ili termine, koji se čuvaju da bi Vaša evidencija bila potpuna. Poziv možete izbrisati sa njegove stranice, a kontakt možete blokirati da Vam se više ne javlja.",
+      "deleteClose": "Zatvori",
+      "deleteInProgress": "Jedan od njegovih poziva je još u toku. Pokušajte ponovo kada se završi.",
+      "deleteRefused": "Ima pozive, razgovore ili termine, pa ne može da se izbriše."
     }
   },
   "detail": {

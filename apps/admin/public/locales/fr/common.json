@@ -257,5 +257,16 @@
     "perDays_other": "/{{amount}} jours",
     "paidOnce": "payé une fois",
     "noEndDate": "Sans date de fin"
+  },
+  "translations": {
+    "translatedFrom": "Langue d’origine : {{sources}}. Traduit en {{target}} par l’IA.",
+    "translatedInto": "Traduit en {{target}} par l’IA.",
+    "notTranslated": "Pas encore de traduction en {{target}}.",
+    "partly": "Une partie n’est pas encore traduite en {{target}}.",
+    "show": "Afficher les traductions",
+    "translate": "Traduire",
+    "translating": "Traduction en cours…",
+    "byAi": "Traduction par l’IA",
+    "failed": "La traduction n’a pas pu être demandée. Réessayez."
   }
 }

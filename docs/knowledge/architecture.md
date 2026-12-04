@@ -22,6 +22,15 @@ Since migration `0144` the database refuses any status but these, with a check c
 
 A new status needs the check changed in a migration, with the column's type in `packages/db/src/schema/index.ts` and, for a document, `apiKnowledgeSourceSchema` in `packages/shared/src/publicApi/schemas.ts`. `packages/domain/src/server/knowledgeStatus.integration.test.ts` compares the document list with that schema.
 
+## Add an industry's starter knowledge
+
+Since fork PR #265, on `develop/r3`, a business can start with its industry's starter knowledge: guides, FAQs, safety rules and suggested services written once in `packages/starter-knowledge` ([industry starter knowledge](../features/starter-knowledge.md)). The `knowledge.loadStarter` job writes them through the same functions as the dashboard and the API, so nothing after ingestion can tell them apart:
+
+- A guide is recorded as a pending upload of a Markdown file, stored, then completed with `completeUploadInTransaction`, which checks the plan's knowledge storage and queues `knowledge.extractDocument`, as an owner's upload does. It's tagged `starter`.
+- FAQs and the four managed answers are text entries made with `createKnowledgeSnippetInTransaction`, at priority -2 and -1, below the owner's own entries at 0, so the owner's come first among the 8 the prompts list.
+- `starter_knowledge_items` records each item the load wrote, with the SHA-256 of what it wrote, so an item nobody touched can follow a new template version or new business facts, and one the owner changed stays theirs.
+- The AI summary and the opening hours read from knowledge leave out a starter entry still as its load wrote it, and with the setup guide's count of the owner's own sources a starter guide that still holds its load's file (`isOwnKnowledgeSnippet`, `isOwnKnowledgeDocument`), since those say what any business of the kind would. One the owner rewrote is read like any other.
+
 ## Use knowledge during voice calls
 
 The admin loads one snapshot when a call starts. Structured facts stay authoritative; retrieval augments documents and FAQs. The worker answers booking and other state-changing requests through the agent core and `packages/domain`.

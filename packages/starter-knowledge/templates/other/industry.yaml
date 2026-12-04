@@ -1,0 +1,26 @@
+key: other
+version: 1
+order: 99
+group: other
+icon: store
+names:
+  en: Other local business
+  fr: Autre entreprise locale
+  es: Otro negocio local
+  sr: Drugi lokalni posao
+summaries:
+  en: Booking, messages, quotes, payment and follow-up for a business that isn't on this list.
+  fr: Réservations, messages, soumissions, paiement et suivi pour une entreprise absente de cette liste.
+  es: Reservas, mensajes, cotizaciones, pago y seguimiento para un negocio que no está en esta lista.
+  sr: Zakazivanje, poruke, ponude, plaćanje i praćenje za posao koji nije na ovoj listi.
+phrases:
+  en: a local business
+  fr: une entreprise locale
+keywords:
+  - other
+  - local business
+  - small business
+  - service
+  - autre
+  - otro
+  - drugo

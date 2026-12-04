@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   controllers: 0,
+  blockLiveCaller: vi.fn(async () => undefined),
   controllerOptions: [] as Array<Record<string, (...args: never[]) => unknown>>,
   snapshot: vi.fn(),
   recordProductEvent: vi.fn(async (..._args: unknown[]) => "event_1"),
@@ -24,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   extendLiveCallReservation: vi.fn(async (..._args: unknown[]) => 300),
   recordGreeting: vi.fn(async (..._args: unknown[]) => ({ audio: "UklGRg==", tries: 1 })),
   businessSnapshot: vi.fn(async (..._args: unknown[]): Promise<Record<string, unknown> | null> => null),
+  surveyCallSetup: vi.fn((..._args: unknown[]): Record<string, unknown> => ({})),
 }));
 
 vi.mock("@lobbystack/agent-core", () => ({
@@ -34,6 +36,7 @@ vi.mock("@lobbystack/agent-core", () => ({
   liveDelegationEnvironment: () => ({ AI_CHAT_REASONING_EFFORT: "low" }),
   liveLanguage: () => "English",
   closeLiveSession: mocks.closeLiveSession,
+  surveyCallSetup: mocks.surveyCallSetup,
   agentModelId: () => ({ provider: "openai", model: "gpt-6-luna" }),
   describeAgentUsage: (usage: { inputTokens: number; outputTokens: number }, latencyMs: number) => ({ provider: "openai", model: "gpt-6-luna", latencyMs, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, totalCostUsd: 0.00021 }),
   WRAP_UP_MAX_MS: 40_000,
@@ -70,7 +73,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   saveLiveCallTurn: mocks.saveLiveCallTurn,
   lastLiveCallSequence: mocks.lastLiveCallSequence,
   extendLiveCallReservation: mocks.extendLiveCallReservation,
-  blockLiveCaller: vi.fn(async () => undefined),
+  blockLiveCaller: mocks.blockLiveCaller,
   getCachedReceptionistSnapshot: mocks.snapshot,
   finishLiveCall: mocks.finishLiveCall,
   prepareLiveCallTransfer: mocks.prepareLiveCallTransfer,
@@ -268,9 +271,13 @@ describe("createLiveCallHandler", () => {
 
   it.each(["spam", "abuse"] as const)("ends a %s call once the goodbye has played, whatever the caller says", async (reason) => {
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    mocks.blockLiveCaller.mockClear();
     const { controller, close } = await endedByAgent(`live_${reason}`, reason);
     expect(controller.endAfterGoodbye).toHaveBeenCalledOnce();
     expect(controller.endWhenCallerDone).not.toHaveBeenCalled();
+    // An abusive caller's number is blocked, which the call's page says the receptionist did; a spam call's isn't.
+    if (reason === "abuse") expect(mocks.blockLiveCaller).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ businessId: "biz_1", callId: "call_live_abuse" }));
+    else expect(mocks.blockLiveCaller).not.toHaveBeenCalled();
     close();
     await vi.waitFor(() => expect(mocks.finishLiveCall).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ callId: `call_live_${reason}`, end: reason })));
     info.mockRestore();
@@ -340,6 +347,31 @@ describe("createLiveCallHandler", () => {
     await handler.handle(attachRequest({ sessionId: "live_pin_web", businessId: "biz_1", callId: "call_pin_web", channel: "web_voice" }), response());
     expect(await (mocks.controllers_.at(-1)!.options.setup as Promise<object>)).not.toHaveProperty("maskKeypad");
     expect((mocks.createReceptionistAgent.mock.lastCall![0] as { context: { callControl: object } }).context.callControl).not.toHaveProperty("collectPasscode");
+  });
+
+  // What a survey call needs is the agent core's to say (surveyCall.ts): the worker hands it over as it is.
+  it("gives the controller what a survey call needs, by the receptionist's view and the call's channel", async () => {
+    vi.stubEnv("LIVE_PROTOTYPE_ENABLED", "true");
+    vi.stubEnv("INTERNAL_SERVICE_TOKEN", "token");
+    vi.stubEnv("OPENAI_API_KEY", "sk-test");
+    const snapshot = { businessId: "biz_1", greeting: "Hi", defaultLocale: "en", survey: { id: "survey_1", definition: { opening: "Thanks for taking our visit survey." } } };
+    mocks.snapshot.mockResolvedValue(snapshot);
+    const keypadAnswers = { mayContinue: () => false, notice: () => "pressed" };
+    mocks.surveyCallSetup.mockReturnValueOnce({ lastWordsMaxMs: 38_000, keypadAnswers });
+    const handler = createLiveCallHandler({ domain: { db: {} as never } });
+    await handler.handle(attachRequest({ sessionId: "live_survey", businessId: "biz_1", callId: "call_survey", channel: "voice" }), response());
+    const setup = await (mocks.controllers_.at(-1)!.options.setup as Promise<Record<string, unknown>>);
+    expect(mocks.surveyCallSetup).toHaveBeenLastCalledWith(snapshot, "voice");
+    expect(setup.lastWordsMaxMs).toBe(38_000);
+    expect(setup.keypadAnswers).toBe(keypadAnswers);
+    // The opening the worker falls back on is the survey's, not the receptionist's greeting.
+    expect(setup.greeting).toBe("Thanks for taking our visit survey. You're speaking with an AI assistant, and this call is recorded and transcribed. Shall we start?");
+
+    // A call that runs no survey gets nothing more than before.
+    await handler.handle(attachRequest({ sessionId: "live_plain", businessId: "biz_1", callId: "call_plain", channel: "web_voice" }), response());
+    const plain = await (mocks.controllers_.at(-1)!.options.setup as Promise<Record<string, unknown>>);
+    expect(mocks.surveyCallSetup).toHaveBeenLastCalledWith(snapshot, "web_voice");
+    expect(Object.keys(plain).sort()).toEqual(["agent", "callerDone", "greeting"]);
   });
 
   it("refers a transfer after the announcement, and records it as referred until the destination answers", async () => {

@@ -4,6 +4,8 @@ The dashboard's **Messages** page is the team's inbox: texts, website chats and 
 
 With several receptionists (fork PR #129), **Messages** also has a receptionist filter, kept in the address as `?receptionist=<id>` (`GET /api/messages?receptionist=<id>`), and an open conversation says which receptionist answered it, such as "Receptionist: Sales". Every conversation names its receptionist from the moment it starts ([receptionists](receptionists.md#know-who-answered)).
 
+On `develop/r3`, a website chat or text that isn't in the business's translation language shows an AI translation under each message, with **Show translations** and **Translate** above the thread ([translations](translations.md)).
+
 ## Archive a conversation
 
 1. Open the conversation in **Messages** and choose **Archive**, at the right of its header.

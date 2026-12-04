@@ -2,7 +2,11 @@
   "page": {
     "title": "Contacts",
     "description": "Gérez les personnes derrière vos appels, messages et rendez-vous.",
-    "searchPlaceholder": "Rechercher des contacts..."
+    "searchPlaceholder": "Rechercher des contacts...",
+    "filterLabel": "Afficher",
+    "filterAll": "Tous les contacts",
+    "filterBlocked": "Bloqués",
+    "emptyBlocked": "Aucun contact bloqué."
   },
   "table": {
     "contact": "Contact",
@@ -35,7 +39,16 @@
       "deleteDescription": "Cela supprimera définitivement le contact de votre tableau de bord.",
       "deleteConfirm": "Supprimer le contact",
       "deleteCancel": "Annuler",
-      "deleteFailed": "Impossible de supprimer le contact."
+      "deleteFailed": "Impossible de supprimer le contact.",
+      "deleteSuccess": "Contact supprimé.",
+      "deleteWithCallsDescription_one": "Son appel est aussi supprimé définitivement, avec sa transcription, son enregistrement, son résumé, ses tâches de suivi et les messages pris pendant l'appel. Votre consommation et votre facture ne changent pas.",
+      "deleteWithCallsDescription_other": "Ses {{count}} appels sont aussi supprimés définitivement, avec leurs transcriptions, enregistrements, résumés, tâches de suivi et les messages pris pendant ces appels. Votre consommation et votre facture ne changent pas.",
+      "deleteWithCallsDescription_many": "Ses {{count}} appels sont aussi supprimés définitivement, avec leurs transcriptions, enregistrements, résumés, tâches de suivi et les messages pris pendant ces appels. Votre consommation et votre facture ne changent pas.",
+      "deleteRefusedTitle": "Ce contact ne peut pas être supprimé",
+      "deleteRefusedDescription": "Il a des appels, des conversations ou des rendez-vous, conservés pour que votre historique reste complet. Vous pouvez supprimer un appel depuis sa page, ou bloquer le contact pour ne plus recevoir ses appels ni ses messages.",
+      "deleteClose": "Fermer",
+      "deleteInProgress": "Un de ses appels est encore en cours. Réessayez une fois qu'il sera terminé.",
+      "deleteRefused": "Il a des appels, des conversations ou des rendez-vous, il ne peut donc pas être supprimé."
     }
   },
   "detail": {

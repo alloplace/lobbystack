@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     if (!parsed.success) return refused(400, "widget_challenge_input_invalid", "A Turnstile token is required.");
     const access = await resolveWidgetSessionAccess(request);
     if (!access.ok) return access.response;
-    // The new session keeps exactly what the old one signed, the page's receptionist included.
+    // The new session keeps exactly what the old one signed, the page's receptionist and its QR sign included.
     const payload = verifyWidgetSessionToken(bearerToken(request.headers.get("authorization")) ?? "");
     if (!payload) return refused(401, "widget_session_invalid", "The widget session is invalid or expired.");
     const ipHash = requestIpHash(request);
@@ -60,6 +60,7 @@ export async function POST(request: Request) {
       visitorId: payload.visitorId,
       origin: payload.origin,
       ...(payload.receptionistId ? { receptionistId: payload.receptionistId } : {}),
+      ...(payload.entryLinkId ? { entryLinkId: payload.entryLinkId } : {}),
       verifiedAt: Math.floor(Date.now() / 1000),
     });
     return NextResponse.json(widgetSessionResponseSchema.parse({ token: minted.token, expiresAt: minted.expiresAt, expiresIn: minted.expiresIn, visitorId: payload.visitorId }), { headers: NO_STORE });

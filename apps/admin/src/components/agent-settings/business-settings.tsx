@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { appointmentChangeVerificationModes, callRecordingNotices, intlLocale, runtimeLocaleEndonyms, runtimeLocales, type AppointmentChangePolicy, type AppointmentChangeVerificationMode, type RuntimeLocale } from "@lobbystack/shared";
+import { appointmentChangeVerificationModes, callRecordingNotices, intlLocale, isRuntimeLocale, runtimeLocaleEndonyms, runtimeLocales, type AppointmentChangePolicy, type AppointmentChangeVerificationMode, type RuntimeLocale, type TranslationLocale } from "@lobbystack/shared";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,9 +17,10 @@ import { availableTimeZones, groupTimeZones, isTimeZoneRegion, type TimeZoneOpti
 import { settingItemClassName, useFlashStatus, useSavedDraft, type SettingProps } from "./settings-kit";
 
 // The AI settings every receptionist of a business shares: the summary, the
-// AI and recording notice, the business's language and time zone, and the
-// rules for changing appointments. The page saves them to the business,
-// whichever receptionist it shows.
+// AI and recording notice, the business's language, the language its
+// conversations are translated into, its time zone, and the rules for
+// changing appointments. The page saves them to the business, whichever
+// receptionist it shows.
 
 export function buildAppointmentChangePolicyForSave({
   allowCancel,
@@ -216,6 +217,70 @@ export function BusinessLanguageItem({ profile, canManage, loading, save, value,
                 {runtimeLocaleEndonyms[locale]}
               </NativeSelectOption>
             ))}
+          </NativeSelect>
+        )}
+      </ItemActions>
+    </Item>
+  );
+}
+
+/** The select's value for Off, since an option's value can't be null. */
+const TRANSLATION_OFF = "off";
+
+/**
+ * The language the team reads conversations in: each call turn and chat or
+ * text message in another one gets an AI translation into it, or none when
+ * Off (docs/features/translations.md). A business without a receptionist yet
+ * can set it too. saved is undefined while it loads.
+ */
+export function TranslationLanguageItem({ saved, canManage, loading, save }: { saved: TranslationLocale | undefined; canManage: boolean; loading: boolean; save: (locale: TranslationLocale) => Promise<boolean> }) {
+  const { t } = useTranslation("agent");
+  const [value, setValue] = useState(saved);
+  useEffect(() => {
+    if (saved !== undefined) setValue(saved);
+  }, [saved]);
+  const [status, setStatus] = useFlashStatus<string>();
+  const [saving, setSaving] = useState(false);
+  const label = t("agent:fields.translationLocale.label");
+
+  async function change(next: TranslationLocale): Promise<void> {
+    if (!canManage) return;
+    const previous = value;
+    setValue(next);
+    setSaving(true);
+    setStatus(null);
+    if (await save(next)) setStatus(t("agent:actions.saved"));
+    else setValue(previous);
+    setSaving(false);
+  }
+
+  return (
+    <Item className={settingItemClassName} variant="default">
+      <ItemContent>
+        <ItemTitle>{label}</ItemTitle>
+        <ItemDescription>{t("agent:fields.translationLocale.hint")}</ItemDescription>
+        {saving ? <ItemDescription>{t("agent:actions.saving")}</ItemDescription> : null}
+        {!saving && status ? <ItemDescription>{status}</ItemDescription> : null}
+      </ItemContent>
+      <ItemActions className="w-full sm:w-auto">
+        {loading || value === undefined ? (
+          <Skeleton className="h-10 w-full rounded-md sm:w-40" />
+        ) : (
+          <NativeSelect
+            aria-label={label}
+            className="w-full sm:w-40"
+            disabled={!canManage || saving}
+            id="agent-translation-language"
+            onChange={(event) => void change(isRuntimeLocale(event.target.value) ? event.target.value : null)}
+            value={value ?? TRANSLATION_OFF}
+          >
+            {/* Each language in its own name, as the business's language lists them, then Off. */}
+            {runtimeLocales.map((locale) => (
+              <NativeSelectOption key={locale} lang={locale} value={locale}>
+                {runtimeLocaleEndonyms[locale]}
+              </NativeSelectOption>
+            ))}
+            <NativeSelectOption value={TRANSLATION_OFF}>{t("agent:fields.translationLocale.off")}</NativeSelectOption>
           </NativeSelect>
         )}
       </ItemActions>

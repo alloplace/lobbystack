@@ -83,3 +83,20 @@ export type BrandPlanDisplay = BillingDisplay;
 
 /** A brand's billing.json accounts section: rules for each account, such as how many businesses one may own, which the hash leaves out. */
 export type BrandAccountLimits = BillingAccounts;
+
+/**
+ * A brand's brand.json starterKnowledge section: which industries its
+ * deployments offer at onboarding's industry step, on the Knowledge page and
+ * through the API (docs/features/starter-knowledge.md). `include` names the
+ * ones to offer, in the order to show them, and null offers every industry;
+ * `exclude` then leaves some out.
+ */
+export type BrandStarterKnowledge = { include: string[] | null; exclude: string[] };
+
+/**
+ * A brand's brand.json surveyTemplates section: which templates the Surveys
+ * page's template library offers on its deployments (docs/features/surveys.md).
+ * `include` names the ones to offer and null offers every template; `exclude`
+ * then leaves some out. The library keeps its own order either way.
+ */
+export type BrandSurveyTemplates = { include: string[] | null; exclude: string[] };

@@ -37,7 +37,7 @@ Codes open your public profile, so publish it on the **Public profile** screen b
 
 The form that opens from **New link**, or from **Edit** in a link's menu.
 
-- **Label** (Required): A name for the link, such as where its sign hangs: `Front window`. Only your team sees it, here and in the scan counts. Up to 80 characters. Without one, the form asks you to give the link a label.
+- **Label** (Required): A name for the link, such as where its sign hangs: `Front window`. Only your team sees it: here, in the scan counts and in a survey's results. Up to 80 characters. Without one, the form asks you to give the link a label.
 - **Answered by**: Shown when the business has several AI agents. Scans open the page of the receptionist you pick, and while it's paused, the default receptionist answers. It starts with the receptionist the table is filtered to, or the default one.
 - **Address**: The link's short address, which its code holds. It's made for you when you create the link and never changes, so signs you've printed keep working after you edit the link.
 
@@ -111,6 +111,7 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 
 ## Good to know about the QR code screen (continued)
 
+- When a link opens a receptionist that asks a survey, the survey's results say which link each response came from, under **QR sign**, by the link's label. That covers chats and browser calls started on the page the code opened, not phone calls.
 - Nothing about a sign is saved. Print it or download its code once it looks right.
 
 ## People who scan my code see a page-not-found message. Why? (QR code screen)

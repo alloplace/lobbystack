@@ -1,0 +1,32 @@
+# Questions d'appelants, dans leurs mots, chacune avec les guides ou les FAQ
+# qui y répondent (faq:<clé>).
+- question: Avez-vous des 4 et demie à louer ?
+  answered_by: [guides/01-renting-viewings-and-applications.md, faq:availability]
+- question: Le logement que vous avez annoncé la semaine passée est-il encore libre ?
+  answered_by: [faq:availability, guides/01-renting-viewings-and-applications.md]
+- question: Est-ce que je peux venir voir l'appartement en fin de semaine ?
+  answered_by: [guides/01-renting-viewings-and-applications.md, faq:viewing]
+- question: Qu'est-ce qu'il me faut pour faire une demande ?
+  answered_by: [guides/01-renting-viewings-and-applications.md, faq:apply]
+- question: Acceptez-vous les chiens ?
+  answered_by: [faq:pets]
+- question: Je suis en fauteuil roulant, avez-vous des logements accessibles ?
+  answered_by: [guides/01-renting-viewings-and-applications.md, faq:accommodation]
+- question: L'évier de ma cuisine fuit partout
+  answered_by: [guides/02-repairs-and-emergencies.md]
+- question: Le chauffage ne marche pas dans mon appartement
+  answered_by: [guides/02-repairs-and-emergencies.md]
+- question: Qui j'appelle pour une urgence la nuit ?
+  answered_by: [guides/02-repairs-and-emergencies.md, faq:emergency]
+- question: Comment je fais une demande d'entretien ?
+  answered_by: [guides/02-repairs-and-emergencies.md, faq:repair]
+- question: Comment je peux payer mon loyer ?
+  answered_by: [guides/03-rent-notices-and-moving-out.md, faq:rent]
+- question: Je veux déménager à la fin du mois prochain
+  answered_by: [guides/03-rent-notices-and-moving-out.md, faq:notice]
+- question: Quand est-ce que je vais ravoir mon dépôt ?
+  answered_by: [guides/03-rent-notices-and-moving-out.md, faq:deposit]
+- question: Mes voisins font du bruit tous les soirs
+  answered_by: [guides/03-rent-notices-and-moving-out.md, faq:noise]
+- question: Je me suis barré dehors de mon appartement
+  answered_by: [faq:lockout]

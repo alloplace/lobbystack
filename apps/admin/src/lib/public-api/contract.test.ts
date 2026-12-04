@@ -57,7 +57,7 @@ describe("v1 contract", () => {
       }
       expect(header, `${operation.method} ${operation.path}`).toMatchObject({ in: "header" });
       expect(header?.required).toBeUndefined();
-      expect(header?.description).toContain(operation.path === "/me" ? "Optional here" : "Required with a platform key");
+      expect(header?.description).toContain(operation.business === "optional" ? "Optional here" : "Required with a platform key");
     }
   });
 
@@ -100,6 +100,12 @@ describe("v1 contract", () => {
     for (const scope of apiScopesInUse) if (!platformOnlyScopes.includes(scope as never)) expect(offeredApiKeyScopes).toContain(scope);
     const settings = JSON.parse(readFileSync(`${adminRoot}public/locales/en/settings.json`, "utf8")) as { apiKeys: { scopes: Record<string, string> } };
     for (const scope of offeredApiKeyScopes) expect(settings.apiKeys.scopes[scope.replace(":", "_")], scope).toEqual(expect.any(String));
+  });
+
+  it("labels every webhook event the dashboard offers an endpoint", () => {
+    const settings = JSON.parse(readFileSync(`${adminRoot}public/locales/en/settings.json`, "utf8")) as { webhooks: { events: Record<string, string> } };
+    // The dashboard looks an event's label up by its type with the dot as an underscore (live-webhooks-surface.tsx).
+    for (const type of webhookEventTypes) expect(settings.webhooks.events[type.replace(".", "_")], type).toEqual(expect.any(String));
   });
 
   it("keeps the committed Mintlify OpenAPI file in sync with the schemas", () => {

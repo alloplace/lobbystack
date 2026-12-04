@@ -54,6 +54,18 @@
     "beforeChatHeading": "Avant de commencer",
     "skip": "Passer"
   },
+  "survey": {
+    "label": "Sondage",
+    "minutes_one": "Dure environ {{count}} minute",
+    "minutes_many": "Dure environ {{count}} minutes",
+    "minutes_other": "Dure environ {{count}} minutes",
+    "audience": "Qui lit vos réponses : {{audience}}",
+    "notice": "Un assistant IA pose les questions et enregistre vos réponses. Vous pouvez passer une question ou arrêter à tout moment.",
+    "kept_one": "Vos réponses sont conservées {{count}} mois, puis supprimées.",
+    "kept_many": "Vos réponses sont conservées {{count}} mois, puis supprimées.",
+    "kept_other": "Vos réponses sont conservées {{count}} mois, puis supprimées.",
+    "voiceHint": "Pour répondre de vive voix, touchez « {{button}} » ci-dessus. Pour écrire, répondez ci-dessous."
+  },
   "errors": {
     "configLoad": "Le widget n'a pas pu être chargé.",
     "invalidKey": "Ce widget n'est pas disponible.",

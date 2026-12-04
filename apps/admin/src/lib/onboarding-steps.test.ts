@@ -15,8 +15,11 @@ describe("onboarding's steps as the screens draw them", () => {
       "/onboarding/greeting": 6,
       "/onboarding/number": 7,
       "/onboarding/attribution": 8,
+      // The industry step replaces the attribution step where starter knowledge is on, on its dot.
+      "/onboarding/industry": 8,
     });
     expect(routes["/onboarding/plan"]).toEqual({ key: "plan", step: 3, width: "wide" });
+    expect(routes["/onboarding/industry"]).toEqual({ key: "industry", step: 8, width: "3xl" });
   });
 
   it("has no plan step where the deployment takes none, and the later steps move up: seven dots", () => {
@@ -25,6 +28,7 @@ describe("onboarding's steps as the screens draw them", () => {
     expect(routes["/onboarding/plan"]).toBeUndefined();
     expect(routes["/onboarding/website"]?.step).toBe(3);
     expect(routes["/onboarding/attribution"]?.step).toBe(7);
+    expect(routes["/onboarding/industry"]?.step).toBe(7);
     // The brand step still shares the name's dot.
     expect(routes["/onboarding/brand"]?.step).toBe(2);
   });

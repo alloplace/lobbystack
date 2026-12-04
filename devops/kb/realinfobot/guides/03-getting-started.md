@@ -13,7 +13,7 @@ Go to https://ca.realinfobot.com/en/signup, or select **Create one** on the log-
 
 Use an email address you can open right away and plan to keep: it's how you sign in and where your codes go. If a colleague invited you to their team, start from the link in their invitation email instead, so you join their business rather than creating a new one.
 
-Signing up is free. You choose a plan during setup, and the free plan costs nothing.
+Creating your account costs nothing, but there's no free plan to start on: right after your business's name, setup asks you to choose a listing pack, and it goes on once the pack is paid.
 
 Also asked as: create an account, register, open an account, join, start free, try it.
 
@@ -22,14 +22,12 @@ Also asked as: create an account, register, open an account, join, start free, t
 Setup walks you through these steps, in order:
 
 1. **Your business's name.** Use the name buyers know you by, such as your own name or your team's. It creates your business and makes you its owner.
-2. **Your plan.** The free plan, or a listing pack. A pack opens a secure payment page, and setup goes on by itself once the payment is confirmed. See the RealInfoBot plans and pricing document.
+2. **Your plan.** A listing pack. Its button opens a secure payment page, and setup goes on by itself once the payment is confirmed. See the RealInfoBot plans and pricing document.
 3. **Your website.** Its address only, shown on your public page. This step doesn't read the site. Select **I don't have a website** to skip it.
 4. **Training documents.** Upload your feature sheet or listing documents (PDF, Word, text or Markdown, up to 25 MB each), or paste the listing's facts as text.
 5. **The greeting.** The first sentence the assistant says on every call.
 6. **Your phone number.** Only on a plan that includes one, such as a listing pack: pick a local number. You can also choose **I'll add a number later**.
 7. **How you heard about RealInfoBot.** One question, then you're in.
-
-On the free plan, which has no phone number, setup skips the number step.
 
 Setup takes about ten minutes.
 

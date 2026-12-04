@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { SnapshotReceptionist } from "@lobbystack/shared";
+import { emptySurveyDefinition, type SnapshotReceptionist, type SnapshotSurvey } from "@lobbystack/shared";
 
 import {
   buildBusinessContextSnapshot,
@@ -217,5 +217,87 @@ describe("snapshotForReceptionist", () => {
       snippets: [{ id: "hours", title: "Hours", content: "7 to 7", tags: [], priority: 1 }],
     });
     expect(snapshotForReceptionist(old, ids.gastown)).toEqual(old);
+  });
+
+  describe("with a survey running", () => {
+    const visit: SnapshotSurvey = {
+      id: "00000000-0000-4000-8000-0000000000c1", versionId: "00000000-0000-4000-8000-0000000000c2", version: 2,
+      definition: { ...emptySurveyDefinition(), opening: "Thanks for visiting our Gastown store.", closing: "Thank you.", questions: [{ key: "visit", label: "Visit", ask: "How was your visit to Gastown?", type: "rating", required: true }] },
+    };
+    const pastry: SnapshotSurvey = {
+      id: "00000000-0000-4000-8000-0000000000c3", versionId: "00000000-0000-4000-8000-0000000000c4", version: 1,
+      definition: { ...emptySurveyDefinition(), opening: "A question about our pastries.", closing: "Thanks.", questions: [{ key: "pastry", label: "Pastry", ask: "Which pastry should we bake next?", type: "text", required: false }] },
+    };
+    // The business turned the notice off for its own calls (stored() above).
+    const surveyed = (receptionists: SnapshotReceptionist[], surveys = [visit, pastry]) => ({ ...stored(receptionists), surveys });
+
+    it("gives a receptionist the survey its conversations run, and always says the notice", () => {
+      const view = snapshotForReceptionist(surveyed([front, { ...gastown, surveyId: visit.id }, kitsilano, { ...catering, surveyId: pastry.id }]), ids.gastown);
+      expect(view.survey).toEqual(visit);
+      expect(view.recordingNotice).toBe(true);
+      // The rest of the view is the receptionist's own, as without a survey.
+      expect(view).toMatchObject({ greeting: "Bonjour, Gastown!", defaultLocale: "fr", receptionist: { id: ids.gastown } });
+    });
+
+    it("leaves nothing about another receptionist's survey in a view", () => {
+      const snapshot = surveyed([front, { ...gastown, surveyId: visit.id }, kitsilano, { ...catering, surveyId: pastry.id }]);
+      for (const id of [ids.gastown, ids.front]) {
+        const view = snapshotForReceptionist(snapshot, id);
+        expect(view).not.toHaveProperty("surveys");
+        expect(JSON.stringify(view)).not.toContain("Which pastry should we bake next?");
+        expect(JSON.stringify(view)).not.toContain(pastry.id);
+      }
+    });
+
+    it("keeps the business's own calls as they were: the default receptionist runs no survey and keeps the business's choice about the notice", () => {
+      const snapshot = surveyed([front, { ...gastown, surveyId: visit.id }, kitsilano, catering]);
+      expect(snapshotForReceptionist(snapshot, null)).toEqual(snapshotForReceptionist(stored([front, { ...gastown, surveyId: visit.id }, kitsilano, catering]), null));
+      expect(snapshotForReceptionist(snapshot, null)).toMatchObject({ recordingNotice: false });
+      expect(snapshotForReceptionist(snapshot, null)).not.toHaveProperty("survey");
+      // Even a default receptionist that names one, which the database doesn't allow, runs none.
+      const wrong = snapshotForReceptionist(surveyed([{ ...front, surveyId: visit.id }, gastown]), ids.front);
+      expect(wrong).not.toHaveProperty("survey");
+      expect(wrong.recordingNotice).toBe(false);
+    });
+
+    it("runs no survey for a paused receptionist, whose conversations the default one answers", () => {
+      const snapshot = surveyed([front, gastown, { ...kitsilano, surveyId: visit.id }, catering]);
+      const view = snapshotForReceptionist(snapshot, ids.kitsilano);
+      expect(view.receptionist).toMatchObject({ id: ids.front });
+      expect(view).not.toHaveProperty("survey");
+      expect(view.recordingNotice).toBe(false);
+    });
+
+    it("runs no survey for a receptionist that runs none, or whose survey the snapshot doesn't hold", () => {
+      const snapshot = surveyed([front, { ...gastown, surveyId: visit.id }, kitsilano, catering], [pastry]);
+      for (const id of [ids.gastown, ids.catering]) {
+        const view = snapshotForReceptionist(snapshot, id);
+        expect(view.receptionist).toMatchObject({ id });
+        expect(view).not.toHaveProperty("survey");
+        expect(view.recordingNotice).toBe(false);
+      }
+    });
+
+    it("drops a survey a view was handed, so only the stored snapshot decides who runs one", () => {
+      const view = snapshotForReceptionist({ ...surveyed([front, gastown, kitsilano, catering]), survey: visit }, ids.gastown);
+      expect(view).not.toHaveProperty("survey");
+    });
+  });
+});
+
+describe("surveys in a stored snapshot", () => {
+  const input = {
+    businessId: "00000000-0000-4000-8000-0000000000b1", version: "v1", generatedAt: "2026-12-01T12:00:00.000Z", displayName: "Kitsilano Coffee", timezone: "America/Vancouver", tone: "warm",
+    defaultLocale: "en" as const, businessType: "other" as const, greeting: "Hi", bookingPolicy: "Book.", summary: "", hours: [], closures: [], services: [], snippets: [], transferPolicy: { mode: "never" as const },
+  };
+
+  it("keeps each running survey as it was given", () => {
+    const survey: SnapshotSurvey = { id: "00000000-0000-4000-8000-0000000000c1", versionId: "00000000-0000-4000-8000-0000000000c2", version: 4, definition: { ...emptySurveyDefinition(), purpose: "How the visit went" } };
+    expect(buildBusinessContextSnapshot({ ...input, surveys: [survey] }).surveys).toEqual([survey]);
+  });
+
+  it("says nothing about surveys when none runs, so such a snapshot is what it was before surveys", () => {
+    expect(buildBusinessContextSnapshot({ ...input, surveys: [] })).toEqual(buildBusinessContextSnapshot(input));
+    expect(buildBusinessContextSnapshot({ ...input, surveys: [] })).not.toHaveProperty("surveys");
   });
 });

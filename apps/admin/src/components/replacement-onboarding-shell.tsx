@@ -15,7 +15,7 @@ type OnboardingShellProps = {
   description?: React.ReactNode;
   /** The dots: the step shown, the last one the business can open, and the page behind each dot in order (onboardingStepPaths). */
   progress?: { current: number; navigableUntil?: number; paths: ReadonlyArray<string | undefined> } | null;
-  width?: "sm" | "md" | "lg" | "xl" | "wide";
+  width?: "sm" | "md" | "lg" | "xl" | "3xl" | "wide";
   children: React.ReactNode;
   legalFooter?: React.ReactNode;
   onSignOut?: () => void;
@@ -23,7 +23,9 @@ type OnboardingShellProps = {
   onAllBusinesses?: (() => void) | undefined;
 };
 
-const widths = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-lg", xl: "max-w-xl", wide: "max-w-7xl" } as const;
+const widths = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-lg", xl: "max-w-xl", "3xl": "max-w-3xl", wide: "max-w-7xl" } as const;
+// A step made wider for what it lists keeps its title and description at the width the narrower steps read at.
+const headingWidths: Partial<Record<keyof typeof widths, string>> = { "3xl": "max-w-xl" };
 const topButton = "rounded-full px-4 py-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export function ReplacementOnboardingShell({ eyebrow, title, description, progress, width = "md", children, legalFooter, onSignOut, onAllBusinesses }: OnboardingShellProps) {
@@ -47,7 +49,7 @@ export function ReplacementOnboardingShell({ eyebrow, title, description, progre
       <main className="flex flex-1 flex-col items-center px-6 pb-12 pt-20 md:pt-12">
         <div className={cn("my-auto flex w-full flex-col items-center", widths[width])}>
           <BrandMark />
-          <div className="mt-10 flex w-full flex-col items-center gap-4 text-center">
+          <div className={cn("mt-10 flex w-full flex-col items-center gap-4 text-center", headingWidths[width])}>
             {eyebrow ? <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{eyebrow}</span> : null}
             <h1 className="font-heading text-3xl leading-tight font-semibold tracking-tight text-foreground">{title}</h1>
             {description ? <p className="text-[15px] leading-7 text-muted-foreground">{description}</p> : null}

@@ -4,14 +4,14 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { requestJson } from "@/lib/request-json";
-import { normalizeBookingMode, normalizeRuntimeLocale, type BookingMode, type RuntimeLocale } from "@lobbystack/shared";
+import { isTranslationLocale, normalizeBookingMode, normalizeRuntimeLocale, type BookingMode, type RuntimeLocale, type TranslationLocale } from "@lobbystack/shared";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
 import { Surface } from "@/components/ui/surface";
 import { useTelemetry } from "@/components/product-analytics";
 import { BookingWithoutHoursAlert, BusinessHoursSection, needsHoursForBooking, useBusinessHours } from "@/components/business-hours-section";
-import { AppointmentChangesSection, BusinessLanguageItem, RecordingNoticeItem, SummaryItem, TimezoneItem } from "@/components/agent-settings/business-settings";
+import { AppointmentChangesSection, BusinessLanguageItem, RecordingNoticeItem, SummaryItem, TimezoneItem, TranslationLanguageItem } from "@/components/agent-settings/business-settings";
 import { BookingModeItem, GreetingItem, OwnLanguageItem, TransferNumberItem } from "@/components/agent-settings/receptionist-settings";
 import type { AgentSettings, SaveSetting, SavedSetting, SettingsChange } from "@/components/agent-settings/settings-kit";
 import { receptionistQuery, receptionistsQueryKey, useReceptionistChoices, useReceptionistFilter } from "@/components/receptionists/receptionist-choices";
@@ -19,8 +19,9 @@ import { ReceptionistSelect } from "@/components/receptionists/receptionist-sele
 
 // AI settings. With one receptionist the page looks as it did before
 // receptionists. With several, the settings every receptionist shares come
-// first (the summary, the AI notice, the business's language and time zone,
-// opening hours and appointment changes), then a dropdown picks the
+// first (the summary, the AI notice, the business's language, the language
+// conversations are translated into, the time zone, opening hours and
+// appointment changes), then a dropdown picks the
 // receptionist whose own settings follow: its greeting, language, transfer
 // number and booking. The dropdown keeps its choice in the address
 // (?receptionist=<id>), so the Receptionists page links to one, and the
@@ -43,6 +44,42 @@ type AgentBasicSettingsPageProps = {
  */
 export function agentSettingsQueryKey(businessId: string, receptionistId: string | null) {
   return receptionistId ? ["agent-settings", businessId, receptionistId] as const : ["agent-settings", businessId] as const;
+}
+
+/** The business's translation language as GET /api/translation-settings gives it: null is Off. */
+type TranslationSettings = { locale: TranslationLocale; canEdit: boolean };
+
+function translationSettingsQueryKey(businessId: string) {
+  return ["translation-settings", businessId] as const;
+}
+
+/**
+ * The translation language's field: what's saved, whether it's still loading,
+ * and its save, which says whether it saved after a failed one's toast. It has
+ * its own address, which the page reads once rather than each time its layout
+ * changes.
+ */
+function useTranslationSetting(businessId: string) {
+  const { t } = useTranslation("agent");
+  const telemetry = useTelemetry();
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: translationSettingsQueryKey(businessId),
+    queryFn: () => requestJson<TranslationSettings>(`/api/translation-settings?businessId=${encodeURIComponent(businessId)}`),
+    enabled: Boolean(businessId),
+  });
+  async function save(locale: TranslationLocale): Promise<boolean> {
+    try {
+      const saved = await requestJson<TranslationSettings>(`/api/translation-settings?businessId=${encodeURIComponent(businessId)}`, { method: "PUT", body: JSON.stringify({ locale }) });
+      queryClient.setQueryData(translationSettingsQueryKey(businessId), saved);
+    } catch {
+      toast.error(t("agent:actions.saveFailed"));
+      return false;
+    }
+    telemetry.track("web.agent.settings_saved", { businessId, setting: "translation_locale" satisfies SavedSetting });
+    return true;
+  }
+  return { loading: !businessId || query.isLoading, saved: query.data && isTranslationLocale(query.data.locale) ? query.data.locale : undefined, save };
 }
 
 export function AgentBasicSettingsPage({
@@ -75,6 +112,7 @@ export function AgentBasicSettingsPage({
   });
   const configuration = query.data;
   const hours = useBusinessHours(businessId);
+  const translation = useTranslationSetting(businessId);
   const settingsOf = `${businessId}/${receptionistId ?? ""}`;
   // Whose settings the fields hold. The fields fill themselves once the
   // settings arrive, so until they have for the business and receptionist
@@ -140,6 +178,7 @@ export function AgentBasicSettingsPage({
   const summaryItem = <SummaryItem key={`summary:${businessId}`} {...shared} />;
   const recordingNoticeItem = <RecordingNoticeItem key={`notice:${businessId}`} {...shared} locale={businessLocale} />;
   const businessLanguageItem = <BusinessLanguageItem key={`business-language:${businessId}`} {...shared} onChange={setBusinessLocale} split={split} value={businessLocale} />;
+  const translationItem = <TranslationLanguageItem key={`translation-language:${businessId}`} canManage={canManageTenant} {...translation} />;
   const timezoneItem = <TimezoneItem key={`timezone:${businessId}`} canManage={canManageTenant} loading={loading} save={saveShared} saved={configuration?.business?.timezone ?? ""} />;
   const appointmentChangesSection = <AppointmentChangesSection key={`appointment-changes:${businessId}`} {...shared} />;
   const bookingWithoutHours = !loading && hours.data && needsHoursForBooking({ ...hours.data, bookingMode }) ? <BookingWithoutHoursAlert /> : null;
@@ -157,6 +196,7 @@ export function AgentBasicSettingsPage({
               {recordingNoticeItem}
               {summaryItem}
               {businessLanguageItem}
+              {translationItem}
               {timezoneItem}
               {transferItem}
             </Surface>
@@ -192,6 +232,7 @@ export function AgentBasicSettingsPage({
             {summaryItem}
             {recordingNoticeItem}
             {businessLanguageItem}
+            {translationItem}
             {timezoneItem}
           </Surface>
         </section>

@@ -208,7 +208,7 @@ describe.skipIf(!testUrl)("QR links, against PostgreSQL under RLS", () => {
       const link = await owner(tx, chain, () => createEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, link: { receptionistId: chain.storeId, label: "Front window" } }));
       const monday = new Date("2026-11-02T18:00:00Z");
       const tuesday = new Date("2026-11-03T09:00:00Z");
-      expect(await scan(tx, link.code.toUpperCase(), { now: monday })).toEqual({ businessId: chain.businessId, entryLinkId: link.id, receptionistId: chain.storeId, path: `/profile/${chain.slug}/gastown` });
+      expect(await scan(tx, link.code.toUpperCase(), { now: monday })).toEqual({ businessId: chain.businessId, entryLinkId: link.id, code: link.code, receptionistId: chain.storeId, path: `/profile/${chain.slug}/gastown`, survey: false });
       await scan(tx, ` ${link.code} `, { now: monday });
       await scan(tx, link.code, { now: tuesday });
       // A request that only looks, such as a link preview, isn't a scan.

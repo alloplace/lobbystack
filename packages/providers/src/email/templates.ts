@@ -1,11 +1,13 @@
-import { billingProviderNames, intlLocale, normalizeInterfaceLocale, withoutCardAndIdNumbers, type BrandImage, type InterfaceLocale } from "@lobbystack/shared";
+import { billingProviderNames, intlLocale, normalizeInterfaceLocale, readSurveyBurstAlertKey, readSurveyCohortAlertKey, SURVEY_BURST_ALERT_KIND, SURVEY_COHORT_ALERT_KIND, surveyResultsPath, withoutCardAndIdNumbers, type BrandImage, type InterfaceLocale } from "@lobbystack/shared";
+
+import { CALL_EMAIL_COPY, type CallEmailCopy } from "./callEmailCopy";
 
 export type TemplateName = "existing_account" | "account_setup" | "verify_email" | "password_reset" | "invitation" | "operator_alert" | "feedback_submission" | "onboarding_followup" | "promo_ending" | "pack_reminder" | "call_transcript" | "cancellation_confirm" | "cancellation_request" | "cancellation_completed";
 
 type Link = { label: string; url: string };
 
-/** One turn of a call as an email shows it: the time from the call's start, who spoke and what they said. */
-type TranscriptLine = { at: string; speaker: string; text: string };
+/** One turn of a call as an email shows it: the time from the call's start, who spoke, what they said and, translated, what that means. */
+type TranscriptLine = { at: string; speaker: string; text: string; translation?: { label: string; text: string } | undefined };
 
 type Block =
   | { kind: "paragraph"; text: string; link?: Link | undefined }
@@ -761,6 +763,10 @@ const ALERTS: Record<string, { path: string; label: string; about: string }> = {
   widgetChat: { path: "/messages", label: "Open Messages", about: "website chat messages" },
   widgetChatLimit: { path: "/messages", label: "Open Messages", about: "the website chat's daily limit" },
   liveChatRequest: { path: "/messages", label: "Open Messages", about: "visitors asking for a person" },
+  // The button opens the response itself when the alert's key comes with it (operatorAlert), and the list of surveys without.
+  surveyCohort: { path: "/agent/surveys", label: "Open Surveys", about: "survey responses that join a cohort" },
+  // The button opens the survey's results at the sign when the alert's key comes with it, and the list of surveys without.
+  surveyBurst: { path: "/agent/surveys", label: "Open Surveys", about: "many survey responses from one QR sign" },
   transferFailed: { path: "/calls", label: "Open Calls", about: "failed call transfers" },
   calendarSync: { path: "/integrations", label: "Open Integrations", about: "calendar sync issues" },
   webhookDisabled: { path: "/integrations/webhooks", label: "Open Webhooks", about: "webhook endpoints turned off" },
@@ -771,14 +777,20 @@ const ALERTS: Record<string, { path: string; label: string; about: string }> = {
  * An alert to a business's team. Its subject and message are written in
  * English when the alert is queued, the same words a text alert gets, so the
  * email around them is in English too. The worker adds the business, the
- * kind of alert and the dashboard's address; without them the email is just
- * the message.
+ * kind of alert, its key and the dashboard's address; without them the email
+ * is just the message.
  */
 function operatorAlert({ app, heading }: { app: string; heading: string }, variables: Record<string, string>): EmailContent {
   const message = variables.message?.trim() || `${app} notification`;
   const business = variables.businessName?.trim();
   const kind = variables.eventKind ?? "";
   const alert = ALERTS[kind];
+  // A survey's alerts are keyed by what their page needs: the survey's results at the cohort with the response open, or at the sign.
+  const response = kind === SURVEY_COHORT_ALERT_KIND ? readSurveyCohortAlertKey(variables.eventKey) : undefined;
+  const burst = kind === SURVEY_BURST_ALERT_KIND ? readSurveyBurstAlertKey(variables.eventKey) : undefined;
+  const button = response
+    ? { label: "Open the response", path: surveyResultsPath(response.surveyId, response) }
+    : burst ? { label: "Open the sign's responses", path: surveyResultsPath(burst.surveyId, { signId: burst.signId }) } : alert;
   const base = variables.appUrl ? withoutTrailingSlashes(variables.appUrl) : undefined;
   const paragraphs = paragraphsOf(message);
   const blocks: Block[] = kind === "widgetChat"
@@ -788,7 +800,7 @@ function operatorAlert({ app, heading }: { app: string; heading: string }, varia
       { kind: "paragraph", text: "You get one alert per chat each day, so later messages in this chat today won't send another email. Open Messages to read the whole chat and reply." },
     ]
     : paragraphs.map((text): Block => ({ kind: "paragraph", text }));
-  if (alert && base) blocks.push({ kind: "button", label: alert.label, url: `${base}${alert.path}` });
+  if (button && base) blocks.push({ kind: "button", label: button.label, url: `${base}${button.path}` });
   const settings = base ? { label: "Settings > Notifications", url: `${base}/settings/notifications` } : undefined;
   const goTo = settings ? "go to" : "go to Settings > Notifications.";
   const reason = !business || !alert
@@ -809,8 +821,12 @@ export type CallTranscriptOutcome =
   | { kind: "disposition"; disposition: string }
   | { kind: "none" };
 
-/** One turn of the conversation, with the seconds from the call's start to about when it began. */
-export type CallTranscriptTurn = { speaker: "caller" | "assistant"; text: string; atSeconds: number };
+/**
+ * One turn of the conversation, with the seconds from the call's start to
+ * about when it began, and its translation into the business's translation
+ * language when it was in another one (docs/features/translations.md).
+ */
+export type CallTranscriptTurn = { speaker: "caller" | "assistant"; text: string; atSeconds: number; translation?: string | null | undefined };
 
 /**
  * The email someone on a business's team gets after a call, which the worker
@@ -841,194 +857,6 @@ export type EmailAttachment = { filename: string; content: string; contentType: 
 // A long call's turns stop at this many bytes of HTML, and the whole
 // conversation goes in a text file.
 const TRANSCRIPT_HTML_BUDGET = 80_000;
-
-type CallEmailCopy = {
-  subject: { transcript: string; summary: string; testTranscript: string; testSummary: string };
-  who: { visitor: string; unknown: string };
-  heading: { named: (name: string) => string; visitor: string; unknown: string; test: string };
-  labels: { when: string; length: string; caller: string; call: string; summary: string };
-  channels: Record<CallTranscriptEmail["channel"], string>;
-  notGiven: string;
-  button: string;
-  summaryOnly: string;
-  transcript: string;
-  speakers: Record<CallTranscriptTurn["speaker"], string>;
-  /** What stands in for a card or ID number someone said. */
-  removed: { card: string; id: string };
-  cut: string;
-  reason: { gets: (app: string, business: string) => string; copy: string; stop: string; settings: string };
-  outcome: {
-    booked: (service: string, at: string) => string;
-    scheduling: string;
-    schedulingWith: (service: string) => string;
-    schedulingWithAt: (service: string, at: string) => string;
-    messageTaken: string;
-    genericService: string;
-    unspecifiedTime: string;
-    none: string;
-    dispositions: Record<"contactBlocked" | "abuse" | "spam" | "transferCompleted" | "transferBusy" | "transferFailed" | "voicemail" | "busy" | "noAnswer" | "technicalIssue" | "canceled" | "completed", string>;
-  };
-};
-
-// The outcome sentences are the call page's (apps/admin/public/locales/*/calls.json).
-const CALL_EMAIL_COPY: Record<InterfaceLocale, CallEmailCopy> = {
-  en: {
-    subject: { transcript: "Call transcript", summary: "Call summary", testTranscript: "Test call transcript", testSummary: "Test call summary" },
-    who: { visitor: "website visitor", unknown: "unknown caller" },
-    heading: { named: (name) => `Call with ${name}`, visitor: "Website call with a visitor", unknown: "Call from an unknown caller", test: "Test call from the dashboard" },
-    labels: { when: "When", length: "Length", caller: "Caller", call: "Call", summary: "Summary" },
-    channels: { phone: "Phone call", website: "Website call", test: "Dashboard test call" },
-    notGiven: "Not given",
-    button: "Open the call",
-    summaryOnly: "Open the call to read the whole conversation.",
-    transcript: "Transcript",
-    speakers: { caller: "Caller", assistant: "Assistant" },
-    removed: { card: "[card number removed]", id: "[ID number removed]" },
-    cut: "The transcript stops here because it's long. The whole conversation is in the attached file and on the call's page.",
-    reason: { gets: (app, business) => `You're receiving this email because your ${app} account gets an email after each call at ${business}.`, copy: "This copy stays in your mailbox after the dashboard deletes the transcript.", stop: "To stop these emails, go to", settings: "Settings > Notifications" },
-    outcome: {
-      booked: (service, at) => `Caller booked ${service} for ${at}.`,
-      scheduling: "Caller started scheduling, but no appointment was confirmed.",
-      schedulingWith: (service) => `Caller discussed scheduling ${service}, but no appointment was confirmed.`,
-      schedulingWithAt: (service, at) => `Caller discussed scheduling ${service} for ${at}, but no appointment was confirmed.`,
-      messageTaken: "Caller left a message for follow-up.",
-      genericService: "an appointment",
-      unspecifiedTime: "an unspecified time",
-      none: "Caller asked questions, but no final outcome was captured yet.",
-      dispositions: {
-        contactBlocked: "Call was blocked before the assistant answered.",
-        abuse: "AI ended this as an abusive call.",
-        spam: "AI ended this as a spam call.",
-        transferCompleted: "Call was transferred successfully.",
-        transferBusy: "Transfer was attempted, but the destination line was busy.",
-        transferFailed: "Transfer was attempted, but it did not complete successfully.",
-        voicemail: "Call ended in voicemail or message capture.",
-        busy: "Call ended because the line was busy.",
-        noAnswer: "Call ended without an answer.",
-        technicalIssue: "Call ended because of a technical issue before a final outcome was captured.",
-        canceled: "Call was canceled before a final outcome was captured.",
-        completed: "Call completed, but no booking outcome was captured.",
-      },
-    },
-  },
-  fr: {
-    subject: { transcript: "Transcription d'appel", summary: "Résumé d'appel", testTranscript: "Transcription de l'appel test", testSummary: "Résumé de l'appel test" },
-    who: { visitor: "visiteur du site web", unknown: "appelant inconnu" },
-    heading: { named: (name) => `Appel avec ${name}`, visitor: "Appel d'un visiteur du site web", unknown: "Appel d'un appelant inconnu", test: "Appel test depuis le tableau de bord" },
-    labels: { when: "Date", length: "Durée", caller: "Appelant", call: "Appel", summary: "Résumé" },
-    channels: { phone: "Appel téléphonique", website: "Appel depuis le site web", test: "Appel test du tableau de bord" },
-    notGiven: "Non indiqué",
-    button: "Ouvrir l'appel",
-    summaryOnly: "Ouvrez l'appel pour lire toute la conversation.",
-    transcript: "Transcription",
-    speakers: { caller: "Appelant", assistant: "Assistant" },
-    removed: { card: "[numéro de carte retiré]", id: "[numéro d'identité retiré]" },
-    cut: "La transcription s'arrête ici parce qu'elle est longue. La conversation complète se trouve dans le fichier joint et sur la page de l'appel.",
-    reason: { gets: (app, business) => `Vous recevez ce courriel parce que votre compte ${app} reçoit un courriel après chaque appel chez ${business}.`, copy: "Cette copie reste dans votre boîte de réception même après la suppression de la transcription dans le tableau de bord.", stop: "Pour ne plus recevoir ces courriels, allez dans", settings: "Réglages > Notifications" },
-    outcome: {
-      booked: (service, at) => `L'appelant a réservé ${service} pour le ${at}.`,
-      scheduling: "L'appelant a commencé la prise de rendez-vous, mais aucun rendez-vous n'a été confirmé.",
-      schedulingWith: (service) => `L'appelant a discuté de la planification de ${service}, mais aucun rendez-vous n'a été confirmé.`,
-      schedulingWithAt: (service, at) => `L'appelant a discuté de la planification de ${service} pour le ${at}, mais aucun rendez-vous n'a été confirmé.`,
-      messageTaken: "L'appelant a laissé un message pour suivi.",
-      genericService: "un rendez-vous",
-      unspecifiedTime: "une heure non précisée",
-      none: "L'appelant a posé des questions, mais aucun résultat final n'a encore été capturé.",
-      dispositions: {
-        contactBlocked: "L'appel a été bloqué avant que l'assistant réponde.",
-        abuse: "L'IA a mis fin à cet appel pour comportement abusif.",
-        spam: "L'IA a mis fin à cet appel comme appel indésirable.",
-        transferCompleted: "L'appel a été transféré avec succès.",
-        transferBusy: "Un transfert a été tenté, mais la ligne de destination était occupée.",
-        transferFailed: "Un transfert a été tenté, mais il n'a pas abouti.",
-        voicemail: "L'appel s'est terminé par une boîte vocale ou une prise de message.",
-        busy: "L'appel s'est terminé parce que la ligne était occupée.",
-        noAnswer: "L'appel s'est terminé sans réponse.",
-        technicalIssue: "L'appel s'est terminé à cause d'un problème technique avant qu'un résultat final ne soit capturé.",
-        canceled: "L'appel a été annulé avant qu'un résultat final ne soit capturé.",
-        completed: "L'appel s'est terminé, mais aucun résultat de réservation n'a été capturé.",
-      },
-    },
-  },
-  es: {
-    subject: { transcript: "Transcripción de llamada", summary: "Resumen de llamada", testTranscript: "Transcripción de la llamada de prueba", testSummary: "Resumen de la llamada de prueba" },
-    who: { visitor: "visitante del sitio web", unknown: "cliente sin identificar" },
-    heading: { named: (name) => `Llamada con ${name}`, visitor: "Llamada de un visitante del sitio web", unknown: "Llamada de un cliente sin identificar", test: "Llamada de prueba desde el panel" },
-    labels: { when: "Fecha", length: "Duración", caller: "Cliente", call: "Llamada", summary: "Resumen" },
-    channels: { phone: "Llamada telefónica", website: "Llamada desde el sitio web", test: "Llamada de prueba del panel" },
-    notGiven: "No indicado",
-    button: "Abrir la llamada",
-    summaryOnly: "Abra la llamada para leer toda la conversación.",
-    transcript: "Transcripción",
-    speakers: { caller: "Cliente", assistant: "Asistente" },
-    removed: { card: "[número de tarjeta eliminado]", id: "[número de identificación eliminado]" },
-    cut: "La transcripción se detiene aquí porque es larga. La conversación completa está en el archivo adjunto y en la página de la llamada.",
-    reason: { gets: (app, business) => `Recibe este correo porque su cuenta de ${app} recibe un correo después de cada llamada a ${business}.`, copy: "Esta copia se queda en su buzón aunque el panel elimine la transcripción.", stop: "Para dejar de recibir estos correos, vaya a", settings: "Configuración > Notificaciones" },
-    outcome: {
-      booked: (service, at) => `El cliente reservó ${service} para el ${at}.`,
-      scheduling: "El cliente empezó a pedir una cita, pero no se confirmó ninguna.",
-      schedulingWith: (service) => `El cliente habló de reservar ${service}, pero no se confirmó ninguna cita.`,
-      schedulingWithAt: (service, at) => `El cliente habló de reservar ${service} para el ${at}, pero no se confirmó ninguna cita.`,
-      messageTaken: "El cliente dejó un mensaje para que le devuelvan la llamada.",
-      genericService: "una cita",
-      unspecifiedTime: "una hora sin especificar",
-      none: "El cliente hizo preguntas, pero aún no se ha registrado un resultado final.",
-      dispositions: {
-        contactBlocked: "La llamada se bloqueó antes de que respondiera el asistente.",
-        abuse: "La IA finalizó la llamada por comportamiento abusivo.",
-        spam: "La IA finalizó la llamada por ser spam.",
-        transferCompleted: "La llamada se transfirió correctamente.",
-        transferBusy: "Se intentó transferir la llamada, pero la línea de destino estaba ocupada.",
-        transferFailed: "Se intentó transferir la llamada, pero no se completó.",
-        voicemail: "La llamada terminó en el buzón de voz o con un mensaje.",
-        busy: "La llamada terminó porque la línea estaba ocupada.",
-        noAnswer: "La llamada terminó sin respuesta.",
-        technicalIssue: "La llamada terminó por un problema técnico antes de registrar un resultado final.",
-        canceled: "La llamada se canceló antes de registrar un resultado final.",
-        completed: "La llamada terminó, pero no se registró ninguna reserva.",
-      },
-    },
-  },
-  sr: {
-    subject: { transcript: "Transkript poziva", summary: "Rezime poziva", testTranscript: "Transkript probnog poziva", testSummary: "Rezime probnog poziva" },
-    who: { visitor: "posetilac sajta", unknown: "nepoznat pozivalac" },
-    heading: { named: (name) => `Poziv: ${name}`, visitor: "Poziv posetioca sajta", unknown: "Poziv nepoznatog pozivaoca", test: "Probni poziv iz kontrolne table" },
-    labels: { when: "Vreme", length: "Trajanje", caller: "Pozivalac", call: "Poziv", summary: "Rezime" },
-    channels: { phone: "Telefonski poziv", website: "Poziv sa sajta", test: "Probni poziv iz kontrolne table" },
-    notGiven: "Nije navedeno",
-    button: "Otvori poziv",
-    summaryOnly: "Otvorite poziv da biste pročitali ceo razgovor.",
-    transcript: "Transkript",
-    speakers: { caller: "Pozivalac", assistant: "Asistent" },
-    removed: { card: "[broj kartice uklonjen]", id: "[identifikacioni broj uklonjen]" },
-    cut: "Transkript se ovde prekida jer je dugačak. Ceo razgovor je u priloženoj datoteci i na stranici poziva.",
-    reason: { gets: (app, business) => `Ovaj imejl ste dobili jer Vaš ${app} nalog dobija imejl posle svakog poziva upućenog firmi ${business}.`, copy: "Ova kopija ostaje u Vašem sandučetu i kada kontrolna tabla obriše transkript.", stop: "Da ne biste više dobijali ove imejlove, otvorite", settings: "Podešavanja > Obaveštenja" },
-    outcome: {
-      booked: (service, at) => `Pozivalac je zakazao: ${service}, za ${at}.`,
-      scheduling: "Pozivalac je započeo zakazivanje, ali nijedan termin nije potvrđen.",
-      schedulingWith: (service) => `Pozivalac je razgovarao o zakazivanju (${service}), ali nijedan termin nije potvrđen.`,
-      schedulingWithAt: (service, at) => `Pozivalac je razgovarao o zakazivanju (${service}) za ${at}, ali nijedan termin nije potvrđen.`,
-      messageTaken: "Pozivalac je ostavio poruku za povratni kontakt.",
-      genericService: "termin",
-      unspecifiedTime: "neodređeno vreme",
-      none: "Pozivalac je postavljao pitanja, ali konačan ishod još nije zabeležen.",
-      dispositions: {
-        contactBlocked: "Poziv je blokiran pre nego što se asistent javio.",
-        abuse: "AI je prekinuo ovaj poziv kao uvredljiv.",
-        spam: "AI je prekinuo ovaj poziv kao neželjen.",
-        transferCompleted: "Poziv je uspešno preusmeren.",
-        transferBusy: "Pokušano je preusmeravanje, ali je odredišna linija bila zauzeta.",
-        transferFailed: "Pokušano je preusmeravanje, ali nije uspešno završeno.",
-        voicemail: "Poziv se završio govornom poštom ili ostavljenom porukom.",
-        busy: "Poziv je završen jer je linija bila zauzeta.",
-        noAnswer: "Poziv je završen bez odgovora.",
-        technicalIssue: "Poziv je završen zbog tehničkog problema pre nego što je zabeležen konačan ishod.",
-        canceled: "Poziv je otkazan pre nego što je zabeležen konačan ishod.",
-        completed: "Poziv je završen, ali ishod zakazivanja nije zabeležen.",
-      },
-    },
-  },
-};
 
 /** A caller's name as one short line, since it comes from the call. */
 function callerName(email: CallTranscriptEmail): string | null {
@@ -1150,7 +978,11 @@ function callTranscript(app: string, email: CallTranscriptEmail): { content: Ema
     { label: copy.labels.call, value: copy.channels[email.channel] },
     { label: copy.labels.summary, value: outcomeSentence(email) },
   ];
-  const lines = (email.turns ?? []).map((turn) => ({ at: turnTime(turn.atSeconds), speaker: copy.speakers[turn.speaker], text: withoutCardAndIdNumbers(turn.text.trim(), copy.removed) })).filter((line) => line.text);
+  const lines = (email.turns ?? []).map((turn): TranscriptLine => {
+    // A translation repeats a card or ID number as said, so it loses it too.
+    const translation = turn.translation?.trim() ? withoutCardAndIdNumbers(turn.translation.trim(), copy.removed) : "";
+    return { at: turnTime(turn.atSeconds), speaker: copy.speakers[turn.speaker], text: withoutCardAndIdNumbers(turn.text.trim(), copy.removed), ...(translation ? { translation: { label: copy.translation, text: translation } } : {}) };
+  }).filter((line) => line.text);
   const shown = withinBudget(lines, email.locale);
   const cut = shown.length < lines.length;
   const blocks: Block[] = [{ kind: "facts", rows: facts }];
@@ -1320,7 +1152,7 @@ function renderText(content: EmailContent): string {
     else if (block.kind === "button") parts.push(`${block.label}${colon}\n${block.url}`);
     else if (block.kind === "code") parts.push(block.code);
     else if (block.kind === "facts") parts.push(block.rows.map((row) => `${row.label}${colon} ${row.value}`).join("\n"));
-    else if (block.kind === "transcript") parts.push(block.title, ...block.lines.map((line) => `${line.at} ${line.speaker}${colon} ${line.text}`));
+    else if (block.kind === "transcript") parts.push(block.title, ...block.lines.map((line) => `${line.at} ${line.speaker}${colon} ${line.text}${line.translation ? `\n${line.translation.label}${colon} ${line.translation.text}` : ""}`));
     else parts.push(block.text.split("\n").map((line) => `> ${line}`).join("\n"));
   }
   if (content.reason) parts.push(linked(content.reason.text, content.reason.link));
@@ -1348,7 +1180,8 @@ const STYLE = {
 // inline styles to keep the email under Gmail's clipping size. A mail app
 // that drops these still shows each turn, with its speaker in bold.
 const TRANSCRIPT_STYLES = `.t { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: #3D3D3D; }
-      .t i { font-style: normal; font-size: 13px; color: #6B7280; }`;
+      .t i { font-style: normal; font-size: 13px; color: #6B7280; }
+      .t small { font-size: 14px; color: #6B7280; }`;
 
 function blockHtml(block: Block, locale: InterfaceLocale): string {
   switch (block.kind) {
@@ -1369,10 +1202,16 @@ function blockHtml(block: Block, locale: InterfaceLocale): string {
   }
 }
 
-/** One turn, its words in their own direction, as the call page shows them. */
+/**
+ * One turn, its words in their own direction, as the call page shows them,
+ * and its translation in grey under it. A mail app that drops the styles
+ * still sets the translation apart, in smaller type.
+ */
 function transcriptLineHtml(line: TranscriptLine, locale: InterfaceLocale): string {
   // French puts a space before a colon.
-  return `<p class="t"><i>${escapeHtml(line.at)}</i> <b>${escapeHtml(line.speaker)}${locale === "fr" ? "&nbsp;:" : ":"}</b> <span dir="auto">${textHtml(line.text)}</span></p>`;
+  const colon = locale === "fr" ? "&nbsp;:" : ":";
+  const translation = line.translation ? `<br /><small><i>${escapeHtml(line.translation.label)}${colon}</i> <span dir="auto">${textHtml(line.translation.text)}</span></small>` : "";
+  return `<p class="t"><i>${escapeHtml(line.at)}</i> <b>${escapeHtml(line.speaker)}${colon}</b> <span dir="auto">${textHtml(line.text)}</span>${translation}</p>`;
 }
 
 function paragraphHtml(text: string, link: Link | undefined, linkStyle: string): string {

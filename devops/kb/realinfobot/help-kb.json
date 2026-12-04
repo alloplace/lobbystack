@@ -10,6 +10,7 @@
     "onboarding-brand": "The white-label step for a deployment's operator, not a RealInfoBot customer's.",
     "prospect-demo": "Partners' demos for their prospects, which RealInfoBot customers don't use.",
     "claim-demo": "Partners' demos for their prospects, which RealInfoBot customers don't use.",
-    "prospect-demos": "Partners' demos for their prospects, which RealInfoBot customers don't use."
+    "prospect-demos": "Partners' demos for their prospects, which RealInfoBot customers don't use.",
+    "onboarding-industry": "The industry step with starter knowledge, which ships switched off. Remove this line when RealInfoBot turns starter knowledge on."
   }
 }

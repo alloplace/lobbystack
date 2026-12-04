@@ -65,7 +65,8 @@
         "/onboarding/verify-phone/code",
         "/onboarding/plan",
         "/onboarding/number",
-        "/onboarding/attribution"
+        "/onboarding/attribution",
+        "/onboarding/industry"
       ],
       "actions": [
         "create workspace",
@@ -74,6 +75,7 @@
         "configure greeting and locale",
         "select or skip number",
         "submit attribution",
+        "pick an industry or skip its starter knowledge",
         "resume after refresh"
       ],
       "roles": {
@@ -88,9 +90,12 @@
         "apps/admin/src/components/onboarding-knowledge-surface.tsx",
         "apps/admin/src/components/onboarding-greeting-surface.tsx",
         "apps/admin/src/components/onboarding-attribution-surface.tsx",
+        "apps/admin/src/components/onboarding-industry-surface.tsx",
         "apps/admin/app/api/onboarding/stage/route.ts",
         "apps/admin/app/api/onboarding/attribution/route.ts",
-        "packages/domain/src/server/onboarding.ts"
+        "apps/admin/app/api/onboarding/industry/route.ts",
+        "packages/domain/src/server/onboarding.ts",
+        "packages/domain/src/server/onboardingIndustry.ts"
       ],
       "acceptanceTests": [
         "apps/admin/e2e/operator-auth.e2e.ts",
@@ -432,6 +437,12 @@
       "comparison": "frozen-main"
     },
     {
+      "path": "/onboarding/industry",
+      "fixtureState": "onboarding",
+      "state": "default",
+      "comparison": "port-baseline"
+    },
+    {
       "path": "/",
       "fixtureState": "operator",
       "state": "default",
@@ -490,6 +501,24 @@
       "fixtureState": "operator",
       "state": "default",
       "comparison": "frozen-main"
+    },
+    {
+      "path": "/agent/surveys",
+      "fixtureState": "operator",
+      "state": "default",
+      "comparison": "port-baseline"
+    },
+    {
+      "path": "/agent/surveys/[surveyId]",
+      "fixtureState": "operator",
+      "state": "not-found",
+      "comparison": "port-baseline"
+    },
+    {
+      "path": "/agent/surveys/[surveyId]/results",
+      "fixtureState": "operator",
+      "state": "not-found",
+      "comparison": "port-baseline"
     },
     {
       "path": "/integrations",

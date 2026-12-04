@@ -18,12 +18,16 @@
     {
       "speaker": "receptionist",
       "text": "Thanks for calling. How can I help?",
-      "at": "2026-09-22T15:02:13Z"
+      "at": "2026-09-22T15:02:13Z",
+      "language": "en",
+      "translation": null
     },
     {
       "speaker": "caller",
       "text": "I would like to book a cleaning next Tuesday morning.",
-      "at": "2026-09-22T15:02:19Z"
+      "at": "2026-09-22T15:02:19Z",
+      "language": "en",
+      "translation": null
     }
   ]
 }

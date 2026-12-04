@@ -1,7 +1,7 @@
 export { createReceptionistAgent, createTraceReplayAgent, receptionistInstructions, toAiTraceSteps, type ReceptionistAgent, type ReceptionistStreamOptions } from "./agent";
 export { describeAgentFailure, EmptyReplyError, type AgentFailure, type AgentFailureCategory } from "./failure";
 export { buildAgentInstructions, buildLiveInstructions, liveLanguage } from "./instructions";
-export { agentModelId, callSummaryEnvironment, createAgentModel, describeAgentUsage, liveDelegationEnvironment } from "./model";
+export { agentModelId, callSummaryEnvironment, createAgentModel, describeAgentUsage, liveDelegationEnvironment, translationEnvironment } from "./model";
 export { createReceptionistTools, type AgentChannel, type AgentToolContext, type CallControl, type KeypadPasscodeCheck, type KeypadPasscodeOutcome, type LiveChannel } from "./tools";
 export { closeLiveSession, LiveCallController, WRAP_UP_MAX_MS, type DelegationTiming, type DelegationTrace, type GreetingEvent, type LiveCallControllerOptions, type LiveCallSetup, type LiveCallSummary, type LiveCallTimeout, type LiveCallTransferState, type LiveCallTurn, type LiveCallWrapUp, type LiveCallWrapUpSummary } from "./live/callController";
 export { callerIsDone } from "./live/callerDone";
@@ -10,6 +10,9 @@ export { LiveLatencyTracker, type LiveCallLatency } from "./live/latency";
 export { GREETING_RECORDING_TTL_SECONDS, greetingRecordingFailedKey, greetingRecordingInProgressKey, greetingRecordingKey, recordedGreetingEnabled, recordingMs } from "./live/greetingRecording";
 export { recordGreeting } from "./live/greetingRecorder";
 export { buildBrowserSessionConfig, buildPhoneSessionConfig, LIVE_MODEL, LIVE_VOICE } from "./live/session";
+export { surveyCallSetup, surveyCallTakesKeypad } from "./surveyCall";
+export { createSurveyAnswerReader, readSurveyAnswers, type SurveyAnswerReader, type SurveyReading, type SurveyReadingInput } from "./surveyFill";
 export { createBusinessHoursExtractor, extractBusinessHours, type BusinessHoursExtraction, type BusinessHoursExtractor, type BusinessHoursSource, type ExtractedBusinessHours } from "./businessHours";
 export { createBusinessSummarizer, summarizeBusiness, type BusinessSummarizer, type BusinessSummaryResult, type BusinessSummarySource } from "./businessSummary";
 export { createCallSummarizer, hasSummarizableTranscript, summarizeCall, type CallSummarizer, type CallSummaryResult, type CallSummaryTurn } from "./callSummary";
+export { createConversationTranslator, translateConversation, type ConversationTranslationFailure, type ConversationTranslationResult, type ConversationTranslator, type TranslatedTurn, type TranslationInput, type TranslationSpeaker, type TranslationTurn } from "./conversationTranslation";

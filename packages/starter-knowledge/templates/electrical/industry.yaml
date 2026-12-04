@@ -1,0 +1,34 @@
+key: electrical
+version: 1
+order: 7
+group: home_services
+icon: zap
+names:
+  en: Electrical
+  fr: Électricité
+  es: Electricidad
+  sr: Elektroinstalaterske usluge
+summaries:
+  en: Sparks, burning smells, downed lines and outages, permits, panel upgrades and EV chargers.
+  fr: Étincelles, odeurs de brûlé, fils tombés et pannes, permis, panneaux et bornes de recharge.
+  es: Chispas, olor a quemado, cables caídos y apagones, permisos, tableros y cargadores para autos eléctricos.
+  sr: Varničenje, miris paljevine, pali vodovi i nestanci struje, dozvole, table i punjači za električna vozila.
+phrases:
+  en: an electrical contracting business
+  fr: une entreprise d'électricité
+keywords:
+  - electrician
+  - electrical
+  - electrical contractor
+  - wiring
+  - panel
+  - breaker
+  - outlet
+  - lighting
+  - EV charger
+  - generator
+  - électricien
+  - électricité
+  - maître électricien
+  - electricista
+  - električar

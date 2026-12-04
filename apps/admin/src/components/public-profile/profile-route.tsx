@@ -3,8 +3,8 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache, type ReactElement } from "react";
 
-import { getPublicProfilePage } from "@lobbystack/domain";
-import { brandAccentColor, brandLinks, currentBrand, isReceptionistHandle, publicProfilePath, readableTextOn } from "@lobbystack/shared";
+import { followEntryLink, getPublicProfilePage } from "@lobbystack/domain";
+import { brandAccentColor, brandLinks, currentBrand, isReceptionistHandle, normalizeEntryLinkCode, publicProfilePath, readableTextOn } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 
 import { getSession } from "@/lib/auth";
@@ -24,6 +24,11 @@ import { ProfilePage } from "./profile-page";
 // read, the metadata, and the page with its chat's signed receptionist token
 // and the visitor's dropdown. A handle names the receptionist; null is the
 // business page, which the default receptionist answers.
+//
+// A receptionist's page opened from a QR sign of a receptionist that runs a
+// survey has the sign's code in its address, ?via=<code> (app/q/[code]/route.ts).
+// The page checks the code and signs the sign's link into the chat's token,
+// so the survey's response can name the sign (docs/features/surveys.md).
 
 // Business slugs are at most 120 characters, so a longer one is never a page.
 const MAX_SLUG_LENGTH = 120;
@@ -74,24 +79,54 @@ export async function profileRouteMetadata(slug: string, handle: string | null):
   };
 }
 
+/** The page's own parts that its chat's token is signed from. */
+type PageAccess = { businessId: string; widgetKeyId: string | null; receptionistId: string | null };
+
+/** The QR sign a page's address names with ?via=<code>, once the page has checked it: the code as it is stored, and its link. */
+type PageSign = { code: string; entryLinkId: string };
+
+/**
+ * The sign that brought the visitor, when the address names one that opens
+ * this page's receptionist today. A code that is no link, another business's,
+ * or one that opens another receptionist by now is left out, and so is one
+ * that can't be looked up: the page and its chat never wait on it. Looking
+ * counts no scan.
+ */
+async function pageSign(via: string | undefined, access: PageAccess): Promise<PageSign | null> {
+  const code = normalizeEntryLinkCode(via);
+  if (!code || !access.receptionistId) return null;
+  try {
+    const link = await followEntryLink(createWorkerDomainContext(), { code, count: false });
+    return link && link.businessId === access.businessId && link.receptionistId === access.receptionistId ? { code: link.code, entryLinkId: link.entryLinkId } : null;
+  } catch (error) {
+    logEvent("error", "public_profile.entry_link_failed", { businessId: access.businessId, error: error instanceof Error ? error.message : String(error) });
+    return null;
+  }
+}
+
 /**
  * The token the page's chat sends, naming the receptionist that answers the
- * page; only a published page with a chat signs one. A token that can't be
- * signed leaves the chat to the widget key's receptionist rather than the page
- * without a chat.
+ * page, and the QR sign that brought the visitor when the page has one; only
+ * a published page with a chat signs one. A token that can't be signed leaves
+ * the chat to the widget key's receptionist rather than the page without a
+ * chat.
  */
-function pageToken(access: { businessId: string; widgetKeyId: string | null; receptionistId: string | null }, chat: boolean): string | null {
+function pageToken(access: PageAccess, chat: boolean, sign: PageSign | null): string | null {
   if (!chat || !access.widgetKeyId || !access.receptionistId) return null;
   try {
-    return createReceptionistPageToken({ businessId: access.businessId, widgetKeyId: access.widgetKeyId, receptionistId: access.receptionistId });
+    return createReceptionistPageToken({ businessId: access.businessId, widgetKeyId: access.widgetKeyId, receptionistId: access.receptionistId, entryLinkId: sign?.entryLinkId });
   } catch (error) {
     logEvent("error", "public_profile.receptionist_token_failed", { businessId: access.businessId, error: error instanceof Error ? error.message : String(error) });
     return null;
   }
 }
 
-/** The page for the route: the business page with handle null, else the receptionist's. */
-export async function renderProfileRoute(slug: string, handle: string | null): Promise<ReactElement> {
+/**
+ * The page for the route: the business page with handle null, else the
+ * receptionist's. `via` is the address's ?via=, the code of the QR sign that
+ * opened the page.
+ */
+export async function renderProfileRoute(slug: string, handle: string | null, via?: string): Promise<ReactElement> {
   const [loaded, locale, branding] = await Promise.all([loadProfilePage(slug, handle), pageLocale(), loadBranding()]);
   if (!loaded) notFound();
   const { found, now } = loaded;
@@ -101,6 +136,9 @@ export async function renderProfileRoute(slug: string, handle: string | null): P
   const receptionistPage = handle !== null;
   const languageName = serverTranslator(locale, "common", branding.appName);
   const accent = brandAccentColor();
+  // Only a page whose chat gets a token has a use for the sign.
+  const chat = profile.published && Boolean(profile.widgetKey);
+  const sign = chat ? await pageSign(via, access) : null;
   return (
     <ProfilePage
       profile={profile}
@@ -114,9 +152,10 @@ export async function renderProfileRoute(slug: string, handle: string | null): P
       mapsEmbedKey={process.env.GOOGLE_MAPS_EMBED_API_KEY?.trim() || null}
       languageNames={Object.fromEntries(SUPPORTED_LOCALES.map((language) => [language, languageName(LOCALE_LABEL_KEYS[language])])) as Record<SupportedLocale, string>}
       nonce={(await headers()).get(NONCE_HEADER) ?? undefined}
-      receptionistToken={pageToken(access, profile.published && Boolean(profile.widgetKey))}
+      receptionistToken={pageToken(access, chat, sign)}
       picker={receptionistPicker(profile)}
       receptionistPage={receptionistPage}
+      via={sign?.code}
     />
   );
 }

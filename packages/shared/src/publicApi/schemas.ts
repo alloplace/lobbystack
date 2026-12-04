@@ -10,6 +10,7 @@ import { appointmentChangeVerificationModes, bookingModes, CONTACT_PASSCODE_DEFA
 import { widgetPositions } from "../widget";
 import { CONTACT_PASSCODES_MAX_PER_REQUEST, KNOWLEDGE_UPLOAD_MAX_BYTES, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, webhookEventTypes, weekdays } from "./constants";
 import { id, nullableTimestamp, timestamp } from "./primitives";
+import { apiSurveyResponseCohortAssignedSchema, apiSurveyResponseSchema } from "./surveySchemas";
 import { apiBillingCodeTopUpCreateSchema, apiBillingCodeTopUpSchema, apiBillingTopUpSchema, requireTopUpGives } from "./topUpSchemas";
 
 // The v1 public contract. Responses built by packages/domain are typed from
@@ -103,6 +104,7 @@ export const apiBusinessSchema = z.object({
   ai_traces_enabled: z.boolean().describe("Whether each AI turn on calls and website chats keeps a debug trace, read with GET /ai-traces. Off by default."),
   call_transcript_recipients: callTranscriptRecipients.describe("Who on the team can get an email after each call the caller spoke on. nobody: no one. owners_and_admins: owners and admins only, the default. team: everyone on the team. Each person also turns it on for themselves: the call_transcript event in GET /notification-preferences."),
   call_transcript_content: callTranscriptContent.describe("What that email holds. summary: the call's summary and a link to it, the default. transcript: the summary and the whole conversation. Card and ID numbers are taken out of it either way."),
+  translation_locale: locale.nullable().describe(`The language the team reads conversations in: ${localeChoices}. Each call turn and chat or text message in another language gets a translation into it, shown under it on the dashboard and in the email after each call. null: translation is off. en unless changed.`),
   created_at: timestamp,
   updated_at: timestamp,
 });
@@ -117,6 +119,7 @@ export const apiBusinessUpdateSchema = z.strictObject({
   ai_traces_enabled: z.boolean().optional().describe("true keeps a debug trace of each AI turn from now on, for the ai_traces retention period. Traces hold what callers and visitors said. false stops new ones; existing ones expire as usual."),
   call_transcript_recipients: callTranscriptRecipients.optional().describe("Who on the team can get an email after each call. People it leaves out stop getting it from the next call, and their own setting stays as it was."),
   call_transcript_content: callTranscriptContent.optional().describe("transcript sends the whole conversation, and copies stay in people's mailboxes after the call's transcript expires. summary sends the summary and a link."),
+  translation_locale: locale.nullable().optional().describe(`The language conversations are translated into: ${localeChoices}. null turns translation off. Conversations already translated keep their translations; new ones use the new language.`),
 });
 
 const appointmentChangePolicyFields = {
@@ -928,6 +931,8 @@ const notificationEventDescriptions = {
   transfer_failed: "The receptionist tried to transfer a caller to a person, and the transfer didn't complete.",
   website_chat: "A visitor wrote through the website chat widget. At most one alert per chat a day.",
   website_live_chat: "A visitor in the website chat asked to talk with a person. Someone on the team has 3 minutes to reply from Messages before the receptionist offers to take a message.",
+  survey_cohort: "A new response to a survey joined a cohort whose alert is on. One alert for each such cohort the response joins.",
+  survey_burst: "One QR sign brought 10 responses to a survey within an hour, which is many for one sign. At most one alert a day for a sign and a survey.",
   webhook_disabled: "Events stopped going to a webhook endpoint after its deliveries failed for about a day.",
   call_transcript: "After each call the caller spoke on, an email with the call's summary, and the whole conversation when the business's call_transcript_content is transcript. It starts off, goes by email only, so sms is always false, and goes out only while call_transcript.available is true.",
 } as const;
@@ -1138,6 +1143,8 @@ export const apiTranscriptEntrySchema = z.object({
   speaker: z.enum(["caller", "receptionist", "other"]),
   text: z.string(),
   at: timestamp,
+  language: z.string().nullable().describe("The language the turn was spoken in, as an ISO 639 code such as es, once it has been through translation. null before that, or when it couldn't be told."),
+  translation: z.string().nullable().describe("The turn translated into the business's translation_locale. null when it was already in that language, isn't translated yet, or translation is off."),
 });
 
 export const apiCallDetailSchema = apiCallSchema.extend({
@@ -1611,6 +1618,8 @@ export const apiWebhookEventSchemas = {
   "appointment.cancelled": eventEnvelope("appointment.cancelled", apiAppointmentSchema),
   "message.taken": eventEnvelope("message.taken", apiMessageSchema),
   "contact.created": eventEnvelope("contact.created", apiContactSchema),
+  "survey_response.completed": eventEnvelope("survey_response.completed", apiSurveyResponseSchema),
+  "survey_response.cohort_assigned": eventEnvelope("survey_response.cohort_assigned", apiSurveyResponseCohortAssignedSchema),
 } as const;
 
 export const apiWebhookTestEventSchema = eventEnvelope(WEBHOOK_TEST_EVENT_TYPE, z.object({ endpoint_id: id, message: z.string() }));

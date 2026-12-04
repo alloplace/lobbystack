@@ -1,0 +1,38 @@
+# Callers' questions, in their words, each with the guides or FAQs that
+# answer it (faq:<key>).
+- question: Can I leave a message for my agent?
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:reach-agent]
+- question: I saw one of your signs on my street, who's the agent?
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:listing-agent]
+- question: Is the condo in your window still available?
+  answered_by: [faq:availability, guides/01-reaching-an-agent-and-listings.md]
+- question: Can we see the house on Saturday morning?
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:showing]
+- question: I'm with another brokerage and I need to book a showing for my buyers
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:showing]
+- question: We want to sell our house, can someone call us?
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:find-agent]
+- question: What do you think my place would sell for?
+  answered_by: [faq:home-value, guides/01-reaching-an-agent-and-listings.md]
+- question: I'd like to put in an offer today
+  answered_by: [guides/01-reaching-an-agent-and-listings.md, faq:offer]
+- question: I got an email saying the deposit should go to a different account
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:deposit]
+- question: This is the notary's office, we need the deposit confirmation for a closing
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:law-office]
+- question: I lost my copy of the purchase agreement
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:documents]
+- question: I want to speak to the manager about one of your agents
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:complaint]
+- question: I just got my licence, are you taking on new agents?
+  answered_by: [guides/02-deposits-documents-and-the-office.md, faq:join]
+- question: Does your agent work for me or for the seller?
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md]
+- question: How much land transfer tax will I pay?
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md, faq:advice]
+- question: What time do we get the keys on closing day?
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md]
+- question: Is that a good area for families?
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md]
+- question: There's water coming out from under the door of a house you have listed
+  answered_by: [guides/03-advice-closing-and-the-neighbourhood.md]

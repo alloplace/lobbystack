@@ -183,6 +183,88 @@ describe("compileBrands", () => {
     expect(() => compileBrands(withBilling)).toThrow("brands/alloplace/billing.json accounts.maxBusinessesByPlan.starterr");
   });
 
+  describe("starterKnowledge", () => {
+    const industries = ["strata_management", "real_estate_brokerage", "real_estate_agent", "plumbing"];
+    const withOffer = (starterKnowledge: unknown) => {
+      const input = sources();
+      input.brands.alloplace!.file = { appName: "AlloPlace", starterKnowledge };
+      return input;
+    };
+
+    it("leaves a brand without the section out, so it offers every industry", () => {
+      const compiled = compileBrands(sources(), { industries });
+      expect(compiled.starterKnowledge).toEqual({});
+      expect(brandsModuleSource(compiled)).toContain("export const BRAND_STARTER_KNOWLEDGE: Record<string, BrandStarterKnowledge> = {};");
+    });
+
+    it("carries the industries a brand includes, in its order, and the ones it excludes", () => {
+      const included = compileBrands(withOffer({ include: ["real_estate_agent", "real_estate_brokerage"] }), { industries });
+      expect(included.starterKnowledge).toEqual({ alloplace: { include: ["real_estate_agent", "real_estate_brokerage"], exclude: [] } });
+      expect(brandsModuleSource(included)).toContain(`export const BRAND_STARTER_KNOWLEDGE: Record<string, BrandStarterKnowledge> = ${JSON.stringify(included.starterKnowledge, null, 2)};`);
+      expect(compileBrands(withOffer({ exclude: ["plumbing"] }), { industries }).starterKnowledge).toEqual({ alloplace: { include: null, exclude: ["plumbing"] } });
+      expect(compileBrands(withOffer({ include: ["plumbing", "strata_management"], exclude: ["plumbing"] }), { industries }).starterKnowledge.alloplace).toEqual({ include: ["plumbing", "strata_management"], exclude: ["plumbing"] });
+      // The brand's other values are as they were without the section.
+      expect(included.brands.alloplace).toEqual(compileBrands(withOffer(undefined)).brands.alloplace);
+    });
+
+    it("refuses a key no industry has, naming the file and the key", () => {
+      expect(() => compileBrands(withOffer({ include: ["real_estate_agnt"] }), { industries })).toThrow("brands/alloplace/brand.json starterKnowledge.include: no industry has the key real_estate_agnt");
+      expect(() => compileBrands(withOffer({ exclude: ["plumbers"] }), { industries })).toThrow("brands/alloplace/brand.json starterKnowledge.exclude: no industry has the key plumbers");
+      // Without the list of industries, only the shape of a key is checked.
+      expect(compileBrands(withOffer({ include: ["real_estate_agnt"] })).starterKnowledge.alloplace!.include).toEqual(["real_estate_agnt"]);
+    });
+
+    it("refuses lists that leave nothing to offer, an empty include, a key named twice and anything that isn't a key", () => {
+      expect(() => compileBrands(withOffer({ include: ["plumbing"], exclude: ["plumbing"] }), { industries })).toThrow("starterKnowledge: include and exclude together leave no industry to offer");
+      expect(() => compileBrands(withOffer({ exclude: industries }), { industries })).toThrow("starterKnowledge: include and exclude together leave no industry to offer");
+      expect(() => compileBrands(withOffer({ include: [] }), { industries })).toThrow("starterKnowledge.include: name at least one industry");
+      expect(() => compileBrands(withOffer({ include: ["plumbing", "plumbing"] }), { industries })).toThrow("starterKnowledge.include: name each industry once");
+      expect(() => compileBrands(withOffer({ include: ["Real Estate"] }), { industries })).toThrow("starterKnowledge.include.0: an industry's key");
+      expect(() => compileBrands(withOffer({ only: ["plumbing"] }), { industries })).toThrow("brands/alloplace/brand.json starterKnowledge");
+    });
+  });
+
+  describe("surveyTemplates", () => {
+    const surveyTemplates = ["customer_satisfaction", "quick_rating", "showing_feedback", "dining_feedback"];
+    const withOffer = (offer: unknown) => {
+      const input = sources();
+      input.brands.alloplace!.file = { appName: "AlloPlace", surveyTemplates: offer };
+      return input;
+    };
+
+    it("leaves a brand without the section out, so it offers every template", () => {
+      const compiled = compileBrands(sources(), { surveyTemplates });
+      expect(compiled.surveyTemplates).toEqual({});
+      expect(brandsModuleSource(compiled)).toContain("export const BRAND_SURVEY_TEMPLATES: Record<string, BrandSurveyTemplates> = {};");
+    });
+
+    it("carries the templates a brand includes and the ones it excludes", () => {
+      const included = compileBrands(withOffer({ include: ["showing_feedback", "customer_satisfaction"] }), { surveyTemplates });
+      expect(included.surveyTemplates).toEqual({ alloplace: { include: ["showing_feedback", "customer_satisfaction"], exclude: [] } });
+      expect(brandsModuleSource(included)).toContain(`export const BRAND_SURVEY_TEMPLATES: Record<string, BrandSurveyTemplates> = ${JSON.stringify(included.surveyTemplates, null, 2)};`);
+      expect(compileBrands(withOffer({ exclude: ["dining_feedback"] }), { surveyTemplates }).surveyTemplates).toEqual({ alloplace: { include: null, exclude: ["dining_feedback"] } });
+      // The brand's other values are as they were without the section.
+      expect(included.brands.alloplace).toEqual(compileBrands(withOffer(undefined)).brands.alloplace);
+      expect(included.starterKnowledge).toEqual({});
+    });
+
+    it("refuses a key no template has, naming the file and the key", () => {
+      expect(() => compileBrands(withOffer({ include: ["quick_ratings"] }), { surveyTemplates })).toThrow("brands/alloplace/brand.json surveyTemplates.include: no survey template has the key quick_ratings");
+      expect(() => compileBrands(withOffer({ exclude: ["dinner"] }), { surveyTemplates })).toThrow("brands/alloplace/brand.json surveyTemplates.exclude: no survey template has the key dinner");
+      // Without the list of templates, only the shape of a key is checked.
+      expect(compileBrands(withOffer({ include: ["quick_ratings"] })).surveyTemplates.alloplace!.include).toEqual(["quick_ratings"]);
+    });
+
+    it("refuses lists that leave nothing to offer, an empty include, a key named twice and anything that isn't a key", () => {
+      expect(() => compileBrands(withOffer({ include: ["quick_rating"], exclude: ["quick_rating"] }), { surveyTemplates })).toThrow("surveyTemplates: include and exclude together leave no template to offer");
+      expect(() => compileBrands(withOffer({ exclude: surveyTemplates }), { surveyTemplates })).toThrow("surveyTemplates: include and exclude together leave no template to offer");
+      expect(() => compileBrands(withOffer({ include: [] }), { surveyTemplates })).toThrow("surveyTemplates.include: name at least one template");
+      expect(() => compileBrands(withOffer({ include: ["quick_rating", "quick_rating"] }), { surveyTemplates })).toThrow("surveyTemplates.include: name each template once");
+      expect(() => compileBrands(withOffer({ include: ["Quick rating"] }), { surveyTemplates })).toThrow("surveyTemplates.include.0: a survey template's key");
+      expect(() => compileBrands(withOffer({ only: ["quick_rating"] }), { surveyTemplates })).toThrow("brands/alloplace/brand.json surveyTemplates");
+    });
+  });
+
   it("keeps a name with its environment suffix within the length limit", () => {
     const long = sources();
     long.brands.alloplace!.file = { appName: "x".repeat(38), environments: { "dev*": { appNameSuffix: " (dev)" } } };

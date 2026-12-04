@@ -165,6 +165,112 @@ describe("billing provider startup validation", () => {
   });
 });
 
+// The industry pickers offer something other than what was typed, and only the log says why (docs/features/starter-knowledge.md).
+describe("starter knowledge industry offer startup warning", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("NODE_ENV", "production");
+    for (const name of ["BETTER_AUTH_SECRET", "INTERNAL_SERVICE_SECRET", "INTERNAL_SERVICE_TOKEN", "WIDGET_SESSION_SECRET", "ENCRYPTION_KEY", "OTP_HASH_SECRET", "LOCAL_STORAGE_SIGNING_SECRET"]) {
+      vi.stubEnv(name, "strong-production-fixture-secret-12345");
+    }
+    vi.stubEnv("STORAGE_PROVIDER", "local");
+    for (const name of ["STARTER_KNOWLEDGE_ENABLED", "STARTER_KNOWLEDGE_INCLUDE", "STARTER_KNOWLEDGE_EXCLUDE"]) vi.stubEnv(name, undefined);
+    mocks.getDatabase.mockImplementation((role: DatabaseRole) => ownRole(role));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  function offerWarnings(warn: { mock: { calls: unknown[][] } }): Array<Record<string, unknown>> {
+    return warn.mock.calls.map(([line]) => String(line)).filter((line) => line.includes("starter_knowledge.industry_offer")).map((line) => JSON.parse(line) as Record<string, unknown>);
+  }
+
+  it("warns as the admin starts with a key no industry has, and still starts", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubEnv("STARTER_KNOWLEDGE_ENABLED", "true");
+    vi.stubEnv("STARTER_KNOWLEDGE_INCLUDE", "real_estate_agent,real_estate_agnt");
+    await expect(register()).resolves.toBeUndefined();
+    expect(offerWarnings(warn)).toHaveLength(1);
+    expect(offerWarnings(warn)[0]).toMatchObject({ level: "warn", message: "starter_knowledge.industry_offer", reason: "unknown_key", unknown: ["real_estate_agnt"] });
+  });
+
+  it("warns that lists which leave no industry are ignored", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubEnv("STARTER_KNOWLEDGE_ENABLED", "true");
+    vi.stubEnv("STARTER_KNOWLEDGE_INCLUDE", "plumbing");
+    vi.stubEnv("STARTER_KNOWLEDGE_EXCLUDE", "plumbing");
+    await expect(register()).resolves.toBeUndefined();
+    expect(offerWarnings(warn)).toHaveLength(1);
+    expect(offerWarnings(warn)[0]).toMatchObject({ level: "warn", reason: "nothing_left", unknown: [] });
+  });
+
+  it("stays quiet when the lists read as written, and where starter knowledge is off", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubEnv("STARTER_KNOWLEDGE_ENABLED", "true");
+    vi.stubEnv("STARTER_KNOWLEDGE_INCLUDE", "real_estate_agent,real_estate_brokerage");
+    await expect(register()).resolves.toBeUndefined();
+    vi.stubEnv("STARTER_KNOWLEDGE_ENABLED", "false");
+    vi.stubEnv("STARTER_KNOWLEDGE_INCLUDE", "real_estate_agnt");
+    await expect(register()).resolves.toBeUndefined();
+    expect(offerWarnings(warn)).toHaveLength(0);
+  });
+});
+
+// The survey template library offers something other than what was typed, or nothing, and only the log says why (docs/features/surveys.md).
+describe("survey template offer startup warning", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("NODE_ENV", "production");
+    for (const name of ["BETTER_AUTH_SECRET", "INTERNAL_SERVICE_SECRET", "INTERNAL_SERVICE_TOKEN", "WIDGET_SESSION_SECRET", "ENCRYPTION_KEY", "OTP_HASH_SECRET", "LOCAL_STORAGE_SIGNING_SECRET"]) {
+      vi.stubEnv(name, "strong-production-fixture-secret-12345");
+    }
+    vi.stubEnv("STORAGE_PROVIDER", "local");
+    for (const name of ["SURVEY_TEMPLATES_ENABLED", "SURVEY_TEMPLATES_INCLUDE", "SURVEY_TEMPLATES_EXCLUDE"]) vi.stubEnv(name, undefined);
+    mocks.getDatabase.mockImplementation((role: DatabaseRole) => ownRole(role));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  function offerWarnings(warn: { mock: { calls: unknown[][] } }): Array<Record<string, unknown>> {
+    return warn.mock.calls.map(([line]) => String(line)).filter((line) => line.includes("survey_templates.offer")).map((line) => JSON.parse(line) as Record<string, unknown>);
+  }
+
+  it("warns as the admin starts with a key no template has, and still starts", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubEnv("SURVEY_TEMPLATES_ENABLED", "true");
+    vi.stubEnv("SURVEY_TEMPLATES_INCLUDE", "quick_rating,quick_ratings");
+    await expect(register()).resolves.toBeUndefined();
+    expect(offerWarnings(warn)).toHaveLength(1);
+    expect(offerWarnings(warn)[0]).toMatchObject({ level: "warn", message: "survey_templates.offer", reason: "unknown_key", unknown: ["quick_ratings"] });
+  });
+
+  it("warns that lists which leave no template hide the library", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubEnv("SURVEY_TEMPLATES_ENABLED", "true");
+    vi.stubEnv("SURVEY_TEMPLATES_INCLUDE", "quick_rating");
+    vi.stubEnv("SURVEY_TEMPLATES_EXCLUDE", "quick_rating");
+    await expect(register()).resolves.toBeUndefined();
+    expect(offerWarnings(warn)).toHaveLength(1);
+    expect(offerWarnings(warn)[0]).toMatchObject({ level: "warn", reason: "nothing_left", unknown: [] });
+  });
+
+  it("stays quiet when the lists read as written, and where the library is off", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubEnv("SURVEY_TEMPLATES_ENABLED", "true");
+    vi.stubEnv("SURVEY_TEMPLATES_INCLUDE", "quick_rating,how_easy");
+    await expect(register()).resolves.toBeUndefined();
+    vi.stubEnv("SURVEY_TEMPLATES_ENABLED", "false");
+    vi.stubEnv("SURVEY_TEMPLATES_INCLUDE", "quick_ratings");
+    await expect(register()).resolves.toBeUndefined();
+    expect(offerWarnings(warn)).toHaveLength(0);
+  });
+});
+
 // LIVE_MODEL picks the GPT-Live model calls run on; a typo would fail every call.
 describe("GPT-Live model startup validation", () => {
   beforeEach(() => {

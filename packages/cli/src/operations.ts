@@ -16,8 +16,12 @@ import { fieldValue, flagName, jsonArgument, objectFields, type Field } from "./
 export type Column = { key: string; label: string };
 export type Row = Record<string, unknown>;
 
-/** Polls an operation for the same id until the work is done; failed says why it didn't work out, if it didn't. */
-export type WaitSpec = { operation: ApiOperationId; param: string; done(data: Row): boolean; failed(data: Row): string | undefined };
+/**
+ * Polls an operation until the work is done, for the same id in param, or
+ * without one for an operation that reads the business's only one; failed
+ * says why it didn't work out, if it didn't.
+ */
+export type WaitSpec = { operation: ApiOperationId; param?: string; done(data: Row): boolean; failed(data: Row): string | undefined };
 
 export type OperationSpec = {
   operation: ApiOperationId;
@@ -99,9 +103,9 @@ export async function waitUntilDone(client: Client, wait: WaitSpec, first: Row, 
   const started = Date.now();
   let current = first;
   while (!wait.done(current)) {
-    if (Date.now() - started > WAIT_LIMIT_MS) throw new CliError(`It still isn't done after ${WAIT_LIMIT_MS / 60_000} minutes. Check again later; its id is ${String(current.id)}.`, exitCodes.failed);
+    if (Date.now() - started > WAIT_LIMIT_MS) throw new CliError(`It still isn't done after ${WAIT_LIMIT_MS / 60_000} minutes. Check again later${wait.param ? `; its id is ${String(current.id)}` : ""}.`, exitCodes.failed);
     await sleep(WAIT_INTERVAL_MS);
-    current = (await client.call(wait.operation as never, { params: { [wait.param]: String(current.id) } } as never) as unknown as { data: Row }).data;
+    current = (await client.call(wait.operation as never, (wait.param ? { params: { [wait.param]: String(current.id) } } : {}) as never) as unknown as { data: Row }).data;
   }
   return current;
 }

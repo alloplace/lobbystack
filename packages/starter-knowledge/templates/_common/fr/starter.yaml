@@ -1,0 +1,47 @@
+# Ce que chaque secteur reçoit, en français : les réponses gérées, écrites à
+# partir des données de l'entreprise et réécrites quand elles changent, et la
+# règle de sécurité commune. Traduit de l'anglais ; à faire relire par une
+# personne francophone avant la mise en service (voir le README du paquet).
+knowledge:
+  faqs:
+    - key: contact
+      managed: true
+      question: Comment joindre {{business.name}} ?
+      answer: >-
+        {{#business.phone}}Vous pouvez appeler {{business.name}} au {{business.phone}}.{{/business.phone}}
+        {{#business.email}}L'adresse courriel est {{business.email}}.{{/business.email}}
+        {{#business.website}}Le site Web est {{business.website}}.{{/business.website}}
+        La réceptionniste répond aux appels et aux messages à toute heure et
+        transmet chaque message à l'équipe, qui répond dès que possible.
+    - key: hours
+      managed: true
+      question: Quelles sont les heures d'ouverture de {{business.name}} ?
+      answer: >-
+        {{#business.hours}}Les heures d'ouverture de {{business.name}} sont :
+        {{business.hours}} En dehors de ces heures, la réceptionniste répond
+        quand même et prend un message pour l'équipe.{{/business.hours}}{{^business.hours}}L'équipe
+        confirme ses disponibilités. La réceptionniste répond aux appels et aux
+        messages à toute heure et les transmet.{{/business.hours}}
+    - key: location
+      managed: true
+      question: Où se trouve {{business.name}}, et quel secteur desservez-vous ?
+      answer: >-
+        {{#business.city}}{{business.name}} est situé à {{business.city}}.{{/business.city}}
+        C'est l'équipe qui confirme si elle dessert une adresse donnée : la
+        réceptionniste prend l'adresse et la transmet.
+    - key: about
+      managed: true
+      question: Quel type d'entreprise est {{business.name}} ?
+      answer: >-
+        {{business.name}} est {{industry.phrase}}.{{#business.website}} Pour en
+        savoir plus sur l'entreprise : {{business.website}}.{{/business.website}}
+rules:
+  - key: danger
+    title: Quelqu'un est peut-être en danger
+    content: >-
+      Si quelqu'un est peut-être en danger en ce moment, par exemple un
+      incendie, de la fumée, une odeur de gaz, ou une personne blessée,
+      inconsciente ou qui ne respire pas, dites à l'appelant de composer le 911
+      tout de suite, de l'extérieur s'il sent une odeur de gaz. Ne le gardez
+      pas en ligne et ne posez pas de questions d'abord. Laissez ensuite à l'équipe un message urgent avec le numéro
+      d'où il a appelé.

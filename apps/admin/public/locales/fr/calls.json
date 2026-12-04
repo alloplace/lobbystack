@@ -151,7 +151,24 @@
     },
     "blocking": {
       "badge": "Bloqué",
-      "blockedAtInline": "Bloqué le {{time}}"
+      "blockedAtInline": "Bloqué le {{time}}",
+      "blockedByReceptionistInline": "Bloqué par votre réceptionniste le {{time}}",
+      "callBadge": "Appel bloqué",
+      "callBlockedInline": "Ce numéro était bloqué quand l'appel est arrivé.",
+      "blockAction": "Bloquer le numéro",
+      "unblockAction": "Débloquer le numéro",
+      "blockTitle": "Bloquer ce numéro ?",
+      "blockDescription": "Les appels du numéro {{number}} seront refusés avant que votre réceptionniste ne réponde, et ses SMS ne recevront ni réponse ni alerte. Vous pourrez le débloquer ici ou dans Contacts.",
+      "blockConfirm": "Bloquer le numéro",
+      "blockSuccess": "Numéro bloqué.",
+      "unblockTitle": "Débloquer ce numéro ?",
+      "unblockDescription": "Les appels du numéro {{number}} parviendront de nouveau à votre réceptionniste, et ses SMS à votre équipe.",
+      "unblockConfirm": "Débloquer le numéro",
+      "unblockSuccess": "Numéro débloqué.",
+      "cancel": "Annuler",
+      "updateFailed": "Impossible de mettre à jour le blocage.",
+      "ownNumber": "C'est l'un des numéros de votre entreprise : il ne peut pas être bloqué.",
+      "noNumber": "Cet appel n'a pas de numéro de téléphone à bloquer."
     },
     "archive": {
       "action": "Archiver",
@@ -166,6 +183,17 @@
       "restore": "Restaurer",
       "restored": "Appel restauré.",
       "restoreFailed": "Impossible de restaurer l'appel."
+    },
+    "delete": {
+      "action": "Supprimer",
+      "title": "Supprimer cet appel ?",
+      "description": "L'appel est supprimé définitivement, avec sa transcription, son enregistrement, son résumé, ses tâches de suivi et les messages pris pendant l'appel. Votre consommation et votre facture ne changent pas. Pour seulement le masquer dans Appels, archivez-le.",
+      "descriptionCallerOnly": "L'appel est supprimé définitivement, avec sa transcription, son enregistrement, son résumé, ses tâches de suivi et les messages pris pendant l'appel, ainsi que le contact de l'appelant si c'est son seul appel. Votre consommation et votre facture ne changent pas.",
+      "cancel": "Annuler",
+      "confirm": "Supprimer l'appel",
+      "done": "Appel supprimé.",
+      "failed": "Impossible de supprimer l'appel.",
+      "inProgress": "Cet appel est encore en cours. Vous pourrez le supprimer une fois qu'il sera terminé."
     },
     "details": {
       "outcomeTitle": "Résultat",

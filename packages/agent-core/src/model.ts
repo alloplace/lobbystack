@@ -11,8 +11,10 @@ const REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh"] 
 type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 const SERVICE_TIERS = ["auto", "default", "flex", "priority"] as const;
 type ServiceTier = (typeof SERVICE_TIERS)[number];
-// OpenAI bills priority processing (Fast mode) at twice the standard rates.
+// OpenAI bills priority processing (Fast mode) at twice the standard rates,
+// and flex processing at half.
 const PRIORITY_PRICE_MULTIPLIER = 2;
+const FLEX_PRICE_MULTIPLIER = 0.5;
 
 function serviceTier(environment: AgentModelEnvironment): ServiceTier | undefined {
   const value = environment.AI_CHAT_SERVICE_TIER?.trim();
@@ -68,7 +70,8 @@ export function describeAgentUsage(raw: LanguageModelUsage | undefined, latencyM
   const source = environment.AI_CHAT_PRICING_SOURCE?.trim();
   const effective = environment.AI_CHAT_PRICING_EFFECTIVE_DATE?.trim();
   if (input === undefined || output === undefined || !version || !source || !effective) return usage;
-  const multiplier = usesOpenAI(environment) && serviceTier(environment) === "priority" ? PRIORITY_PRICE_MULTIPLIER : 1;
+  const tier = usesOpenAI(environment) ? serviceTier(environment) : undefined;
+  const multiplier = tier === "priority" ? PRIORITY_PRICE_MULTIPLIER : tier === "flex" ? FLEX_PRICE_MULTIPLIER : 1;
   return {
     ...usage,
     totalCostUsd: costUsd(usage, { input, cachedInput: cachedInput!, output }) * multiplier,
@@ -92,7 +95,7 @@ const DEFAULT_TASK_REASONING_EFFORT: ReasoningEffort = "low";
 // so they only price work that runs on that same model.
 function taskEnvironment(
   environment: AgentModelEnvironment,
-  prefix: "AI_SUMMARY" | "AI_DELEGATION",
+  prefix: "AI_SUMMARY" | "AI_DELEGATION" | "AI_TRANSLATION",
   defaultServiceTier?: ServiceTier,
 ): AgentModelEnvironment {
   const chatModel = agentModelId(environment).model;
@@ -119,6 +122,19 @@ export function callSummaryEnvironment(environment: AgentModelEnvironment = proc
   return taskEnvironment(environment, "AI_SUMMARY");
 }
 
+// Translations of calls and chats run on the summary's model unless
+// AI_TRANSLATION_MODEL names another, with their own reasoning effort (low by
+// default). Nobody waits on them, so AI_TRANSLATION_SERVICE_TIER can put them
+// on OpenAI's flex tier at half the price; unset, they keep the chat's tier,
+// as summaries do.
+export function translationEnvironment(environment: AgentModelEnvironment = process.env): AgentModelEnvironment {
+  const model = environment.AI_TRANSLATION_MODEL?.trim() || environment.AI_SUMMARY_MODEL?.trim();
+  const task = taskEnvironment({ ...environment, ...(model ? { AI_TRANSLATION_MODEL: model } : {}) }, "AI_TRANSLATION");
+  const tier = environment.AI_TRANSLATION_SERVICE_TIER?.trim();
+  if ((SERVICE_TIERS as readonly string[]).includes(tier ?? "")) task.AI_CHAT_SERVICE_TIER = tier;
+  return task;
+}
+
 // The agent behind a GPT-Live call answers while the caller waits in silence,
 // and each step on high reasoning costs seconds. Website chat keeps AI_CHAT_*.
 // OpenAI's GPT-Live guide suggests priority processing for latency-sensitive
@@ -130,7 +146,7 @@ export function liveDelegationEnvironment(environment: AgentModelEnvironment = p
 /**
  * Runs one structured-output call on the call-summary model (AI_SUMMARY_*)
  * and reports its usage. Business summaries, business hours and call
- * summaries share it.
+ * summaries share it, and translations with their own task environment.
  */
 export async function generateSummaryObject<SCHEMA extends z.ZodType>(input: {
   model: LanguageModel;
@@ -141,6 +157,8 @@ export async function generateSummaryObject<SCHEMA extends z.ZodType>(input: {
   timeoutMs: number;
   abortSignal?: AbortSignal | undefined;
   environment?: AgentModelEnvironment | undefined;
+  /** Which task's model and prices the usage names; the call summary's by default. */
+  task?: ((environment: AgentModelEnvironment) => AgentModelEnvironment) | undefined;
 }): Promise<{ output: z.infer<SCHEMA>; usage: AiUsage }> {
   const startedAt = performance.now();
   const result = await generateText({
@@ -152,7 +170,7 @@ export async function generateSummaryObject<SCHEMA extends z.ZodType>(input: {
     timeout: input.timeoutMs,
     ...(input.abortSignal ? { abortSignal: input.abortSignal } : {}),
   });
-  const usage = describeAgentUsage(result.totalUsage, performance.now() - startedAt, callSummaryEnvironment(input.environment ?? process.env));
+  const usage = describeAgentUsage(result.totalUsage, performance.now() - startedAt, (input.task ?? callSummaryEnvironment)(input.environment ?? process.env));
   return { output: result.output as z.infer<SCHEMA>, usage };
 }
 
@@ -161,6 +179,13 @@ export function createSummaryModel(environment: AgentModelEnvironment = process.
   const summary = callSummaryEnvironment(environment);
   const model = createAgentModel(summary);
   return model ? { model, modelId: agentModelId(summary) } : undefined;
+}
+
+/** The translation model (AI_TRANSLATION_*) and its id, or undefined when no text model is configured. */
+export function createTranslationModel(environment: AgentModelEnvironment = process.env): { model: LanguageModel; modelId: { provider: string; model: string } } | undefined {
+  const translation = translationEnvironment(environment);
+  const model = createAgentModel(translation);
+  return model ? { model, modelId: agentModelId(translation) } : undefined;
 }
 
 // OpenAI itself gets the Responses API: its reasoning models only accept

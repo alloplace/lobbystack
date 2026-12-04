@@ -17,6 +17,7 @@ import enOnboarding from "../../public/locales/en/onboarding.json";
 import enProfile from "../../public/locales/en/profile.json";
 import enReceptionists from "../../public/locales/en/receptionists.json";
 import enSettings from "../../public/locales/en/settings.json";
+import enSurveys from "../../public/locales/en/surveys.json";
 import enWidget from "../../public/locales/en/widget.json";
 import frAdmin from "../../public/locales/fr/admin.json";
 import frAffiliate from "../../public/locales/fr/affiliate.json";
@@ -35,6 +36,7 @@ import frOnboarding from "../../public/locales/fr/onboarding.json";
 import frProfile from "../../public/locales/fr/profile.json";
 import frReceptionists from "../../public/locales/fr/receptionists.json";
 import frSettings from "../../public/locales/fr/settings.json";
+import frSurveys from "../../public/locales/fr/surveys.json";
 import frWidget from "../../public/locales/fr/widget.json";
 import esAdmin from "../../public/locales/es/admin.json";
 import esAffiliate from "../../public/locales/es/affiliate.json";
@@ -53,6 +55,7 @@ import esOnboarding from "../../public/locales/es/onboarding.json";
 import esProfile from "../../public/locales/es/profile.json";
 import esReceptionists from "../../public/locales/es/receptionists.json";
 import esSettings from "../../public/locales/es/settings.json";
+import esSurveys from "../../public/locales/es/surveys.json";
 import esWidget from "../../public/locales/es/widget.json";
 import srAdmin from "../../public/locales/sr/admin.json";
 import srAffiliate from "../../public/locales/sr/affiliate.json";
@@ -71,6 +74,7 @@ import srOnboarding from "../../public/locales/sr/onboarding.json";
 import srProfile from "../../public/locales/sr/profile.json";
 import srReceptionists from "../../public/locales/sr/receptionists.json";
 import srSettings from "../../public/locales/sr/settings.json";
+import srSurveys from "../../public/locales/sr/surveys.json";
 import srWidget from "../../public/locales/sr/widget.json";
 
 /**
@@ -96,6 +100,7 @@ export const localeResources: Record<SupportedLocale, Record<string, Record<stri
     profile: enProfile,
     receptionists: enReceptionists,
     settings: enSettings,
+    surveys: enSurveys,
     widget: enWidget,
   },
   fr: {
@@ -116,6 +121,7 @@ export const localeResources: Record<SupportedLocale, Record<string, Record<stri
     profile: frProfile,
     receptionists: frReceptionists,
     settings: frSettings,
+    surveys: frSurveys,
     widget: frWidget,
   },
   es: {
@@ -136,6 +142,7 @@ export const localeResources: Record<SupportedLocale, Record<string, Record<stri
     profile: esProfile,
     receptionists: esReceptionists,
     settings: esSettings,
+    surveys: esSurveys,
     widget: esWidget,
   },
   sr: {
@@ -156,6 +163,7 @@ export const localeResources: Record<SupportedLocale, Record<string, Record<stri
     profile: srProfile,
     receptionists: srReceptionists,
     settings: srSettings,
+    surveys: srSurveys,
     widget: srWidget,
   },
 };

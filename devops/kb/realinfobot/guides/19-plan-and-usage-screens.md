@@ -1,6 +1,6 @@
 # RealInfoBot Plan and Usage screens
 
-What the **Plan** and **Usage** tabs in **Settings** show in RealInfoBot, where you buy listing packs and top-ups and follow what's left. RealInfoBot sells the free plan, listing packs paid once and top-ups, with no subscriptions, so these screens never show monthly billing, a spending cap or a subscription to manage.
+What the **Plan** and **Usage** tabs in **Settings** show in RealInfoBot, where you buy listing packs and top-ups and follow what's left. RealInfoBot sells listing packs paid once and top-ups, with no subscriptions, so these screens never show monthly billing, a spending cap or a subscription to manage.
 
 ## What does the Plan screen show?
 
@@ -12,7 +12,7 @@ Open **Settings** in the sidebar and select the **Plan** tab, at https://ca.real
 - **Top-ups**: extra minutes or other allowances on top of your plan, with what's left and when each ends.
 - **Buy a top-up**: the **100 extra minutes** card with its **Buy** button, for owners and admins.
 - **Have a promo code?**: where a top-up code from RealInfoBot is added.
-- **Upgrade plan**: the button that opens the free plan and the listing packs.
+- **Upgrade plan**: the button that opens the listing packs.
 - **Transaction history**: the business's 20 most recent orders and refunds, with **Invoice** links, for owners and admins.
 
 There's no **Manage subscription** button, because nothing renews: Polar emails your receipt when you pay.
@@ -21,7 +21,7 @@ Also asked as: plan page, billing page, my plan, current plan, subscription page
 
 ## How do I buy a pack from the Plan screen?
 
-Select **Upgrade plan** under **Your plan**. The dialog shows the free plan and a card for each pack, each with its price, how long it lasts, what it includes and a button: **Add it to your listing** for the 1-listing pack, **Get 3 listings** and **Get 6 listings** for the others. Select one and pay on Polar's secure payment page, where a discount code can be entered. When you come back, a message says the pack was added, and it shows under **Your plan**. While you hold packs, the free plan's card reads **When your packs end**, because the business returns to it then.
+Select **Upgrade plan** under **Your plan**. The dialog shows a card for each pack, each with its price, how long it lasts, what it includes and a button: **Add it to your listing** for the 1-listing pack, **Get 3 listings** and **Get 6 listings** for the others. Select one and pay on Polar's secure payment page, where a discount code can be entered. When you come back, a message says the pack was added, and it shows under **Your plan**. Once all your packs have ended, the business returns to the free plan.
 
 A greyed out button has a note under it saying why it can't be bought now, such as when you aren't an owner or admin.
 

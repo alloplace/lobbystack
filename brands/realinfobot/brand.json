@@ -16,6 +16,24 @@
     "dev*": { "appNameSuffix": " (dev)", "indexing": false },
     "test*": { "appNameSuffix": " (test)", "indexing": false }
   },
+  "starterKnowledge": {
+    "include": ["real_estate_agent", "real_estate_brokerage"]
+  },
+  "surveyTemplates": {
+    "include": [
+      "customer_satisfaction",
+      "recommend_score",
+      "how_easy",
+      "how_did_you_hear",
+      "problem_follow_up",
+      "why_customers_leave",
+      "event_feedback",
+      "quick_rating",
+      "showing_feedback",
+      "open_house_visitors",
+      "after_the_sale"
+    ]
+  },
   "signInPage": {
     "headline": {
       "en": "The AI receptionist for real estate agents.",

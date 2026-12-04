@@ -7,6 +7,7 @@ import { CliError, errorJson, exitCodes } from "./errors";
 import { defaultSleep, operationCommand, showRecord, waitUntilDone, type Column, type OperationSpec, type Row } from "./operations";
 import { formatTable, print } from "./output";
 import { LOG_DIR_VARIABLE, logFolder, saveLog } from "./searchLog";
+import { starterRemoved, starterStatus, starterUpgrade, starterWait } from "./starter";
 import { readUploadFile, uploadKnowledgeFile } from "./upload";
 import { userAgent, version } from "./version";
 import { checkoutWait, claimWait, packCheckoutWait, sourceWait, subscriptionChangeWait, topUpCheckoutWait } from "./waits";
@@ -532,6 +533,13 @@ export const groups: Record<string, Group> = Object.fromEntries([
     "add-rule": { operation: "createWebsiteRule" },
     "remove-rule": { operation: "deleteWebsiteRule" },
   }),
+  group("starter", "Industry starter knowledge: the industries on offer, the business's starter knowledge, and with an operator key moving businesses to an industry's new version.", {
+    industries: { operation: "listStarterIndustries", columns: columns("key", "name", "group", "version", "languages") },
+    status: { operation: "getStarterKnowledge", show: starterStatus },
+    apply: { operation: "applyStarterKnowledge", args: ["industry"], wait: starterWait, show: starterStatus },
+    remove: { operation: "removeStarterKnowledge", show: starterRemoved },
+    upgrade: starterUpgrade,
+  }),
   group("billing", "The plan, its checkout, prepaid packs, top-ups on sale, cancelling and the spending cap, and with an operator key the deployment's billing catalog, promo codes and top-up grants.", {
     status: { operation: "getBilling", show: billingStatus },
     plans: { operation: "listBillingPlans", show: planTable },
@@ -639,5 +647,19 @@ export const groups: Record<string, Group> = Object.fromEntries([
   }),
   group("messages", "Messages the receptionist took for the team.", {
     list: { operation: "listMessages", columns: columns("id", "created_at", "status", "urgency", "caller_name", "title") },
+  }),
+  group("surveys", "The surveys receptionists run on calls and in chats, and the responses to them: add, change, publish, pause and archive them.", {
+    list: { operation: "listSurveys", columns: columns("id", "name", "status", "question_count", "repeat_days", "updated_at") },
+    get: { operation: "getSurvey" },
+    add: { operation: "createSurvey", args: ["name"] },
+    update: { operation: "updateSurvey" },
+    publish: { operation: "publishSurvey" },
+    pause: { operation: "pauseSurvey" },
+    resume: { operation: "resumeSurvey" },
+    archive: { operation: "archiveSurvey" },
+    restore: { operation: "restoreSurvey" },
+    remove: { operation: "deleteSurvey" },
+    responses: { operation: "listSurveyResponses", columns: columns("id", "started_at", "status", "channel", "language", "test") },
+    response: { operation: "getSurveyResponse" },
   }),
 ]);

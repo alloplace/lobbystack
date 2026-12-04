@@ -2,12 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
-const mocks = vi.hoisted(() => ({ transaction: vi.fn(), enqueue: vi.fn() }));
+const mocks = vi.hoisted(() => ({ transaction: vi.fn(), enqueue: vi.fn(), surveyResponses: vi.fn() }));
 vi.mock("@lobbystack/db", async (original) => ({
   ...(await original<typeof import("@lobbystack/db")>()),
   withBusinessTransaction: mocks.transaction, enqueueOutbox: mocks.enqueue,
 }));
 vi.mock("./notifications", () => ({ queueOperatorAlertInTransaction: vi.fn() }));
+// What it deletes, and what becomes of a deleted response's repeats, is checked against PostgreSQL (surveys/surveyRetention.integration.test.ts).
+vi.mock("./surveys/surveyRetention", async (original) => ({
+  ...(await original<typeof import("./surveys/surveyRetention")>()),
+  deleteExpiredSurveyResponsesInTransaction: mocks.surveyResponses,
+}));
 
 import { aiTraceContexts, aiTraces, conversations, conversationSessions, entryLinkDailyScans, inboxItems, messages, transcripts, unansweredQuestions } from "@lobbystack/db";
 import { appendMessage } from "./conversations";
@@ -55,6 +60,7 @@ beforeEach(() => {
     } }),
   };
   mocks.transaction.mockImplementation(async (_db, _scope, run) => run(tx));
+  mocks.surveyResponses.mockResolvedValue(4);
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
@@ -102,10 +108,10 @@ describe("approved content retention", () => {
     await appendMessage(context, { businessId: "business", conversationId: "conversation", body: "test", direction: "inbound", channel: "sms" });
     expect(inserts.find((entry) => entry.table === messages)?.values.contentExpiresAt).toEqual(new Date("2030-01-31T00:00:00Z"));
   });
-  it("scrubs body and media together and resets the expiry marker", async () => {
+  it("scrubs body, media and translation together and resets the expiry marker", async () => {
     await runPrivacyRetentionSweep(context, { businessId: "business", now });
     const scrub = updates.find((entry) => entry.table === messages)!;
-    expect(scrub.values).toMatchObject({ body: "[content expired]", media: null, contentExpiresAt: null });
+    expect(scrub.values).toMatchObject({ body: "[content expired]", media: null, translation: null, contentExpiresAt: null });
     const query = new PgDialect().sqlToQuery(scrub.where!);
     expect(query.sql).toContain('"messages"."business_id"');
     expect(query.sql).toContain('"messages"."content_expires_at" <');
@@ -113,11 +119,13 @@ describe("approved content retention", () => {
   it("keeps automatic content deletion disabled while follow-up, notification and QR scan sweeps still run", async () => {
     vi.stubEnv("CONTENT_RETENTION_ENABLED", "false");
     const result = await runPrivacyRetentionSweep(context, { businessId: "business", now });
-    expect(result).toMatchObject({ scrubbedMessages: 0, deletedTranscripts: 0, queuedRecordings: 0, scrubbedFollowUps: 0, scrubbedOperatorDeliveries: 1, deletedEntryLinkScanDays: 1 });
+    expect(result).toMatchObject({ scrubbedMessages: 0, deletedTranscripts: 0, queuedRecordings: 0, scrubbedFollowUps: 0, scrubbedOperatorDeliveries: 1, deletedEntryLinkScanDays: 1, deletedSurveyResponses: 0 });
     expect(updates.some((entry) => entry.table === messages)).toBe(false);
     expect(updates.some((entry) => entry.table === inboxItems)).toBe(false);
     // Only QR link scan counts, which carry nothing about the visitor, are deleted.
     expect(deletes.map((entry) => entry.table)).toEqual([entryLinkDailyScans]);
+    // A survey's responses hold what people answered, in their own words, so they stay.
+    expect(mocks.surveyResponses).not.toHaveBeenCalled();
     expect(selectCalls).toBe(0);
     expect(mocks.enqueue).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ topic: "privacy.deleteRecording" }));
   });
@@ -169,6 +177,15 @@ describe("approved content retention", () => {
     expect(query.sql).toContain('"entry_link_daily_scans"."day" < (');
     expect(query.sql).toContain("make_interval(months => ");
     expect(query.params).toEqual(["business", "2030-01-01", 13]);
+  });
+  it("deletes survey responses past the months they are kept, by the sweep's own clock and in its transaction", async () => {
+    const result = await runPrivacyRetentionSweep(context, { businessId: "business", now });
+    expect(result.deletedSurveyResponses).toBe(4);
+    expect(mocks.surveyResponses).toHaveBeenCalledTimes(1);
+    const [tx, input] = mocks.surveyResponses.mock.calls[0]!;
+    expect(input).toEqual({ businessId: "business", now });
+    // The same transaction the transcripts are deleted in.
+    expect(typeof (tx as { delete?: unknown }).delete).toBe("function");
   });
 
   it("uses the same media scrub in the scheduled sweep", async () => {

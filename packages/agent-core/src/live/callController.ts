@@ -14,6 +14,7 @@ import { CALL_ENDING, DIRECT_ANSWER_TOOLS, directToolAnswer, fitToAppend, type D
 import { saysGoodbye } from "./goodbye";
 import { greetingCommand, openingAfterCallerCommand } from "./greeting";
 import { recordingMs } from "./greetingRecording";
+import { KeypadAnswers, type KeypadAnswerRules } from "./keypadAnswers";
 import { LiveLatencyTracker, type LiveCallLatency } from "./latency";
 
 type Turn = { role: "caller" | "receptionist"; text: string; endMs: number };
@@ -191,6 +192,10 @@ export type LiveCallSetup = {
    * masked until the setup arrives, since the business may take PINs.
    */
   maskKeypad?: boolean;
+  /** Key presses that are answers, which GPT-Live is told since it never hears a key, as on a survey with keypad questions (keypadAnswers.ts). */
+  keypadAnswers?: KeypadAnswerRules;
+  /** How long GPT-Live's last words may take once the caller is done, when they are longer than a goodbye, as a survey's closing. Never under CALLER_DONE_MAX_MS. */
+  lastWordsMaxMs?: number;
 };
 
 export type LiveCallControllerOptions = {
@@ -546,6 +551,8 @@ export class LiveCallController {
   private passcodeNotices = 0;
   private latestPasscode: string | undefined;
   private maskKeypad: boolean;
+  private keypadAnswers: KeypadAnswers | undefined;
+  private callerDoneMaxMs = CALLER_DONE_MAX_MS;
   // The session timeline, to tell when the receptionist's audio has played out.
   private timelineOrigin: number | undefined;
   // The receptionist's speech, from output transcript text: where it ends on
@@ -585,6 +592,8 @@ export class LiveCallController {
     this.ready.then((setup) => {
       this.callerDone = setup.callerDone;
       this.maskKeypad = setup.maskKeypad === true;
+      this.callerDoneMaxMs = Math.max(CALLER_DONE_MAX_MS, setup.lastWordsMaxMs ?? 0);
+      if (setup.keypadAnswers) this.keypadAnswers = new KeypadAnswers(setup.keypadAnswers, { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 });
     }, () => this.endSession());
   }
 
@@ -654,6 +663,7 @@ export class LiveCallController {
       }
       const now = this.timelineNow();
       this.appendTranscript("caller", this.maskKeypad ? " [pressed a key]" : ` [pressed ${event.event}]`, now, now);
+      this.keypadAnswers?.press(event.event);
     });
     // OpenAI documents these for outbound SIP legs. A REFER makes the carrier
     // dial one, so after a REFER they report whether the destination answered.
@@ -1137,12 +1147,12 @@ export class LiveCallController {
    * Ends the call once the caller is done: GPT-Live handed the call to the
    * agent, which ended it. The hangup waits until the request is answered,
    * GPT-Live's goodbye after that answer has played (or it stayed silent for
-   * GOODBYE_START_MS), and both sides have been quiet for
-   * CALLER_DONE_QUIET_MS, or CALLER_DONE_MAX_MS at most. When the caller
-   * speaks after that request, even before the agent ended the call, the
-   * caller check decides; without one, or when they want more, or on another
-   * request, it's cancelled and the call goes on. `onCancelled` runs then, or
-   * at once when the call can't end this way.
+   * GOODBYE_START_MS), and both sides have been quiet for CALLER_DONE_QUIET_MS,
+   * or CALLER_DONE_MAX_MS at most, or the setup's longer lastWordsMaxMs. When
+   * the caller speaks after that request, even before the agent ended the
+   * call, the caller check decides; without one, or when they want more, or on
+   * another request, it's cancelled and the call goes on. `onCancelled` runs
+   * then, or at once when the call can't end this way.
    */
   endWhenCallerDone(onCancelled?: () => void): void {
     if (this.ending || this.finished || this.pendingHangup) return;
@@ -1185,7 +1195,7 @@ export class LiveCallController {
     const answeredAt = Math.max(this.lastAnswerSentAt ?? 0, hangup.requestedAt);
     const saidGoodbye = hangup.goodbyeSaid === true || this.lastSpeechAt >= answeredAt || now - answeredAt > GOODBYE_START_MS;
     const done = this.runningDelegations === 0 && saidGoodbye && now - quietSince >= CALLER_DONE_QUIET_MS;
-    if (!done && now - Math.max(hangup.requestedAt, this.lastCallerAt) < CALLER_DONE_MAX_MS) {
+    if (!done && now - Math.max(hangup.requestedAt, this.lastCallerAt) < this.callerDoneMaxMs) {
       setTimeout(() => this.hangUpWhenQuiet(hangup), GOODBYE_POLL_MS);
       return;
     }
@@ -1761,6 +1771,7 @@ export class LiveCallController {
     if (!sessionClosed && !this.finalizeTimer && !leaveSession) this.endWithoutSideband();
     for (const timer of [this.silenceTimer, this.durationTimer, this.topUpTimer, this.limitWarningTimer, this.greetingTimer, this.recordingTimer, this.lateAttachTimer, this.finalizeTimer, this.firstEventTimer, this.transferTimer, this.passcode?.timer]) clearTimeout(timer);
     this.passcode = undefined;
+    this.keypadAnswers?.stop();
     this.abort.abort();
     this.socket?.close({ code: 1000, reason: "session finished" });
     // The new owner saves the transcript from here, under its own numbering.

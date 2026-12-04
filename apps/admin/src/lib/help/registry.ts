@@ -17,6 +17,7 @@ import onboardingGreeting from "./articles/en/onboarding-greeting";
 import onboardingPlan from "./articles/en/onboarding-plan";
 import onboardingNumber from "./articles/en/onboarding-number";
 import onboardingAttribution from "./articles/en/onboarding-attribution";
+import onboardingIndustry from "./articles/en/onboarding-industry";
 import home from "./articles/en/home";
 import calls from "./articles/en/calls";
 import callDetails from "./articles/en/call-details";
@@ -30,6 +31,9 @@ import knowledge from "./articles/en/knowledge";
 import questions from "./articles/en/questions";
 import services from "./articles/en/services";
 import rules from "./articles/en/rules";
+import surveys from "./articles/en/surveys";
+import surveyEditor from "./articles/en/survey-editor";
+import surveyResults from "./articles/en/survey-results";
 import analytics from "./articles/en/analytics";
 import integrations from "./articles/en/integrations";
 import webhooks from "./articles/en/webhooks";
@@ -128,6 +132,7 @@ const englishArticles: readonly HelpArticle[] = [
   onboardingPlan,
   onboardingNumber,
   onboardingAttribution,
+  onboardingIndustry,
   home,
   calls,
   callDetails,
@@ -141,6 +146,9 @@ const englishArticles: readonly HelpArticle[] = [
   questions,
   services,
   rules,
+  surveys,
+  surveyEditor,
+  surveyResults,
   analytics,
   integrations,
   webhooks,

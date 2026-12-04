@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Copy } from "lucide-react";
 
@@ -23,8 +23,9 @@ export function useCopiedField() {
 }
 
 // On phones the page has no top padding (layout/main.tsx), so the link keeps a little space below the sidebar button.
-export function BackLink({ href, label }: { href: string; label: string }) {
-  return <Link className="type-body-muted mt-2 inline-flex w-fit items-center gap-1.5 transition-colors hover:text-foreground md:mt-0" href={href}><ArrowLeft className="size-4" />{label}</Link>;
+// onNavigate runs before the link leaves the page and can keep it there, as an editor with unsaved changes does.
+export function BackLink({ href, label, onNavigate }: { href: string; label: string; onNavigate?: ComponentProps<typeof Link>["onNavigate"] | undefined }) {
+  return <Link className="type-body-muted mt-2 inline-flex w-fit items-center gap-1.5 transition-colors hover:text-foreground md:mt-0" href={href} {...(onNavigate ? { onNavigate } : {})}><ArrowLeft className="size-4" />{label}</Link>;
 }
 
 export function DetailSection({ children, className, title }: { children: React.ReactNode; className?: string; title: string }) {

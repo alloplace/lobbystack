@@ -1,0 +1,108 @@
+# Heating and air conditioning, English: for a heating, ventilation and air
+# conditioning business serving homes or businesses in Canada or the US.
+# Safety lines and their sources: this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-heating-and-cooling-services.md
+      title: Heating, cooling and ventilation services
+    - path: guides/02-no-heat-gas-and-carbon-monoxide.md
+      title: No heat, gas smells and carbon monoxide alarms
+    - path: guides/03-estimates-new-systems-and-payment.md
+      title: Estimates, new systems and payment for heating and cooling
+  faqs:
+    - key: gas-smell
+      question: I smell gas. What do I do?
+      answer: >-
+        Leave now, and leave the door open. Don't use switches, appliances or
+        your phone until you're outside, then call the gas company or 911. The
+        receptionist passes a message to the team once you're safe.
+    - key: co-alarm
+      question: My carbon monoxide alarm is going off. What do I do?
+      answer: >-
+        Get everyone out, pets too, and call 911 from outside. Don't go back
+        in until the fire department or the gas company says it's safe.
+    - key: no-heat
+      question: My furnace stopped working. Can someone come?
+      answer: >-
+        Give the receptionist your address and the kind of system you have,
+        and it's passed to the team, as urgent in cold weather. Never heat the
+        home with a gas oven or stove.
+    - key: ac-not-cooling
+      question: My air conditioner isn't cooling. Can someone come?
+      answer: >-
+        Give the receptionist your address, the kind of system and what it's
+        doing, such as running without cooling, leaking or not starting. The
+        team confirms when someone can come.
+    - key: water-leak
+      question: Water is leaking from my furnace or air conditioner. What should I do?
+      answer: >-
+        Keep away from water near outlets or the electrical panel, and give
+        the receptionist your address. It's passed to the team, who follow up.
+    - key: maintenance
+      question: Do you do furnace or air conditioner maintenance?
+      answer: >-
+        The team confirms which maintenance visits they offer and whether
+        there's a maintenance plan. Many manufacturers recommend a check-up
+        once a year.
+    - key: new-system
+      question: Can I get a quote for a new heat pump or furnace?
+      answer: >-
+        Describe what you'd like, with the age and type of your current
+        system, and the team follows up. A new system usually needs a visit
+        first.
+    - key: rebates
+      question: Are there rebates for a heat pump?
+      answer: >-
+        Government and utility programs sometimes offer rebates for efficient
+        systems. The team can say which might apply, but each program decides
+        who qualifies.
+    - key: come-today
+      question: Can a technician come today?
+      answer: >-
+        The team confirms when someone can come, by how urgent the problem is
+        and who's available. No heat in cold weather is passed to them as
+        urgent.
+    - key: prices
+      question: How much do you charge?
+      answer: >-
+        Prices come from the team, since they depend on the system and the
+        work. The receptionist takes the details, and the team follows up.
+    - key: filter
+      question: How often should I change my furnace filter?
+      answer: >-
+        It depends on the filter and the home, and the filter's packaging
+        usually says. The team can advise at a visit.
+    - key: brands
+      question: Do you work on my brand of furnace or air conditioner?
+      answer: >-
+        The team confirms which brands and systems they work on. Give the make
+        and model, usually on a label on the unit.
+rules:
+  - key: gas-and-co
+    title: Gas smell or carbon monoxide alarm
+    content: >-
+      If a caller smells gas or a CO alarm sounds, tell them to get everyone
+      out now, use no switches or phones inside, and call the gas company or
+      911 from outside.
+  - key: no-repair-steps
+    title: No repair steps
+    content: >-
+      Never walk a caller through a repair, or say a system is safe to run.
+      Take the details for the team.
+services:
+  - key: furnace-maintenance
+    name: Furnace maintenance
+    description: A seasonal check-up and cleaning of a furnace or boiler.
+    duration_minutes: 60
+  - key: ac-maintenance
+    name: Air conditioner maintenance
+    description: A seasonal check-up of an air conditioner or heat pump.
+    duration_minutes: 60
+  - key: repair-visit
+    name: Repair visit
+    description: Finding and fixing a problem with a heating or cooling system.
+    duration_minutes: 90
+  - key: new-system-consultation
+    name: New system consultation
+    description: A visit to see the home and plan a new furnace, heat pump or air conditioner.
+    duration_minutes: 60

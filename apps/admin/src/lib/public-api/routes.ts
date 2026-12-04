@@ -57,6 +57,12 @@ import {
   getAppointmentForApi,
   getAvailabilityForApi,
   getBillingCatalogForApi,
+  getStarterKnowledgeForApi,
+  applyStarterKnowledgeForApi,
+  isStarterKnowledgeEnabled,
+  listStarterIndustriesForApi,
+  removeStarterKnowledgeForApi,
+  upgradeStarterKnowledgeForApi,
   getBillingForApi,
   getBusinessForApi,
   getKnowledgeEntryForApi,
@@ -191,6 +197,8 @@ import {
   apiRuleUpdateSchema,
   apiServiceCreateSchema,
   apiServiceUpdateSchema,
+  apiStarterKnowledgeApplySchema,
+  apiStarterKnowledgeUpgradeCreateSchema,
   apiTeamInvitationCreateSchema,
   apiTeamMemberUpdateSchema,
   apiWebhookEndpointCreateSchema,
@@ -206,7 +214,9 @@ import {
 
 import { getAuthDatabase } from "../auth";
 import { billingCallLimits, checkBillingCallLimit } from "../billing-limit";
+import { runAfterResponse } from "../after-response";
 import { getDatabase } from "../databases";
+import { reportServerError } from "../error-reporting";
 import { createDomainContext } from "../domain-context";
 import { enforceFixedWindow, fixedWindowLimit } from "../fixed-window-limit";
 import { calendarSigningConfigured, createCalendarConnectLink } from "../google-calendar-oauth";
@@ -217,6 +227,7 @@ import { getStorageProvider } from "../storage";
 import { getNumberClaimTokenSecret, getTwilioProvider, twilioConfigured } from "../twilio-provider";
 import { hasVerifiedPhone } from "../verified-phone";
 import { data, handleApiRequest, pageQuery, queryParam, readApiBody, uuidParam, type ApiCredential, type RestApiCaller } from "./http";
+import { surveyRoutes } from "./survey-routes";
 
 // One function per v1 operation. The route files under app/api/v1 only bind
 // these to HTTP methods, so tests can call the same functions.
@@ -321,6 +332,11 @@ function appOrigin(request: Request): string {
   } catch {
     return new URL(request.url).origin;
   }
+}
+
+/** Industry starter knowledge is offered where STARTER_KNOWLEDGE_ENABLED is on (docs/features/starter-knowledge.md). */
+function requireStarterKnowledge(): void {
+  if (!isStarterKnowledgeEnabled()) throw new PublicApiError(403, "forbidden", "Industry starter knowledge isn't available on this deployment.");
 }
 
 const googleCalendarUnavailable = () => new PublicApiError(403, "forbidden", "Google Calendar isn't available on this deployment.");
@@ -727,6 +743,34 @@ export const v1 = {
     const input = await readApiBody(request, apiKnowledgeSearchSchema);
     return { body: data(await searchKnowledgeForApi(context, caller, input, { callAnswer: knowledgeCallAnswer })) };
   }),
+  listStarterIndustries: (request: Request) => handleApiRequest(request, "listStarterIndustries", async () => {
+    requireStarterKnowledge();
+    return { body: { data: listStarterIndustriesForApi(), next_cursor: null, has_more: false } };
+  }),
+  getStarterKnowledge: (request: Request) => handleApiRequest(request, "getStarterKnowledge", async ({ context, caller }) => {
+    requireStarterKnowledge();
+    return { body: data(await getStarterKnowledgeForApi(context, caller)) };
+  }),
+  applyStarterKnowledge: (request: Request) => handleApiRequest(request, "applyStarterKnowledge", async ({ context, caller }) => {
+    requireStarterKnowledge();
+    return { body: data(await applyStarterKnowledgeForApi(context, caller, await readApiBody(request, apiStarterKnowledgeApplySchema))) };
+  }),
+  removeStarterKnowledge: (request: Request) => handleApiRequest(request, "removeStarterKnowledge", async ({ context, caller }) => {
+    requireStarterKnowledge();
+    return { body: data(await removeStarterKnowledgeForApi(context, caller)) };
+  }),
+  // An upgrade reaches every business with the industry's starter knowledge, so only the operator's own keys run one.
+  upgradeStarterKnowledge: (request: Request) => handleApiRequest(request, "upgradeStarterKnowledge", async ({ context, credential, actingUserId }) => {
+    requireStarterKnowledge();
+    requireOperatorKey(credential, "upgrade businesses' starter knowledge");
+    const body = await readApiBody(request, apiStarterKnowledgeUpgradeCreateSchema);
+    // A business that fails is reported and left for the next run; the others go on.
+    const onError = (error: unknown, businessId: string) => runAfterResponse(() => reportServerError(error, { operation: "public_api.upgradeStarterKnowledge", businessId }));
+    const result = await upgradeStarterKnowledgeForApi(context, { key: { platformKeyId: credential.platformKeyId, partnerId: credential.partnerId, actingUserId }, body, onError });
+    return { status: body.dry_run ? 200 : 202, body: data(result) };
+  }),
+
+  ...surveyRoutes,
 
   listWebhooks: (request: Request) => handleApiRequest(request, "listWebhooks", async ({ context, caller }) => ({ body: { data: (await listWebhookEndpoints(context, { businessId: caller.businessId, manager: webhookManager(caller) })).map(toApiEndpoint), next_cursor: null, has_more: false } })),
   createWebhook: (request: Request) => handleApiRequest(request, "createWebhook", async ({ context, caller, credential }) => {

@@ -1,11 +1,12 @@
 import { createHmac } from "node:crypto";
 
-import { apiAppointmentSchema, apiCalendarConnectionSchema, apiCallSchema, apiNotificationEvents, apiNotificationPreferencesSchema, apiContactSchema, apiKnowledgeEntrySchema, apiKnowledgeSourceSchema, apiMessageSchema, apiPhoneNumberClaimSchema, apiPhoneNumberSchema, apiWidgetKeySchema, normalizeWidgetOrigin, WEBHOOK_MAX_ATTEMPTS, WEBHOOK_RETRY_DELAYS_SECONDS, widgetEmbedSnippet } from "@lobbystack/shared";
+import { apiAppointmentSchema, apiCalendarConnectionSchema, apiCallSchema, apiNotificationEvents, apiNotificationPreferencesSchema, apiNotificationPreferencesUpdateSchema, apiContactSchema, apiKnowledgeEntrySchema, apiKnowledgeSourceSchema, apiMessageSchema, apiPhoneNumberClaimSchema, apiPhoneNumberSchema, apiWidgetKeySchema, normalizeWidgetOrigin, WEBHOOK_MAX_ATTEMPTS, WEBHOOK_RETRY_DELAYS_SECONDS, widgetEmbedSnippet } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
 import { KnowledgeStorageLimitError } from "../knowledge";
 import { defaultOperatorNotificationEventPreferences, operatorNotificationEventKeys, type NotificationPreferences } from "../notifications";
 import { offerBusinessNumbers } from "../phoneNumbers";
+import { SURVEY_BURST } from "../surveys/surveyBursts";
 import { apiKeyPepper, bearerToken, generateApiKey, hashApiKey, isWellFormedApiKey, normalizeScopes } from "./apiKeys";
 import { idempotencyRequestHash, validateIdempotencyKey } from "./idempotency";
 import { PublicApiError } from "./errors";
@@ -251,7 +252,22 @@ describe("notification preferences", () => {
     expect(serializeNotificationPreferences({ ...preferences, smsConsent: true, canUseSms: false, smsUnavailableReason: "sender_missing" }).sms).toEqual({ available: false, unavailable_reason: "sender_missing" });
     // Each API name is one of the dashboard's events, and every event it shows has one.
     expect(Object.values(notificationEventKeys).every((key) => (operatorNotificationEventKeys as readonly string[]).includes(key))).toBe(true);
-    expect(new Set(Object.values(notificationEventKeys))).toEqual(new Set(["voiceMessage", "pausedSms", "smsFailed", "calendarSync", "transferFailed", "widgetChat", "liveChatRequest", "webhookDisabled", "callTranscript"]));
+    expect(new Set(Object.values(notificationEventKeys))).toEqual(new Set(["voiceMessage", "pausedSms", "smsFailed", "calendarSync", "transferFailed", "widgetChat", "liveChatRequest", "surveyCohort", "surveyBurst", "webhookDisabled", "callTranscript"]));
+  });
+
+  it("names the two alerts about a survey's responses, each with the person's own choice", () => {
+    expect(notificationEventKeys).toMatchObject({ survey_cohort: "surveyCohort", survey_burst: "surveyBurst" });
+    // By email until the person says otherwise, as every alert.
+    expect(serializeNotificationPreferences(preferences).events).toMatchObject({ survey_cohort: { email: true, sms: false }, survey_burst: { email: true, sms: false } });
+    const chosen = serializeNotificationPreferences({ ...preferences, eventPreferences: { ...preferences.eventPreferences, surveyCohort: { email: false, sms: true }, surveyBurst: { email: false, sms: false } } });
+    expect(apiNotificationPreferencesSchema.parse(chosen)).toEqual(chosen);
+    expect(chosen.events).toMatchObject({ survey_cohort: { email: false, sms: true }, survey_burst: { email: false, sms: false } });
+    // A change names them as it names the others, and still refuses a name the API doesn't have.
+    expect(apiNotificationPreferencesUpdateSchema.parse({ events: { survey_cohort: { email: false }, survey_burst: { sms: true } } })).toEqual({ events: { survey_cohort: { email: false }, survey_burst: { sms: true } } });
+    expect(apiNotificationPreferencesUpdateSchema.safeParse({ events: { survey_response: { email: false } } }).success).toBe(false);
+    // The reference writes the burst's two numbers out, so a change to them changes its words too.
+    expect(SURVEY_BURST).toEqual({ responses: 10, minutes: 60 });
+    expect(apiNotificationPreferencesSchema.shape.events.shape.survey_burst.description).toContain("10 responses to a survey within an hour");
   });
 
   it("says whether the email after each call reaches the account, which starts off", () => {

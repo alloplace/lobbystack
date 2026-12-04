@@ -136,6 +136,16 @@ describe("resolveLiveWebCallAccess", () => {
       mocks.widgetKey = { status: "active", allowedOrigins: [], receptionistId: frontDeskId, profilePublished: true, profileWidgetKeyId: "key_1" };
       await expect(resolveLiveWebCallAccess(request({ authorization: "Bearer token", "x-widget-parent-origin": app }), { sdp: "v=0", widgetId: "lobbystack-widget" })).resolves.toMatchObject({ businessId: "biz_2", receptionistId: kitsilanoId });
     });
+
+    it("names the QR sign the page's session carries, for a survey's response, and none on any other call", async () => {
+      const signId = "00000000-0000-4000-8000-0000000000c1";
+      mocks.widgetKey = { status: "active", allowedOrigins: [], receptionistId: null, profilePublished: true, profileWidgetKeyId: "key_1" };
+      mocks.verifyWidgetSessionToken.mockReturnValue({ businessId: "biz_2", widgetKeyId: "key_1", visitorId: "visitor_1", origin: app, receptionistId: kitsilanoId, entryLinkId: signId });
+      const headers = { authorization: "Bearer token", "x-widget-parent-origin": app };
+      await expect(resolveLiveWebCallAccess(request(headers), { sdp: "v=0", widgetId: "lobbystack-widget" })).resolves.toMatchObject({ receptionistId: kitsilanoId, entryLinkId: signId });
+      mocks.verifyWidgetSessionToken.mockReturnValue({ businessId: "biz_2", widgetKeyId: "key_1", visitorId: "visitor_1", origin: app, receptionistId: kitsilanoId });
+      expect(await resolveLiveWebCallAccess(request(headers), { sdp: "v=0", widgetId: "lobbystack-widget" })).not.toHaveProperty("entryLinkId");
+    });
   });
 
   it("runs prospect demos under their demo", async () => {

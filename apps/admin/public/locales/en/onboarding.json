@@ -195,6 +195,17 @@
     "failed": "Unable to finish setup.",
     "submitFailed": "We couldn't save that right now. Please try again."
   },
+  "industry": {
+    "title": "What kind of business is {{name}}?",
+    "titleWithoutName": "What kind of business is it?",
+    "description": "We'll add starter answers for callers in your industry. You can review, change or remove them on the Knowledge page.",
+    "starterKnowledge": "Add starter answers for this industry",
+    "starterKnowledgeHint": "Guides, common questions and safety rules written for businesses like yours. Untick this to keep only what you add yourself.",
+    "finish": "Finish",
+    "finishing": "Finishing...",
+    "skip": "Skip",
+    "submitFailed": "We couldn't save that right now. Please try again."
+  },
   "plan": {
     "title": "Choose your plan",
     "checkoutSuccess": "Checkout completed successfully.",

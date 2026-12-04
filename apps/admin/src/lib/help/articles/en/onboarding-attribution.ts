@@ -52,6 +52,7 @@ const article: HelpArticle = {
     "Your answer is kept with your business so the people who run the app can see how businesses find it. It doesn't affect anything in the app, and the dashboard doesn't show it.",
     "If you came to the app through someone's referral link in this browser, finishing this step, with **Finish** or **Skip**, also passes that referral on, in case it wasn't recorded when you created the business.",
     "About a day after setup is finished, the business's owner may get a short email asking how they like the app. It isn't sent if they've been back to the app, or the business has had a call, since then.",
+    "Where the app offers industry starter knowledge, a step that asks what kind of business yours is takes this one's place, and setup doesn't ask this question.",
     "Once the dashboard opens, owners and admins see a **Getting started** card in the sidebar until its steps are done. It opens the setup guide, which lists what to do next, such as hearing your receptionist on a call from your browser and adding more documents.",
   ],
   troubleshooting: [
@@ -76,7 +77,7 @@ const article: HelpArticle = {
       answer: "Before you finish, select the right answer instead. Your answer doesn't affect anything in the app, so there's nothing to fix after you finish.",
     },
   ],
-  related: ["onboarding-number", "onboarding-greeting", "home", "setup-guide", "affiliate-program", "all-businesses"],
+  related: ["onboarding-number", "onboarding-greeting", "onboarding-industry", "home", "setup-guide", "affiliate-program", "all-businesses"],
   keywords: ["how did you hear about us", "referral source", "survey", "finish setup", "complete setup", "last step", "skip", "source", "referral link"],
 };
 

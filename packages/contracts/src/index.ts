@@ -95,6 +95,9 @@ export const realtimeEventTypes = [
   "recording.available",
   "message.upserted",
   "message.deliveryUpdated",
+  // A call's turns, or a chat's or text conversation's messages, got their translations.
+  "transcript.translated",
+  "message.translated",
   "conversation.updated",
   "appointment.updated",
   "knowledge.progressed",
@@ -134,6 +137,14 @@ const knowledgeSnippetSchema = z.object({
   content: z.string(),
   tags: z.array(z.string()),
   priority: z.number(),
+});
+// A running survey (SnapshotSurvey in @lobbystack/shared). The definition's own shape lives beside its rules in
+// packages/shared/src/surveys/definition.ts and is checked when a survey is published, so it isn't repeated here.
+const snapshotSurveySchema = z.object({
+  id: z.guid(),
+  versionId: z.guid(),
+  version: z.number().int().positive(),
+  definition: z.record(z.string(), z.unknown()),
 });
 
 export const snapshotSchema = z.object({
@@ -214,6 +225,7 @@ export const snapshotSchema = z.object({
     bookingMode: bookingModeSchema,
     transferPolicy: transferPolicySchema,
     snippetIds: z.array(z.string()),
+    surveyId: z.guid().optional(),
   })).optional(),
   extraKnowledgeSnippets: z.array(knowledgeSnippetSchema).optional(),
   knowledgeDocuments: z.array(z.object({
@@ -227,6 +239,9 @@ export const snapshotSchema = z.object({
   receptionist: z.object({ id: z.guid(), name: z.string(), description: z.string(), isDefault: z.boolean() }).optional(),
   otherReceptionists: z.array(z.object({ name: z.string(), description: z.string(), pageUrl: z.string().optional() })).optional(),
   moreReceptionists: z.number().int().nonnegative().optional(),
+  // Surveys: a stored snapshot carries each running survey once, and a cut view the one its receptionist runs.
+  surveys: z.array(snapshotSurveySchema).optional(),
+  survey: snapshotSurveySchema.optional(),
 });
 
 export const outboxMessageSchema = z.object({
@@ -273,6 +288,9 @@ export const queueForJobType = {
   "knowledge.extractDocument": "bulk",
   "knowledge.crawlWebsite": "bulk",
   "knowledge.reembedBusiness": "bulk",
+  "knowledge.loadStarter": "bulk",
+  "knowledge.refreshStarterFacts": "default",
+  "knowledge.upgradeStarter": "bulk",
   "business.generateSummary": "bulk",
   "business.extractHours": "bulk",
   "snapshot.refresh": "default",
@@ -280,7 +298,10 @@ export const queueForJobType = {
   "notification.dispatch": "default",
   "notification.dailySummary": "maintenance",
   "conversation.finalizeSession": "default",
+  "conversation.translate": "default",
   "conversation.expireTeamRequest": "default",
+  "survey.fill": "default",
+  "survey.sortCohorts": "default",
   "privacy.scrubMessage": "maintenance",
   "privacy.deleteRecording": "maintenance",
   "privacy.cleanupPendingUpload": "maintenance",

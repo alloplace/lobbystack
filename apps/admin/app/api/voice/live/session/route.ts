@@ -11,6 +11,7 @@ import { createWorkerDomainContext } from "@/lib/domain-context";
 import { recordedGreetingFor } from "@/lib/live-greeting";
 import { attachWorkerToLiveSession, endLiveBrowserSession, getLiveClient, requireLivePrototype } from "@/lib/live-prototype";
 import { LIVE_WEB_CALL_WIDGET_IDS, liveSessionEndToken, publicCallCorsHeaders, resolveLiveWebCallAccess, type LiveWebCallRequest } from "@/lib/live-web-call";
+import { startCallSurveyResponse } from "@/lib/survey-response";
 import { requestIpHash } from "@/lib/widget-keys";
 import { enforceWebVoiceRateLimits } from "@/lib/web-voice-policy";
 
@@ -183,6 +184,8 @@ async function startBrowserCall(request: Request) {
         }),
       ]);
       timing.mark("attach");
+      // A call that runs a survey starts its response, which names the version the caller is asked. A call from the dashboard is the team trying it.
+      startCallSurveyResponse(domain, { businessId: access.businessId, snapshot, callId, channel: "web_voice", test: access.dashboardTestCall, entryLinkId: access.entryLinkId, visitorId: access.visitorId });
       // Where the wait before the call connects went, for the logs.
       logEvent("info", "live.browser_start", { widgetId: access.widgetId, model: sessionConfig.model, ...timing.stages(), ...(recordedGreeting ? { greetingRecording: recordedGreeting.play } : {}) });
       // GPT-Live writes no transcript for the greeting's recording, so the

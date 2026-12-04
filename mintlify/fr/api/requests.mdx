@@ -38,6 +38,10 @@ Certains points de terminaison de liste acceptent des filtres en paramètres de 
 | `GET /contacts` | `name` | Les contacts dont le nom contient ce texte, sans tenir compte de la casse. Jusqu'à 200 caractères. |
 | `GET /appointments` | `status`, `starts_after`, `starts_before` | Les rendez-vous qui ont ce statut ou cette heure de début |
 | `GET /messages` | `status` | Les messages `open` ou `done` |
+| `GET /surveys` | `archived` | Avec `true`, les sondages archivés au lieu de ceux qui sont en service |
+| `GET /surveys/{survey_id}/responses` | `start_date`, `end_date` | Les réponses qui ont commencé ces jours-là. Envoyez `YYYY-MM-DD` : une journée va de minuit à minuit dans le fuseau horaire de l'entreprise. |
+| `GET /surveys/{survey_id}/responses` | `channel`, `receptionist_id`, `qr_link_id`, `language`, `cohort_id` | Les réponses de ce canal, de cette réceptionniste, de ce lien QR ou dans cette langue, ou celles de cette cohorte |
+| `GET /surveys/{survey_id}/responses` | `include_tests`, `include_repeats` | Avec `true`, aussi les conversations de test de votre équipe, ou ce que les gens ont répondu de nouveau pendant les `repeat_days` du sondage |
 
 Pour lister les appels d'hier d'une entreprise située à Toronto :
 
@@ -59,6 +63,7 @@ Une erreur réseau peut vous laisser dans le doute : la requête a-t-elle foncti
 - `POST /rules`
 - `POST /billing/checkout`
 - `POST /widget-keys`
+- `POST /surveys`
 - `POST /phone-numbers/claims` et `POST /phone-numbers/{phone_number_id}/replace`, qui l'exigent
 - `POST /team/invitations` et `POST /team/claim-link`, qui l'exigent
 

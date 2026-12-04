@@ -1,0 +1,102 @@
+# Roofing, English: for a roofing business serving homes or businesses in
+# Canada or the US. Safety lines and their sources: this industry's README.md.
+knowledge:
+  files:
+    - path: guides/01-roof-repairs-and-replacements.md
+      title: Roof repairs, replacements and inspections
+    - path: guides/02-roof-leaks-and-storm-damage.md
+      title: Roof leaks and storm damage
+    - path: guides/03-estimates-insurance-and-payment.md
+      title: Estimates, insurance claims and payment for roofing
+  faqs:
+    - key: roof-leak
+      question: My roof is leaking right now. What do I do?
+      answer: >-
+        Keep out of rooms where water reaches lights or outlets, catch the
+        water if it's safe, and never go onto the roof. Give the receptionist
+        your address, and it's passed to the team as urgent.
+    - key: storm-damage
+      question: A storm damaged my roof. Can someone come?
+      answer: >-
+        Stay off the roof, take photos from the ground, and give the
+        receptionist your address and what happened. The team confirms when
+        someone can come.
+    - key: tarp
+      question: Can you put a tarp on my roof?
+      answer: >-
+        The team confirms whether they can cover the roof until it's repaired,
+        and when, depending on the weather and whether it's safe to work on.
+    - key: insurance
+      question: Will my insurance cover the roof?
+      answer: >-
+        Only your insurance company can say. Ask it what it needs for a claim.
+        The team can say what paperwork they can provide.
+    - key: inspection
+      question: Can someone inspect my roof?
+      answer: >-
+        The team confirms whether they do inspections, and books a time. Give
+        the address, the type of roof if you know it, and what you've noticed.
+    - key: repair-or-replace
+      question: Do I need a new roof or just a repair?
+      answer: >-
+        Only a roofer who sees the roof can say, and the team can arrange a
+        visit. Photos from the ground help, but please stay off the roof.
+    - key: estimate
+      question: Can I get an estimate for a new roof?
+      answer: >-
+        Describe the roof and what you'd like, and the team follows up,
+        usually with a visit to see the roof first.
+    - key: materials
+      question: What roofing materials do you work with?
+      answer: >-
+        The team confirms which materials they install, such as asphalt
+        shingles, metal or flat-roof membranes. Say what you have or what
+        you're considering.
+    - key: gutters
+      question: Do you do gutters?
+      answer: >-
+        The team confirms whether they install, repair or clean gutters. Leave
+        your address and what you need, and they follow up.
+    - key: prices
+      question: How much does a new roof cost?
+      answer: >-
+        It depends on the roof's size, pitch and materials, so prices come
+        from the team, usually after someone sees the roof.
+    - key: licence-insurance
+      question: Are you licensed and insured?
+      answer: >-
+        The team answers questions about their licences, permits and
+        insurance. The receptionist takes your question and passes it on.
+    - key: weather
+      question: Can you work on a roof in the rain or in winter?
+      answer: >-
+        It depends on the weather and the job. The team decides when it's safe
+        to work, and reschedules when it isn't.
+rules:
+  - key: stay-off-the-roof
+    title: Stay off the roof
+    content: >-
+      Never suggest a caller go onto the roof or up a ladder. If water reaches
+      lights or outlets, tell them to keep out of that room.
+  - key: no-insurance-answers
+    title: No insurance answers
+    content: >-
+      Never say whether insurance will pay for a roof. Say the caller's
+      insurer decides.
+services:
+  - key: roof-inspection
+    name: Roof inspection
+    description: A visit to look at a roof and report on its condition.
+    duration_minutes: 60
+  - key: leak-repair
+    name: Roof leak repair
+    description: Finding and repairing a roof leak.
+    duration_minutes: 120
+  - key: replacement-estimate
+    name: Roof replacement estimate
+    description: A visit to measure a roof and plan its replacement.
+    duration_minutes: 60
+  - key: gutter-service
+    name: Gutter service
+    description: Cleaning, repairing or replacing gutters and downspouts.
+    duration_minutes: 90

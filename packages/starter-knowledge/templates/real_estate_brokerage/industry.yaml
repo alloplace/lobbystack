@@ -1,0 +1,37 @@
+key: real_estate_brokerage
+version: 1
+order: 3
+group: real_estate
+icon: briefcase-business
+names:
+  en: Real estate brokerage
+  fr: Agence immobilière
+  es: Agencia inmobiliaria
+  sr: Agencija za nekretnine
+summaries:
+  en: For an office with several agents. Reaching the right agent, listings and showings, deposits, documents and complaints.
+  fr: Pour un bureau de plusieurs courtiers. Joindre le bon courtier, propriétés et visites, acomptes, documents et plaintes.
+  es: Para una oficina con varios agentes. Contactar al agente indicado, propiedades y visitas, depósitos, documentos y quejas.
+  sr: Za kancelariju sa više agenata. Kontakt sa pravim agentom, oglasi i razgledanja, depoziti, dokumenta i žalbe.
+phrases:
+  en: a real estate brokerage
+  fr: une agence immobilière
+keywords:
+  - real estate brokerage
+  - brokerage
+  - real estate broker
+  - real estate office
+  - real estate company
+  - realty
+  - managing broker
+  - broker of record
+  - homes for sale
+  - agence immobilière
+  - courtage immobilier
+  - dirigeant d'agence
+  - immobilier
+  - agencia inmobiliaria
+  - inmobiliaria
+  - bienes raíces
+  - agencija za nekretnine
+  - nekretnine

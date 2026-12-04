@@ -1,29 +1,14 @@
-import { customType } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import {
-  bigint,
-  boolean,
-  char,
-  date,
-  doublePrecision,
-  index,
-  integer,
-  jsonb,
-  numeric,
-  pgTable,
-  pgView,
-  primaryKey,
-  smallint,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-  varchar,
+  bigint, boolean, char, customType, date, doublePrecision, index, integer, jsonb, numeric, pgTable, pgView,
+  primaryKey, smallint, text, timestamp, uniqueIndex, uuid, varchar,
 } from "drizzle-orm/pg-core";
 import { topUpCheckoutColumns, topUpCodeColumns, topUpPackPlanColumns, topUpTables, topUpUsageColumns } from "./billingTopUps";
 export * from "./billingTopUps";
-import { businessActivityTables } from "./businessActivity";
-export * from "./businessActivity";
+import { featureTables } from "./featureTables";
+export * from "./featureTables";
+import { starterKnowledgeBusinessColumns, starterKnowledgeTables } from "./starterKnowledge";
+export * from "./starterKnowledge";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -187,6 +172,11 @@ export const businesses = pgTable(
     // an AI and the call is recorded and transcribed.
     recordingNotice: boolean("recording_notice").default(true).notNull(),
     appointmentChangePolicy: jsonb("appointment_change_policy").$type<Record<string, unknown>>(),
+    // The language the team reads conversations in: call turns and messages in another one get a translation
+    // into it. Null turns translation off. See migration 0159.
+    translationLocale: varchar("translation_locale", { length: 8 }).default("en"),
+    // The industry picked for starter knowledge (migration 0160).
+    ...starterKnowledgeBusinessColumns,
     ...legacyId,
     ...timestamps,
   },
@@ -688,6 +678,11 @@ export const messages = pgTable(
     media: jsonb("media").$type<Array<Record<string, unknown>>>(),
     revision: integer("revision").default(0).notNull(),
     contentExpiresAt: timestamp("content_expires_at", { withTimezone: true }),
+    // The message in the business's translation language, the language that is (set once translated, so another
+    // value means "not yet") and the one it was written in. See migration 0159.
+    translation: text("translation"),
+    translationLocale: varchar("translation_locale", { length: 8 }),
+    sourceLocale: varchar("source_locale", { length: 8 }),
     ...legacyId,
     ...timestamps,
   },
@@ -788,6 +783,10 @@ export const transcripts = pgTable(
     final: boolean("final").default(false).notNull(),
     revision: integer("revision").default(0).notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
+    // The turn in the business's translation language, as on messages. See migration 0159.
+    translation: text("translation"),
+    translationLocale: varchar("translation_locale", { length: 8 }),
+    sourceLocale: varchar("source_locale", { length: 8 }),
     ...timestamps,
   },
   (table) => [
@@ -2625,7 +2624,8 @@ export const schema = {
   billingCodes,
   billingCodeRedemptions,
   ...topUpTables,
-  ...businessActivityTables,
+  ...featureTables,
+  ...starterKnowledgeTables,
   complianceRecords,
   feedbackSubmissions,
   affiliateProfiles,

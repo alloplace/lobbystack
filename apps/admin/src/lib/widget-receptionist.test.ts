@@ -47,8 +47,18 @@ afterEach(() => {
 describe("the receptionist a page's token names", () => {
   it("is taken when the page signed it for this business and widget", async () => {
     const token = createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: KITSILANO });
-    expect(await receptionistFromPageToken(token, session)).toBe(KITSILANO);
+    expect(await receptionistFromPageToken(token, session)).toEqual({ receptionistId: KITSILANO });
     expect(state.log).not.toHaveBeenCalled();
+  });
+
+  it("comes with the QR sign the page signed beside it, and never the sign alone", async () => {
+    const SIGN = "00000000-0000-4000-8000-0000000000c1";
+    const token = createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: KITSILANO, entryLinkId: SIGN });
+    expect(await receptionistFromPageToken(token, session)).toEqual({ receptionistId: KITSILANO, entryLinkId: SIGN });
+    // A token for another widget, or for a receptionist that is archived by now, names neither.
+    expect(await receptionistFromPageToken(createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: "00000000-0000-4000-8000-000000000019", receptionistId: KITSILANO, entryLinkId: SIGN }), session)).toBeUndefined();
+    state.live = [];
+    expect(await receptionistFromPageToken(token, session)).toBeUndefined();
   });
 
   it("is left out when the token was signed for another widget or business, without reading the database", async () => {
