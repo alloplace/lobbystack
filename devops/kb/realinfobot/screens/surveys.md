@@ -89,6 +89,10 @@ The form that opens from **New survey**.
 - An installed template is your own survey, which you change, publish, archive or delete like any other. A later change to the template never reaches it. Installing the same template again adds a second copy, with " 2" after its name.
 - A template's survey is written in English and in French. A receptionist asks a survey in the caller's language, whatever language its questions are written in.
 
+## Why isn't Surveys in the sidebar? (Surveys screen)
+
+Surveys show only where the app offers them. Where it doesn't, nobody on the team has the **Surveys** link or its screens, whatever their role.
+
 ## Why can't I see the New survey button? (Surveys screen)
 
 Only owners and admins can add or change surveys. Ask an owner or admin of the business to add it, or to change your role on the **Team** screen.

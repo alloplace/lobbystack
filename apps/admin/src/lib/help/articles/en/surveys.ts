@@ -99,6 +99,10 @@ const article: HelpArticle = {
   ],
   troubleshooting: [
     {
+      question: "Why isn't Surveys in the sidebar?",
+      answer: "Surveys show only where the app offers them. Where it doesn't, nobody on the team has the **Surveys** link or its screens, whatever their role.",
+    },
+    {
       question: "Why can't I see the New survey button?",
       answer: "Only owners and admins can add or change surveys. Ask an owner or admin of the business to add it, or to change your role on the **Team** screen.",
     },
