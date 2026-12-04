@@ -62,6 +62,13 @@ describe("a cell of a CSV file", () => {
     expect(csvCell("one\ntwo - three")).toBe('"one\ntwo - three"');
   });
 
+  it("takes time in step with its length, however many tabs come in a row", () => {
+    // A pattern that looked for a break before a formula went back over the whole run at each tab: 40,000 took seconds.
+    const tabs = "\t".repeat(100_000);
+    expect(csvCell(`${tabs}x`)).toBe(`'${tabs}x`);
+    expect(csvCell(`a${tabs}=1`)).toBe(`a${tabs}'=1`);
+  });
+
   it("drops a NUL character", () => {
     expect(csvCell("a\u0000b")).toBe("ab");
     expect(csvCell("\u0000=1")).toBe("'=1");

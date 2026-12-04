@@ -20,9 +20,26 @@ export type CsvCell = string | number | boolean | null | undefined;
 
 // What a spreadsheet reads as the start of a formula, also after spaces, and a tab or a carriage return, which some skip before one.
 const FORMULA_START = /^[\t\r ]*[=+\-@]|^[\t\r]/;
-// The same character where another reader could take a cell to start: after a semicolon, a tab or a line break.
-const FORMULA_AFTER_BREAK = /([;\t\r\n][\t\r ]*)(?=[=+\-@])/g;
 const NEEDS_QUOTES = /[",\r\n]|^\s|\s$/;
+
+/**
+ * The text with an apostrophe in front of a formula's first character where
+ * another reader could take a cell to start: after a semicolon, a tab or a
+ * line break, and any spaces, tabs or carriage returns behind it. One pass
+ * over the text: a pattern that looked for the same went back over a run of
+ * tabs at each tab of it, so 40,000 tabs took seconds.
+ */
+function guardFormulasAfterBreaks(text: string): string {
+  let guarded = "";
+  let afterBreak = false;
+  for (const char of text) {
+    if (afterBreak && (char === "=" || char === "+" || char === "-" || char === "@")) guarded += "'";
+    if (char === ";" || char === "\t" || char === "\r" || char === "\n") afterBreak = true;
+    else if (char !== " ") afterBreak = false;
+    guarded += char;
+  }
+  return guarded;
+}
 
 /** One cell as it is written: nothing for an empty one, a number or a yes or no as it stands, and a text made safe and quoted where it has to be. */
 export function csvCell(value: CsvCell): string {
@@ -30,7 +47,7 @@ export function csvCell(value: CsvCell): string {
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
   if (typeof value === "boolean") return value ? "true" : "false";
   // A NUL character ends the file for some readers.
-  const text = value.replace(/\u0000/g, "").replace(FORMULA_AFTER_BREAK, "$1'");
+  const text = guardFormulasAfterBreaks(value.replace(/\u0000/g, ""));
   const safe = FORMULA_START.test(text) ? `'${text}` : text;
   return NEEDS_QUOTES.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }

@@ -1718,8 +1718,8 @@ describe.skipIf(!testUrl)("the settling of a chat's response once its visitor ha
       // The response is under way again, so it gets a look of its own for when this chat would be over.
       const lookAt = chatSurveySettleAt(back);
       const queued = await fillJobs(tx, cafe, responseId);
-      expect(queued).toHaveLength(before.length + 1);
-      expect(queued.at(-1)).toMatchObject({ dedupeKey: `survey-response:${responseId}:fill:${lookAt.getTime()}`, availableAt: lookAt });
+      // Found by what is new rather than by its place: the first look was queued a day after the test ran, which can come after this one.
+      expect(queued.filter((job) => !before.some((old) => old.dedupeKey === job.dedupeKey))).toEqual([expect.objectContaining({ dedupeKey: `survey-response:${responseId}:fill:${lookAt.getTime()}`, availableAt: lookAt })]);
       // An answer saved while it is under way queues nothing more, and that look settles it.
       await asWorker(tx, () => saveChatSurveyAnswers(cafe.context, { ...of, answers: [{ key: "improve", status: "declined" }], now: back }));
       expect(await fillJobs(tx, cafe, responseId)).toHaveLength(queued.length);
