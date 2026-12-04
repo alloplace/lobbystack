@@ -18,7 +18,8 @@ RealInfoBot's were checked against `develop/r2` at `1b75c1f`, and AlloPlace's ag
 
 | File | What it is |
 | --- | --- |
-| The manifest, such as `realinfobot-kb.yaml` | The import file for `lobbystack onboard`: the documents, the FAQs, and the default AI agent's greeting, summary, instructions and booking mode, and in AlloPlace's the managed plan and finished setup steps. `help-kb.json` names it; a folder without screen guides holds one named `<name>-kb.yaml` |
+| The manifest, such as `realinfobot-kb.yaml` | The import file for `lobbystack onboard`: the documents, the FAQs, and the default AI agent's greeting, summary, instructions and booking mode, and in AlloPlace's the managed plan and finished setup steps. `help-kb.json` names it; a folder without screen guides holds one named after the folder, `<folder>-kb.yaml` |
+| A deployment's copy, such as AlloPlace's `dev3-kb.yaml` | The manifest with a setting changed for one deployment, such as no `plan:` section, so that a business's own key can load it: any other `<name>-kb.yaml` beside the manifest. It lists the manifest's documents |
 | `guides/` | Topic guides written by hand for the brand, from the app, its `billing.json`, its website and its legal pages |
 | `screens/` | Support only: one screen guide for each help page, which `pnpm help:kb` writes |
 | `help-kb.json` | Support only: the brand's name and dashboard address for the screen guides, the manifest and folder they go in, and the help pages left out under `skip`, each with why |
@@ -29,7 +30,7 @@ RealInfoBot's were checked against `develop/r2` at `1b75c1f`, and AlloPlace's ag
 
 ## Generate the screen guides from the help pages
 
-`pnpm help:kb` reads each folder under `devops/kb/` that has a `help-kb.json`, and writes every [help page](help-pages.md) it doesn't skip as a Markdown document of its own, in the order of the help center. It also rewrites the manifest's lines between `# screens:start` and `# screens:end`, which list the documents, and removes a screen guide no help page writes any more, saying to delete its document from the knowledge base by hand, since `lobbystack onboard` never deletes. `pnpm help:kb --check` lists what is behind and changes nothing.
+`pnpm help:kb` reads each folder under `devops/kb/` that has a `help-kb.json`, and writes every [help page](help-pages.md) it doesn't skip as a Markdown document of its own, in the order of the help center. It also rewrites the manifest's lines between `# screens:start` and `# screens:end`, which list the documents, and the same lines in a deployment's copy of it, and removes a screen guide no help page writes any more, saying to delete its document from the knowledge base by hand, since `lobbystack onboard` never deletes. `pnpm help:kb --check` lists what is behind and changes nothing.
 
 A screen guide is made for the knowledge base, which cuts a document at each heading and into passages of at most 1,800 characters, and finds and reads each passage on its own:
 
@@ -38,7 +39,7 @@ A screen guide is made for the knowledge base, which cuts a document at each hea
 - A section that would run past 1,500 characters carries on under its heading again, marked "(continued)", so each section stays one passage with its heading.
 - "Related help", which only lists other pages, is left out.
 
-`scripts/help-kb.test.ts` fails when a folder's screen guides or its manifest's list fall behind the help pages, so a pull request that changes a help page runs `pnpm help:kb` and commits what it writes. For every folder under `devops/kb/`, with screen guides or without, the test also checks that it has one manifest, that `lobbystack onboard` reads it and every document it lists, that it lists every document in the folder once, that no section of any document is longer than a passage, and that `questions.yaml` names only documents the manifest lists.
+`scripts/help-kb.test.ts` fails when a folder's screen guides or its manifest's list fall behind the help pages, so a pull request that changes a help page runs `pnpm help:kb` and commits what it writes. For every folder under `devops/kb/`, with screen guides or without, the test also checks that it has its manifest, that `lobbystack onboard` reads it and every document it lists, that a deployment's copy of it lists the same documents, that it lists every document in the folder once, that no section of any document is longer than a passage, and that `questions.yaml` names only documents the manifest lists.
 
 ## Write documents the search finds
 
@@ -89,10 +90,10 @@ The [AlloPlace sales README](../../devops/kb/alloplace-sales/README.md) has the 
 2. Write the manifest, with the business's name and time zone, a `# screens:start` line and a `# screens:end` line under `knowledge.files`, and the topic guides after them.
 3. Run `pnpm help:kb`, then `pnpm test:scripts`.
 
-A knowledge base without screen guides, such as a sales one, is a folder under `devops/kb/` with a manifest named `<name>-kb.yaml`, its documents in subfolders, and a `questions.yaml`. `pnpm test:scripts` checks it the same way.
+A knowledge base without screen guides, such as a sales one, is a folder under `devops/kb/` with a manifest named after the folder, `<folder>-kb.yaml`, its documents in subfolders, and a `questions.yaml`. `pnpm test:scripts` checks it the same way.
 
 ## Code map
 
-- `scripts/help-kb.ts`: the screen guides, the manifest's list and the drift check, run by `pnpm help:kb`.
-- `scripts/help-kb.test.ts`: the guides' format, each folder's manifest as `lobbystack onboard` reads it, and the screen guides kept current.
+- `scripts/help-kb.ts`: the screen guides, their list in the manifest and in its deployments' copies, and the drift check, run by `pnpm help:kb`.
+- `scripts/help-kb.test.ts`: the guides' format, each folder's manifest and its copies as `lobbystack onboard` reads them, and the screen guides kept current.
 - `packages/cli/src/manifest.ts` and `packages/cli/src/onboard.ts`: `priority` and `tags` on FAQs and text entries, and the `plan` and `onboarding` sections AlloPlace's manifests use.

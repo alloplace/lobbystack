@@ -8,7 +8,8 @@ For business owners thinking of buying AlloPlace, the sales knowledge base in [`
 
 | Path | What it is |
 | --- | --- |
-| `alloplace-kb.yaml` | The import file for `lobbystack onboard`: the business, the 69 documents, 8 FAQs, the support assistant's greeting, summary and instructions, a managed plan and finished setup steps. |
+| `alloplace-kb.yaml` | The import file for `lobbystack onboard`: the business, the 72 documents, 8 FAQs, the support assistant's greeting, summary and instructions, a managed plan and finished setup steps. |
+| `dev3-kb.yaml` | The same import file for dev3, with the `plan:` section left out so that a business's own key can load it. `pnpm help:kb` lists the screen guides in it too, and a test fails when it lists other documents than `alloplace-kb.yaml`. |
 | `guides/` | 22 topic guides, written for this knowledge base from the app, its billing settings, alloplace.com and the legal pages. Edit them by hand. |
 | `screens/` | 50 screen guides, one for each help page of the app. `pnpm help:kb` writes them from the help center, so don't edit them by hand. |
 | `help-kb.json` | The settings `pnpm help:kb` reads: the app's name and address, and the help pages left out, each with why. |
@@ -86,8 +87,8 @@ A keyword-only run of the 129 questions in `questions.yaml`, with the app's own 
 
 ## Keep it current
 
-- **A help page changed:** run `pnpm help:kb`, which rewrites the screen guides and the list of them in the manifest. A test fails until you do. Then run the import again: only the changed documents are uploaded, and their old copies deleted.
-- **A fact changed,** such as a price: edit the guides that give it and the FAQ answers, then run the import again. Prices are in `guides/05-plans-and-pricing.md`, `guides/06-billing-and-payments.md`, `guides/19-quick-answers.md`, `guides/21-affiliate-program.md` and the first FAQ.
+- **A help page changed:** run `pnpm help:kb`, which rewrites the screen guides and the list of them in the manifest and in `dev3-kb.yaml`. A test fails until you do. Then run the import again: only the changed documents are uploaded, and their old copies deleted.
+- **A fact changed,** such as a price: edit the guides that give it and the FAQ answers, in `alloplace-kb.yaml` and `dev3-kb.yaml`, then run the import again. Prices are in `guides/05-plans-and-pricing.md`, `guides/06-billing-and-payments.md`, `guides/19-quick-answers.md`, `guides/21-affiliate-program.md` and the first FAQ.
 - **A document left the manifest:** the import never deletes, so delete the document on the **Knowledge** screen. `pnpm help:kb` says so when it removes a screen guide.
 - **Carrier steps changed:** `guides/22-call-forwarding.md` gives carriers' forwarding codes as their help pages showed them in November 2026.
 

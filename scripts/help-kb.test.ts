@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { HelpArticle } from "../apps/admin/src/lib/help/types";
 import { readManifest, readManifestFiles } from "../packages/cli/src/manifest";
-import { helpKbDrift, helpKbFolders, helpKbOutputs, kbRoot, readHelpKbConfig, screenGuide, screenGuides, SECTION_MAX_CHARACTERS, splitSection, withScreensBlock } from "./help-kb";
+import { helpKbDrift, helpKbFolders, helpKbOutputs, kbRoot, manifestCopies, readHelpKbConfig, screenGuide, screenGuides, SECTION_MAX_CHARACTERS, splitSection, withScreensBlock } from "./help-kb";
 
 /** The knowledge base's passages: chunkText in packages/domain cuts at each heading, then at this many characters. */
 const PASSAGE_CHARACTERS = 1_800;
@@ -139,33 +139,52 @@ describe("a knowledge-base folder", () => {
     expect(files.get("screens/team.md")).toContain("https://ca.realinfobot.com/settings/team");
     expect(helpKbDrift(folder)).toEqual([...files.keys(), "screens/retired.md"]);
   });
+
+  it("lists the guides in a deployment's copy of the manifest too, keeping the rest of the copy as it is", () => {
+    const folder = kbFolder({});
+    writeFileSync(join(folder, "dev3-kb.yaml"), "knowledge:\n  files:\n    # screens:start\n    # screens:end\n# plan:\n#   managed: true\n");
+    writeFileSync(join(folder, "notes.yaml"), "not: a manifest\n");
+    expect(manifestCopies(folder, "kb.yaml")).toEqual(["dev3-kb.yaml"]);
+    const { files } = helpKbOutputs(folder);
+    expect(files.get("dev3-kb.yaml")).toContain("    - path: screens/team.md\n");
+    expect(files.get("dev3-kb.yaml")).toContain("    # screens:end\n# plan:\n#   managed: true\n");
+    expect(helpKbDrift(folder)).toContain("dev3-kb.yaml");
+  });
 });
 
 /**
  * Every knowledge base under devops/kb: a folder with screen guides names its
- * manifest in help-kb.json, and any other folder holds one manifest named
- * <name>-kb.yaml, such as realinfobot-sales-kb.yaml.
+ * manifest in help-kb.json, and any other folder's manifest is named after it,
+ * such as realinfobot-sales-kb.yaml. Any other <name>-kb.yaml beside it is the
+ * manifest's copy for one deployment, such as dev3-kb.yaml.
  */
-function knowledgeBases(): Array<[name: string, folder: string, manifests: string[]]> {
+function knowledgeBases(): Array<[name: string, folder: string, manifest: string, copies: string[]]> {
   return readdirSync(kbRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => {
     const folder = join(kbRoot, entry.name);
-    const manifests = existsSync(join(folder, "help-kb.json")) ? [readHelpKbConfig(folder).manifest] : readdirSync(folder).filter((name) => name.endsWith("-kb.yaml"));
-    return [entry.name, folder, manifests];
+    const manifest = existsSync(join(folder, "help-kb.json")) ? readHelpKbConfig(folder).manifest : `${entry.name}-kb.yaml`;
+    return [entry.name, folder, manifest, manifestCopies(folder, manifest)];
   });
 }
 
-describe.each(knowledgeBases())("devops/kb/%s", (_name, folder, manifests) => {
-  const manifestPath = join(folder, manifests[0] ?? "(no manifest)");
+describe.each(knowledgeBases())("devops/kb/%s", (_name, folder, manifestName, copies) => {
+  const manifestPath = join(folder, manifestName);
   const manifest = existsSync(manifestPath) ? readFileSync(manifestPath, "utf8").replace(/\r\n/g, "\n") : "";
   const listed = [...manifest.matchAll(/^\s*- path: (\S+)\s*$/gm)].map((match) => match[1]!);
 
-  it("has one manifest", () => {
-    expect(manifests).toHaveLength(1);
+  it("has its manifest, named in help-kb.json or after the folder", () => {
+    expect(existsSync(manifestPath), `${manifestName} is missing`).toBe(true);
   });
 
   it("is a manifest lobbystack onboard reads, with the documents it lists", async () => {
     const files = await readManifestFiles(await readManifest(manifestPath), folder);
     expect(files.map((file) => file.path)).toEqual(listed);
+  });
+
+  it("lists the manifest's documents in each deployment's copy of it, which lobbystack onboard reads too", async () => {
+    for (const copy of copies) {
+      const files = await readManifestFiles(await readManifest(join(folder, copy)), folder);
+      expect(files.map((file) => file.path), `${copy} lists other documents than ${manifestName}: copy its knowledge.files, or run pnpm help:kb`).toEqual(listed);
+    }
   });
 
   it("lists every document in the folder once, in the manifest", () => {
