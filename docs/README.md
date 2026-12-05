@@ -50,7 +50,7 @@ This folder is the project's source of truth: what the fork is and how it got he
 | [Answer support and sales questions about the app with its own AI agents](features/support-knowledge-base.md) | A brand's knowledge bases in `devops/kb/`: for support, screen guides that `pnpm help:kb` writes from the help pages and topic guides written for the brand; for sales, a separate business's guides with selling notes, scenarios and plan advice; the FAQs every call keeps ready, and loading each with `lobbystack onboard`; RealInfoBot's on `develop/r2`, AlloPlace's on `develop/r3` |
 | [Use the dashboard on a phone](features/dashboard-on-phones.md) | The menu button's row and the space above page titles on a phone, the rules that keep it tight, and what still doesn't fit a phone |
 | [Email](features/email.md) | Every email the worker sends, and its layout |
-| [Website widget](features/website-widget.md) | Chat, browser calls and live chat on a business's website |
+| [Website widget](features/website-widget.md) | Chat, browser calls and live chat on a business's website, or only a Talk button that calls the receptionist |
 | [Public page and QR code](features/public-profile-and-qr.md) | `/profile/<slug>` and the printable QR code |
 | [Time zones and calendars](features/timezone-and-calendar.md) | A business's time zone and Google Calendar, and what each symptom means |
 | [Many businesses on one deployment](features/multitenancy.md) | What each business has to itself and what the deployment shares |

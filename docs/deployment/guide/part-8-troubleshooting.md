@@ -274,12 +274,11 @@ Two buttons start a call in a browser: **Test Call** in the dashboard ([6.4](par
 **The button is missing**
 
 - **Test Call** hides on narrow screens: widen the window. Only owners and admins can start a call.
-- **Say Allo!** shows only when all of these were true as the chat opened:
-  - The business has a phone number ([6.4](part-6-first-run.md#64-get-a-phone-number-and-make-the-first-calls)). On an instance that sells plans, that takes Starter or Pro.
+- **Say Allo!** shows only when both of these were true as the chat opened:
   - The admin has `LIVE_PROTOTYPE_ENABLED=true` and `OPENAI_API_KEY`.
   - The business has call minutes left ([8.5](#85-phone-calls)).
 
-  A new number can take 5 minutes, and a reload of the website, to bring the button. Nothing checks the worker, so with the worker down the button shows, and the call fails.
+  Since fork PR #279, on `develop/r3`, the business needs no phone number for it. On an older copy it also needs one ([6.4](part-6-first-run.md#64-get-a-phone-number-and-make-the-first-calls)), and a new number can take 5 minutes, and a reload of the website, to bring the button. Nothing checks the worker, so with the worker down the button shows, and the call fails.
 
 **What the dashboard says**
 
@@ -308,7 +307,7 @@ For "Something went wrong while starting the call." and "Live voice is unavailab
 | `live.browser_refused` with `"code":"web_voice_rate_limit_unavailable"` | Redis is down, so no call can be counted, and every call is refused | [7.14](part-7-operations.md#714-incident-basics-who-acts-what-to-check-first-how-to-tell-users) |
 | `live.browser_refused` with `"code":"voice_limit_reached"` | No call minutes left | [8.5](#85-phone-calls) |
 | `live.browser_refused` with `"code":"widget_origin_denied"` or `"code":"widget_session_invalid"` | The widget key is paused, the website isn't in its **Allowed origins**, or the chat's session ran out | [8.7](#87-the-website-chat). Reload the website |
-| `live.browser_refused` with `"code":"voice_unavailable"` | The website chat's business has no phone number | [6.4](part-6-first-run.md#64-get-a-phone-number-and-make-the-first-calls) |
+| `live.browser_refused` with `"code":"voice_unavailable"` | On a copy older than fork PR #279: the website chat's business has no phone number | [6.4](part-6-first-run.md#64-get-a-phone-number-and-make-the-first-calls) |
 | `[admin] exception: OpenAI refused to create the live session (<code>)` | OpenAI turned the call away. `insufficient_quota` means no credit. Other codes mean a wrong key, or a project that allows neither `gpt-live-1.1` nor `gpt-live-1` | Add credit, check `OPENAI_API_KEY`, or allow the models on the project's **Limits** page ([3.2](part-3-outside-services.md#32-openai)) |
 | `live.model_fallback`, a warning, for a phone call or a call from the browser | Since fork PR #245: OpenAI refused `gpt-live-1.1` for the call, which then started on `gpt-live-1`. `code` says why, such as `model_not_found` for a project that doesn't allow the model, or `rate_limit_exceeded` when its own limit of calls at once is full | Nothing for a few. On every call, allow `gpt-live-1.1` on the project's **Limits** page ([3.2](part-3-outside-services.md#32-openai)), or set `LIVE_MODEL=gpt-live-1` on the admin and the worker ([Appendix A](appendix-a-variables.md)) |
 | `[admin] exception: Worker attach failed with status 404.` | The worker's `LIVE_PROTOTYPE_ENABLED` isn't `true` | Set it on the worker |
@@ -349,6 +348,13 @@ Since fork PR #139, unless `LIVE_RECORDED_GREETING=false` on the admin ([4.6](pa
 | "This widget is not available." | The key is paused, revoked or mistyped, or the business isn't active | Check the key in **Settings** > **Website widget**, and copy the snippet again |
 | "This website is not authorized to load this widget." | The page's address isn't in the key's **Allowed origins**. It must match exactly: `https://example.com` and `https://www.example.com` are two addresses, and a port counts too | Add every address the website uses |
 | "The widget could not be loaded." | Everything else: too many chats opened at once (more than 60 a minute for one business, for example), Redis down, an error on the admin, the admin out of reach, or the key paused during the chat | The ready check, then the code in the browser ([8.1](#81-where-to-find-the-reason)): `widget_rate_limited`, `widget_rate_limit_unavailable`, `widget_session_failed` or `widget_disabled` |
+
+**The Talk button** (since fork PR #279, on `develop/r3`)
+
+- **No button on the website:** the same checks as for the bubble, with `mode=talk` and `data-mode="talk"` in the snippet. The button loads once the page itself has, so a page still loading an image or a script shows it late.
+- **The press shows "This widget is not available." or "This website is not authorized to load this widget."**: the same reasons as in the chat, above.
+- **"Calls aren't available right now. Please try again later."**: the call couldn't start. The instance runs no calls from the browser, the business has no minutes left, or the call's start was refused ([8.6](#86-calls-from-the-browser)). The chat's call button hides in those cases, but the Talk button shows wherever its snippet is.
+- **"The widget could not be loaded."**: the loader didn't hand over a session within 20 seconds of the press, or the widget's settings couldn't be read. The codes in the browser say why, as for the chat.
 
 **The chat doesn't answer**
 

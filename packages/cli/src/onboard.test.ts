@@ -87,7 +87,7 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
     sources: [] as Row[],
     entries: [] as Row[],
     /** The page at /profile/<slug>, as GET /public-profile shows it before anyone saves it. */
-    profile: { slug: "acme-plumbing", url: `${ORIGIN}/profile/acme-plumbing`, published: false, published_at: null, category: null, description: null, address: { line1: null, line2: null, city: null, region: null, postal_code: null, country_code: null } as Row, public_email: null, show_phone: true, show_hours: true, show_services: true, show_map: true, widget_key_id: null, updated_at: null } as Row,
+    profile: { slug: "acme-plumbing", url: `${ORIGIN}/profile/acme-plumbing`, published: false, published_at: null, category: null, description: null, address: { line1: null, line2: null, city: null, region: null, postal_code: null, country_code: null } as Row, public_email: null, show_phone: true, show_hours: true, show_services: true, show_map: true, widget_key_id: null, widget_mode: "chat", updated_at: null } as Row,
     uploads: new Map<string, { name: string; length: number; arrived: boolean; source?: Row }>(),
     /** Bytes of document text the free plan has room for. A plan already full refuses a document; one that fills up fails it while it's read. */
     freeRoom: Number.POSITIVE_INFINITY,

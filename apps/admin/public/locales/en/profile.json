@@ -9,7 +9,8 @@
   "preview": {
     "banner": "This page isn't published. Only your team can see it.",
     "settings": "Publish it in Settings",
-    "chat": "The chat shows here once the page is published."
+    "chat": "The chat shows here once the page is published.",
+    "talk": "The Talk button shows here once the page is published."
   },
   "status": {
     "open": "Open now",
@@ -40,13 +41,18 @@
     "service": "{{service}}.",
     "bookChatOrPhone": "Book it in the chat or by phone.",
     "bookChat": "Book it in the chat.",
-    "bookPhone": "Book it by phone."
+    "bookPhone": "Book it by phone.",
+    "bookTalkOrPhone": "Book it on a call, from this page or by phone.",
+    "bookTalk": "Book it on a call from this page."
   },
   "stage": {
     "chat": "Chat with {{name}}",
     "chatLoading": "Opening the chat…",
     "call": "Call {{name}}",
-    "callNote": "An AI receptionist answers, day and night."
+    "callNote": "An AI receptionist answers, day and night.",
+    "talk": "Talk to {{name}}",
+    "talkNote": "An AI receptionist answers in your browser, day and night.",
+    "talkLoading": "Getting the call ready…"
   },
   "details": "Hours, services and location",
   "hours": {

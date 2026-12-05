@@ -4,21 +4,21 @@ const article: HelpArticle = {
   slug: "website-widget",
   title: "Website widget",
   section: "manage",
-  summary: "Put a chat with your AI receptionist on your website: create a widget, choose how it looks, what it asks and who answers it, copy its snippet, and choose your own alerts for website chats.",
+  summary: "Put a chat with your AI receptionist on your website, or only a Talk button that calls it: create a widget, choose how it looks, what it asks and who answers it, copy its snippet, and choose your own alerts for website chats.",
   screenPaths: ["/settings/widget"],
   location: ["Sidebar", "Manage", "Website widget"],
   access: "Everyone on the team can open **Website widget**, see the widgets and copy their snippets. Only owners and admins can create, change, pause, resume or revoke a widget: others see the same forms, but saving tells them they don't have access. Each person sets their own website chat alerts at the bottom of the screen.",
   purpose: [
     "The website widget puts a chat button on your website. Visitors select it to chat with your AI receptionist, which answers their questions and can book appointments the way it does on calls. The widget can also ask visitors for their contact details, offer a call from the browser, and bring someone from your team into the chat when a visitor asks for a person.",
-    "Each widget has its own key, its own list of websites where its chat can run, its own look and its own settings. You add a widget to your website by pasting its embed snippet, a short line of code, into your pages. Make one widget for each website, or for each part of a website that needs different settings.",
+    "Each widget has its own key, its own list of websites where its chat can run, its own look and its own settings. You add a widget to your website by pasting its embed snippet, a short line of code, into your pages. Make one widget for each website, or for each part of a website that needs different settings. Each widget also has a **Talk button snippet**, which puts only a **Talk to us** button on your pages: it calls your AI receptionist from the visitor's browser, the way **Test Call** does on your dashboard, with no chat. A page takes one snippet or the other, not both.",
     "When the business has several AI agents, each widget names the receptionist that answers its chats and calls, so a website for one location can reach that location's receptionist. A new widget starts with the default receptionist.",
     "The bottom of the screen holds your own alerts for website chats. Each person on the team chooses theirs, and your choices never change what anyone else gets.",
   ],
   areas: [
-    { name: "Widget key created", description: "Shown at the top of the screen after you create a widget. It shows the new key with **Copy**, the embed snippet with **Copy embed snippet**, and **Done** to close it. You can copy the snippet again later from the widget's card." },
+    { name: "Widget key created", description: "Shown at the top of the screen after you create a widget. It shows the new key with **Copy**, the embed snippet with **Copy embed snippet**, the Talk button snippet with **Copy Talk button snippet**, and **Done** to close it. You can copy either snippet again later from the widget's card." },
     { name: "Create a widget key", description: "The form for a new widget, with **Create widget key** at the bottom. When creating new widgets isn't available for the business, a notice titled **New website widgets are not available yet** shows in its place. Widgets you already have keep working, and you can still change or pause them." },
     { name: "Widget keys", description: "One card for each widget, newest first, under your business's name. **Refresh** reloads the list, which says **No widget keys yet.** until you create a widget, and **Widget keys are unavailable.** when it can't load." },
-    { name: "Widget card", description: "Each card shows the widget's label, or **Untitled widget**, and its status: **Active**, **Paused** or **Revoked**. Below are the widget's settings, with a reminder that color and position changes take about two minutes to reach your website, then its **Embed snippet** with **Copy embed snippet**, **Save**, and, once the widget has been used, **Last used** with the date a visitor last opened its chat." },
+    { name: "Widget card", description: "Each card shows the widget's label, or **Untitled widget**, and its status: **Active**, **Paused** or **Revoked**. Below are the widget's settings, with a reminder that color and position changes take about two minutes to reach your website, then its **Embed snippet** with **Copy embed snippet** and its **Talk button snippet** with **Copy Talk button snippet**, **Save**, and, once the widget has been used, **Last used** with the date a visitor last opened its chat." },
     { name: "Pause, Resume and Revoke", description: "The buttons at the top of each card. **Pause** turns a widget off for now and **Resume** turns it back on. **Revoke** turns it off for good, after you confirm. A revoked widget keeps its card, without a snippet or these buttons." },
     { name: "Channels", description: "Your own **Email** and **SMS** switches, the same ones as on the **Notifications** screen. While a channel is off, its column disappears from the table below and you get nothing that way." },
     { name: "Communication", description: "Your alerts about website chats: **New website chat message**, **Website chat reached its daily limit** and **Visitor asking for a person**. Tick the box in the **Email** or **SMS** column to get an alert that way." },
@@ -84,6 +84,15 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "Put only a Talk button on your website",
+      steps: [
+        "Create a widget as in **Put a chat on your website**, or use one you already have. Its **Allowed origins** must list your website.",
+        "On the widget's card, under **Talk button snippet**, select **Copy Talk button snippet**. The button reads **Snippet copied**.",
+        "Paste the snippet into every page that should show the button, in place of the embed snippet where a page has it, and publish your website.",
+        "Open your website, select **Talk to us** and allow the microphone when your browser asks. Your receptionist answers, and the call shows on the **Calls** screen.",
+      ],
+    },
+    {
       title: "Change a widget",
       steps: [
         "Find the widget's card under **Widget keys**.",
@@ -96,7 +105,7 @@ const article: HelpArticle = {
       title: "Copy a widget's snippet again",
       steps: [
         "Find the widget's card under **Widget keys**.",
-        "Under **Embed snippet**, select **Copy embed snippet**. The button reads **Snippet copied**.",
+        "Under **Embed snippet**, select **Copy embed snippet**, or under **Talk button snippet**, select **Copy Talk button snippet**. The button reads **Snippet copied**.",
       ],
     },
     {
@@ -156,9 +165,11 @@ const article: HelpArticle = {
     "Website chats show on the **Messages** screen, where your team can read them, reply and take over. A chat closes when the visitor writes again after a day without messages.",
     "Chatting with your team works during the opening hours set on the **AI settings** screen, or at any time when no hours are set. The visitor sees the first name of the person who joins. If your team goes quiet for 10 minutes, the receptionist answers the visitor's next message.",
     "When a visitor's contact details include an email address or phone number, the chat is added to a contact on the **Contacts** screen: a new one, or the contact that already has that email or phone number. An existing contact isn't changed by what the visitor typed. A name alone doesn't make a contact.",
-    "The chat offers a call from the browser when the business has a phone number, calls from the browser are available for your account and the business has voice minutes left. These calls use voice minutes like phone calls do. A line under the call button says calls are answered by an AI assistant and are recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.",
+    "The chat offers a call from the browser when calls from the browser are available for your account and the business has voice minutes left. The business doesn't need a phone number for it. These calls use voice minutes like phone calls do. A line under the call button says calls are answered by an AI assistant and are recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.",
     "When the business has used all the website chats its plan or packs include, chats the receptionist already answers keep getting replies, but it doesn't answer new ones, and those visitors are told your team will reply. Their messages still reach **Messages** and still send alerts.",
     "In one day, the receptionist starts at most a quarter of the website chats your plan or packs include, and never fewer than 10, so a program sending messages through your widget can't use them all at once. Past that, new visitors are told your team will reply, their messages still reach **Messages**, and chats the receptionist already answers keep getting replies. It starts again at midnight UTC.",
+    "The Talk button uses the same widget as the chat: its color, position and language, its **Allowed origins** and its **Receptionist**. Its calls use voice minutes like the chat's calls do, and the business doesn't need a phone number for them.",
+    "A Talk button call shows its card in the button's place, with what the receptionist says and **Hang up**. When the call ends, the button comes back.",
     "Before the receptionist answers, the chat quietly checks that the visitor is a person and not a program. Most visitors never notice it. Now and then it asks them to tick a box above the message field.",
     "With several AI agents, the widget's receptionist answers chats on your website. Your business page is answered by the default receptionist, and choosing another one under **You're talking to** opens that receptionist's own page, where it answers. A widget's **Greeting** shows only when the widget's own receptionist answers.",
     "This screen is also the **Website widget** tab in **Settings**.",
@@ -190,7 +201,15 @@ const article: HelpArticle = {
     },
     {
       question: "Why doesn't the chat offer a call?",
-      answer: "The call button shows only when the business has a phone number, calls from the browser are available for your account and the business has voice minutes left. Get a number on the **Phone Number** screen, and check your minutes on the **Usage** screen.",
+      answer: "The call button shows only when calls from the browser are available for your account and the business has voice minutes left. Check your minutes on the **Usage** screen. The business doesn't need a phone number for it.",
+    },
+    {
+      question: "The Talk button says \"Calls aren't available right now. Please try again later.\" Why?",
+      answer: "Calls from the browser aren't available for your account just now, or the business has used its voice minutes. Check your minutes on the **Usage** screen. The button shows wherever its snippet is, so it can show even then.",
+    },
+    {
+      question: "The Talk button says \"Microphone access was blocked. Allow it for this page to talk with us.\" What can visitors do?",
+      answer: "The browser was told not to let the page use the microphone. The visitor allows it in the browser's settings for the website, usually from the icon beside its address, then selects **Call again**.",
     },
     {
       question: "A visitor asked for a person, but nobody from the team joined. Why?",
@@ -226,7 +245,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["public-profile", "qr-code", "messages", "notifications", "contacts", "ai-agents", "ai-settings", "phone-number", "usage", "plan"],
-  keywords: ["chat widget", "website chat", "live chat", "web chat", "embed code", "embed snippet", "widget key", "chat button", "allowed origins", "lead form", "contact form", "install chat on website", "talk to a person", "chat alerts", "pause widget", "revoke widget"],
+  keywords: ["chat widget", "website chat", "live chat", "web chat", "embed code", "embed snippet", "widget key", "chat button", "allowed origins", "lead form", "contact form", "install chat on website", "talk to a person", "chat alerts", "pause widget", "revoke widget", "talk button", "call button", "call from website", "web call"],
 };
 
 export default article;

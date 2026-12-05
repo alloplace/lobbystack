@@ -1,20 +1,20 @@
 # The Public profile screen in the RealInfoBot app
 
-Publish a web page for your business with its hours, services, location, phone number and a chat with your AI receptionist, choose what it shows, and choose which receptionists visitors can pick.
+Publish a web page for your business with its hours, services, location, phone number and a chat with your AI receptionist or a button that calls it, choose what it shows, and choose which receptionists visitors can pick.
 
 - Where to find it: Sidebar > Manage > Settings > Public profile
 - Who can use it: Everyone on the team can open **Public profile**, copy the page's link and open the page or its preview. Only owners and admins can change the details, publish or unpublish the page and choose its receptionists. Others see the settings greyed out, with a note that only owners and admins can change them.
 - Address: https://ca.realinfobot.com/settings/profile
 
-Also known as: business page, public page, profile page, landing page, publish page, business listing, page link, share link, page address, preview page, opening hours, map, directions, unpublish, receptionist page.
+Also known as: business page, public page, profile page, landing page, publish page, business listing, page link, share link, page address, preview page, opening hours, map, directions, unpublish, receptionist page, talk button, call button.
 
 ## What the Public profile screen is for
 
-Your public profile is a web page for your business at an address of its own. It shows your business name, what you do, your opening hours and whether you're open now, your services, your phone number, your address with a map and directions, and a chat with your AI receptionist.
+Your public profile is a web page for your business at an address of its own. It shows your business name, what you do, your opening hours and whether you're open now, your services, your phone number, your address with a map and directions, and a chat with your AI receptionist, or only a button that calls it.
 
 Share the link wherever customers look for you, such as your social media profiles, your email signature or a printed QR code from the **QR code** screen. The page stays private until you publish it: until then, only people signed in to your team can see it, as a preview.
 
-Much of what the page shows comes from the rest of your settings: the business name from **Team**, the phone number from **Phone Number**, your hours from **AI settings** and your services from **Services**. This screen holds the details only the page uses, the sections it shows and the website widget that runs its chat.
+Much of what the page shows comes from the rest of your settings: the business name from **Team**, the phone number from **Phone Number**, your hours from **AI settings** and your services from **Services**. This screen holds the details only the page uses, the sections it shows and the website widget that runs its chat or its Talk button.
 
 When the business has several AI agents, visitors can choose who they talk to under **You're talking to**, and **Receptionists on your page** decides which receptionists they can choose and in what order. Each receptionist also has a page of its own.
 
@@ -23,7 +23,7 @@ When the business has several AI agents, visitors can choose who they talk to un
 - **Your page**: The page's address with **Copy link**, and **Open page** or, while the page isn't published, **Preview**, which open the page in a new tab. Below it, **Published** with the date it was published, or **Not published**, and the button that publishes or unpublishes the page.
 - **Details**: The page's category, public email, description and address. Your business name and phone number aren't here, because they come from the rest of your settings.
 - **What the page shows**: A switch for each of the **Phone number**, **Opening hours**, **Services** and **Map** sections. **Edit hours** opens the **AI settings** screen and **Edit services** opens the **Services** screen. A section with nothing to show stays hidden, even with its switch on.
-- **Chat**: The website widget whose chat the page shows, or **No chat**. **Website widget settings** opens the **Website widget** screen, where you create and change widgets.
+- **Chat or Talk button**: The website widget the page uses, or **None**, and under **Show on the page**, whether the page shows its chat or only its Talk button. **Website widget settings** opens the **Website widget** screen, where you create and change widgets.
 - **Save**: Below the cards, for owners and admins. **Save** turns on once you change something, and **Saved** shows beside it once your changes are kept. A message beside it says when something couldn't be saved.
 
 ## What you see on the Public profile screen (continued)
@@ -56,9 +56,10 @@ Each switch is on to start with.
 - **Services**: Your bookable services, in order of name, with how long each one takes. The page lists up to 40. Select **Edit services** to change them.
 - **Map**: Your address on a map. The **Directions** button shows whenever the address can be found on a map, even with this switch off.
 
-## Chat, on the Public profile screen
+## Chat or Talk button, on the Public profile screen
 
-- **Website widget**: The widget whose chat shows on the page, where visitors chat with your receptionist or call it from their browser when the widget allows it. The list shows your active widgets, most recently used first, by label with the date each was last used if it has been, followed by **No chat**. Widgets created before snippets were saved aren't listed. Until the page is first saved, it starts with the widget used most recently. Without an active widget to list, the card says **You don't have an active website widget yet.** in place of the list.
+- **Website widget**: The widget the page uses, for its chat or its Talk button. The list shows your active widgets, most recently used first, by label with the date each was last used if it has been, followed by **None**. Widgets created before snippets were saved aren't listed. Until the page is first saved, it starts with the widget used most recently. Without an active widget to list, the card says **You don't have an active website widget yet.** in place of the list.
+- **Show on the page**: **Chat** shows the widget's chat, where visitors write to your receptionist and can call it from their browser too. **Talk button** shows only a **Talk to us** button that calls your receptionist from the visitor's browser, without the chat. The page shows one or the other, never both. It starts on **Chat**, and you can change it once a widget is chosen.
 
 ## Receptionists on your page, on the Public profile screen
 
@@ -72,14 +73,20 @@ Shown when the business has several AI agents. Only owners and admins see these 
 1. Open **Settings** in the sidebar and select the **Public profile** tab.
 2. Under **Details**, enter your category, a public email if you want one, a description and your address.
 3. Under **What the page shows**, turn off any section you don't want on the page.
-4. Under **Chat**, choose the website widget for the page's chat, or **No chat**.
+4. Under **Chat or Talk button**, choose the website widget for the page, or **None**, and under **Show on the page**, choose **Chat** or **Talk button**.
 5. Select **Save**, then select **Preview** to check the page. Only your team can see it for now.
 6. Select **Publish page**. Anyone with the link can now see the page.
 
 ## How to change your page, on the Public profile screen
 
-1. Change the details, switches or chat.
+1. Change the details, switches, widget or what it shows.
 2. Select **Save**. Visitors see the changes the next time they open the page.
+
+## How to show a Talk button instead of the chat, on the Public profile screen
+
+1. Under **Chat or Talk button**, choose the website widget in **Website widget** if the page has none.
+2. Under **Show on the page**, choose **Talk button**.
+3. Select **Save**. Once the page is published, visitors see a **Talk to us** button where the chat was, and calls from it reach the receptionist answering the page.
 
 ## How to share your page, on the Public profile screen
 
@@ -103,14 +110,15 @@ Shown when the business has several AI agents. Only owners and admins see these 
 - **Publish page** and **Unpublish page** also save any changes you've made in the form.
 - A published page can be found by search engines as well as opened from its link.
 - The page's address is made from your business name when the business is created. Renaming the business on the **Team** screen doesn't change it, so links and QR codes you've shared keep working.
-- A widget chosen here runs on the page even when the page's address isn't in the widget's **Allowed origins**. The chat only shows once the page is published, and the preview shows a note in its place.
-- When the widget chosen here is paused or revoked, the page shows no chat and this screen says so, with **No chat** in the list. To show a chat again, choose another widget and select **Save**, or resume the widget on the **Website widget** screen.
-- Without a chat, a page that shows a phone number offers a panel to call your receptionist instead.
-- With several numbers, the page shows the newest one that rings the page's receptionist, or else the newest one that rings the default receptionist, or else the newest of all. A number whose receptionist is paused rings the default receptionist meanwhile.
-- When a website address was given while setting up the business, the page links to it with your contact details. This screen doesn't change it.
+- A widget chosen here runs on the page even when the page's address isn't in the widget's **Allowed origins**. The chat or the Talk button only shows once the page is published, and the preview shows a note in its place.
+- When the widget chosen here is paused or revoked, the page shows neither the chat nor the Talk button and this screen says so, with **None** in the list. To show them again, choose another widget and select **Save**, or resume the widget on the **Website widget** screen.
+- Without a website widget, a page that shows a phone number offers a panel to call your receptionist instead.
+- With **Talk button**, calls from the page reach the receptionist answering it, on a receptionist's own page too, and use voice minutes like other calls from the browser. The business doesn't need a phone number for them.
 
 ## Good to know about the Public profile screen (continued)
 
+- With several numbers, the page shows the newest one that rings the page's receptionist, or else the newest one that rings the default receptionist, or else the newest of all. A number whose receptionist is paused rings the default receptionist meanwhile.
+- When a website address was given while setting up the business, the page links to it with your contact details. This screen doesn't change it.
 - When the receptionist books appointments itself and your hours are set, the page can also show **Next opening**: the earliest free time in the next 14 days for the first of your services by name.
 - The bottom of the page says your calls and chats are answered by an AI receptionist. When the receptionist answering the page has a **Default transfer number** on the **AI settings** screen, the page usually adds that visitors can ask for a person at any time. A tool that uses an API key with `business:write` access can change when that receptionist transfers calls, and the page then says visitors can ask for a person during opening hours, or leaves that out.
 - Visitors can switch the page between English, French, Spanish and Serbian with the language links on the page.
@@ -130,11 +138,15 @@ Text pasted from some apps carries invisible characters that can change how it r
 
 ## Saving says "That widget is paused or revoked." What do I do? (Public profile screen)
 
-The widget you chose was paused or revoked after this screen loaded. Under **Chat**, choose another widget or **No chat** and save again, or resume the widget on the **Website widget** screen.
+The widget you chose was paused or revoked after this screen loaded. Under **Chat or Talk button**, choose another widget or **None** and save again, or resume the widget on the **Website widget** screen.
 
 ## Why doesn't my page show a chat? (Public profile screen)
 
-The chat shows only once the page is published, and only when **Chat** names an active website widget. If the card says the widget is paused or revoked, choose another one or resume it on the **Website widget** screen. Without any active widget, create one there first.
+The chat shows only once the page is published, only when **Website widget** names an active widget, and only with **Chat** chosen under **Show on the page**. If the card says the widget is paused or revoked, choose another one or resume it on the **Website widget** screen. Without any active widget, create one there first.
+
+## Why can't I choose Talk button? (Public profile screen)
+
+**Show on the page** waits until the page has a website widget. Choose one under **Website widget** first, or create one on the **Website widget** screen.
 
 ## Why is the map missing from my page? (Public profile screen)
 

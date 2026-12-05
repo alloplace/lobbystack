@@ -127,6 +127,14 @@ export const publicProfileAddressSchema = z.object({
   countryCode: orEmpty(addressFields.countryCode),
 }).strict();
 
+/**
+ * What the page offers with its website widget, one or the other: the chat,
+ * with its own call button, or only the Talk button, which starts a call with
+ * the receptionist in the visitor's browser.
+ */
+export const PUBLIC_PROFILE_WIDGET_MODES = ["chat", "talk"] as const;
+export type PublicProfileWidgetMode = (typeof PUBLIC_PROFILE_WIDGET_MODES)[number];
+
 /** Everything an owner or admin sets for the page. The dashboard sends all of it on each save. */
 export const publicProfileSettingsSchema = z.object({
   published: z.boolean(),
@@ -139,6 +147,8 @@ export const publicProfileSettingsSchema = z.object({
   showServices: z.boolean(),
   showMap: z.boolean(),
   widgetKeyId: z.uuid().nullable(),
+  // A dashboard loaded before the choice existed sends none: the chat, as the page had.
+  widgetMode: z.enum(PUBLIC_PROFILE_WIDGET_MODES).default("chat"),
 }).strict();
 
 export type PublicProfileAddress = z.output<typeof publicProfileAddressSchema>;

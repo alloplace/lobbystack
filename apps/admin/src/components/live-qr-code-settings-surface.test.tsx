@@ -53,6 +53,7 @@ function view(overrides: Partial<PublicProfileSettingsResponse> = {}, settings: 
       showServices: true,
       showMap: true,
       widgetKeyId: null,
+      widgetMode: "chat",
       ...settings,
     },
     widgetKeys: [{ id: KEY, label: "Main website", lastUsedAt: null, createdAt: "2026-09-01T12:00:00.000Z" }],

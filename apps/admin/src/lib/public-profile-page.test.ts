@@ -72,6 +72,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     bookingMode: "instant",
     personRequests: "any_time",
     widgetKey: "pk_live_acme",
+    widgetMode: "chat",
     nextOpening: null,
     receptionist: FRONT_DESK,
     receptionists: [FRONT_DESK],
@@ -123,6 +124,9 @@ describe("times", () => {
     expect(bookingHint({ chat: true, phone: false }, t)).toBe("Book it in the chat.");
     expect(bookingHint({ chat: false, phone: true }, t)).toBe("Book it by phone.");
     expect(bookingHint({ chat: false, phone: false }, t)).toBeNull();
+    // A call from the page's Talk button books as well.
+    expect(bookingHint({ chat: false, talk: true, phone: true }, t)).toBe("Book it on a call, from this page or by phone.");
+    expect(bookingHint({ chat: false, talk: true, phone: false }, t)).toBe("Book it on a call from this page.");
   });
 });
 

@@ -35,6 +35,7 @@ function view(overrides: Partial<PublicProfileSettingsResponse> = {}, settings: 
       showServices: true,
       showMap: true,
       widgetKeyId: KEY_ONE,
+      widgetMode: "chat",
       ...settings,
     },
     widgetKeys: [
@@ -90,6 +91,7 @@ describe("public profile settings", () => {
       showServices: true,
       showMap: true,
       widgetKeyId: KEY_ONE,
+      widgetMode: "chat",
     });
     expect(await screen.findByRole("button", { name: "publicPage.publish.unpublishAction" })).toBeTruthy();
     expect(screen.getByText("publicPage.publish.label")).toBeTruthy();
@@ -143,6 +145,7 @@ describe("public profile settings", () => {
         showServices: true,
         showMap: false,
         widgetKeyId: KEY_TWO,
+        widgetMode: "chat",
       },
     });
     expect(await screen.findByRole("status")).toBeTruthy();
@@ -173,6 +176,32 @@ describe("public profile settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "publicPage.save" }));
     await waitFor(() => expect(saves(fetch)).toHaveLength(1));
     expect(saves(fetch)[0]!.body).toMatchObject({ description: "Family dentistry \u{1F469}\u200D\u2695\uFE0F \u{1F3F3}\uFE0F\u200D\u{1F308}", address: expect.objectContaining({ city: "Toronto" }) });
+  });
+
+  it("shows the chat or only the Talk button, one or the other, as the owner picks", async () => {
+    const fetch = setup(view());
+    const chat = await screen.findByRole("radio", { name: "publicPage.chat.modeChat" }) as HTMLInputElement;
+    const talk = screen.getByRole("radio", { name: "publicPage.chat.modeTalk" }) as HTMLInputElement;
+    expect(chat.checked).toBe(true);
+    expect(talk.checked).toBe(false);
+    expect(screen.getByText("publicPage.chat.modeTalkHint")).toBeTruthy();
+
+    fireEvent.click(talk);
+    expect(chat.checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "publicPage.save" }));
+    await waitFor(() => expect(saves(fetch)).toHaveLength(1));
+    expect(saves(fetch)[0]!.body).toMatchObject({ widgetKeyId: KEY_ONE, widgetMode: "talk" });
+    expect(((await screen.findByRole("radio", { name: "publicPage.chat.modeTalk" })) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("leaves the choice for when the page has a widget", async () => {
+    setup(view({}, { widgetMode: "talk" }));
+    const talk = await screen.findByRole("radio", { name: "publicPage.chat.modeTalk" }) as HTMLInputElement;
+    expect(talk.checked).toBe(true);
+    expect(talk.matches(":disabled")).toBe(false);
+    // Without a widget the page shows neither, so the choice waits.
+    fireEvent.change(screen.getByLabelText("publicPage.chat.widget"), { target: { value: "" } });
+    expect(talk.matches(":disabled")).toBe(true);
   });
 
   it("says when the chosen widget can't be used any more", async () => {

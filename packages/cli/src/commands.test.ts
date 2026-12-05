@@ -204,7 +204,7 @@ describe("widget", () => {
 });
 
 describe("public profile", () => {
-  const profile = { slug: "acme-dental", url: "https://app.example.com/profile/acme-dental", published: false, published_at: null, category: "Dental clinic", description: null, address: { line1: "418 Larkspur Street", line2: null, city: "Vancouver", region: "BC", postal_code: "V5T 1A1", country_code: "CA" }, public_email: null, show_phone: true, show_hours: true, show_services: true, show_map: true, widget_key_id: null, updated_at: null };
+  const profile = { slug: "acme-dental", url: "https://app.example.com/profile/acme-dental", published: false, published_at: null, category: "Dental clinic", description: null, address: { line1: "418 Larkspur Street", line2: null, city: "Vancouver", region: "BC", postal_code: "V5T 1A1", country_code: "CA" }, public_email: null, show_phone: true, show_hours: true, show_services: true, show_map: true, widget_key_id: null, widget_mode: "chat", updated_at: null };
 
   it("shows the address on one line, and says when the page isn't published", async () => {
     const api = fakeApi({ "GET /api/v1/public-profile": { body: { data: profile } } });
@@ -220,8 +220,8 @@ describe("public profile", () => {
       const file = join(dir.path, "about.txt");
       await writeFile(file, "Family dental clinic.\n\nSame-week emergency visits.\n");
       const api = fakeApi({ "PATCH /api/v1/public-profile": (request) => ({ body: { data: { ...profile, ...(request.body as object) } } }) });
-      expect((await runCli(["public-profile", "set", "--category", "null", "--description-file", file, "--no-show-map"], { fetch: api.fetch })).code).toBe(exitCodes.ok);
-      expect(api.sent[0]!.body).toEqual({ category: null, description: "Family dental clinic.\n\nSame-week emergency visits.\n", show_map: false });
+      expect((await runCli(["public-profile", "set", "--category", "null", "--description-file", file, "--no-show-map", "--widget-mode", "talk"], { fetch: api.fetch })).code).toBe(exitCodes.ok);
+      expect(api.sent[0]!.body).toEqual({ category: null, description: "Family dental clinic.\n\nSame-week emergency visits.\n", show_map: false, widget_mode: "talk" });
       expect(await runCli(["public-profile", "publish"], { fetch: api.fetch })).toMatchObject({ code: exitCodes.ok, out: "Published. Anyone can open https://app.example.com/profile/acme-dental." });
       expect(api.sent[1]!.body).toEqual({ published: true });
       expect(await runCli(["public-profile", "unpublish"], { fetch: api.fetch })).toMatchObject({ code: exitCodes.ok, out: "Taken down. https://app.example.com/profile/acme-dental answers 404 until the page is published again." });

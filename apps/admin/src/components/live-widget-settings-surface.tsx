@@ -5,7 +5,7 @@ import type { TFunction } from "i18next";
 import { Check, Copy, Globe, Palette, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { isInterfaceLocale, widgetEmbedSnippet, type InterfaceLocale } from "@lobbystack/shared";
+import { isInterfaceLocale, widgetEmbedSnippet, widgetTalkSnippet, type InterfaceLocale } from "@lobbystack/shared";
 
 import { requestJson } from "@/lib/request-json";
 import { useActiveBusiness } from "@/hooks/use-active-business";
@@ -125,6 +125,7 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
             </div>
             <pre className="overflow-x-auto rounded-xl bg-foreground p-3 text-xs text-background" dir="ltr">{widgetEmbedSnippet(embedOrigin, createdKey.key)}</pre>
             <p className="text-sm text-foreground">{t("widget.created.hint")}</p>
+            <TalkSnippet snippet={widgetTalkSnippet(embedOrigin, createdKey.key)} t={t} />
             <Button variant="ghost" size="sm" onClick={() => setCreatedKey(null)}>{t("widget.created.done")}</Button>
           </CardContent>
         </Card>
@@ -185,8 +186,30 @@ function WidgetKeyReceptionist({ receptionists, value, onChange, disabled = fals
   return <EntryPointReceptionist disabled={disabled} hint={t("widget.fields.receptionistHint", { name: defaultName })} label={t("widget.fields.receptionist")} onChange={onChange} receptionists={receptionists} value={value} />;
 }
 
+/** A script tag to put on a website, with its copy button. */
+function WidgetSnippet({ title, hint, snippet, copyLabel, t }: { title: string; hint?: string; snippet: string; copyLabel: string; t: TFunction<"settings"> }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* The words take the room beside the button, which wraps below them only on a narrow screen. */}
+        <div className="min-w-0 flex-1 basis-64 space-y-0.5">
+          <p className="text-sm font-medium">{title}</p>
+          {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+        </div>
+        <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(snippet); setCopied(true); }}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? t("widget.keys.snippetCopied") : copyLabel}</Button>
+      </div>
+      <pre className="overflow-x-auto rounded-xl bg-muted p-3 text-xs" dir="ltr">{snippet}</pre>
+    </div>
+  );
+}
+
+/** The second snippet: only the Talk button, which starts a call in the visitor's browser, without the chat. */
+function TalkSnippet({ snippet, t }: { snippet: string; t: TFunction<"settings"> }) {
+  return <WidgetSnippet title={t("widget.keys.talkSnippet")} hint={t("widget.keys.talkSnippetHint")} snippet={snippet} copyLabel={t("widget.keys.copyTalkSnippet")} t={t} />;
+}
+
 function WidgetKeyEditor({ row, receptionists, onSave, onStatus, busy, saved, embedOrigin, locale, t }: { row: WidgetKeyRecord; receptionists: ReceptionistOption[]; onSave: (input: WidgetKeySave) => void; onStatus: (status: "active" | "disabled" | "revoked") => void; busy: boolean; saved: boolean; embedOrigin: string; locale: string; t: TFunction<"settings"> }) {
-  const [snippetCopied, setSnippetCopied] = useState(false);
   const [label, setLabel] = useState(row.label ?? "");
   const [origins, setOrigins] = useState(originsToText(row.allowedOrigins));
   const [config, setConfig] = useState<WidgetKeyConfig>(row.config);
@@ -222,15 +245,17 @@ function WidgetKeyEditor({ row, receptionists, onSave, onStatus, busy, saved, em
         {receptionists.length > 1 && row.status !== "revoked" ? <div className="sm:col-span-2"><WidgetKeyReceptionist disabled={busy} receptionists={receptionists} value={receptionistId} onChange={setReceptionistId} t={t} /></div> : null}
       </div>
       {row.status !== "revoked" ? (
-        <div className="mt-3 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium">{t("widget.keys.snippet")}</p>
-            {row.key ? <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(widgetEmbedSnippet(embedOrigin, row.key!)); setSnippetCopied(true); }}>{snippetCopied ? <Check className="size-4" /> : <Copy className="size-4" />}{snippetCopied ? t("widget.keys.snippetCopied") : t("widget.created.copySnippet")}</Button> : null}
+        row.key ? (
+          <div className="mt-3 space-y-4">
+            <WidgetSnippet title={t("widget.keys.snippet")} snippet={widgetEmbedSnippet(embedOrigin, row.key)} copyLabel={t("widget.created.copySnippet")} t={t} />
+            <TalkSnippet snippet={widgetTalkSnippet(embedOrigin, row.key)} t={t} />
           </div>
-          {row.key
-            ? <pre className="overflow-x-auto rounded-xl bg-muted p-3 text-xs" dir="ltr">{widgetEmbedSnippet(embedOrigin, row.key)}</pre>
-            : <p className="text-xs text-muted-foreground">{t("widget.keys.noSnippet")}</p>}
-        </div>
+        ) : (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm font-medium">{t("widget.keys.snippet")}</p>
+            <p className="text-xs text-muted-foreground">{t("widget.keys.noSnippet")}</p>
+          </div>
+        )
       ) : null}
       <div className="mt-3 flex items-center gap-3">
         <Button size="sm" disabled={busy} onClick={() => onSave({ id: row.id, label: label.trim() || (row.label ?? ""), allowedOrigins: originsFromText(origins), config, ...(receptionistId && receptionistId !== answering ? { receptionistId } : {}) })}>{t("widget.keys.save")}</Button>
