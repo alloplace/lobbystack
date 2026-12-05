@@ -161,13 +161,15 @@ export function initWidget(): boolean {
   const labels = loaderLabels(currentScriptAttribute("data-locale") ?? document.documentElement.lang ?? "en");
   // A selector for an element on the page that shows the chat itself, instead of a bubble.
   const inlineTarget = currentScriptAttribute("data-inline-target")?.trim() ?? "";
+  // In that element, the Talk button's call card from the start, rather than the button alone.
+  const card = (currentScriptAttribute("data-layout") ?? scriptSrcParam("layout"))?.trim().toLowerCase() === "card";
   // The business's own pages sign which receptionist answers their chat; other websites leave it to the key.
   const receptionistToken = currentScriptAttribute("data-receptionist-token")?.trim() ?? "";
   const adminOrigin = resolveOrigin();
   let visitorId = makeVisitorId(widgetKey);
   // The Talk button's snippet: only a button that starts a call, without the chat.
   if ((currentScriptAttribute("data-mode") ?? scriptSrcParam("mode"))?.trim().toLowerCase() === "talk") {
-    startTalkWidget({ widgetKey, adminOrigin, color, position, locale: saved.locale, title: labels.talk, inlineTarget, receptionistToken, visitorId });
+    startTalkWidget({ widgetKey, adminOrigin, color, position, locale: saved.locale, title: labels.talk, inlineTarget, card, receptionistToken, visitorId });
     return true;
   }
   // The chat page draws itself in the bubble's color and the business's language from its first

@@ -9,12 +9,14 @@
  * receptionist's voice. So the frame loads with the page, and the loader sizes
  * it to what the frame says it shows, the button or the call, from its
  * `talk-layout` messages. The session a call needs is only asked for when the
- * frame asks, as the visitor presses the button.
+ * frame asks: as the visitor presses the button, or, for the call's card that
+ * a page's own element shows from the start (`data-layout="card"`), as the
+ * card loads, for the business's name.
  */
 
 type TalkMessage = { type: string; [key: string]: unknown };
 type TalkPosition = "bottom-left" | "bottom-center" | "bottom-right";
-type TalkLayout = "float" | "inline";
+type TalkLayout = "float" | "inline" | "card";
 
 export type TalkWidgetSettings = {
   widgetKey: string;
@@ -28,6 +30,8 @@ export type TalkWidgetSettings = {
   title: string;
   /** A selector for an element on the page that shows the button, instead of a corner of the page. */
   inlineTarget: string;
+  /** Whether that element shows the call's card from the start, ready for a call, rather than a button that opens it. */
+  card: boolean;
   receptionistToken: string;
   visitorId: string;
 };
@@ -42,7 +46,9 @@ const TALK_STYLES = `
 .lobby-talk-holder[data-state="card"]{border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,.24)}
 .lobby-talk-holder.lobby-talk-shown{opacity:1;pointer-events:auto}
 .lobby-talk-frame{display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:light}
-.lobby-talk-inline{width:100%;transition:height .2s ease}
+.lobby-talk-inline{position:relative;width:100%;transition:height .2s ease}
+.lobby-talk-covered .lobby-talk-frame{opacity:0}
+.lobby-talk-cover{position:absolute;inset:0}
 `;
 
 /** A size the frame reported, when it is one: whole pixels, never more than a screen could hold. */
@@ -151,20 +157,26 @@ function findElement(selector: string): Element | null {
 }
 
 /**
- * The button in the page's own element, such as a business's profile page.
- * The frame joins it once the element comes near the screen, in place of the
- * page's own placeholder, and the wrapper grows to the height the frame
- * reports. `start` puts it there at once, for the site's own buttons.
+ * The button, or the call's card, in the page's own element, such as a
+ * business's profile page. The frame joins it once the element comes near the
+ * screen, and the wrapper grows to the height the frame reports. The page's
+ * own placeholder stays over the frame, which stays see-through, until the
+ * frame first says what it shows (`reveal`), so the element never stands empty
+ * while the frame loads.
+ * `start` puts the frame there at once, for the site's own buttons.
  */
-function mountTalkInline(container: Element, frame: HTMLIFrameElement, load: () => void): { wrapper: HTMLElement; start: () => void } {
+function mountTalkInline(container: Element, frame: HTMLIFrameElement, load: () => void): { wrapper: HTMLElement; start: () => void; reveal: () => void } {
   const wrapper = document.createElement("div");
-  wrapper.className = "lobby-talk-inline";
+  wrapper.className = "lobby-talk-inline lobby-talk-covered";
+  const cover = document.createElement("div");
+  cover.className = "lobby-talk-cover";
   let observer: IntersectionObserver | null = null;
   const begin = () => {
     observer?.disconnect();
     if (!container.contains(wrapper)) {
       wrapper.style.height = `${Math.max(56, Math.round(container.getBoundingClientRect().height))}px`;
-      wrapper.appendChild(frame);
+      cover.append(...Array.from(container.childNodes));
+      wrapper.append(frame, cover);
       container.replaceChildren(wrapper);
     }
     load();
@@ -181,7 +193,11 @@ function mountTalkInline(container: Element, frame: HTMLIFrameElement, load: () 
     }, { rootMargin: "200px" });
     observer.observe(container);
   }
-  return { wrapper, start };
+  const reveal = () => {
+    cover.remove();
+    wrapper.classList.remove("lobby-talk-covered");
+  };
+  return { wrapper, start, reveal };
 }
 
 export function startTalkWidget(settings: TalkWidgetSettings): void {
@@ -202,6 +218,8 @@ export function startTalkWidget(settings: TalkWidgetSettings): void {
   let layout: TalkLayout = "float";
   // Puts the frame in the page's own element at once, before it comes near the screen.
   let startInline: (() => void) | null = null;
+  // Takes the page's placeholder off the frame in the page's own element.
+  let revealInline: (() => void) | null = null;
   let ready = false;
   // A call the site's own button asked for before the frame was ready.
   let pending: string | null = null;
@@ -232,8 +250,10 @@ export function startTalkWidget(settings: TalkWidgetSettings): void {
     const width = reportedSize(data.width);
     const height = reportedSize(data.height);
     if (!box || height === null) return;
-    if (layout === "inline") {
+    if (layout !== "float") {
       box.style.height = `${height}px`;
+      // The card shows once it has the business's name, until then under the page's placeholder.
+      if (data.state !== "loading") revealInline?.();
       return;
     }
     if (width === null) return;
@@ -304,10 +324,11 @@ export function startTalkWidget(settings: TalkWidgetSettings): void {
       mountFloating();
       return;
     }
-    layout = "inline";
+    layout = settings.card ? "card" : "inline";
     const inline = mountTalkInline(container, frame, load);
     box = inline.wrapper;
     startInline = inline.start;
+    revealInline = inline.reveal;
   };
   if (document.body && (!settings.inlineTarget || findElement(settings.inlineTarget) || document.readyState !== "loading")) attach();
   else document.addEventListener("DOMContentLoaded", attach, { once: true });
