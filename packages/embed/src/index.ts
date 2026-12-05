@@ -1,3 +1,5 @@
+import { startTalkWidget } from "./talk";
+
 type LobbyStackApi = {
   open: () => void;
   close: () => void;
@@ -47,13 +49,13 @@ function resolveOrigin(): string {
   return window.origin;
 }
 
-type LoaderLabels = { title: string; open: string; close: string };
+type LoaderLabels = { title: string; open: string; close: string; talk: string };
 
 const LOADER_LABELS: Record<"en" | "fr" | "es" | "sr", LoaderLabels> = {
-  en: { title: "Chat with us", open: "Open chat", close: "Close chat" },
-  fr: { title: "Discutez avec nous", open: "Ouvrir la discussion", close: "Fermer la discussion" },
-  es: { title: "Escríbanos", open: "Abrir el chat", close: "Cerrar el chat" },
-  sr: { title: "Pišite nam", open: "Otvori čet", close: "Zatvori čet" },
+  en: { title: "Chat with us", open: "Open chat", close: "Close chat", talk: "Talk to us" },
+  fr: { title: "Discutez avec nous", open: "Ouvrir la discussion", close: "Fermer la discussion", talk: "Parlez-nous" },
+  es: { title: "Escríbanos", open: "Abrir el chat", close: "Cerrar el chat", talk: "Hable con nosotros" },
+  sr: { title: "Pišite nam", open: "Otvori čet", close: "Zatvori čet", talk: "Razgovarajte s nama" },
 };
 
 /** Labels for the bubble and frame in the host page's language, English otherwise. */
@@ -62,12 +64,15 @@ export function loaderLabels(language: string): LoaderLabels {
   return primary === "fr" || primary === "es" || primary === "sr" ? LOADER_LABELS[primary] : LOADER_LABELS.en;
 }
 
-/** The key in the loader's own URL (`/embed.js?key=…`), for a tag without data-widget-key. */
-function scriptSrcKey(): string | null {
+/**
+ * A setting in the loader's own URL, such as `/embed.js?key=…&mode=talk`, for
+ * a tag without its data attribute: some site builders drop those.
+ */
+function scriptSrcParam(name: string): string | null {
   const src = (document.currentScript as HTMLScriptElement | null)?.src;
   if (!src) return null;
   try {
-    return new URL(src, window.location.href).searchParams.get("key");
+    return new URL(src, window.location.href).searchParams.get(name);
   } catch {
     return null;
   }
@@ -147,7 +152,7 @@ function makeVisitorId(widgetKey: string): string {
 }
 
 export function initWidget(): boolean {
-  const widgetKey = (currentScriptAttribute("data-widget-key") ?? scriptSrcKey() ?? "").trim();
+  const widgetKey = (currentScriptAttribute("data-widget-key") ?? scriptSrcParam("key") ?? "").trim();
   if (!widgetKey) return false;
   // The dashboard's saved look wins; the script tag's attributes cover older snippets.
   const saved = savedAppearance(widgetKey);
@@ -160,6 +165,11 @@ export function initWidget(): boolean {
   const receptionistToken = currentScriptAttribute("data-receptionist-token")?.trim() ?? "";
   const adminOrigin = resolveOrigin();
   let visitorId = makeVisitorId(widgetKey);
+  // The Talk button's snippet: only a button that starts a call, without the chat.
+  if ((currentScriptAttribute("data-mode") ?? scriptSrcParam("mode"))?.trim().toLowerCase() === "talk") {
+    startTalkWidget({ widgetKey, adminOrigin, color, position, locale: saved.locale, title: labels.talk, inlineTarget, receptionistToken, visitorId });
+    return true;
+  }
   // The chat page draws itself in the bubble's color and the business's language from its first
   // paint, instead of defaults that its settings then replace.
   const frameSrc = `${adminOrigin}/embed/${encodeURIComponent(widgetKey)}?${new URLSearchParams({ color, ...(saved.locale ? { locale: saved.locale } : {}) })}`;

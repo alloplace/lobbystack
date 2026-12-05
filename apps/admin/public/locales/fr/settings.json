@@ -105,6 +105,9 @@
       "snippet": "Code d'intégration",
       "snippetCopied": "Code copié",
       "noSnippet": "Ce widget a été créé avant l'enregistrement des codes d'intégration, son code ne peut donc pas être affiché. Créez un nouveau widget pour obtenir un code à copier en tout temps.",
+      "talkSnippet": "Code du bouton Parler",
+      "talkSnippetHint": "Seulement un bouton qui lance un appel avec votre réceptionniste dans le navigateur du visiteur, sans le clavardage. Utilisez l'un ou l'autre code sur une page, pas les deux.",
+      "copyTalkSnippet": "Copier le code du bouton Parler",
       "lastUsed": "Dernière utilisation {{date}}"
     }
   },

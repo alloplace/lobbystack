@@ -105,6 +105,9 @@
       "snippet": "Kod za ugradnju",
       "snippetCopied": "Kod je kopiran",
       "noSnippet": "Ovaj vidžet je napravljen pre nego što su kodovi za ugradnju počeli da se čuvaju, pa njegov kod ne može da se prikaže. Napravite novi vidžet da biste dobili kod koji možete kopirati bilo kada.",
+      "talkSnippet": "Kod za dugme Razgovor",
+      "talkSnippetHint": "Samo dugme koje pokreće poziv sa vašim recepcionerom u pregledaču posetioca, bez ćaskanja. Na jednoj stranici koristite jedan ili drugi kod, ne oba.",
+      "copyTalkSnippet": "Kopiraj kod za dugme Razgovor",
       "lastUsed": "Poslednja upotreba: {{date}}"
     }
   },

@@ -105,6 +105,9 @@
       "snippet": "Embed snippet",
       "snippetCopied": "Snippet copied",
       "noSnippet": "This widget was created before snippets were saved, so its snippet can't be shown. Create a new widget to get one you can copy any time.",
+      "talkSnippet": "Talk button snippet",
+      "talkSnippetHint": "Only a button that starts a call with your receptionist in the visitor's browser, without the chat. Use one snippet or the other on a page, not both.",
+      "copyTalkSnippet": "Copy Talk button snippet",
       "lastUsed": "Last used {{date}}"
     }
   },

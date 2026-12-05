@@ -359,7 +359,7 @@ export const demoSnapshot: BusinessContextSnapshot = {
 };
 
 // Website chat widget contracts.
-export { normalizeWidgetOrigin, WIDGET_APPEARANCE_GLOBAL, widgetEmbedSnippet, widgetPositions, type WidgetAppearance, type WidgetPosition } from "./widget";
+export { normalizeWidgetOrigin, WIDGET_APPEARANCE_GLOBAL, widgetEmbedSnippet, widgetPositions, widgetTalkSnippet, type WidgetAppearance, type WidgetPosition } from "./widget";
 
 export type WidgetLeadFormConfig = {
   enabled: boolean;

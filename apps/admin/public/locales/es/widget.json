@@ -66,6 +66,25 @@
     "kept_other": "Sus respuestas se conservan {{count}} meses y después se eliminan.",
     "voiceHint": "Para responder de viva voz, toque «{{button}}» arriba. Para escribir, responda abajo."
   },
+  "talk": {
+    "button": "Hable con nosotros",
+    "close": "Cerrar",
+    "waitingForMicrophone": "Permita el acceso al micrófono para iniciar la llamada.",
+    "connecting": "Conectando…",
+    "live": "Está hablando con la recepcionista.",
+    "ending": "Terminando la llamada…",
+    "hangUp": "Colgar",
+    "callAgain": "Volver a llamar",
+    "errors": {
+      "microphoneBlocked": "Se bloqueó el acceso al micrófono. Permítalo en esta página para hablar con nosotros.",
+      "microphoneNotFound": "No se encontró ningún micrófono en este dispositivo.",
+      "microphoneInUse": "Otra aplicación ya está usando el micrófono.",
+      "browser": "Este navegador no puede hacer llamadas. Pruebe con otro navegador.",
+      "rateLimited": "Se han iniciado demasiadas llamadas. Inténtelo más tarde.",
+      "dropped": "La llamada se cortó. Puede volver a llamar.",
+      "unavailable": "Las llamadas no están disponibles en este momento. Inténtelo más tarde."
+    }
+  },
   "errors": {
     "configLoad": "No se pudo cargar el widget.",
     "invalidKey": "Este widget no está disponible.",

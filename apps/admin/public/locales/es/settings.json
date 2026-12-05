@@ -105,6 +105,9 @@
       "snippet": "Código de inserción",
       "snippetCopied": "Código copiado",
       "noSnippet": "Este widget se creó antes de que se guardaran los códigos de inserción, por lo que no se puede mostrar su código. Cree un widget nuevo para obtener uno que pueda copiar en cualquier momento.",
+      "talkSnippet": "Código del botón Hablar",
+      "talkSnippetHint": "Solo un botón que inicia una llamada con su recepcionista en el navegador del visitante, sin el chat. Use un código u otro en una página, no ambos.",
+      "copyTalkSnippet": "Copiar código del botón Hablar",
       "lastUsed": "Último uso: {{date}}"
     }
   },
