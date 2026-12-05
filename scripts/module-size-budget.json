@@ -1,6 +1,6 @@
 {
   "files": {
-    "apps/admin/src/components/widget/widget-chat-client.tsx": 900,
+    "apps/admin/src/components/widget/widget-chat-client.tsx": 875,
     "apps/worker/src/handlers.ts": 1400,
     "apps/worker/src/liveCalls.ts": 825,
     "packages/agent-core/src/live/callController.ts": 1850,
@@ -10,8 +10,7 @@
     "packages/domain/src/server/billingCatalog.ts": 1350,
     "packages/domain/src/server/billingStripe.ts": 900,
     "packages/domain/src/server/knowledge.ts": 1025,
-    "packages/domain/src/server/publicApi/operations.ts": 2625,
-    "packages/domain/src/server/publicApi/resources.ts": 825,
+    "packages/domain/src/server/publicApi/operations.ts": 2600,
     "packages/providers/src/email/templates.ts": 1300,
     "packages/shared/src/billing.ts": 925,
     "packages/shared/src/publicApi/schemas.ts": 1775,
@@ -59,7 +58,7 @@
     "packages/domain/src/server/billing.ts#reconcileBillingProviderEvent": 375,
     "packages/domain/src/server/billingPolar.ts#planPolarChanges": 425,
     "packages/domain/src/server/billingStripe.ts#planStripeChanges": 350,
-    "packages/embed/src/index.ts#initWidget": 350,
+    "packages/embed/src/index.ts#initWidget": 250,
     "packages/providers/src/stripe/fake/catalog.ts#fakeCatalog": 225,
     "packages/web-voice/src/AuraVoiceOrb.tsx#(anonymous 1)": 225,
     "packages/web-voice/src/AuraVoiceOrb.tsx#AuraVoiceOrb": 350,

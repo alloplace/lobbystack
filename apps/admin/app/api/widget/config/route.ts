@@ -51,9 +51,10 @@ export async function GET(request: Request) {
       ...(snapshot?.survey ? { survey: surveyChatCard(snapshot.survey.definition, surveyResponsesKeptMonths() ?? undefined) } : {}),
       snapshotPresent: snapshot !== null,
       businessSlug: session.businessSlug,
-      // A call button shows only when a call can start: the business has a
-      // number, this deployment runs live calls, and it has minutes left.
-      voiceEnabled: Boolean(snapshot?.contactChannels?.phoneNumber) && envFlag(process.env, "LIVE_PROTOTYPE_ENABLED") && Boolean(process.env.OPENAI_API_KEY) && voiceBilling.allowed,
+      // A call button shows only when a call can start: this deployment runs
+      // live calls and the business has minutes left. Like a test call, a
+      // website call needs no phone number.
+      voiceEnabled: envFlag(process.env, "LIVE_PROTOTYPE_ENABLED") && Boolean(process.env.OPENAI_API_KEY) && voiceBilling.allowed,
       // The call says it's with an AI and recorded unless the business turned
       // that off, and the line under the call button says so before it starts.
       recordingNotice: snapshot?.recordingNotice !== false,

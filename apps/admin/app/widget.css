@@ -1,0 +1,28 @@
+/*
+ * The website widget's stylesheet, for its frames on a business's website.
+ * Tailwind reads only the files the frames draw with, rather than the whole
+ * dashboard (`source(none)`), so a phone downloads about 8 KB of it instead of
+ * the dashboard's 31 KB before it can draw the Talk button or the chat. A file
+ * the frames start drawing with goes in the list below;
+ * app/widget-css.test.ts fails until it does.
+ */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./theme-tokens.css";
+@source "../src/components/widget";
+@source "../src/components/ui/button.tsx";
+@source "../src/components/ui/input.tsx";
+@source "../src/components/turnstile.tsx";
+@source "../src/app/route-translations.tsx";
+@source "../src/app/widget-document.tsx";
+@source "./error.tsx";
+@source "./global-error.tsx";
+@source "../../../packages/web-voice/src";
+
+/* The visitor's own system typeface: a phone never downloads the dashboard's
+   web font for the widget, and no word changes width when a font arrives
+   after the Talk button was measured. */
+html.widget-document {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}

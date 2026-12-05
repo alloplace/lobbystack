@@ -6,7 +6,7 @@ A business answers calls and sends texts on a Twilio number that LobbyStack buys
 
 1. The dashboard searches Twilio for available numbers near the business and shows them. Each number comes with a signed offer that lasts 5 minutes.
 2. The owner picks one. The admin reserves the claim in the database, which checks the plan and the limits below.
-3. The worker buys the number from Twilio, attaches it to the SIP trunk (`TWILIO_SIP_TRUNK_SID`) and the text webhook, and marks the claim done. The business's context snapshot is refreshed, so the receptionist and the website widget's call button know the number (fork PR #30).
+3. The worker buys the number from Twilio, attaches it to the SIP trunk (`TWILIO_SIP_TRUNK_SID`) and the text webhook, and marks the claim done. The business's context snapshot is refreshed, so the receptionist knows the number (fork PR #30), and so did the website widget's call button until it stopped needing a number (fork PR #279, on `develop/r3`).
 4. A replacement buys the new number first. The old one keeps working for 30 days, so callers who still have it get through, and then the worker releases it back to Twilio.
 
 A released number keeps its row, marked released, and only numbers a business still holds must differ. So when Twilio offers a released number again, any business can buy it (fork PR #93, migration `0124`). Before, that purchase failed after Twilio had charged for the number, and the worker released it again.

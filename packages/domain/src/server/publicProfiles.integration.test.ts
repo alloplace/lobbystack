@@ -106,6 +106,7 @@ async function seed(tx: DatabaseTransaction) {
     showServices: true,
     showMap: true,
     widgetKeyId: widget.id,
+    widgetMode: "chat",
     ...overrides,
   });
   return {
@@ -239,6 +240,21 @@ describe.skipIf(!client)("public profile pages", () => {
     });
   });
 
+  it("shows the chat or only the Talk button, as the owner picks, with the same widget", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      expect((await fixture.save(fixture.ownerId, fixture.settings())).settings.widgetMode).toBe("chat");
+      expect(await fixture.page()).toMatchObject({ widgetKey: expect.any(String), widgetMode: "chat" });
+
+      expect((await fixture.save(fixture.ownerId, fixture.settings({ widgetMode: "talk" }))).settings.widgetMode).toBe("talk");
+      expect(await fixture.page()).toMatchObject({ widgetKey: expect.any(String), widgetMode: "talk" });
+      // The database keeps to the two choices.
+      await expect(tx.transaction(async (inner) => {
+        await inner.execute(sql`update public.business_public_profiles set widget_mode = 'both' where business_id = ${fixture.businessId}`);
+      })).rejects.toMatchObject({ cause: expect.objectContaining({ code: "23514", constraint: "business_public_profiles_widget_mode_check" }) });
+    });
+  });
+
   it("leaves out what the owner hides, and closures beyond the next 30 days", async () => {
     await rollbackTest(async (tx) => {
       const fixture = await seed(tx);
@@ -288,7 +304,7 @@ describe.skipIf(!client)("public profile pages", () => {
       const view = await withBusinessTransaction(fixture.db, { businessId: fixture.businessId, userId: fixture.schedulerId, actorType: "operator" }, async (inner) => await getBusinessPublicProfileSettings(inner, { businessId: fixture.businessId }));
       await fixture.as(null);
       expect(view).toMatchObject({ saved: false, slug: fixture.slug, businessName: "Acme Dental", publishedAt: null });
-      expect(view.settings).toMatchObject({ published: false, description: "A family dental clinic.", widgetKeyId: fixture.widget.id, showPhone: true, showMap: true });
+      expect(view.settings).toMatchObject({ published: false, description: "A family dental clinic.", widgetKeyId: fixture.widget.id, widgetMode: "chat", showPhone: true, showMap: true });
       expect(view.widgetKeys.map((key) => key.id)[0]).toBe(fixture.widget.id);
     });
   });
@@ -325,7 +341,7 @@ describe.skipIf(!client)("public profile pages", () => {
     await db.insert(businesses).values({ id: businessId, slug: `pp-race-${businessId}`, name: "Race Dental", timezone: "UTC", businessType: "test", telemetryEnabled: false });
     for (const id of adminIds) await db.insert(users).values({ id, email: `${id}@example.invalid`, normalizedEmail: `${id}@example.invalid` });
     await db.insert(businessMemberships).values(adminIds.map((userId) => ({ businessId, userId, role: "business_admin" })));
-    const settings: PublicProfileSettings = { published: true, category: null, description: null, address: { line1: null, line2: null, city: "Vancouver", region: null, postalCode: null, countryCode: null }, publicEmail: null, showPhone: true, showHours: true, showServices: true, showMap: true, widgetKeyId: null };
+    const settings: PublicProfileSettings = { published: true, category: null, description: null, address: { line1: null, line2: null, city: "Vancouver", region: null, postalCode: null, countryCode: null }, publicEmail: null, showPhone: true, showHours: true, showServices: true, showMap: true, widgetKeyId: null, widgetMode: "chat" };
     const save = (userId: string) => withBusinessTransaction(db, { businessId, userId, actorType: "operator" }, async (inner) => {
       await inner.execute(sql`set local role lobbystack_app`);
       return await updateBusinessPublicProfile(inner, { businessId, userId, settings });

@@ -593,7 +593,8 @@ describe.skipIf(!client)("industry starter knowledge in the v1 API", () => {
       expect(await asWorker(() => getStarterKnowledgeForApi({ db }, caller))).toEqual({ industry: "strata_management", load: null });
       await expect(asWorker(() => removeStarterKnowledgeForApi({ db }, caller))).rejects.toMatchObject({ status: 404, code: "not_found" });
       await asMigrator(async () => {
-        const audited = await tx.select({ eventType: auditLogs.eventType, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, businessId), sql`${auditLogs.eventType} like 'api.starter_knowledge.%'`)).orderBy(asc(auditLogs.createdAt));
+        // Both rows are written in this test's one transaction, so created_at (now()) is the same for both: the event type keeps their order fixed.
+        const audited = await tx.select({ eventType: auditLogs.eventType, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, businessId), sql`${auditLogs.eventType} like 'api.starter_knowledge.%'`)).orderBy(asc(auditLogs.createdAt), asc(auditLogs.eventType));
         expect(audited).toEqual([
           { eventType: "api.starter_knowledge.applied", payload: expect.objectContaining({ actor: "api_key", apiKeyId: caller.apiKeyId, industry: "strata_management", version: strata.version, locale: "en" }) },
           { eventType: "api.starter_knowledge.removed", payload: expect.objectContaining({ actor: "api_key", industry: "strata_management", deleted: itemCount(strata), ownerKept: 0 }) },

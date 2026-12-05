@@ -11,6 +11,10 @@ export default defineConfig({
       "@lobbystack/db": `${root}/packages/db/src/index.ts`,
       "@lobbystack/jobs": `${root}/packages/jobs/src/index.ts`,
       "@lobbystack/providers/polar/polarCatalog": `${root}/packages/providers/src/polar/polarCatalog.ts`,
+      // The shared package's own entry points, ahead of its index, which would otherwise take them.
+      "@lobbystack/shared/brandName": `${root}/packages/shared/src/brandName.ts`,
+      "@lobbystack/shared/locales": `${root}/packages/shared/src/locales.ts`,
+      "@lobbystack/shared/transcript": `${root}/packages/shared/src/transcript.ts`,
       "@lobbystack/shared": `${root}/packages/shared/src/index.ts`,
       "@lobbystack/starter-knowledge/catalog": `${root}/packages/starter-knowledge/src/catalog.ts`,
       "@lobbystack/starter-knowledge": `${root}/packages/starter-knowledge/src/index.ts`,

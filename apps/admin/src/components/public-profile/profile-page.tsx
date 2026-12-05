@@ -25,6 +25,8 @@ import { ReceptionistPicker } from "./receptionist-picker";
 
 /** The element the widget loader puts the chat in. */
 export const PROFILE_CHAT_ID = "profile-chat";
+/** The element the widget loader puts the Talk button's call card in, when the page shows it instead of the chat. */
+export const PROFILE_TALK_ID = "profile-talk";
 
 export type ProfilePageProps = {
   profile: PublicBusinessProfile;
@@ -63,14 +65,36 @@ function LanguageLink({ locale, name, className, via }: { locale: SupportedLocal
 }
 
 /** Two of the brand's corner brackets, framing what's inside them. */
-function Brackets({ children }: { children: ReactNode }) {
+function Brackets({ children, className }: { children: ReactNode; className?: string | undefined }) {
   const corner = "pointer-events-none absolute size-9 border-[var(--on-accent)] lg:size-12";
   return (
-    <div className="relative">
+    <div className={className ? `relative ${className}` : "relative"}>
       <div aria-hidden="true" className={`${corner} -top-[18px] -left-[18px] border-t-[10px] border-l-[10px] lg:-top-6 lg:-left-6 lg:border-t-[12px] lg:border-l-[12px]`} />
       <div aria-hidden="true" className={`${corner} -right-[18px] -bottom-[18px] border-r-[10px] border-b-[10px] lg:-right-6 lg:-bottom-6 lg:border-r-[12px] lg:border-b-[12px]`} />
       {children}
     </div>
+  );
+}
+
+/**
+ * The Talk button's call card, as the loader draws it in this element: the
+ * widget's name, the receptionist's aura and a button that starts the call.
+ * Until the loader's card has the widget's settings, or in a preview, its
+ * outline stands in for it, as tall as the card, with a line in the button's place.
+ */
+function TalkCard({ label, published, t }: { label: string; published: boolean; t: Translate }) {
+  return (
+    <section id={published ? PROFILE_TALK_ID : undefined} aria-label={label} className="relative overflow-hidden rounded-[20px] bg-[#fff]">
+      <div aria-hidden="true" className="flex items-center gap-3 px-4 pt-3.5">
+        <span className="flex size-8 flex-none items-center justify-center rounded-full bg-[#f4f4f5] text-[#71717a]"><Phone className="size-4" /></span>
+        <span className="h-3.5 w-32 rounded-full bg-[#f4f4f5]" />
+      </div>
+      <div aria-hidden="true" className="mx-auto flex size-[200px] items-center justify-center"><span className="size-36 rounded-full bg-[#f4f4f5]" /></div>
+      {/* Above the button, the card's status line; under it, its notice. */}
+      <div className="flex min-h-[132px] flex-col items-center px-5 pt-[32px] pb-[60px]">
+        {published ? <span className="inline-flex h-10 items-center rounded-full bg-[#f4f4f5] px-5 text-sm text-[#71717a]">{t("stage.talkLoading")}</span> : <p className="text-center text-sm text-[#3D3D3D]">{t("preview.talk")}</p>}
+      </div>
+    </section>
   );
 }
 
@@ -84,8 +108,10 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
   const phone = profile.phone ? { href: `tel:${profile.phone}`, display: phoneDisplay(profile.phone, profile.address?.countryCode) } : null;
   const mappable = profile.address && hasMappableAddress(profile.address) ? profile.address : null;
   const maps = mappable ? mapLinks(mappable, { embedKey: mapsEmbedKey, locale }) : null;
-  const stage = profile.widgetKey ? (profile.published ? "chat" : "chatPreview") : phone ? "call" : null;
-  const hint = bookingHint({ chat: stage === "chat", phone: Boolean(phone) }, t);
+  // The page's widget shows the chat or only the Talk button, as the owner picked; without one, the number to call.
+  const widget = profile.widgetMode === "talk" ? "talk" : "chat";
+  const stage = profile.widgetKey ? (profile.published ? widget : (`${widget}Preview` as const)) : phone ? "call" : null;
+  const hint = bookingHint({ chat: stage === "chat", talk: stage === "talk", phone: Boolean(phone) }, t);
   const nextService = profile.nextOpening && profile.services ? serviceName({ name: profile.nextOpening.serviceName, localizedNames: profile.nextOpening.serviceLocalizedNames }, locale) : null;
   const eyebrow = [profile.category, profile.address?.city].filter(Boolean).join(" · ");
   const languages = profileLanguages(locale, profile.defaultLocale);
@@ -144,13 +170,16 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
 
           {stage ? (
             <div className="-mx-5 bg-[var(--accent)] px-7 py-10 sm:-mx-8 sm:px-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:rounded-[28px] lg:px-12 lg:py-14">
-              <Brackets>
+              {/* The Talk button's call card is never wider than on a computer's screen, where it fills the panel. */}
+              <Brackets className={stage === "talk" || stage === "talkPreview" ? "mx-auto max-w-[484px]" : undefined}>
                 {stage === "chat" ? (
                   <section id={PROFILE_CHAT_ID} aria-label={t("stage.chat", { name: answeredBy })} className="relative flex h-[520px] flex-col items-center justify-center overflow-hidden rounded-[20px] bg-[#fff] text-sm text-[#71717a] lg:h-[600px]">
                     {t("stage.chatLoading")}
                   </section>
                 ) : stage === "chatPreview" ? (
                   <div className="relative flex h-[520px] items-center justify-center rounded-[20px] bg-[#fff] p-8 text-center text-[15px] leading-[22px] text-[#3D3D3D] lg:h-[600px]">{t("preview.chat")}</div>
+                ) : stage === "talk" || stage === "talkPreview" ? (
+                  <TalkCard label={t("stage.talk", { name: answeredBy })} published={stage === "talk"} t={t} />
                 ) : (
                   <div className="relative flex min-h-[320px] flex-col justify-center gap-4 rounded-[20px] bg-[#fff] p-8 lg:min-h-[420px] lg:p-12">
                     <h2 className={SECTION_TITLE}>{t("stage.call", { name: answeredBy })}</h2>
@@ -164,6 +193,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
                   hydrated the page: before that, React would find the element changed and render it
                   again, without the chat. */}
               {stage === "chat" ? <Script src={`/embed.js?key=${encodeURIComponent(profile.widgetKey!)}`} data-inline-target={`#${PROFILE_CHAT_ID}`} {...(receptionistToken ? { "data-receptionist-token": receptionistToken } : {})} strategy="afterInteractive" /> : null}
+              {stage === "talk" ? <Script src={`/embed.js?key=${encodeURIComponent(profile.widgetKey!)}&mode=talk&layout=card`} data-mode="talk" data-layout="card" data-inline-target={`#${PROFILE_TALK_ID}`} {...(receptionistToken ? { "data-receptionist-token": receptionistToken } : {})} strategy="afterInteractive" /> : null}
             </div>
           ) : null}
 

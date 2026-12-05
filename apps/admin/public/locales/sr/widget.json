@@ -34,6 +34,7 @@
     "voiceRateLimited": "Pokrenuto je previše poziva. Pokušajte kasnije ili nastavite da pišete ispod.",
     "voiceConnecting": "Povezivanje…",
     "voiceRequestingMic": "Dozvolite pristup mikrofonu da biste nastavili.",
+    "close": "Zatvori čet",
     "voiceEnd": "Završi poziv",
     "voiceTranscript": "Glasovni poziv",
     "voiceLive": "Uživo",
@@ -65,6 +66,25 @@
     "kept_few": "Vaši odgovori se čuvaju {{count}} meseca, a zatim se brišu.",
     "kept_other": "Vaši odgovori se čuvaju {{count}} meseci, a zatim se brišu.",
     "voiceHint": "Da odgovorite glasom, dodirnite „{{button}}“ iznad. Da pišete, odgovorite ispod."
+  },
+  "talk": {
+    "button": "Razgovarajte s nama",
+    "close": "Zatvori",
+    "waitingForMicrophone": "Dozvolite pristup mikrofonu da biste započeli poziv.",
+    "connecting": "Povezivanje…",
+    "live": "Razgovarate sa recepcionerom.",
+    "ending": "Završavanje poziva…",
+    "hangUp": "Prekini poziv",
+    "callAgain": "Pozovi ponovo",
+    "errors": {
+      "microphoneBlocked": "Pristup mikrofonu je blokiran. Dozvolite ga za ovu stranicu da biste razgovarali s nama.",
+      "microphoneNotFound": "Na ovom uređaju nije pronađen mikrofon.",
+      "microphoneInUse": "Mikrofon već koristi druga aplikacija.",
+      "browser": "Ovaj pregledač ne može da obavlja pozive. Probajte drugi pregledač.",
+      "rateLimited": "Pokrenuto je previše poziva. Pokušajte kasnije.",
+      "dropped": "Poziv je prekinut. Možete ponovo da pozovete.",
+      "unavailable": "Pozivi trenutno nisu dostupni. Pokušajte kasnije."
+    }
   },
   "errors": {
     "configLoad": "Vidžet nije mogao da se učita.",

@@ -1,4 +1,4 @@
-import { DEFAULT_APP_NAME, normalizeAppName, normalizeLogoUrl } from "@lobbystack/shared";
+import { DEFAULT_APP_NAME, normalizeAppName, normalizeLogoUrl } from "@lobbystack/shared/brandName";
 
 import { versionedAssetUrl } from "./versioned-assets";
 

@@ -3,10 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, EyeOff, Globe, LayoutList, MapPin, MessageSquareMore } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PUBLIC_PROFILE_LIMITS, publicProfileSettingsSchema, type PublicProfileSettings } from "@lobbystack/shared";
+import { PUBLIC_PROFILE_LIMITS, PUBLIC_PROFILE_WIDGET_MODES, publicProfileSettingsSchema, type PublicProfileSettings, type PublicProfileWidgetMode } from "@lobbystack/shared";
 
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { formatDateTime } from "@/lib/locale";
@@ -53,6 +53,7 @@ type Form = {
   showServices: boolean;
   showMap: boolean;
   widgetKeyId: string;
+  widgetMode: PublicProfileWidgetMode;
 };
 
 type Toggle = "showPhone" | "showHours" | "showServices" | "showMap";
@@ -85,6 +86,7 @@ function formFromView(view: PublicProfileSettingsResponse): Form {
     showMap: settings.showMap,
     // A paused or revoked widget can't be saved again, so the form starts without it.
     widgetKeyId: view.widgetKeys.some((key) => key.id === settings.widgetKeyId) ? settings.widgetKeyId ?? "" : "",
+    widgetMode: settings.widgetMode === "talk" ? "talk" : "chat",
   };
 }
 
@@ -100,6 +102,7 @@ function settingsFromForm(form: Form) {
     showServices: form.showServices,
     showMap: form.showMap,
     widgetKeyId: form.widgetKeyId || null,
+    widgetMode: form.widgetMode,
   };
 }
 
@@ -325,6 +328,7 @@ function PublicProfileForm({ businessId, view: initialView }: { businessId: stri
               </NativeSelect>
             </Field>
           ) : <p className="text-sm text-muted-foreground">{t("publicPage.chat.empty")}</p>}
+          {view.widgetKeys.length ? <WidgetModeField disabled={readOnly || !form.widgetKeyId} onChange={(mode) => update("widgetMode", mode)} value={form.widgetMode} /> : null}
           {widgetMissing ? <p className="text-sm text-muted-foreground">{t("publicPage.chat.unavailable")}</p> : null}
           <Link className="self-start text-sm font-medium underline underline-offset-4" href="/settings/widget">{t("publicPage.chat.manage")}</Link>
         </CardContent>
@@ -338,5 +342,27 @@ function PublicProfileForm({ businessId, view: initialView }: { businessId: stri
         </div>
       )}
     </form>
+  );
+}
+
+/** What the page shows with its widget, one or the other: the chat, or only the Talk button. */
+function WidgetModeField({ value, onChange, disabled }: { value: PublicProfileWidgetMode; onChange: (mode: PublicProfileWidgetMode) => void; disabled: boolean }) {
+  const { t } = useTranslation("settings");
+  const id = useId();
+  return (
+    <FieldSet className="gap-0" disabled={disabled}>
+      <FieldLegend variant="label">{t("publicPage.chat.show")}</FieldLegend>
+      <div className={cn("flex flex-col divide-y divide-border rounded-xl border sm:max-w-md", disabled && "opacity-60")}>
+        {PUBLIC_PROFILE_WIDGET_MODES.map((mode) => (
+          <label className={cn("flex items-start gap-3 px-3.5 py-3 first:rounded-t-xl last:rounded-b-xl has-[:focus-visible]:bg-muted/50", disabled ? "cursor-not-allowed" : "cursor-pointer")} key={mode}>
+            <input aria-describedby={`${id}-${mode}-hint`} aria-labelledby={`${id}-${mode}`} checked={value === mode} className="mt-0.5 size-4 shrink-0 accent-primary" name={`${id}-mode`} onChange={() => onChange(mode)} type="radio" value={mode} />
+            <span className="flex flex-col">
+              <span className="text-sm font-medium" id={`${id}-${mode}`}>{t(mode === "talk" ? "publicPage.chat.modeTalk" : "publicPage.chat.modeChat")}</span>
+              <span className="text-[13px]/[18px] text-muted-foreground" id={`${id}-${mode}-hint`}>{t(mode === "talk" ? "publicPage.chat.modeTalkHint" : "publicPage.chat.modeChatHint")}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </FieldSet>
   );
 }

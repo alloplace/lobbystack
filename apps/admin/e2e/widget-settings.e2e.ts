@@ -16,12 +16,14 @@ import { startWidgetProvider } from "./fixtures/widget-provider";
 const password = "Widget-Settings-Password-123!";
 const prefix = "widget-settings";
 const hostOrigin = "http://localhost:18090";
-// A plain website that carries exactly the snippet the dashboard shows. The bubble draws without a session, so it needs no AI endpoint.
+// A plain website that carries exactly the snippets the dashboard shows: the chat's at /, the Talk button's at /talk.
+// The bubble and the button draw without a session, so they need no AI endpoint.
 const snippetSitePort = 18091;
 
-async function serveSnippetSite(snippet: string): Promise<Server> {
-  const server = createServer((_request, response) => {
+async function serveSnippetSite(snippets: { chat: string; talk: string }): Promise<Server> {
+  const server = createServer((request, response) => {
     response.setHeader("content-type", "text/html");
+    const snippet = request.url === "/talk" ? snippets.talk : snippets.chat;
     response.end(`<!doctype html><html lang="en"><body><h1>Snippet site</h1>${snippet}</body></html>`);
   });
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(snippetSitePort, "127.0.0.1", resolve); });
@@ -97,9 +99,15 @@ test("the sidebar opens widget settings, where an owner creates, edits, pauses a
     expect((await createdKey).ok()).toBe(true);
     await expect(page.getByText(settings.widget.created.title, { exact: true })).toBeVisible();
     const widgetKey = (await page.locator("code").filter({ hasText: /^wk_live_/ }).innerText()).trim();
-    const snippet = await page.locator('[data-slot="card"]').filter({ hasText: settings.widget.created.title }).locator("pre").innerText();
+    // The new key's card shows the chat's snippet and, below it, the Talk button's.
+    const createdCard = page.locator('[data-slot="card"]').filter({ hasText: settings.widget.created.title });
+    const snippet = await createdCard.locator("pre").filter({ hasNotText: "mode=talk" }).innerText();
     expect(snippet).toContain(`/embed.js?key=${widgetKey}"`);
     expect(snippet).toContain(`data-widget-key="${widgetKey}"`);
+    await expect(createdCard.getByText(settings.widget.keys.talkSnippet, { exact: true })).toBeVisible();
+    const talkSnippet = await createdCard.locator("pre").filter({ hasText: "mode=talk" }).innerText();
+    expect(talkSnippet).toContain(`/embed.js?key=${widgetKey}&mode=talk"`);
+    expect(talkSnippet).toContain(`data-mode="talk"`);
     await page.screenshot({ path: testInfo.outputPath("widget-settings-created.png"), fullPage: true });
     await page.getByRole("button", { name: settings.widget.created.done, exact: true }).click();
 
@@ -121,10 +129,12 @@ test("the sidebar opens widget settings, where an owner creates, edits, pauses a
 
     // The snippet can be copied again after a reload, and a site using it draws the bubble the dashboard saved.
     await page.reload();
-    const savedSnippet = (await editor.locator("pre").filter({ hasText: "embed.js" }).innerText()).trim();
+    const savedSnippet = (await editor.locator("pre").filter({ hasText: "embed.js" }).filter({ hasNotText: "mode=talk" }).innerText()).trim();
     expect(savedSnippet).toBe(snippet.trim());
+    const savedTalkSnippet = (await editor.locator("pre").filter({ hasText: "mode=talk" }).innerText()).trim();
+    expect(savedTalkSnippet).toBe(talkSnippet.trim());
     await editor.screenshot({ path: testInfo.outputPath("widget-settings-editor.png") });
-    snippetSite = await serveSnippetSite(savedSnippet);
+    snippetSite = await serveSnippetSite({ chat: savedSnippet, talk: savedTalkSnippet });
     const bubbleOnSite = async () => {
       // A fresh context each time, so the browser cache can't hide a change.
       const context = await page.context().browser()!.newContext();
@@ -145,6 +155,22 @@ test("the sidebar opens widget settings, where an owner creates, edits, pauses a
     expect(await keyedLoader.text()).toContain(`[${JSON.stringify(widgetKey)}]={"color":"#0f766e","position":"bottom-left"};`);
     expect((await request.get("/embed.js")).headers()["cache-control"]).toContain("max-age=600");
     expect(await bubbleOnSite()).toEqual({ position: "bottom-left", color: "rgb(15, 118, 110)" });
+    // The Talk button's snippet draws only the button, in the saved corner and colour, and asks for no session until it's pressed.
+    const talkContext = await page.context().browser()!.newContext();
+    try {
+      const site = await talkContext.newPage();
+      const sessions: string[] = [];
+      site.on("request", (sent) => { if (new URL(sent.url()).pathname === "/api/widget/session") sessions.push(sent.url()); });
+      await site.goto(`http://127.0.0.1:${snippetSitePort}/talk`);
+      const talk = site.frameLocator("iframe.lobby-talk-frame").getByRole("button", { name: widgetCopy.talk.button, exact: true });
+      await expect(talk).toBeVisible();
+      expect(await talk.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(15, 118, 110)");
+      await expect(site.locator(".lobby-talk-holder")).toHaveAttribute("data-position", "bottom-left");
+      await expect(site.getByRole("button", { name: "Open chat", exact: true })).toHaveCount(0);
+      expect(sessions).toEqual([]);
+    } finally {
+      await talkContext.close();
+    }
     await editor.getByLabel(new RegExp(`^${settings.widget.fields.color}`)).fill("#112233");
     await editor.getByRole("combobox", { name: new RegExp(`^${settings.widget.fields.position}`) }).selectOption("bottom-center");
     const language = editor.getByRole("combobox", { name: new RegExp(`^${settings.widget.fields.localeOverride}`) });

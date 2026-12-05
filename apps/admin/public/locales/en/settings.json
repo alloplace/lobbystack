@@ -105,6 +105,9 @@
       "snippet": "Embed snippet",
       "snippetCopied": "Snippet copied",
       "noSnippet": "This widget was created before snippets were saved, so its snippet can't be shown. Create a new widget to get one you can copy any time.",
+      "talkSnippet": "Talk button snippet",
+      "talkSnippetHint": "Only a button that starts a call with your receptionist in the visitor's browser, without the chat. Use one snippet or the other on a page, not both.",
+      "copyTalkSnippet": "Copy Talk button snippet",
       "lastUsed": "Last used {{date}}"
     }
   },
@@ -162,15 +165,20 @@
       "mapHint": "Your address on a map, with directions."
     },
     "chat": {
-      "title": "Chat",
-      "description": "Visitors chat with your receptionist on the page, or call it from their browser, through one of your website widgets.",
+      "title": "Chat or Talk button",
+      "description": "Visitors reach your receptionist on the page through one of your website widgets: in the chat, or with a Talk button that starts a call from their browser.",
       "widget": "Website widget",
-      "none": "No chat",
+      "none": "None",
       "untitled": "Untitled widget",
       "lastUsed": "{{label}} · last used {{date}}",
       "empty": "You don't have an active website widget yet.",
       "manage": "Website widget settings",
-      "unavailable": "The widget this page showed is paused or revoked, so the page shows no chat."
+      "unavailable": "The widget this page showed is paused or revoked, so the page shows neither the chat nor the Talk button.",
+      "show": "Show on the page",
+      "modeChat": "Chat",
+      "modeChatHint": "Visitors write to your receptionist, and can call it from their browser too.",
+      "modeTalk": "Talk button",
+      "modeTalkHint": "Only a button that starts a call with your receptionist in the visitor's browser, without the chat."
     },
     "save": "Save",
     "saved": "Saved",

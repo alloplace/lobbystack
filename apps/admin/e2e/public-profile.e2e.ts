@@ -33,7 +33,7 @@ async function removeFixtures(database: ReturnType<typeof migrator>, email: stri
   await database.db.execute(sql`delete from public.users where email = ${email}`);
 }
 
-test("an owner publishes the business's public profile, where visitors read its details and chat, until it's unpublished", async ({ page, browser }, testInfo) => {
+test("an owner publishes the business's public profile, where visitors read its details and chat or talk, until it's unpublished", async ({ page, browser }, testInfo) => {
   test.setTimeout(180_000);
   const database = migrator();
   const email = `${prefix}-${randomUUID()}@example.invalid`;
@@ -121,8 +121,8 @@ test("an owner publishes the business's public profile, where visitors read its 
     const chat = visitorPage.frameLocator("#profile-chat iframe");
     await expect(chat.getByRole("textbox", { name: widgetCopy.chat.composerPlaceholder, exact: true })).toBeEnabled();
     await expect(chat.getByText(widgetCopy.errors.originDenied)).toHaveCount(0);
-    // With a number, visitors can also call from the browser, in the page as in a bubble, but
-    // only from a server that runs live calls: anywhere else the call could only fail.
+    // Visitors can also call from the browser, in the page as in a bubble, but only from a
+    // server that runs live calls: anywhere else the call could only fail.
     const callButton = chat.getByRole("button", { name: widgetCopy.chat.voiceStart, exact: true });
     if (process.env.LIVE_PROTOTYPE_ENABLED === "true" && process.env.OPENAI_API_KEY) await expect(callButton).toBeVisible();
     else await expect(callButton).toHaveCount(0);
@@ -133,6 +133,29 @@ test("an owner publishes the business's public profile, where visitors read its 
     await visitorPage.screenshot({ path: testInfo.outputPath("public-profile-desktop.png"), fullPage: true });
     await visitorPage.setViewportSize({ width: 390, height: 844 });
     await visitorPage.screenshot({ path: testInfo.outputPath("public-profile-phone.png"), fullPage: true });
+
+    // The owner can show only the Talk button instead, with the same widget: one or the other, never both.
+    const talkSaved = page.waitForResponse((response) => response.url().includes("/api/business-profile?") && response.request().method() === "PUT");
+    await page.getByRole("radio", { name: settings.publicPage.chat.modeTalk, exact: true }).check();
+    await page.getByRole("button", { name: settings.publicPage.save, exact: true }).click();
+    expect((await talkSaved).ok()).toBe(true);
+    await visitorPage.setViewportSize({ width: 1440, height: 1000 });
+    await visitorPage.goto(`/profile/${slug}`);
+    await expect(visitorPage.getByRole("region", { name: profileCopy.stage.talk.replace("{{name}}", name) })).toBeVisible();
+    await expect(visitorPage.locator("#profile-chat")).toHaveCount(0);
+    expect(await visitorPage.locator(`script[src="/embed.js?key=${widgetKey}&mode=talk&layout=card"]`).count()).toBe(1);
+    expect(await visitorPage.locator(`script[src="/embed.js?key=${widgetKey}"]`).count()).toBe(0);
+    // The call's card loads in the chat's place as it comes near the screen, named as the widget is, ready for a call.
+    await visitorPage.locator("#profile-talk").scrollIntoViewIfNeeded();
+    const talk = visitorPage.frameLocator("#profile-talk iframe");
+    await expect(talk.getByRole("region", { name: "Ask Acme", exact: true })).toBeVisible();
+    // The aura is a Talk to us button too: this is the one with the words.
+    await expect(talk.getByText(widgetCopy.talk.button, { exact: true })).toBeVisible();
+    await expect(talk.getByText(widgetCopy.chat.voiceRecorded)).toBeVisible();
+    await expect(talk.getByRole("textbox")).toHaveCount(0);
+    // The page's outline gives way to it.
+    await expect(visitorPage.getByText(profileCopy.stage.talkLoading)).toHaveCount(0);
+    await visitorPage.screenshot({ path: testInfo.outputPath("public-profile-talk.png"), fullPage: true });
 
     // The page offers its other languages.
     await visitorPage.getByRole("link", { name: "Français" }).first().click();

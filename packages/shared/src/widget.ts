@@ -40,6 +40,15 @@ export function widgetEmbedSnippet(appOrigin: string, key: string): string {
 }
 
 /**
+ * The script tag for the Talk button alone: the same loader in its talk mode,
+ * a button that starts a call with the receptionist in the browser, without
+ * the chat. A page takes one of the two snippets, not both.
+ */
+export function widgetTalkSnippet(appOrigin: string, key: string): string {
+  return `<script src="${appOrigin}/embed.js?key=${encodeURIComponent(key)}&mode=talk" data-widget-key="${key}" data-mode="talk" defer></script>`;
+}
+
+/**
  * What the loader takes from the dashboard: the bubble look the key's config
  * sets, and the language the chat opens in.
  */

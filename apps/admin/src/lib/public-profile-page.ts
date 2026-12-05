@@ -196,9 +196,11 @@ export function nextOpeningLabel(startsAt: string, clock: Clock): string {
 }
 
 /** How a visitor books: in the chat, by phone, or either. Null when the page offers neither. */
-export function bookingHint(channels: { chat: boolean; phone: boolean }, t: Translate): string | null {
+export function bookingHint(channels: { chat: boolean; talk?: boolean; phone: boolean }, t: Translate): string | null {
   if (channels.chat && channels.phone) return t("nextOpening.bookChatOrPhone");
   if (channels.chat) return t("nextOpening.bookChat");
+  if (channels.talk && channels.phone) return t("nextOpening.bookTalkOrPhone");
+  if (channels.talk) return t("nextOpening.bookTalk");
   if (channels.phone) return t("nextOpening.bookPhone");
   return null;
 }

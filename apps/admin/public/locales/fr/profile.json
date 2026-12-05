@@ -9,7 +9,8 @@
   "preview": {
     "banner": "Cette page n'est pas publiée. Seule votre équipe peut la voir.",
     "settings": "La publier dans les paramètres",
-    "chat": "La discussion s'affichera ici une fois la page publiée."
+    "chat": "La discussion s'affichera ici une fois la page publiée.",
+    "talk": "Le bouton Parler s'affichera ici une fois la page publiée."
   },
   "status": {
     "open": "Ouvert",
@@ -40,13 +41,17 @@
     "service": "{{service}}.",
     "bookChatOrPhone": "Réservez-la dans la discussion ou par téléphone.",
     "bookChat": "Réservez-la dans la discussion.",
-    "bookPhone": "Réservez-la par téléphone."
+    "bookPhone": "Réservez-la par téléphone.",
+    "bookTalkOrPhone": "Réservez-la lors d'un appel, depuis cette page ou par téléphone.",
+    "bookTalk": "Réservez-la lors d'un appel depuis cette page."
   },
   "stage": {
     "chat": "Discuter avec {{name}}",
     "chatLoading": "Ouverture de la discussion…",
     "call": "Appeler {{name}}",
-    "callNote": "Une réceptionniste IA répond, jour et nuit."
+    "callNote": "Une réceptionniste IA répond, jour et nuit.",
+    "talk": "Parler avec {{name}}",
+    "talkLoading": "Préparation de l'appel…"
   },
   "details": "Heures, services et adresse",
   "hours": {

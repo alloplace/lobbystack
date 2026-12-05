@@ -128,8 +128,8 @@ async function startBrowserCall(request: Request) {
     // The receptionist the call is for answers with its own view, or the default one for a paused or archived one.
     const snapshot = snapshotForReceptionist(stored, access.receptionistId);
     const receptionistId = snapshot.receptionist?.id;
-    // The widget offers voice only to businesses with a phone number.
-    if (access.widgetId === "lobbystack-widget" && !snapshot.contactChannels?.phoneNumber) return denied(403, "voice_unavailable", cors);
+    // A website call needs no phone number, as a test call doesn't: the
+    // receptionist answers in the browser.
     // Telemetry only; the call doesn't wait for it.
     void Promise.resolve(recordVoiceSnapshotLoaded(domain, { businessId: access.businessId, channel: "web_voice", provider: "openai_live" })).catch(() => undefined);
     const recordedGreeting = await recordedGreetingFor(snapshot);

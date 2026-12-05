@@ -6,7 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useTranslation } from "react-i18next";
-import { normalizeInterfaceLocale, withoutSoundTags, type InterfaceLocale, type RuntimeLocale, type SurveyChatCard } from "@lobbystack/shared";
+import type { SurveyChatCard } from "@lobbystack/shared";
+import { normalizeInterfaceLocale, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared/locales";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +16,9 @@ import { renderSafeMarkdown } from "@/lib/widget-markdown";
 import { useWebVoiceCall, type WebVoiceErrorKey, type WebVoiceTranscriptTurn } from "@lobbystack/web-voice";
 
 import { useWidgetChallenge } from "./widget-challenge";
+import { WidgetChatClose } from "./widget-chat-close";
 import { WidgetChatStart } from "./widget-chat-start";
+import { captionTurns, readableOn } from "./widget-voice";
 
 type WidgetConfigPayload = {
   key: string;
@@ -123,18 +126,7 @@ const DEFAULT_COLOR = "#0f766e";
 // Only used while the settings load on a chat opened by an older loader, which doesn't pass its color.
 const LOADING_COLOR = "#d4d4d8";
 
-/** Near-black or white, whichever reads better on the widget color (a yellow gets dark text). */
-export function readableOn(hex: string): string {
-  let value = hex.replace("#", "");
-  if (value.length <= 4) value = [...value].map((digit) => digit + digit).join("");
-  const [red, green, blue] = [0, 2, 4].map((start) => {
-    const channel = Number.parseInt(value.slice(start, start + 2), 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
-  // Contrast ratios against white and against zinc-900 (luminance 0.0097).
-  return (luminance + 0.05) / 0.0597 > 1.05 / (luminance + 0.05) ? "#18181b" : "#ffffff";
-}
+export { readableOn };
 
 /**
  * The language the widget shows: the one its settings set, or else the first
@@ -649,6 +641,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
             {chatPending ? <div className="my-0.5 h-4 w-32 animate-pulse rounded bg-zinc-100" aria-hidden="true" /> : <p className="truncate text-sm font-semibold">{title}</p>}
             {chatLoaded && configState?.config?.subtitle ? <p className="truncate text-xs text-zinc-500">{configState.config.subtitle}</p> : null}
           </div>
+          <WidgetChatClose />
         </div>
         {chatPending ? <div className="h-10 w-full animate-pulse rounded-4xl bg-zinc-100" aria-hidden="true" /> : null}
         {chatLoaded && voiceEnabled ? (
@@ -807,21 +800,6 @@ function VoiceButton({ className, businessSlug, visitorId, sessionToken, parentO
       )}
     </>
   );
-}
-
-// The captions leave out the sounds GPT-Live marks, such as "[tongue click]".
-// A turn that was only a sound goes, and the other speaker's words on either
-// side of it join up again.
-function captionTurns(turns: readonly WebVoiceTranscriptTurn[]): WebVoiceTranscriptTurn[] {
-  const shown: WebVoiceTranscriptTurn[] = [];
-  for (const turn of turns) {
-    const text = withoutSoundTags(turn.text);
-    if (!text.trim()) continue;
-    const last = shown.at(-1);
-    if (last?.speaker === turn.speaker) shown[shown.length - 1] = { ...last, text: last.text + text };
-    else shown.push({ ...turn, text });
-  }
-  return shown;
 }
 
 // Live captions of a widget voice call, in the chat thread. They stay after the

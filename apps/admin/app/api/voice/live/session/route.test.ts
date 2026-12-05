@@ -114,12 +114,22 @@ describe("POST /api/voice/live/session", () => {
   it("logs every other refusal with the code the browser got", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     mocks.access.mockResolvedValue(widget);
+    mocks.snapshot.mockResolvedValue(null);
+    const response = await start("lobbystack-widget");
+    expect(response.status).toBe(409);
+    const lines = warn.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
+    expect(lines).toContainEqual(expect.objectContaining({ message: "live.browser_refused", businessId: "biz_1", status: 409, code: "snapshot_missing" }));
+    warn.mockRestore();
+  });
+
+  // Like a test call, a website call is answered in the browser, so a business without a number takes them too.
+  it("starts a website call for a business without a phone number", async () => {
+    mocks.access.mockResolvedValue(widget);
     mocks.snapshot.mockResolvedValue({ ...snapshot, contactChannels: {} });
     const response = await start("lobbystack-widget");
-    expect(response.status).toBe(403);
-    const lines = warn.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
-    expect(lines).toContainEqual(expect.objectContaining({ message: "live.browser_refused", businessId: "biz_1", status: 403, code: "voice_unavailable" }));
-    warn.mockRestore();
+    expect(response.status).toBe(201);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.startLiveWebCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ businessId: "biz_1", widgetId: "lobbystack-widget", billable: true }));
   });
 
   it("closes the session and records OpenAI's setup charge when the worker can't take it", async () => {
@@ -193,14 +203,6 @@ describe("POST /api/voice/live/session", () => {
     const response = await start("lobbystack-prospect-demo", { businessSlug: "acme", prospectDemoToken: "secret" });
     expect(response.status).toBe(500);
     expect(mocks.openaiHangup).toHaveBeenCalledWith("live_1");
-  });
-
-  it("refuses widget voice for a business without a phone number", async () => {
-    mocks.access.mockResolvedValue({ businessId: "biz_1", origin: "https://client.example", widgetId: "lobbystack-widget", dashboardTestCall: false });
-    mocks.snapshot.mockResolvedValue({ ...snapshot, contactChannels: {} });
-    const response = await start("lobbystack-widget");
-    expect(response.status).toBe(403);
-    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it("passes the WebRTC offer to OpenAI unchanged", async () => {

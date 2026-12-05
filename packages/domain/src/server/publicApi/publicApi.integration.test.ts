@@ -1895,7 +1895,7 @@ describe.skipIf(!testUrl)("public API against PostgreSQL with RLS", () => {
       // Never saved: the defaults Settings starts from, and nothing stored yet.
       const initial = await getPublicProfileForApi(context, caller, options);
       expect(apiPublicProfileSchema.safeParse(initial).success).toBe(true);
-      expect(initial).toEqual({ slug, url: `https://app.lobbystack.example/profile/${slug}`, published: false, published_at: null, category: null, description: "Maple cuts hair.", address: { line1: null, line2: null, city: null, region: null, postal_code: null, country_code: null }, public_email: null, show_phone: true, show_hours: true, show_services: true, show_map: true, widget_key_id: widget.id, updated_at: null });
+      expect(initial).toEqual({ slug, url: `https://app.lobbystack.example/profile/${slug}`, published: false, published_at: null, category: null, description: "Maple cuts hair.", address: { line1: null, line2: null, city: null, region: null, postal_code: null, country_code: null }, public_email: null, show_phone: true, show_hours: true, show_services: true, show_map: true, widget_key_id: widget.id, widget_mode: "chat", updated_at: null });
       expect(await rows()).toEqual([]);
       await expectApiError(updatePublicProfileForApi(context, caller, {}, options), 400, "invalid_request");
 
@@ -1922,6 +1922,10 @@ describe.skipIf(!testUrl)("public API against PostgreSQL with RLS", () => {
       await expectApiError(updatePublicProfileForApi(context, caller, { widget_key_id: othersWidgetId }, options), 400, "invalid_request");
       await updateWidgetKeyForApi(context, caller, widget.id, { status: "disabled" }, options);
       expect(await updatePublicProfileForApi(context, caller, { show_map: false }, options)).toMatchObject({ show_map: false, widget_key_id: widget.id });
+      // The page shows only the Talk button, with the same widget, and the chat again.
+      expect(await updatePublicProfileForApi(context, caller, { widget_mode: "talk" }, options)).toMatchObject({ widget_key_id: widget.id, widget_mode: "talk" });
+      expect(await getPublicProfileForApi(context, caller, options)).toMatchObject({ widget_mode: "talk", show_map: false });
+      expect(await updatePublicProfileForApi(context, caller, { widget_mode: "chat" }, options)).toMatchObject({ widget_mode: "chat" });
       expect(await updatePublicProfileForApi(context, caller, { widget_key_id: null }, options)).toMatchObject({ widget_key_id: null });
       await expectApiError(updatePublicProfileForApi(context, caller, { widget_key_id: widget.id }, options), 400, "invalid_request");
 

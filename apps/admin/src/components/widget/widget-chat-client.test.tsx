@@ -591,6 +591,50 @@ describe("widget composer", () => {
   });
 });
 
+describe("widget close button", () => {
+  function renderChat() {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    Element.prototype.scrollTo = () => {};
+    vi.stubGlobal("fetch", vi.fn(async (url: URL | string) => String(url).includes("/api/widget/history") ? Response.json({ messages: [] }) : Response.json(config)));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>);
+    // In a test the page is its own parent, so what the chat sends the loader arrives here.
+    const toLoader = vi.spyOn(window, "postMessage");
+    const fromLoader = (data: object) => act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: "https://business.test", data }));
+    });
+    return { client, toLoader, fromLoader };
+  }
+
+  it("closes a chat in a panel over the website from its header, or with Escape, as a phone's full-screen chat has no bubble", async () => {
+    const { client, toLoader, fromLoader } = renderChat();
+    fromLoader({ type: "session", token: "token", parentOrigin: "https://business.test", visitorId });
+    await screen.findByText("Acme");
+    expect(screen.queryByRole("button", { name: "chat.close" })).toBeNull();
+    fromLoader({ type: "panel", closable: true });
+    const close = screen.getByRole("button", { name: "chat.close" });
+    // In the header's first row, after the business's name.
+    expect(close.parentElement).toBe(screen.getByText("Acme").closest("header")?.firstElementChild);
+    fireEvent.click(close);
+    expect(toLoader).toHaveBeenCalledWith({ type: "close" }, "*");
+    toLoader.mockClear();
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "chat.composerPlaceholder" }), { key: "Escape" });
+    expect(toLoader).toHaveBeenCalledWith({ type: "close" }, "*");
+    client.clear();
+  });
+
+  it("has no close button in the page's own element, where the chat stays", async () => {
+    const { client, toLoader, fromLoader } = renderChat();
+    fromLoader({ type: "session", token: "token", parentOrigin: "https://business.test", visitorId });
+    fromLoader({ type: "panel", closable: false });
+    await screen.findByText("Acme");
+    expect(screen.queryByRole("button", { name: "chat.close" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "chat.composerPlaceholder" }), { key: "Escape" });
+    expect(toLoader).not.toHaveBeenCalledWith({ type: "close" }, "*");
+    client.clear();
+  });
+});
+
 describe("widget call button", () => {
   it("shows a full-width Say Allo! button under the business name", async () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });

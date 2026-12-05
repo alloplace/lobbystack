@@ -1,3 +1,8 @@
+import { chatSession } from "./chat-session";
+import { claimWidget, preconnect, whenShown } from "./dom";
+import { PHONE_LAYOUT, phonePanel } from "./panel";
+import { startTalkWidget } from "./talk";
+
 type LobbyStackApi = {
   open: () => void;
   close: () => void;
@@ -10,28 +15,46 @@ type WidgetMessage = { type: string; [key: string]: unknown };
 // fixed element is a stacking context, so the panel's z-index alone only counts
 // inside it. The bubble has the same z-index and comes later in the page, so it
 // stays above the panel's shadow.
+//
+// Each of the widget's elements starts from `all:initial`, so the website's own
+// styles for every button, frame, picture or box (`button{padding:…}`,
+// `iframe{height:auto}`, `svg{fill:currentColor}`, as many themes have) can't
+// reshape it; a website's `!important` rules for frames are outranked too. The
+// open chat covers a phone's whole screen (PHONE_LAYOUT), clear of its notch and
+// home indicator, and its own close button stands in for the bubble once the
+// chat has loaded.
 const WIDGET_STYLES = `
-.lobby-widget-root{position:fixed;inset:0;pointer-events:none;z-index:2147483000}
-.lobby-widget-bubble{position:fixed;bottom:24px;right:24px;width:60px;height:60px;border-radius:9999px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.22);pointer-events:auto;transition:transform .15s ease;z-index:2147483000}
-.lobby-widget-bubble:hover{transform:scale(1.06)}
-.lobby-widget-bubble[data-position="bottom-left"]{left:24px;right:auto}
-.lobby-widget-bubble[data-position="bottom-center"]{left:50%;transform:translateX(-50%)}
-.lobby-widget-bubble[data-position="bottom-center"]:hover{transform:translateX(-50%) scale(1.06)}
-.lobby-widget-bubble svg{width:30px;height:30px}
-.lobby-widget-frame-holder{position:fixed;bottom:96px;right:24px;width:min(380px,calc(100vw - 32px));height:0;opacity:0;pointer-events:none;transition:opacity .18s ease;z-index:2147483001}
-.lobby-widget-frame-holder[data-position="bottom-left"]{left:24px;right:auto}
-.lobby-widget-frame-holder[data-position="bottom-center"]{left:50%;transform:translateX(-50%)}
+.lobby-widget-root{all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483000}
+.lobby-widget-bubble{all:initial;box-sizing:border-box;position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));right:calc(24px + env(safe-area-inset-right,0px));width:60px;height:60px;border-radius:9999px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.22);pointer-events:auto;transition:transform .15s ease;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;z-index:2147483000}
+.lobby-widget-bubble:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.lobby-widget-bubble[data-position="bottom-left"]{left:calc(24px + env(safe-area-inset-left,0px));right:auto}
+.lobby-widget-bubble[data-position="bottom-center"]{left:50%;right:auto;transform:translateX(-50%)}
+@media (hover:hover){.lobby-widget-bubble:hover{transform:scale(1.06)}.lobby-widget-bubble[data-position="bottom-center"]:hover{transform:translateX(-50%) scale(1.06)}}
+.lobby-widget-bubble svg{all:initial;display:block;width:30px;height:30px;color:inherit;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.lobby-widget-bubble svg *{fill:none;stroke:inherit}
+.lobby-widget-frame-holder{all:initial;box-sizing:border-box;display:block;position:fixed;bottom:calc(96px + env(safe-area-inset-bottom,0px));right:calc(24px + env(safe-area-inset-right,0px));width:min(380px,calc(100vw - 32px));height:0;opacity:0;pointer-events:none;transition:opacity .18s ease;z-index:2147483001}
+.lobby-widget-frame-holder[data-position="bottom-left"]{left:calc(24px + env(safe-area-inset-left,0px));right:auto}
+.lobby-widget-frame-holder[data-position="bottom-center"]{left:50%;right:auto;transform:translateX(-50%)}
+.lobby-widget-frame-holder.lobby-widget-sized{height:min(640px,calc(100vh - 120px));height:min(640px,calc(100dvh - 120px))}
 .lobby-widget-frame-holder.lobby-widget-open{opacity:1;pointer-events:auto}
-.lobby-widget-frame{width:100%;height:100%;border:0;border-radius:16px;background:#fff;box-shadow:0 24px 64px rgba(0,0,0,.24)}
+.lobby-widget-frame{all:initial;display:block;box-sizing:border-box;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:16px;background:#fff;box-shadow:0 24px 64px rgba(0,0,0,.24);color-scheme:light}
 .lobby-widget-hidden{display:none!important}
-.lobby-widget-inline{width:100%;height:100%;border-radius:inherit;overflow:hidden}
-.lobby-widget-inline .lobby-widget-frame{display:block;border-radius:inherit;box-shadow:none}
+.lobby-widget-inline{all:initial;box-sizing:border-box;display:block;width:100%;height:100%;border-radius:inherit;overflow:hidden}
+.lobby-widget-inline .lobby-widget-frame{border-radius:inherit;box-shadow:none}
+@media ${PHONE_LAYOUT}{
+.lobby-widget-frame-holder.lobby-widget-sized{top:0;right:0;bottom:0;left:0;width:auto;height:auto;transform:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#fff}
+.lobby-widget-frame-holder.lobby-widget-sized .lobby-widget-frame{border-radius:0;box-shadow:none}
+.lobby-widget-bubble.lobby-widget-covered{display:none}
+}
+@media (prefers-reduced-motion:reduce){.lobby-widget-bubble,.lobby-widget-frame-holder{transition:none}}
 `;
 
 function injectStyles(): void {
+  if (document.getElementById("lobby-widget-styles")) return;
   const style = document.createElement("style");
+  style.id = "lobby-widget-styles";
   style.textContent = WIDGET_STYLES;
-  document.head.appendChild(style);
+  (document.head ?? document.documentElement).appendChild(style);
 }
 
 function resolveOrigin(): string {
@@ -47,13 +70,13 @@ function resolveOrigin(): string {
   return window.origin;
 }
 
-type LoaderLabels = { title: string; open: string; close: string };
+type LoaderLabels = { title: string; open: string; close: string; talk: string };
 
 const LOADER_LABELS: Record<"en" | "fr" | "es" | "sr", LoaderLabels> = {
-  en: { title: "Chat with us", open: "Open chat", close: "Close chat" },
-  fr: { title: "Discutez avec nous", open: "Ouvrir la discussion", close: "Fermer la discussion" },
-  es: { title: "Escríbanos", open: "Abrir el chat", close: "Cerrar el chat" },
-  sr: { title: "Pišite nam", open: "Otvori čet", close: "Zatvori čet" },
+  en: { title: "Chat with us", open: "Open chat", close: "Close chat", talk: "Talk to us" },
+  fr: { title: "Discutez avec nous", open: "Ouvrir la discussion", close: "Fermer la discussion", talk: "Parlez-nous" },
+  es: { title: "Escríbanos", open: "Abrir el chat", close: "Cerrar el chat", talk: "Hable con nosotros" },
+  sr: { title: "Pišite nam", open: "Otvori čet", close: "Zatvori čet", talk: "Razgovarajte s nama" },
 };
 
 /** Labels for the bubble and frame in the host page's language, English otherwise. */
@@ -62,12 +85,15 @@ export function loaderLabels(language: string): LoaderLabels {
   return primary === "fr" || primary === "es" || primary === "sr" ? LOADER_LABELS[primary] : LOADER_LABELS.en;
 }
 
-/** The key in the loader's own URL (`/embed.js?key=…`), for a tag without data-widget-key. */
-function scriptSrcKey(): string | null {
+/**
+ * A setting in the loader's own URL, such as `/embed.js?key=…&mode=talk`, for
+ * a tag without its data attribute: some site builders drop those.
+ */
+function scriptSrcParam(name: string): string | null {
   const src = (document.currentScript as HTMLScriptElement | null)?.src;
   if (!src) return null;
   try {
-    return new URL(src, window.location.href).searchParams.get("key");
+    return new URL(src, window.location.href).searchParams.get(name);
   } catch {
     return null;
   }
@@ -147,7 +173,7 @@ function makeVisitorId(widgetKey: string): string {
 }
 
 export function initWidget(): boolean {
-  const widgetKey = (currentScriptAttribute("data-widget-key") ?? scriptSrcKey() ?? "").trim();
+  const widgetKey = (currentScriptAttribute("data-widget-key") ?? scriptSrcParam("key") ?? "").trim();
   if (!widgetKey) return false;
   // The dashboard's saved look wins; the script tag's attributes cover older snippets.
   const saved = savedAppearance(widgetKey);
@@ -156,10 +182,21 @@ export function initWidget(): boolean {
   const labels = loaderLabels(currentScriptAttribute("data-locale") ?? document.documentElement.lang ?? "en");
   // A selector for an element on the page that shows the chat itself, instead of a bubble.
   const inlineTarget = currentScriptAttribute("data-inline-target")?.trim() ?? "";
+  // In that element, the Talk button's call card from the start, rather than the button alone.
+  const card = (currentScriptAttribute("data-layout") ?? scriptSrcParam("layout"))?.trim().toLowerCase() === "card";
   // The business's own pages sign which receptionist answers their chat; other websites leave it to the key.
   const receptionistToken = currentScriptAttribute("data-receptionist-token")?.trim() ?? "";
   const adminOrigin = resolveOrigin();
-  let visitorId = makeVisitorId(widgetKey);
+  const talk = (currentScriptAttribute("data-mode") ?? scriptSrcParam("mode"))?.trim().toLowerCase() === "talk";
+  // A second copy of the same snippet leaves the first widget alone.
+  const claim = claimWidget(`${talk ? "talk" : "chat"}:${widgetKey}:${inlineTarget}`);
+  if (!claim.claimed) return true;
+  const visitorId = makeVisitorId(widgetKey);
+  // The Talk button's snippet: only a button that starts a call, without the chat.
+  if (talk) {
+    startTalkWidget({ widgetKey, adminOrigin, color, position, locale: saved.locale, title: labels.talk, inlineTarget, card, receptionistToken, visitorId, mounted: claim.mounted });
+    return true;
+  }
   // The chat page draws itself in the bubble's color and the business's language from its first
   // paint, instead of defaults that its settings then replace.
   const frameSrc = `${adminOrigin}/embed/${encodeURIComponent(widgetKey)}?${new URLSearchParams({ color, ...(saved.locale ? { locale: saved.locale } : {}) })}`;
@@ -184,10 +221,11 @@ export function initWidget(): boolean {
   bubble.setAttribute("aria-expanded", "false");
   holder.inert = true;
   bubble.setAttribute("data-position", position);
-  bubble.style.backgroundColor = color;
-  const iconColor = iconColorOn(color);
-  const chatSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="${iconColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`;
-  const closeSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="${iconColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+  // Inline and important, so not even a website's `button{background:…!important}` recolours it.
+  bubble.style.setProperty("background-color", color, "important");
+  bubble.style.setProperty("color", iconColorOn(color), "important");
+  const chatSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`;
+  const closeSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
   bubble.innerHTML = chatSvg;
 
   // The page's element the chat shows in, once it's mounted there.
@@ -207,6 +245,7 @@ export function initWidget(): boolean {
     holder.appendChild(frame);
     root.appendChild(holder);
     (document.body ?? document.documentElement).append(root, bubble);
+    claim.mounted(bubble);
   }
 
   /**
@@ -217,13 +256,13 @@ export function initWidget(): boolean {
   function mountInline(container: Element): void {
     inlineContainer = container;
     if (typeof IntersectionObserver !== "function") {
-      startInline();
+      whenShown(startInline);
       return;
     }
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
-      startInline();
+      whenShown(startInline);
     }, { rootMargin: "200px" });
     observer.observe(container);
   }
@@ -236,143 +275,26 @@ export function initWidget(): boolean {
       wrapper.appendChild(frame);
       // The page's own placeholder makes way for the chat.
       inlineContainer.replaceChildren(wrapper);
+      claim.mounted(wrapper);
     }
     start();
   }
 
+  // On a phone, the open chat covers the screen and keeps above the keyboard.
+  const panel = phonePanel(holder);
   let open = false;
   let started = false;
   let frameLoaded = false;
-  let sessionMessage: WidgetMessage | null = null;
-  let sessionRefreshTimer: number | undefined;
-  // "retrying": a first session failed for a reason that may pass, and the loader tries again shortly.
-  let sessionState: "idle" | "pending" | "retrying" | "ready" | "error" = "idle";
-  let sessionExpiresAtMs = 0;
-  let renewalFailures = 0;
-  let startFailures = 0;
-  // Whether the last failure may pass by itself, as a deploy's 502 does, unlike a revoked key.
-  let lastFailureRetryable = false;
-  // When the chat last asked for a new session, so a chat that keeps asking can't flood the server.
-  let lastSessionAskAt = 0;
+  // Whether the chat itself said it's ready, and so shows its own close button.
+  let chatAnswered = false;
+  const session = chatSession({ adminOrigin, widgetKey, visitorId, receptionistToken }, (message) => {
+    if (frameLoaded) postToFrame(message);
+  });
 
-  /** A refusal that may pass: no answer at all, a limit for now, or the server's own failure. */
-  function retryable(status: number): boolean {
-    return status === 0 || status === 429 || status >= 500;
-  }
-
-  /**
-   * Between half and all of `ms`, at random: browsers that failed together,
-   * as when a deploy restarted the server, don't all try again together.
-   */
-  function jittered(ms: number): number {
-    return Math.round(ms / 2 + Math.random() * (ms / 2));
-  }
-
-  function scheduleRefresh(delay: number): void {
-    if (sessionRefreshTimer !== undefined) window.clearTimeout(sessionRefreshTimer);
-    sessionRefreshTimer = window.setTimeout(() => {
-      sessionRefreshTimer = undefined;
-      void refreshSession(visitorId);
-    }, delay);
-  }
-
-  /**
-   * Tries a failed renewal again a little later while the current session
-   * still works, so a chat left open through a deploy keeps going. False for
-   * a refusal that won't change, such as a revoked key, or when the session
-   * would expire first.
-   */
-  function retryRenewal(status: number): boolean {
-    const delay = jittered(Math.min(60_000, 2_000 * 2 ** renewalFailures));
-    if (!retryable(status) || Date.now() + delay >= sessionExpiresAtMs) return false;
-    renewalFailures += 1;
-    sessionState = "ready";
-    scheduleRefresh(delay);
-    return true;
-  }
-
-  /**
-   * Tries a failed first session again about one, two and four seconds
-   * later, as through a deploy or a moment without network, before the chat
-   * says it can't load. Opening the chat again meanwhile tries at once.
-   */
-  function retryStart(status: number): boolean {
-    if (!retryable(status) || startFailures >= 3) return false;
-    const delay = jittered(1_000 * 2 ** startFailures);
-    startFailures += 1;
-    sessionState = "retrying";
-    scheduleRefresh(delay);
-    return true;
-  }
-
-  function sessionFailed(status: number, code: string): void {
-    sessionState = "error";
-    lastFailureRetryable = retryable(status);
-    sessionMessage = { type: "session-error", code };
-    if (frameLoaded) postToFrame(sessionMessage);
-  }
-
-  async function refreshSession(nextVisitorId: string): Promise<void> {
-    // One request at a time: a renewal the page's waking started may meet the one its timer did.
-    if (sessionState === "pending") return;
-    if (sessionRefreshTimer !== undefined) {
-      window.clearTimeout(sessionRefreshTimer);
-      sessionRefreshTimer = undefined;
-    }
-    visitorId = nextVisitorId;
-    const renewing = sessionState === "ready" && Date.now() < sessionExpiresAtMs;
-    // A first try, or one after the chat showed an error, gets its few quick retries again.
-    if (sessionState === "idle" || sessionState === "error") startFailures = 0;
-    sessionState = "pending";
-    // 0 until the server answers, as when the network is down.
-    let status = 0;
-    try {
-      const response = await fetch(`${adminOrigin}/api/widget/session`, {
-        method: "POST",
-        headers: { "content-type": "text/plain" },
-        body: JSON.stringify({ widgetKey, visitorId, ...(receptionistToken ? { receptionistToken } : {}) }),
-      });
-      status = response.status;
-      const payload = await response.json() as { token?: string; expiresAt?: string; expiresIn?: number; code?: string };
-      if (!response.ok || !payload.token) {
-        if (renewing ? retryRenewal(status) : retryStart(status)) return;
-        sessionFailed(status, payload.code ?? "widget_session_failed");
-        return;
-      }
-      sessionState = "ready";
-      renewalFailures = 0;
-      startFailures = 0;
-      sessionMessage = { type: "session", token: payload.token, expiresAt: payload.expiresAt, visitorId, parentOrigin: window.location.origin };
-      if (frameLoaded) postToFrame(sessionMessage);
-      // The server says how many seconds the session has, so a visitor's clock that runs slow can't let it
-      // lapse before the renewal. An older server only gives the time it ends.
-      const lifetimeMs = typeof payload.expiresIn === "number" && payload.expiresIn > 0
-        ? payload.expiresIn * 1_000
-        : payload.expiresAt ? Date.parse(payload.expiresAt) - Date.now() : 3_600_000;
-      sessionExpiresAtMs = Date.now() + (Number.isFinite(lifetimeMs) ? lifetimeMs : 3_600_000);
-      // Renewing five minutes early leaves time to try again through an outage.
-      scheduleRefresh(Math.max(30_000, sessionExpiresAtMs - Date.now() - 5 * 60_000));
-    } catch {
-      // An error page, such as a deploy's 502, isn't JSON and lands here with its status.
-      if (renewing ? retryRenewal(status) : retryStart(status)) return;
-      sessionFailed(status, "widget_session_failed");
-    }
-  }
-
-  /**
-   * Browsers hold timers while a laptop sleeps, so a page that slept, or lost
-   * its connection, may have missed its renewal. When it wakes it renews at
-   * once if the session ends within five minutes or already has, and tries
-   * again after a failure that may have passed, rather than leave the chat to
-   * fail the visitor's next message.
-   */
-  function renewIfStale(): void {
-    if (sessionState === "ready" && Date.now() >= sessionExpiresAtMs - 5 * 60_000) void refreshSession(visitorId);
-    else if (sessionState === "error" && lastFailureRetryable) void refreshSession(visitorId);
-  }
-
-  function syncBubbleIcon(): void {
+  function syncBubble(): void {
     bubble.innerHTML = open ? closeSvg : chatSvg;
+    // On a phone the open chat covers the screen with its own close button, once it has loaded.
+    bubble.classList.toggle("lobby-widget-covered", open && chatAnswered);
   }
 
   /** Loads the chat once, and asks for a session unless it has one or is getting one. */
@@ -381,21 +303,21 @@ export function initWidget(): boolean {
       started = true;
       frame.setAttribute("src", frameSrc);
     }
-    if (sessionState === "idle" || sessionState === "error" || sessionState === "retrying") {
-      void refreshSession(visitorId);
-    }
+    session.ensure();
   }
 
   function setOpen(next: boolean): void {
     open = next;
     holder.inert = !open;
     if (open) start();
+    // The panel keeps its size from the first open on, whatever the chat holds or whether it shows,
+    // so new messages never move the page and the chat keeps its place while closed.
+    if (open) holder.classList.add("lobby-widget-sized");
     holder.classList.toggle("lobby-widget-open", open);
-    // The panel keeps one height whatever the chat holds, so new messages never move the page.
-    if (open && !holder.style.height) holder.style.height = "min(640px, calc(100vh - 120px))";
+    panel.setOpen(open);
     bubble.setAttribute("aria-expanded", String(open));
     bubble.setAttribute("aria-label", open ? labels.close : labels.open);
-    syncBubbleIcon();
+    syncBubble();
     postToFrame({ type: open ? "open" : "close" });
   }
 
@@ -409,8 +331,11 @@ export function initWidget(): boolean {
 
   function onFrameReady(): void {
     frameLoaded = true;
-    if (sessionMessage) postToFrame(sessionMessage);
+    const message = session.message();
+    if (message) postToFrame(message);
     postToFrame({ type: "visitor", visitorId });
+    // A chat in a panel over the page shows its own close button; one in the page's element stays.
+    if (!inlineContainer) postToFrame({ type: "panel", closable: true });
   }
 
   frame.addEventListener("load", onFrameReady);
@@ -435,28 +360,38 @@ export function initWidget(): boolean {
 
   // Issue the session on first open instead of at script load. This keeps the
   // widget dormant (and avoids an unauthenticated request) until a visitor
-  // engages, while a failed request can retry on a later open.
+  // engages, while a failed request can retry on a later open. A finger or a
+  // pointer on the bubble only opens the connection the chat will need.
   bubble.addEventListener("click", () => setOpen(!open));
+  for (const intent of ["pointerenter", "pointerdown", "focus"]) bubble.addEventListener(intent, () => preconnect(adminOrigin), { once: true, passive: true });
   window.addEventListener("message", (event: MessageEvent) => {
     if (event.origin !== adminOrigin || event.source !== frame.contentWindow) return;
     const data = event.data as Partial<WidgetMessage>;
     if (!data || typeof data !== "object") return;
-    if (data.type === "ready") onFrameReady();
-    // A chat in the page's own element stays where it is.
-    if (data.type === "close" && !inlineContainer) setOpen(false);
-    if (data.type === "leave-warning") setWarnOnLeave(data.enabled === true);
-    // The chat's server turned its session down, as when the visitor's clock
-    // ran slow or a renewal never came. A new one at most every half minute.
-    if (data.type === "session-expired" && (sessionState === "ready" || sessionState === "error") && Date.now() - lastSessionAskAt >= 30_000) {
-      lastSessionAskAt = Date.now();
-      void refreshSession(visitorId);
+    if (data.type === "ready") {
+      chatAnswered = true;
+      syncBubble();
+      onFrameReady();
     }
+    // The chat failed and shows an error page, without its close button: the bubble comes back.
+    if (data.type === "widget-error") {
+      chatAnswered = false;
+      syncBubble();
+    }
+    // A chat in the page's own element stays where it is. The chat's close button had the focus,
+    // which goes back to the bubble.
+    if (data.type === "close" && !inlineContainer && open) {
+      setOpen(false);
+      if (document.activeElement === frame) bubble.focus({ preventScroll: true });
+    }
+    if (data.type === "leave-warning") setWarnOnLeave(data.enabled === true);
+    if (data.type === "session-expired") session.expired();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") renewIfStale();
+    if (document.visibilityState === "visible") session.renewIfStale();
   });
-  window.addEventListener("online", renewIfStale);
-  window.addEventListener("pageshow", renewIfStale);
+  window.addEventListener("online", session.renewIfStale);
+  window.addEventListener("pageshow", session.renewIfStale);
 
   // A snippet in the page's <head> without defer runs before <body> exists, and
   // a chat's element may not be read yet either, so the widget joins the page
@@ -490,4 +425,9 @@ declare global {
   }
 }
 
-initWidget();
+// The widget never breaks the website: a failure stays in the console.
+try {
+  initWidget();
+} catch (error) {
+  console.error("[LobbyStack] The widget could not start.", error);
+}
