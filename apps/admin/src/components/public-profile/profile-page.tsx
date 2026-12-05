@@ -25,6 +25,8 @@ import { ReceptionistPicker } from "./receptionist-picker";
 
 /** The element the widget loader puts the chat in. */
 export const PROFILE_CHAT_ID = "profile-chat";
+/** The element the Talk button takes the place of, when the page shows it instead of the chat. */
+export const PROFILE_TALK_ID = "profile-talk";
 
 export type ProfilePageProps = {
   profile: PublicBusinessProfile;
@@ -84,8 +86,10 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
   const phone = profile.phone ? { href: `tel:${profile.phone}`, display: phoneDisplay(profile.phone, profile.address?.countryCode) } : null;
   const mappable = profile.address && hasMappableAddress(profile.address) ? profile.address : null;
   const maps = mappable ? mapLinks(mappable, { embedKey: mapsEmbedKey, locale }) : null;
-  const stage = profile.widgetKey ? (profile.published ? "chat" : "chatPreview") : phone ? "call" : null;
-  const hint = bookingHint({ chat: stage === "chat", phone: Boolean(phone) }, t);
+  // The page's widget shows the chat or only the Talk button, as the owner picked; without one, the number to call.
+  const widget = profile.widgetMode === "talk" ? "talk" : "chat";
+  const stage = profile.widgetKey ? (profile.published ? widget : (`${widget}Preview` as const)) : phone ? "call" : null;
+  const hint = bookingHint({ chat: stage === "chat", talk: stage === "talk", phone: Boolean(phone) }, t);
   const nextService = profile.nextOpening && profile.services ? serviceName({ name: profile.nextOpening.serviceName, localizedNames: profile.nextOpening.serviceLocalizedNames }, locale) : null;
   const eyebrow = [profile.category, profile.address?.city].filter(Boolean).join(" · ");
   const languages = profileLanguages(locale, profile.defaultLocale);
@@ -151,6 +155,17 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
                   </section>
                 ) : stage === "chatPreview" ? (
                   <div className="relative flex h-[520px] items-center justify-center rounded-[20px] bg-[#fff] p-8 text-center text-[15px] leading-[22px] text-[#3D3D3D] lg:h-[600px]">{t("preview.chat")}</div>
+                ) : stage === "talk" || stage === "talkPreview" ? (
+                  <div className="relative flex min-h-[320px] flex-col justify-center gap-4 rounded-[20px] bg-[#fff] p-8 lg:min-h-[420px] lg:p-12">
+                    <h2 className={SECTION_TITLE}>{t("stage.talk", { name: answeredBy })}</h2>
+                    <p className={`${MUTED} text-[15px] leading-[22px]`}>{t("stage.talkNote")}</p>
+                    {stage === "talk" ? (
+                      // The loader puts the Talk button here, and the call's card in its place while the call is on.
+                      <div id={PROFILE_TALK_ID} className="min-h-[52px]">
+                        <span className="inline-flex h-[52px] items-center rounded-full bg-[#f4f4f5] px-6 text-[15px] text-[#71717a]">{t("stage.talkLoading")}</span>
+                      </div>
+                    ) : <p className="text-[15px] leading-[22px] text-[#3D3D3D]">{t("preview.talk")}</p>}
+                  </div>
                 ) : (
                   <div className="relative flex min-h-[320px] flex-col justify-center gap-4 rounded-[20px] bg-[#fff] p-8 lg:min-h-[420px] lg:p-12">
                     <h2 className={SECTION_TITLE}>{t("stage.call", { name: answeredBy })}</h2>
@@ -164,6 +179,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
                   hydrated the page: before that, React would find the element changed and render it
                   again, without the chat. */}
               {stage === "chat" ? <Script src={`/embed.js?key=${encodeURIComponent(profile.widgetKey!)}`} data-inline-target={`#${PROFILE_CHAT_ID}`} {...(receptionistToken ? { "data-receptionist-token": receptionistToken } : {})} strategy="afterInteractive" /> : null}
+              {stage === "talk" ? <Script src={`/embed.js?key=${encodeURIComponent(profile.widgetKey!)}&mode=talk`} data-mode="talk" data-inline-target={`#${PROFILE_TALK_ID}`} {...(receptionistToken ? { "data-receptionist-token": receptionistToken } : {})} strategy="afterInteractive" /> : null}
             </div>
           ) : null}
 

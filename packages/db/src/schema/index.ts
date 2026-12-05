@@ -517,6 +517,8 @@ export const businessPublicProfiles = pgTable("business_public_profiles", {
   showServices: boolean("show_services").default(true).notNull(),
   showMap: boolean("show_map").default(true).notNull(),
   widgetKeyId: uuid("widget_key_id").references(() => widgetKeys.id, { onDelete: "set null" }),
+  // What the page offers with that widget: the chat, or only the Talk button (migration 0166).
+  widgetMode: varchar("widget_mode", { length: 8 }).$type<"chat" | "talk">().default("chat").notNull(),
   ...timestamps,
 });
 

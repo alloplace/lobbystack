@@ -165,15 +165,20 @@
       "mapHint": "Votre adresse sur une carte, avec l'itinéraire."
     },
     "chat": {
-      "title": "Clavardage",
-      "description": "Sur la page, les visiteurs clavardent avec votre réceptionniste ou l'appellent depuis leur navigateur, grâce à l'un de vos widgets de site web.",
+      "title": "Clavardage ou bouton Parler",
+      "description": "Sur la page, les visiteurs joignent votre réceptionniste grâce à l'un de vos widgets de site web : dans le clavardage, ou avec un bouton Parler qui lance un appel depuis leur navigateur.",
       "widget": "Widget de site web",
-      "none": "Pas de clavardage",
+      "none": "Aucun",
       "untitled": "Widget sans nom",
       "lastUsed": "{{label}} · utilisé le {{date}}",
       "empty": "Vous n'avez pas encore de widget de site web actif.",
       "manage": "Réglages du widget de site web",
-      "unavailable": "Le widget que cette page affichait est en pause ou révoqué, donc la page n'affiche aucun clavardage."
+      "unavailable": "Le widget que cette page affichait est en pause ou révoqué, donc la page n'affiche ni le clavardage ni le bouton Parler.",
+      "show": "Ce que la page affiche",
+      "modeChat": "Clavardage",
+      "modeChatHint": "Les visiteurs écrivent à votre réceptionniste et peuvent aussi l'appeler depuis leur navigateur.",
+      "modeTalk": "Bouton Parler",
+      "modeTalkHint": "Seulement un bouton qui lance un appel avec votre réceptionniste dans le navigateur du visiteur, sans le clavardage."
     },
     "save": "Enregistrer",
     "saved": "Enregistré",

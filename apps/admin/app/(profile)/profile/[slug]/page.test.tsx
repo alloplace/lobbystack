@@ -60,6 +60,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     bookingMode: "instant",
     personRequests: "any_time",
     widgetKey: "pk_live_acme",
+    widgetMode: "chat",
     nextOpening: { startsAt: "2026-10-15T13:00:00Z", serviceName: "Check-up" },
     receptionist: FRONT_DESK,
     receptionists: [FRONT_DESK],
@@ -162,6 +163,19 @@ describe("a published page", () => {
     expect(verifyReceptionistPageToken(pageToken(html)!)?.receptionistId).toBe(FRONT_DESK_ID);
   });
 
+  it("shows only the Talk button when the owner picks it, with the same token as the chat", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page({ widgetMode: "talk" }));
+    const html = await render();
+    expect(html).not.toContain("profile-chat");
+    expect(html).toContain("Talk to Acme Dental");
+    expect(html).toContain('<div id="profile-talk" class="min-h-[52px]">');
+    expect(html).toContain("Getting the call ready…");
+    // The same loader in its talk mode puts the button in the page, once React has hydrated it.
+    expect(html).toMatch(/<script src="\/embed\.js\?key=pk_live_acme&amp;mode=talk" data-mode="talk" data-inline-target="#profile-talk" data-receptionist-token="[^"]+" data-strategy="afterInteractive"><\/script>/);
+    expect(verifyReceptionistPageToken(pageToken(html)!)).toMatchObject({ businessId: BUSINESS_ID, widgetKeyId: WIDGET_KEY_ID, receptionistId: FRONT_DESK_ID });
+    expect(html).toContain("Check-up. Book it on a call, from this page or by phone.");
+  });
+
   it("offers a call instead of a chat when the page shows no chat", async () => {
     mocks.getPublicProfilePage.mockResolvedValue(page({ widgetKey: null }, { widgetKeyId: null }));
     const html = await render();
@@ -213,6 +227,17 @@ describe("a page that isn't published", () => {
     expect(html).not.toContain("/embed.js");
     expect(pageToken(html)).toBeNull();
     expect(html).not.toContain("application/ld+json");
+  });
+
+  it("shows a member where the Talk button goes, without it", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "member" }, session: { id: "s", userId: "member", expiresAt: NOW } });
+    mocks.getPublicProfilePage.mockImplementation(async (_context, input: { previewUserId?: string }) => (input.previewUserId === "member" ? page({ published: false, widgetMode: "talk" }) : null));
+    const html = await render();
+    expect(html).toContain("Talk to Acme Dental");
+    expect(html).toContain("The Talk button shows here once the page is published.");
+    expect(html).not.toContain("profile-talk");
+    expect(html).not.toContain("/embed.js");
+    expect(pageToken(html)).toBeNull();
   });
 });
 

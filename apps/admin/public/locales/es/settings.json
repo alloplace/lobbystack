@@ -165,15 +165,20 @@
       "mapHint": "Su dirección en un mapa, con indicaciones."
     },
     "chat": {
-      "title": "Chat",
-      "description": "En la página, los visitantes chatean con su recepcionista o la llaman desde el navegador, a través de uno de sus widgets del sitio web.",
+      "title": "Chat o botón Hablar",
+      "description": "En la página, los visitantes contactan a su recepcionista a través de uno de sus widgets del sitio web: en el chat, o con un botón Hablar que inicia una llamada desde su navegador.",
       "widget": "Widget del sitio web",
-      "none": "Sin chat",
+      "none": "Ninguno",
       "untitled": "Widget sin nombre",
       "lastUsed": "{{label}} · último uso el {{date}}",
       "empty": "Aún no tiene un widget del sitio web activo.",
       "manage": "Configuración del widget del sitio web",
-      "unavailable": "El widget que mostraba esta página está en pausa o revocado, así que la página no muestra chat."
+      "unavailable": "El widget que mostraba esta página está en pausa o revocado, así que la página no muestra ni el chat ni el botón Hablar.",
+      "show": "Qué muestra la página",
+      "modeChat": "Chat",
+      "modeChatHint": "Los visitantes escriben a su recepcionista y también pueden llamarla desde su navegador.",
+      "modeTalk": "Botón Hablar",
+      "modeTalkHint": "Solo un botón que inicia una llamada con su recepcionista en el navegador del visitante, sin el chat."
     },
     "save": "Guardar",
     "saved": "Guardado",

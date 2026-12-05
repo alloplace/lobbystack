@@ -165,15 +165,20 @@
       "mapHint": "Vaša adresa na mapi, sa uputstvima za dolazak."
     },
     "chat": {
-      "title": "Čet",
-      "description": "Na stranici posetioci razgovaraju sa Vašim recepcionerom u četu ili ga pozivaju iz pregledača, preko jednog od Vaših vidžeta za sajt.",
+      "title": "Čet ili dugme Razgovor",
+      "description": "Na stranici posetioci dolaze do Vašeg recepcionera preko jednog od Vaših vidžeta za sajt: u četu ili dugmetom Razgovor, koje pokreće poziv iz njihovog pregledača.",
       "widget": "Vidžet za sajt",
-      "none": "Bez četa",
+      "none": "Ništa",
       "untitled": "Vidžet bez naziva",
       "lastUsed": "{{label}} · poslednji put korišćen {{date}}",
       "empty": "Još nemate aktivan vidžet za sajt.",
       "manage": "Podešavanja vidžeta za sajt",
-      "unavailable": "Vidžet koji je ova stranica prikazivala je pauziran ili opozvan, pa stranica nema čet."
+      "unavailable": "Vidžet koji je ova stranica prikazivala je pauziran ili opozvan, pa stranica nema ni čet ni dugme Razgovor.",
+      "show": "Šta stranica prikazuje",
+      "modeChat": "Čet",
+      "modeChatHint": "Posetioci pišu Vašem recepcioneru, a mogu i da ga pozovu iz pregledača.",
+      "modeTalk": "Dugme Razgovor",
+      "modeTalkHint": "Samo dugme koje pokreće poziv sa Vašim recepcionerom u pregledaču posetioca, bez četa."
     },
     "save": "Sačuvaj",
     "saved": "Sačuvano",

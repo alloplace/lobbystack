@@ -1057,6 +1057,7 @@ function publicProfileWith(current: PublicProfileSettings, input: ApiPublicProfi
     showServices: or(input.show_services, current.showServices),
     showMap: or(input.show_map, current.showMap),
     widgetKeyId: or(input.widget_key_id, current.widgetKeyId),
+    widgetMode: or(input.widget_mode, current.widgetMode),
   };
 }
 

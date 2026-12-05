@@ -717,6 +717,7 @@ export function serializePublicProfile(view: Pick<PublicProfileSettingsView, "sl
     show_services: settings.showServices,
     show_map: settings.showMap,
     widget_key_id: settings.widgetKeyId,
+    widget_mode: settings.widgetMode,
     updated_at: view.updatedAt,
   };
 }

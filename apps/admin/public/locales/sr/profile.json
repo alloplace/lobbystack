@@ -9,7 +9,8 @@
   "preview": {
     "banner": "Ova stranica nije objavljena. Vidi je samo Vaš tim.",
     "settings": "Objavite je u podešavanjima",
-    "chat": "Čet će se pojaviti ovde kada stranica bude objavljena."
+    "chat": "Čet će se pojaviti ovde kada stranica bude objavljena.",
+    "talk": "Dugme Razgovor će se pojaviti ovde kada stranica bude objavljena."
   },
   "status": {
     "open": "Otvoreno",
@@ -40,13 +41,18 @@
     "service": "{{service}}.",
     "bookChatOrPhone": "Zakažite ga u četu ili telefonom.",
     "bookChat": "Zakažite ga u četu.",
-    "bookPhone": "Zakažite ga telefonom."
+    "bookPhone": "Zakažite ga telefonom.",
+    "bookTalkOrPhone": "Zakažite ga u pozivu, sa ove stranice ili telefonom.",
+    "bookTalk": "Zakažite ga u pozivu sa ove stranice."
   },
   "stage": {
     "chat": "Čet: {{name}}",
     "chatLoading": "Otvaranje četa…",
     "call": "Pozovite: {{name}}",
-    "callNote": "Odgovara AI recepcioner, danju i noću."
+    "callNote": "Odgovara AI recepcioner, danju i noću.",
+    "talk": "Razgovor: {{name}}",
+    "talkNote": "Odgovara AI recepcioner u Vašem pregledaču, danju i noću.",
+    "talkLoading": "Priprema poziva…"
   },
   "details": "Radno vreme, usluge i lokacija",
   "hours": {

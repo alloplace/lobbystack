@@ -18,7 +18,7 @@ function rows(overrides: Partial<PublicProfileRows> = {}, profile: Partial<Publi
     profile: {
       businessId: "b1", published: true, publishedAt: now, category: "Dental clinic", description: "Family dental clinic.",
       addressLine1: "418 Larkspur Street", addressLine2: null, city: "Vancouver", region: "BC", postalCode: "V5T 1A1", countryCode: "CA",
-      publicEmail: "hello@acmedental.example", showPhone: true, showHours: true, showServices: true, showMap: true, widgetKeyId: "k1",
+      publicEmail: "hello@acmedental.example", showPhone: true, showHours: true, showServices: true, showMap: true, widgetKeyId: "k1", widgetMode: "chat",
       createdAt: now, updatedAt: now, ...profile,
     },
     receptionist: { bookingMode: "instant", transferMode: "on_request", transferNumber: "+16045550199" },
@@ -43,7 +43,7 @@ describe("the public profile's shape", () => {
   it("has a fixed set of fields", () => {
     expect(Object.keys(toPublicBusinessProfile(rows(), { now })).sort()).toEqual([
       "address", "bookingMode", "category", "closures", "defaultLocale", "description", "email", "hours", "name", "nextOpening",
-      "personRequests", "phone", "published", "receptionist", "receptionists", "services", "showMap", "slug", "timezone", "websiteUrl", "widgetKey",
+      "personRequests", "phone", "published", "receptionist", "receptionists", "services", "showMap", "slug", "timezone", "websiteUrl", "widgetKey", "widgetMode",
     ]);
   });
 
@@ -81,6 +81,11 @@ describe("the public profile's shape", () => {
     expect(toPublicBusinessProfile(rows({ widgetKey: { keyValue: "wk_live_abc", status: "disabled" } }), { now }).widgetKey).toBeNull();
     expect(toPublicBusinessProfile(rows({ widgetKey: { keyValue: null, status: "active" } }), { now }).widgetKey).toBeNull();
     expect(toPublicBusinessProfile(rows({ widgetKey: null }), { now }).widgetKey).toBeNull();
+  });
+
+  it("says whether the page shows the chat or only the Talk button", () => {
+    expect(toPublicBusinessProfile(rows(), { now }).widgetMode).toBe("chat");
+    expect(toPublicBusinessProfile(rows({}, { widgetMode: "talk" }), { now })).toMatchObject({ widgetKey: "wk_live_abc", widgetMode: "talk" });
   });
 
   it("has no address without one, and no link for a website that isn't http", () => {
