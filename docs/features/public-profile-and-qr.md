@@ -11,7 +11,7 @@ The page shows, in the deployment brand's colour:
 - the business's name, a short description and its "Call now", "Book a visit" and "Send a message" actions;
 - whether it is open now and when it next opens, from its opening hours (cached for 5 minutes);
 - its services, hours and location, with a Google map when `GOOGLE_MAPS_EMBED_API_KEY` is set on the admin, or a drawn map that links to Google Maps without it;
-- the website widget, docked into the page, using the business's widget key: the chat, or since fork PR #TALK, on `develop/r3`, only the Talk button ([below](#show-the-chat-or-only-the-talk-button)). The widget API accepts the deployment's own origin only for the key of a published page;
+- the website widget, docked into the page, using the business's widget key: the chat, or since fork PR #279, on `develop/r3`, only the Talk button ([below](#show-the-chat-or-only-the-talk-button)). The widget API accepts the deployment's own origin only for the key of a published page;
 - a footer that links to the brand's website.
 
 The business's name heads the page at 40 px on a phone and, from 1,024 px wide, at 5% of the window's width, between 48 and 68 px (`apps/admin/src/components/public-profile/profile-page.tsx`). Fork PR #162 on `releases/r2` made it about a fifth smaller, from 48 px and 56 to 88 px, so that a long name, such as a street address, no longer fills the top of the page.
@@ -33,7 +33,7 @@ Not built: changing a business's slug, custom domains or subdomains per business
 
 ### Show the chat or only the Talk button
 
-Since fork PR #TALK, on `develop/r3`, the **Chat or Talk button** card in **Settings > Public profile** has, under the page's **Website widget**, a choice of **Show on the page**: **Chat**, the website chat with its own call button, as every page had before, or **Talk button**, which shows only a button that starts a call with the receptionist in the visitor's browser ([the Talk button](website-widget.md#put-only-a-talk-button-on-a-page)). It's one or the other, never both, and with **None** as the widget the page shows neither, so the choice waits.
+Since fork PR #279, on `develop/r3`, the **Chat or Talk button** card in **Settings > Public profile** has, under the page's **Website widget**, a choice of **Show on the page**: **Chat**, the website chat with its own call button, as every page had before, or **Talk button**, which shows only a button that starts a call with the receptionist in the visitor's browser ([the Talk button](website-widget.md#put-only-a-talk-button-on-a-page)). It's one or the other, never both, and with **None** as the widget the page shows neither, so the choice waits.
 
 With **Talk button**, the panel beside the business's name reads "Talk to <name>", says that an AI receptionist answers in the browser, and holds the button, which the same loader puts there in its talk mode (`data-mode="talk"`, `data-inline-target="#profile-talk"`). The call's card opens in the button's place and the panel grows with it. The page's token goes with it as it goes with the chat, so a call from a receptionist's page, or from a page a QR sign opened, reaches that receptionist and names that sign. The next opening's line then says to book it on a call. A preview of a page that isn't published shows where the button will be, without it.
 
@@ -57,7 +57,7 @@ The code is in `apps/admin/src/lib/qr-code*.ts` and `apps/admin/src/components/q
 
 ## Know what to check
 
-- A business needs a published page and a widget key for the page's chat or Talk button. Since fork PR #TALK, on `develop/r3`, calls from the page need no phone number; before, the call button also needed the business's number in its context snapshot ([website widget](website-widget.md#switch-it-on)).
+- A business needs a published page and a widget key for the page's chat or Talk button. Since fork PR #279, on `develop/r3`, calls from the page need no phone number; before, the call button also needed the business's number in its context snapshot ([website widget](website-widget.md#switch-it-on)).
 - On a deployment with a long domain, check that the page's address is 58 bytes or less if you want the brand's mark in the code, or print a QR link's sign, whose address is shorter.
 - Since fork PR #273, on `develop/r3`, a QR link of a receptionist that runs a survey opens the receptionist's page with the link's code in the address, `?via=<code>`, and a survey's response that starts on that page names the sign ([surveys](surveys.md#know-which-qr-sign-a-response-came-from)). The page's **Share** button gives the address without the code. A survey's results count its responses by sign, under the link's label ([a survey's results](surveys.md#read-a-surveys-results)).
 - A QR link counts a scan only when a phone opens it with `GET` while the page is published. Link previews that ask with `HEAD` aren't counted, nor are scans while the page isn't published, which answer 404, and the business page's own address is never counted.
