@@ -174,7 +174,7 @@
       "empty": "Vous n'avez pas encore de widget de site web actif.",
       "manage": "Réglages du widget de site web",
       "unavailable": "Le widget que cette page affichait est en pause ou révoqué, donc la page n'affiche ni le clavardage ni le bouton Parler.",
-      "show": "Ce que la page affiche",
+      "show": "Afficher sur la page",
       "modeChat": "Clavardage",
       "modeChatHint": "Les visiteurs écrivent à votre réceptionniste et peuvent aussi l'appeler depuis leur navigateur.",
       "modeTalk": "Bouton Parler",

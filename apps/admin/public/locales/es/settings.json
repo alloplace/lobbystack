@@ -174,7 +174,7 @@
       "empty": "Aún no tiene un widget del sitio web activo.",
       "manage": "Configuración del widget del sitio web",
       "unavailable": "El widget que mostraba esta página está en pausa o revocado, así que la página no muestra ni el chat ni el botón Hablar.",
-      "show": "Qué muestra la página",
+      "show": "Mostrar en la página",
       "modeChat": "Chat",
       "modeChatHint": "Los visitantes escriben a su recepcionista y también pueden llamarla desde su navegador.",
       "modeTalk": "Botón Hablar",

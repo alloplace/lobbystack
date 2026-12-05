@@ -174,7 +174,7 @@
       "empty": "You don't have an active website widget yet.",
       "manage": "Website widget settings",
       "unavailable": "The widget this page showed is paused or revoked, so the page shows neither the chat nor the Talk button.",
-      "show": "What the page shows",
+      "show": "Show on the page",
       "modeChat": "Chat",
       "modeChatHint": "Visitors write to your receptionist, and can call it from their browser too.",
       "modeTalk": "Talk button",

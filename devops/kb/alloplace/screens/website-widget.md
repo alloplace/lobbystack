@@ -1,18 +1,18 @@
 # The Website widget screen in the AlloPlace app
 
-Put a chat with your AI receptionist on your website: create a widget, choose how it looks, what it asks and who answers it, copy its snippet, and choose your own alerts for website chats.
+Put a chat with your AI receptionist on your website, or only a Talk button that calls it: create a widget, choose how it looks, what it asks and who answers it, copy its snippet, and choose your own alerts for website chats.
 
 - Where to find it: Sidebar > Manage > Website widget
 - Who can use it: Everyone on the team can open **Website widget**, see the widgets and copy their snippets. Only owners and admins can create, change, pause, resume or revoke a widget: others see the same forms, but saving tells them they don't have access. Each person sets their own website chat alerts at the bottom of the screen.
 - Address: https://ca.alloplace.com/settings/widget
 
-Also known as: chat widget, website chat, live chat, web chat, embed code, embed snippet, widget key, chat button, allowed origins, lead form, contact form, install chat on website, talk to a person, chat alerts, pause widget, revoke widget.
+Also known as: chat widget, website chat, live chat, web chat, embed code, embed snippet, widget key, chat button, allowed origins, lead form, contact form, install chat on website, talk to a person, chat alerts, pause widget, revoke widget, talk button, call button, call from website, web call.
 
 ## What the Website widget screen is for
 
 The website widget puts a chat button on your website. Visitors select it to chat with your AI receptionist, which answers their questions and can book appointments the way it does on calls. The widget can also ask visitors for their contact details, offer a call from the browser, and bring someone from your team into the chat when a visitor asks for a person.
 
-Each widget has its own key, its own list of websites where its chat can run, its own look and its own settings. You add a widget to your website by pasting its embed snippet, a short line of code, into your pages. Make one widget for each website, or for each part of a website that needs different settings.
+Each widget has its own key, its own list of websites where its chat can run, its own look and its own settings. You add a widget to your website by pasting its embed snippet, a short line of code, into your pages. Make one widget for each website, or for each part of a website that needs different settings. Each widget also has a **Talk button snippet**, which puts only a **Talk to us** button on your pages: it calls your AI receptionist from the visitor's browser, the way **Test Call** does on your dashboard, with no chat. A page takes one snippet or the other, not both.
 
 When the business has several AI agents, each widget names the receptionist that answers its chats and calls, so a website for one location can reach that location's receptionist. A new widget starts with the default receptionist.
 
@@ -20,10 +20,10 @@ The bottom of the screen holds your own alerts for website chats. Each person on
 
 ## What you see on the Website widget screen
 
-- **Widget key created**: Shown at the top of the screen after you create a widget. It shows the new key with **Copy**, the embed snippet with **Copy embed snippet**, and **Done** to close it. You can copy the snippet again later from the widget's card.
+- **Widget key created**: Shown at the top of the screen after you create a widget. It shows the new key with **Copy**, the embed snippet with **Copy embed snippet**, the Talk button snippet with **Copy Talk button snippet**, and **Done** to close it. You can copy either snippet again later from the widget's card.
 - **Create a widget key**: The form for a new widget, with **Create widget key** at the bottom. When creating new widgets isn't available for the business, a notice titled **New website widgets are not available yet** shows in its place. Widgets you already have keep working, and you can still change or pause them.
 - **Widget keys**: One card for each widget, newest first, under your business's name. **Refresh** reloads the list, which says **No widget keys yet.** until you create a widget, and **Widget keys are unavailable.** when it can't load.
-- **Widget card**: Each card shows the widget's label, or **Untitled widget**, and its status: **Active**, **Paused** or **Revoked**. Below are the widget's settings, with a reminder that color and position changes take about two minutes to reach your website, then its **Embed snippet** with **Copy embed snippet**, **Save**, and, once the widget has been used, **Last used** with the date a visitor last opened its chat.
+- **Widget card**: Each card shows the widget's label, or **Untitled widget**, and its status: **Active**, **Paused** or **Revoked**. Below are the widget's settings, with a reminder that color and position changes take about two minutes to reach your website, then its **Embed snippet** with **Copy embed snippet** and its **Talk button snippet** with **Copy Talk button snippet**, **Save**, and, once the widget has been used, **Last used** with the date a visitor last opened its chat.
 
 ## What you see on the Website widget screen (continued)
 
@@ -88,6 +88,13 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 7. Paste the snippet into every page that should show the chat, or into the place your website builder takes custom code for all pages, and publish your website.
 8. Open your website, select the chat button and send a test message. The chat shows on the **Messages** screen.
 
+## How to put only a Talk button on your website, on the Website widget screen
+
+1. Create a widget as in **Put a chat on your website**, or use one you already have. Its **Allowed origins** must list your website.
+2. On the widget's card, under **Talk button snippet**, select **Copy Talk button snippet**. The button reads **Snippet copied**.
+3. Paste the snippet into every page that should show the button, in place of the embed snippet where a page has it, and publish your website.
+4. Open your website, select **Talk to us** and allow the microphone when your browser asks. Your receptionist answers, and the call shows on the **Calls** screen.
+
 ## How to change a widget, on the Website widget screen
 
 1. Find the widget's card under **Widget keys**.
@@ -98,7 +105,7 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 ## How to copy a widget's snippet again, on the Website widget screen
 
 1. Find the widget's card under **Widget keys**.
-2. Under **Embed snippet**, select **Copy embed snippet**. The button reads **Snippet copied**.
+2. Under **Embed snippet**, select **Copy embed snippet**, or under **Talk button snippet**, select **Copy Talk button snippet**. The button reads **Snippet copied**.
 
 ## How to ask visitors for their contact details, on the Website widget screen
 
@@ -148,12 +155,14 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 ## Good to know about the Website widget screen (continued)
 
 - When a visitor's contact details include an email address or phone number, the chat is added to a contact on the **Contacts** screen: a new one, or the contact that already has that email or phone number. An existing contact isn't changed by what the visitor typed. A name alone doesn't make a contact.
-- The chat offers a call from the browser when the business has a phone number, calls from the browser are available for your account and the business has voice minutes left. These calls use voice minutes like phone calls do. A line under the call button says calls are answered by an AI assistant and are recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.
+- The chat offers a call from the browser when calls from the browser are available for your account and the business has voice minutes left. The business doesn't need a phone number for it. These calls use voice minutes like phone calls do. A line under the call button says calls are answered by an AI assistant and are recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.
 - When the business has used all the website chats its plan or packs include, chats the receptionist already answers keep getting replies, but it doesn't answer new ones, and those visitors are told your team will reply. Their messages still reach **Messages** and still send alerts.
 - In one day, the receptionist starts at most a quarter of the website chats your plan or packs include, and never fewer than 10, so a program sending messages through your widget can't use them all at once. Past that, new visitors are told your team will reply, their messages still reach **Messages**, and chats the receptionist already answers keep getting replies. It starts again at midnight UTC.
 
 ## Good to know about the Website widget screen (continued)
 
+- The Talk button uses the same widget as the chat: its color, position and language, its **Allowed origins** and its **Receptionist**. Its calls use voice minutes like the chat's calls do, and the business doesn't need a phone number for them.
+- A Talk button call shows its card in the button's place, with what the receptionist says and **Hang up**. When the call ends, the button comes back.
 - Before the receptionist answers, the chat quietly checks that the visitor is a person and not a program. Most visitors never notice it. Now and then it asks them to tick a box above the message field.
 - With several AI agents, the widget's receptionist answers chats on your website. Your business page is answered by the default receptionist, and choosing another one under **You're talking to** opens that receptionist's own page, where it answers. A widget's **Greeting** shows only when the widget's own receptionist answers.
 - This screen is also the **Website widget** tab in **Settings**.
@@ -184,7 +193,15 @@ Only owners and admins can create and change widgets. Ask an owner or admin of t
 
 ## Why doesn't the chat offer a call? (Website widget screen)
 
-The call button shows only when the business has a phone number, calls from the browser are available for your account and the business has voice minutes left. Get a number on the **Phone Number** screen, and check your minutes on the **Usage** screen.
+The call button shows only when calls from the browser are available for your account and the business has voice minutes left. Check your minutes on the **Usage** screen. The business doesn't need a phone number for it.
+
+## The Talk button says "Calls aren't available right now. Please try again later." Why? (Website widget screen)
+
+Calls from the browser aren't available for your account just now, or the business has used its voice minutes. Check your minutes on the **Usage** screen. The button shows wherever its snippet is, so it can show even then.
+
+## The Talk button says "Microphone access was blocked. Allow it for this page to talk with us." What can visitors do? (Website widget screen)
+
+The browser was told not to let the page use the microphone. The visitor allows it in the browser's settings for the website, usually from the icon beside its address, then selects **Call again**.
 
 ## A visitor asked for a person, but nobody from the team joined. Why? (Website widget screen)
 

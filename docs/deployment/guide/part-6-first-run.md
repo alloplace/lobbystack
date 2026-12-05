@@ -194,14 +194,14 @@ The website widget adds the receptionist's chat to any website, with a button to
 2. Give the key a **Label**. **Allowed origins (list of websites allowed to host a chat widget)** starts with the dashboard's own address (since fork PR #161): add each website address the chat will be on after it, separated by commas, such as `https://www.example.com`, or put yours in its place. You can also change the **Title**, the **Greeting**, the **Accent color** and the **Position**.
    - **Ask visitors for their contact details** asks for an email or a phone number, before the chat or during it.
    - **Let visitors chat with your team**: during opening hours, a visitor who asks for a person gets someone from your team, who replies from **Messages**. If nobody replies within 3 minutes, the receptionist offers to take a message.
-3. Click **Create widget key**, then **Copy embed snippet**. Paste the snippet into the HTML of every page that should show the chat, or into your site builder's custom code setting. It starts with `<script src="https://<your address>/embed.js?key=wk_live_`.
+3. Click **Create widget key**, then **Copy embed snippet**. Paste the snippet into the HTML of every page that should show the chat, or into your site builder's custom code setting. It starts with `<script src="https://<your address>/embed.js?key=wk_live_`. Since fork PR #TALK, on `develop/r3`, **Copy Talk button snippet** below it gives a second snippet, which puts only a button that calls the receptionist on a page, without the chat: use one or the other on a page ([website widget](../../features/website-widget.md#put-only-a-talk-button-on-a-page)).
 4. Open your website and ask the chat a question. The button to talk, **Say Allo!**, appears on an instance where calls from the browser work ([8.6](part-8-troubleshooting.md#86-calls-from-the-browser)). Since fork PR #TALK, on `develop/r3`, it needs no phone number; an older copy shows it once the business has one ([6.4](#64-get-a-phone-number-and-make-the-first-calls)).
 
 The alerts for website chats, "New website chat message" and "Visitor asking for a person", are on this page too, not in **Notifications**.
 
 **The public page**
 
-1. Open **Settings** > **Public profile**. Fill in the **Details** (**Category**, **Description**, **Public email** and **Address**), choose what the page shows (phone number, opening hours, services and map), and under **Chat**, pick the widget.
+1. Open **Settings** > **Public profile**. Fill in the **Details** (**Category**, **Description**, **Public email** and **Address**), choose what the page shows (phone number, opening hours, services and map), and under **Chat**, pick the widget. On `develop/r3` since fork PR #TALK the card is **Chat or Talk button**, and **Show on the page** picks the chat or only the Talk button ([public profile](../../features/public-profile-and-qr.md#show-the-chat-or-only-the-talk-button)).
 2. Click **Publish page**, which saves the details and publishes the page at once. Until it's published, nobody outside your team can open the page.
 3. **Open page** shows it, at `https://<your address>/profile/<a short form of the business name>`. **Copy link** copies the address.
 4. **Settings** > **QR code** prints signs that open the page.
