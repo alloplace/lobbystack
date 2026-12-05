@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { auditLogs, businesses, businessHours, businessMemberships, businessPublicProfiles, closures, enqueueOutbox, phoneNumbers, receptionistProfiles, services, widgetKeys, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isReceptionistHandle, normalizeBookingMode, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type ServiceNameLocale } from "@lobbystack/shared";
+import { isReceptionistHandle, normalizeBookingMode, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ServiceNameLocale } from "@lobbystack/shared";
 
 import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
@@ -74,6 +74,8 @@ export type PublicBusinessProfile = {
   personRequests: PublicProfilePersonRequests;
   /** The public key of the website widget the page shows. */
   widgetKey: string | null;
+  /** What the page shows with that widget: the chat, or only the Talk button. */
+  widgetMode: PublicProfileWidgetMode;
   nextOpening: PublicProfileOpening | null;
   /** Who answers the page: the default receptionist on the business page. Null for a business without one yet. */
   receptionist: PublicProfileReceptionist | null;
@@ -93,7 +95,7 @@ function defaultProfileRow(businessId: string): ProfileRow {
   return {
     businessId, published: false, publishedAt: null, category: null, description: null,
     addressLine1: null, addressLine2: null, city: null, region: null, postalCode: null, countryCode: null,
-    publicEmail: null, showPhone: true, showHours: true, showServices: true, showMap: true, widgetKeyId: null,
+    publicEmail: null, showPhone: true, showHours: true, showServices: true, showMap: true, widgetKeyId: null, widgetMode: "chat",
     createdAt: now, updatedAt: now,
   };
 }
@@ -192,6 +194,7 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
     bookingMode: normalizeBookingMode(rows.receptionist?.bookingMode),
     personRequests: personRequestsFor(rows.receptionist?.transferMode, rows.receptionist?.transferNumber),
     widgetKey: rows.widgetKey?.status === "active" && rows.widgetKey.keyValue ? rows.widgetKey.keyValue : null,
+    widgetMode: profile.widgetMode === "talk" ? "talk" : "chat",
     nextOpening: input.nextOpening ?? null,
     receptionist: answering ? named(answering) : null,
     receptionists: [...choices.filter((row) => row.isDefault), ...choices.filter((row) => !row.isDefault)].map(named),
@@ -258,7 +261,7 @@ export async function resolvePublicProfileBusiness(context: DomainContext, slug:
 /** What the page needs to sign its chat's receptionist token: never shown on the page. */
 export type PublicProfileAccess = {
   businessId: string;
-  /** The page's widget key, when it shows a chat. */
+  /** The page's widget key, when it shows a chat or the Talk button. */
   widgetKeyId: string | null;
   /** The receptionist that answers the page; null for a business without a default receptionist yet. */
   receptionistId: string | null;
@@ -468,6 +471,7 @@ export async function getBusinessPublicProfileSettings(tx: DatabaseTransaction, 
       showServices: row.showServices,
       showMap: row.showMap,
       widgetKeyId: profile ? row.widgetKeyId : keys[0]?.id ?? null,
+      widgetMode: row.widgetMode === "talk" ? "talk" : "chat",
     },
     widgetKeys: keys,
   };
@@ -516,6 +520,7 @@ export async function savePublicProfileInTransaction(tx: DatabaseTransaction, in
     showServices: settings.showServices,
     showMap: settings.showMap,
     widgetKeyId: settings.widgetKeyId,
+    widgetMode: settings.widgetMode,
     updatedAt: now,
     ...(settings.published && !wasPublished ? { publishedAt: now } : {}),
   };

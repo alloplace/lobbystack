@@ -63,6 +63,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     bookingMode: "instant",
     personRequests: "never",
     widgetKey: "pk_live_acme",
+    widgetMode: "chat",
     nextOpening: null,
     receptionist: KITSILANO,
     receptionists: [FRONT_DESK, KITSILANO],
@@ -163,6 +164,13 @@ describe("a page opened from a QR sign of a receptionist that runs a survey", ()
   it("signs the sign's link into its chat's token once the code checks out, and counts no scan", async () => {
     const html = await open(" A9FP8B ");
     expect(mocks.followEntryLink).toHaveBeenCalledExactlyOnceWith(expect.anything(), { code: "a9fp8b", count: false });
+    expect(signed(html)).toMatchObject({ businessId: BUSINESS_ID, widgetKeyId: WIDGET_KEY_ID, receptionistId: KITSILANO_ID, entryLinkId: SIGN_ID });
+  });
+
+  it("signs the sign's link into the Talk button's token too, for the receptionist's calls", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page({ widgetMode: "talk" }));
+    const html = await open("a9fp8b");
+    expect(html).toContain('data-inline-target="#profile-talk"');
     expect(signed(html)).toMatchObject({ businessId: BUSINESS_ID, widgetKeyId: WIDGET_KEY_ID, receptionistId: KITSILANO_ID, entryLinkId: SIGN_ID });
   });
 

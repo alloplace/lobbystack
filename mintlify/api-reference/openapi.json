@@ -28887,7 +28887,15 @@
                 "type": "null"
               }
             ],
-            "description": "The widget key of the website chat the page opens. null: the page has no chat. While that key is disabled or revoked, the page has no chat either."
+            "description": "The widget key of the website chat, or of the Talk button, that the page shows (widget_mode). null: the page shows neither. While that key is disabled or revoked, the page shows neither."
+          },
+          "widget_mode": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "talk"
+            ],
+            "description": "What the page offers with that widget key, one or the other. chat: the website chat, with its button for a call in the browser. talk: only the Talk button, which starts a call with the receptionist in the visitor's browser, without the chat."
           },
           "updated_at": {
             "anyOf": [
@@ -28917,6 +28925,7 @@
           "show_services",
           "show_map",
           "widget_key_id",
+          "widget_mode",
           "updated_at"
         ],
         "additionalProperties": false,
@@ -29052,7 +29061,7 @@
             "type": "boolean"
           },
           "widget_key_id": {
-            "description": "One of the business's active widget keys, which GET /widget-keys lists. null removes the chat from the page.",
+            "description": "One of the business's active widget keys, which GET /widget-keys lists. null takes the chat, or the Talk button, off the page.",
             "anyOf": [
               {
                 "type": "string",
@@ -29061,6 +29070,14 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "widget_mode": {
+            "description": "chat shows the website chat; talk shows only the Talk button. Both use widget_key_id.",
+            "type": "string",
+            "enum": [
+              "chat",
+              "talk"
             ]
           }
         },

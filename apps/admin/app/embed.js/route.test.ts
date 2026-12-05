@@ -41,4 +41,38 @@ describe("widget loader", () => {
     }
     expect(mocks.loadWidgetAppearance).toHaveBeenCalledTimes(2);
   });
+
+  it("answers a browser that already has the same loader with 304 Not Modified and no loader", async () => {
+    mocks.loadWidgetAppearance.mockResolvedValue({ color: "#445566" });
+    const first = await GET(new Request("https://admin.test/embed.js?key=wk_live_etag"));
+    const etag = first.headers.get("etag");
+    expect(etag).toMatch(/^W\/"[A-Za-z0-9_-]{16,}"$/);
+    const again = await GET(new Request("https://admin.test/embed.js?key=wk_live_etag", { headers: { "if-none-match": etag! } }));
+    expect(again.status).toBe(304);
+    expect(await again.text()).toBe("");
+    expect(again.headers.get("etag")).toBe(etag);
+    expect(again.headers.get("cache-control")).toBe(first.headers.get("cache-control"));
+    // A cache that kept the loader's bytes sends the tag back without its weak mark.
+    expect((await GET(new Request("https://admin.test/embed.js?key=wk_live_etag", { headers: { "if-none-match": `"other", ${etag!.slice(2)}` } }))).status).toBe(304);
+    // A browser holding an older loader, or a look since changed, gets the whole loader.
+    const older = await GET(new Request("https://admin.test/embed.js?key=wk_live_etag", { headers: { "if-none-match": '"older"' } }));
+    expect(older.status).toBe(200);
+    const plain = await GET(new Request("https://admin.test/embed.js", { headers: { "if-none-match": etag! } }));
+    expect(plain.status).toBe(200);
+    expect(plain.headers.get("etag")).not.toBe(etag);
+  });
+
+  it("serves a look saved in the dashboard on the very next request, so the owner sees it on their site at once", async () => {
+    mocks.loadWidgetAppearance.mockResolvedValueOnce({ color: "#112233" }).mockResolvedValueOnce({ color: "#998877" });
+    expect(await (await GET(new Request("https://admin.test/embed.js?key=wk_live_saved"))).text()).toContain('"#112233"');
+    expect(await (await GET(new Request("https://admin.test/embed.js?key=wk_live_saved"))).text()).toContain('"#998877"');
+    expect(mocks.loadWidgetAppearance).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries the lookup again on the request after one that failed", async () => {
+    mocks.loadWidgetAppearance.mockRejectedValueOnce(new Error("database down")).mockResolvedValue({ color: "#223344" });
+    expect(await (await GET(new Request("https://admin.test/embed.js?key=wk_live_retry"))).text()).not.toContain(PRELUDE_PREFIX);
+    expect(await (await GET(new Request("https://admin.test/embed.js?key=wk_live_retry"))).text()).toContain('"#223344"');
+    expect(mocks.loadWidgetAppearance).toHaveBeenCalledTimes(2);
+  });
 });

@@ -34,6 +34,7 @@
     "voiceRateLimited": "Trop d'appels ont été lancés. Réessayez plus tard ou continuez à discuter ci-dessous.",
     "voiceConnecting": "Connexion…",
     "voiceRequestingMic": "Autorisez l'accès au micro pour continuer.",
+    "close": "Fermer la discussion",
     "voiceEnd": "Terminer l'appel",
     "voiceTranscript": "Appel vocal",
     "voiceLive": "En direct",
@@ -65,6 +66,25 @@
     "kept_many": "Vos réponses sont conservées {{count}} mois, puis supprimées.",
     "kept_other": "Vos réponses sont conservées {{count}} mois, puis supprimées.",
     "voiceHint": "Pour répondre de vive voix, touchez « {{button}} » ci-dessus. Pour écrire, répondez ci-dessous."
+  },
+  "talk": {
+    "button": "Parlez-nous",
+    "close": "Fermer",
+    "waitingForMicrophone": "Autorisez l'accès au micro pour lancer l'appel.",
+    "connecting": "Connexion…",
+    "live": "Vous parlez avec la réceptionniste.",
+    "ending": "Fin de l'appel…",
+    "hangUp": "Raccrocher",
+    "callAgain": "Rappeler",
+    "errors": {
+      "microphoneBlocked": "L'accès au micro a été bloqué. Autorisez-le pour cette page afin de nous parler.",
+      "microphoneNotFound": "Aucun micro n'a été trouvé sur cet appareil.",
+      "microphoneInUse": "Le micro est déjà utilisé par une autre application.",
+      "browser": "Ce navigateur ne peut pas passer d'appels. Essayez un autre navigateur.",
+      "rateLimited": "Trop d'appels ont été lancés. Réessayez plus tard.",
+      "dropped": "L'appel a été coupé. Vous pouvez rappeler.",
+      "unavailable": "Les appels ne sont pas disponibles pour le moment. Réessayez plus tard."
+    }
   },
   "errors": {
     "configLoad": "Le widget n'a pas pu être chargé.",

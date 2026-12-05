@@ -79,7 +79,7 @@ export async function profileRouteMetadata(slug: string, handle: string | null):
   };
 }
 
-/** The page's own parts that its chat's token is signed from. */
+/** The page's own parts that its chat's, or Talk button's, token is signed from. */
 type PageAccess = { businessId: string; widgetKeyId: string | null; receptionistId: string | null };
 
 /** The QR sign a page's address names with ?via=<code>, once the page has checked it: the code as it is stored, and its link. */
@@ -105,14 +105,14 @@ async function pageSign(via: string | undefined, access: PageAccess): Promise<Pa
 }
 
 /**
- * The token the page's chat sends, naming the receptionist that answers the
- * page, and the QR sign that brought the visitor when the page has one; only
- * a published page with a chat signs one. A token that can't be signed leaves
- * the chat to the widget key's receptionist rather than the page without a
- * chat.
+ * The token the page's chat, or its Talk button, sends, naming the
+ * receptionist that answers the page, and the QR sign that brought the visitor
+ * when the page has one; only a published page with a widget signs one. A
+ * token that can't be signed leaves the chat or the call to the widget key's
+ * receptionist rather than the page without one.
  */
-function pageToken(access: PageAccess, chat: boolean, sign: PageSign | null): string | null {
-  if (!chat || !access.widgetKeyId || !access.receptionistId) return null;
+function pageToken(access: PageAccess, widget: boolean, sign: PageSign | null): string | null {
+  if (!widget || !access.widgetKeyId || !access.receptionistId) return null;
   try {
     return createReceptionistPageToken({ businessId: access.businessId, widgetKeyId: access.widgetKeyId, receptionistId: access.receptionistId, entryLinkId: sign?.entryLinkId });
   } catch (error) {
@@ -136,9 +136,9 @@ export async function renderProfileRoute(slug: string, handle: string | null, vi
   const receptionistPage = handle !== null;
   const languageName = serverTranslator(locale, "common", branding.appName);
   const accent = brandAccentColor();
-  // Only a page whose chat gets a token has a use for the sign.
-  const chat = profile.published && Boolean(profile.widgetKey);
-  const sign = chat ? await pageSign(via, access) : null;
+  // Only a page whose chat or Talk button gets a token has a use for the sign.
+  const widget = profile.published && Boolean(profile.widgetKey);
+  const sign = widget ? await pageSign(via, access) : null;
   return (
     <ProfilePage
       profile={profile}
@@ -152,7 +152,7 @@ export async function renderProfileRoute(slug: string, handle: string | null, vi
       mapsEmbedKey={process.env.GOOGLE_MAPS_EMBED_API_KEY?.trim() || null}
       languageNames={Object.fromEntries(SUPPORTED_LOCALES.map((language) => [language, languageName(LOCALE_LABEL_KEYS[language])])) as Record<SupportedLocale, string>}
       nonce={(await headers()).get(NONCE_HEADER) ?? undefined}
-      receptionistToken={pageToken(access, chat, sign)}
+      receptionistToken={pageToken(access, widget, sign)}
       picker={receptionistPicker(profile)}
       receptionistPage={receptionistPage}
       via={sign?.code}

@@ -34,6 +34,7 @@
     "voiceRateLimited": "Too many calls have been started. Try again later, or keep chatting below.",
     "voiceConnecting": "Connecting…",
     "voiceRequestingMic": "Allow microphone access to continue.",
+    "close": "Close chat",
     "voiceEnd": "End call",
     "voiceTranscript": "Voice call",
     "voiceLive": "Live",
@@ -63,6 +64,25 @@
     "kept_one": "Your answers are kept for {{count}} month, then deleted.",
     "kept_other": "Your answers are kept for {{count}} months, then deleted.",
     "voiceHint": "To answer by voice, tap “{{button}}” above. To type, reply below."
+  },
+  "talk": {
+    "button": "Talk to us",
+    "close": "Close",
+    "waitingForMicrophone": "Allow microphone access to start the call.",
+    "connecting": "Connecting…",
+    "live": "You're speaking with the receptionist.",
+    "ending": "Ending the call…",
+    "hangUp": "Hang up",
+    "callAgain": "Call again",
+    "errors": {
+      "microphoneBlocked": "Microphone access was blocked. Allow it for this page to talk with us.",
+      "microphoneNotFound": "No microphone was found on this device.",
+      "microphoneInUse": "The microphone is already in use by another app.",
+      "browser": "This browser can't make calls. Try another browser.",
+      "rateLimited": "Too many calls have been started. Please try again later.",
+      "dropped": "The call was cut off. You can call again.",
+      "unavailable": "Calls aren't available right now. Please try again later."
+    }
   },
   "errors": {
     "configLoad": "The widget could not be loaded.",

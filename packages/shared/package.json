@@ -13,6 +13,18 @@
     "./product-capabilities": {
       "types": "./dist/product-capabilities.d.ts",
       "default": "./dist/product-capabilities.js"
+    },
+    "./brandName": {
+      "types": "./dist/brandName.d.ts",
+      "default": "./dist/brandName.js"
+    },
+    "./locales": {
+      "types": "./dist/locales.d.ts",
+      "default": "./dist/locales.js"
+    },
+    "./transcript": {
+      "types": "./dist/transcript.d.ts",
+      "default": "./dist/transcript.js"
     }
   },
   "dependencies": {

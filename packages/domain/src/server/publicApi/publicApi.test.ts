@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 
-import { apiAppointmentSchema, apiCalendarConnectionSchema, apiCallSchema, apiNotificationEvents, apiNotificationPreferencesSchema, apiNotificationPreferencesUpdateSchema, apiContactSchema, apiKnowledgeEntrySchema, apiKnowledgeSourceSchema, apiMessageSchema, apiPhoneNumberClaimSchema, apiPhoneNumberSchema, apiWidgetKeySchema, normalizeWidgetOrigin, WEBHOOK_MAX_ATTEMPTS, WEBHOOK_RETRY_DELAYS_SECONDS, widgetEmbedSnippet } from "@lobbystack/shared";
+import { apiAppointmentSchema, apiCalendarConnectionSchema, apiCallSchema, apiNotificationEvents, apiNotificationPreferencesSchema, apiNotificationPreferencesUpdateSchema, apiContactSchema, apiKnowledgeEntrySchema, apiKnowledgeSourceSchema, apiMessageSchema, apiPhoneNumberClaimSchema, apiPhoneNumberSchema, apiWidgetKeySchema, normalizeWidgetOrigin, WEBHOOK_MAX_ATTEMPTS, WEBHOOK_RETRY_DELAYS_SECONDS, widgetEmbedSnippet, widgetTalkSnippet } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
 import { KnowledgeStorageLimitError } from "../knowledge";
@@ -326,6 +326,10 @@ describe("widget keys", () => {
 
   it("builds the script tag from the dashboard's origin, naming the key in the loader URL", () => {
     expect(widgetEmbedSnippet("https://app.example.com", "wk_live_x")).toBe('<script src="https://app.example.com/embed.js?key=wk_live_x" data-widget-key="wk_live_x" defer></script>');
+  });
+
+  it("builds the Talk button's script tag: the same loader, in its talk mode", () => {
+    expect(widgetTalkSnippet("https://app.example.com", "wk_live_x")).toBe('<script src="https://app.example.com/embed.js?key=wk_live_x&mode=talk" data-widget-key="wk_live_x" data-mode="talk" defer></script>');
   });
 });
 

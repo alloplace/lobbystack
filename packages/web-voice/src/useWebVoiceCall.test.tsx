@@ -31,12 +31,14 @@ function HookHarness(props: {
   endpoint: string;
   onReady: (controls: HookControls) => void;
   getStartPayload?: () => Promise<Record<string, string>>;
+  captions?: boolean;
 }) {
-  const { endpoint, onReady, getStartPayload } = props;
+  const { endpoint, onReady, getStartPayload, captions } = props;
   const controls = useWebVoiceCall({
     businessSlug: "acme-dental",
     endpoint,
     ...(getStartPayload ? { getStartPayload } : {}),
+    ...(captions === undefined ? {} : { captions }),
   });
 
   useEffect(() => {
@@ -251,6 +253,52 @@ describe("live captions", () => {
       { speaker: "caller", text: "Are you open Sunday?" },
       { speaker: "assistant", text: "We're closed Sundays." },
     ]);
+  });
+
+  // The Talk button shows no words, so it keeps none: no work for each word spoken.
+  it("keeps none of the call's words when it shows no captions, and still hears the receptionist hang up", async () => {
+    const channel = { readyState: "open", send: vi.fn(), onmessage: null as ((event: MessageEvent) => void) | null };
+    const peerConnectionInstance = {
+      addTrack: vi.fn(),
+      close: vi.fn(),
+      connectionState: "new",
+      createDataChannel: vi.fn(() => channel),
+      createOffer: vi.fn(async () => ({ sdp: "offer-sdp" })),
+      iceGatheringState: "complete",
+      localDescription: { sdp: "offer-sdp" },
+      onconnectionstatechange: null as (() => void) | null,
+      ontrack: null,
+      setLocalDescription: vi.fn(async () => undefined),
+      setRemoteDescription: vi.fn(async () => undefined),
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ sessionId: "session-123", endToken: "end", sdp: "answer-sdp", greeting: "Thanks for calling Strata." })));
+    vi.stubGlobal("RTCPeerConnection", vi.fn(function () { return peerConnectionInstance; }));
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia: vi.fn(async () => createMockMediaStream(vi.fn())) } });
+
+    let controls: HookControls | null = null;
+    let renders = 0;
+    render(createElement(HookHarness, { endpoint: "https://app.example.com/api/voice/live/session", captions: false, onReady: (next) => { controls = next; renders += 1; } }));
+    await waitFor(() => expect(controls).not.toBeNull());
+    await act(async () => {
+      await controls!.startCall();
+    });
+    peerConnectionInstance.connectionState = "connected";
+    act(() => peerConnectionInstance.onconnectionstatechange!());
+    expect(controls!.status).toBe("connected");
+    // Nor the greeting's recording.
+    expect(controls!.transcript).toEqual([]);
+
+    const deliver = (event: Record<string, unknown>) => act(() => channel.onmessage!(new MessageEvent("message", { data: JSON.stringify(event) })));
+    const rendersBeforeWords = renders;
+    deliver({ type: "session.output_transcript.delta", delta: "Hi, how can" });
+    deliver({ type: "session.input_transcript.delta", delta: "Are you open Sunday?" });
+    expect(controls!.transcript).toEqual([]);
+    // Words spoken don't render the call again.
+    expect(renders).toBe(rendersBeforeWords);
+
+    deliver({ type: "session.closed", reason: "agent_ended" });
+    expect(controls!.status).toBe("ended");
+    expect(controls!.transcript).toEqual([]);
   });
 
   it("replaces the recording's words when the receptionist speaks before the caller", () => {

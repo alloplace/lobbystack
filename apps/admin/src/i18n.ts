@@ -1,6 +1,6 @@
 import i18next, { type i18n as I18nextInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
-import { DEFAULT_APP_NAME } from "@lobbystack/shared";
+import { DEFAULT_APP_NAME } from "@lobbystack/shared/brandName";
 
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, resolveLocale, type SupportedLocale } from "@/lib/locale";
 import { TranslationNetworkError } from "@/lib/translation-network-error";

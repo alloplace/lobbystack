@@ -105,6 +105,9 @@
       "snippet": "Kod za ugradnju",
       "snippetCopied": "Kod je kopiran",
       "noSnippet": "Ovaj vidžet je napravljen pre nego što su kodovi za ugradnju počeli da se čuvaju, pa njegov kod ne može da se prikaže. Napravite novi vidžet da biste dobili kod koji možete kopirati bilo kada.",
+      "talkSnippet": "Kod za dugme Razgovor",
+      "talkSnippetHint": "Samo dugme koje pokreće poziv sa vašim recepcionerom u pregledaču posetioca, bez ćaskanja. Na jednoj stranici koristite jedan ili drugi kod, ne oba.",
+      "copyTalkSnippet": "Kopiraj kod za dugme Razgovor",
       "lastUsed": "Poslednja upotreba: {{date}}"
     }
   },
@@ -162,15 +165,20 @@
       "mapHint": "Vaša adresa na mapi, sa uputstvima za dolazak."
     },
     "chat": {
-      "title": "Čet",
-      "description": "Na stranici posetioci razgovaraju sa Vašim recepcionerom u četu ili ga pozivaju iz pregledača, preko jednog od Vaših vidžeta za sajt.",
+      "title": "Čet ili dugme Razgovor",
+      "description": "Na stranici posetioci dolaze do Vašeg recepcionera preko jednog od Vaših vidžeta za sajt: u četu ili dugmetom Razgovor, koje pokreće poziv iz njihovog pregledača.",
       "widget": "Vidžet za sajt",
-      "none": "Bez četa",
+      "none": "Ništa",
       "untitled": "Vidžet bez naziva",
       "lastUsed": "{{label}} · poslednji put korišćen {{date}}",
       "empty": "Još nemate aktivan vidžet za sajt.",
       "manage": "Podešavanja vidžeta za sajt",
-      "unavailable": "Vidžet koji je ova stranica prikazivala je pauziran ili opozvan, pa stranica nema čet."
+      "unavailable": "Vidžet koji je ova stranica prikazivala je pauziran ili opozvan, pa stranica nema ni čet ni dugme Razgovor.",
+      "show": "Prikaži na stranici",
+      "modeChat": "Čet",
+      "modeChatHint": "Posetioci pišu Vašem recepcioneru, a mogu i da ga pozovu iz pregledača.",
+      "modeTalk": "Dugme Razgovor",
+      "modeTalkHint": "Samo dugme koje pokreće poziv sa Vašim recepcionerom u pregledaču posetioca, bez četa."
     },
     "save": "Sačuvaj",
     "saved": "Sačuvano",

@@ -35,8 +35,8 @@ vi.mock("@/components/ui/sonner", () => ({ Toaster: () => null }));
 vi.mock("@/lib/browser-error-reporting", () => ({ captureBrowserError: (...args: unknown[]) => state.capture(...args) }));
 
 import { TranslationNetworkError } from "@/lib/translation-network-error";
-import { BaseProviders } from "./base-providers";
 import { Providers } from "./providers";
+import { WidgetProviders } from "./widget-providers";
 
 function wrap(children: ReactNode) {
   return (
@@ -125,9 +125,20 @@ it("offers a retry without reporting when the connection dropped", async () => {
 });
 
 it("keeps the page's language attribute in step with the copy, on the website widget too", () => {
-  render(<BaseProviders initialLocale="en" initialResources={{ common: {} }}><div>Chat</div></BaseProviders>);
+  render(<WidgetProviders appName="LobbyStack" initialLocale="en" initialResources={{ common: {} }}><div>Chat</div></WidgetProviders>);
   expect(document.documentElement.lang).toBe("en");
   const [, onLanguageChanged] = state.instance.on.mock.calls.find(([event]) => event === "languageChanged") as [string, (language: string) => void];
   act(() => { onLanguageChanged("sr"); });
   expect(document.documentElement.lang).toBe("sr-Latn");
+});
+
+it("loads the namespaces the website widget's language needs, and offers a retry when they fail", async () => {
+  state.pathname = "/embed/pk_live_1";
+  state.missing.mockReturnValue(["widget"]);
+  state.load.mockRejectedValueOnce(new TranslationNetworkError("/locales/fr/widget.json", { cause: new TypeError("Load failed") }));
+  render(<WidgetProviders appName="LobbyStack" initialLocale="fr" initialResources={{ common: {} }}><div>Chat</div></WidgetProviders>);
+  expect(screen.getByText("Chat")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "common:loading.retry" }));
+  await waitFor(() => expect(state.load).toHaveBeenCalledTimes(2));
+  expect(state.load.mock.calls[1]![3]).toEqual({ revalidate: true });
 });

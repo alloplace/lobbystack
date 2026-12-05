@@ -33,6 +33,7 @@ const SETTINGS = {
   showServices: true,
   showMap: true,
   widgetKeyId: null,
+  widgetMode: "chat",
 };
 
 const VIEW = { saved: true, slug: "acme-dental", businessName: "Acme Dental", publishedAt: "2026-10-16T20:00:00.000Z", settings: SETTINGS, widgetKeys: [] };
@@ -74,6 +75,18 @@ it("saves the settings as an owner or admin", async () => {
     userId: "operator",
     settings: { ...SETTINGS, address: { ...SETTINGS.address, countryCode: "CA" } },
   });
+});
+
+it("saves the page's Talk button, and the chat for a dashboard that sends no choice", async () => {
+  expect((await PUT(put({ ...SETTINGS, widgetMode: "talk" }))).status).toBe(200);
+  expect(mocks.updateBusinessPublicProfile).toHaveBeenLastCalledWith(tx, expect.objectContaining({ settings: expect.objectContaining({ widgetMode: "talk" }) }));
+
+  // A dashboard loaded before the choice existed saves the page as it was: with the chat.
+  const { widgetMode: _left, ...older } = SETTINGS;
+  expect((await PUT(put(older))).status).toBe(200);
+  expect(mocks.updateBusinessPublicProfile).toHaveBeenLastCalledWith(tx, expect.objectContaining({ settings: expect.objectContaining({ widgetMode: "chat" }) }));
+
+  expect((await PUT(put({ ...SETTINGS, widgetMode: "both" }))).status).toBe(400);
 });
 
 it("names the field that can't be saved", async () => {

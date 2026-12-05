@@ -83,7 +83,7 @@ describe("GET /api/widget/config", () => {
     mocks.snapshot.mockResolvedValueOnce({ greeting: "Hi, Kitsilano store!", contactChannels: {}, receptionist: { id: kitsilano, name: "Kitsilano", description: "The Kitsilano store.", isDefault: false } });
     const body = await (await GET(new Request("http://localhost/api/widget/config", { headers: { authorization: "Bearer token" } }))).json();
     expect(mocks.snapshot).toHaveBeenCalledWith({}, { businessId, receptionistId: kitsilano });
-    expect(body).toMatchObject({ greeting: "Hi, Kitsilano store!", receptionist: { id: kitsilano, name: "Kitsilano", isDefault: false }, voiceEnabled: false });
+    expect(body).toMatchObject({ greeting: "Hi, Kitsilano store!", receptionist: { id: kitsilano, name: "Kitsilano", isDefault: false }, voiceEnabled: true });
     // Only what the widget shows: what it helps with stays out.
     expect(body.receptionist).not.toHaveProperty("description");
   });
@@ -144,6 +144,9 @@ describe("GET /api/widget/config", () => {
   });
 
   it("offers a call only when one can start", async () => {
+    expect((await config()).voiceEnabled).toBe(true);
+    // A business without a phone number takes website calls, as it takes test calls.
+    mocks.snapshot.mockResolvedValueOnce({ greeting: "Hi! How can we help?", contactChannels: {} });
     expect((await config()).voiceEnabled).toBe(true);
     // The business is out of minutes, as the call's start would say.
     mocks.voiceAllowed = false;

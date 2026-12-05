@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { normalizeInterfaceLocale, type SurveyChatCard } from "@lobbystack/shared";
+import type { SurveyChatCard } from "@lobbystack/shared";
+import { normalizeInterfaceLocale } from "@lobbystack/shared/locales";
 
 // What the chat's thread shows before the visitor's first message: a welcome
 // and the receptionist's greeting, or, for a receptionist that runs a survey

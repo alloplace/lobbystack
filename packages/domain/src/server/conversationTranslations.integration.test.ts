@@ -159,7 +159,9 @@ describe.skipIf(!testUrl)("translated transcripts against PostgreSQL under RLS",
       expect(await request(fixture.owner)).toEqual({ queued: false });
       await asOwner(tx);
       const audits = await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, fixture.businessId), eq(auditLogs.eventType, "translation_settings.updated"))).orderBy(asc(auditLogs.createdAt));
-      expect(audits.map((row) => row.payload)).toEqual([{ locale: "fr", previous: "en" }, { locale: null, previous: "fr" }]);
+      // Both rows are written in this test's one transaction, so created_at (now()) is the same for both and doesn't order them: each payload's previous locale shows the order.
+      expect(audits.map((row) => row.payload)).toHaveLength(2);
+      expect(audits.map((row) => row.payload)).toEqual(expect.arrayContaining([{ locale: "fr", previous: "en" }, { locale: null, previous: "fr" }]));
     });
   });
 

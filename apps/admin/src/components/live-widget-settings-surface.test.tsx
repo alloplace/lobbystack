@@ -61,6 +61,8 @@ describe("website widget issuance restriction", () => {
     fireEvent.click(screen.getByText("widget.create.action"));
     expect(await screen.findByText("widget.created.title")).toBeTruthy();
     expect(screen.getByText(/embed\.js\?key=wk_live_created" data-widget-key="wk_live_created"/)).toBeTruthy();
+    // The Talk button's snippet comes with it, below.
+    expect(screen.getByText(/embed\.js\?key=wk_live_created&mode=talk" data-widget-key="wk_live_created" data-mode="talk"/)).toBeTruthy();
     expect((screen.getByPlaceholderText("widget.fields.titlePlaceholder") as HTMLInputElement).value).toBe("");
     expect(screen.getAllByDisplayValue("widget.positions.bottomRight").length).toBe(1);
     // Without the deployment's address, the origins start empty again.
@@ -105,6 +107,22 @@ describe("website widget issuance restriction", () => {
     expect(await screen.findByText("widget.keys.snippetCopied")).toBeTruthy();
   });
 
+  it("shows the Talk button's snippet below the embed snippet, and copies it on its own", async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    setup(true, [{ id: "widget", key: "wk_live_saved", label: "Website", status: "active", allowedOrigins: ["https://a.com"], config: {}, lastUsedAt: null, createdAt: "2026-09-23T12:00:00.000Z" }]);
+    const embed = await screen.findByText(`<script src="${window.location.origin}/embed.js?key=wk_live_saved" data-widget-key="wk_live_saved" defer></script>`);
+    const talk = screen.getByText(`<script src="${window.location.origin}/embed.js?key=wk_live_saved&mode=talk" data-widget-key="wk_live_saved" data-mode="talk" defer></script>`);
+    expect(embed.compareDocumentPosition(talk) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("widget.keys.talkSnippetHint")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("widget.keys.copyTalkSnippet"));
+    expect(writeText).toHaveBeenCalledWith(talk.textContent);
+    expect(await screen.findByText("widget.keys.snippetCopied")).toBeTruthy();
+    // Only the Talk button's copy says so; the embed snippet's button keeps its words.
+    expect(screen.getByText("widget.created.copySnippet")).toBeTruthy();
+  });
+
   it("explains why an older key has no snippet, and shows none for a revoked key", async () => {
     setup(true, [
       { id: "older", key: null, label: "Older", status: "active", allowedOrigins: ["https://a.com"], config: {}, lastUsedAt: null, createdAt: "2026-09-23T12:00:00.000Z" },
@@ -113,6 +131,7 @@ describe("website widget issuance restriction", () => {
     expect(await screen.findByText("widget.keys.noSnippet")).toBeTruthy();
     expect(screen.getAllByText("widget.keys.noSnippet")).toHaveLength(1);
     expect(screen.queryByText("widget.created.copySnippet")).toBeNull();
+    expect(screen.queryByText("widget.keys.talkSnippet")).toBeNull();
   });
 
   it("formats the last-used date with the active dashboard locale", async () => {

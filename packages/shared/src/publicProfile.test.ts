@@ -14,6 +14,7 @@ const settings = {
   showServices: false,
   showMap: true,
   widgetKeyId: null,
+  widgetMode: "talk",
 };
 
 describe("public profile settings", () => {
@@ -35,6 +36,12 @@ describe("public profile settings", () => {
     expect(publicProfileSettingsSchema.safeParse({ ...settings, category: "Dental‮clinic" }).success).toBe(false);
     expect(publicProfileSettingsSchema.safeParse({ ...settings, address: { ...settings.address, countryCode: "CAN" } }).success).toBe(false);
     expect(publicProfileSettingsSchema.safeParse({ ...settings, widgetKeyId: "not-a-uuid" }).success).toBe(false);
+    expect(publicProfileSettingsSchema.safeParse({ ...settings, widgetMode: "both" }).success).toBe(false);
+  });
+
+  it("reads settings without the widget choice, from a dashboard loaded before it, as the chat", () => {
+    const { widgetMode: _left, ...older } = settings;
+    expect(publicProfileSettingsSchema.parse(older).widgetMode).toBe("chat");
   });
 
   it("keeps emoji and the joiners of other scripts, takes out pasted invisible characters, and refuses ones that hide or reorder text", () => {

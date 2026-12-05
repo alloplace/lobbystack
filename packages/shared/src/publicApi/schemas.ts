@@ -4,7 +4,7 @@ import { billingPackStatuses, billingPlanSlugs, billingProviderEnvs, billingProv
 import { billingPackKinds, billingPlanAccessLevels, billingPlanEndings, billingPlanTiers, billingProfileSchema, MAX_BILLING_PACKS, MAX_BILLING_TOP_UPS } from "../billingProfile";
 import { callTranscriptContentChoices, callTranscriptRecipientChoices } from "../callTranscripts";
 import { interfaceLocales, runtimeLocales } from "../locales";
-import { PUBLIC_PROFILE_LIMITS, publicProfileTextFields } from "../publicProfile";
+import { PUBLIC_PROFILE_LIMITS, PUBLIC_PROFILE_WIDGET_MODES, publicProfileTextFields } from "../publicProfile";
 import { ENTRY_LINK_LABEL_MAX_LENGTH, entryLinkStatuses, knowledgeAudiences, MAX_ARTICLES_PER_AUDIENCE_CHANGE, MAX_RECEPTIONISTS_PER_REQUEST, WEBSITE_RULE_PATH_MAX_LENGTH, RECEPTIONIST_DESCRIPTION_MAX_LENGTH, RECEPTIONIST_HANDLE_MAX_LENGTH, RECEPTIONIST_HANDLE_PATTERN, RECEPTIONIST_NAME_MAX_LENGTH, receptionistKnowledgeScopes, receptionistStatuses } from "../receptionists";
 import { appointmentChangeVerificationModes, bookingModes, CONTACT_PASSCODE_DEFAULT_LENGTH, CONTACT_PASSCODE_LOCK_ATTEMPTS, CONTACT_PASSCODE_MAX_LENGTH, CONTACT_PASSCODE_MIN_LENGTH, isContactPasscode, isGuessableContactPasscode, RECEPTIONIST_INSTRUCTIONS_MAX_LENGTH, RECEPTIONIST_TEXT_MAX_LENGTH, RULE_CONTENT_CALL_MAX_LENGTH, RULE_TITLE_MAX_LENGTH, RULES_MAX, transferModes } from "../receptionist";
 import { widgetPositions } from "../widget";
@@ -865,7 +865,8 @@ export const apiPublicProfileSchema = z.object({
   show_hours: z.boolean().describe("Whether the page shows the opening hours and closures in the next 30 days."),
   show_services: z.boolean().describe("Whether the page lists the active services."),
   show_map: z.boolean().describe("Whether the page shows a map of the address. It needs a street or a city."),
-  widget_key_id: z.uuid().nullable().describe("The widget key of the website chat the page opens. null: the page has no chat. While that key is disabled or revoked, the page has no chat either."),
+  widget_key_id: z.uuid().nullable().describe("The widget key of the website chat, or of the Talk button, that the page shows (widget_mode). null: the page shows neither. While that key is disabled or revoked, the page shows neither."),
+  widget_mode: z.enum(PUBLIC_PROFILE_WIDGET_MODES).describe("What the page offers with that widget key, one or the other. chat: the website chat, with its button for a call in the browser. talk: only the Talk button, which starts a call with the receptionist in the visitor's browser, without the chat."),
   updated_at: nullableTimestamp.describe("When the settings were last saved. null: they never were, so these are the defaults the dashboard starts from: the receptionist's summary as the description, unless it's still the sign-up placeholder, and the most recently used widget."),
 }).describe("The business's public profile page on this deployment, at /profile/{slug}: whether it's published and what it shows.");
 
@@ -886,7 +887,8 @@ export const apiPublicProfileUpdateSchema = z.strictObject({
   show_hours: z.boolean().optional(),
   show_services: z.boolean().optional(),
   show_map: z.boolean().optional(),
-  widget_key_id: z.uuid().nullable().optional().describe("One of the business's active widget keys, which GET /widget-keys lists. null removes the chat from the page."),
+  widget_key_id: z.uuid().nullable().optional().describe("One of the business's active widget keys, which GET /widget-keys lists. null takes the chat, or the Talk button, off the page."),
+  widget_mode: z.enum(PUBLIC_PROFILE_WIDGET_MODES).optional().describe("chat shows the website chat; talk shows only the Talk button. Both use widget_key_id."),
 });
 
 const calendarStatuses = ["connected", "syncing", "error"] as const;
