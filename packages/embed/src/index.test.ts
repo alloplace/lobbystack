@@ -586,7 +586,7 @@ it("leaves the first chat alone when a site adds the same snippet twice, and com
 it("opens the connections the chat needs as soon as a finger or pointer reaches the bubble, once", () => {
   // An origin of its own: the loader opens each origin's connections once per page.
   mountTag({ "data-widget-key": "fixture-key", "data-base-url": "https://preconnect.example.test" });
-  const preconnects = () => Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[rel="preconnect"]')).filter((link) => link.href.startsWith("https://preconnect.example.test"));
+  const preconnects = () => Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[rel="preconnect"]')).filter((link) => new URL(link.href).origin === "https://preconnect.example.test");
   expect(preconnects()).toHaveLength(0);
   bubble().dispatchEvent(new Event("pointerdown"));
   // One connection for the chat's page and one for its requests, which browsers keep apart.
