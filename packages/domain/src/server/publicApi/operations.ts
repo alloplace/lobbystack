@@ -112,7 +112,6 @@ import {
   type ApiWidgetKeyCreated,
   type ApiWidgetKeyUpdate,
   type BillingSubscriptionAction,
-  type PublicProfileSettings,
   billingProviderNames,
   billingProviderOf,
   promoPlanEnding,
@@ -167,6 +166,7 @@ import { insertWidgetKeyInTransaction, updateWidgetKeyInTransaction, type Widget
 import { ianaTimeZone, insertBusinessInTransaction, insertInvitationInTransaction, invitationUrl, isSingleEmailAddress, lockBusinessTeam, removeMemberInTransaction, revokeInvitationInTransaction, updateBusinessInTransaction, updateMemberRoleInTransaction } from "../tenancy";
 import { conflict, invalidRequest, notFound, PublicApiError } from "./errors";
 import type { ResolvedPlatformKey } from "./platformKeys";
+import { publicProfileWith, serializePublicProfile } from "./publicProfileFields";
 import {
   clockToMinutes,
   decodeCursor,
@@ -198,7 +198,6 @@ import {
   serializeContact,
   knowledgeEntryReceptionists,
   serializeNotificationPreferences,
-  serializePublicProfile,
   serializeReceptionist,
   serializeRule,
   serializeWidgetKey,
@@ -1034,32 +1033,6 @@ export async function updateWidgetKeyForApi(context: DomainContext, caller: ApiC
 
 // Public profile page. The API changes the same settings as Settings >
 // Public profile, with the same checks.
-
-/** The settings with the fields sent over them, and the address parts sent over the address. */
-function publicProfileWith(current: PublicProfileSettings, input: ApiPublicProfileUpdate): PublicProfileSettings {
-  const address = input.address ?? {};
-  const or = <T>(value: T | undefined, fallback: T): T => (value === undefined ? fallback : value);
-  return {
-    published: or(input.published, current.published),
-    category: or(input.category, current.category),
-    description: or(input.description, current.description),
-    address: {
-      line1: or(address.line1, current.address.line1),
-      line2: or(address.line2, current.address.line2),
-      city: or(address.city, current.address.city),
-      region: or(address.region, current.address.region),
-      postalCode: or(address.postal_code, current.address.postalCode),
-      countryCode: or(address.country_code, current.address.countryCode),
-    },
-    publicEmail: or(input.public_email, current.publicEmail),
-    showPhone: or(input.show_phone, current.showPhone),
-    showHours: or(input.show_hours, current.showHours),
-    showServices: or(input.show_services, current.showServices),
-    showMap: or(input.show_map, current.showMap),
-    widgetKeyId: or(input.widget_key_id, current.widgetKeyId),
-    widgetMode: or(input.widget_mode, current.widgetMode),
-  };
-}
 
 export async function getPublicProfileForApi(context: DomainContext, caller: ApiCaller, options: { appOrigin: string }): Promise<ApiPublicProfile> {
   return await inBusiness(context, caller, async (tx) => serializePublicProfile(await getBusinessPublicProfileSettings(tx, { businessId: caller.businessId }), options.appOrigin));

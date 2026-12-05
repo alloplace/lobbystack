@@ -6,6 +6,7 @@ export * from "./operations";
 export * from "./operatorBilling";
 export * from "./packCheckouts";
 export * from "./platformKeys";
+export { serializePublicProfile } from "./publicProfileFields";
 export * from "./resources";
 export * from "./starterKnowledgeApi";
 export * from "./surveyResources";

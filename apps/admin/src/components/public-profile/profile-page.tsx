@@ -76,6 +76,22 @@ function Brackets({ children }: { children: ReactNode }) {
   );
 }
 
+/** The Talk button's panel: what a call from the page is, and the element the loader draws the button in, or in a preview where it will be. */
+function TalkPanel({ title, published, t }: { title: string; published: boolean; t: Translate }) {
+  return (
+    <div className="relative flex min-h-[320px] flex-col justify-center gap-4 rounded-[20px] bg-[#fff] p-8 lg:min-h-[420px] lg:p-12">
+      <h2 className={SECTION_TITLE}>{title}</h2>
+      <p className={`${MUTED} text-[15px] leading-[22px]`}>{t("stage.talkNote")}</p>
+      {published ? (
+        // The loader puts the Talk button here, and the call's card in its place while the call is on.
+        <div id={PROFILE_TALK_ID} className="min-h-[52px]">
+          <span className="inline-flex h-[52px] items-center rounded-full bg-[#f4f4f5] px-6 text-[15px] text-[#71717a]">{t("stage.talkLoading")}</span>
+        </div>
+      ) : <p className="text-[15px] leading-[22px] text-[#3D3D3D]">{t("preview.talk")}</p>}
+    </div>
+  );
+}
+
 function ContactRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return <div className={`flex min-h-[52px] items-center gap-4 border-b ${HAIRLINE} py-1.5`}>{icon}{children}</div>;
 }
@@ -156,16 +172,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
                 ) : stage === "chatPreview" ? (
                   <div className="relative flex h-[520px] items-center justify-center rounded-[20px] bg-[#fff] p-8 text-center text-[15px] leading-[22px] text-[#3D3D3D] lg:h-[600px]">{t("preview.chat")}</div>
                 ) : stage === "talk" || stage === "talkPreview" ? (
-                  <div className="relative flex min-h-[320px] flex-col justify-center gap-4 rounded-[20px] bg-[#fff] p-8 lg:min-h-[420px] lg:p-12">
-                    <h2 className={SECTION_TITLE}>{t("stage.talk", { name: answeredBy })}</h2>
-                    <p className={`${MUTED} text-[15px] leading-[22px]`}>{t("stage.talkNote")}</p>
-                    {stage === "talk" ? (
-                      // The loader puts the Talk button here, and the call's card in its place while the call is on.
-                      <div id={PROFILE_TALK_ID} className="min-h-[52px]">
-                        <span className="inline-flex h-[52px] items-center rounded-full bg-[#f4f4f5] px-6 text-[15px] text-[#71717a]">{t("stage.talkLoading")}</span>
-                      </div>
-                    ) : <p className="text-[15px] leading-[22px] text-[#3D3D3D]">{t("preview.talk")}</p>}
-                  </div>
+                  <TalkPanel title={t("stage.talk", { name: answeredBy })} published={stage === "talk"} t={t} />
                 ) : (
                   <div className="relative flex min-h-[320px] flex-col justify-center gap-4 rounded-[20px] bg-[#fff] p-8 lg:min-h-[420px] lg:p-12">
                     <h2 className={SECTION_TITLE}>{t("stage.call", { name: answeredBy })}</h2>
