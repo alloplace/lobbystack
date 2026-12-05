@@ -192,7 +192,8 @@ function WidgetSnippet({ title, hint, snippet, copyLabel, t }: { title: string; 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 space-y-0.5">
+        {/* The words take the room beside the button, which wraps below them only on a narrow screen. */}
+        <div className="min-w-0 flex-1 basis-64 space-y-0.5">
           <p className="text-sm font-medium">{title}</p>
           {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
         </div>
