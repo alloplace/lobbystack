@@ -51,7 +51,6 @@
     "call": "Pozovite: {{name}}",
     "callNote": "Odgovara AI recepcioner, danju i noću.",
     "talk": "Razgovor: {{name}}",
-    "talkNote": "Odgovara AI recepcioner u Vašem pregledaču, danju i noću.",
     "talkLoading": "Priprema poziva…"
   },
   "details": "Radno vreme, usluge i lokacija",

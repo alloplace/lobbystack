@@ -51,7 +51,6 @@
     "call": "Llamar a {{name}}",
     "callNote": "Responde una recepcionista con IA, de día y de noche.",
     "talk": "Hablar con {{name}}",
-    "talkNote": "Responde una recepcionista con IA en su navegador, de día y de noche.",
     "talkLoading": "Preparando la llamada…"
   },
   "details": "Horario, servicios y ubicación",

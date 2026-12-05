@@ -51,7 +51,6 @@
     "call": "Call {{name}}",
     "callNote": "An AI receptionist answers, day and night.",
     "talk": "Talk to {{name}}",
-    "talkNote": "An AI receptionist answers in your browser, day and night.",
     "talkLoading": "Getting the call ready…"
   },
   "details": "Hours, services and location",

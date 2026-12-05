@@ -141,15 +141,20 @@ test("an owner publishes the business's public profile, where visitors read its 
     expect((await talkSaved).ok()).toBe(true);
     await visitorPage.setViewportSize({ width: 1440, height: 1000 });
     await visitorPage.goto(`/profile/${slug}`);
-    await expect(visitorPage.getByRole("heading", { name: profileCopy.stage.talk.replace("{{name}}", name) })).toBeVisible();
+    await expect(visitorPage.getByRole("region", { name: profileCopy.stage.talk.replace("{{name}}", name) })).toBeVisible();
     await expect(visitorPage.locator("#profile-chat")).toHaveCount(0);
-    expect(await visitorPage.locator(`script[src="/embed.js?key=${widgetKey}&mode=talk"]`).count()).toBe(1);
+    expect(await visitorPage.locator(`script[src="/embed.js?key=${widgetKey}&mode=talk&layout=card"]`).count()).toBe(1);
     expect(await visitorPage.locator(`script[src="/embed.js?key=${widgetKey}"]`).count()).toBe(0);
-    // The button loads as it comes near the screen, in the page's own panel.
+    // The call's card loads in the chat's place as it comes near the screen, named as the widget is, ready for a call.
     await visitorPage.locator("#profile-talk").scrollIntoViewIfNeeded();
     const talk = visitorPage.frameLocator("#profile-talk iframe");
-    await expect(talk.getByRole("button", { name: widgetCopy.talk.button, exact: true })).toBeVisible();
+    await expect(talk.getByRole("region", { name: "Ask Acme", exact: true })).toBeVisible();
+    // The aura is a Talk to us button too: this is the one with the words.
+    await expect(talk.getByText(widgetCopy.talk.button, { exact: true })).toBeVisible();
+    await expect(talk.getByText(widgetCopy.chat.voiceRecorded)).toBeVisible();
     await expect(talk.getByRole("textbox")).toHaveCount(0);
+    // The page's outline gives way to it.
+    await expect(visitorPage.getByText(profileCopy.stage.talkLoading)).toHaveCount(0);
     await visitorPage.screenshot({ path: testInfo.outputPath("public-profile-talk.png"), fullPage: true });
 
     // The page offers its other languages.
