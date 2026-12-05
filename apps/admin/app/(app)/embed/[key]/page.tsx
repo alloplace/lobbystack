@@ -1,5 +1,4 @@
-import { WidgetChatClient } from "@/components/widget/widget-chat-client";
-import { WidgetTalkClient } from "@/components/widget/widget-talk-client";
+import { WidgetFrame } from "@/components/widget/widget-frame";
 import { widgetChallengeSiteKey } from "@/lib/widget-challenge";
 
 // The root layout negotiates the request locale; widget keys are runtime data.
@@ -20,8 +19,8 @@ export default async function WidgetEmbedPage({ params, searchParams }: { params
   // page's own element, where it may show the call's card from the start instead.
   if (mode === "talk") {
     const corner = TALK_POSITIONS.find((entry) => entry === position) ?? "bottom-right";
-    return <WidgetTalkClient initialColor={initialColor} layout={layout === "inline" || layout === "card" ? layout : "float"} position={corner} />;
+    return <WidgetFrame mode="talk" initialColor={initialColor} layout={layout === "inline" || layout === "card" ? layout : "float"} position={corner} />;
   }
   // The site key comes from the server as the page renders, so the chat runs the check exactly when the chat route wants it.
-  return <WidgetChatClient widgetKey={decodeURIComponent(key)} initialColor={initialColor} challengeSiteKey={widgetChallengeSiteKey()} />;
+  return <WidgetFrame mode="chat" widgetKey={decodeURIComponent(key)} initialColor={initialColor} challengeSiteKey={widgetChallengeSiteKey()} />;
 }
