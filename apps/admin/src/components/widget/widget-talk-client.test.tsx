@@ -304,8 +304,11 @@ describe("the Talk button's frame", () => {
     fromLoader({ type: "talk-space", width: 300, height: 500 });
     pressTalk();
     const card = screen.getByRole("region", { name: "talk.button" });
-    expect(card.parentElement!.style.width).toBe("268px");
-    expect(card.parentElement!.style.maxHeight).toBe("468px");
+    // 24 pixels on each side, as far as the frame is from the window's edges.
+    expect(card.parentElement!.style.width).toBe("252px");
+    expect(card.parentElement!.style.maxHeight).toBe("452px");
+    // The frame starts at the button's size: the card keeps its own width, which the loader then gives the frame.
+    expect(card.parentElement!.className).toContain("flex-none");
     expect(card.className).not.toContain("border");
 
     view.unmount();

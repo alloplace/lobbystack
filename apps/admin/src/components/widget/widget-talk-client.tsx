@@ -14,9 +14,10 @@ export type TalkLayout = "float" | "inline";
 export type TalkPosition = "bottom-left" | "bottom-center" | "bottom-right";
 
 const DEFAULT_COLOR = "#0f766e";
-// The call's card at its widest, and the room it leaves around it in the page's corner.
+// The call's card at its widest, and the room it leaves around it in the page's
+// corner: the loader keeps the frame 24 pixels from the window's edges.
 const CARD_WIDTH = 360;
-const CARD_MARGIN = 32;
+const CARD_MARGIN = 48;
 
 // The frame shows nothing of its own: around the button and the card, the
 // website, or the profile page's panel, shows through. It stays light, since a
@@ -140,7 +141,8 @@ export function WidgetTalkClient({ initialColor, layout, position = "bottom-righ
   return (
     <main className={layout === "float" ? cn("flex h-dvh w-full items-end", align) : "flex w-full flex-col items-start"}>
       <style>{FRAME_STYLE}</style>
-      <div ref={contentRef} className={expanded ? (layout === "float" ? "flex" : "flex w-full max-w-[420px]") : "inline-flex"} style={expanded ? cardStyle : undefined}>
+      {/* In the corner the frame starts at the button's size, so what it shows keeps its own width (flex-none) rather than the frame's, and the loader then sizes the frame to it. */}
+      <div ref={contentRef} className={expanded ? (layout === "float" ? "flex flex-none" : "flex w-full max-w-[420px]") : "inline-flex flex-none"} style={expanded ? cardStyle : undefined}>
         {expanded ? (
           <TalkCard
             call={{ ...call, startCall: start }}
