@@ -34,6 +34,7 @@
     "voiceRateLimited": "Se han iniciado demasiadas llamadas. Inténtelo más tarde o siga escribiendo abajo.",
     "voiceConnecting": "Conectando…",
     "voiceRequestingMic": "Permita el acceso al micrófono para continuar.",
+    "close": "Cerrar el chat",
     "voiceEnd": "Colgar",
     "voiceTranscript": "Llamada de voz",
     "voiceLive": "En vivo",

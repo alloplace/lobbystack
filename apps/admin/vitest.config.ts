@@ -11,6 +11,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@lobbystack/shared/product-capabilities": `${root}/packages/shared/src/product-capabilities.ts`,
+      "@lobbystack/shared/brandName": `${root}/packages/shared/src/brandName.ts`,
+      "@lobbystack/shared/locales": `${root}/packages/shared/src/locales.ts`,
+      "@lobbystack/shared/transcript": `${root}/packages/shared/src/transcript.ts`,
       "@lobbystack/shared": `${root}/packages/shared/src/index.ts`,
       "@lobbystack/starter-knowledge/catalog": `${root}/packages/starter-knowledge/src/catalog.ts`,
       "@lobbystack/starter-knowledge": `${root}/packages/starter-knowledge/src/index.ts`,

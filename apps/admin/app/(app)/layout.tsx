@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { WidgetDocument } from "@/app/widget-document";
 import { localeFromRequestHeaders, PATHNAME_HEADER } from "@/lib/locale-request";
 import { routeNamespaces } from "@/lib/route-namespaces";
-import "../globals.css";
+import "../widget.css";
 
 export const dynamic = "force-dynamic";
 // From branding-metadata, not root-document: a layout's pages download every

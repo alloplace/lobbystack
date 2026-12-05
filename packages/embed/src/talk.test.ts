@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { initWidget } from "./index";
 
 const ADMIN = "https://admin.example.test";
 
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.innerHTML = ""; delete (window as unknown as Record<string, unknown>).__lobbyStackWidgetAppearance; });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.innerHTML = ""; delete (window as unknown as Record<string, unknown>).__lobbyStackWidgetAppearance; delete (window as unknown as Record<string, unknown>).__lobbyStackWidgets; });
+// The corner's button loads when the browser has a moment to spare; here that moment is now,
+// unless a test says otherwise.
+beforeEach(() => { vi.stubGlobal("requestIdleCallback", (run: () => void) => { run(); return 1; }); });
 
 function mountTalk(attributes: Record<string, string> = {}, src = `${ADMIN}/embed.js?key=fixture-key`): HTMLIFrameElement {
   const script = document.createElement("script");
@@ -13,6 +16,11 @@ function mountTalk(attributes: Record<string, string> = {}, src = `${ADMIN}/embe
   vi.spyOn(document, "currentScript", "get").mockReturnValue(script);
   expect(initWidget()).toBe(true);
   return document.querySelector("iframe.lobby-talk-frame")!;
+}
+
+/** Fakes the clock, but not the browser's idle callbacks, which run at once here (beforeEach). */
+function useFakeClock(): void {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
 }
 
 function fromFrame(frame: HTMLIFrameElement, data: Record<string, unknown>, origin = ADMIN): void {
@@ -93,7 +101,7 @@ it("tells the frame its visitor and the page's space once it's ready", () => {
 });
 
 it("asks for a session only when the frame does, and gives the same one again while it lasts", async () => {
-  vi.useFakeTimers();
+  useFakeClock();
   const fetchMock = vi.fn().mockImplementation(async () => Response.json({ token: "talk-session", expiresAt: "2099-01-01T00:00:00Z", expiresIn: 3600 }));
   vi.stubGlobal("fetch", fetchMock);
   const frame = mountTalk();
@@ -135,7 +143,7 @@ it("gets a new session once the frame says the server turned its session down", 
 });
 
 it("tells the frame why there is no session, after two quick retries of a failure that may pass", async () => {
-  vi.useFakeTimers();
+  useFakeClock();
   const fetchMock = vi.fn().mockImplementation(async () => new Response("Bad gateway", { status: 502 }));
   vi.stubGlobal("fetch", fetchMock);
   const frame = mountTalk();
@@ -291,4 +299,122 @@ it("takes the card from the loader's address when the tag has no data-layout", (
 it("takes the page's corner when the page has no element for the button", () => {
   mountTalk({ "data-inline-target": "#missing" });
   expect(holder()).not.toBeNull();
+});
+
+it("loads the corner's button only once the phone has a moment to spare after the page's load", () => {
+  let idle: (() => void) | undefined;
+  const requestIdle = vi.fn((run: () => void) => {
+    idle = run;
+    return 1;
+  });
+  vi.stubGlobal("requestIdleCallback", requestIdle);
+  const frame = mountTalk();
+  expect(frame.hasAttribute("src")).toBe(false);
+  // Within a second and a half, even on a phone that stays busy.
+  expect(requestIdle).toHaveBeenCalledWith(expect.any(Function), { timeout: 1_500 });
+  idle!();
+  expect(frame.getAttribute("src")).toContain("/embed/fixture-key?mode=talk");
+});
+
+it("loads the button right after the page's load in browsers without idle callbacks, such as Safari", () => {
+  vi.stubGlobal("requestIdleCallback", undefined);
+  useFakeClock();
+  const frame = mountTalk();
+  expect(frame.hasAttribute("src")).toBe(false);
+  vi.advanceTimersByTime(0);
+  expect(frame.getAttribute("src")).toContain("/embed/fixture-key?mode=talk");
+});
+
+it("waits for a background tab to come into view before it loads the button", () => {
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const frame = mountTalk();
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(frame.hasAttribute("src")).toBe(false);
+  visibility.mockReturnValue("visible");
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(frame.getAttribute("src")).toContain("/embed/fixture-key?mode=talk");
+});
+
+it("waits while the browser prepares the page before the visitor goes to it", () => {
+  let prerendering = true;
+  Object.defineProperty(document, "prerendering", { configurable: true, get: () => prerendering });
+  try {
+    const frame = mountTalk();
+    expect(frame.hasAttribute("src")).toBe(false);
+    prerendering = false;
+    document.dispatchEvent(new Event("prerenderingchange"));
+    expect(frame.getAttribute("src")).toContain("/embed/fixture-key?mode=talk");
+  } finally {
+    delete (document as unknown as Record<string, unknown>).prerendering;
+  }
+});
+
+it("waits for a background tab to come into view before the page's element loads the button", () => {
+  let notify!: (entries: Array<{ isIntersecting: boolean }>) => void;
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+      notify = callback;
+    }
+    observe = vi.fn();
+    disconnect = vi.fn();
+  });
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const container = talkContainer();
+  mountTalk({ "data-inline-target": "#profile-talk" });
+  notify([{ isIntersecting: true }]);
+  expect(container.querySelector("iframe")).toBeNull();
+  visibility.mockReturnValue("visible");
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(container.querySelector("iframe")!.getAttribute("src")).toContain("layout=inline");
+});
+
+it("gives up a session request that hangs, and tries it twice more before the frame hears why", async () => {
+  useFakeClock();
+  const fetchMock = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    init.signal?.addEventListener("abort", () => reject(new DOMException("The operation was aborted.", "AbortError")));
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const frame = mountTalk();
+  const post = vi.spyOn(frame.contentWindow!, "postMessage");
+  fromFrame(frame, { type: "talk-session" });
+  await vi.advanceTimersByTimeAsync(14_999);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1 + 500);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(15_000 + 1_000);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: "session-error" }), ADMIN);
+  await vi.advanceTimersByTimeAsync(15_000);
+  await flush();
+  expect(post).toHaveBeenCalledWith({ type: "session-error", code: "widget_session_failed" }, ADMIN);
+});
+
+it("puts one Talk button on the page when a site adds its snippet twice, beside a chat with the same key", () => {
+  mountTalk();
+  mountTalk();
+  expect(document.querySelectorAll(".lobby-talk-holder")).toHaveLength(1);
+  // A single-page website may swap its whole body on a new page, then run the snippet again.
+  document.body.innerHTML = "";
+  mountTalk();
+  expect(document.querySelectorAll(".lobby-talk-holder")).toHaveLength(1);
+  expect(document.querySelectorAll("#lobby-talk-styles")).toHaveLength(1);
+  const chat = document.createElement("script");
+  chat.src = `${ADMIN}/embed.js?key=fixture-key`;
+  chat.setAttribute("data-widget-key", "fixture-key");
+  vi.spyOn(document, "currentScript", "get").mockReturnValue(chat);
+  expect(initWidget()).toBe(true);
+  expect(document.querySelectorAll(".lobby-widget-bubble")).toHaveLength(1);
+  expect(document.querySelectorAll(".lobby-talk-holder")).toHaveLength(1);
+});
+
+it("hides the corner's button while its frame shows an error page, too small there to read", () => {
+  const frame = mountTalk();
+  fromFrame(frame, { type: "talk-layout", state: "button", width: 160, height: 52 });
+  expect(holder().classList.contains("lobby-talk-shown")).toBe(true);
+  fromFrame(frame, { type: "widget-error" });
+  expect(holder().classList.contains("lobby-talk-shown")).toBe(false);
+  // The frame tried again and shows its button.
+  fromFrame(frame, { type: "talk-layout", state: "button", width: 160, height: 52 });
+  expect(holder().classList.contains("lobby-talk-shown")).toBe(true);
 });

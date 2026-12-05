@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { iconColorOn, initWidget, loaderLabels } from "./index";
 
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.innerHTML = ""; delete (window as unknown as Record<string, unknown>).__lobbyStackWidgetAppearance; });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.innerHTML = ""; delete (window as unknown as Record<string, unknown>).__lobbyStackWidgetAppearance; delete (window as unknown as Record<string, unknown>).__lobbyStackWidgets; });
 
 function mountWidget(baseUrl: string | null = "https://admin.example.test"): HTMLIFrameElement {
   vi.useFakeTimers();
@@ -326,7 +326,11 @@ it("draws the bubble's icon dark on a light color and white on a dark one", () =
   expect(iconColorOn("red")).toBe("#ffffff");
   (window as unknown as Record<string, unknown>).__lobbyStackWidgetAppearance = { "fixture-key": { color: "#ffd100" } };
   mountTag({ "data-widget-key": "fixture-key" });
-  expect(bubble().querySelector("svg")!.getAttribute("stroke")).toBe("#18181b");
+  // The icons draw in the bubble's own color, set so that a website's styles can't change it.
+  expect(bubble().style.getPropertyValue("color")).toBe("rgb(24, 24, 27)");
+  expect(bubble().style.getPropertyPriority("color")).toBe("important");
+  expect(bubble().style.getPropertyPriority("background-color")).toBe("important");
+  for (const icon of Array.from(bubble().querySelectorAll("svg"))) expect(icon.getAttribute("stroke")).toBe("currentColor");
 });
 
 function inlineContainer(): HTMLElement {
@@ -558,4 +562,145 @@ it("gets a new session when the chat says the server turned its session down, at
   window.dispatchEvent(new MessageEvent("message", { origin: "https://elsewhere.example.test", source: window, data: { type: "session-expired" } }));
   await flush();
   expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
+function fromChat(frame: HTMLIFrameElement, data: Record<string, unknown>): void {
+  window.dispatchEvent(new MessageEvent("message", { origin: "https://admin.example.test", source: frame.contentWindow, data }));
+}
+
+it("leaves the first chat alone when a site adds the same snippet twice, and comes back after the page takes it away", () => {
+  mountTag({ "data-widget-key": "fixture-key" });
+  const first = window.LobbyStack;
+  mountTag({ "data-widget-key": "fixture-key" });
+  expect(document.querySelectorAll(".lobby-widget-bubble")).toHaveLength(1);
+  expect(document.querySelectorAll(".lobby-widget-root")).toHaveLength(1);
+  expect(window.LobbyStack).toBe(first);
+  // A single-page website may swap its whole body on a new page, then run the snippet again.
+  document.body.innerHTML = "";
+  mountTag({ "data-widget-key": "fixture-key" });
+  expect(document.querySelectorAll(".lobby-widget-bubble")).toHaveLength(1);
+  expect(window.LobbyStack).not.toBe(first);
+  expect(document.querySelectorAll("#lobby-widget-styles")).toHaveLength(1);
+});
+
+it("opens the connections the chat needs as soon as a finger or pointer reaches the bubble, once", () => {
+  // An origin of its own: the loader opens each origin's connections once per page.
+  mountTag({ "data-widget-key": "fixture-key", "data-base-url": "https://preconnect.example.test" });
+  const preconnects = () => Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[rel="preconnect"]')).filter((link) => new URL(link.href).origin === "https://preconnect.example.test");
+  expect(preconnects()).toHaveLength(0);
+  bubble().dispatchEvent(new Event("pointerdown"));
+  // One connection for the chat's page and one for its requests, which browsers keep apart.
+  expect(preconnects().map((link) => link.crossOrigin)).toEqual([null, "anonymous"]);
+  bubble().dispatchEvent(new Event("pointerenter"));
+  bubble().dispatchEvent(new Event("focus"));
+  expect(preconnects()).toHaveLength(2);
+});
+
+it("gives up a session request that hangs, as on a phone that lost its signal, and tries again", async () => {
+  const fetchMock = vi.fn()
+    .mockImplementationOnce((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new DOMException("The operation was aborted.", "AbortError")));
+    }))
+    .mockImplementation(async () => Response.json({ token: "fixture-session", expiresIn: 3600 }));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(Math, "random").mockReturnValue(1);
+  const frame = mountWidget();
+  window.LobbyStack!.open();
+  const post = vi.spyOn(frame.contentWindow!, "postMessage");
+  frame.dispatchEvent(new Event("load"));
+  await vi.advanceTimersByTimeAsync(14_999);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: "session-error" }), "https://admin.example.test");
+  // Fifteen seconds without an answer: the request is given up, and tried again about a second later.
+  await vi.advanceTimersByTimeAsync(1);
+  await vi.advanceTimersByTimeAsync(1_000);
+  await flush();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: "session", token: "fixture-session" }), "https://admin.example.test");
+});
+
+it("tells a chat in a panel over the page to show its own close button, and closes when the chat asks", async () => {
+  const { frame, post } = await start(Response.json({ token: "fixture-session", expiresAt: "2099-01-01T00:00:00Z" }));
+  const holder = frame.parentElement as HTMLElement;
+  fromChat(frame, { type: "ready" });
+  expect(post).toHaveBeenCalledWith({ type: "panel", closable: true }, "https://admin.example.test");
+  // On a phone the open chat covers the screen, and its own button closes it, in place of the bubble.
+  expect(bubble().classList.contains("lobby-widget-covered")).toBe(true);
+  frame.focus();
+  fromChat(frame, { type: "close" });
+  expect(holder.classList.contains("lobby-widget-open")).toBe(false);
+  expect(holder.inert).toBe(true);
+  expect(bubble().getAttribute("aria-expanded")).toBe("false");
+  expect(bubble().classList.contains("lobby-widget-covered")).toBe(false);
+  // The chat's close button had the focus, which goes back to the bubble.
+  expect(document.activeElement).toBe(bubble());
+  expect(post).toHaveBeenCalledWith({ type: "close" }, "https://admin.example.test");
+  // A close the chat sends while it's already closed changes nothing.
+  post.mockClear();
+  fromChat(frame, { type: "close" });
+  expect(post).not.toHaveBeenCalled();
+});
+
+it("keeps the bubble until the chat has loaded, and brings it back when the chat shows its error page", async () => {
+  const { frame } = await start(Response.json({ token: "fixture-session", expiresAt: "2099-01-01T00:00:00Z" }));
+  // Until the chat says it's ready, its close button may never show: the bubble closes the panel.
+  expect(bubble().classList.contains("lobby-widget-covered")).toBe(false);
+  fromChat(frame, { type: "ready" });
+  expect(bubble().classList.contains("lobby-widget-covered")).toBe(true);
+  fromChat(frame, { type: "widget-error" });
+  expect(bubble().classList.contains("lobby-widget-covered")).toBe(false);
+  expect(bubble().getAttribute("aria-label")).toBe("Close chat");
+});
+
+it("gives a chat in the page's own element no close button", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ token: "fixture-session", expiresAt: "2099-01-01T00:00:00Z" })));
+  const container = inlineContainer();
+  mountTag({ "data-widget-key": "fixture-key", "data-inline-target": "#profile-chat" });
+  const frame = container.querySelector("iframe")!;
+  const post = vi.spyOn(frame.contentWindow!, "postMessage");
+  fromChat(frame, { type: "ready" });
+  expect(post).toHaveBeenCalledWith({ type: "visitor", visitorId: expect.any(String) }, "https://admin.example.test");
+  expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: "panel" }), "https://admin.example.test");
+});
+
+it("tries a failed session again when the phone gets its signal back or the page comes back from the browser's cache", async () => {
+  const fetchMock = vi.fn().mockImplementation(async () => Response.json({ code: "widget_session_failed" }, { status: 503 }));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(Math, "random").mockReturnValue(1);
+  // The widgets earlier tests made listen on the same window, so this one's listeners are called directly.
+  const listening = vi.spyOn(window, "addEventListener");
+  mountWidget();
+  const online = listening.mock.calls.find(([type]) => type === "online")![1] as () => void;
+  const pageshow = listening.mock.calls.find(([type]) => type === "pageshow")![1] as () => void;
+  // A page that never opened the chat asks for nothing.
+  online();
+  pageshow();
+  await flush();
+  expect(fetchMock).not.toHaveBeenCalled();
+  window.LobbyStack!.open();
+  await vi.advanceTimersByTimeAsync(10_000);
+  await flush();
+  // The first try and three quick retries.
+  expect(fetchMock).toHaveBeenCalledTimes(4);
+  online();
+  await flush();
+  expect(fetchMock).toHaveBeenCalledTimes(5);
+  await vi.advanceTimersByTimeAsync(10_000);
+  await flush();
+  const tries = fetchMock.mock.calls.length;
+  pageshow();
+  await flush();
+  expect(fetchMock).toHaveBeenCalledTimes(tries + 1);
+});
+
+it("never breaks the website: a widget that can't start leaves a note in the console", async () => {
+  vi.resetModules();
+  const failure = new Error("The page's script tag can't be read.");
+  vi.spyOn(document, "currentScript", "get").mockImplementation(() => {
+    throw failure;
+  });
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await expect(import("./index")).resolves.toHaveProperty("initWidget");
+  expect(log).toHaveBeenCalledWith("[LobbyStack] The widget could not start.", failure);
 });
