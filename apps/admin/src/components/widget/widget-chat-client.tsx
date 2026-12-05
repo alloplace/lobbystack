@@ -6,7 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useTranslation } from "react-i18next";
-import { normalizeInterfaceLocale, type InterfaceLocale, type RuntimeLocale, type SurveyChatCard } from "@lobbystack/shared";
+import type { SurveyChatCard } from "@lobbystack/shared";
+import { normalizeInterfaceLocale, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared/locales";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

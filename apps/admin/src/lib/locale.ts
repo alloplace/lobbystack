@@ -1,4 +1,4 @@
-import { interfaceLocaleTags, interfaceLocales, intlLocale, normalizeInterfaceLocale } from "@lobbystack/shared";
+import { interfaceLocaleTags, interfaceLocales, intlLocale, normalizeInterfaceLocale } from "@lobbystack/shared/locales";
 
 export { intlLocale };
 

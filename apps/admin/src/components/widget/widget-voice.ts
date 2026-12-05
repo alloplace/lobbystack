@@ -1,4 +1,4 @@
-import { withoutSoundTags } from "@lobbystack/shared";
+import { withoutSoundTags } from "@lobbystack/shared/transcript";
 import type { WebVoiceTranscriptTurn } from "@lobbystack/web-voice";
 
 // What the chat and the Talk button share. The Talk button's frame loads with
