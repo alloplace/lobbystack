@@ -25,6 +25,13 @@ type UseWebVoiceCallOptions = {
   /** Extra request headers, such as the widget's session token. */
   getHeaders?: () => Record<string, string>;
   onEvent?: (event: WebVoiceCallEvent, properties: Record<string, unknown>) => void;
+  /**
+   * Whether to keep the call's words as they are spoken, for live captions
+   * (`transcript`). The Talk button shows none, so it keeps none, and the words
+   * cost it nothing. The call's saved transcript doesn't depend on it: the
+   * server writes that from its own connection to the call.
+   */
+  captions?: boolean;
 };
 
 export type WebVoiceErrorKey =
@@ -240,6 +247,7 @@ export function useWebVoiceCall({
   getHeaders,
   widgetId,
   onEvent,
+  captions = true,
 }: UseWebVoiceCallOptions) {
   const [status, setStatus] = useState<WebVoiceWidgetStatus>("idle");
   const [muted, setMuted] = useState(false);
@@ -478,7 +486,7 @@ export function useWebVoiceCall({
         if (!isCurrentCall()) return;
         // The same channel carries both sides' words as they are spoken,
         // which the widget shows as live captions.
-        const caption = readTranscriptDelta(event.data);
+        const caption = captions ? readTranscriptDelta(event.data) : undefined;
         if (caption) {
           setTranscript((turns) => appendTranscriptDelta(turns, caption));
           return;
@@ -601,7 +609,7 @@ export function useWebVoiceCall({
 
       const payload = (await response.json()) as StartedSession & { sdp: string; greeting?: unknown };
       const session = { sessionId: payload.sessionId, endToken: payload.endToken };
-      if (typeof payload.greeting === "string" && payload.greeting.trim()) recordedGreeting = payload.greeting.trim();
+      if (captions && typeof payload.greeting === "string" && payload.greeting.trim()) recordedGreeting = payload.greeting.trim();
       if (attemptId !== startCallAttemptRef.current) {
         stopAttemptResources();
         // The caller gave up while connecting, but the server already started
