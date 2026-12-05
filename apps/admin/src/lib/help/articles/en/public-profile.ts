@@ -93,7 +93,7 @@ const article: HelpArticle = {
       steps: [
         "Under **Chat or Talk button**, choose the website widget in **Website widget** if the page has none.",
         "Under **Show on the page**, choose **Talk button**.",
-        "Select **Save**. Once the page is published, visitors see a call card where the chat was, with your widget's name and a **Talk to us** button. Calls from it reach the receptionist answering the page, and the card shows the call, with **Hang up**.",
+        "Select **Save**. Once the page is published, visitors see a call card where the chat was, with your widget's name and a **Talk to us** button. Calls from it reach the receptionist answering the page, and the card shows the call with **Hang up**, but not its words, which are on the **Calls** screen.",
       ],
     },
     {

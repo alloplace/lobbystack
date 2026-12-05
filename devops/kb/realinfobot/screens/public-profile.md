@@ -86,7 +86,7 @@ Shown when the business has several AI agents. Only owners and admins see these 
 
 1. Under **Chat or Talk button**, choose the website widget in **Website widget** if the page has none.
 2. Under **Show on the page**, choose **Talk button**.
-3. Select **Save**. Once the page is published, visitors see a call card where the chat was, with your widget's name and a **Talk to us** button. Calls from it reach the receptionist answering the page, and the card shows the call, with **Hang up**.
+3. Select **Save**. Once the page is published, visitors see a call card where the chat was, with your widget's name and a **Talk to us** button. Calls from it reach the receptionist answering the page, and the card shows the call with **Hang up**, but not its words, which are on the **Calls** screen.
 
 ## How to share your page, on the Public profile screen
 

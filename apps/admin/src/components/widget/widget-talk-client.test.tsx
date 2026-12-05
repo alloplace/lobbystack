@@ -253,12 +253,14 @@ describe("the Talk button's frame", () => {
     expect(call.startCall).toHaveBeenCalledTimes(2);
   });
 
-  it("shows the call's latest words, and the recording notice once the settings say calls are recorded", async () => {
+  it("shows none of the call's words, and the recording notice once the settings say calls are recorded", async () => {
     watchPosts();
     const settings = { voiceEnabled: true, recordingNotice: true };
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(settings)));
     voiceCall();
     const view = render(<WidgetTalkClient layout="float" />);
+    // The call keeps none of its words either: the chat shows them, the Talk button never does.
+    expect(voiceOptions().captions).toBe(false);
 
     pressTalk();
     expect(screen.queryByText("chat.voiceRecorded")).toBeNull();
@@ -272,14 +274,14 @@ describe("the Talk button's frame", () => {
       transcript: [
         { speaker: "assistant", text: "Hello, thanks for calling." },
         { speaker: "caller", text: "Hi, I'd like to book a cleaning." },
-        { speaker: "assistant", text: "[tongue click]" },
-        { speaker: "assistant", text: "Sure, what day suits you?" },
-        { speaker: "caller", text: "Friday morning." },
       ],
     });
     view.rerender(<WidgetTalkClient layout="float" />);
-    const log = screen.getByRole("log", { name: "chat.voiceTranscript" });
-    expect([...log.querySelectorAll("p")].map((line) => line.textContent)).toEqual(["Hi, I'd like to book a cleaning.", "Sure, what day suits you?", "Friday morning."]);
+    expect(screen.getByText("talk.live")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "talk.hangUp" })).toBeTruthy();
+    expect(screen.queryByRole("log")).toBeNull();
+    expect(screen.queryByText("Hello, thanks for calling.")).toBeNull();
+    expect(screen.queryByText("Hi, I'd like to book a cleaning.")).toBeNull();
   });
 
   it("leaves the notice out when the business's calls don't say they're recorded", async () => {
@@ -365,19 +367,18 @@ describe("the call's card in a page's own element", () => {
     expect(call.startCall).toHaveBeenCalledTimes(1);
     // The call asks for its session afresh, as one from the page's corner does.
     expect(posts.of("talk-session")).toHaveLength(2);
-    const turns = [{ speaker: "caller" as const, text: "Hi there." }];
-    voiceCall({ status: "connected", transcript: turns });
+    voiceCall({ status: "connected", transcript: [{ speaker: "caller", text: "Hi there." }] });
     view.rerender(<WidgetTalkClient layout="card" />);
     expect(screen.getByRole("button", { name: "talk.hangUp" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "talk.close" })).toBeTruthy();
-    expect(screen.getByText("Hi there.")).toBeTruthy();
+    // On the business's page too, the call shows no words.
+    expect(screen.queryByRole("log")).toBeNull();
+    expect(screen.queryByText("Hi there.")).toBeNull();
 
-    voiceCall({ status: "ended", transcript: turns });
+    voiceCall({ status: "ended" });
     view.rerender(<WidgetTalkClient layout="card" />);
     expect(screen.getByRole("button", { name: "talk.button" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "talk.close" })).toBeNull();
-    // The last call's words go with it.
-    expect(screen.queryByText("Hi there.")).toBeNull();
   });
 
   it("keeps a failed call's reason until the visitor closes it", () => {

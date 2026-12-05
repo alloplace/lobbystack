@@ -162,7 +162,7 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 ## Good to know about the Website widget screen (continued)
 
 - The Talk button uses the same widget as the chat: its color, position and language, its **Allowed origins** and its **Receptionist**. Its calls use voice minutes like the chat's calls do, and the business doesn't need a phone number for them.
-- A Talk button call shows its card in the button's place, with what the receptionist says and **Hang up**. When the call ends, the button comes back.
+- A Talk button call shows its card in the button's place, with the receptionist's aura and **Hang up**, but none of the call's words: the Talk button is only for talking. The call's whole transcript is on the **Calls** screen, as for any call. When the call ends, the button comes back.
 - Before the receptionist answers, the chat quietly checks that the visitor is a person and not a program. Most visitors never notice it. Now and then it asks them to tick a box above the message field.
 - With several AI agents, the widget's receptionist answers chats on your website. Your business page is answered by the default receptionist, and choosing another one under **You're talking to** opens that receptionist's own page, where it answers. A widget's **Greeting** shows only when the widget's own receptionist answers.
 - This screen is also the **Website widget** tab in **Settings**.
