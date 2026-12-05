@@ -221,7 +221,15 @@ it("shows the button in the page's own element once it comes near the screen, as
   const frame = container.querySelector("iframe")!;
   expect(frame.getAttribute("src")).toBe(`${ADMIN}/embed/fixture-key?mode=talk&layout=inline&color=%230f766e&position=bottom-right`);
   const wrapper = frame.parentElement as HTMLElement;
-  expect(wrapper.className).toBe("lobby-talk-inline");
+  expect(wrapper.classList.contains("lobby-talk-inline")).toBe(true);
+  // The page's placeholder covers the frame, which stays see-through, until the frame shows its button.
+  expect(container.textContent).toBe("Talk to us");
+  expect(wrapper.classList.contains("lobby-talk-covered")).toBe(true);
+  fromFrame(frame, { type: "talk-layout", state: "button", width: 160, height: 52 });
+  expect(wrapper.style.height).toBe("52px");
+  expect(container.textContent).toBe("");
+  expect(container.querySelector(".lobby-talk-cover")).toBeNull();
+  expect(wrapper.classList.contains("lobby-talk-covered")).toBe(false);
   fromFrame(frame, { type: "talk-layout", state: "card", width: 0, height: 440 });
   expect(wrapper.style.height).toBe("440px");
   // The page's element has no corner to send a size to.
@@ -244,6 +252,40 @@ it("starts the button in the page's element at once when the site's own button a
   const post = vi.spyOn(frame.contentWindow!, "postMessage");
   fromFrame(frame, { type: "ready" });
   expect(post).toHaveBeenCalledWith({ type: "talk-open" }, ADMIN);
+});
+
+it("shows the call's card in the page's element when the page asks for it, under the page's placeholder until its settings are in", () => {
+  let notify!: (entries: Array<{ isIntersecting: boolean }>) => void;
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+      notify = callback;
+    }
+    observe = vi.fn();
+    disconnect = vi.fn();
+  });
+  const container = talkContainer();
+  mountTalk({ "data-inline-target": "#profile-talk", "data-layout": "card" });
+  notify([{ isIntersecting: true }]);
+  const frame = container.querySelector("iframe")!;
+  expect(frame.getAttribute("src")).toBe(`${ADMIN}/embed/fixture-key?mode=talk&layout=card&color=%230f766e&position=bottom-right`);
+  const wrapper = frame.parentElement as HTMLElement;
+  fromFrame(frame, { type: "talk-layout", state: "loading", width: 0, height: 470 });
+  expect(wrapper.style.height).toBe("470px");
+  expect(container.textContent).toBe("Talk to us");
+  fromFrame(frame, { type: "talk-layout", state: "card", width: 0, height: 478 });
+  expect(wrapper.style.height).toBe("478px");
+  expect(container.textContent).toBe("");
+});
+
+it("takes the card from the loader's address when the tag has no data-layout", () => {
+  vi.stubGlobal("IntersectionObserver", class {
+    observe = vi.fn();
+    disconnect = vi.fn();
+  });
+  const container = talkContainer();
+  mountTalk({ "data-inline-target": "#profile-talk" }, `${ADMIN}/embed.js?key=fixture-key&mode=talk&layout=card`);
+  window.LobbyStack!.open();
+  expect(container.querySelector("iframe")!.getAttribute("src")).toContain("layout=card");
 });
 
 it("takes the page's corner when the page has no element for the button", () => {

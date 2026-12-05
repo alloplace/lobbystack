@@ -295,7 +295,7 @@ describe("the Talk button's frame", () => {
     await vi.waitFor(() => expect(screen.getByRole("region", { name: "talk.button" }).textContent).not.toContain("chat.voiceRecorded"));
   });
 
-  it("fits the card to the window the page gives it, and draws its own edge on the profile page", () => {
+  it("fits the card to the window the page gives it, and draws its own edge in a page's own element", () => {
     watchPosts();
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
     voiceCall();
@@ -317,6 +317,89 @@ describe("the Talk button's frame", () => {
     const inline = screen.getByRole("region", { name: "talk.button" });
     expect(inline.parentElement!.style.width).toBe("");
     expect(inline.className).toContain("border");
+  });
+});
+
+describe("the call's card in a page's own element", () => {
+  it("is ready for a call from the start, and shows once the business's settings are in", async () => {
+    const posts = watchPosts();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ voiceEnabled: true, recordingNotice: true, business: { name: "Acme Dental" } })));
+    voiceCall();
+    render(<WidgetTalkClient layout="card" />);
+
+    expect(screen.getByRole("button", { name: "talk.button" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "orb talk.button" })).toBeTruthy();
+    // No call to close yet.
+    expect(screen.queryByRole("button", { name: "talk.close" })).toBeNull();
+    // It asks for its settings at once, for the business's name, while the page's placeholder covers it.
+    expect(posts.of("talk-session")).toHaveLength(1);
+    expect(posts.of("talk-layout").at(-1)).toMatchObject({ state: "loading" });
+
+    fromLoader({ type: "session", token: "token", parentOrigin, visitorId });
+    const card = await screen.findByRole("region", { name: "Acme Dental" });
+    expect(screen.getByText("chat.voiceRecorded")).toBeTruthy();
+    await vi.waitFor(() => expect(posts.of("talk-layout").at(-1)).toMatchObject({ state: "card" }));
+    // It fills the page's element and draws its own corners.
+    expect(card.parentElement!.className).toContain("w-full");
+    expect(card.className).toContain("rounded-[20px]");
+    expect(card.className).not.toContain("border");
+  });
+
+  it("shows why it can't call when its settings don't load", async () => {
+    const posts = watchPosts();
+    voiceCall();
+    render(<WidgetTalkClient layout="card" />);
+
+    fromLoader({ type: "session-error", code: "widget_origin_denied" });
+    expect(await screen.findByText("errors.originDenied")).toBeTruthy();
+    await vi.waitFor(() => expect(posts.of("talk-layout").at(-1)).toMatchObject({ state: "card" }));
+  });
+
+  it("starts a call from the card, and is ready for the next once the call ends", () => {
+    const posts = watchPosts();
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
+    const call = voiceCall();
+    const view = render(<WidgetTalkClient layout="card" />);
+
+    pressTalk();
+    expect(call.startCall).toHaveBeenCalledTimes(1);
+    // The call asks for its session afresh, as one from the page's corner does.
+    expect(posts.of("talk-session")).toHaveLength(2);
+    const turns = [{ speaker: "caller" as const, text: "Hi there." }];
+    voiceCall({ status: "connected", transcript: turns });
+    view.rerender(<WidgetTalkClient layout="card" />);
+    expect(screen.getByRole("button", { name: "talk.hangUp" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "talk.close" })).toBeTruthy();
+    expect(screen.getByText("Hi there.")).toBeTruthy();
+
+    voiceCall({ status: "ended", transcript: turns });
+    view.rerender(<WidgetTalkClient layout="card" />);
+    expect(screen.getByRole("button", { name: "talk.button" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "talk.close" })).toBeNull();
+    // The last call's words go with it.
+    expect(screen.queryByText("Hi there.")).toBeNull();
+  });
+
+  it("keeps a failed call's reason until the visitor closes it", () => {
+    watchPosts();
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
+    voiceCall();
+    const view = render(<WidgetTalkClient layout="card" />);
+
+    pressTalk();
+    const failed = voiceCall({ status: "error", errorKey: "microphoneBlocked" });
+    view.rerender(<WidgetTalkClient layout="card" />);
+    expect(screen.getByText("talk.errors.microphoneBlocked")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "talk.callAgain" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "talk.close" }));
+    expect(failed.forceEndCall).toHaveBeenCalledTimes(1);
+    voiceCall();
+    view.rerender(<WidgetTalkClient layout="card" />);
+    expect(screen.queryByText("talk.errors.microphoneBlocked")).toBeNull();
+    // Back to the card, ready for a call.
+    expect(screen.getByRole("button", { name: "orb talk.button" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "talk.button" })).toBeTruthy();
   });
 });
 
