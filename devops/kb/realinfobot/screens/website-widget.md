@@ -148,6 +148,7 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 - Anyone can see a widget's key in your website's code. That's expected: only the websites in **Allowed origins** can run the chat, and your public page can run the widget chosen for it on the **Public profile** screen while the page is published.
 - A website has to match an entry in **Allowed origins** exactly. An address with www and one without it are different, and so are http and https, so list each one your website uses.
 - On a website with the snippet of a paused or revoked widget, the chat button still shows, but the chat says the widget is not available.
+- On a phone, the open chat covers the whole screen, and the **X** at its top closes it. On a computer, it opens above the chat button, with the same **X**. The chat and the Talk button keep their light colors when a visitor's phone is in dark mode.
 - Changes reach your website without a new snippet. Color and position take up to about two minutes, and the other settings apply the next time a page with the chat loads.
 - Website chats show on the **Messages** screen, where your team can read them, reply and take over. A chat closes when the visitor writes again after a day without messages.
 - Chatting with your team works during the opening hours set on the **AI settings** screen, or at any time when no hours are set. The visitor sees the first name of the person who joins. If your team goes quiet for 10 minutes, the receptionist answers the visitor's next message.
