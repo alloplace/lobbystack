@@ -1,5 +1,6 @@
 import { brandFileMatched, brandImage, currentBrand, type ResolvedBrand } from "./brands/resolve";
 import type { BrandImage, BrandText } from "./brands/types";
+import { DEFAULT_APP_NAME, normalizeAppName } from "./brandName";
 import { normalizeInterfaceLocale } from "./locales";
 
 // The name and logo a deployment shows in place of LobbyStack.
@@ -10,13 +11,12 @@ import { normalizeInterfaceLocale } from "./locales";
 // onboarding and the database keeps them, and LobbyStack fills in whatever
 // nobody chose.
 
-export const DEFAULT_APP_NAME = "LobbyStack";
+// The name and logo rules themselves are in brandName.ts, which reads no brand file.
+export { DEFAULT_APP_NAME, MAX_APP_NAME_LENGTH, normalizeAppName, normalizeLogoUrl } from "./brandName";
 
 export type BrandingField = "appName" | "logoUrl";
 
 export type BrandingSource = "file" | "database" | "default";
-
-export const MAX_APP_NAME_LENGTH = 40;
 
 /** The largest logo onboarding accepts, in bytes. */
 export const MAX_BRAND_LOGO_BYTES = 256 * 1024;
@@ -41,37 +41,6 @@ export type SavedBranding = {
   /** A digest of the saved logo, so its URL changes whenever the logo does. */
   logoVersion: string | null;
 };
-
-// Control, format and line separator characters, bidirectional overrides among
-// them, would let a name rearrange or hide the text around it.
-const UNSAFE_NAME_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
-
-/** A name as the deployment shows it, or null when the value can't be one. */
-export function normalizeAppName(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const name = value.normalize("NFC").replace(/\s+/g, " ").trim();
-  if (!name || name.length > MAX_APP_NAME_LENGTH || UNSAFE_NAME_CHARACTERS.test(name)) return null;
-  return name;
-}
-
-/**
- * A logo address the dashboard's content policy loads: an https URL, or a path
- * on the dashboard's own origin such as /brand/logo.svg. Anything else is null.
- */
-export function normalizeLogoUrl(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith("/")) {
-    return trimmed.startsWith("//") || /[\s\\]/.test(trimmed) ? null : trimmed;
-  }
-  try {
-    const url = new URL(trimmed);
-    return url.protocol === "https:" && !url.username && !url.password ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Who the deployment's emails come from: EMAIL_FROM, with a matched brand
