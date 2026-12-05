@@ -14,6 +14,8 @@
  * card loads, for the business's name.
  */
 
+import { afterPageLoad, fetchWithin, whenShown } from "./dom";
+
 type TalkMessage = { type: string; [key: string]: unknown };
 type TalkPosition = "bottom-left" | "bottom-center" | "bottom-right";
 type TalkLayout = "float" | "inline" | "card";
@@ -34,21 +36,28 @@ export type TalkWidgetSettings = {
   card: boolean;
   receptionistToken: string;
   visitorId: string;
+  /** Records the widget's element on the page once it's there, so a second copy of the snippet leaves it alone. */
+  mounted?: (element: Element) => void;
 };
 
 // The holder takes the frame's own size once the frame reports it, and until
 // then stays invisible at about a button's size: browsers don't render a frame
 // of no size. The site's own fixed elements stay below it, as with the chat.
+// Each element starts from `all:initial`, so the website's own styles for its
+// boxes and frames (`div{padding:…}`, `iframe{height:auto}`, as many themes
+// have) can't reshape it, and the corner keeps clear of a phone's notch and
+// home indicator.
 const TALK_STYLES = `
-.lobby-talk-holder{position:fixed;bottom:24px;right:24px;width:160px;height:56px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);border-radius:9999px;overflow:hidden;opacity:0;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.22);transition:width .2s ease,height .2s ease,border-radius .2s ease,opacity .18s ease;z-index:2147483000}
-.lobby-talk-holder[data-position="bottom-left"]{left:24px;right:auto}
+.lobby-talk-holder{all:initial;box-sizing:border-box;display:block;position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));right:calc(24px + env(safe-area-inset-right,0px));width:160px;height:56px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);border-radius:9999px;overflow:hidden;opacity:0;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.22);transition:width .2s ease,height .2s ease,border-radius .2s ease,opacity .18s ease;z-index:2147483000}
+.lobby-talk-holder[data-position="bottom-left"]{left:calc(24px + env(safe-area-inset-left,0px));right:auto}
 .lobby-talk-holder[data-position="bottom-center"]{left:50%;right:auto;transform:translateX(-50%)}
 .lobby-talk-holder[data-state="card"]{border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,.24)}
 .lobby-talk-holder.lobby-talk-shown{opacity:1;pointer-events:auto}
-.lobby-talk-frame{display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:light}
-.lobby-talk-inline{position:relative;width:100%;transition:height .2s ease}
+.lobby-talk-frame{all:initial;display:block;box-sizing:border-box;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:transparent;color-scheme:light}
+.lobby-talk-inline{all:initial;box-sizing:border-box;display:block;position:relative;width:100%;transition:height .2s ease}
 .lobby-talk-covered .lobby-talk-frame{opacity:0}
-.lobby-talk-cover{position:absolute;inset:0}
+.lobby-talk-cover{all:initial;display:block;position:absolute;inset:0}
+@media (prefers-reduced-motion:reduce){.lobby-talk-holder,.lobby-talk-inline{transition:none}}
 `;
 
 /** A size the frame reported, when it is one: whole pixels, never more than a screen could hold. */
@@ -78,13 +87,14 @@ function talkSessions(settings: TalkWidgetSettings, post: (message: TalkMessage)
       let status = 0;
       let code = "widget_session_failed";
       try {
-        const response = await fetch(`${settings.adminOrigin}/api/widget/session`, {
+        const { response, body: payload } = await fetchWithin(`${settings.adminOrigin}/api/widget/session`, {
           method: "POST",
           headers: { "content-type": "text/plain" },
           body: JSON.stringify({ widgetKey: settings.widgetKey, visitorId: settings.visitorId, ...(settings.receptionistToken ? { receptionistToken: settings.receptionistToken } : {}) }),
+        }, (answer) => {
+          status = answer.status;
+          return answer.json() as Promise<{ token?: string; expiresAt?: string; expiresIn?: number; code?: string }>;
         });
-        status = response.status;
-        const payload = await response.json() as { token?: string; expiresAt?: string; expiresIn?: number; code?: string };
         if (response.ok && payload.token) {
           // The seconds the server gives, so a visitor's clock that runs slow can't keep a lapsed session.
           const lifetimeMs = typeof payload.expiresIn === "number" && payload.expiresIn > 0
@@ -96,7 +106,8 @@ function talkSessions(settings: TalkWidgetSettings, post: (message: TalkMessage)
         }
         code = payload.code ?? code;
       } catch {
-        // An error page, such as a deploy's 502, isn't JSON and lands here with its status.
+        // An error page, such as a deploy's 502, isn't JSON and lands here with its status; a
+        // request that took too long lands here with none.
       }
       if (!retryable(status) || attempt >= 2) return { type: "session-error", code };
       await new Promise((resolve) => window.setTimeout(resolve, Math.round(500 + Math.random() * 500) * 2 ** attempt));
@@ -189,7 +200,7 @@ function mountTalkInline(container: Element, frame: HTMLIFrameElement, load: () 
     begin();
   } else {
     observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) begin();
+      if (entries.some((entry) => entry.isIntersecting)) whenShown(begin);
     }, { rootMargin: "200px" });
     observer.observe(container);
   }
@@ -202,9 +213,12 @@ function mountTalkInline(container: Element, frame: HTMLIFrameElement, load: () 
 
 export function startTalkWidget(settings: TalkWidgetSettings): void {
   const { adminOrigin } = settings;
-  const style = document.createElement("style");
-  style.textContent = TALK_STYLES;
-  document.head.appendChild(style);
+  if (!document.getElementById("lobby-talk-styles")) {
+    const style = document.createElement("style");
+    style.id = "lobby-talk-styles";
+    style.textContent = TALK_STYLES;
+    (document.head ?? document.documentElement).appendChild(style);
+  }
 
   const frame = document.createElement("iframe");
   frame.className = "lobby-talk-frame";
@@ -263,7 +277,11 @@ export function startTalkWidget(settings: TalkWidgetSettings): void {
     box.classList.add("lobby-talk-shown");
   }
 
-  /** The button in the page's corner. It loads once the page itself has, so it never slows the page down. */
+  /**
+   * The button in the page's corner. It loads once the page itself has, the
+   * visitor can see it and the phone has a moment to spare, so it never slows
+   * the website down.
+   */
   function mountFloating(): void {
     const holder = document.createElement("div");
     holder.className = "lobby-talk-holder";
@@ -271,9 +289,9 @@ export function startTalkWidget(settings: TalkWidgetSettings): void {
     holder.setAttribute("data-state", "button");
     holder.appendChild(frame);
     (document.body ?? document.documentElement).appendChild(holder);
+    settings.mounted?.(holder);
     box = holder;
-    if (document.readyState === "complete") load();
-    else window.addEventListener("load", load, { once: true });
+    afterPageLoad(load);
   }
 
   /**
@@ -302,6 +320,8 @@ export function startTalkWidget(settings: TalkWidgetSettings): void {
       pending = null;
     }
     if (data.type === "talk-layout") applyLayout(data);
+    // The frame's error page doesn't fit the corner's button: the corner stays empty until the frame shows one again.
+    if (data.type === "widget-error" && layout === "float") box?.classList.remove("lobby-talk-shown");
     if (data.type === "talk-session") void sessions.provide();
     if (data.type === "session-expired") sessions.forget();
     if (data.type === "leave-warning") warnOnLeave(data.enabled === true);
@@ -326,6 +346,7 @@ export function startTalkWidget(settings: TalkWidgetSettings): void {
     }
     layout = settings.card ? "card" : "inline";
     const inline = mountTalkInline(container, frame, load);
+    settings.mounted?.(inline.wrapper);
     box = inline.wrapper;
     startInline = inline.start;
     revealInline = inline.reveal;

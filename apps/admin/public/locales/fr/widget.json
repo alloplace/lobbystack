@@ -34,6 +34,7 @@
     "voiceRateLimited": "Trop d'appels ont été lancés. Réessayez plus tard ou continuez à discuter ci-dessous.",
     "voiceConnecting": "Connexion…",
     "voiceRequestingMic": "Autorisez l'accès au micro pour continuer.",
+    "close": "Fermer la discussion",
     "voiceEnd": "Terminer l'appel",
     "voiceTranscript": "Appel vocal",
     "voiceLive": "En direct",

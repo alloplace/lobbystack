@@ -58,7 +58,7 @@
     "packages/domain/src/server/billing.ts#reconcileBillingProviderEvent": 375,
     "packages/domain/src/server/billingPolar.ts#planPolarChanges": 425,
     "packages/domain/src/server/billingStripe.ts#planStripeChanges": 350,
-    "packages/embed/src/index.ts#initWidget": 350,
+    "packages/embed/src/index.ts#initWidget": 250,
     "packages/providers/src/stripe/fake/catalog.ts#fakeCatalog": 225,
     "packages/web-voice/src/AuraVoiceOrb.tsx#(anonymous 1)": 225,
     "packages/web-voice/src/AuraVoiceOrb.tsx#AuraVoiceOrb": 350,

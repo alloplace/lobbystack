@@ -16,6 +16,7 @@ import { renderSafeMarkdown } from "@/lib/widget-markdown";
 import { useWebVoiceCall, type WebVoiceErrorKey, type WebVoiceTranscriptTurn } from "@lobbystack/web-voice";
 
 import { useWidgetChallenge } from "./widget-challenge";
+import { WidgetChatClose } from "./widget-chat-close";
 import { WidgetChatStart } from "./widget-chat-start";
 import { captionTurns, readableOn } from "./widget-voice";
 
@@ -640,6 +641,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
             {chatPending ? <div className="my-0.5 h-4 w-32 animate-pulse rounded bg-zinc-100" aria-hidden="true" /> : <p className="truncate text-sm font-semibold">{title}</p>}
             {chatLoaded && configState?.config?.subtitle ? <p className="truncate text-xs text-zinc-500">{configState.config.subtitle}</p> : null}
           </div>
+          <WidgetChatClose />
         </div>
         {chatPending ? <div className="h-10 w-full animate-pulse rounded-4xl bg-zinc-100" aria-hidden="true" /> : null}
         {chatLoaded && voiceEnabled ? (

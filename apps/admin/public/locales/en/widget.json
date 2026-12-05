@@ -34,6 +34,7 @@
     "voiceRateLimited": "Too many calls have been started. Try again later, or keep chatting below.",
     "voiceConnecting": "Connecting…",
     "voiceRequestingMic": "Allow microphone access to continue.",
+    "close": "Close chat",
     "voiceEnd": "End call",
     "voiceTranscript": "Voice call",
     "voiceLive": "Live",

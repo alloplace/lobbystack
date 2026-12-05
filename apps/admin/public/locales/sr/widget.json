@@ -34,6 +34,7 @@
     "voiceRateLimited": "Pokrenuto je previše poziva. Pokušajte kasnije ili nastavite da pišete ispod.",
     "voiceConnecting": "Povezivanje…",
     "voiceRequestingMic": "Dozvolite pristup mikrofonu da biste nastavili.",
+    "close": "Zatvori čet",
     "voiceEnd": "Završi poziv",
     "voiceTranscript": "Glasovni poziv",
     "voiceLive": "Uživo",
