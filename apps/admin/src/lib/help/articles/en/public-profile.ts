@@ -57,7 +57,7 @@ const article: HelpArticle = {
       title: "Chat or Talk button",
       fields: [
         { name: "Website widget", description: "The widget the page uses, for its chat or its Talk button. The list shows your active widgets, most recently used first, by label with the date each was last used if it has been, followed by **None**. Widgets created before snippets were saved aren't listed. Until the page is first saved, it starts with the widget used most recently. Without an active widget to list, the card says **You don't have an active website widget yet.** in place of the list." },
-        { name: "Show on the page", description: "**Chat** shows the widget's chat, where visitors write to your receptionist and can call it from their browser too. **Talk button** shows only a **Talk to us** button that calls your receptionist from the visitor's browser, without the chat. The page shows one or the other, never both. It starts on **Chat**, and you can change it once a widget is chosen." },
+        { name: "Show on the page", description: "**Chat** shows the widget's chat, where visitors write to your receptionist and can call it from their browser too. **Talk button** shows a call card in the chat's place, with a **Talk to us** button that calls your receptionist from the visitor's browser, without the chat. The page shows one or the other, never both. It starts on **Chat**, and you can change it once a widget is chosen." },
       ],
     },
     {
@@ -93,7 +93,7 @@ const article: HelpArticle = {
       steps: [
         "Under **Chat or Talk button**, choose the website widget in **Website widget** if the page has none.",
         "Under **Show on the page**, choose **Talk button**.",
-        "Select **Save**. Once the page is published, visitors see a **Talk to us** button where the chat was, and calls from it reach the receptionist answering the page.",
+        "Select **Save**. Once the page is published, visitors see a call card where the chat was, with your widget's name and a **Talk to us** button. Calls from it reach the receptionist answering the page, and the card shows the call, with **Hang up**.",
       ],
     },
     {
