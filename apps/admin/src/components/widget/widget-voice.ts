@@ -18,9 +18,10 @@ export function readableOn(hex: string): string {
   return (luminance + 0.05) / 0.0597 > 1.05 / (luminance + 0.05) ? "#18181b" : "#ffffff";
 }
 
-// The captions leave out the sounds GPT-Live marks, such as "[tongue click]".
-// A turn that was only a sound goes, and the other speaker's words on either
-// side of it join up again.
+// The chat's captions of a call leave out the sounds GPT-Live marks, such as
+// "[tongue click]". A turn that was only a sound goes, and the other
+// speaker's words on either side of it join up again. The Talk button shows
+// no captions.
 export function captionTurns(turns: readonly WebVoiceTranscriptTurn[]): WebVoiceTranscriptTurn[] {
   const shown: WebVoiceTranscriptTurn[] = [];
   for (const turn of turns) {

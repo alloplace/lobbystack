@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Phone, PhoneOff, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { AuraVoiceOrb, useWebVoiceCall, type WebVoiceCall, type WebVoiceErrorKey, type WebVoiceTranscriptTurn, type WebVoiceWidgetStatus } from "@lobbystack/web-voice";
+import { AuraVoiceOrb, useWebVoiceCall, type WebVoiceCall, type WebVoiceErrorKey, type WebVoiceWidgetStatus } from "@lobbystack/web-voice";
 
 import { cn } from "@/lib/utils";
 
 import { useTalkSession, type TalkCommand } from "./widget-talk-session";
-import { captionTurns, readableOn } from "./widget-voice";
+import { readableOn } from "./widget-voice";
 
 export type TalkLayout = "float" | "inline" | "card";
 export type TalkPosition = "bottom-left" | "bottom-center" | "bottom-right";
@@ -60,7 +60,8 @@ function statusKey(status: WebVoiceWidgetStatus): string | null {
  * a website (`float`) the loader sizes the frame to what it shows; in the
  * page's own element (`inline`) it follows the height. There, `card` shows
  * the call's card from the start, ready for a call, as a business's public
- * page does.
+ * page does. It is only for talking: the call's words never show here, as
+ * the chat's do, and the call's record keeps them all.
  */
 export function WidgetTalkClient({ initialColor, layout, position = "bottom-right" }: { initialColor?: string | undefined; layout: TalkLayout; position?: TalkPosition }) {
   const { t } = useTranslation("widget");
@@ -79,6 +80,9 @@ export function WidgetTalkClient({ initialColor, layout, position = "bottom-righ
     onEvent: (event, properties) => {
       if (event === "error" && properties.reason === "widget_session_invalid") expire();
     },
+    // No captions, so the frame does nothing as words are spoken. The server
+    // saves the whole transcript from its own connection to the call.
+    captions: false,
   });
   const color = initialColor ?? DEFAULT_COLOR;
   const onColor = readableOn(color);
@@ -168,7 +172,6 @@ export function WidgetTalkClient({ initialColor, layout, position = "bottom-righ
             onColor={onColor}
             onClose={expanded ? close : undefined}
             startLabel={expanded ? t("talk.callAgain") : t("talk.button")}
-            turns={expanded ? call.transcript : []}
             edge={card ? "round" : layout === "inline" ? "border" : "none"}
           />
         ) : (
@@ -196,8 +199,6 @@ type TalkCardProps = {
   onClose?: (() => void) | undefined;
   /** What the button that starts a call says: Talk to us, or Call again once one has failed. */
   startLabel: string;
-  /** The words to caption: the call's own, never the last call's on the card that waits for the next. */
-  turns: readonly WebVoiceTranscriptTurn[];
   /**
    * In a corner the loader draws the card's edge. In a page's element the card
    * that opens from the button draws a border beside the page's own content,
@@ -206,8 +207,8 @@ type TalkCardProps = {
   edge: "none" | "border" | "round";
 };
 
-/** The call, in the button's place: who answers, the receptionist's aura, what's happening, the captions and the way out. */
-function TalkCard({ call, title, message, failed, live, notice, color, onColor, onClose, startLabel, turns, edge }: TalkCardProps) {
+/** The call, in the button's place: who answers, the receptionist's aura, what's happening and the way out. No words: the chat shows those. */
+function TalkCard({ call, title, message, failed, live, notice, color, onColor, onClose, startLabel, edge }: TalkCardProps) {
   const { t } = useTranslation("widget");
   const busy = call.status === "requesting_microphone" || call.status === "connecting";
   const buttonLabel = live ? t("talk.hangUp") : busy ? t("talk.connecting") : startLabel;
@@ -228,7 +229,6 @@ function TalkCard({ call, title, message, failed, live, notice, color, onColor, 
         <AuraVoiceOrb call={call} statusLabel={message} buttonLabel={buttonLabel} auraTone="light" />
       </div>
       <p className={cn("min-h-5 px-5 text-center text-sm font-medium", failed ? "text-red-600" : "text-zinc-700")}>{message}</p>
-      <TalkCaptions turns={turns} color={color} onColor={onColor} />
       <div className="flex justify-center px-5 pt-3">
         {live || call.status === "ending" ? (
           <button type="button" onClick={() => void call.endCall()} disabled={call.status === "ending"} className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-red-600 px-5 text-sm font-semibold text-white hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-60">
@@ -244,24 +244,5 @@ function TalkCard({ call, title, message, failed, live, notice, color, onColor, 
       </div>
       <p className="px-5 pt-3 pb-4 text-center text-xs text-zinc-500">{notice ? t("chat.voiceRecorded") : null}</p>
     </section>
-  );
-}
-
-/**
- * The call's latest words, as they are spoken. The box keeps one height, the
- * newest words at its foot and the oldest fading out at its top, so the card
- * never changes size while people talk. They aren't kept after the call.
- */
-function TalkCaptions({ turns, color, onColor }: { turns: readonly WebVoiceTranscriptTurn[]; color: string; onColor: string }) {
-  const { t } = useTranslation("widget");
-  const shown = captionTurns(turns).slice(-3);
-  return (
-    <div role="log" aria-label={t("chat.voiceTranscript")} className="mx-4 mt-3 flex h-[88px] flex-none flex-col justify-end gap-1.5 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_28px)]">
-      {shown.map((turn, index) => (
-        <p key={index} dir="auto" className={cn("max-w-[85%] flex-none rounded-2xl px-3 py-1.5 text-[13px] leading-5 whitespace-pre-wrap", turn.speaker === "caller" ? "self-end rounded-br-sm" : "self-start rounded-bl-sm bg-zinc-100")} style={turn.speaker === "caller" ? { backgroundColor: color, color: onColor } : undefined}>
-          {turn.text.trim()}
-        </p>
-      ))}
-    </div>
   );
 }

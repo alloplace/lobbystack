@@ -90,8 +90,8 @@ function TalkCard({ label, published, t }: { label: string; published: boolean; 
         <span className="h-3.5 w-32 rounded-full bg-[#f4f4f5]" />
       </div>
       <div aria-hidden="true" className="mx-auto flex size-[200px] items-center justify-center"><span className="size-36 rounded-full bg-[#f4f4f5]" /></div>
-      {/* Above the button, the card's status line and captions; under it, its notice. */}
-      <div className="flex min-h-[232px] flex-col items-center px-5 pt-[132px] pb-[60px]">
+      {/* Above the button, the card's status line; under it, its notice. */}
+      <div className="flex min-h-[132px] flex-col items-center px-5 pt-[32px] pb-[60px]">
         {published ? <span className="inline-flex h-10 items-center rounded-full bg-[#f4f4f5] px-5 text-sm text-[#71717a]">{t("stage.talkLoading")}</span> : <p className="text-center text-sm text-[#3D3D3D]">{t("preview.talk")}</p>}
       </div>
     </section>
