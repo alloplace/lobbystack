@@ -3,6 +3,7 @@ import { countKnowledgeTokens } from "@lobbystack/domain";
 import { DateTime } from "luxon";
 
 import { businessSummary, describeClosure, describeServices, serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
+import { infoPackageCapability, infoPackageDelegateWhen, infoPackageLiveRules } from "./infoPackages";
 import { surveyCallTakesKeypad } from "./surveyCall";
 import { cancelsDirectly, verifiesWithKeypadPin, type AgentChannel, type LiveChannel } from "./tools";
 
@@ -319,6 +320,7 @@ function backendCapabilities(snapshot: BusinessContextSnapshot, channel: LiveCha
     cancellations,
     phone ? "- Messages: take a message for the team." : "- Messages: take a message for the team, such as a request to be called back.",
     phone && takesTransfers(snapshot) ? "- Transfers: connect the caller to a person when the business allows it." : "",
+    ...infoPackageCapability(snapshot),
     "- Ending the call: hang up when the caller is done, or on a spam or abusive call.",
   ].filter(Boolean);
 }
@@ -381,6 +383,7 @@ export function buildLiveInstructions(snapshot: BusinessContextSnapshot, now: Da
       // Only the backend saves it. On 3 of 5 staging calls, GPT-Live answered a
       // no to texts itself, so the answer was never saved. Only phone calls get texts.
       ...(phone ? ["- The caller says whether they want texts about their appointments, so the backend can save their answer."] : []),
+      ...infoPackageDelegateWhen(snapshot),
       // Only the backend can hang up. Allowed to say goodbye before the result,
       // GPT-Live treated the goodbye as the answer: it delegated 7 times in 12
       // phone-audio API runs, and 1 time in 6 staging calls. Saying it after the
@@ -410,6 +413,8 @@ export function buildLiveInstructions(snapshot: BusinessContextSnapshot, now: Da
       survey?.ending ?? "When a backend result says the call is ending, say one short goodbye, then stop talking. Don't say that you're ending the call. If the caller speaks again before the call ends, reply as usual. If they ask for more, help them, and when they're done, delegate again.",
       ...(phone ? ["When a backend result says the call is being transferred, tell the caller you're connecting them now, then stop talking."] : []),
     ].join("\n"),
+    // How a caller's address is taken: spelled, read back and confirmed before the backend sends (infoPackages.ts).
+    infoPackageLiveRules(snapshot),
     survey?.script ?? "",
     // On a 2026-10-19 demo call, a knowledge lookup came back without the names
     // asked for, and GPT-Live said invented council members and an invented

@@ -149,6 +149,14 @@ const snapshotSurveySchema = z.object({
   definition: z.record(z.string(), z.unknown()),
 });
 
+// An info package a receptionist can email (SnapshotInfoPackage in @lobbystack/shared).
+const snapshotInfoPackageSchema = z.object({
+  id: z.guid(),
+  name: z.string().min(1).max(80),
+  offerWhen: z.string().max(300),
+  contents: z.array(z.string().max(120)).max(10),
+});
+
 export const snapshotSchema = z.object({
   businessId: z.guid(),
   version: z.string().min(1),
@@ -228,6 +236,7 @@ export const snapshotSchema = z.object({
     transferPolicy: transferPolicySchema,
     snippetIds: z.array(z.string()),
     surveyId: z.guid().optional(),
+    infoPackageIds: z.array(z.guid()).max(10).optional(),
   })).optional(),
   extraKnowledgeSnippets: z.array(knowledgeSnippetSchema).optional(),
   knowledgeDocuments: z.array(z.object({
@@ -244,6 +253,9 @@ export const snapshotSchema = z.object({
   // Surveys: a stored snapshot carries each running survey once, and a cut view the one its receptionist runs.
   surveys: z.array(snapshotSurveySchema).optional(),
   survey: snapshotSurveySchema.optional(),
+  // Info packages: a stored snapshot carries each offered package once, and a cut view the ones its receptionist offers.
+  infoPackages: z.array(snapshotInfoPackageSchema).optional(),
+  packagesOffered: z.array(snapshotInfoPackageSchema).max(10).optional(),
 });
 
 export const outboxMessageSchema = z.object({

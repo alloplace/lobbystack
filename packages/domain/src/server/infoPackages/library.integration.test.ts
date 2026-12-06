@@ -69,7 +69,8 @@ describe.skipIf(!client)("the info package library", () => {
       await owner(tx, maple, (actor) => saveInfoPackageSettingsInTransaction(tx, { ...actor, settings }));
       const on = await owner(tx, maple, (actor) => setInfoPackageStatusInTransaction(tx, { ...actor, packageId: created.id, action: "activate" }));
       expect(on).toMatchObject({ status: "active", issues: [] });
-      const refreshes = await tx.select({ id: outboxMessages.id }).from(outboxMessages).where(and(eq(outboxMessages.businessId, maple.businessId), eq(outboxMessages.topic, "snapshot.refresh"), eq(outboxMessages.aggregateType, "info_package")));
+      const refreshes = await tx.select({ id: outboxMessages.id }).from(outboxMessages).where(and(eq(outboxMessages.businessId, maple.businessId), eq(outboxMessages.topic, "snapshot.refresh"), eq(outboxMessages.aggregateType, "info_package"), eq(outboxMessages.aggregateId, created.id)));
+      // Saving the settings queued one of its own (offering.integration.test.ts); this is the package's.
       expect(refreshes).toHaveLength(1);
       const emptied = await owner(tx, maple, (actor) => failure(tx, () => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: on.revision, items: [] } })));
       expect(emptied?.code).toBe("info_package_incomplete");

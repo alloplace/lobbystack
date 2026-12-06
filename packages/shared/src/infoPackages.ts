@@ -1,4 +1,5 @@
 import { normalizeEmailAddress } from "./brandLinks";
+import { envFlag } from "./env";
 
 // Info packages: files and links a receptionist emails to a caller or website
 // visitor who asks for them (docs/features/info-packages.md). The limits the
@@ -193,6 +194,26 @@ export function packageEmailSender(input: { senderName: string; appName: string 
   const name = sender && app && sender.toLowerCase() !== app.toLowerCase() ? `${sender} via ${app}` : sender || app;
   return { name: name.slice(0, 160), address };
 }
+
+/** Whether PACKAGES_ENABLED is on, the switch the admin and the worker share (docs/features/info-packages.md#switch-info-packages-on). */
+export function infoPackagesEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return envFlag(env, "PACKAGES_ENABLED");
+}
+
+/**
+ * An info package a receptionist can email, as the business's snapshot keeps
+ * it: switched on, with a subject and something to send. A stored snapshot
+ * lists each once, and each receptionist names the ones it offers; a
+ * receptionist's view holds only its own, 10 at most.
+ */
+export type SnapshotInfoPackage = {
+  id: string;
+  name: string;
+  /** When to offer it, in the business's words. */
+  offerWhen: string;
+  /** What it holds: its files' and links' names, in order. */
+  contents: string[];
+};
 
 /** What an item of a package is, as the email and the download page name it. */
 export type InfoPackageItemKind = "pdf" | "word" | "image" | "file" | "link";

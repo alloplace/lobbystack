@@ -83,12 +83,13 @@ function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string
 }
 
 /** The business's package emails, newest first, 50 at a time; `cursor` is the page before's nextCursor. */
-export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; cursor?: string | undefined; limit?: number | undefined; packageId?: string | undefined }, now: Date = new Date()): Promise<InfoPackageDeliveryPage> {
+export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; cursor?: string | undefined; limit?: number | undefined; packageId?: string | undefined; callId?: string | undefined }, now: Date = new Date()): Promise<InfoPackageDeliveryPage> {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
   const after = decodeCursor(input.cursor);
   const where = and(
     eq(infoPackageDeliveries.businessId, input.businessId),
     input.packageId ? eq(infoPackageDeliveries.packageId, input.packageId) : undefined,
+    input.callId ? eq(infoPackageDeliveries.callId, input.callId) : undefined,
     after ? or(lt(infoPackageDeliveries.createdAt, after.createdAt), and(eq(infoPackageDeliveries.createdAt, after.createdAt), lt(infoPackageDeliveries.id, after.id))) : undefined,
   );
   const rows = await selectRows(tx, where, limit + 1);

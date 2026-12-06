@@ -84,6 +84,14 @@ describe("the scenarios to run", () => {
     expect(() => findScenarios(["constructor"])).toThrow(/Unknown scenario/);
   });
 
+  it("are every package scenario for the name packages, each with packages to offer and the addresses to email", () => {
+    const packages = findScenarios(["packages"]);
+    expect(packages.map((scenario) => scenario.name)).toEqual(["package-asked", "package-correction", "package-declined", "package-missing"]);
+    for (const scenario of packages) expect(scenario.packages?.length && scenario.sends, scenario.name).toBeTruthy();
+    expect(packages.map((scenario) => scenario.sends)).toEqual([["sam.lee@example.com"], ["sam.lea@example.com"], [], []]);
+    expect(SCENARIOS.some((scenario) => scenario.packages)).toBe(false);
+  });
+
   it("have a name each, and steps for the test below", () => {
     const names = SURVEY_SCENARIOS.map((scenario) => scenario.name);
     expect(new Set(names).size).toBe(names.length);

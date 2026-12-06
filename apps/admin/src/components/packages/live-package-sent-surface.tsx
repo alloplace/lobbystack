@@ -18,7 +18,7 @@ import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { packageErrorMessage } from "./package-errors";
-import { fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, type PackageDelivery, type PackageDeliveryAction } from "./package-queries";
+import { deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, type PackageDelivery, type PackageDeliveryAction } from "./package-queries";
 import { PackagesNav } from "./packages-nav";
 
 // The Sent log, /agent/packages/sent (docs/features/info-packages.md#the-sent-log):
@@ -27,16 +27,6 @@ import { PackagesNav } from "./packages-nav";
 // documents were downloaded. Everyone on the team reads it; everyone but
 // viewers sends a package again or turns an email's link off, each after a
 // question, since both reach someone outside the business.
-
-const statusVariants: Record<PackageDelivery["status"], "default" | "secondary" | "outline" | "destructive"> = {
-  queued: "outline",
-  sent: "secondary",
-  delivered: "default",
-  bounced: "destructive",
-  complained: "destructive",
-  suppressed: "outline",
-  failed: "destructive",
-};
 
 type Asking = { delivery: PackageDelivery; action: PackageDeliveryAction; open: boolean };
 
@@ -168,7 +158,7 @@ function SentTable({ rows, canAct, busyId, timeZone, onAction }: TableProps) {
               </TableCell>
               <TableCell>
                 <div className="flex flex-col items-start gap-1">
-                  <Badge title={row.statusReason ?? undefined} variant={statusVariants[row.status]}>{t(`sent.status.${row.status}`)}</Badge>
+                  <Badge title={row.statusReason ?? undefined} variant={deliveryStatusVariants[row.status]}>{t(`sent.status.${row.status}`)}</Badge>
                   {row.linkState === "on" ? null : <span className="text-xs text-muted-foreground">{t(row.linkState === "off" ? "sent.linkOff" : "sent.linkExpired")}</span>}
                 </div>
               </TableCell>

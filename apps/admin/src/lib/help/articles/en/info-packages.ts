@@ -10,7 +10,7 @@ const article: HelpArticle = {
   access: "Everyone on the team can see the packages, the sending settings and the Sent log. Only owners and admins can add, switch on, pause, archive, restore or delete a package, change the sending settings or resume sending. Everyone but viewers can send a package again or turn a link off from the Sent log.",
   purpose: [
     "An info package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files.",
-    "Each package says when to offer it in one line, and which receptionists offer it. The receptionist only sends a package you made, to an address the person confirmed, and on a call it spells the address back before it sends.",
+    "Each package says when to offer it in one line, and which receptionists offer it. The receptionist only sends a package you made, to an address the person confirmed. In a chat it repeats the typed address and asks whether it's right. On a call it asks the caller to spell the address and reads it back, letter by letter before the @, before it sends.",
     "This screen lists your packages with what each is doing, and holds the **Sending settings** every package email goes out under. **Sent** lists every package email.",
   ],
   areas: [
@@ -91,7 +91,7 @@ const article: HelpArticle = {
   notes: [
     "Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month. Archived packages don't count.",
     "A package that was ever sent can't be deleted, only archived, so its sends stay in the Sent log.",
-    "A call or chat gets each package once and two packages at most. The same address gets at most three package emails a day from the business, and the same package once a day unless you send it again. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.",
+    "A call or chat gets each package once and two packages at most, and a website visitor can ask for three package emails an hour. The same address gets at most three package emails a day from the business, and the same package once a day unless you send it again. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.",
     "Every package email names the business, shows the mailing address and has an unsubscribe link.",
     "The Sent log keeps each email for 30 days on the free plan and for a year on paid plans.",
     "When too many package emails bounce or are marked as spam, sending pauses for the whole business until an owner or admin selects **Resume sending**.",
@@ -108,6 +108,14 @@ const article: HelpArticle = {
     {
       question: "Why does Switch on fail?",
       answer: "A package needs an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in. Open the package: the top of the screen lists what it still needs.",
+    },
+    {
+      question: "Why didn't the receptionist offer a package?",
+      answer: "It offers a package when the conversation matches the package's **When to offer** line, the package is on and offered by that receptionist, the sending settings are filled in, package emails aren't paused, and your plan includes them. It offers none on a survey call or chat. A call or chat that started before a change offers what it had when it started.",
+    },
+    {
+      question: "Where do I see the package emails from one call?",
+      answer: "On the call's page, under **Call events**: each package, the address it went to and whether it arrived. **Open the Sent tab** opens every package email.",
     },
     {
       question: "A package email says Not sent: unsubscribed. What happened?",

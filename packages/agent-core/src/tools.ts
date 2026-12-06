@@ -32,6 +32,7 @@ import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
+import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
 
 /** Where the conversation happens. Phone calls know the caller's number. */
@@ -104,6 +105,8 @@ export type AgentToolContext = {
    * the two tools that save an answer and end the survey (surveyChat.ts).
    */
   surveyChat?: SurveyChat;
+  /** A website chat's limits on the package emails a visitor asks for, which sendInfoPackage checks first (infoPackages.ts). */
+  infoPackages?: InfoPackageHooks;
 };
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");
@@ -575,6 +578,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
 
   // A website chat that runs a survey saves each answer as the visitor gives it.
   if (channel === "web_chat" && context.surveyChat) Object.assign(tools, createSurveyChatTools({ domain, businessId, conversationId, chat: context.surveyChat }));
+  Object.assign(tools, createInfoPackageTools(context));
 
   const callControl = context.callControl;
   const transfer = context.intakeOnly ? undefined : callControl?.transfer?.bind(callControl);

@@ -77,6 +77,17 @@ export type PackageDelivery = {
 };
 
 export type PackageDeliveryPage = { deliveries: PackageDelivery[]; nextCursor: string | null; retentionDays: number };
+
+/** How each status of a package email shows, in the Sent log and on a call's page. */
+export const deliveryStatusVariants: Record<PackageDelivery["status"], "default" | "secondary" | "outline" | "destructive"> = {
+  queued: "outline",
+  sent: "secondary",
+  delivered: "default",
+  bounced: "destructive",
+  complained: "destructive",
+  suppressed: "outline",
+  failed: "destructive",
+};
 export type PackageDeliveryAction = "resend" | "turnLinkOff";
 
 export type PackageListView = "current" | "archived";
@@ -90,11 +101,13 @@ export const packageListQueryKey = (businessId: string | undefined, view: Packag
 export const packageQueryKey = (businessId: string | undefined, packageId: string) => [...packagesQueryKey(businessId), "package", packageId] as const;
 export const packageSettingsQueryKey = (businessId: string | undefined) => [...packagesQueryKey(businessId), "settings"] as const;
 export const packageDeliveriesQueryKey = (businessId: string | undefined) => [...packagesQueryKey(businessId), "sent"] as const;
+export const callPackageDeliveriesQueryKey = (businessId: string | undefined, callId: string) => [...packageDeliveriesQueryKey(businessId), "call", callId] as const;
 
 export const packagesUrl = (businessId: string, view?: PackageListView) => withBusiness("/api/packages", businessId, view === "archived" ? { view } : {});
 export const packageUrl = (businessId: string, packageId: string) => withBusiness(`/api/packages/${encodeURIComponent(packageId)}`, businessId);
 export const packageSettingsUrl = (businessId: string) => withBusiness("/api/package-settings", businessId);
 export const packageDeliveriesUrl = (businessId: string, cursor?: string) => withBusiness("/api/package-deliveries", businessId, cursor ? { cursor } : {});
+export const callPackageDeliveriesUrl = (businessId: string, callId: string) => withBusiness("/api/package-deliveries", businessId, { callId });
 export const packageDeliveryUrl = (businessId: string, deliveryId: string) => withBusiness(`/api/package-deliveries/${encodeURIComponent(deliveryId)}`, businessId);
 
 /** The dashboard page of one package's editor. */

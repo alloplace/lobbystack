@@ -249,5 +249,9 @@
     "testLimit": "Možete da pošaljete 10 probnih imejlova dnevno. Pokušajte sutra.",
     "deliveryTest": "Proba ne može ponovo da se pošalje odavde. Pošaljite novu probu iz paketa.",
     "deliveryNotFound": "Ovaj imejl više nije u dnevniku slanja. Ponovo učitajte stranicu."
+  },
+  "callEmails": {
+    "title": "Informativni paketi poslati tokom ovog poziva",
+    "openSent": "Otvori karticu Poslato"
   }
 }

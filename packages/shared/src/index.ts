@@ -7,6 +7,7 @@ export type { InterfaceLocale, RuntimeLocale } from "./locales";
 import { interfaceLocales, type InterfaceLocale, type RuntimeLocale } from "./locales";
 import { appointmentChangeVerificationModes, bookingModes, transferModes } from "./receptionist";
 import type { KnowledgeAudience, ReceptionistKnowledgeScope, ReceptionistStatus } from "./receptionists";
+import type { SnapshotInfoPackage } from "./infoPackages";
 import type { SurveyDefinition } from "./surveys";
 import { widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
@@ -179,6 +180,8 @@ export type SnapshotReceptionist = {
   snippetIds: Array<string>;
   /** The survey its conversations run, when one is running: an id from the snapshot's surveys. Never set on the default receptionist. */
   surveyId?: string;
+  /** The info packages it offers, 10 at most: ids from the snapshot's infoPackages. */
+  infoPackageIds?: Array<string>;
 };
 
 /**
@@ -273,6 +276,10 @@ export type BusinessContextSnapshot = {
   moreReceptionists?: number;
   /** In a cut view: the survey this receptionist's conversations run. Such a view always says the recording notice. */
   survey?: SnapshotSurvey;
+  /** In a stored snapshot: the info packages receptionists offer, each once. Absent when none is offered. */
+  infoPackages?: Array<SnapshotInfoPackage>;
+  /** In a cut view: the info packages this receptionist offers, 10 at most. */
+  packagesOffered?: Array<SnapshotInfoPackage>;
 };
 
 export type AvailabilitySlot = {

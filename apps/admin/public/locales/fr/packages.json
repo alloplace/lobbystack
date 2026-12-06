@@ -249,5 +249,9 @@
     "testLimit": "Vous pouvez envoyer 10 courriels de test par jour. Réessayez demain.",
     "deliveryTest": "Un test ne peut pas être renvoyé d'ici. Envoyez un nouveau test depuis le lot.",
     "deliveryNotFound": "Ce courriel n'est plus dans le journal des envois. Rechargez la page."
+  },
+  "callEmails": {
+    "title": "Lots d'information envoyés pendant cet appel",
+    "openSent": "Ouvrir l'onglet Envoyés"
   }
 }

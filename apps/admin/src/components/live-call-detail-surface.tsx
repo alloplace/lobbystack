@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { CallRecordingPlayer } from "@/components/audio/call-recording-player";
 import { CallDeleteButton } from "@/components/call-delete";
 import { CallerBlockButton, CallerBlockStatus } from "@/components/caller-block";
+import { CallPackageEmails } from "@/components/packages/call-package-emails";
 import { SurfaceErrorBoundary } from "@/components/surface-error-boundary";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { useReceptionistChoices } from "@/components/receptionists/receptionist-choices";
@@ -82,7 +83,8 @@ function CallEventTimeline({ events, locale }: { events: Detail["timeline"]; loc
   );
 }
 
-export function LiveCallDetailSurface({ callId }: { callId: string }) {
+/** `packages`: whether PACKAGES_ENABLED is on, which the page reads on the server; the call's package emails show only then. */
+export function LiveCallDetailSurface({ callId, packages = false }: { callId: string; packages?: boolean }) {
   const { i18n, t } = useTranslation(["calls", "receptionists"]);
   const router = useRouter();
   const telemetry = useTelemetry();
@@ -198,6 +200,8 @@ export function LiveCallDetailSurface({ callId }: { callId: string }) {
       <SectionBlock title={t("detail.events.title")}>
         <Surface className="px-4"><CallEventTimeline events={detail.data.timeline} locale={i18n.language} /></Surface>
       </SectionBlock>
+
+      {packages && business ? <CallPackageEmails businessId={business.businessId} callId={callId} /> : null}
 
       <Tabs defaultValue="transcript">
         <TabsList variant="pills">

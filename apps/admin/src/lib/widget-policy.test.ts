@@ -1,6 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildWidgetRateLimits, widgetChatDailyPercent } from "./widget-policy";
+/** How the limiter calls EVAL: the script, how many keys follow, then the keys and their arguments. */
+type EvalCall = (script: string, numKeys: number, ...rest: string[]) => Promise<number>;
+const mocks = vi.hoisted(() => ({ redis: undefined as { eval: EvalCall } | undefined }));
+vi.mock("./redis", () => ({ readyRedis: async () => mocks.redis, closeRedis: vi.fn() }));
+
+import { allowInfoPackageRequest, buildWidgetRateLimits, widgetChatDailyPercent } from "./widget-policy";
+
+afterEach(() => {
+  mocks.redis = undefined;
+  vi.unstubAllEnvs();
+});
 
 const keyFor = (operation: "config" | "chat", name: string) =>
   buildWidgetRateLimits({ businessId: "business", widgetKeyId: "key", operation }).find((entry) => entry.name === `${operation}-${name}`)!.key;
@@ -45,5 +55,33 @@ describe("the chat's check", () => {
     const session = buildWidgetRateLimits({ businessId: "business", widgetKeyId: "key", visitorId: "visitor", ipHash: "ip", operation: "session" }).map((entry) => entry.key);
     expect(verify.length).toBeGreaterThan(0);
     expect(verify.filter((key) => chat.includes(key) || session.includes(key))).toEqual([]);
+  });
+});
+
+describe("the package emails a website visitor asks for", () => {
+  // Counts in memory as the limiter's script does: check every counter, then count against all of them.
+  function memoryRedis() {
+    const store = new Map<string, number>();
+    return { eval: async (_script: string, numKeys: number, ...rest: string[]) => {
+      const keys = rest.slice(0, numKeys);
+      const blocked = keys.findIndex((key, index) => (store.get(key) ?? 0) >= Number(rest[numKeys + index * 2]));
+      if (blocked >= 0) return blocked + 1;
+      for (const key of keys) store.set(key, (store.get(key) ?? 0) + 1);
+      return 0;
+    } };
+  }
+
+  it("lets a visitor ask for 3 an hour and an IP address for 10, at each business", async () => {
+    mocks.redis = memoryRedis();
+    const visitor = (visitorId: string, businessId = "business") => allowInfoPackageRequest({ businessId, visitorId, ipHash: "ip" });
+    expect([await visitor("v1"), await visitor("v1"), await visitor("v1"), await visitor("v1")]).toEqual([true, true, true, false]);
+    for (const visitorId of ["v2", "v2", "v2", "v3", "v3", "v3", "v4"]) expect(await visitor(visitorId)).toBe(true);
+    expect(await visitor("v5")).toBe(false);
+    expect(await visitor("v1", "another business")).toBe(true);
+  });
+
+  it("says no in production when it can't count", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await allowInfoPackageRequest({ businessId: "business", visitorId: "v1" })).toBe(false);
   });
 });

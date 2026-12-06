@@ -249,5 +249,9 @@
     "testLimit": "Puedes enviar 10 correos de prueba al día. Inténtalo mañana.",
     "deliveryTest": "Una prueba no se puede volver a enviar desde aquí. Envía una prueba nueva desde el paquete.",
     "deliveryNotFound": "Este correo ya no está en el registro de enviados. Vuelve a cargar la página."
+  },
+  "callEmails": {
+    "title": "Paquetes de información enviados en esta llamada",
+    "openSent": "Abrir la pestaña Enviados"
   }
 }

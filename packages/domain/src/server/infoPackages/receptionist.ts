@@ -1,0 +1,61 @@
+import { and, eq } from "drizzle-orm";
+
+import { calls, conversations, withBusinessTransaction } from "@lobbystack/db";
+import { infoPackagesEnabled } from "@lobbystack/shared";
+
+import type { DomainContext } from "../context";
+import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from "./sending";
+
+// A package email a receptionist asks for on a call or in a website chat
+// (docs/features/info-packages.md#offer-a-package-on-a-call-or-in-a-chat):
+// the receptionist's sendInfoPackage tool comes here. The call or chat names
+// the contact, so a blocked one gets nothing and an empty email is filled, and
+// its conversation, so one call or chat sends two packages at most.
+
+export type InfoPackageConversationRequest = {
+  businessId: string;
+  packageId: string;
+  /** The address the person confirmed. */
+  email: string;
+  firstName?: string | undefined;
+  /** The person asked for it, or said yes when the receptionist offered it. */
+  request: "asked" | "accepted_offer";
+  /** What the person said that asked for it, in their words. */
+  evidence?: string | undefined;
+  /** The language of the email's fixed words. */
+  locale?: string | undefined;
+  channel: "call" | "chat";
+  callId?: string | undefined;
+  conversationId?: string | undefined;
+  /** The receptionist that answered, from its view of the snapshot. */
+  receptionistId?: string | undefined;
+};
+
+/** Saves a package email the person asked for in a call or chat and queues it, or says why it can't go. */
+export async function requestInfoPackageForConversation(context: DomainContext, input: InfoPackageConversationRequest): Promise<InfoPackageSendOutcome> {
+  if (!infoPackagesEnabled()) return { status: "refused", reason: "packages_off" };
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
+    const [call] = input.callId
+      ? await tx.select({ conversationId: calls.conversationId, contactId: calls.contactId, receptionistId: calls.receptionistId }).from(calls).where(and(eq(calls.businessId, input.businessId), eq(calls.id, input.callId))).limit(1)
+      : [];
+    const conversationId = input.conversationId ?? call?.conversationId ?? undefined;
+    const [conversation] = conversationId && !call
+      ? await tx.select({ contactId: conversations.contactId, receptionistId: conversations.receptionistId }).from(conversations).where(and(eq(conversations.businessId, input.businessId), eq(conversations.id, conversationId))).limit(1)
+      : [];
+    const found = call ?? conversation;
+    return await requestInfoPackageSendInTransaction(tx, {
+      businessId: input.businessId,
+      packageId: input.packageId,
+      email: input.email,
+      firstName: input.firstName,
+      channel: input.channel,
+      request: input.request,
+      evidence: input.evidence,
+      callId: call ? input.callId : undefined,
+      conversationId,
+      receptionistId: input.receptionistId ?? found?.receptionistId ?? undefined,
+      contactId: found?.contactId ?? undefined,
+      locale: input.locale,
+    });
+  });
+}

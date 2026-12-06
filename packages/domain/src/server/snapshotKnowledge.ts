@@ -103,7 +103,7 @@ export async function loadSnapshotKnowledge(tx: DatabaseTransaction, input: { bu
 }
 
 /** A receptionist as the snapshot keeps it, its instructions written out as calls read them. */
-export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: string; timezone: string; publicPageUrl?: string | undefined; snippetIds: string[]; surveyId?: string | undefined }): SnapshotReceptionist {
+export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: string; timezone: string; publicPageUrl?: string | undefined; snippetIds: string[]; surveyId?: string | undefined; infoPackageIds?: string[] | undefined }): SnapshotReceptionist {
   const locale = normalizeRuntimeLocale(row.locale);
   // The default receptionist's page is the business page; another's is a handle under it.
   const pageUrl = input.publicPageUrl ? (row.isDefault ? input.publicPageUrl : row.handle ? `${input.publicPageUrl}/${row.handle}` : undefined) : undefined;
@@ -133,5 +133,7 @@ export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: st
     snippetIds: input.snippetIds,
     // The default receptionist answers the business's own calls, so it never runs a survey.
     ...(input.surveyId && !row.isDefault ? { surveyId: input.surveyId } : {}),
+    // Every receptionist, the default too, may offer info packages.
+    ...(input.infoPackageIds?.length ? { infoPackageIds: input.infoPackageIds } : {}),
   };
 }

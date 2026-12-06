@@ -19,7 +19,7 @@ import { openChatSurvey } from "@/lib/survey-response";
 import { resolveWidgetSessionAccess, type WidgetSession } from "@/lib/widget-access";
 import { widgetChallengeRequired } from "@/lib/widget-challenge";
 import { requestIpHash } from "@/lib/widget-keys";
-import { enforceWidgetRateLimits, widgetChatDailyPercent } from "@/lib/widget-policy";
+import { allowInfoPackageRequest, enforceWidgetRateLimits, widgetChatDailyPercent } from "@/lib/widget-policy";
 import { loadWidgetReceptionist } from "@/lib/widget-receptionist";
 
 export const runtime = "nodejs";
@@ -208,6 +208,8 @@ async function answerChat(request: Request) {
               // With live chat on, a visitor who asks for a person can get someone from the team here.
               ...(session.config.liveChat?.enabled ? { liveChat: { locale, onTeamRequested: () => { teamRequested = true; } } } : {}),
               ...(surveyChat ? { surveyChat } : {}),
+              // A visitor asks for 3 package emails an hour at most, and an IP address for 10.
+              infoPackages: { gate: () => allowInfoPackageRequest({ businessId: session.businessId, visitorId: body.visitorId, ipHash: requestIpHash(request) }) },
             },
             // The chat starts in the widget's language and then follows the
             // visitor's, as a call follows the caller's. Documents and tool

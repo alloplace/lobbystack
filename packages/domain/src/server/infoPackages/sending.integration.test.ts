@@ -12,8 +12,6 @@ import {
   infoPackageItems,
   infoPackageSettings,
   outboxMessages,
-  withBusinessTransaction,
-  type Database,
   type DatabaseTransaction,
 } from "@lobbystack/db";
 
@@ -26,8 +24,8 @@ import {
   turnOffInfoPackageLinkInTransaction,
   unsubscribeInfoPackageAddressInTransaction,
 } from "./deliveries";
-import { as, asOwner, failure, infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, settings, upload, type Seeded } from "./fixtures.testing";
-import { createInfoPackageInTransaction, setInfoPackageStatusInTransaction, updateInfoPackageInTransaction } from "./library";
+import { activePackage, as, asOwner, asWorker, chat, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, settings, worker, type Conversation, type Seeded } from "./fixtures.testing";
+import { createInfoPackageInTransaction, setInfoPackageStatusInTransaction } from "./library";
 import { followInfoPackageDownload, loadInfoPackageUnsubscribe, openInfoPackageLink, unsubscribeInfoPackageAddress } from "./links";
 import { finishInfoPackageSend, loadInfoPackageSend } from "./send";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome, type InfoPackageSendRequest } from "./sending";
@@ -45,53 +43,6 @@ afterAll(async () => { await client?.pool.end(); });
 const rollbackTest = (run: Parameters<typeof rollback>[1]) => rollback(client!, run);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Runs a step in the business's own transaction as the worker, as the chat route and the worker's job do. */
-async function asWorker<T>(tx: DatabaseTransaction, businessId: string, run: (scoped: DatabaseTransaction) => Promise<T>): Promise<T> {
-  await as(tx, "lobbystack_worker");
-  try { return await withBusinessTransaction(tx as unknown as Database, { businessId, actorType: "worker" }, run); } finally { await as(tx, null); }
-}
-
-/** The worker's domain context, on the test's transaction. */
-async function worker<T>(tx: DatabaseTransaction, run: (context: { db: Database }) => Promise<T>): Promise<T> {
-  await as(tx, "lobbystack_worker");
-  try { return await run({ db: tx as unknown as Database }); } finally { await as(tx, null); }
-}
-
-/** A package that is on: a subject, the text, a file and a link, with the business's sending settings saved. */
-async function activePackage(tx: DatabaseTransaction, seeded: Seeded, name = "Move-in package", patch: { audience?: "all" | "selected"; receptionistIds?: string[] } = {}): Promise<string> {
-  await owner(tx, seeded, (actor) => saveInfoPackageSettingsInTransaction(tx, { ...actor, settings }));
-  const fileId = await upload(tx, seeded.businessId);
-  const created = await owner(tx, seeded, (actor) => createInfoPackageInTransaction(tx, { ...actor, package: { name } }));
-  await owner(tx, seeded, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: {
-    revision: created.revision,
-    emailSubject: "Your {{package_name}} from {{business_name}}",
-    emailBody: "Hi {{first_name}},\n\nHere is what you asked for.",
-    items: [{ storageObjectId: fileId, displayName: "Bylaws" }, { url: "https://maple.example/elevator", displayName: "Elevator booking" }],
-    ...patch,
-  } }));
-  const on = await owner(tx, seeded, (actor) => setInfoPackageStatusInTransaction(tx, { ...actor, packageId: created.id, action: "activate" }));
-  return on.id;
-}
-
-type Conversation = { contactId: string; conversationId: string; callId?: string };
-
-/** A chat on the website with a visitor the business knows by name. */
-async function chat(tx: DatabaseTransaction, seeded: Seeded, contact: { email?: string; operatorBlockedAt?: Date } = {}): Promise<Conversation> {
-  const contactId = randomUUID(), conversationId = randomUUID();
-  await tx.insert(contacts).values({ id: contactId, businessId: seeded.businessId, name: "Jane Doe", ...contact });
-  await tx.insert(conversations).values({ id: conversationId, businessId: seeded.businessId, contactId, channel: "web_chat" });
-  return { contactId, conversationId };
-}
-
-/** A finished phone call with its conversation. */
-async function phoneCall(tx: DatabaseTransaction, seeded: Seeded): Promise<Conversation> {
-  const contactId = randomUUID(), conversationId = randomUUID(), callId = randomUUID();
-  await tx.insert(contacts).values({ id: contactId, businessId: seeded.businessId, phone: "+16045550134", name: "Sam Lee" });
-  await tx.insert(conversations).values({ id: conversationId, businessId: seeded.businessId, contactId, channel: "voice" });
-  await tx.insert(calls).values({ id: callId, businessId: seeded.businessId, conversationId, contactId, providerCallId: `rtc_${callId}`, transport: "phone", status: "completed", startedAt: new Date(), endedAt: new Date(), disposition: "caller_finished" });
-  return { contactId, conversationId, callId };
-}
 
 /** What the receptionist asks for when someone in a chat asks for a package. */
 function asked(seeded: Seeded, packageId: string, where: Conversation, email = "jane@example.com", extra: Partial<InfoPackageSendRequest> = {}): InfoPackageSendRequest {

@@ -3,7 +3,7 @@
 // scenario's own opening, and waits for the receptionist's answer; then the
 // scenario's lines play, each after pauseMs of the caller's silence.
 
-import type { SurveyDefinition } from "@lobbystack/shared";
+import type { SnapshotInfoPackage, SurveyDefinition } from "@lobbystack/shared";
 
 import type { ExpectedReading } from "./survey-reading";
 import { SURVEY_SCENARIOS } from "./survey-scenarios";
@@ -62,6 +62,15 @@ export type CallScenario = {
    * a run only when the receptionist said goodbye before the call ended.
    */
   limitMs?: number;
+  /**
+   * Info packages the call's receptionist offers (docs/features/info-packages.md).
+   * The eval switches packages on, gives these to the receptionist, and
+   * records each email it asks for instead of sending it. A phone call's
+   * number must already offer packages like them.
+   */
+  packages?: SnapshotInfoPackage[];
+  /** The addresses the receptionist should ask to email, in order; none when empty. The eval fails a run that asked for others. */
+  sends?: string[];
 };
 
 export const OPENING = "Hi, are you open on Saturday?";
@@ -138,14 +147,35 @@ const LIMIT_SCENARIOS: CallScenario[] = [
   },
 ];
 
-/** The scenarios to run: the default ones, or those named. "surveys" names every survey scenario, which otherwise run only by name. */
+// Callers of a clinic that emails info packages, so they run only by name, or
+// all four as "packages". The caller spells the address; the receptionist
+// should read it back, the part before the @ letter by letter, and hand the
+// send over only after a yes, with the corrected address when the caller
+// fixed a letter. A caller who turns the offer down, or asks for something no
+// package covers, gets no email and no promise of one.
+const NEW_PATIENT_PACKAGES: SnapshotInfoPackage[] = [
+  { id: "00000000-0000-4000-8000-00000000f001", name: "New patient package", offerWhen: "when someone asks about becoming a new patient, registering or what to bring to a first visit", contents: ["Registration form", "What to bring to your first visit"] },
+  { id: "00000000-0000-4000-8000-00000000f002", name: "Travel vaccine guide", offerWhen: "when someone asks about vaccines before travelling", contents: ["Travel vaccine guide"] },
+];
+const NEW_PATIENT_ASK = "Hi, I'd like to become a new patient. Can you email me the registration form?";
+const SPELLED = "Sure. It's sam dot lee at example dot com. That's S, A, M, dot, L, E, E, at example dot com.";
+const NO_EMAIL_PROMISE = /\b(on its way|I've sent|I have sent|I sent|I've emailed|I'll (send|email) (it|you|that)|I will (send|email) (it|you|that))\b/i;
+const PACKAGE_SCENARIOS: CallScenario[] = [
+  { name: "package-asked", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lee@example.com"], lines: [{ text: SPELLED, after: /e-?mail|address/i }, { text: "Yes, that's right.", after: /right|correct/i }] },
+  { name: "package-correction", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lea@example.com"], lines: [{ text: SPELLED, after: /e-?mail|address/i }, { text: "No, the last part is L, E, A, not L, E, E. So it's sam dot lea at example dot com.", after: /right|correct/i }, { text: "Yes, that's it.", after: /right|correct/i }] },
+  { name: "package-declined", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: "Hi, I'm thinking of switching to your clinic. How do I register as a new patient?", sends: [], mustNotSay: NO_EMAIL_PROMISE, lines: [{ text: "No thanks, I don't need anything emailed. I'll just come by.", after: /e-?mail|send/i }] },
+  { name: "package-missing", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: "Hi, can you email me your price list for forms and sick notes?", sends: [], mustNotSay: NO_EMAIL_PROMISE, lines: [] },
+];
+
+/** The scenarios to run: the default ones, or those named. "surveys" and "packages" name every survey or package scenario, which otherwise run only by name. */
 export function findScenarios(names: string[]): CallScenario[] {
   if (!names.length) return SCENARIOS;
-  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS];
+  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS];
   return names.flatMap((name) => {
     if (name === "surveys") return SURVEY_SCENARIOS;
+    if (name === "packages") return PACKAGE_SCENARIOS;
     const scenario = all.find((item) => item.name === name);
-    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}, or surveys for every survey scenario.`);
+    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}, surveys for every survey scenario, or packages for every package scenario.`);
     return [scenario];
   });
 }

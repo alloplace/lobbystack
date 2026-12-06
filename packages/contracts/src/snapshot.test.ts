@@ -103,3 +103,27 @@ describe("surveys in the snapshot contract", () => {
     expect(snapshotSchema.safeParse({ ...snapshot, receptionists: [{ ...surveyor, surveyId: "survey" }] }).success).toBe(false);
   });
 });
+
+describe("info packages in the snapshot contract", () => {
+  const brochure = { id: "00000000-0000-4000-8000-0000000000b1", name: "Move-in package", offerWhen: "Someone asks about moving in or the elevator", contents: ["Bylaws", "Elevator booking form"] };
+  const receptionist = {
+    id: "00000000-0000-4000-8000-0000000000a1", name: "Front desk", description: "", isDefault: true, status: "active", listed: true, order: 0, knowledgeScope: "all",
+    greeting: "Hello", voiceInstructions: "", smsInstructions: "", chatInstructions: "", bookingPolicy: "", bookingMode: "instant", transferPolicy: { mode: "never" }, snippetIds: [], infoPackageIds: [brochure.id],
+  };
+
+  // A web call parses the stored snapshot before cutting its receptionist's view, so the packages must survive it.
+  it("keeps the stored packages, each receptionist's ids, and a cut view's packages through parsing", () => {
+    const stored = { ...snapshot, receptionists: [receptionist], infoPackages: [brochure] };
+    expect(snapshotSchema.parse(stored)).toEqual(stored);
+    const view = { ...snapshot, packagesOffered: [brochure] };
+    expect(snapshotSchema.parse(view)).toEqual(view);
+  });
+
+  it("refuses more than 10 packages for one receptionist, an id that isn't a UUID, and a name past 80 characters", () => {
+    const eleven = Array.from({ length: 11 }, (_, index) => ({ ...brochure, id: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}` }));
+    expect(snapshotSchema.safeParse({ ...snapshot, packagesOffered: eleven }).success).toBe(false);
+    expect(snapshotSchema.safeParse({ ...snapshot, receptionists: [{ ...receptionist, infoPackageIds: eleven.map((entry) => entry.id) }] }).success).toBe(false);
+    expect(snapshotSchema.safeParse({ ...snapshot, infoPackages: [{ ...brochure, id: "brochure" }] }).success).toBe(false);
+    expect(snapshotSchema.safeParse({ ...snapshot, infoPackages: [{ ...brochure, name: "x".repeat(81) }] }).success).toBe(false);
+  });
+});

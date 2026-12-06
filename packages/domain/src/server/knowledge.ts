@@ -20,6 +20,7 @@ import { resolveSmsSender } from "./smsSender";
 import { addWebsiteImportRulesInTransaction, applyWebsiteRulesInTransaction, setKnowledgeArticleAudienceInTransaction, type KnowledgeAudienceChoice, type WebsiteImportRule } from "./knowledgeAudience";
 import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotReceptionistOf } from "./snapshotKnowledge";
 import { loadSnapshotSurveys } from "./surveys/surveySnapshot";
+import { loadSnapshotInfoPackages } from "./infoPackages/snapshot";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 
 const ragMeter = getMeter("lobbystack-rag");
@@ -876,7 +877,8 @@ export async function refreshBusinessSnapshot(
     const smsNumber = await resolveSmsSender(tx, input.businessId);
     const publicPageUrl = businessPageUrl(business.slug, found.published === true);
     const running = await loadSnapshotSurveys(tx, { businessId: input.businessId, receptionistIds: profiles.filter((row) => !row.isDefault).map((row) => row.id) });
-    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [], surveyId: running.byReceptionist.get(row.id) }));
+    const packages = await loadSnapshotInfoPackages(tx, { businessId: input.businessId, receptionistIds: profiles.map((row) => row.id) });
+    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [], surveyId: running.byReceptionist.get(row.id), infoPackageIds: packages.byReceptionist.get(row.id) }));
     const version = `${Date.now()}`;
     builtSnapshot = buildBusinessContextSnapshot({
       businessId: input.businessId,
@@ -919,6 +921,7 @@ export async function refreshBusinessSnapshot(
       transferPolicy: { mode: normalizeTransferMode(defaultProfile.transferMode), ...(defaultProfile.transferNumber ? { transferNumber: defaultProfile.transferNumber } : {}) },
       receptionists,
       surveys: running.surveys,
+      infoPackages: packages.packages,
       ...(knowledge.extraSnippets.length ? { extraSnippets: knowledge.extraSnippets } : {}),
       ...(knowledge.documents ? { knowledgeDocuments: knowledge.documents } : {}),
       ...(publicPageUrl ? { publicPageUrl } : {}),

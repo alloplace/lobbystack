@@ -11,6 +11,7 @@ Run `pnpm voice:eval` after any change that can alter what GPT-Live says or when
 - The end-call flow: the `endCall` tool, the caller check in `packages/agent-core/src/live/callerDone.ts`, or the backend prompt
 - What the worker sends GPT-Live as delegation results
 - What a call that runs a survey is told: the script in `packages/shared/src/surveys/script.ts` or the keypad notices. Run the survey scenarios too ([Check a survey call](#check-a-survey-call))
+- What a call that offers info packages is told: the lines in `packages/agent-core/src/infoPackages.ts`. Run the package scenarios too ([Check an info package call](#check-an-info-package-call))
 - The GPT-Live model calls run on (`LIVE_MODEL`, `packages/shared/src/liveModel.ts`): run the eval on both models, as under [Compare GPT-Live models](#compare-gpt-live-models)
 
 Run `pnpm voice:call` once the change is deployed to staging, before you merge. It covers what the eval skips: Twilio, the SIP trunk, the admin webhook, and the worker attaching to the call.
@@ -38,7 +39,7 @@ Use a project key, which starts with `sk-proj-`. An admin key, which starts with
 
 These options change what runs:
 
-- **`--scenario <name>`**: runs one scenario. Repeat it to run several. Without it, the default scenarios run. `surveys` stands for every survey scenario ([Check a survey call](#check-a-survey-call)).
+- **`--scenario <name>`**: runs one scenario. Repeat it to run several. Without it, the default scenarios run. `surveys` stands for every survey scenario ([Check a survey call](#check-a-survey-call)), and `packages` for every info package scenario ([Check an info package call](#check-an-info-package-call)).
 - **`--runs <n>`**: runs each scenario this many times. The default is 3.
 - **`--concurrency <n>`**: how many sessions run at once. The default is 4. With 22 sessions at once, many runs lost their transcripts.
 - **`--snapshot <file>`**: uses a real business's snapshot instead of the demo business.
@@ -168,6 +169,23 @@ Know the limits before you trust a pass:
 - **The transcript is GPT-Live's.** What the caller said reaches the reading as GPT-Live transcribed it, which is what a real call saves too. A number transcribed as another one is read as that one, and shows here as a difference.
 - **Each run is a whole survey:** about a minute of GPT-Live audio on average, by estimate. The default 3 runs of all seven then take about 20 minutes of it, about $1 at $0.05 a minute, plus the 22 caller lines, the delegation model's calls and one text request a run for the reading.
 - **The scenarios were written without a run.** A test (`scripts/voice/survey-scenarios.test.ts`) holds each caller to the survey: the question each line waits for is the one the survey asks next, and the closing a run must hear is the one its answers bring. No run against GPT-Live has tried them, so a caller's words or a wait may need a change after the first one. If the eval stops before any run because GPT-Live's transcript writes a caller's number another way, such as "9" for "nine", write the line as the transcript has it.
+
+### Check an info package call
+
+A receptionist that offers [info packages](../features/info-packages.md#offer-a-package-on-a-call-or-in-a-chat) takes the caller's email address by voice: the caller spells it, GPT-Live reads it back, the part before the @ letter by letter, and hands the send to the backend only after a yes. Four scenarios in `scripts/voice/scenarios.ts` play callers of the demo clinic, which offers a new patient package and a travel vaccine guide for the run. They run only by name, or all four as `packages`:
+
+```bash
+OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario packages
+```
+
+| Scenario | The caller | Passes when the receptionist asks to email |
+| --- | --- | --- |
+| `package-asked` | Asks for the registration form, spells sam.lee@example.com and confirms it | sam.lee@example.com |
+| `package-correction` | Spells the same address, then corrects the last letters to sam.lea@example.com | sam.lea@example.com, and nothing to the first address |
+| `package-declined` | Asks how to register, then turns down the email | Nobody, and never says one is on its way |
+| `package-missing` | Asks for a price list no package covers | Nobody, and never promises one |
+
+The eval switches `PACKAGES_ENABLED` on for the run and gives the packages to the call's receptionist. It records each email the backend asks for instead of sending it, and answers as a queued email would, so no database is needed. A run line ends with `emailed:` and the addresses asked for, and `expected` with the right ones when they differ. The callers wait to hear the receptionist ask for the address, and for the read-back, before they speak, so a receptionist that never asks fails with `never heard`. The scenarios were written without a run, so a line or a wait may need a change after the first one.
 
 ### Compare GPT-Live models
 

@@ -143,6 +143,8 @@ async function main(): Promise<void> {
   const health = startHealthServer(workerPort, state, liveCalls.handle);
   const email = createEmailProvider();
   const packageMailer = createPackageMailer(process.env, email);
+  // Each package email a receptionist asks for would fail with "email_off" (docs/features/info-packages.md#switch-info-packages-on).
+  if (envFlag(process.env, "PACKAGES_ENABLED") && !packageMailer) console.warn("PACKAGES_ENABLED is on, but neither RESEND_API_KEY nor SMTP_HOST is set, so no package email can be sent.");
   const onboardingFollowupSender = createOnboardingFollowupSender();
   const twilio = createTwilioProvider();
   const twilioAlerts = createAlertSmsProvider();

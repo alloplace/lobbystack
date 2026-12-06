@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { auditLogs, businessPublicProfiles, businesses, infoPackageSettings, type DatabaseTransaction } from "@lobbystack/db";
 
 import type { InfoPackageSettingsInput } from "./input";
+import { refreshSnapshotForInfoPackages } from "./refresh";
 
 // A business's sending settings for info packages (migration 0167): whose
 // name the emails go out under, where replies go, and the mailing address and
@@ -44,10 +45,11 @@ export async function loadInfoPackageSettingsInTransaction(tx: DatabaseTransacti
   return { senderName: row.senderName, replyTo: row.replyTo, mailingAddress: row.mailingAddress, contactLine: row.contactLine, privacyUrl: row.privacyUrl, pausedAt: row.pausedAt, pausedReason: row.pausedReason, saved: true, suggested };
 }
 
-/** Saves the sending settings. A pause stays as it was: only resuming sending clears it. */
+/** Saves the sending settings. A pause stays as it was: only resuming sending clears it. Receptionists offer packages only under complete settings, so it refreshes the snapshot. */
 export async function saveInfoPackageSettingsInTransaction(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string; settings: InfoPackageSettingsInput }): Promise<InfoPackageSettingsView> {
   const values = { ...input.settings, updatedByUserId: input.actorUserId, updatedAt: new Date() };
   await tx.insert(infoPackageSettings).values({ businessId: input.businessId, ...values }).onConflictDoUpdate({ target: infoPackageSettings.businessId, set: values });
+  await refreshSnapshotForInfoPackages(tx, input.businessId, input.businessId, `settings:${values.updatedAt.getTime()}`);
   await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.actorUserId, eventType: "info_package_settings.updated", entityType: "info_package_settings", entityId: input.businessId, payload: { fields: Object.keys(input.settings) } });
   return await loadInfoPackageSettingsInTransaction(tx, input);
 }
@@ -56,6 +58,10 @@ export async function saveInfoPackageSettingsInTransaction(tx: DatabaseTransacti
 export async function resumeInfoPackageSendingInTransaction(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string }): Promise<InfoPackageSettingsView> {
   const [row] = await tx.update(infoPackageSettings).set({ pausedAt: null, pausedReason: null, updatedByUserId: input.actorUserId, updatedAt: new Date() })
     .where(eq(infoPackageSettings.businessId, input.businessId)).returning({ pausedReason: infoPackageSettings.pausedReason });
-  if (row) await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.actorUserId, eventType: "info_package_sending.resumed", entityType: "info_package_settings", entityId: input.businessId, payload: {} });
+  if (row) {
+    await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.actorUserId, eventType: "info_package_sending.resumed", entityType: "info_package_settings", entityId: input.businessId, payload: {} });
+    // A paused business's receptionists offer no package, so resuming brings them back.
+    await refreshSnapshotForInfoPackages(tx, input.businessId, input.businessId, `resumed:${Date.now()}`);
+  }
   return await loadInfoPackageSettingsInTransaction(tx, input);
 }

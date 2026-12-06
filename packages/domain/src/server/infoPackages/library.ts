@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
-import { auditLogs, enqueueOutbox, infoPackageItems, infoPackageReceptionists, infoPackages, receptionistProfiles, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, infoPackageItems, infoPackageReceptionists, infoPackages, receptionistProfiles, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
 import { MAX_INFO_PACKAGES_PER_BUSINESS, type InfoPackageAudience, type InfoPackageStatus } from "@lobbystack/shared";
 
 import { failure, isUniqueViolation } from "../requestHelpers";
 import type { InfoPackageCreateInput, InfoPackageItemInput, InfoPackagePatch } from "./input";
 import { loadInfoPackageLimits } from "./limits";
+import { refreshSnapshotForInfoPackages } from "./refresh";
 import { infoPackageSendCounts } from "./sendCounts";
 import { infoPackageSettingsComplete, loadInfoPackageSettingsInTransaction } from "./settings";
 
@@ -74,11 +75,6 @@ async function requireRoom(tx: DatabaseTransaction, businessId: string): Promise
 
 async function writeAudit(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string | null; eventType: string; packageId: string; payload: Record<string, unknown> }): Promise<void> {
   await tx.insert(auditLogs).values({ businessId: input.businessId, ...(input.actorUserId ? { actorUserId: input.actorUserId } : {}), eventType: input.eventType, entityType: "info_package", entityId: input.packageId, payload: input.payload });
-}
-
-/** Receptionists read the packages they offer from the business's snapshot, so a change to what they offer refreshes it. */
-export async function refreshSnapshotForInfoPackages(tx: DatabaseTransaction, businessId: string, aggregateId: string, mark: string | number): Promise<void> {
-  await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId, aggregateType: "info_package", aggregateId, dedupeKey: `snapshot:${businessId}:info_package:${aggregateId}:${mark}`, payload: { businessId, reason: "info_package" } });
 }
 
 const summaryColumns = {

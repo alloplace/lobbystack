@@ -246,5 +246,9 @@
     "testLimit": "You can send 10 test emails a day. Try again tomorrow.",
     "deliveryTest": "A test can't be sent again from here. Send a new test from the package.",
     "deliveryNotFound": "This email is no longer in the Sent log. Reload the page."
+  },
+  "callEmails": {
+    "title": "Info packages emailed on this call",
+    "openSent": "Open the Sent tab"
   }
 }

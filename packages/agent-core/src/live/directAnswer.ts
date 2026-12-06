@@ -149,6 +149,8 @@ const FORMATTERS: Record<string, Formatter> = {
   // The REFER waits until GPT-Live has said this, so it goes out at once.
   transferCall: (_input, output) => (output.ok === true && output.transferring === true ? "The call is being transferred to a person at the business now." : undefined),
   searchKnowledge: (_input, output) => knowledgeAnswer(output),
+  // The address is masked, so a misheard one is never spelled out (infoPackages.ts). A refusal says why and what's next, which the agent words.
+  sendInfoPackage: (_input, output) => (output.ok === true ? text(output.status) : undefined),
 };
 
 /** Tools whose successful result GPT-Live can speak without the agent rephrasing it. */

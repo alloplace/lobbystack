@@ -1,3 +1,5 @@
+import { INFO_PACKAGE_SEND_LIMITS } from "@lobbystack/shared";
+
 import { enforceFixedWindow, fixedWindowLimit, type FixedWindowLimit } from "./fixed-window-limit";
 
 const minute = 60;
@@ -39,6 +41,19 @@ export async function enforceWidgetRateLimits(input: Parameters<typeof buildWidg
   const result = await enforceFixedWindow(buildWidgetRateLimits(input));
   if (result.allowed) return result;
   return { ...result, code: result.status === 429 ? "widget_rate_limited" : "widget_rate_limit_unavailable" };
+}
+
+/**
+ * Whether a website visitor may ask the receptionist for another package
+ * email: 3 an hour for the visitor and 10 for their IP address, at each
+ * business, counted before the domain's own limits
+ * (docs/features/info-packages.md#limits). Only a request that is otherwise
+ * ready to send counts. Redis missing or failing in production says no.
+ */
+export async function allowInfoPackageRequest(input: { businessId: string; visitorId: string; ipHash?: string | undefined }): Promise<boolean> {
+  const limits = [limit("package-visitor-hour", `${input.businessId}:${input.visitorId}`, INFO_PACKAGE_SEND_LIMITS.perVisitorPerHour, hour, "rate_limit_package_visitor")];
+  if (input.ipHash) limits.push(limit("package-ip-hour", `${input.businessId}:${input.ipHash}`, INFO_PACKAGE_SEND_LIMITS.perIpPerHour, hour, "rate_limit_package_ip"));
+  return (await enforceFixedWindow(limits)).allowed;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;

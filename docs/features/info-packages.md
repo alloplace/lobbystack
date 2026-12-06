@@ -2,16 +2,16 @@
 
 An info package is a set of files and links a business prepares once, such as a price list, a brochure and a link to its booking page, with the email that carries them. When a caller or a website visitor asks for one, the receptionist takes their email address and the package arrives within minutes, with a link to a page that holds the documents.
 
-The feature is being built in parts on the branch `develop/autoresponder`, cut from `develop/r3` at `3bf403f5` and kept apart from it for testing: it merges nowhere until the maintainer approves it by hand. It is off unless `PACKAGES_ENABLED` is set ([switch info packages on](#switch-info-packages-on)), and its migrations are `0167` and `0168`. This page describes what the branch holds, checked against `develop/autoresponder` at `0811c0ad` with part 2's changes.
+The feature is being built in parts on the branch `develop/autoresponder`, cut from `develop/r3` at `3bf403f5` and kept apart from it for testing: it merges nowhere until the maintainer approves it by hand. It is off unless `PACKAGES_ENABLED` is set ([switch info packages on](#switch-info-packages-on)), and its migrations are `0167` and `0168`. This page describes what the branch holds, checked against `develop/autoresponder` at `d43a6ef3` with part 3's changes.
 
-**So far:** part 1, the library: the **Info packages** page, a package's editor, the business's [sending settings](#fill-in-the-sending-settings) and the [plan limits](#plan-limits). Part 2, sending: a request [checked against six limits](#limits) and saved with a job for the worker, [the email](#the-email) in the person's language through Resend's API or SMTP, [a download page and unsubscribing](#links-and-unsubscribing) by signed links, [the Sent log](#the-sent-log) with **Send again** and **Turn link off**, and [a test email](#send-a-test-email) from the editor. The receptionist doesn't offer packages yet, and [two parts are still to build](#know-what-is-still-to-build).
+**So far:** part 1, the library: the **Info packages** page, a package's editor, the business's [sending settings](#fill-in-the-sending-settings) and the [plan limits](#plan-limits). Part 2, sending: a request [checked against six limits](#limits) and saved with a job for the worker, [the email](#the-email) in the person's language through Resend's API or SMTP, [a download page and unsubscribing](#links-and-unsubscribing) by signed links, [the Sent log](#the-sent-log) with **Send again** and **Turn link off**, and [a test email](#send-a-test-email) from the editor. Part 3, the receptionist: the packages each receptionist offers, and [a package asked for on a call or in a chat](#offer-a-package-on-a-call-or-in-a-chat), with a spoken address read back before it is sent. [Part 4 is still to build](#know-what-is-still-to-build).
 
 ## Switch info packages on
 
 | Variable | Where | What it does |
 | --- | --- | --- |
 | `PACKAGES_ENABLED` | The admin and the worker, the same | `true` shows **Info packages** in the sidebar, below **Questions**, and opens its pages and routes. Off, the sidebar has no link, every `/agent/packages` page and `/api/packages…` route answers 404, and the worker marks any email still waiting as not sent (`packages_off`) |
-| `RESEND_API_KEY` | The worker | Sends package emails through [Resend's HTTP API](../providers/resend.md#send-info-package-emails-through-resends-api), which hands back each email's ID. Without it they go through the SMTP settings the other emails use, and without those each package email is marked as not sent (`email_off`) |
+| `RESEND_API_KEY` | The worker | Sends package emails through [Resend's HTTP API](../providers/resend.md#send-info-package-emails-through-resends-api), which hands back each email's ID. Without it they go through the SMTP settings the other emails use, and without those each package email is marked as not sent (`email_off`), which the worker warns of in its log as it starts |
 | `PACKAGE_EMAIL_FROM` | The worker | The address package emails come from. Unset, `EMAIL_FROM`'s. Better an address on a sending subdomain of its own, such as `packages@send.example.com`, so complaints about a business's packages can't hurt sign-in emails |
 | `PACKAGE_EMAILS_PER_HOUR` | The admin and the worker, the same | The most package emails the deployment sends in an hour, every business together. Unset, 500; a whole number from 1 to 100,000 |
 
@@ -46,6 +46,32 @@ What each plan allows, kept beside billing and never in it: nothing here is a pr
 
 A month is a calendar month in UTC. Test emails and emails that were never sent don't count.
 
+## Offer a package on a call or in a chat
+
+The business's snapshot lists, for each receptionist, the packages it offers (`packages/domain/src/server/infoPackages/snapshot.ts`): those that are on, with a subject and at least one link or stored file, the ones chosen for it first, then those for every receptionist, by name, 10 at most. A receptionist offers none while the switch is off, while the business's sending is paused or its settings are incomplete, or when its plan sends no package email. Switching a package on, pausing it, saving one that is on, saving the sending settings and resuming sending each refresh the snapshot, so a call or chat that starts after them offers what changed.
+
+A receptionist that offers packages has the `sendInfoPackage` tool (`packages/agent-core/src/infoPackages.ts`) on website chats, phone calls and browser calls, but not on a prospect demo or on a call or chat that runs a survey.
+
+| Input | What it holds |
+| --- | --- |
+| `packageName` | One of the receptionist's packages, from a list the snapshot gives, so the model can't make one up |
+| `email` | The address the person confirmed |
+| `firstName` | Optional. Only a name of letters reaches the email |
+| `request` | `asked`, or `accepted_offer` when the person said yes to the offer |
+| `addressConfirmed` | True only after the address was repeated back and the person said it's right. Without it nothing is sent |
+| `language` | The conversation's language, for the email's fixed words. Left out, the business's |
+| `evidence` | Optional. What the person said when they asked, kept with the email |
+
+The request finds the call's or the chat's contact and conversation (`receptionist.ts`), so a blocked contact gets nothing, an empty contact email is filled, and the [limits](#limits) count the conversation. The tool answers with facts only: the email is on its way to an address shown as `s•••@example.com`, should arrive within minutes and may be in the spam folder; or why it can't be sent and the next step, usually to take a message. It never says that an address unsubscribed or which limit ran out.
+
+- **In a chat,** the receptionist's instructions list the packages, each with its **When to offer** line and what it holds. It offers a package when the visitor asks about something the package covers, asks for their address saying it's only for this package, repeats the address back ("I'll send it to jane@example.com. Is that right?") and sends after a yes. With two packages that could match it asks which one, and with none it offers nothing.
+- **On a call,** GPT-Live's instructions list the packages among the backend's tools, with a rule for the address: the caller spells it, GPT-Live reads it back in two parts, the part before the @ letter by letter, uses the caller's corrections, and hands the send to the backend only after a yes. After two unclear tries it offers to take a message. The backend sends only when the request says the caller confirmed the address, and GPT-Live speaks a queued email's answer as it is, with no second model step.
+- **A website visitor** can ask for 3 package emails an hour, and an IP address for 10, at each business (`allowInfoPackageRequest` in `apps/admin/src/lib/widget-policy.ts`). Only a request otherwise ready to send counts. Without Redis in production, a chat sends none.
+
+Each request logs `info_package.requested` with `businessId`, `channel`, the call's or the chat's ID, `packageId`, `request` and `outcome`: `queued`, a refusal's reason, `not_confirmed`, `invalid_email` or `visitor_limit`. The line never has the address or the name.
+
+A call's page lists the package emails the call asked for under its events, each with its address and status, and a link to the **Sent** tab.
+
 ## Know who can do what
 
 - **Every member** reads the packages, a package's editor and the Sent log.
@@ -54,7 +80,7 @@ A month is a calendar month in UTC. Test emails and emails that were never sent 
 
 ## Sending
 
-A package email starts as a request: from the receptionist (part 3), from **Send a test to me** in the editor, or from **Send again** in the Sent log. `requestInfoPackageSendInTransaction` (`packages/domain/src/server/infoPackages/sending.ts`) checks it in the business's transaction, holding the business's sends until the transaction ends so two requests can't both take the last place under a limit:
+A package email starts as a request: from the receptionist [on a call or in a chat](#offer-a-package-on-a-call-or-in-a-chat), from **Send a test to me** in the editor, or from **Send again** in the Sent log. `requestInfoPackageSendInTransaction` (`packages/domain/src/server/infoPackages/sending.ts`) checks it in the business's transaction, holding the business's sends until the transaction ends so two requests can't both take the last place under a limit:
 
 1. The package must be on, or for a test anything but archived, with a subject and something to send, and offered by the receptionist that asks.
 2. The business's sending must not be paused, and its settings must be filled in.
@@ -80,7 +106,7 @@ Six limits keep one business, one person or the whole deployment from sending to
 | Test emails | 10 a day for each business | `test_limit` |
 | The deployment | 500 an hour, or `PACKAGE_EMAILS_PER_HOUR` | `deployment_limit` |
 
-A test email counts only against its own limit and the deployment's hour. The counts across businesses go through `app.info_package_send_counts`, a function that answers two numbers, so no business can read another's emails. Part 3 adds two limits the website chat counts in Redis before it asks: 3 package emails an hour for a visitor and 10 for an IP address.
+A test email counts only against its own limit and the deployment's hour. The counts across businesses go through `app.info_package_send_counts`, a function that answers two numbers, so no business can read another's emails. A website chat also counts, in Redis before it asks, 3 package emails an hour for a visitor and 10 for an IP address ([in a chat](#offer-a-package-on-a-call-or-in-a-chat)).
 
 The dashboard's routes answer a refusal with 404 `not_found` while the switch is off, 409 `info_package_not_ready`, `info_package_paused`, `info_package_unsubscribed` or `info_package_blocked`, 400 `invalid_email`, and 429 `info_package_rate_limited`, `info_package_monthly_limit` or `info_package_test_limit`.
 
@@ -139,9 +165,12 @@ Every business table has forced row-level security. Deleting a call, a chat or a
 - `packages/providers/src/email/infoPackageEmail.test.ts` and `packageMailer.test.ts`: the email in four languages, and Resend's API and SMTP.
 - `apps/worker/src/infoPackageSend.test.ts`: the job's checks, sending, retries and failures.
 - The admin's route tests under `app/d`, `app/u` and `app/api/package-deliveries`, `live-package-sent-surface.test.tsx`, and `scripts/packages-setting.test.ts` for the variables.
+- `packages/domain/src/server/infoPackages/offering.integration.test.ts`, on PostgreSQL: each receptionist's packages in the snapshot, its refresh, and a package asked for on a call or in a chat.
+- `packages/agent-core/src/infoPackages.test.ts`: who gets the tool, what it sends and answers, what it logs, the chat's and GPT-Live's instructions, and the answer GPT-Live hears. `apps/admin/src/lib/widget-policy.test.ts` counts the visitor's limits, and `call-package-emails.test.tsx` the call page's list.
+- Four call scenarios in `scripts/voice/scenarios.ts`, run with `pnpm voice:eval --scenario packages` ([voice testing](../voice/testing.md#check-an-info-package-call)): a caller who asks, one who corrects a letter, one who turns the offer down and one who asks for a package that doesn't exist. They need an OpenAI key, and haven't run yet.
 
 ## Know what is still to build
 
-- **Part 3, the receptionist:** the packages each receptionist offers in the business's snapshot, a `sendInfoPackage` tool for website chats and calls, a call spelling the address and reading it back before sending, the visitor's and the IP address's limits, and call scenarios for `pnpm voice:eval`.
+- **Trying part 3 against GPT-Live:** the four call scenarios and a real call need an OpenAI key, and a chat on a deployment with the switch on.
 - **Part 4, the guards:** Resend's webhook marking emails delivered, bounced or marked as spam, a hard bounce or a complaint adding the address to the deployment's list, a business paused when more than 5% of 20 or more emails bounce or 2 draw complaints in 7 days, with the owner and the operator told, a line under **Settings > Usage**, and deleting old emails after their 30 or 365 days.
 - Follow-up emails stay out, as the design recommends, until a lawyer has read them against CASL.

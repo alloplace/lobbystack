@@ -3,6 +3,7 @@ import { stepCountIs, ToolLoopAgent, type LanguageModel, type StopCondition, typ
 import type { AiTraceStep } from "@lobbystack/domain";
 import { reportError, withOpenSpan } from "@lobbystack/telemetry/node";
 
+import { infoPackageGuidance } from "./infoPackages";
 import { buildAgentInstructions } from "./instructions";
 import { directToolAnswer } from "./live/directAnswer";
 import { surveyChatInstructions } from "./surveyChat";
@@ -55,14 +56,14 @@ export function withToolSpans(tools: ToolSet): ToolSet {
 
 /**
  * The instructions createReceptionistAgent gives its model, so an AI debug
- * trace can keep them. A website chat that runs a survey ends them with the
- * survey as this message finds it: the part that changes from one message to
- * the next comes last.
+ * trace can keep them. The info packages it offers come after the business's
+ * facts. A website chat that runs a survey ends them with the survey as this
+ * message finds it: the part that changes from one message to the next comes last.
  */
 export function receptionistInstructions(input: { context: AgentToolContext; extraInstructions?: string | undefined }): string {
   const { context } = input;
   const survey = context.channel === "web_chat" && context.surveyChat ? surveyChatInstructions(context.snapshot.displayName, context.surveyChat) : "";
-  return [buildAgentInstructions(context.snapshot, context.channel, { intakeOnly: context.intakeOnly ?? false, endsCalls: context.callControl !== undefined, keypad: context.callControl?.collectPasscode !== undefined, liveChat: offersLiveChat(context), ...(context.callerPhone ? { callerPhone: context.callerPhone } : {}) }), input.extraInstructions, survey].filter(Boolean).join("\n\n");
+  return [buildAgentInstructions(context.snapshot, context.channel, { intakeOnly: context.intakeOnly ?? false, endsCalls: context.callControl !== undefined, keypad: context.callControl?.collectPasscode !== undefined, liveChat: offersLiveChat(context), ...(context.callerPhone ? { callerPhone: context.callerPhone } : {}) }), infoPackageGuidance(context), input.extraInstructions, survey].filter(Boolean).join("\n\n");
 }
 
 type StepWithTools = { text?: string; toolCalls: ReadonlyArray<{ toolName: string; input?: unknown }>; toolResults: ReadonlyArray<{ toolName: string; output?: unknown }> };
