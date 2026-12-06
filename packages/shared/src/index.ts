@@ -12,6 +12,7 @@ import { widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
 export * from "./receptionists";
 export * from "./surveys";
+export * from "./infoPackages";
 export { csvCell, csvDocument, type CsvCell } from "./csv";
 export * from "./branding";
 export * from "./brandLinks";

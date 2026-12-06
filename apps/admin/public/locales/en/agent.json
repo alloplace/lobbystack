@@ -224,6 +224,10 @@
       "title": "Questions",
       "description": "Questions your receptionist couldn't answer. Each answer becomes knowledge it uses from then on."
     },
+    "packages": {
+      "title": "Info packages",
+      "description": "Files and links your receptionist emails to people who ask for them."
+    },
     "services": {
       "title": "Services",
       "description": "Service details your receptionist can use to explain offerings and help book the right appointment.",

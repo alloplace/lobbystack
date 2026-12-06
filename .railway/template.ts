@@ -129,6 +129,8 @@ export default defineRailway((ctx) => {
       SURVEY_ENABLED: "false",
       // The Surveys page's template library; off until the templates' wording is reviewed.
       SURVEY_TEMPLATES_ENABLED: "false",
+      // Info packages: the sidebar link, its pages and the receptionist's offer; off until set. The worker takes the same value.
+      PACKAGES_ENABLED: "false",
       // GPT-Live answers browser and phone calls; the worker runs each call.
       LIVE_PROTOTYPE_ENABLED: "true",
       WORKER_INTERNAL_URL: "http://${{worker.RAILWAY_PRIVATE_DOMAIN}}:3002",
@@ -173,6 +175,8 @@ export default defineRailway((ctx) => {
       ...providers,
       PORT: "3002",
       LIVE_PROTOTYPE_ENABLED: "true",
+      // Info packages: the worker sends package emails and offers packages on calls only when the admin's switch is on.
+      PACKAGES_ENABLED: "${{admin.PACKAGES_ENABLED}}",
       // Optional user input for phone calls: the Twilio Elastic SIP trunk that
       // sends calls to OpenAI. New numbers can't be provisioned without it.
       // See docs/voice/runtime.md.

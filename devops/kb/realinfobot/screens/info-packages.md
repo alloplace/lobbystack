@@ -1,0 +1,100 @@
+# The Info packages screen in the RealInfoBot app
+
+Keep packages of files and links your receptionists email to callers and website visitors who ask for them, fill in the sending settings, and follow every package email in the Sent log.
+
+- Where to find it: Sidebar > Agent > Info packages
+- Who can use it: Everyone on the team can see the packages, the sending settings and the Sent log. Only owners and admins can add, switch on, pause, archive, restore or delete a package, change the sending settings, resume sending, send a package again or turn a link off.
+- Address: https://ca.realinfobot.com/agent/packages
+
+## What the Info packages screen is for
+
+An info package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files.
+
+Each package says when to offer it in one line, and which receptionists offer it. The receptionist only sends a package you made, to an address the person confirmed, and on a call it spells the address back before it sends.
+
+This screen lists your packages with what each is doing, and holds the **Sending settings** every package email goes out under. **Sent** lists every package email.
+
+## What you see on the Info packages screen
+
+- **Packages and Sent**: The two views at the top. **Packages** shows the library and the sending settings; **Sent** shows every package email.
+- **Plan line**: Under the introduction: how many packages the business keeps, how much room its files use and how many package emails went out this month, each against what your plan allows. A plan without info packages says so instead.
+- **Show**: Chooses which packages the list shows: **Packages in use**, the ones that aren't archived, or **Archived packages**.
+- **New package**: Opens the form for a new package. Only owners and admins see this button, and only on a plan that includes info packages.
+- **Packages table**: One row for each package, the newest first. **Package** shows its name, which opens it, and its "When to offer" line. **Status** shows **Draft**, **On**, **Paused** or **Archived**. **Offered by** shows **Every receptionist** or the receptionists chosen. **Files and links** counts its items, and **Sent this month** its emails this month, tests aside.
+- **More options**: The menu at the end of each row, for owners and admins: **Edit**, **Switch on** or **Pause**, **Archive** and **Delete**. An archived package's menu has **Restore** and **Delete**.
+
+## What you see on the Info packages screen (continued)
+
+- **Sending settings**: The card under the table. Every package email goes out under these settings, and a package can't be switched on until the sender name, reply-to email and mailing address are filled in. When package emails were paused because too many bounced or were marked as spam, the card says why and offers **Resume sending**.
+- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** the call or chat it came from with a link to it, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed, or failed, and **Downloads** how many times its files were downloaded. The menu at the end of a row has **Send again** and **Turn link off**.
+
+## New package, on the Info packages screen
+
+The form that opens from **New package**.
+
+- **Name** (Required): What callers and visitors hear and read, such as "Move-in package". Up to 80 characters, and not the name of another package in use.
+- **When to offer** (Optional): One line on when the receptionist offers the package, such as "when someone asks about move-in day, the elevator or building rules". Up to 300 characters.
+
+## Sending settings, on the Info packages screen
+
+- **Sender name** (Required): The name package emails come from, followed by "via" and the app's name. It starts as the business's name.
+- **Reply-to email** (Required): The inbox that gets replies to a package email.
+- **Mailing address** (Required): Shown at the bottom of every package email, as anti-spam law asks. It starts as the address on your public page, if you have one.
+- **Contact line** (Optional): A phone number, email or website people can reach the business at, shown beside the mailing address.
+- **Privacy policy link** (Optional): An address that starts with `https://`, linked from the email and the download page.
+
+## How to get ready to send packages, on the Info packages screen
+
+1. Open **Info packages** in the sidebar.
+2. In **Sending settings**, check the **Sender name**, enter a **Reply-to email** and the **Mailing address**, and select **Save settings**.
+
+## How to add a package, on the Info packages screen
+
+1. Select **New package**.
+2. Enter a **Name** and a **When to offer** line, and select **Add package**.
+3. The package opens as a draft that no receptionist offers. Add its files and links and its email there, then select **Switch on**.
+
+## How to pause a package, on the Info packages screen
+
+1. Open **More options** at the end of the package's row and select **Pause**.
+2. Receptionists stop offering it. To offer it again, select **Switch on** in the same menu.
+
+## How to archive a package you no longer offer, on the Info packages screen
+
+1. Open **More options** at the end of the package's row and select **Archive**.
+2. Confirm with **Archive**. Links already emailed keep working until they expire.
+
+## How to send a package again, on the Info packages screen
+
+1. Select **Sent** at the top of the screen.
+2. Open **More options** at the end of the email's row and select **Send again**. The person gets a new email with a new link.
+
+## How to stop a link from working, on the Info packages screen
+
+1. Select **Sent** at the top of the screen.
+2. Open **More options** at the end of the email's row and select **Turn link off**. The email's download page then says the link no longer works.
+
+## Good to know about the Info packages screen
+
+- Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month. Archived packages don't count.
+- A package that was ever sent can't be deleted, only archived, so its sends stay in the Sent log.
+- Each package goes once per call or chat, and the same address gets the same package at most once a day. A person who unsubscribes gets no more packages from the business.
+- Every package email names the business, shows the mailing address and has an unsubscribe link.
+- The Sent log keeps each email for 30 days on the free plan and for a year on paid plans.
+- When too many package emails bounce or are marked as spam, sending pauses for the whole business until an owner or admin selects **Resume sending**.
+
+## Why isn't Info packages in the sidebar? (Info packages screen)
+
+Info packages show only where the app offers them. Where it doesn't, nobody on the team has the **Info packages** link or its screens, whatever their role.
+
+## Why can't I see the New package button? (Info packages screen)
+
+Only owners and admins can add packages, and only on a plan that includes them. The plan line under the introduction says when yours doesn't.
+
+## Why does Switch on fail? (Info packages screen)
+
+A package needs an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in. Open the package: the top of the screen lists what it still needs.
+
+## A package email says Not sent: unsubscribed. What happened? (Info packages screen)
+
+The person used the unsubscribe link in an earlier package email from the business, so no more packages go to that address.

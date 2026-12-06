@@ -237,6 +237,10 @@
       "title": "Pitanja",
       "description": "Pitanja na koja recepcioner nije znao odgovor. Svaki odgovor postaje znanje koje recepcioner nadalje koristi."
     },
+    "packages": {
+      "title": "Informativni paketi",
+      "description": "Fajlovi i linkovi koje recepcioner šalje imejlom ljudima koji ih zatraže."
+    },
     "services": {
       "title": "Usluge",
       "description": "Detalji o uslugama koje recepcioner koristi da objasni ponudu i pomogne da se zakaže pravi termin.",

@@ -48,6 +48,8 @@ const uploadContentTypes = {
   attachment: new Set(["text/plain", "application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif", "audio/mpeg", "audio/ogg", "audio/wav", "audio/webm"]),
   recording: new Set(["audio/mpeg", "audio/ogg", "audio/wav", "audio/webm"]),
   export: new Set(["application/json", "text/csv", "application/zip"]),
+  // Info package files, which people download from an emailed link: PDF, Word, PNG and JPEG.
+  package: new Set(["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png"]),
 } as const;
 
 export type UploadPurpose = keyof typeof uploadContentTypes;
@@ -60,8 +62,8 @@ export function isAllowedUploadContentType(purpose: string, contentType: string)
 
 export const uploadCreateRequestSchema = z.object({
   businessId: z.guid(),
-  // Browsers only upload knowledge documents; other purposes are written server side.
-  purpose: z.enum(["knowledge"]),
+  // Browsers upload knowledge documents and info package files; other purposes are written server side.
+  purpose: z.enum(["knowledge", "package"]),
   fileName: z.string().min(1).max(255),
   contentType: z.string().min(1).max(255),
   length: z.number().int().positive().max(500_000_000),

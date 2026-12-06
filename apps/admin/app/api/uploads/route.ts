@@ -4,6 +4,7 @@ import { createObjectDownload, createUpload, finalizeUpload, readKnowledgeAudien
 import { uploadCreateRequestSchema, uploadDownloadRequestSchema, uploadFinalizeRequestSchema } from "@lobbystack/contracts";
 import { asApiResponse, readJson, requireApiSession } from "@/lib/api-helpers";
 import { createDomainContext } from "@/lib/domain-context";
+import { requirePackagesEnabled } from "@/lib/packages-setting";
 import { getStorageProvider } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   try {
     const session = await requireApiSession(request);
     const body = uploadCreateRequestSchema.parse(await readJson(request));
+    // Info package files exist only where packages are on.
+    if (body.purpose === "package") requirePackagesEnabled();
     return NextResponse.json(await createUpload(createDomainContext(), { ...body, userId: session.user.id, ...(body.checksum !== undefined ? { checksum: body.checksum } : {}) }, getStorageProvider()), { status: 201 });
   } catch (error) { return asApiResponse(error); }
 }

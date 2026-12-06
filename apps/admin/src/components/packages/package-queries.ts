@@ -1,0 +1,97 @@
+import type { InfoPackageAudience, InfoPackageStatus } from "@lobbystack/shared";
+
+import { requestJson } from "@/lib/request-json";
+
+// What the Info packages pages read from /api/packages and
+// /api/package-settings, the addresses they call and the keys their queries
+// are cached under (docs/features/info-packages.md).
+
+export type PackageFile = { id: string; fileName: string; contentType: string; sizeBytes: number | null };
+export type PackageItem = { id: string; position: number; displayName: string; kind: "file" | "link"; url: string | null; file: PackageFile | null };
+export type PackageIssue = "no_subject" | "no_items" | "no_receptionists" | "settings_incomplete";
+
+/** A package as GET /api/packages lists it. */
+export type PackageRow = {
+  id: string;
+  name: string;
+  offerWhen: string;
+  status: InfoPackageStatus;
+  audience: InfoPackageAudience;
+  receptionistIds: string[];
+  itemCount: number;
+  sentThisMonth: number;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+};
+
+/** A package with its files and links, as GET /api/packages/<id> gives it. */
+export type PackageDetail = PackageRow & {
+  emailSubject: string;
+  emailBody: string;
+  linkDays: number;
+  attachFiles: boolean;
+  revision: number;
+  items: PackageItem[];
+  everSent: boolean;
+  issues: PackageIssue[];
+};
+
+export type PackageUsage = {
+  limits: { plan: string; packages: number | null; storageBytes: number | null; emailsPerMonth: number | null; retentionDays: number };
+  packages: number;
+  storageBytes: number;
+  emailsThisMonth: number;
+};
+
+export type PackageSettings = {
+  senderName: string;
+  replyTo: string;
+  mailingAddress: string;
+  contactLine: string;
+  privacyUrl: string | null;
+  pausedAt: string | null;
+  pausedReason: string | null;
+  saved: boolean;
+  suggested: { senderName: string; mailingAddress: string };
+};
+
+export type PackageListView = "current" | "archived";
+export type PackageAction = "activate" | "pause" | "archive" | "restore";
+
+const withBusiness = (path: string, businessId: string, extra: Record<string, string> = {}) => `${path}?${new URLSearchParams({ businessId, ...extra }).toString()}`;
+
+export const packagesQueryKey = (businessId: string | undefined) => ["packages", businessId] as const;
+export const packageListsQueryKey = (businessId: string | undefined) => [...packagesQueryKey(businessId), "list"] as const;
+export const packageListQueryKey = (businessId: string | undefined, view: PackageListView) => [...packageListsQueryKey(businessId), view] as const;
+export const packageQueryKey = (businessId: string | undefined, packageId: string) => [...packagesQueryKey(businessId), "package", packageId] as const;
+export const packageSettingsQueryKey = (businessId: string | undefined) => [...packagesQueryKey(businessId), "settings"] as const;
+
+export const packagesUrl = (businessId: string, view?: PackageListView) => withBusiness("/api/packages", businessId, view === "archived" ? { view } : {});
+export const packageUrl = (businessId: string, packageId: string) => withBusiness(`/api/packages/${encodeURIComponent(packageId)}`, businessId);
+export const packageSettingsUrl = (businessId: string) => withBusiness("/api/package-settings", businessId);
+
+/** The dashboard page of one package's editor. */
+export const packageEditorPath = (packageId: string) => `/agent/packages/${encodeURIComponent(packageId)}`;
+export const PACKAGES_PATH = "/agent/packages";
+
+export async function fetchPackages(businessId: string, view: PackageListView): Promise<{ packages: PackageRow[]; usage: PackageUsage }> {
+  return await requestJson(packagesUrl(businessId, view));
+}
+
+export async function fetchPackage(businessId: string, packageId: string): Promise<{ package: PackageDetail }> {
+  return await requestJson(packageUrl(businessId, packageId));
+}
+
+export async function fetchPackageSettings(businessId: string): Promise<{ settings: PackageSettings }> {
+  return await requestJson(packageSettingsUrl(businessId));
+}
+
+/** "2.4 MB", for file sizes and the plan's room. */
+export function formatBytes(bytes: number, locale: string): string {
+  const units = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return new Intl.NumberFormat(locale, { style: "unit", unit: units[unit], unitDisplay: "short", maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value);
+}

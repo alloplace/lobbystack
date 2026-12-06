@@ -17,6 +17,7 @@ import {
   ListChecks,
   MessageCircleQuestionMark,
   MessageSquareMore,
+  PackageOpen,
   Phone,
   Settings,
   Users,
@@ -52,6 +53,8 @@ import { useOpenUpgradePlanDialog } from "./upgrade-plan-dialog-context";
 
 type DashboardShellProps = {
   children: React.ReactNode;
+  /** Whether PACKAGES_ENABLED is on, which the layout reads on the server: the Info packages link shows only then. */
+  packages?: boolean;
   /** Whether SURVEY_ENABLED is on, which the layout reads on the server: the Surveys link shows only then. */
   surveys?: boolean;
   user: {
@@ -76,7 +79,7 @@ function getSidebarDefaultOpen(): boolean {
   return value?.split("=")[1] !== "false";
 }
 
-export function DashboardShell({ children, surveys = false, user }: DashboardShellProps) {
+export function DashboardShell({ children, packages = false, surveys = false, user }: DashboardShellProps) {
   const { t } = useTranslation("common");
   const pathname = usePathname();
   const contentScrollRef = useRef<HTMLElement>(null);
@@ -98,7 +101,7 @@ export function DashboardShell({ children, surveys = false, user }: DashboardShe
         defaultOpen={getSidebarDefaultOpen()}
         style={{ "--sidebar-width": "16rem" } as React.CSSProperties}
       >
-        <ReplacementSidebar surveys={surveys} user={user} />
+        <ReplacementSidebar packages={packages} surveys={surveys} user={user} />
         <SidebarInset
           ref={contentScrollRef}
           className="@container/content min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain has-data-[layout=fixed]:h-full peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100%-(var(--spacing)*4))]"
@@ -127,7 +130,7 @@ function BillingBanner() {
   return <BillingPastDueBanner businessId={business.businessId} plan={billing.data.account.plan} subscriptionState={billing.data.account.subscriptionState} permissions={billing.data.permissions} />;
 }
 
-function ReplacementSidebar({ surveys, user }: Pick<DashboardShellProps, "surveys" | "user">) {
+function ReplacementSidebar({ packages, surveys, user }: Pick<DashboardShellProps, "packages" | "surveys" | "user">) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { t } = useTranslation(["nav", "settings", "agent"]);
@@ -142,6 +145,7 @@ function ReplacementSidebar({ surveys, user }: Pick<DashboardShellProps, "survey
     { label: t("agent:sections.receptionists.title"), href: "/agent/receptionists", icon: Headset },
     { label: t("agent:sections.knowledge.title"), href: "/agent/knowledge", icon: BookText },
     { label: t("agent:sections.questions.title"), href: "/agent/questions", icon: MessageCircleQuestionMark },
+    ...(packages ? [{ label: t("agent:sections.packages.title"), href: "/agent/packages", icon: PackageOpen }] : []),
     { label: t("agent:sections.services.title"), href: "/agent/services", icon: Blocks },
     { label: t("agent:sections.rules.title"), href: "/agent/rules", icon: Workflow },
     ...(surveys ? [{ label: t("agent:sections.surveys.title"), href: "/agent/surveys", icon: ListChecks }] : []),

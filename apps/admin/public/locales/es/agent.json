@@ -237,6 +237,10 @@
       "title": "Preguntas",
       "description": "Preguntas que su recepcionista no supo responder. Cada respuesta se convierte en conocimiento que usará a partir de entonces."
     },
+    "packages": {
+      "title": "Paquetes de información",
+      "description": "Archivos y enlaces que tu recepcionista envía por correo a quienes los piden."
+    },
     "services": {
       "title": "Servicios",
       "description": "Detalles de los servicios que su recepcionista puede usar para explicar su oferta y ayudar a reservar la cita adecuada.",

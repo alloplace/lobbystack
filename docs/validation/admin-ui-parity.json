@@ -521,6 +521,18 @@
       "comparison": "port-baseline"
     },
     {
+      "path": "/agent/packages",
+      "fixtureState": "operator",
+      "state": "default",
+      "comparison": "port-baseline"
+    },
+    {
+      "path": "/agent/packages/[packageId]",
+      "fixtureState": "operator",
+      "state": "not-found",
+      "comparison": "port-baseline"
+    },
+    {
       "path": "/integrations",
       "fixtureState": "operator",
       "state": "default",

@@ -11,6 +11,7 @@ import { isAllowedUploadContentType } from "@lobbystack/contracts";
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import type { DomainContext } from "./context";
 import { contentExpiryForPlan, isContentRetentionEnabled, resolveBusinessBillingPlan } from "./contentRetentionPolicy";
+import { requireInfoPackageStorageRoom } from "./infoPackages/limits";
 import { loadBusinessPlanLimits } from "./usage";
 
 export type StorageProvider = {
@@ -31,8 +32,10 @@ export async function createUpload(
 ): Promise<{ objectId: string; key: string; url: string; headers?: Record<string, string> }> {
   const planned = planUpload(input);
   await withBusinessTransaction(context.db, { ...input, actorType: "operator" }, async (tx) => {
-    if (input.purpose === "knowledge") await requireBusinessAdmin(tx, input);
+    if (input.purpose === "knowledge" || input.purpose === "package") await requireBusinessAdmin(tx, input);
     else await requireBusinessMembership(tx, input);
+    // A package file past the plan's room is refused before its bytes are sent.
+    if (input.purpose === "package") await requireInfoPackageStorageRoom(tx, input.businessId, input.length);
     await insertPendingUploadInTransaction(tx, { ...input, ...planned });
   });
   const upload = await storage.createUpload({ key: planned.key, contentType: input.contentType, length: input.length, ...(input.checksum !== undefined ? { checksum: input.checksum } : {}) });
@@ -43,7 +46,7 @@ export async function createUpload(
 export function planUpload(input: { businessId: string; purpose: string; fileName: string; contentType: string; length: number; checksum?: string | undefined }): { objectId: string; key: string } {
   if (!isAllowedUploadContentType(input.purpose, input.contentType)) throw new Error(`Content type is not allowed for ${input.purpose} uploads.`);
   if (input.purpose === "knowledge" && !input.checksum) throw new Error("Knowledge uploads require a SHA-256 checksum.");
-  if (input.purpose === "knowledge" && input.length > KNOWLEDGE_UPLOAD_MAX_BYTES) throw new Error("Documents must be 25 MB or smaller.");
+  if ((input.purpose === "knowledge" || input.purpose === "package") && input.length > KNOWLEDGE_UPLOAD_MAX_BYTES) throw new Error("Documents must be 25 MB or smaller.");
   const objectId = randomUUID();
   const name = input.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
   // A name of only dots, such as "..", would be read as a path step rather than a file.
@@ -102,6 +105,11 @@ export async function completeUploadInTransaction(
     // The limit counts indexed text, which indexing checks once it's extracted.
     // Refuse here only when the plan is already full.
     if (limit !== null && await getKnowledgeStorageUsageBytes(tx, input.businessId) >= limit) throw new KnowledgeStorageLimitError(limit);
+  }
+  if (input.purpose === "package") {
+    await tx.select({ id: businesses.id }).from(businesses).where(eq(businesses.id, input.businessId)).for("update");
+    // The pending row already counts the file's length.
+    await requireInfoPackageStorageRoom(tx, input.businessId, metadata.length, { counted: true });
   }
   const finalized = await tx.update(storageObjects).set({ status: "ready", contentLength: metadata.length, contentType: metadata.contentType, ...(metadata.checksum ? { checksum: metadata.checksum } : {}), updatedAt: new Date() }).where(and(eq(storageObjects.id, input.objectId), eq(storageObjects.businessId, input.businessId), eq(storageObjects.status, "pending"))).returning({ id: storageObjects.id });
   if (!finalized.length) throw new Error("Upload is missing or already finalized.");

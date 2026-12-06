@@ -237,6 +237,10 @@
       "title": "Questions",
       "description": "Les questions auxquelles votre réceptionniste n'a pas su répondre. Chaque réponse devient une connaissance qu'elle utilise ensuite."
     },
+    "packages": {
+      "title": "Lots d'information",
+      "description": "Des fichiers et des liens que votre réceptionniste envoie par courriel aux personnes qui les demandent."
+    },
     "services": {
       "title": "Services",
       "description": "Détails des services que votre réceptionniste peut utiliser pour expliquer vos offres et aider à réserver le bon rendez-vous.",

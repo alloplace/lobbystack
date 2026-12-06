@@ -44,6 +44,7 @@ export * from "./conversationTranslations";
 export * from "./demos";
 export * from "./feedback";
 export * from "./email";
+export * from "./infoPackages";
 export * from "./knowledge";
 export * from "./knowledgeAudience";
 export * from "./snapshotKnowledge";
