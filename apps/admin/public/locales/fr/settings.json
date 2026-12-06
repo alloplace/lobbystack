@@ -63,6 +63,12 @@
       "empty": "Aucun widget pour le moment.",
       "emptyHint": "Créez-en un pour ajouter un clavardage ou un bouton Parler à votre site web.",
       "noMatches": "Aucun widget ne correspond à votre recherche.",
+      "emptyFilter": {
+        "all": "Aucun widget actif ou en pause.",
+        "active": "Aucun widget actif.",
+        "disabled": "Aucun widget en pause.",
+        "revoked": "Aucun widget révoqué."
+      },
       "unavailable": "Les widgets sont indisponibles.",
       "retry": "Réessayer",
       "moreOptions": "Plus d'options pour {{name}}",

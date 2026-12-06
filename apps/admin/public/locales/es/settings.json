@@ -63,6 +63,12 @@
       "empty": "Aún no hay widgets.",
       "emptyHint": "Cree uno para poner un chat o un botón Hablar en su sitio web.",
       "noMatches": "Ningún widget coincide con su búsqueda.",
+      "emptyFilter": {
+        "all": "No hay widgets activos ni en pausa.",
+        "active": "No hay widgets activos.",
+        "disabled": "No hay widgets en pausa.",
+        "revoked": "No hay widgets revocados."
+      },
       "unavailable": "Los widgets no están disponibles.",
       "retry": "Inténtelo de nuevo",
       "moreOptions": "Más opciones para {{name}}",

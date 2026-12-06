@@ -63,6 +63,12 @@
       "empty": "Još nema vidžeta.",
       "emptyHint": "Napravite vidžet da biste postavili ćaskanje ili dugme Razgovor na svoj sajt.",
       "noMatches": "Nijedan vidžet ne odgovara pretrazi.",
+      "emptyFilter": {
+        "all": "Nema aktivnih ni pauziranih vidžeta.",
+        "active": "Nema aktivnih vidžeta.",
+        "disabled": "Nema pauziranih vidžeta.",
+        "revoked": "Nema opozvanih vidžeta."
+      },
       "unavailable": "Vidžeti nisu dostupni.",
       "retry": "Pokušajte ponovo",
       "moreOptions": "Još opcija za {{name}}",

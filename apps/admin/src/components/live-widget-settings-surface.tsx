@@ -125,10 +125,12 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
   const actions: RowActions = { onOpen: (record) => openEdit(record), onDuplicate: canCreate ? (record) => openNew(record.id) : undefined, onStatus: changeStatus, onRevoke: askRevoke };
   const busyId = setStatus.isPending ? setStatus.variables?.id ?? null : null;
 
+  // Nothing to show: a search that finds nothing, else a status no widget has (All, when every one was revoked).
+  const searching = Boolean(view.search.trim());
   const list = businesses.isLoading || keys.isLoading ? <TableCardSkeleton columns={5} />
     : businesses.isError || keys.isError ? <EmptyList action={{ label: t("widget.list.retry"), onClick: () => void (businesses.isError ? businesses.refetch() : keys.refetch()) }} text={t("widget.list.unavailable")} />
       : rows.length === 0 ? <EmptyList hint={canCreate ? t("widget.list.emptyHint") : undefined} text={t("widget.list.empty")} />
-        : view.visible.length === 0 ? <EmptyList text={t("widget.list.noMatches")} />
+        : view.visible.length === 0 ? <EmptyList hint={!searching && view.filter === "all" && canCreate ? t("widget.list.emptyHint") : undefined} text={searching ? t("widget.list.noMatches") : t(`widget.list.emptyFilter.${view.filter}`)} />
           : <WidgetTable actions={actions} busyId={busyId} canManage={canManage} receptionists={receptionists} rows={view.page} />;
 
   return (

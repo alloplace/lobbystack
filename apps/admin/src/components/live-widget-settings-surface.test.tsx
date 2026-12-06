@@ -183,6 +183,24 @@ describe("the list of widgets", () => {
     expect(within(rowOf("Old shop")).queryByRole("button", { name: /^Copy code/ })).toBeNull();
   });
 
+  it("says no widget is in use when every one was revoked, and how to start again", async () => {
+    setup({ keys: [widget("k1", { label: "Old shop", status: "revoked", key: null })] });
+    expect(screen.getByText("No active or paused widgets.")).toBeTruthy();
+    expect(screen.getByText("Create one to put a chat or a Talk button on your website.")).toBeTruthy();
+    expect(screen.queryByText("No widgets match your search.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show revoked widgets (1)" }));
+    expect(rowNames()).toEqual(["Old shop"]);
+  });
+
+  it("says when no widget has the status the filter picks", async () => {
+    setup({ keys: [widget("k1", { label: "Shop" }), widget("k2", { label: "Blog" })] });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Status" }), "disabled");
+    expect(screen.getByText("No paused widgets.")).toBeTruthy();
+    expect(screen.queryByText("No widgets match your search.")).toBeNull();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search by name or website" }), "shop");
+    expect(screen.getByText("No widgets match your search.")).toBeTruthy();
+  });
+
   it("shows a long list 20 widgets at a time", async () => {
     setup({ keys: Array.from({ length: 25 }, (_, index) => widget(`k${index}`, { label: `Site ${String(index + 1).padStart(2, "0")}` })) });
     expect(rowNames()).toHaveLength(20);

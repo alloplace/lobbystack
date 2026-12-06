@@ -63,6 +63,12 @@
       "empty": "No widgets yet.",
       "emptyHint": "Create one to put a chat or a Talk button on your website.",
       "noMatches": "No widgets match your search.",
+      "emptyFilter": {
+        "all": "No active or paused widgets.",
+        "active": "No active widgets.",
+        "disabled": "No paused widgets.",
+        "revoked": "No revoked widgets."
+      },
       "unavailable": "Widgets are unavailable.",
       "retry": "Try again",
       "moreOptions": "More options for {{name}}",
