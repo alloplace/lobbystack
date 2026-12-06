@@ -5,6 +5,7 @@ import type { OnboardingFollowupSender } from "@lobbystack/domain";
 import { createQueue, createRedisConnection, createWorkerOptions, enqueueJob, jobQueues, type FleetQueueCounts, type JobEnvelope, type JobQueue } from "@lobbystack/jobs";
 import { createEmbeddingProvider } from "@lobbystack/providers/ai/embeddingProvider";
 import { FirecrawlProvider } from "@lobbystack/providers/crawling/firecrawl";
+import { createPackageMailer } from "@lobbystack/providers/email/packageMailer";
 import { SmtpEmailProvider } from "@lobbystack/providers/email/smtp";
 import { GoogleCalendarProvider } from "@lobbystack/providers/google/calendar";
 import { createBillingCatalogClient, createBillingProvider } from "@lobbystack/providers/billing/factory";
@@ -141,6 +142,7 @@ async function main(): Promise<void> {
   registerWorkerMetrics(fleet);
   const health = startHealthServer(workerPort, state, liveCalls.handle);
   const email = createEmailProvider();
+  const packageMailer = createPackageMailer(process.env, email);
   const onboardingFollowupSender = createOnboardingFollowupSender();
   const twilio = createTwilioProvider();
   const twilioAlerts = createAlertSmsProvider();
@@ -174,6 +176,7 @@ async function main(): Promise<void> {
     ...(businessSummarizer ? { businessSummarizer } : {}),
     ...(businessHoursExtractor ? { businessHoursExtractor } : {}),
     ...(email ? { email } : {}),
+    ...(packageMailer ? { packageMailer } : {}),
     ...(onboardingFollowupSender ? { onboardingFollowupSender } : {}),
     ...(embeddings ? { embeddings } : {}),
     ...(twilio ? { twilio } : {}),

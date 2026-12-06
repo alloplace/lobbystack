@@ -1,8 +1,10 @@
 import type { SurveyAnswerReader } from "@lobbystack/agent-core";
 import type { JobEnvelope, JobType } from "@lobbystack/contracts";
+import type { PackageMailer } from "@lobbystack/providers/email/packageMailer";
 
 import { runTranslationJob } from "./conversationTranslations";
-import type { JobResult, WorkerDependencies } from "./handlers";
+import type { JobExecution, JobResult, WorkerDependencies } from "./handlers";
+import { runInfoPackageSendJob } from "./infoPackageSend";
 import { runSurveyCohortSortJob } from "./surveyCohortSort";
 import { runSurveyFillJob } from "./surveyFill";
 
@@ -24,13 +26,16 @@ import { runSurveyFillJob } from "./surveyFill";
 export type JobModuleDependencies = {
   /** Reads a finished survey call's answers from its transcript. Without it, a call's response stays unread. */
   surveyAnswerReader?: SurveyAnswerReader;
+  /** Sends info package emails: Resend's API with RESEND_API_KEY, else SMTP. Without it, each package email is marked as not sent. */
+  packageMailer?: PackageMailer;
 };
 
-/** A job's handler: it is given what the worker has and the job, and says what became of it. */
-export type JobModule = (dependencies: WorkerDependencies, job: JobEnvelope) => Promise<JobResult>;
+/** A job's handler: it is given what the worker has, the job and its try, and says what became of it. */
+export type JobModule = (dependencies: WorkerDependencies, job: JobEnvelope, execution?: JobExecution) => Promise<JobResult>;
 
 export const jobModules = {
   "conversation.translate": runTranslationJob,
   "survey.fill": runSurveyFillJob,
   "survey.sortCohorts": runSurveyCohortSortJob,
+  "package.send": runInfoPackageSendJob,
 } as const satisfies Partial<Record<JobType, JobModule>>;

@@ -37,13 +37,14 @@ This catalog was written in the project's notes and moved into the repository on
 
 | Area | Route files | Method and path pairs | Section |
 |---|---|---|---|
-| Dashboard pages | 38 pages |  | 3 |
+| Dashboard pages | 41 pages |  | 3 |
 | Onboarding pages | 11 pages |  | 4 |
 | Sign-in, account and help pages | 15 pages, each in 4 languages (help in English only), 1 route | 1 | 5 |
 | Public business page, receptionist pages, QR links, widget chat window and loader | 3 pages, 2 routes | 3 | 6 |
+| Info package email links, on `develop/autoresponder` | 4 routes | 7 | 6 |
 | Website widget API | 7 | 8 | 7 |
 | Browser calls | 3 | 5 | 7 |
-| Dashboard API | 112 | 180 | 8 |
+| Dashboard API | 118 | 192 | 8 |
 | Public API (v1) | 110 (one catches unknown paths) | 149: 148 operations and the OpenAPI document | 9 |
 | MCP server | 1 | 3 (21 tools) | 10 |
 | OAuth discovery and redirects | 6 | 10 | 10 |
@@ -53,9 +54,9 @@ This catalog was written in the project's notes and moved into the repository on
 | Worker (internal, not at the base URL) | 1 server | 5 | 14 |
 | Control panel (its own address, not the base URL) | 7 pages, 1 route | 8 | 15 |
 
-In all, `apps/admin` has 67 page files and 255 route files, which answer 373 method and path pairs (Better Auth's endpoints counted once, as its catch-all route).
+In all, `apps/admin` has 70 page files and 265 route files, which answer 392 method and path pairs (Better Auth's endpoints counted once, as its catch-all route).
 
-Every table also names the **entry file** of each route, the file that receives the request, and a summary of each entry file follows its table: 255 route files, 67 pages, 10 layouts and 1 not-found page in `apps/admin`, the widget loader script, the worker's 2 route files, and the marketing site's 31 pages and files.
+Every table also names the **entry file** of each route, the file that receives the request, and a summary of each entry file follows its table: 265 route files, 70 pages, 11 layouts and 1 not-found page in `apps/admin`, the widget loader script, the worker's 2 route files, and the marketing site's 31 pages and files.
 
 ## 2. How to read this catalog
 
@@ -120,6 +121,9 @@ Each needs a signed-in account whose business has finished onboarding. A signed-
 | `https://demo.alloplace.com/agent/surveys` | Surveys: the surveys receptionists ask, with what each is doing, who asks it and what was last published | Sidebar > Agent > Surveys, right below Rules | Member reads; Admin+ adds, pauses, archives, restores and deletes | None yet | `apps/admin/app/(dashboard)/agent/surveys/page.tsx` |
 | `https://demo.alloplace.com/agent/surveys/{surveyId}` | A survey's editor: what it says and asks, who asks it, saving and publishing | Surveys > a survey's name, or Edit in its row's menu | Member reads; Admin+ changes and publishes | None yet | `apps/admin/app/(dashboard)/agent/surveys/[surveyId]/page.tsx` |
 | `https://demo.alloplace.com/agent/surveys/{surveyId}/results` | A survey's results: how many responses came in and how far they got, when and from where, which cohorts they are in, what each question's answers come to, and the responses themselves, with a CSV export | Surveys > Results under a survey's name, Results in its editor, or the button in a cohort alert's email, with `?cohort=<id>&response=<id>` | Member reads; Admin+ adds, changes and removes cohorts | None yet | `apps/admin/app/(dashboard)/agent/surveys/[surveyId]/results/page.tsx` |
+| `https://demo.alloplace.com/agent/packages` | Info packages, on `develop/autoresponder` where `PACKAGES_ENABLED` is on: the packages of files and links receptionists email to people who ask, what the plan allows and the business's sending settings | Sidebar > Agent > Info packages, right below Questions | Member reads; Admin+ adds, switches on, pauses, archives, restores and deletes packages, and saves the sending settings | None yet | `apps/admin/app/(dashboard)/agent/packages/page.tsx` |
+| `https://demo.alloplace.com/agent/packages/{packageId}` | A package's editor: its name, when to offer it, its files and links, its email with a preview, how long its link works, who offers it, and a test email | Info packages > a package's name, or Edit in its row's menu | Member reads; Admin+ changes, switches on, pauses and sends a test | None yet | `apps/admin/app/(dashboard)/agent/packages/[packageId]/page.tsx` |
+| `https://demo.alloplace.com/agent/packages/sent` | The Sent log: every package email, with where it was asked for, its status, its link and its downloads | Info packages > Sent | Member reads; Scheduler+ sends again and turns a link off | None yet | `apps/admin/app/(dashboard)/agent/packages/sent/page.tsx` |
 | `https://demo.alloplace.com/analytics` | Analytics: calls, messages, appointments, response time, channels and outcomes over a chosen period | Sidebar > Manage > Analytics | Member | `dashboard/analytics.mdx` | `apps/admin/app/(dashboard)/analytics/page.tsx` |
 | `https://demo.alloplace.com/integrations` | Integrations: Google Calendar, plus Twilio and Polar status, and Zapier and Make for a brand with its own Zapier integration or Make app | Sidebar > Manage > Integrations | Member reads; Admin+ connects and changes | `integrations/overview.mdx`, `integrations/google-calendar.mdx` | `apps/admin/app/(dashboard)/integrations/page.tsx` |
 | `https://demo.alloplace.com/integrations/webhooks` | Webhooks: endpoints that receive events, and their deliveries | Integrations > Webhooks > Manage | Admin+ | `integrations/webhooks.mdx`, `api/webhooks.mdx` | `apps/admin/app/(dashboard)/integrations/webhooks/page.tsx` |
@@ -304,6 +308,34 @@ One survey's results, on `develop/r3` since fork PR #273, where `SURVEY_ENABLED`
 - `GET /agent/surveys/[surveyId]/results`: Renders `LiveSurveyResultsSurface` (`apps/admin/src/components/live-survey-results-surface.tsx`). It loads `GET /api/surveys/[surveyId]/results` with the view the row of choices at the top names: a period as `from` and `to`, counted back from the `today` the answer before gave, so never from the browser's clock, and `channel`, `receptionist`, `sign`, `language`, `cohort`, `tests=1` for the switch that counts test conversations and `repeats=1` for the one that counts repeats. The list of responses loads `GET /api/surveys/[surveyId]/responses` with the same query, 50 at a time, and **Show more** sends the `nextCursor` of the page before as `cursor`. A response opens in a panel beside the list, with a link to `/calls/[callId]` for a call's response and to `/contacts/[contactId]` for a respondent who agreed to a follow-up. The page's address can name a cohort and a response, `?cohort=<id>&response=<id>`, as the button in a cohort alert's email does: the page then starts narrowed to the cohort, loads the response by itself with `GET /api/surveys/[surveyId]/responses?response=<id>`, and opens it in the same panel whatever the view leaves out. A response the survey no longer has, or one that couldn't be loaded, gets a sentence in its place, and anything in the address that isn't an id is ignored. The address can name a QR sign too, `?sign=<id>`, as the button in the email of an alert for many responses from one sign does: the page then starts narrowed to the responses that sign brought, with the sign chosen in its list ([surveys](../features/surveys.md#know-what-the-team-is-told-of-a-burst)). **Export CSV** reads the same route to its end with `limit=200`, 20,000 responses at most, and saves the file from the browser, so the export has no route of its own. While another view loads, the figures before it stay on the page. A survey that isn't there shows a sentence and the link back, without trying again. A failure shows **Try again**, with **Clear filters** when something was chosen. **Edit survey** opens the editor. For a published survey that has cohorts, or whose reader may add one, the page also loads `GET /api/surveys/[surveyId]/cohorts` for the cohorts' rules and the questions a rule may name. The **Cohorts** card shows each cohort with its rule in words and the count the results gave, a cohort's name or the **Cohort** list narrows the view with `cohort=<id>`, and a response's panel says which conditions put it in each of its cohorts. business_owner and business_admin get **Add cohort**, which sends `POST /api/surveys/[surveyId]/cohorts`, and a menu on each cohort whose **Edit** sends `PATCH` and whose **Remove**, after a question, sends `DELETE /api/surveys/[surveyId]/cohorts/[cohortId]`. The dialog's **Alert the team** switch sends `alert` as `team` or `none`, and a cohort that has it on shows **Alerts the team** on the card. While a cohort says it is being sorted, the page loads the cohorts again every 3 seconds for a minute and every 30 seconds after that, and loads the results and the list again once none is.
 
 Related files: `apps/admin/src/components/live-survey-results-surface.tsx`, `apps/admin/src/components/surveys/` (the `survey-results-*` files, `survey-responses-list.tsx`, `survey-response-sheet.tsx`, `survey-linked-response.tsx`, `survey-cohorts-card.tsx`, `survey-cohort-dialog.tsx`, `use-survey-cohorts.ts`), `apps/admin/app/api/surveys/[surveyId]/results/route.ts`, `apps/admin/app/api/surveys/[surveyId]/responses/route.ts`, `apps/admin/app/api/surveys/[surveyId]/cohorts/route.ts`, `packages/shared/src/surveys/results.ts`, `packages/shared/src/surveys/links.ts`, `packages/shared/src/csv.ts`.
+
+**`apps/admin/app/(dashboard)/agent/packages/layout.tsx`**
+
+Wraps the three Info packages pages, on `develop/autoresponder` ([info packages](../features/info-packages.md)): each answers the not-found page while `PACKAGES_ENABLED` is off (`packagesEnabled` in `apps/admin/src/lib/packages-setting.ts`), when the sidebar has no Info packages link either.
+
+**`apps/admin/app/(dashboard)/agent/packages/page.tsx`**
+
+The business's info packages ([info packages](../features/info-packages.md#know-what-a-package-is)): the ones in use or the archived ones, each with its status, what it holds and who offers it, what the plan allows and uses, and the sending settings. Every member reads them. business_owner and business_admin add, switch on, pause, archive, restore and delete packages and save the settings.
+
+- `GET /agent/packages`: Renders `LivePackagesSurface` (`apps/admin/src/components/live-packages-surface.tsx`) under the **Packages** and **Sent** tabs (`packages-nav.tsx`). It loads `GET /api/packages`, with `view=archived` when **Show** is on **Archived packages**, `GET /api/receptionists/choices` for the receptionists' names, and the settings card loads `GET /api/package-settings`. **New package** posts to `POST /api/packages` and opens the new draft's editor; a row's menu posts its `action` to `POST /api/packages/[packageId]` or sends `DELETE` there, each behind a confirmation. The card saves with `PUT /api/package-settings` and resumes a paused business with `POST /api/package-settings` (`action: "resume"`).
+
+Related files: `apps/admin/src/components/live-packages-surface.tsx`, `apps/admin/src/components/packages/` (`new-package-dialog.tsx`, `package-settings-card.tsx`, `package-queries.ts`, `package-errors.ts`, `packages-nav.tsx`), `apps/admin/app/api/packages/route.ts`, `apps/admin/app/api/package-settings/route.ts`, `packages/domain/src/server/infoPackages/library.ts`, `packages/domain/src/server/infoPackages/settings.ts`, `packages/domain/src/server/infoPackages/limits.ts`.
+
+**`apps/admin/app/(dashboard)/agent/packages/[packageId]/page.tsx`**
+
+One package's editor, on `develop/autoresponder` ([info packages](../features/info-packages.md#know-what-a-package-is)), with its buttons at the top and again at the bottom. Every member reads it. business_owner and business_admin change it, switch it on or pause it, and send a test.
+
+- `GET /agent/packages/[packageId]`: Renders `LivePackageEditor` (`apps/admin/src/components/packages/live-package-editor.tsx`). It loads `GET /api/packages/[packageId]` and `GET /api/package-settings`, and `GET /api/receptionists/choices` for the receptionists' names. Files upload through `POST` and `PUT /api/uploads` with purpose `package` (`package-items-field.tsx`). **Save** sends `PATCH /api/packages/[packageId]` with the revision it loaded, so a change someone else saved first answers 409 `info_package_conflict`; **Switch on** and **Pause** post their `action`; **Send a test to me** posts to `POST /api/packages/[packageId]/test`, once the package is saved.
+
+Related files: `apps/admin/src/components/packages/live-package-editor.tsx`, `apps/admin/src/components/packages/package-items-field.tsx`, `apps/admin/src/lib/storage-upload.ts`, `apps/admin/app/api/packages/[packageId]/route.ts`, `apps/admin/app/api/packages/[packageId]/test/route.ts`, `packages/domain/src/server/infoPackages/input.ts`.
+
+**`apps/admin/app/(dashboard)/agent/packages/sent/page.tsx`**
+
+The Sent log, on `develop/autoresponder` ([info packages](../features/info-packages.md#the-sent-log)): the business's package emails, newest first. Every member reads it; everyone but viewers sends one again or turns its link off.
+
+- `GET /agent/packages/sent`: Renders `LivePackageSentSurface` (`apps/admin/src/components/packages/live-package-sent-surface.tsx`). It loads `GET /api/package-deliveries`, 50 at a time, and **Show more** sends the page before's `nextCursor` as `cursor`. Dates are in the business's time zone; a call's row links to `/calls/[callId]` and each package to its editor. A row's menu, which viewers don't get, posts `action: "resend"` or `action: "turnLinkOff"` to `POST /api/package-deliveries/[deliveryId]`, each behind a confirmation.
+
+Related files: `apps/admin/src/components/packages/live-package-sent-surface.tsx`, `apps/admin/src/components/packages/package-queries.ts`, `apps/admin/app/api/package-deliveries/route.ts`, `apps/admin/app/api/package-deliveries/[deliveryId]/route.ts`, `packages/domain/src/server/infoPackages/deliveries.ts`.
 
 **`apps/admin/app/(dashboard)/analytics/page.tsx`**
 
@@ -936,6 +968,42 @@ Live updates for an open website chat. The widget iframe keeps this server-sent 
 - `GET /api/widget/stream`: Widget session token: `resolveWidgetSessionAccess` (401/403); a token without a UUID visitor gets 400 `widget_visitor_required`; `enforceWidgetRateLimits` (`stream`, 429/503). Without `REDIS_URL` or past 1,000 open streams per process: 503 `widget_stream_unavailable`. `findWidgetConversationId` needs an open `web_chat` conversation with the session's receptionist (404 `widget_conversation_not_found`). The 200 `text/event-stream` subscribes through `listenToBusinessRealtime` (`apps/admin/src/lib/realtime-hub.ts`) to the business's Redis channel and sends `ready`, then `message` for an outbound message not written by the AI in this chat and `conversation` for changes to it, with empty data. Keepalives go every 15 seconds; it closes after 10 minutes or when Redis drops. Since fork PR #174, the stream takes its place among the 1,000 before its first wait, so a burst of requests can't open more, and closes between 9 and 10 minutes, at random, so streams a deploy cut off together don't all reopen together; the widget reopens one that ended after 1 to 2 seconds, and on a 401 asks the loader for a new session.
 
 Related files: `apps/admin/src/lib/realtime-hub.ts`, `apps/admin/src/lib/widget-access.ts`, `packages/domain/src/server/conversations.ts`.
+
+### Info package email links
+
+On `develop/autoresponder` ([info packages](../features/info-packages.md#links-and-unsubscribing)): the addresses a package email links to. Each token carries its own proof, an HMAC keyed from `ENCRYPTION_KEY` (`packages/domain/src/server/infoPackages/tokens.ts`), so they need no sign-in, and the [access gate](../features/access-gate.md#know-what-stays-open) leaves them open. They answer whether or not `PACKAGES_ENABLED` is on, so links already sent keep working. Each answers plain HTML from the route handler, never cached or indexed and sending no referrer (`packageLinkResponse` in `apps/admin/src/lib/package-link-pages.ts`, and `isPackageLinkPath` in `apps/admin/security-headers.ts` for the headers).
+
+| Method | Address | What it is | Who | Docs today | Entry file |
+|---|---|---|---|---|---|
+| GET | `https://demo.alloplace.com/d/{token}` | A package email's download page: the package's files and links while the link works, in the email's language. 404 for a token that opens nothing, 410 once the link is turned off or past its date | Public, by its token | None yet | `apps/admin/app/d/[token]/route.ts` |
+| GET | `https://demo.alloplace.com/d/{token}/{itemId}` | One file or link of it: counts a download and answers 303 to a storage address that works for 5 minutes, or to the link's address; 303 back to the page when the link no longer opens it | Public, by its token | None yet | `apps/admin/app/d/[token]/[itemId]/route.ts` |
+| HEAD | `https://demo.alloplace.com/d/{token}/{itemId}` | The same answer without counting a download, for link checkers | Public, by its token | None yet | `apps/admin/app/d/[token]/[itemId]/route.ts` |
+| GET | `https://demo.alloplace.com/u/{token}` | The unsubscribe page, in the visitor's language: whose emails it stops, with an **Unsubscribe** button, or that the address already stopped them | Public, by its token | None yet | `apps/admin/app/u/[token]/route.ts` |
+| POST | `https://demo.alloplace.com/u/{token}` | Unsubscribe the address from the business's package emails, then 303 to the page | Public, by its token | None yet | `apps/admin/app/u/[token]/route.ts` |
+| POST | `https://demo.alloplace.com/u/{token}/one-click` | A mail app's one-click unsubscribing (RFC 8058): unsubscribes and answers 200 | Public, by its token | None yet | `apps/admin/app/u/[token]/one-click/route.ts` |
+| GET | `https://demo.alloplace.com/u/{token}/one-click` | 303 to the unsubscribe page, which asks first | Public | None yet | `apps/admin/app/u/[token]/one-click/route.ts` |
+
+#### Entry files
+
+**`apps/admin/app/d/[token]/route.ts`**
+
+- `GET /d/[token]`: `openInfoPackageLink` (`packages/domain/src/server/infoPackages/links.ts`) checks the token's HMAC, then reads the email's delivery as the worker in the business the token names. A token that fails or names nothing answers 404 in the visitor's language; a link turned off, retired by a later version or past its date answers 410 in the email's language; a failure answers 503 and reports `info_package.link_open`. Otherwise `packageDownloadPage` renders the list, each item linking to `/d/[token]/[itemId]`.
+
+**`apps/admin/app/d/[token]/[itemId]/route.ts`**
+
+- `GET /d/[token]/[itemId]`, `HEAD /d/[token]/[itemId]`: `followInfoPackageDownload` checks the token and the item, which must be one of the package's, and counts a download only for `GET`. A file answers 303 to `createDownloadUrl` (five minutes), a link 303 to its own address, and an item the link no longer opens 303 to `/d/[token]`.
+
+**`apps/admin/app/u/[token]/route.ts`**
+
+- `GET /u/[token]`: `loadInfoPackageUnsubscribe` checks the token and renders `packageUnsubscribePage`; 404 when it names nothing. Not under `/api/`, so the proxy's CSRF check doesn't apply: the token is the permission.
+- `POST /u/[token]`: `unsubscribeInfoPackageAddress` adds the address's keyed hash to the business's `email_suppressions`, which doing twice changes nothing, then answers 303 to `/u/[token]`; 404 or 503 otherwise, reporting `info_package.unsubscribe`.
+
+**`apps/admin/app/u/[token]/one-click/route.ts`**
+
+- `POST /u/[token]/one-click`: the same unsubscribing, answering 200 `Unsubscribed.` with no page, as RFC 8058 asks; 404 or 503 otherwise.
+- `GET /u/[token]/one-click`: 303 to `/u/[token]`, so a person who opens the address is asked first.
+
+Related files: `apps/admin/src/lib/package-link-pages.ts`, `apps/admin/public/locales/{en,fr,es,sr}/packageLinks.json`, `packages/domain/src/server/infoPackages/deliveries.ts`, `packages/domain/src/server/infoPackages/tokens.ts`.
 
 ## 7. Browser calls
 
@@ -1589,6 +1657,57 @@ One of a survey's cohorts, for the dialog and the menu of the **Cohorts** card.
 
 Related files: `packages/domain/src/server/surveys/surveyCohorts.ts`, `packages/domain/src/server/surveys/surveyCohortInput.ts`, `apps/admin/src/components/surveys/survey-cohort-dialog.tsx`.
 
+### Info packages
+
+On `develop/autoresponder` ([info packages](../features/info-packages.md)). Every route answers 404 `not_found` while `PACKAGES_ENABLED` is off (`requirePackagesEnabled` in `apps/admin/src/lib/packages-setting.ts`). A package email's own links are in [section 6](#info-package-email-links).
+
+| Method | Address | What it does | Who | Entry file |
+|---|---|---|---|---|
+| GET | `https://demo.alloplace.com/api/packages` | The packages in use, newest first, or with `view=archived` the archived ones, with what the plan allows and what the business uses of it | Member | `apps/admin/app/api/packages/route.ts` |
+| POST | `https://demo.alloplace.com/api/packages` | Add a package as a draft (`name`; optional `offerWhen`) (answers 201) | Admin+ | `apps/admin/app/api/packages/route.ts` |
+| GET | `https://demo.alloplace.com/api/packages/{packageId}` | One package with its files and links, its receptionists, its revision and what it still lacks | Member | `apps/admin/app/api/packages/[packageId]/route.ts` |
+| PATCH | `https://demo.alloplace.com/api/packages/{packageId}` | Save its name, when to offer it, its items, its email, its link days, attachments or receptionists, with the `revision` it was loaded at | Admin+ | `apps/admin/app/api/packages/[packageId]/route.ts` |
+| POST | `https://demo.alloplace.com/api/packages/{packageId}` | Switch it on, pause, archive or restore it (`action`) | Admin+ | `apps/admin/app/api/packages/[packageId]/route.ts` |
+| DELETE | `https://demo.alloplace.com/api/packages/{packageId}` | Delete a package that was never sent | Admin+ | `apps/admin/app/api/packages/[packageId]/route.ts` |
+| POST | `https://demo.alloplace.com/api/packages/{packageId}/test` | Email the package to the signed-in person's own address as a test | Admin+ | `apps/admin/app/api/packages/[packageId]/test/route.ts` |
+| GET | `https://demo.alloplace.com/api/package-settings` | The business's sending settings, its pause, and values to start an empty form from | Member | `apps/admin/app/api/package-settings/route.ts` |
+| PUT | `https://demo.alloplace.com/api/package-settings` | Save the sending settings | Admin+ | `apps/admin/app/api/package-settings/route.ts` |
+| POST | `https://demo.alloplace.com/api/package-settings` | Resume a paused business's sending (`action: "resume"`) | Admin+ | `apps/admin/app/api/package-settings/route.ts` |
+| GET | `https://demo.alloplace.com/api/package-deliveries` | The Sent log: package emails, newest first, 50 at a time (query: `cursor`, `packageId`), with the days they are kept | Member | `apps/admin/app/api/package-deliveries/route.ts` |
+| POST | `https://demo.alloplace.com/api/package-deliveries/{deliveryId}` | Send a package email again (`action: "resend"`) or turn its link off (`action: "turnLinkOff"`) | Scheduler+ | `apps/admin/app/api/package-deliveries/[deliveryId]/route.ts` |
+
+#### Entry files
+
+**`apps/admin/app/api/packages/route.ts`**
+
+- `GET /api/packages`: any member. `view` must be `current` or `archived` (400 `invalid_view`). `listInfoPackagesInTransaction` and `loadInfoPackageUsageInTransaction` (`packages/domain/src/server/infoPackages/`) answer `{ packages, usage }`.
+- `POST /api/packages`: business_admin or higher. `readInfoPackageCreateInput` checks the name and `offerWhen`; `createInfoPackageInTransaction` refuses a plan without packages or at its limit (409 `info_package_plan_limit`) and a name in use (409 `info_package_name_taken`), saves a draft that every receptionist would offer, and writes `info_package.created`.
+
+**`apps/admin/app/api/packages/[packageId]/route.ts`**
+
+- `GET`: any member; 404 `info_package_not_found` for an id the business doesn't have.
+- `PATCH`: business_admin or higher. `readInfoPackagePatch` checks each field (400 `invalid_*`); `updateInfoPackageInTransaction` answers 409 `info_package_conflict` when the revision moved on, `info_package_archived` for an archived package and `info_package_incomplete` when a package that is on would lose what it needs, writes `info_package.updated`, and refreshes the business's snapshot when the package is on.
+- `POST`: business_admin or higher. `action` is `activate`, `pause`, `archive` or `restore` (400 `invalid_action`); `setInfoPackageStatusInTransaction` answers 409 `info_package_status` for a move its status doesn't allow and `info_package_incomplete` when switching on a package that lacks something.
+- `DELETE`: business_admin or higher. `deleteInfoPackageInTransaction` answers 409 `info_package_sent` for a package that was ever sent, and writes `info_package.deleted`.
+
+**`apps/admin/app/api/packages/[packageId]/test/route.ts`**
+
+- `POST /api/packages/[packageId]/test`: business_admin or higher; an id that isn't a UUID answers 404. `requestInfoPackageSendInTransaction` with the session's own email and first name, channel `dashboard` and request `test`, in the dashboard's language. A refusal answers through `infoPackageRefusalError` ([info packages](../features/info-packages.md#limits)); otherwise `{ sentTo, deliveryId }`.
+
+**`apps/admin/app/api/package-settings/route.ts`**
+
+- `GET`: any member. `PUT`: business_admin or higher; `readInfoPackageSettingsInput` needs a sender name, a reply-to address and a mailing address, and checks the contact line and an `https://` privacy link. `POST`: business_admin or higher, `action: "resume"` only (400 `invalid_action`); `resumeInfoPackageSendingInTransaction` clears the pause and writes `info_package_sending.resumed`.
+
+**`apps/admin/app/api/package-deliveries/route.ts`**
+
+- `GET /api/package-deliveries`: any member. A `packageId` that isn't a UUID answers 400 `invalid_package`. `listInfoPackageDeliveriesInTransaction` answers `{ deliveries, nextCursor }`, each with its link's state, plus `retentionDays` from the plan.
+
+**`apps/admin/app/api/package-deliveries/[deliveryId]/route.ts`**
+
+- `POST /api/package-deliveries/[deliveryId]`: scheduler or higher. `action: "resend"` runs `resendInfoPackageDeliveryInTransaction`, the same checks as any send with the same day allowed, and answers `{ sentTo, deliveryId }` or the refusal; a test answers 409 `info_package_delivery_test`. `action: "turnLinkOff"` runs `turnOffInfoPackageLinkInTransaction`, which raises the link's version and writes `info_package.link_turned_off`, and answers `{ delivery }`. An id the business doesn't have answers 404 `info_package_delivery_not_found`.
+
+Related files: `packages/domain/src/server/infoPackages/` (`library.ts`, `input.ts`, `settings.ts`, `limits.ts`, `sending.ts`, `deliveries.ts`), `packages/shared/src/infoPackages.ts`.
+
 ### Knowledge
 
 | Method | Address | What it does | Who | Entry file |
@@ -1728,7 +1847,7 @@ Related files: `packages/domain/src/server/starterKnowledge.ts`, `apps/admin/src
 
 | Method | Address | What it does | Who | Entry file |
 |---|---|---|---|---|
-| POST | `https://demo.alloplace.com/api/uploads` | Start a knowledge file upload (25 MB at most, with a SHA-256 checksum); answers with where to send the file | Admin+ | `apps/admin/app/api/uploads/route.ts` |
+| POST | `https://demo.alloplace.com/api/uploads` | Start a knowledge file upload (25 MB at most, with a SHA-256 checksum), or on `develop/autoresponder` an info package file (purpose `package`, 404 while `PACKAGES_ENABLED` is off); answers with where to send the file | Admin+ | `apps/admin/app/api/uploads/route.ts` |
 | PUT | `https://demo.alloplace.com/api/uploads` | Finish the upload, which starts reading the file | Admin+ | `apps/admin/app/api/uploads/route.ts` |
 | GET | `https://demo.alloplace.com/api/uploads` | A download link for a stored file (`businessId`, `objectId`, optional `range`) | Member | `apps/admin/app/api/uploads/route.ts` |
 | PUT | `https://demo.alloplace.com/api/storage/local` | Receive an uploaded file. Only with the local storage backend; the signed `?token=` from `POST /api/uploads` is the permission. | Signed token | `apps/admin/app/api/storage/local/route.ts` |

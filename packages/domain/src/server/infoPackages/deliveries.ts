@@ -1,0 +1,210 @@
+import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+
+import { auditLogs, businesses, emailSuppressions, infoPackageDeliveries, infoPackageItems, infoPackageSettings, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
+import type { InfoPackageDeliveryChannel, InfoPackageDeliveryRequest, InfoPackageDeliveryStatus } from "@lobbystack/shared";
+
+import { failure } from "../requestHelpers";
+import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from "./sending";
+import type { InfoPackageLinkToken, InfoPackageUnsubscribeToken } from "./tokens";
+
+// The Sent log, the team's actions on a package email, and what its links
+// open (docs/features/info-packages.md#the-sent-log). The dashboard reads and
+// acts as a member of the business; the download and unsubscribe pages, which
+// strangers open, run as the worker in the business their token names, after
+// its MAC was checked (tokens.ts).
+
+export type InfoPackageLinkState = "on" | "off" | "expired";
+
+export type InfoPackageDeliveryView = {
+  id: string;
+  createdAt: Date;
+  sentAt: Date | null;
+  packageId: string;
+  packageName: string;
+  recipientEmail: string;
+  firstName: string | null;
+  channel: InfoPackageDeliveryChannel;
+  request: InfoPackageDeliveryRequest;
+  status: InfoPackageDeliveryStatus;
+  statusReason: string | null;
+  callId: string | null;
+  conversationId: string | null;
+  downloads: number;
+  linkState: InfoPackageLinkState;
+  linkExpiresAt: Date;
+};
+
+export type InfoPackageDeliveryPage = { deliveries: InfoPackageDeliveryView[]; nextCursor: string | null };
+
+const columns = {
+  id: infoPackageDeliveries.id,
+  createdAt: infoPackageDeliveries.createdAt,
+  sentAt: infoPackageDeliveries.sentAt,
+  packageId: infoPackageDeliveries.packageId,
+  packageName: infoPackageDeliveries.packageName,
+  recipientEmail: infoPackageDeliveries.recipientEmail,
+  firstName: infoPackageDeliveries.firstName,
+  channel: infoPackageDeliveries.channel,
+  request: infoPackageDeliveries.request,
+  status: infoPackageDeliveries.status,
+  statusReason: infoPackageDeliveries.statusReason,
+  callId: infoPackageDeliveries.callId,
+  conversationId: infoPackageDeliveries.conversationId,
+  downloads: infoPackageDeliveries.downloads,
+  linkDisabledAt: infoPackageDeliveries.linkDisabledAt,
+  linkExpiresAt: infoPackageDeliveries.linkExpiresAt,
+};
+
+function linkState(row: { linkDisabledAt: Date | null; linkExpiresAt: Date }, now: Date): InfoPackageLinkState {
+  if (row.linkDisabledAt) return "off";
+  return row.linkExpiresAt.getTime() <= now.getTime() ? "expired" : "on";
+}
+
+async function selectRows(tx: DatabaseTransaction, where: ReturnType<typeof and>, limit: number) {
+  return await tx.select(columns).from(infoPackageDeliveries).where(where).orderBy(desc(infoPackageDeliveries.createdAt), desc(infoPackageDeliveries.id)).limit(limit);
+}
+
+type DeliveryRow = Awaited<ReturnType<typeof selectRows>>[number];
+
+function view(row: DeliveryRow, now: Date): InfoPackageDeliveryView {
+  const { linkDisabledAt, ...rest } = row;
+  return { ...rest, linkState: linkState({ linkDisabledAt, linkExpiresAt: row.linkExpiresAt }, now) };
+}
+
+function encodeCursor(row: { createdAt: Date; id: string }): string {
+  return Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString("base64url");
+}
+
+function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string } | null {
+  if (!cursor) return null;
+  const [at, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
+  const createdAt = new Date(at ?? "");
+  return id && /^[0-9a-f-]{36}$/i.test(id) && Number.isFinite(createdAt.getTime()) ? { createdAt, id } : null;
+}
+
+/** The business's package emails, newest first, 50 at a time; `cursor` is the page before's nextCursor. */
+export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; cursor?: string | undefined; limit?: number | undefined; packageId?: string | undefined }, now: Date = new Date()): Promise<InfoPackageDeliveryPage> {
+  const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
+  const after = decodeCursor(input.cursor);
+  const where = and(
+    eq(infoPackageDeliveries.businessId, input.businessId),
+    input.packageId ? eq(infoPackageDeliveries.packageId, input.packageId) : undefined,
+    after ? or(lt(infoPackageDeliveries.createdAt, after.createdAt), and(eq(infoPackageDeliveries.createdAt, after.createdAt), lt(infoPackageDeliveries.id, after.id))) : undefined,
+  );
+  const rows = await selectRows(tx, where, limit + 1);
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return { deliveries: page.map((row) => view(row, now)), nextCursor: rows.length > limit && last ? encodeCursor(last) : null };
+}
+
+async function requireDelivery(tx: DatabaseTransaction, businessId: string, deliveryId: string) {
+  const [row] = await tx.select().from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.id, deliveryId))).limit(1);
+  if (!row) throw failure("That package email was not found.", 404, "info_package_delivery_not_found");
+  return row;
+}
+
+/** Sends a package email's package to the same person again, as the team: the same checks as any send, but the same day is allowed. */
+export async function resendInfoPackageDeliveryInTransaction(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string; deliveryId: string }): Promise<InfoPackageSendOutcome> {
+  const original = await requireDelivery(tx, input.businessId, input.deliveryId);
+  if (original.request === "test") throw failure("A test can't be sent again from here. Send a new test from the package.", 409, "info_package_delivery_test");
+  return await requestInfoPackageSendInTransaction(tx, {
+    businessId: input.businessId,
+    packageId: original.packageId,
+    email: original.recipientEmail,
+    firstName: original.firstName,
+    channel: "dashboard",
+    request: "team",
+    evidence: original.requestEvidence,
+    callId: original.callId,
+    conversationId: original.conversationId,
+    receptionistId: original.receptionistId,
+    contactId: original.contactId,
+    requestedByUserId: input.actorUserId,
+    locale: original.locale,
+  });
+}
+
+/** Turns a package email's link off for good: every link made for it stops opening the files. */
+export async function turnOffInfoPackageLinkInTransaction(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string; deliveryId: string }, now: Date = new Date()): Promise<InfoPackageDeliveryView> {
+  const current = await requireDelivery(tx, input.businessId, input.deliveryId);
+  if (!current.linkDisabledAt) {
+    await tx.update(infoPackageDeliveries).set({ linkDisabledAt: now, linkVersion: current.linkVersion + 1, updatedAt: now }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, current.id)));
+    await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.actorUserId, eventType: "info_package.link_turned_off", entityType: "info_package_delivery", entityId: current.id, payload: { packageId: current.packageId } });
+  }
+  const [row] = await selectRows(tx, and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, current.id)), 1);
+  if (!row) throw failure("That package email was not found.", 404, "info_package_delivery_not_found");
+  return view(row, now);
+}
+
+export type InfoPackageLinkItem = { id: string; name: string; kind: "file" | "link"; contentType: string | null; sizeBytes: number | null };
+
+export type InfoPackageLinkPage =
+  | { state: "open"; packageName: string; senderName: string; locale: string; expiresAt: Date; timeZone: string; items: InfoPackageLinkItem[] }
+  | { state: "off" | "expired"; senderName: string; locale: string }
+  | { state: "missing" };
+
+/** The business's sender name, its name until the settings are saved, and its time zone for dates. */
+async function senderOf(tx: DatabaseTransaction, businessId: string): Promise<{ name: string; timeZone: string }> {
+  const [row] = await tx.select({ sender: infoPackageSettings.senderName, business: businesses.name, timeZone: businesses.timezone }).from(businesses)
+    .leftJoin(infoPackageSettings, eq(infoPackageSettings.businessId, businesses.id)).where(eq(businesses.id, businessId)).limit(1);
+  return { name: row?.sender?.trim() || row?.business || "", timeZone: row?.timeZone || "UTC" };
+}
+
+async function senderName(tx: DatabaseTransaction, businessId: string): Promise<string> {
+  return (await senderOf(tx, businessId)).name;
+}
+
+/** A link's delivery when its version is the current one, else null: a link made before the team turned it off opens nothing. */
+async function linkDelivery(tx: DatabaseTransaction, token: InfoPackageLinkToken) {
+  const [row] = await tx.select({ id: infoPackageDeliveries.id, packageId: infoPackageDeliveries.packageId, packageName: infoPackageDeliveries.packageName, linkVersion: infoPackageDeliveries.linkVersion, linkDisabledAt: infoPackageDeliveries.linkDisabledAt, linkExpiresAt: infoPackageDeliveries.linkExpiresAt, locale: infoPackageDeliveries.locale, status: infoPackageDeliveries.status })
+    .from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, token.businessId), eq(infoPackageDeliveries.id, token.deliveryId))).limit(1);
+  return row && row.status !== "suppressed" ? row : null;
+}
+
+/** What a package email's download page shows: the package's files and links while the link works, else why it doesn't. */
+export async function openInfoPackageLinkInTransaction(tx: DatabaseTransaction, token: InfoPackageLinkToken, now: Date = new Date()): Promise<InfoPackageLinkPage> {
+  const delivery = await linkDelivery(tx, token);
+  if (!delivery) return { state: "missing" };
+  const sender = await senderOf(tx, token.businessId);
+  if (delivery.linkDisabledAt || delivery.linkVersion !== token.linkVersion) return { state: "off", senderName: sender.name, locale: delivery.locale };
+  if (delivery.linkExpiresAt.getTime() <= now.getTime()) return { state: "expired", senderName: sender.name, locale: delivery.locale };
+  const rows = await tx.select({ id: infoPackageItems.id, name: infoPackageItems.displayName, url: infoPackageItems.url, objectId: storageObjects.id, contentType: storageObjects.contentType, sizeBytes: storageObjects.contentLength })
+    .from(infoPackageItems)
+    .leftJoin(storageObjects, and(eq(storageObjects.id, infoPackageItems.storageObjectId), eq(storageObjects.businessId, infoPackageItems.businessId), eq(storageObjects.status, "ready"), or(isNull(storageObjects.retentionUntil), gte(storageObjects.retentionUntil, now))))
+    .where(and(eq(infoPackageItems.businessId, token.businessId), eq(infoPackageItems.packageId, delivery.packageId)))
+    .orderBy(asc(infoPackageItems.position), asc(infoPackageItems.createdAt));
+  const items = rows.flatMap((row): InfoPackageLinkItem[] => row.url ? [{ id: row.id, name: row.name, kind: "link", contentType: null, sizeBytes: null }]
+    : row.objectId ? [{ id: row.id, name: row.name, kind: "file", contentType: row.contentType, sizeBytes: row.sizeBytes }] : []);
+  return { state: "open", packageName: delivery.packageName, senderName: sender.name, locale: delivery.locale, expiresAt: delivery.linkExpiresAt, timeZone: sender.timeZone, items };
+}
+
+export type InfoPackageDownloadTarget = { kind: "file"; objectKey: string } | { kind: "link"; url: string };
+
+/** Says where to send the browser for one item, the file's storage key or the link's address, and counts the download unless `count` is false. Null when the link doesn't open it. */
+export async function recordInfoPackageDownloadInTransaction(tx: DatabaseTransaction, input: InfoPackageLinkToken & { itemId: string; count?: boolean }, now: Date = new Date()): Promise<InfoPackageDownloadTarget | null> {
+  const delivery = await linkDelivery(tx, input);
+  if (!delivery || delivery.linkDisabledAt || delivery.linkVersion !== input.linkVersion || delivery.linkExpiresAt.getTime() <= now.getTime()) return null;
+  const [item] = await tx.select({ url: infoPackageItems.url, objectKey: storageObjects.objectKey })
+    .from(infoPackageItems)
+    .leftJoin(storageObjects, and(eq(storageObjects.id, infoPackageItems.storageObjectId), eq(storageObjects.businessId, infoPackageItems.businessId), eq(storageObjects.status, "ready"), or(isNull(storageObjects.retentionUntil), gte(storageObjects.retentionUntil, now))))
+    .where(and(eq(infoPackageItems.businessId, input.businessId), eq(infoPackageItems.packageId, delivery.packageId), eq(infoPackageItems.id, input.itemId))).limit(1);
+  const target: InfoPackageDownloadTarget | null = item?.url ? { kind: "link", url: item.url } : item?.objectKey ? { kind: "file", objectKey: item.objectKey } : null;
+  if (target && input.count !== false) await tx.update(infoPackageDeliveries).set({ downloads: sql`${infoPackageDeliveries.downloads} + 1`, lastDownloadedAt: now }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, delivery.id)));
+  return target;
+}
+
+/** What an unsubscribe page shows: whose emails it stops, and whether the address already stopped them. */
+export async function loadInfoPackageUnsubscribeInTransaction(tx: DatabaseTransaction, token: InfoPackageUnsubscribeToken): Promise<{ senderName: string; unsubscribed: boolean } | null> {
+  const sender = await senderName(tx, token.businessId);
+  if (!sender) return null;
+  const [row] = await tx.select({ hash: emailSuppressions.addressHash }).from(emailSuppressions).where(and(eq(emailSuppressions.businessId, token.businessId), eq(emailSuppressions.addressHash, token.addressHash))).limit(1);
+  return { senderName: sender, unsubscribed: Boolean(row) };
+}
+
+/** Stops the business's package emails to the address, for good. Doing it twice changes nothing. */
+export async function unsubscribeInfoPackageAddressInTransaction(tx: DatabaseTransaction, token: InfoPackageUnsubscribeToken): Promise<{ senderName: string } | null> {
+  const sender = await senderName(tx, token.businessId);
+  if (!sender) return null;
+  await tx.insert(emailSuppressions).values({ businessId: token.businessId, addressHash: token.addressHash, reason: "unsubscribed" }).onConflictDoNothing();
+  return { senderName: sender };
+}

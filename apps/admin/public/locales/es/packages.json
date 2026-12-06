@@ -200,7 +200,6 @@
       "failed": "Falló"
     },
     "openCall": "Abrir la llamada",
-    "openChat": "Abrir el chat",
     "downloads_one": "{{count}} descarga",
     "downloads_many": "{{count}} descargas",
     "downloads_other": "{{count}} descargas",
@@ -208,7 +207,17 @@
     "linkExpired": "Enlace vencido",
     "resend": "Enviar de nuevo",
     "turnLinkOff": "Desactivar el enlace",
-    "moreOptions": "Más opciones para el correo a {{recipient}}"
+    "moreOptions": "Más opciones para el correo a {{recipient}}",
+    "resendDialog": {
+      "title": "¿Enviar {{packageName}} de nuevo?",
+      "description": "{{recipient}} recibe un correo nuevo con el paquete y un enlace nuevo.",
+      "confirm": "Enviar de nuevo"
+    },
+    "linkOffDialog": {
+      "title": "¿Desactivar el enlace?",
+      "description": "Nadie podrá abrir los documentos del correo enviado a {{recipient}}. Un enlace desactivado no se puede volver a activar.",
+      "confirm": "Desactivar el enlace"
+    }
   },
   "errors": {
     "generic": "No funcionó. Inténtalo de nuevo.",
@@ -233,6 +242,12 @@
     "replyTo": "El correo de respuesta no es una dirección de correo.",
     "privacyUrl": "El enlace a la política de privacidad debe empezar con https://.",
     "linkDays": "Los enlaces pueden funcionar de 1 a 90 días.",
-    "receptionists": "Una recepcionista elegida ya no existe. Vuelve a cargar la página."
+    "receptionists": "Una recepcionista elegida ya no existe. Vuelve a cargar la página.",
+    "unsubscribed": "Esta dirección canceló la suscripción, o sus correos rebotaron, así que no se le envía nada más.",
+    "blocked": "Este contacto está bloqueado, así que no se le envía nada.",
+    "monthlyLimit": "Los correos de paquete de tu plan para este mes se agotaron. Mejora tu plan para enviar más.",
+    "testLimit": "Puedes enviar 10 correos de prueba al día. Inténtalo mañana.",
+    "deliveryTest": "Una prueba no se puede volver a enviar desde aquí. Envía una prueba nueva desde el paquete.",
+    "deliveryNotFound": "Este correo ya no está en el registro de enviados. Vuelve a cargar la página."
   }
 }

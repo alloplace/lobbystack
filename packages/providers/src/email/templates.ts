@@ -4,12 +4,12 @@ import { CALL_EMAIL_COPY, type CallEmailCopy } from "./callEmailCopy";
 
 export type TemplateName = "existing_account" | "account_setup" | "verify_email" | "password_reset" | "invitation" | "operator_alert" | "feedback_submission" | "onboarding_followup" | "promo_ending" | "pack_reminder" | "call_transcript" | "cancellation_confirm" | "cancellation_request" | "cancellation_completed";
 
-type Link = { label: string; url: string };
+export type Link = { label: string; url: string };
 
 /** One turn of a call as an email shows it: the time from the call's start, who spoke, what they said and, translated, what that means. */
 type TranscriptLine = { at: string; speaker: string; text: string; translation?: { label: string; text: string } | undefined };
 
-type Block =
+export type Block =
   | { kind: "paragraph"; text: string; link?: Link | undefined }
   | { kind: "button"; label: string; url: string }
   | { kind: "code"; code: string }
@@ -21,7 +21,7 @@ type Block =
  * An email laid out once and written out twice: as plain text with a blank
  * line between parts, and as HTML. Every email ends with why the reader got it.
  */
-type EmailContent = { locale: InterfaceLocale; eyebrow?: string | undefined; heading: string; blocks: Block[]; reason?: { text: string; link?: Link | undefined } | undefined };
+export type EmailContent = { locale: InterfaceLocale; eyebrow?: string | undefined; heading: string; blocks: Block[]; reason?: { text: string; link?: Link | undefined } | undefined };
 
 export type RenderEmailInput = {
   template: TemplateName;
@@ -1142,7 +1142,7 @@ function onboardingFollowupBody(variables: Record<string, string>, appName: stri
 }
 
 /** Plain text: one part per paragraph, each link on a line of its own after its label. */
-function renderText(content: EmailContent): string {
+export function renderText(content: EmailContent): string {
   // French puts a space before a colon.
   const colon = content.locale === "fr" ? " :" : ":";
   const linked = (text: string, link?: Link) => link ? `${text} ${link.label}${colon}\n${link.url}` : text;
@@ -1222,7 +1222,7 @@ function textHtml(text: string): string {
   return escapeHtml(text).replaceAll("\n", "<br />");
 }
 
-function renderHtml(content: EmailContent, { appName, logo, title, styles }: { appName: string; logo: BrandImage | undefined; title: string; styles?: string }): string {
+export function renderHtml(content: EmailContent, { appName, logo, title, styles }: { appName: string; logo: BrandImage | undefined; title: string; styles?: string }): string {
   // The deployment's name as a wordmark, under the brand's PNG email logo when
   // it has one: mail clients such as Gmail and Outlook don't show SVG, and
   // some hide remote images until asked, so the name stays in text and the

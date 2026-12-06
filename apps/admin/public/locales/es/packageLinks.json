@@ -1,0 +1,42 @@
+{
+  "download": {
+    "title": "{{packageName}}",
+    "from": "Enviado por {{senderName}}",
+    "intro": "Aquí están los documentos que pidió. Cada uno se abre o se descarga en su navegador.",
+    "open": "Abrir",
+    "download": "Descargar",
+    "kinds": {
+      "pdf": "PDF",
+      "word": "Documento de Word",
+      "image": "Imagen",
+      "file": "Archivo",
+      "link": "Enlace"
+    },
+    "expires": "Estos enlaces funcionan hasta el {{date}}.",
+    "empty": "Por ahora no hay nada para descargar. Responda al correo para volver a pedir los documentos."
+  },
+  "off": {
+    "title": "Este enlace está desactivado",
+    "body": "El remitente desactivó este enlace. Responda a su correo si aún necesita los documentos."
+  },
+  "expired": {
+    "title": "Este enlace venció",
+    "body": "Los enlaces a documentos funcionan por un tiempo limitado. Responda al correo para volver a pedirlos."
+  },
+  "missing": {
+    "title": "Este enlace no abre nada",
+    "body": "Compruebe que abrió el enlace completo del correo. Si aún no funciona, responda al correo para volver a pedir los documentos."
+  },
+  "unavailable": {
+    "title": "No se pudo abrir esta página",
+    "body": "Algo salió mal de nuestro lado. Inténtelo de nuevo en un momento."
+  },
+  "unsubscribe": {
+    "title": "Cancelar la suscripción",
+    "body": "Si cancela la suscripción, {{senderName}} no le enviará más correos con documentos a esta dirección.",
+    "button": "Cancelar la suscripción",
+    "doneTitle": "Suscripción cancelada",
+    "doneBody": "{{senderName}} no le enviará más correos con documentos a esta dirección."
+  },
+  "footer": "Compartido por {{senderName}} con {{appName}}."
+}

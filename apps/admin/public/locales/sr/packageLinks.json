@@ -1,0 +1,42 @@
+{
+  "download": {
+    "title": "{{packageName}}",
+    "from": "Pošiljalac: {{senderName}}",
+    "intro": "Ovo su dokumenti koje ste tražili. Svaki se otvara ili preuzima u vašem pregledaču.",
+    "open": "Otvori",
+    "download": "Preuzmi",
+    "kinds": {
+      "pdf": "PDF",
+      "word": "Word dokument",
+      "image": "Slika",
+      "file": "Datoteka",
+      "link": "Link"
+    },
+    "expires": "Ovi linkovi rade do {{date}}.",
+    "empty": "Trenutno nema ničega za preuzimanje. Odgovorite na imejl da ponovo zatražite dokumente."
+  },
+  "off": {
+    "title": "Ovaj link je isključen",
+    "body": "Pošiljalac je isključio ovaj link. Odgovorite na njegov imejl ako vam dokumenti još trebaju."
+  },
+  "expired": {
+    "title": "Ovaj link je istekao",
+    "body": "Linkovi do dokumenata rade ograničeno vreme. Odgovorite na imejl da ih ponovo zatražite."
+  },
+  "missing": {
+    "title": "Ovaj link ništa ne otvara",
+    "body": "Proverite da ste otvorili ceo link iz imejla. Ako i dalje ne radi, odgovorite na imejl da ponovo zatražite dokumente."
+  },
+  "unavailable": {
+    "title": "Ova stranica nije mogla da se otvori",
+    "body": "Nešto nije u redu kod nas. Pokušajte ponovo za trenutak."
+  },
+  "unsubscribe": {
+    "title": "Odjava",
+    "body": "Posle odjave više nećete dobijati imejlove sa dokumentima od pošiljaoca {{senderName}} na ovu adresu.",
+    "button": "Odjavi me",
+    "doneTitle": "Odjava je potvrđena",
+    "doneBody": "Više nećete dobijati imejlove sa dokumentima od pošiljaoca {{senderName}} na ovu adresu."
+  },
+  "footer": "Dokumente deli {{senderName}} putem aplikacije {{appName}}."
+}

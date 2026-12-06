@@ -19,7 +19,7 @@ import { fetchPackageSettings, packageListsQueryKey, packageSettingsQueryKey, pa
 // The Sending settings card on the Info packages page: whose name package
 // emails go out under, where replies go, and the mailing address and contact
 // line anti-spam law asks every message to carry
-// (docs/features/info-packages.md#sending-settings). A business whose
+// (docs/features/info-packages.md#fill-in-the-sending-settings). A business whose
 // packages bounced or drew complaints is paused; an owner or admin resumes it.
 
 type Form = { senderName: string; replyTo: string; mailingAddress: string; contactLine: string; privacyUrl: string };

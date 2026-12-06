@@ -7,7 +7,7 @@ import { requirePackagesEnabled } from "@/lib/packages-setting";
 export const dynamic = "force-dynamic";
 
 // The business's sending settings for info packages
-// (docs/features/info-packages.md#sending-settings): the sender name, the
+// (docs/features/info-packages.md#fill-in-the-sending-settings): the sender name, the
 // reply-to inbox, the mailing address and contact line every package email
 // carries, and the privacy policy link. GET is for anyone on the team; PUT
 // saves them and POST {"action":"resume"} lets a paused business send again,

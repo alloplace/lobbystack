@@ -131,6 +131,8 @@ export default defineRailway((ctx) => {
       SURVEY_TEMPLATES_ENABLED: "false",
       // Info packages: the sidebar link, its pages and the receptionist's offer; off until set. The worker takes the same value.
       PACKAGES_ENABLED: "false",
+      // The most package emails the deployment sends in an hour; empty means 500. The worker takes the admin's.
+      PACKAGE_EMAILS_PER_HOUR: preserve(),
       // GPT-Live answers browser and phone calls; the worker runs each call.
       LIVE_PROTOTYPE_ENABLED: "true",
       WORKER_INTERNAL_URL: "http://${{worker.RAILWAY_PRIVATE_DOMAIN}}:3002",
@@ -177,6 +179,7 @@ export default defineRailway((ctx) => {
       LIVE_PROTOTYPE_ENABLED: "true",
       // Info packages: the worker sends package emails and offers packages on calls only when the admin's switch is on.
       PACKAGES_ENABLED: "${{admin.PACKAGES_ENABLED}}",
+      PACKAGE_EMAILS_PER_HOUR: "${{admin.PACKAGE_EMAILS_PER_HOUR}}",
       // Optional user input for phone calls: the Twilio Elastic SIP trunk that
       // sends calls to OpenAI. New numbers can't be provisioned without it.
       // See docs/voice/runtime.md.
@@ -192,6 +195,11 @@ export default defineRailway((ctx) => {
       SMTP_PASSWORD: preserve(),
       EMAIL_FROM: preserve(),
       EMAIL_REPLY_TO: preserve(),
+      // Optional user input for info packages' emails: Resend's API key, which reports each
+      // email's delivery, bounce or complaint, and their sender address. Without the key they go
+      // through SMTP; without the address, from EMAIL_FROM.
+      RESEND_API_KEY: preserve(),
+      PACKAGE_EMAIL_FROM: preserve(),
       // Optional user input for website import. Without it, crawling a website fails.
       FIRECRAWL_API_KEY: preserve(),
       // Google Calendar sync and token refresh use the same OAuth client as admin.

@@ -200,7 +200,6 @@
       "failed": "Échec"
     },
     "openCall": "Ouvrir l'appel",
-    "openChat": "Ouvrir le chat",
     "downloads_one": "{{count}} téléchargement",
     "downloads_many": "{{count}} téléchargements",
     "downloads_other": "{{count}} téléchargements",
@@ -208,7 +207,17 @@
     "linkExpired": "Lien expiré",
     "resend": "Renvoyer",
     "turnLinkOff": "Désactiver le lien",
-    "moreOptions": "Plus d'options pour le courriel à {{recipient}}"
+    "moreOptions": "Plus d'options pour le courriel à {{recipient}}",
+    "resendDialog": {
+      "title": "Renvoyer {{packageName}} ?",
+      "description": "{{recipient}} recevra un nouveau courriel avec le lot et un nouveau lien.",
+      "confirm": "Renvoyer"
+    },
+    "linkOffDialog": {
+      "title": "Désactiver le lien ?",
+      "description": "Plus personne ne pourra ouvrir les documents du courriel envoyé à {{recipient}}. Un lien désactivé ne peut pas être réactivé.",
+      "confirm": "Désactiver le lien"
+    }
   },
   "errors": {
     "generic": "Cela n'a pas fonctionné. Réessayez.",
@@ -233,6 +242,12 @@
     "replyTo": "Le courriel de réponse n'est pas une adresse courriel.",
     "privacyUrl": "Le lien vers la politique de confidentialité doit commencer par https://.",
     "linkDays": "Les liens peuvent fonctionner de 1 à 90 jours.",
-    "receptionists": "Une réceptionniste choisie n'existe plus. Rechargez la page."
+    "receptionists": "Une réceptionniste choisie n'existe plus. Rechargez la page.",
+    "unsubscribed": "Cette adresse s'est désabonnée, ou ses courriels ont été refusés : plus rien ne lui est envoyé.",
+    "blocked": "Ce contact est bloqué : rien ne lui est envoyé.",
+    "monthlyLimit": "Les courriels de lot de votre forfait sont épuisés pour ce mois-ci. Passez à un forfait supérieur pour en envoyer plus.",
+    "testLimit": "Vous pouvez envoyer 10 courriels de test par jour. Réessayez demain.",
+    "deliveryTest": "Un test ne peut pas être renvoyé d'ici. Envoyez un nouveau test depuis le lot.",
+    "deliveryNotFound": "Ce courriel n'est plus dans le journal des envois. Rechargez la page."
   }
 }

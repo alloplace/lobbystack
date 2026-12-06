@@ -533,6 +533,12 @@
       "comparison": "port-baseline"
     },
     {
+      "path": "/agent/packages/sent",
+      "fixtureState": "operator",
+      "state": "default",
+      "comparison": "port-baseline"
+    },
+    {
       "path": "/integrations",
       "fixtureState": "operator",
       "state": "default",

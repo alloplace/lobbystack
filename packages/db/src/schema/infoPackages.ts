@@ -1,14 +1,17 @@
-import { boolean, index, integer, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, char, index, integer, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migration 0167 adds for info packages
+// The tables migrations 0167 and 0168 add for info packages
 // (docs/features/info-packages.md). index.ts imports this module, through
 // featureTables.ts, before it defines its own tables, so nothing here may read
 // one of them while this module loads: only the references' callbacks, which
 // Drizzle calls later, do. Import it through index.ts, which exports all of it.
-import { businesses, storageObjects, users } from "./index";
+import { businesses, calls, contacts, conversations, receptionistProfiles, storageObjects, users } from "./index";
 
 type InfoPackageStatus = "draft" | "active" | "paused" | "archived";
 type InfoPackageAudience = "all" | "selected";
+type InfoPackageDeliveryChannel = "call" | "chat" | "dashboard";
+type InfoPackageDeliveryRequest = "asked" | "accepted_offer" | "team" | "test";
+type InfoPackageDeliveryStatus = "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
 
 /**
  * A package of files and links a receptionist emails to a caller or visitor
@@ -93,5 +96,67 @@ export const infoPackageSettings = pgTable("info_package_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-/** The info package tables, for the schema object. */
-export const infoPackageTables = { infoPackages, infoPackageItems, infoPackageReceptionists, infoPackageSettings };
+/**
+ * One package email: who asked for it, from which call or chat, where it went
+ * and what became of it. Its link carries its own proof, an HMAC of the id and
+ * link_version, so no token is kept; a call or a chat sends each package once
+ * (info_package_deliveries_conversation_unique).
+ */
+export const infoPackageDeliveries = pgTable(
+  "info_package_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    /** The package, which must be the business's own (info_package_deliveries_package_fk). */
+    packageId: uuid("package_id").notNull(),
+    packageName: varchar("package_name", { length: 80 }).notNull(),
+    packageRevision: integer("package_revision").notNull(),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "cascade" }),
+    callId: uuid("call_id").references(() => calls.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id").references(() => conversations.id, { onDelete: "cascade" }),
+    receptionistId: uuid("receptionist_id").references(() => receptionistProfiles.id, { onDelete: "set null" }),
+    requestedByUserId: uuid("requested_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    channel: varchar("channel", { length: 16 }).$type<InfoPackageDeliveryChannel>().notNull(),
+    request: varchar("request", { length: 16 }).$type<InfoPackageDeliveryRequest>().notNull(),
+    requestEvidence: varchar("request_evidence", { length: 500 }).default("").notNull(),
+    recipientEmail: varchar("recipient_email", { length: 320 }).notNull(),
+    /** HMAC-SHA256 of the lower-cased address, keyed from ENCRYPTION_KEY. */
+    recipientHash: char("recipient_hash", { length: 64 }).notNull(),
+    firstName: varchar("first_name", { length: 40 }),
+    locale: varchar("locale", { length: 8 }).default("en").notNull(),
+    status: varchar("status", { length: 16 }).$type<InfoPackageDeliveryStatus>().default("queued").notNull(),
+    statusReason: varchar("status_reason", { length: 64 }),
+    provider: varchar("provider", { length: 16 }).$type<"resend" | "smtp">(),
+    providerMessageId: varchar("provider_message_id", { length: 255 }),
+    linkVersion: integer("link_version").default(1).notNull(),
+    linkExpiresAt: timestamp("link_expires_at", { withTimezone: true }).notNull(),
+    linkDisabledAt: timestamp("link_disabled_at", { withTimezone: true }),
+    downloads: integer("downloads").default(0).notNull(),
+    lastDownloadedAt: timestamp("last_downloaded_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    retentionUntil: timestamp("retention_until", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("info_package_deliveries_package_idx").on(table.businessId, table.packageId, table.createdAt.desc()),
+    index("info_package_deliveries_recipient_idx").on(table.recipientHash, table.createdAt.desc()),
+    index("info_package_deliveries_created_idx").on(table.createdAt.desc()),
+    index("info_package_deliveries_retention_idx").on(table.retentionUntil),
+  ],
+);
+
+/** Addresses a business sends no package email to, as keyed hashes: the recipient unsubscribed, or the team stopped them. */
+export const emailSuppressions = pgTable(
+  "email_suppressions",
+  {
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    addressHash: char("address_hash", { length: 64 }).notNull(),
+    reason: varchar("reason", { length: 16 }).$type<"unsubscribed" | "team">().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.businessId, table.addressHash] })],
+);
+
+/** The info package tables, for the schema object. The deployment's own suppression list is read only through app functions, so it has no table here. */
+export const infoPackageTables = { infoPackages, infoPackageItems, infoPackageReceptionists, infoPackageSettings, infoPackageDeliveries, emailSuppressions };

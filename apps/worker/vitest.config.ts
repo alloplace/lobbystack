@@ -20,6 +20,8 @@ export default defineConfig({
       "@lobbystack/providers/crawling/firecrawl": `${root}/packages/providers/src/crawling/firecrawl.ts`,
       "@lobbystack/providers/crawling/urlSafety": `${root}/packages/providers/src/crawling/urlSafety.ts`,
       "@lobbystack/providers/crypto/secretBox": `${root}/packages/providers/src/crypto/secretBox.ts`,
+      "@lobbystack/providers/email/infoPackageEmail": `${root}/packages/providers/src/email/infoPackageEmail.ts`,
+      "@lobbystack/providers/email/packageMailer": `${root}/packages/providers/src/email/packageMailer.ts`,
       "@lobbystack/providers/email/smtp": `${root}/packages/providers/src/email/smtp.ts`,
       "@lobbystack/providers/google/calendar": `${root}/packages/providers/src/google/calendar.ts`,
       "@lobbystack/providers/polar/adapter": `${root}/packages/providers/src/polar/adapter.ts`,

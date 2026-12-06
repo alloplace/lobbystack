@@ -5,9 +5,9 @@ const article: HelpArticle = {
   title: "Info packages",
   section: "agent",
   summary: "Keep packages of files and links your receptionists email to callers and website visitors who ask for them, fill in the sending settings, and follow every package email in the Sent log.",
-  screenPaths: ["/agent/packages"],
+  screenPaths: ["/agent/packages", "/agent/packages/sent"],
   location: ["Sidebar", "Agent", "Info packages"],
-  access: "Everyone on the team can see the packages, the sending settings and the Sent log. Only owners and admins can add, switch on, pause, archive, restore or delete a package, change the sending settings, resume sending, send a package again or turn a link off.",
+  access: "Everyone on the team can see the packages, the sending settings and the Sent log. Only owners and admins can add, switch on, pause, archive, restore or delete a package, change the sending settings or resume sending. Everyone but viewers can send a package again or turn a link off from the Sent log.",
   purpose: [
     "An info package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files.",
     "Each package says when to offer it in one line, and which receptionists offer it. The receptionist only sends a package you made, to an address the person confirmed, and on a call it spells the address back before it sends.",
@@ -21,7 +21,7 @@ const article: HelpArticle = {
     { name: "Packages table", description: "One row for each package, the newest first. **Package** shows its name, which opens it, and its \"When to offer\" line. **Status** shows **Draft**, **On**, **Paused** or **Archived**. **Offered by** shows **Every receptionist** or the receptionists chosen. **Files and links** counts its items, and **Sent this month** its emails this month, tests aside." },
     { name: "More options", description: "The menu at the end of each row, for owners and admins: **Edit**, **Switch on** or **Pause**, **Archive** and **Delete**. An archived package's menu has **Restore** and **Delete**." },
     { name: "Sending settings", description: "The card under the table. Every package email goes out under these settings, and a package can't be switched on until the sender name, reply-to email and mailing address are filled in. When package emails were paused because too many bounced or were marked as spam, the card says why and offers **Resume sending**." },
-    { name: "Sent log", description: "Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** the call or chat it came from with a link to it, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed, or failed, and **Downloads** how many times its files were downloaded. The menu at the end of a row has **Send again** and **Turn link off**." },
+    { name: "Sent log", description: "Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** where it was asked for, a call (which opens the call), a chat on your website or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed, or failed, and **Downloads** how many times its files were downloaded. The menu at the end of a row has **Send again**, except for a test, and **Turn link off** while the link works. **Show more** under the table loads older emails." },
   ],
   fields: [
     {
@@ -91,7 +91,7 @@ const article: HelpArticle = {
   notes: [
     "Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month. Archived packages don't count.",
     "A package that was ever sent can't be deleted, only archived, so its sends stay in the Sent log.",
-    "Each package goes once per call or chat, and the same address gets the same package at most once a day. A person who unsubscribes gets no more packages from the business.",
+    "A call or chat gets each package once and two packages at most. The same address gets at most three package emails a day from the business, and the same package once a day unless you send it again. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.",
     "Every package email names the business, shows the mailing address and has an unsubscribe link.",
     "The Sent log keeps each email for 30 days on the free plan and for a year on paid plans.",
     "When too many package emails bounce or are marked as spam, sending pauses for the whole business until an owner or admin selects **Resume sending**.",
@@ -112,6 +112,10 @@ const article: HelpArticle = {
     {
       question: "A package email says Not sent: unsubscribed. What happened?",
       answer: "The person used the unsubscribe link in an earlier package email from the business, so no more packages go to that address.",
+    },
+    {
+      question: "Why did Send again fail?",
+      answer: "The message says why: the address unsubscribed, or its emails bounced; the person already got three package emails today; your plan's package emails for the month are used up; or package emails are paused for the business.",
     },
   ],
   related: ["info-package-editor", "knowledge", "questions"],

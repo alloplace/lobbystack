@@ -56,6 +56,29 @@ export type PackageSettings = {
   suggested: { senderName: string; mailingAddress: string };
 };
 
+/** A package email as the Sent log lists it (GET /api/package-deliveries). */
+export type PackageDelivery = {
+  id: string;
+  createdAt: string;
+  sentAt: string | null;
+  packageId: string;
+  packageName: string;
+  recipientEmail: string;
+  firstName: string | null;
+  channel: "call" | "chat" | "dashboard";
+  request: "asked" | "accepted_offer" | "team" | "test";
+  status: "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
+  statusReason: string | null;
+  callId: string | null;
+  conversationId: string | null;
+  downloads: number;
+  linkState: "on" | "off" | "expired";
+  linkExpiresAt: string;
+};
+
+export type PackageDeliveryPage = { deliveries: PackageDelivery[]; nextCursor: string | null; retentionDays: number };
+export type PackageDeliveryAction = "resend" | "turnLinkOff";
+
 export type PackageListView = "current" | "archived";
 export type PackageAction = "activate" | "pause" | "archive" | "restore";
 
@@ -66,14 +89,18 @@ export const packageListsQueryKey = (businessId: string | undefined) => [...pack
 export const packageListQueryKey = (businessId: string | undefined, view: PackageListView) => [...packageListsQueryKey(businessId), view] as const;
 export const packageQueryKey = (businessId: string | undefined, packageId: string) => [...packagesQueryKey(businessId), "package", packageId] as const;
 export const packageSettingsQueryKey = (businessId: string | undefined) => [...packagesQueryKey(businessId), "settings"] as const;
+export const packageDeliveriesQueryKey = (businessId: string | undefined) => [...packagesQueryKey(businessId), "sent"] as const;
 
 export const packagesUrl = (businessId: string, view?: PackageListView) => withBusiness("/api/packages", businessId, view === "archived" ? { view } : {});
 export const packageUrl = (businessId: string, packageId: string) => withBusiness(`/api/packages/${encodeURIComponent(packageId)}`, businessId);
 export const packageSettingsUrl = (businessId: string) => withBusiness("/api/package-settings", businessId);
+export const packageDeliveriesUrl = (businessId: string, cursor?: string) => withBusiness("/api/package-deliveries", businessId, cursor ? { cursor } : {});
+export const packageDeliveryUrl = (businessId: string, deliveryId: string) => withBusiness(`/api/package-deliveries/${encodeURIComponent(deliveryId)}`, businessId);
 
 /** The dashboard page of one package's editor. */
 export const packageEditorPath = (packageId: string) => `/agent/packages/${encodeURIComponent(packageId)}`;
 export const PACKAGES_PATH = "/agent/packages";
+export const PACKAGES_SENT_PATH = "/agent/packages/sent";
 
 export async function fetchPackages(businessId: string, view: PackageListView): Promise<{ packages: PackageRow[]; usage: PackageUsage }> {
   return await requestJson(packagesUrl(businessId, view));
@@ -81,6 +108,10 @@ export async function fetchPackages(businessId: string, view: PackageListView): 
 
 export async function fetchPackage(businessId: string, packageId: string): Promise<{ package: PackageDetail }> {
   return await requestJson(packageUrl(businessId, packageId));
+}
+
+export async function fetchPackageDeliveries(businessId: string, cursor?: string): Promise<PackageDeliveryPage> {
+  return await requestJson(packageDeliveriesUrl(businessId, cursor));
 }
 
 export async function fetchPackageSettings(businessId: string): Promise<{ settings: PackageSettings }> {

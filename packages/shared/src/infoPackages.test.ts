@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanInfoPackageFirstName, fillInfoPackageText, infoPackageLimitsForPlan, infoPackageRetentionDays, maskEmailAddress, unknownInfoPackageVariables } from "./infoPackages";
+import { cleanInfoPackageFirstName, fillInfoPackageText, infoPackageItemKind, infoPackageLimitsForPlan, infoPackageRetentionDays, maskEmailAddress, packageEmailSender, packageEmailsPerHour, unknownInfoPackageVariables } from "./infoPackages";
 
 describe("info package words", () => {
   const values = { first_name: "Jane", business_name: "Maple Strata", package_name: "Move-in package" };
@@ -25,6 +25,14 @@ describe("info package words", () => {
     expect(cleanInfoPackageFirstName(42)).toBeNull();
   });
 
+  it("names a file's kind by its content type", () => {
+    expect(infoPackageItemKind("application/pdf")).toBe("pdf");
+    expect(infoPackageItemKind("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe("word");
+    expect(infoPackageItemKind("image/png")).toBe("image");
+    expect(infoPackageItemKind("application/octet-stream")).toBe("file");
+    expect(infoPackageItemKind(null, true)).toBe("link");
+  });
+
   it("masks an address to its first letter and domain", () => {
     expect(maskEmailAddress("jane@example.com")).toBe("j•••@example.com");
     expect(maskEmailAddress("broken")).toBe("•••");
@@ -44,5 +52,21 @@ describe("info package plan limits", () => {
   it("keeps sends 30 days on Free and a year elsewhere", () => {
     expect(infoPackageRetentionDays("free_cloud")).toBe(30);
     expect(infoPackageRetentionDays("pro")).toBe(365);
+  });
+});
+
+describe("packageEmailsPerHour", () => {
+  it("reads a whole number from 1 to 100,000 and otherwise keeps 500", () => {
+    expect(packageEmailsPerHour({})).toBe(500);
+    expect(packageEmailsPerHour({ PACKAGE_EMAILS_PER_HOUR: " 40 " })).toBe(40);
+    for (const value of ["0", "-5", "1.5", "lots", "100001", ""]) expect(packageEmailsPerHour({ PACKAGE_EMAILS_PER_HOUR: value })).toBe(500);
+  });
+});
+
+describe("packageEmailSender", () => {
+  it("sends as the business via the deployment, from the package address, else the deployment's", () => {
+    expect(packageEmailSender({ senderName: "Maple Strata", appName: "Brand" }, { PACKAGE_EMAIL_FROM: "packages@send.example.test", EMAIL_FROM: "Brand <hello@example.test>" })).toEqual({ name: "Maple Strata via Brand", address: "packages@send.example.test" });
+    expect(packageEmailSender({ senderName: "Maple Strata", appName: "Brand" }, { EMAIL_FROM: "\"Brand\" <hello@example.test>" })).toEqual({ name: "Maple Strata via Brand", address: "hello@example.test" });
+    expect(packageEmailSender({ senderName: "Brand", appName: "brand" }, {})).toEqual({ name: "Brand", address: "no-reply@localhost" });
   });
 });

@@ -66,6 +66,7 @@ const article: HelpArticle = {
   notes: [
     "Removing a file from a package also removes it from links already emailed.",
     "A package that is on can't be saved without a subject or without files and links: pause it first.",
+    "You can send 10 tests a day. Tests don't count toward your plan's package emails, and a draft can be tested once it has a subject and something to send.",
   ],
   troubleshooting: [
     {

@@ -198,14 +198,23 @@
       "failed": "Failed"
     },
     "openCall": "Open the call",
-    "openChat": "Open the chat",
     "downloads_one": "{{count}} download",
     "downloads_other": "{{count}} downloads",
     "linkOff": "Link off",
     "linkExpired": "Link expired",
     "resend": "Send again",
     "turnLinkOff": "Turn link off",
-    "moreOptions": "More options for the email to {{recipient}}"
+    "moreOptions": "More options for the email to {{recipient}}",
+    "resendDialog": {
+      "title": "Send {{packageName}} again?",
+      "description": "{{recipient}} gets a new email with the package and a new link.",
+      "confirm": "Send again"
+    },
+    "linkOffDialog": {
+      "title": "Turn the link off?",
+      "description": "Nobody can open the documents from the email to {{recipient}} any more. A link can't be turned back on.",
+      "confirm": "Turn link off"
+    }
   },
   "errors": {
     "generic": "That didn't work. Try again.",
@@ -230,6 +239,12 @@
     "replyTo": "The reply-to email isn't an email address.",
     "privacyUrl": "The privacy policy link must start with https://.",
     "linkDays": "Links can work for 1 to 90 days.",
-    "receptionists": "A chosen receptionist no longer exists. Reload the page."
+    "receptionists": "A chosen receptionist no longer exists. Reload the page.",
+    "unsubscribed": "This address unsubscribed, or its emails bounced, so nothing more is sent to it.",
+    "blocked": "This contact is blocked, so nothing is sent to them.",
+    "monthlyLimit": "Your plan's package emails for this month are used up. Upgrade your plan to send more.",
+    "testLimit": "You can send 10 test emails a day. Try again tomorrow.",
+    "deliveryTest": "A test can't be sent again from here. Send a new test from the package.",
+    "deliveryNotFound": "This email is no longer in the Sent log. Reload the page."
   }
 }

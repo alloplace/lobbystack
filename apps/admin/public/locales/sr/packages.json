@@ -200,7 +200,6 @@
       "failed": "Neuspelo"
     },
     "openCall": "Otvori poziv",
-    "openChat": "Otvori čet",
     "downloads_one": "{{count}} preuzimanje",
     "downloads_few": "{{count}} preuzimanja",
     "downloads_other": "{{count}} preuzimanja",
@@ -208,7 +207,17 @@
     "linkExpired": "Link istekao",
     "resend": "Pošalji ponovo",
     "turnLinkOff": "Isključi link",
-    "moreOptions": "Još opcija za imejl na adresu {{recipient}}"
+    "moreOptions": "Još opcija za imejl na adresu {{recipient}}",
+    "resendDialog": {
+      "title": "Ponovo poslati {{packageName}}?",
+      "description": "{{recipient}} dobija nov imejl sa paketom i novim linkom.",
+      "confirm": "Pošalji ponovo"
+    },
+    "linkOffDialog": {
+      "title": "Isključiti link?",
+      "description": "Niko više neće moći da otvori dokumente iz imejla poslatog na {{recipient}}. Isključen link ne može ponovo da se uključi.",
+      "confirm": "Isključi link"
+    }
   },
   "errors": {
     "generic": "Nije uspelo. Pokušajte ponovo.",
@@ -233,6 +242,12 @@
     "replyTo": "Imejl za odgovore nije imejl adresa.",
     "privacyUrl": "Link ka politici privatnosti mora počinjati sa https://.",
     "linkDays": "Linkovi mogu raditi od 1 do 90 dana.",
-    "receptionists": "Izabrani recepcioner više ne postoji. Ponovo učitajte stranicu."
+    "receptionists": "Izabrani recepcioner više ne postoji. Ponovo učitajte stranicu.",
+    "unsubscribed": "Ova adresa se odjavila ili su joj se imejlovi vratili, pa joj se više ništa ne šalje.",
+    "blocked": "Ovaj kontakt je blokiran, pa mu se ništa ne šalje.",
+    "monthlyLimit": "Imejlovi sa paketima iz vašeg plana su potrošeni za ovaj mesec. Pređite na veći plan da biste slali više.",
+    "testLimit": "Možete da pošaljete 10 probnih imejlova dnevno. Pokušajte sutra.",
+    "deliveryTest": "Proba ne može ponovo da se pošalje odavde. Pošaljite novu probu iz paketa.",
+    "deliveryNotFound": "Ovaj imejl više nije u dnevniku slanja. Ponovo učitajte stranicu."
   }
 }

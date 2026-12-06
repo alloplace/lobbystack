@@ -7,7 +7,7 @@ type Environment = Readonly<Record<string, string | undefined>>;
 /**
  * Whether the dashboard offers info packages: the Info packages link in the
  * sidebar, the pages it leads to and their API routes
- * (docs/features/info-packages.md#switch-packages-on). Off unless
+ * (docs/features/info-packages.md#switch-info-packages-on). Off unless
  * PACKAGES_ENABLED is set to true, so a deployment shows no package until its
  * operator turns them on.
  */

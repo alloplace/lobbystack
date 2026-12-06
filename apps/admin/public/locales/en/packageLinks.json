@@ -1,0 +1,42 @@
+{
+  "download": {
+    "title": "{{packageName}}",
+    "from": "From {{senderName}}",
+    "intro": "Here are the documents you asked for. Each one opens or downloads in your browser.",
+    "open": "Open",
+    "download": "Download",
+    "kinds": {
+      "pdf": "PDF",
+      "word": "Word document",
+      "image": "Image",
+      "file": "File",
+      "link": "Link"
+    },
+    "expires": "These links work until {{date}}.",
+    "empty": "There's nothing to download here right now. Reply to the email to ask for the documents again."
+  },
+  "off": {
+    "title": "This link is turned off",
+    "body": "The sender turned this link off. Reply to their email if you still need the documents."
+  },
+  "expired": {
+    "title": "This link has expired",
+    "body": "Links to documents work for a limited time. Reply to the email to ask for them again."
+  },
+  "missing": {
+    "title": "This link doesn't open anything",
+    "body": "Check that you opened the whole link from the email. If it still doesn't work, reply to the email to ask for the documents again."
+  },
+  "unavailable": {
+    "title": "This page couldn't open",
+    "body": "Something went wrong on our side. Try again in a moment."
+  },
+  "unsubscribe": {
+    "title": "Unsubscribe",
+    "body": "Once you unsubscribe, {{senderName}} won't send emails with documents to this address any more.",
+    "button": "Unsubscribe",
+    "doneTitle": "You're unsubscribed",
+    "doneBody": "{{senderName}} won't send emails with documents to this address any more."
+  },
+  "footer": "Shared by {{senderName}} through {{appName}}."
+}

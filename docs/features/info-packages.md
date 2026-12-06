@@ -1,0 +1,147 @@
+# Email a package of documents to people who ask
+
+An info package is a set of files and links a business prepares once, such as a price list, a brochure and a link to its booking page, with the email that carries them. When a caller or a website visitor asks for one, the receptionist takes their email address and the package arrives within minutes, with a link to a page that holds the documents.
+
+The feature is being built in parts on the branch `develop/autoresponder`, cut from `develop/r3` at `3bf403f5` and kept apart from it for testing: it merges nowhere until the maintainer approves it by hand. It is off unless `PACKAGES_ENABLED` is set ([switch info packages on](#switch-info-packages-on)), and its migrations are `0167` and `0168`. This page describes what the branch holds, checked against `develop/autoresponder` at `0811c0ad` with part 2's changes.
+
+**So far:** part 1, the library: the **Info packages** page, a package's editor, the business's [sending settings](#fill-in-the-sending-settings) and the [plan limits](#plan-limits). Part 2, sending: a request [checked against six limits](#limits) and saved with a job for the worker, [the email](#the-email) in the person's language through Resend's API or SMTP, [a download page and unsubscribing](#links-and-unsubscribing) by signed links, [the Sent log](#the-sent-log) with **Send again** and **Turn link off**, and [a test email](#send-a-test-email) from the editor. The receptionist doesn't offer packages yet, and [two parts are still to build](#know-what-is-still-to-build).
+
+## Switch info packages on
+
+| Variable | Where | What it does |
+| --- | --- | --- |
+| `PACKAGES_ENABLED` | The admin and the worker, the same | `true` shows **Info packages** in the sidebar, below **Questions**, and opens its pages and routes. Off, the sidebar has no link, every `/agent/packages` page and `/api/packages…` route answers 404, and the worker marks any email still waiting as not sent (`packages_off`) |
+| `RESEND_API_KEY` | The worker | Sends package emails through [Resend's HTTP API](../providers/resend.md#send-info-package-emails-through-resends-api), which hands back each email's ID. Without it they go through the SMTP settings the other emails use, and without those each package email is marked as not sent (`email_off`) |
+| `PACKAGE_EMAIL_FROM` | The worker | The address package emails come from. Unset, `EMAIL_FROM`'s. Better an address on a sending subdomain of its own, such as `packages@send.example.com`, so complaints about a business's packages can't hurt sign-in emails |
+| `PACKAGE_EMAILS_PER_HOUR` | The admin and the worker, the same | The most package emails the deployment sends in an hour, every business together. Unset, 500; a whole number from 1 to 100,000 |
+
+The worker builds the email's links from `APP_BASE_URL`, which the Railway template already gives it. Every variable is in `.env.example`, the Railway template and Docker Compose, and in [Appendix A](../deployment/guide/appendix-a-variables.md).
+
+## Know what a package is
+
+- **A name,** 80 characters at most and unique among the business's packages, and **When to offer**, 300 characters that tell the receptionist when a conversation calls for it, such as "someone asks about prices or fees".
+- **Up to 10 files and links,** in the order the email lists them. A file is a PDF, a Word document, or a PNG or JPEG image, uploaded with the `package` purpose and counted against the plan's file room. A file belongs to one package: to use it in another, upload it again.
+- **The email:** a subject of 150 characters and a text of 4,000, which may hold `{{first_name}}`, `{{business_name}}` and `{{package_name}}`. A name the person didn't give leaves no gap: "Hi {{first_name}}," reads "Hi,". A word in braces that isn't one of the three shows as written, so a typo shows in the test email.
+- **How long the link works,** 30 days unless changed, from 1 to 90, and whether the files are **attached** as well as linked, which happens only when they add up to 10 MB or less.
+- **Who offers it:** every receptionist, or only those chosen. One receptionist offers 10 packages at most.
+
+A package is a **draft**, **on**, **paused** or **archived**. Switching it on needs a subject, something to send, receptionists when it is for chosen ones, and the sending settings filled in; a package that is on can't be saved without them. A business keeps up to 100 packages, archived ones aside, fewer on most plans. A package that was never sent can be deleted. One that was sent is archived instead, for its history, and **Restore** brings it back as a draft.
+
+## Fill in the sending settings
+
+Every package email goes out under the business's sending settings, on the **Info packages** page: a **sender name**, which the email shows "via" the app's name, a **reply-to** inbox for answers, a **mailing address** and an optional **contact line** and **privacy policy link**. Anti-spam law, Canada's CASL among it, asks each message to name its sender, give a mailing address and offer a way out, so no package is switched on until the first three are filled. An empty form starts from the business's name and its public page's address.
+
+Sending can be **paused** for the business, with a reason: nothing goes out until an owner or an admin chooses **Resume sending**. Part 4 will pause a business on its own when its emails bounce or draw complaints.
+
+## Plan limits
+
+What each plan allows, kept beside billing and never in it: nothing here is a price, a meter or an allowance Polar or Stripe knows, so no `pnpm billing apply` is needed.
+
+| Plan | Packages | File room | Emails a month |
+| --- | --- | --- | --- |
+| Free | None | None | None |
+| Starter, and a prepaid pack | 5 | 100 MB | 200 |
+| Pro | 25 | 500 MB | 1,000 |
+| Enterprise, and a deployment without billing | No limit | No limit | No limit |
+
+A month is a calendar month in UTC. Test emails and emails that were never sent don't count.
+
+## Know who can do what
+
+- **Every member** reads the packages, a package's editor and the Sent log.
+- **Owners and admins** add, change, switch on, pause, archive, restore and delete packages, save the sending settings, resume sending and send a test.
+- **Everyone but viewers** sends a package email again and turns its link off, from the Sent log.
+
+## Sending
+
+A package email starts as a request: from the receptionist (part 3), from **Send a test to me** in the editor, or from **Send again** in the Sent log. `requestInfoPackageSendInTransaction` (`packages/domain/src/server/infoPackages/sending.ts`) checks it in the business's transaction, holding the business's sends until the transaction ends so two requests can't both take the last place under a limit:
+
+1. The package must be on, or for a test anything but archived, with a subject and something to send, and offered by the receptionist that asks.
+2. The business's sending must not be paused, and its settings must be filled in.
+3. The address must not be on the business's suppression list or the deployment's, and a contact the team blocked gets nothing.
+4. The [six limits](#limits) must have room.
+
+A request that passes is saved as a delivery, with a `package.send` job in the outbox in the same transaction. A refusal saves nothing and says why, in a reason the receptionist can put in words and the dashboard shows. An address given in a conversation fills its contact's empty email, and never replaces one, so a misheard address can't take a good one's place.
+
+The worker's job (`apps/worker/src/infoPackageSend.ts`) checks again what may have changed while the email waited: the switch, the package, a pause, the settings, and an address unsubscribed meanwhile, which marks the email **Not sent: unsubscribed**. Then it builds the email and sends it with the delivery's idempotency key, so a retried job can't send it twice. A send that a later try could get past is tried again for about 3 hours. One that no try could get past, or the last try, marks the email **Failed**.
+
+An email is **Queued**, **Sent**, **Failed** or **Not sent: unsubscribed**. Through Resend it will also become **Delivered**, **Bounced** or **Marked as spam** once part 4 reads Resend's webhook; through SMTP it stops at **Sent**.
+
+## Limits
+
+Six limits keep one business, one person or the whole deployment from sending too much. Emails that were never sent don't count against any of them.
+
+| Limit | How much | Refusal |
+| --- | --- | --- |
+| A call or a chat | 2 packages, each once | `already_sent`, `conversation_limit` |
+| One address, from one business | 3 emails a day, and the same package once a day, except by **Send again** | `already_sent`, `recipient_limit` |
+| One address, from every business on the deployment | 5 emails a day | `recipient_limit` |
+| One business | Its plan's emails a month, and a quarter of them in a day, at least 1 | `monthly_limit`, `daily_limit` |
+| Test emails | 10 a day for each business | `test_limit` |
+| The deployment | 500 an hour, or `PACKAGE_EMAILS_PER_HOUR` | `deployment_limit` |
+
+A test email counts only against its own limit and the deployment's hour. The counts across businesses go through `app.info_package_send_counts`, a function that answers two numbers, so no business can read another's emails. Part 3 adds two limits the website chat counts in Redis before it asks: 3 package emails an hour for a visitor and 10 for an IP address.
+
+The dashboard's routes answer a refusal with 404 `not_found` while the switch is off, 409 `info_package_not_ready`, `info_package_paused`, `info_package_unsubscribed` or `info_package_blocked`, 400 `invalid_email`, and 429 `info_package_rate_limited`, `info_package_monthly_limit` or `info_package_test_limit`.
+
+## The email
+
+`renderInfoPackageEmail` (`packages/providers/src/email/infoPackageEmail.ts`) lays it out like the deployment's other emails, as HTML and plain text.
+
+- **From** "Sender name via App name", at `PACKAGE_EMAIL_FROM`'s address, and **reply-to** the business's inbox.
+- **The business's own words:** its subject and text with their variables filled. Nothing a stranger said reaches the email but a first name of letters, 40 at most, which the business's text placed.
+- **Fixed words in the person's language,** English, French, Spanish or Serbian, else English: the **Open the documents** button to the download page, what the package holds, until when the link works, in the business's time zone, a line when the files are attached too, why the email came ("because you asked for it on a call on…", "…in a chat on their website on…", or "again at your request"), the mailing address, the contact line, the privacy policy and **unsubscribe**.
+- **One-click unsubscribing** for mail apps: `List-Unsubscribe` names `/u/<token>/one-click` and `List-Unsubscribe-Post` says `List-Unsubscribe=One-Click` (RFC 8058).
+- **Attachments,** when the package asks for them and its files add up to 10 MB or less: the provider fetches each from storage by a signed address that works for an hour.
+- **A test** has "[Test]" before its subject and a line that says people who ask get the same email without it.
+
+## Links and unsubscribing
+
+The email's links carry their own proof, so the database keeps no token. A download link is `/d/<token>`, where the token holds the business, the email's delivery, its link version and an HMAC of them. An unsubscribe link is `/u/<token>`, with the business and a keyed hash of the address. Their keys come from `ENCRYPTION_KEY` (`packages/domain/src/server/infoPackages/tokens.ts`): changing it retires every link already sent and makes the suppression lists match no address, so rotate it only with that in mind.
+
+- **`/d/<token>`** shows the package's files and links, in the email's language, while the link works: 404 for a link that never existed, 410 with a short page once it is turned off or past its date, in the email's language. Each item is `/d/<token>/<item id>`, which counts a download and sends the browser on, to a storage address that works for 5 minutes or to the link's own address. A `HEAD` request, as link checkers send, counts nothing.
+- **`/u/<token>`** asks before it unsubscribes, in the visitor's language, and **Unsubscribe** posts to the same address. A mail app's one-click `POST /u/<token>/one-click` unsubscribes at once and answers 200. Doing it twice changes nothing, and an unsubscribed address gets nothing more from that business, for good.
+- The pages are plain HTML from route handlers, with no script: never cached, never indexed, and sending no referrer, so a token doesn't leak to the sites a link opens. The [access gate](access-gate.md#know-what-stays-open) leaves `/d/` and `/u/` open.
+
+A business's suppression list (`email_suppressions`) keeps each address as a keyed hash with its reason, unsubscribed or added by the team. The deployment's list (`email_suppressions_global`), for bounces and complaints from part 4 on, has no business column and is reached only through two functions, one to ask and one, the worker's, to add.
+
+## The Sent log
+
+**Info packages > Sent** (`/agent/packages/sent`) lists the business's package emails, newest first, 50 at a time with **Show more**: when, which package, to whom, from which call (with a link to it), chat or dashboard and how it was asked for, its status with **Link off** or **Link expired**, and its downloads. Dates are in the business's time zone.
+
+- **Send again** sends the same package to the same address as a new email with a new link, after the same checks as any send, except that the same package may go again the same day. A test can't be sent again from here.
+- **Turn link off** stops every link of that email from opening the documents, for good, by raising its link version.
+
+Both ask first, and both write an audit row. An email is kept 30 days on Free and 365 on the other plans; part 4 deletes them after that.
+
+## Send a test email
+
+**Send a test to me** in a package's editor sends the package to the signed-in person's own address, with the business's saved settings. A draft or a paused package can be tested; an archived one can't. A business sends 10 tests a day, which don't count against its month, and each shows in the Sent log as **Test**.
+
+## Know where it is stored
+
+| Table | Migration | What it holds |
+| --- | --- | --- |
+| `info_packages` | `0167` | A package: its name, when to offer it, its email, link days, attachments, who offers it and its status |
+| `info_package_items` | `0167` | A package's files and links, in order |
+| `info_package_receptionists` | `0167` | The chosen receptionists of a package for chosen ones |
+| `info_package_settings` | `0167` | The business's sending settings and its pause |
+| `info_package_deliveries` | `0168` | Each package email: the package and its name then, the address and its hash, the call, chat, contact or person it came from, its status, its link's version and date, and its downloads |
+| `email_suppressions` | `0168` | The business's suppression list, as keyed hashes |
+| `email_suppressions_global` | `0168` | The deployment's suppression list, through functions only |
+
+Every business table has forced row-level security. Deleting a call, a chat or a contact deletes its package emails too. `app.resolve_business_by_email_provider_id` also looks in the deliveries, so Resend's webhook can find an email's business in part 4.
+
+## Know how it is tested
+
+- `packages/domain/src/server/infoPackages/library.integration.test.ts` and `sending.integration.test.ts`, on PostgreSQL: the library, the plan limits, every refusal and limit, the Sent log, the links, unsubscribing, row-level security and the deployment's functions, and what deleting a call, a chat or a contact takes with it.
+- `tokens.test.ts`, `input.test.ts`, `packages/shared/src/infoPackages.test.ts`: the tokens, the input rules and the shared limits.
+- `packages/providers/src/email/infoPackageEmail.test.ts` and `packageMailer.test.ts`: the email in four languages, and Resend's API and SMTP.
+- `apps/worker/src/infoPackageSend.test.ts`: the job's checks, sending, retries and failures.
+- The admin's route tests under `app/d`, `app/u` and `app/api/package-deliveries`, `live-package-sent-surface.test.tsx`, and `scripts/packages-setting.test.ts` for the variables.
+
+## Know what is still to build
+
+- **Part 3, the receptionist:** the packages each receptionist offers in the business's snapshot, a `sendInfoPackage` tool for website chats and calls, a call spelling the address and reading it back before sending, the visitor's and the IP address's limits, and call scenarios for `pnpm voice:eval`.
+- **Part 4, the guards:** Resend's webhook marking emails delivered, bounced or marked as spam, a hard bounce or a complaint adding the address to the deployment's list, a business paused when more than 5% of 20 or more emails bounce or 2 draw complaints in 7 days, with the owner and the operator told, a line under **Settings > Usage**, and deleting old emails after their 30 or 365 days.
+- Follow-up emails stay out, as the design recommends, until a lawyer has read them against CASL.

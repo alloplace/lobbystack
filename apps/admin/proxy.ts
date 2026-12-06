@@ -25,7 +25,7 @@ import {
   negotiateLocale,
 } from "@/lib/locale-request";
 
-import { brandLogoSecurityHeaders, cspScriptNonceState, embeddableSecurityHeaders, entryLinkSecurityHeaders, isEmbeddablePath, isEntryLinkPath, isPublicProfilePath, publicProfileSecurityHeaders, securityHeaders } from "./security-headers";
+import { brandLogoSecurityHeaders, cspScriptNonceState, embeddableSecurityHeaders, entryLinkSecurityHeaders, isEmbeddablePath, isEntryLinkPath, isPackageLinkPath, isPublicProfilePath, publicProfileSecurityHeaders, securityHeaders } from "./security-headers";
 
 const stateChangingMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // /api/v1 and /api/mcp authenticate with bearer API keys only, never cookies, so they need no CSRF
@@ -156,7 +156,7 @@ export function proxy(request: NextRequest): NextResponse {
     : pathname === BRAND_LOGO_PATH
       ? brandLogoSecurityHeaders()
       : isPublicProfilePath(pathname) ? publicProfileSecurityHeaders(process.env, nonce)
-        : isEntryLinkPath(pathname) ? entryLinkSecurityHeaders(process.env, nonce) : securityHeaders(process.env, nonce);
+        : isEntryLinkPath(pathname) || isPackageLinkPath(pathname) ? entryLinkSecurityHeaders(process.env, nonce) : securityHeaders(process.env, nonce);
 
   // The access gate (PROTECTION_TOKEN, docs/features/access-gate.md) answers
   // first, before maintenance mode, so a closed address says the same 404

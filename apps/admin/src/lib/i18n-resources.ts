@@ -14,6 +14,7 @@ import enKnowledge from "../../public/locales/en/knowledge.json";
 import enMessages from "../../public/locales/en/messages.json";
 import enNav from "../../public/locales/en/nav.json";
 import enOnboarding from "../../public/locales/en/onboarding.json";
+import enPackageLinks from "../../public/locales/en/packageLinks.json";
 import enPackages from "../../public/locales/en/packages.json";
 import enProfile from "../../public/locales/en/profile.json";
 import enReceptionists from "../../public/locales/en/receptionists.json";
@@ -34,6 +35,7 @@ import frKnowledge from "../../public/locales/fr/knowledge.json";
 import frMessages from "../../public/locales/fr/messages.json";
 import frNav from "../../public/locales/fr/nav.json";
 import frOnboarding from "../../public/locales/fr/onboarding.json";
+import frPackageLinks from "../../public/locales/fr/packageLinks.json";
 import frPackages from "../../public/locales/fr/packages.json";
 import frProfile from "../../public/locales/fr/profile.json";
 import frReceptionists from "../../public/locales/fr/receptionists.json";
@@ -54,6 +56,7 @@ import esKnowledge from "../../public/locales/es/knowledge.json";
 import esMessages from "../../public/locales/es/messages.json";
 import esNav from "../../public/locales/es/nav.json";
 import esOnboarding from "../../public/locales/es/onboarding.json";
+import esPackageLinks from "../../public/locales/es/packageLinks.json";
 import esPackages from "../../public/locales/es/packages.json";
 import esProfile from "../../public/locales/es/profile.json";
 import esReceptionists from "../../public/locales/es/receptionists.json";
@@ -74,6 +77,7 @@ import srKnowledge from "../../public/locales/sr/knowledge.json";
 import srMessages from "../../public/locales/sr/messages.json";
 import srNav from "../../public/locales/sr/nav.json";
 import srOnboarding from "../../public/locales/sr/onboarding.json";
+import srPackageLinks from "../../public/locales/sr/packageLinks.json";
 import srPackages from "../../public/locales/sr/packages.json";
 import srProfile from "../../public/locales/sr/profile.json";
 import srReceptionists from "../../public/locales/sr/receptionists.json";
@@ -101,6 +105,7 @@ export const localeResources: Record<SupportedLocale, Record<string, Record<stri
     messages: enMessages,
     nav: enNav,
     onboarding: enOnboarding,
+    packageLinks: enPackageLinks,
     packages: enPackages,
     profile: enProfile,
     receptionists: enReceptionists,
@@ -123,6 +128,7 @@ export const localeResources: Record<SupportedLocale, Record<string, Record<stri
     messages: frMessages,
     nav: frNav,
     onboarding: frOnboarding,
+    packageLinks: frPackageLinks,
     packages: frPackages,
     profile: frProfile,
     receptionists: frReceptionists,
@@ -145,6 +151,7 @@ export const localeResources: Record<SupportedLocale, Record<string, Record<stri
     messages: esMessages,
     nav: esNav,
     onboarding: esOnboarding,
+    packageLinks: esPackageLinks,
     packages: esPackages,
     profile: esProfile,
     receptionists: esReceptionists,
@@ -167,6 +174,7 @@ export const localeResources: Record<SupportedLocale, Record<string, Record<stri
     messages: srMessages,
     nav: srNav,
     onboarding: srOnboarding,
+    packageLinks: srPackageLinks,
     packages: srPackages,
     profile: srProfile,
     receptionists: srReceptionists,

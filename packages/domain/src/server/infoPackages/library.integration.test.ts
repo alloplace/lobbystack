@@ -1,24 +1,8 @@
-import { randomUUID } from "node:crypto";
-
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import {
-  auditLogs,
-  billingAccounts,
-  createDatabaseClient,
-  infoPackageItems,
-  infoPackages,
-  outboxMessages,
-  receptionistProfiles,
-  rlsContextStatement,
-  storageObjects,
-  users,
-  type Database,
-  type DatabaseTransaction,
-} from "@lobbystack/db";
+import { auditLogs, infoPackageItems, infoPackages, outboxMessages, storageObjects } from "@lobbystack/db";
 
-import { createReceptionistInTransaction } from "../receptionists";
-import { createBusiness } from "../tenancy";
+import { as, asOwner, failure, infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, settings, upload } from "./fixtures.testing";
 import {
   createInfoPackageInTransaction,
   deleteInfoPackageInTransaction,
@@ -34,68 +18,11 @@ import { loadInfoPackageSettingsInTransaction, saveInfoPackageSettingsInTransact
 // revisions, switching a package on, files that must be the business's own
 // package uploads, and row level security between businesses.
 
-const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
-if (testUrl) {
-  const url = new URL(testUrl);
-  if (process.env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname) || !/test/i.test(url.pathname)) {
-    throw new Error("Info package integration tests require a dedicated local test database.");
-  }
-}
-const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
+const client = infoPackageTestClient();
 afterAll(async () => { await client?.pool.end(); });
+const rollbackTest = (run: Parameters<typeof rollback>[1]) => rollback(client!, run);
 
-async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
-  const rollback = new Error("rollback test fixture");
-  await expect(client!.db.transaction(async (tx) => { await run(tx); throw rollback; })).rejects.toBe(rollback);
-}
-
-async function as(tx: DatabaseTransaction, role: "lobbystack_app" | "lobbystack_worker" | null) {
-  await tx.execute(sql`reset role`);
-  if (role) await tx.execute(sql.raw(`set local role ${role}`));
-}
-
-async function failure(tx: DatabaseTransaction, run: () => Promise<unknown>): Promise<{ code?: string; message: string } | null> {
-  return await tx.transaction(async () => { await run(); }).then(() => null, (error: unknown) => error as { code?: string; message: string });
-}
-
-/** A strata management business on the plan given, with its default receptionist and one more. */
-async function seedBusiness(tx: DatabaseTransaction, plan: "pro" | "free_cloud" = "pro", name = "Maple Strata") {
-  const userId = randomUUID();
-  await tx.insert(users).values({ id: userId, email: `${userId}@example.invalid`, normalizedEmail: `${userId}@example.invalid`, name: "Robin Owner" });
-  await as(tx, "lobbystack_app");
-  const { businessId } = await createBusiness({ db: tx as unknown as Database }, { userId, name, timezone: "America/Vancouver", businessType: "property_management", deploymentMode: "cloud" });
-  await as(tx, null);
-  await tx.insert(billingAccounts).values({ businessId, billingKey: `business:${businessId}`, plan: "pro", subscriptionState: "active", source: "polar" });
-  const [main] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, businessId), eq(receptionistProfiles.isDefault, true)));
-  await asOwner(tx, { userId, businessId });
-  const leasing = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "Leasing", description: "Answers leasing questions", handle: "leasing" } });
-  await as(tx, null);
-  // A business moved down to another plan keeps its receptionists.
-  if (plan !== "pro") await tx.update(billingAccounts).set({ plan }).where(eq(billingAccounts.businessId, businessId));
-  return { userId, businessId, mainId: main!.id, leasingId: leasing.id };
-}
-type Seeded = Awaited<ReturnType<typeof seedBusiness>>;
-
-async function asOwner(tx: DatabaseTransaction, input: { userId: string; businessId: string }) {
-  await as(tx, "lobbystack_app");
-  await tx.execute(rlsContextStatement({ userId: input.userId, businessId: input.businessId, actorType: "operator" }));
-}
-
-async function owner<T>(tx: DatabaseTransaction, seeded: Seeded, run: (actor: { businessId: string; actorUserId: string }) => Promise<T>): Promise<T> {
-  await asOwner(tx, seeded);
-  try { return await run({ businessId: seeded.businessId, actorUserId: seeded.userId }); } finally { await as(tx, null); }
-}
-
-/** A finished upload of the business, as the upload route leaves it. */
-async function upload(tx: DatabaseTransaction, businessId: string, purpose = "package", length = 1000) {
-  const id = randomUUID();
-  await tx.insert(storageObjects).values({ id, businessId, objectKey: `${businessId}/${purpose}/${id}/bylaws.pdf`, purpose, fileName: "bylaws.pdf", contentType: "application/pdf", contentLength: length, status: "ready" });
-  return id;
-}
-
-const settings = { senderName: "Maple Strata", replyTo: "office@maple.example", mailingAddress: "100 Main St, Vancouver, BC V6B 1A1", contactLine: "604-555-0100", privacyUrl: null };
-
-describe.skipIf(!testUrl)("the info package library", () => {
+describe.skipIf(!client)("the info package library", () => {
   it("adds a draft, refuses a second package of the same name whatever the capitals, and audits both steps", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);

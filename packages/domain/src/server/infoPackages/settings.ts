@@ -7,7 +7,7 @@ import type { InfoPackageSettingsInput } from "./input";
 // A business's sending settings for info packages (migration 0167): whose
 // name the emails go out under, where replies go, and the mailing address and
 // contact line anti-spam law asks every message to carry
-// (docs/features/info-packages.md#sending-settings).
+// (docs/features/info-packages.md#fill-in-the-sending-settings).
 
 export type InfoPackageSettingsView = {
   senderName: string;

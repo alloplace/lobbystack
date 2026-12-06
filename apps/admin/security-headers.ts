@@ -148,10 +148,16 @@ export function isEntryLinkPath(pathname: string): boolean {
   return /^\/q\/[^/]+$/.test(pathname);
 }
 
+/** A package email's download and unsubscribe pages, /d/<token> and /u/<token>, and the addresses under them. */
+export function isPackageLinkPath(pathname: string): boolean {
+  return /^\/[du]\/[^/]+(?:\/[^/]+)?$/.test(pathname);
+}
+
 /**
  * A QR link only redirects to a business's page, and passes no referrer on to
- * it. The proxy and next.config.ts set their headers over the route's, so the
- * policy lives here.
+ * it. A package email's pages carry their token in the address, so they pass
+ * none on either (isPackageLinkPath). The proxy and next.config.ts set their
+ * headers over the route's, so the policy lives here.
  */
 export function entryLinkSecurityHeaders(env: Record<string, string | undefined> = process.env, nonce?: string): Record<string, string> {
   return { ...securityHeaders(env, nonce), "Referrer-Policy": "no-referrer" };

@@ -8,6 +8,8 @@ LobbyStack sends email for sign-up, sign-in and team invitations, alerts to the 
 2. The worker renders it with `renderEmail` (`packages/providers/src/email/templates.ts`) and sends it through `packages/providers/src/email/smtp.ts`.
 3. A failed send is retried with the outbox's backoff. A message that fails ten times is dead-lettered and alerts ([alerts](../operations/alerts.md)).
 
+Info package emails, on `develop/autoresponder`, go their own way: a `package.send` job per email, through Resend's HTTP API when the worker has `RESEND_API_KEY` and over the same SMTP server otherwise, from the business's sender name "via" the app's name ([info packages](info-packages.md#the-email)).
+
 Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `EMAIL_FROM` on the worker. Without them, password resets, verification codes and invitations fail. [Resend](../providers/resend.md) can be the SMTP server.
 
 ## Know the templates
@@ -31,6 +33,7 @@ Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USERNAME`, `SMTP_PASSWORD` an
 | The founder check-in (`onboarding_followup`) | English, text only |
 | The link to confirm canceling an account (`cancellation_confirm`) | The owner's dashboard language |
 | The deployment's inbox hearing of a cancellation (`cancellation_request`, `cancellation_completed`) | English |
+| An info package email, on `develop/autoresponder` | The language the person asked in when it is one of the four interface languages, else English. The business's own subject and text stay as it wrote them |
 
 The interface languages are English, French, Spanish and Serbian (Latin script).
 

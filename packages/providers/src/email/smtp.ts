@@ -52,6 +52,23 @@ export class SmtpEmailProvider {
     });
     return { messageId: result.messageId };
   }
+
+  /** A message built elsewhere, such as an info package email, sent as it is with its own headers and attachments by address. */
+  async sendMessage(input: { from: { name: string; address: string }; to: string; subject: string; text: string; html: string; replyTo?: string; headers: Record<string, string>; attachments?: Array<{ filename: string; path: string }>; messageId: string }): Promise<{ messageId: string }> {
+    assertCertificationRecipient("email", input.to);
+    const result = await this.transporter.sendMail({
+      from: input.from,
+      ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+      to: input.to,
+      subject: input.subject,
+      text: input.text,
+      html: input.html,
+      headers: input.headers,
+      ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+      messageId: input.messageId,
+    });
+    return { messageId: result.messageId };
+  }
 }
 
 /**

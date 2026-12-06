@@ -38,6 +38,8 @@ const OPEN_PREFIXES = [
   "/embed/", // the website widget's chat, framed by a business's website
   "/api/widget/", // what that chat calls
   "/api/v1/", // the public API, by API key: the CLI, Zapier, Make and n8n
+  "/d/", // a package email's download page and its documents, by the signed token in the address
+  "/u/", // a package email's unsubscribe page and mail apps' one-click unsubscribing, by the same kind of token
 ];
 const OPEN_PATHS = new Set([
   "/api/health/live", // the host's probes

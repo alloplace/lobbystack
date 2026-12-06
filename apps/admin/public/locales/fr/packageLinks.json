@@ -1,0 +1,42 @@
+{
+  "download": {
+    "title": "{{packageName}}",
+    "from": "Envoyé par {{senderName}}",
+    "intro": "Voici les documents que vous avez demandés. Chacun s'ouvre ou se télécharge dans votre navigateur.",
+    "open": "Ouvrir",
+    "download": "Télécharger",
+    "kinds": {
+      "pdf": "PDF",
+      "word": "Document Word",
+      "image": "Image",
+      "file": "Fichier",
+      "link": "Lien"
+    },
+    "expires": "Ces liens fonctionnent jusqu'au {{date}}.",
+    "empty": "Il n'y a rien à télécharger pour l'instant. Répondez au courriel pour redemander les documents."
+  },
+  "off": {
+    "title": "Ce lien est désactivé",
+    "body": "L'expéditeur a désactivé ce lien. Répondez à son courriel si vous avez encore besoin des documents."
+  },
+  "expired": {
+    "title": "Ce lien a expiré",
+    "body": "Les liens vers des documents fonctionnent pendant une durée limitée. Répondez au courriel pour les redemander."
+  },
+  "missing": {
+    "title": "Ce lien n'ouvre rien",
+    "body": "Vérifiez que vous avez ouvert le lien complet du courriel. S'il ne fonctionne toujours pas, répondez au courriel pour redemander les documents."
+  },
+  "unavailable": {
+    "title": "Cette page n'a pas pu s'ouvrir",
+    "body": "Un problème est survenu de notre côté. Réessayez dans un instant."
+  },
+  "unsubscribe": {
+    "title": "Se désabonner",
+    "body": "Après votre désabonnement, {{senderName}} ne vous enverra plus de courriels avec des documents à cette adresse.",
+    "button": "Me désabonner",
+    "doneTitle": "Désabonnement confirmé",
+    "doneBody": "{{senderName}} ne vous enverra plus de courriels avec des documents à cette adresse."
+  },
+  "footer": "Partagé par {{senderName}} avec {{appName}}."
+}

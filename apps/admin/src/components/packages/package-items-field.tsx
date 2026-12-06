@@ -15,7 +15,7 @@ import { formatBytes } from "./package-queries";
 
 // A package's files and links in the editor, in the order the email and the
 // download page list them: upload a file, add a link, rename, move and remove
-// (docs/features/info-packages.md#files-and-links). Files are PDF, Word, PNG
+// (docs/features/info-packages.md#know-what-a-package-is). Files are PDF, Word, PNG
 // and JPEG, 25 MB each; links are https addresses.
 
 export type DraftItem = { key: string; id?: string; storageObjectId?: string; url?: string; displayName: string; kind: "file" | "link"; fileName?: string; sizeBytes?: number | null };

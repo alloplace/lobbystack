@@ -1,3 +1,5 @@
+import { normalizeEmailAddress } from "./brandLinks";
+
 // Info packages: files and links a receptionist emails to a caller or website
 // visitor who asks for them (docs/features/info-packages.md). The limits the
 // dashboard, the API, the receptionist's tool and the database agree on.
@@ -105,4 +107,101 @@ export function infoPackageLimitsForPlan(plan: string): InfoPackagePlanLimits {
 /** Days a send stays in the Sent log: 30 on Free, 365 on every other plan. */
 export function infoPackageRetentionDays(plan: string): number {
   return plan === "free_cloud" ? 30 : 365;
+}
+
+export const INFO_PACKAGE_DELIVERY_STATUSES = ["queued", "sent", "delivered", "bounced", "complained", "suppressed", "failed"] as const;
+export type InfoPackageDeliveryStatus = (typeof INFO_PACKAGE_DELIVERY_STATUSES)[number];
+
+/** Where a package email was asked for: a call, a website chat, or the dashboard (a test, or the team sending it again). */
+export const INFO_PACKAGE_DELIVERY_CHANNELS = ["call", "chat", "dashboard"] as const;
+export type InfoPackageDeliveryChannel = (typeof INFO_PACKAGE_DELIVERY_CHANNELS)[number];
+
+export const INFO_PACKAGE_DELIVERY_REQUESTS = ["asked", "accepted_offer", "team", "test"] as const;
+export type InfoPackageDeliveryRequest = (typeof INFO_PACKAGE_DELIVERY_REQUESTS)[number];
+
+export const INFO_PACKAGE_REQUEST_EVIDENCE_MAX_LENGTH = 500;
+
+/**
+ * The limits on package emails besides the plan's monthly allowance
+ * (docs/features/info-packages.md#limits). Every one is counted from the
+ * deliveries, unsent ones aside, except the website visitor's, which the chat
+ * counts in Redis before it asks.
+ */
+export const INFO_PACKAGE_SEND_LIMITS = {
+  /** Packages one call or chat sends, each once. */
+  perConversation: 2,
+  /** Emails to one address from one business in a day; the same package goes to it once a day. */
+  perRecipientPerDay: 3,
+  /** Emails to one address from every business on the deployment in a day. */
+  perRecipientPerDayAcrossBusinesses: 5,
+  /** Test emails one business sends in a day. */
+  testsPerDay: 10,
+  /** The share of the plan's monthly allowance one business sends in a day. */
+  dailyShareOfMonth: 0.25,
+  /** Package emails one website visitor asks for in an hour. */
+  perVisitorPerHour: 3,
+  /** Package emails asked for from one IP address in an hour. */
+  perIpPerHour: 10,
+} as const;
+
+/** Package emails the whole deployment sends in an hour, unless PACKAGE_EMAILS_PER_HOUR says otherwise. */
+export const INFO_PACKAGE_EMAILS_PER_HOUR_DEFAULT = 500;
+
+/** PACKAGE_EMAILS_PER_HOUR as a whole number from 1 to 100,000; anything else means the default. */
+export function packageEmailsPerHour(env: Readonly<Record<string, string | undefined>> = process.env): number {
+  const raw = env.PACKAGE_EMAILS_PER_HOUR?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return INFO_PACKAGE_EMAILS_PER_HOUR_DEFAULT;
+  const value = Number(raw);
+  return value >= 1 && value <= 100_000 ? value : INFO_PACKAGE_EMAILS_PER_HOUR_DEFAULT;
+}
+
+/** Why a package email wasn't asked for, as the receptionist's tool and the dashboard's routes name it. */
+export const INFO_PACKAGE_SEND_REFUSALS = [
+  "packages_off",
+  "package_unavailable",
+  "not_ready",
+  "sending_paused",
+  "invalid_email",
+  "unsubscribed",
+  "blocked",
+  "already_sent",
+  "conversation_limit",
+  "recipient_limit",
+  "daily_limit",
+  "monthly_limit",
+  "test_limit",
+  "deployment_limit",
+] as const;
+export type InfoPackageSendRefusal = (typeof INFO_PACKAGE_SEND_REFUSALS)[number];
+
+/** The address in an address or in "Name <address>", or null. */
+function bareEmailAddress(value: string | undefined): string | null {
+  const trimmed = value?.trim() ?? "";
+  const named = /<([^<>\s]+)>\s*$/.exec(trimmed);
+  return normalizeEmailAddress(named ? named[1] : trimmed);
+}
+
+/**
+ * Who a package email comes from: "<sender> via <deployment>", at
+ * PACKAGE_EMAIL_FROM's address, a sending subdomain of its own in production
+ * so recipients' complaints can't hurt sign-in emails, else EMAIL_FROM's.
+ */
+export function packageEmailSender(input: { senderName: string; appName: string }, env: Readonly<Record<string, string | undefined>> = process.env): { name: string; address: string } {
+  const address = bareEmailAddress(env.PACKAGE_EMAIL_FROM) ?? bareEmailAddress(env.EMAIL_FROM) ?? "no-reply@localhost";
+  const sender = input.senderName.replace(/\s+/g, " ").trim();
+  const app = input.appName.replace(/\s+/g, " ").trim();
+  const name = sender && app && sender.toLowerCase() !== app.toLowerCase() ? `${sender} via ${app}` : sender || app;
+  return { name: name.slice(0, 160), address };
+}
+
+/** What an item of a package is, as the email and the download page name it. */
+export type InfoPackageItemKind = "pdf" | "word" | "image" | "file" | "link";
+
+/** What kind of item a file is, by its content type. */
+export function infoPackageItemKind(contentType: string | null | undefined, isLink = false): InfoPackageItemKind {
+  if (isLink) return "link";
+  if (contentType === "application/pdf") return "pdf";
+  if (contentType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return "word";
+  if (contentType?.startsWith("image/")) return "image";
+  return "file";
 }
