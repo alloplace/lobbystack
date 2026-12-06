@@ -22,19 +22,33 @@ export type BrandImage = { url: string; width: number; height: number };
 /** Words in every interface language. */
 export type BrandText = Record<InterfaceLocale, string>;
 
+/** The icons a point on the sign-in panel can show, by the name a brand file gives. */
+export type BrandSignInIcon = "clock" | "book" | "calendar" | "globe" | "bell";
+
+/** One of the three points on the sign-in panel. */
+export type BrandSignInPoint = {
+  /** The icon beside it, or null for the one its place gives: a clock, a book, then a calendar. */
+  icon: BrandSignInIcon | null;
+  /** A few words in bold that open the point, or null for none. */
+  title: BrandText | null;
+  text: BrandText;
+};
+
 /**
  * The brand's panel on the sign-in, sign-up and other signed-out pages. Each
  * part the brand file leaves out is null, and the pages show the shared words
- * in its place.
+ * in its place, except the tagline, which the shared words don't have.
  */
 export type BrandSignInPage = {
   /** "accent" fills the panel with the accent colour; "dark" makes it near-black with touches of the accent, in light mode too. */
   panel: "accent" | "dark";
   headline: BrandText | null;
+  /** A short line under the headline, or null for none. */
+  tagline: BrandText | null;
   /** The sentence under the headline. */
   description: BrandText | null;
   /** Three short points, listed under the sentence. */
-  points: BrandText[] | null;
+  points: BrandSignInPoint[] | null;
 };
 
 export type BrandDefinition = {

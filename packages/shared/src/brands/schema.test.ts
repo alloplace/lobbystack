@@ -273,6 +273,7 @@ describe("compileBrands", () => {
 
   describe("signInPage", () => {
     const words = (en: string) => ({ en, fr: `${en} (fr)`, es: `${en} (es)`, sr: `${en} (sr)` });
+    const point = (en: string) => ({ text: words(en) });
     const withPage = (signInPage: unknown) => {
       const input = sources();
       input.brands.alloplace!.file = { appName: "AlloPlace", signInPage };
@@ -280,31 +281,60 @@ describe("compileBrands", () => {
     };
 
     it("gives a brand without the section the accent panel and the shared words", () => {
-      expect(compileBrands(sources()).brands.lobbystack!.signInPage).toEqual({ panel: "accent", headline: null, description: null, points: null });
+      expect(compileBrands(sources()).brands.lobbystack!.signInPage).toEqual({ panel: "accent", headline: null, tagline: null, description: null, points: null });
     });
 
     it("carries a brand's own words, trimmed, and its panel", () => {
       const page = compileBrands(withPage({
         panel: "dark",
         headline: { ...words("The receptionist for agents."), en: "  The receptionist for agents.  " },
-        points: [words("One"), words("Two"), words("Three")],
+        points: [point("One"), point("Two"), point("Three")],
       })).brands.alloplace!.signInPage;
       expect(page).toEqual({
         panel: "dark",
         headline: words("The receptionist for agents."),
+        tagline: null,
         description: null,
-        points: [words("One"), words("Two"), words("Three")],
+        points: [{ icon: null, title: null, text: words("One") }, { icon: null, title: null, text: words("Two") }, { icon: null, title: null, text: words("Three") }],
       });
+    });
+
+    it("carries a tagline, and each point's icon and bold title", () => {
+      const page = compileBrands(withPage({
+        headline: words("Make your sign come to life."),
+        tagline: words("One sign. One property. One voice."),
+        points: [
+          { icon: "clock", title: words("Answer 24/7."), text: words("Never miss the person at your sign.") },
+          { icon: "globe", title: words("Speak their language."), text: words("Callers ask in theirs. You get it in yours.") },
+          { icon: "bell", text: words("Every inquiry, straight to your phone.") },
+        ],
+      })).brands.alloplace!.signInPage;
+      expect(page.tagline).toEqual(words("One sign. One property. One voice."));
+      expect(page.points).toEqual([
+        { icon: "clock", title: words("Answer 24/7."), text: words("Never miss the person at your sign.") },
+        { icon: "globe", title: words("Speak their language."), text: words("Callers ask in theirs. You get it in yours.") },
+        { icon: "bell", title: null, text: words("Every inquiry, straight to your phone.") },
+      ]);
     });
 
     it("refuses words missing a language, the wrong number of points, and unknown parts", () => {
       expect(() => compileBrands(withPage({ headline: { en: "Hello" } }))).toThrow("brands/alloplace/brand.json signInPage.headline.fr");
-      expect(() => compileBrands(withPage({ points: [words("One"), words("Two")] }))).toThrow("signInPage.points: exactly three points");
+      expect(() => compileBrands(withPage({ points: [point("One"), point("Two")] }))).toThrow("signInPage.points: exactly three points");
       expect(() => compileBrands(withPage({ panel: "yellow" }))).toThrow("signInPage.panel");
       expect(() => compileBrands(withPage({ headline: words("x".repeat(81)) }))).toThrow("signInPage.headline.en");
+      expect(() => compileBrands(withPage({ tagline: words("x".repeat(81)) }))).toThrow("signInPage.tagline.en");
       expect(() => compileBrands(withPage({ subtitle: words("Hello") }))).toThrow("signInPage");
       // The example call left the page on 2026-11-15, so a file that still has one is told.
       expect(() => compileBrands(withPage({ exampleCall: { lines: [words("Hello?"), words("Hi.")] } }))).toThrow("signInPage");
+    });
+
+    it("refuses an icon it doesn't have, a long title or text, and a point that is its words alone", () => {
+      const points = (first: unknown) => [first, point("Two"), point("Three")];
+      expect(() => compileBrands(withPage({ points: points({ icon: "rocket", text: words("One") }) }))).toThrow("signInPage.points.0.icon");
+      expect(() => compileBrands(withPage({ points: points({ title: words("x".repeat(51)), text: words("One") }) }))).toThrow("signInPage.points.0.title.en");
+      expect(() => compileBrands(withPage({ points: points({ text: words("x".repeat(121)) }) }))).toThrow("signInPage.points.0.text.en");
+      // Until 2026-12-06 a point was its words alone, which now go under text.
+      expect(() => compileBrands(withPage({ points: points(words("One")) }))).toThrow("signInPage.points.0.text");
     });
   });
 });

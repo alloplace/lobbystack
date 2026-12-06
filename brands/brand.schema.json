@@ -113,6 +113,39 @@
           "additionalProperties": false,
           "description": "Words in every interface language: en, fr, es and sr, each at most 80 characters."
         },
+        "tagline": {
+          "type": "object",
+          "properties": {
+            "en": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "fr": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "es": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "sr": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "en",
+            "fr",
+            "es",
+            "sr"
+          ],
+          "additionalProperties": false,
+          "description": "A short line under the headline, in every interface language. Left out, there is none."
+        },
         "description": {
           "type": "object",
           "properties": {
@@ -153,35 +186,88 @@
           "items": {
             "type": "object",
             "properties": {
-              "en": {
+              "icon": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 80
+                "enum": [
+                  "clock",
+                  "book",
+                  "calendar",
+                  "globe",
+                  "bell"
+                ],
+                "description": "The icon beside the point. Left out, the first point gets clock, the second book and the third calendar."
               },
-              "fr": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 80
+              "title": {
+                "type": "object",
+                "properties": {
+                  "en": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "fr": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "es": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "sr": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "required": [
+                  "en",
+                  "fr",
+                  "es",
+                  "sr"
+                ],
+                "additionalProperties": false,
+                "description": "A few words in bold that open the point, in every interface language."
               },
-              "es": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 80
-              },
-              "sr": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 80
+              "text": {
+                "type": "object",
+                "properties": {
+                  "en": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "fr": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "es": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "sr": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "en",
+                  "fr",
+                  "es",
+                  "sr"
+                ],
+                "additionalProperties": false,
+                "description": "The point's words, after its title if it has one, in every interface language."
               }
             },
             "required": [
-              "en",
-              "fr",
-              "es",
-              "sr"
+              "text"
             ],
-            "additionalProperties": false,
-            "description": "Words in every interface language: en, fr, es and sr, each at most 80 characters."
+            "additionalProperties": false
           },
           "description": "Three short points, listed under the sentence."
         }
