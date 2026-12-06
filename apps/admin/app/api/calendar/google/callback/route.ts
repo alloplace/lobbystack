@@ -5,6 +5,7 @@ import { SecretBox } from "@lobbystack/providers";
 import { assertCertificationRecipient } from "@lobbystack/shared";
 import { asApiResponse, jsonError, requireApiSession } from "@/lib/api-helpers";
 import { createDomainContext } from "@/lib/domain-context";
+import { googleCalendarConfigured } from "@/lib/google-calendar-config";
 import { verifyCalendarOAuthState } from "@/lib/google-calendar-oauth";
 import { googleCalendarProvider } from "@/lib/google-calendar-provider";
 import { enforceCalendarOAuthRateLimits } from "@/lib/google-calendar-oauth-limit";
@@ -15,7 +16,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const destination = (status: "success" | "error") => NextResponse.redirect(new URL(`/integrations?calendar=google&status=${status}`, process.env.APP_BASE_URL ?? request.url));
+  const destination = (status: "success" | "error" | "unavailable") => NextResponse.redirect(new URL(`/integrations?calendar=google&status=${status}`, process.env.APP_BASE_URL ?? request.url));
+  // A sign-in started before the Google variables went away can't be finished without them.
+  if (!googleCalendarConfigured()) return destination("unavailable");
   try {
     const url = new URL(request.url);
     const code = url.searchParams.get("code");

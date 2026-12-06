@@ -15,11 +15,11 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en
 const clients: QueryClient[] = [];
 beforeEach(() => { route.search = new URLSearchParams(); telemetryRef.current = createRecordedBrowserTelemetry(); });
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
-function setup(role: string, data: Partial<IntegrationsViewModel> = {}) {
+function setup(role: string, data: Partial<IntegrationsViewModel> = {}, props: { googleCalendar?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true, role }] });
   const fetchMock = vi.fn(async () => Response.json({ calendarConnections: [], calendarOptions: [], staff: [], discoveryError: null, ...data })); vi.stubGlobal("fetch", fetchMock);
-  render(<QueryClientProvider client={client}><LiveIntegrationsSurface /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LiveIntegrationsSurface {...props} /></QueryClientProvider>);
   return fetchMock;
 }
 describe("original integration permissions and setup navigation", () => {
@@ -78,5 +78,53 @@ describe("original integration permissions and setup navigation", () => {
     setup("business_admin");
     expect(await screen.findByRole("dialog")).toBeTruthy();
     await waitFor(() => expect(route.router.replace).toHaveBeenCalledWith("/integrations?keep=value", { scroll: false }));
+  });
+});
+describe("Google Calendar without its variables on the admin", () => {
+  const unset = { googleCalendar: false };
+  const earlier = { id: "connection", provider: "google", externalAccountId: "account", status: "connected", staffId: null, selectedCalendarId: "calendar", lastSyncError: null };
+  it("shows no Google Calendar card, and so no Connect, to a business without a connection", async () => {
+    const fetchMock = setup("business_admin", {}, unset);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(await screen.findByText("integrations.cards.webhooks.title")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("integrations.cards.google.title")).toBeNull());
+    expect(screen.queryByRole("button", { name: "integrations.google.connect" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("shows a viewer no Google Calendar card either", () => {
+    setup("viewer", {}, unset);
+    expect(screen.queryByText("integrations.cards.google.title")).toBeNull();
+  });
+  it("shows a connection made before as not set up, with Disconnect only and no red warning", async () => {
+    const fetchMock = setup("business_admin", { calendarConnections: [earlier] }, unset);
+    fireEvent.click(await screen.findByRole("button", { name: "integrations.google.unavailable" }));
+    expect(screen.getAllByText("integrations.google.unavailableDescription").length).toBeGreaterThan(0);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("integrations.google.unavailableBookings");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "integrations.google.reconnect" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "integrations.google.refreshCalendars" })).toBeNull();
+    expect(screen.queryByLabelText("integrations.google.calendarLabel")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "integrations.google.disconnect" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/integrations?businessId=business&connectionId=connection"), expect.objectContaining({ method: "DELETE" })));
+  });
+  it("leaves out what a chosen calendar would change when none was chosen", async () => {
+    setup("business_admin", { calendarConnections: [{ ...earlier, selectedCalendarId: null, status: "error", lastSyncError: "provider failure" }] }, unset);
+    fireEvent.click(await screen.findByRole("button", { name: "integrations.google.unavailable" }));
+    expect((await screen.findByRole("dialog")).textContent).not.toContain("integrations.google.unavailableBookings");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("doesn't open the calendar dialog from a setup link", async () => {
+    route.search = new URLSearchParams("setup=calendar&keep=value");
+    const fetchMock = setup("business_admin", {}, unset);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(route.router.replace).not.toHaveBeenCalled();
+  });
+  it("says why a connect link was turned away", async () => {
+    route.search = new URLSearchParams("calendar=google&status=unavailable");
+    setup("business_admin", {}, unset);
+    await waitFor(() => expect(notify.error).toHaveBeenCalledWith("integrations.google.unavailableConnect"));
+    telemetryRef.current!.expectEvent("web.integration.calendar_connect_failed", { businessId: "business", provider: "google" });
   });
 });

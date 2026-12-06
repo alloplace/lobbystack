@@ -30,6 +30,9 @@ const open = (query = `businessId=${businessId}&token=signed-link`) => GET(new R
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("APP_BASE_URL", "https://app.example.test");
+  vi.stubEnv("GOOGLE_CLIENT_ID", "client");
+  vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
+  vi.stubEnv("GOOGLE_REDIRECT_URI", "https://app.example.test/api/calendar/google/callback");
   mocks.verifyLink.mockReturnValue({ businessId, issuedAt: Date.now(), nonce: "2f0c1d2e-3f40-4a51-8b62-7c83d94ea5b6" });
   mocks.operator.mockImplementation(async (_request: Request, callback: (input: unknown) => unknown) => await callback({ session: { user: { id: "user-1" } }, businessId, tx: {} }));
   mocks.rate.mockResolvedValue({ allowed: true });
@@ -74,4 +77,15 @@ it("sends back anyone who isn't an owner or admin, or is over the limits, withou
   expect((await open()).headers.get("location")).toBe(failed);
   expect(mocks.state).not.toHaveBeenCalled();
   expect(mocks.store).not.toHaveBeenCalled();
+});
+
+it("sends anyone who opens a link to the integrations page without the Google variables, before anything else", async () => {
+  vi.stubEnv("GOOGLE_CLIENT_ID", "");
+  const response = await open();
+  expect(response.status).toBe(307);
+  expect(response.headers.get("location")).toBe("https://app.example.test/integrations?calendar=google&status=unavailable");
+  expect(mocks.verifyLink).not.toHaveBeenCalled();
+  expect(mocks.operator).not.toHaveBeenCalled();
+  expect(mocks.rate).not.toHaveBeenCalled();
+  expect(mocks.state).not.toHaveBeenCalled();
 });

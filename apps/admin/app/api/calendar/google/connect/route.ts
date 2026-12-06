@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { asApiResponse, withOperatorTransaction } from "@/lib/api-helpers";
 import { buildAuthPathWithReturnTo } from "@/lib/auth-return-to";
+import { googleCalendarConfigured } from "@/lib/google-calendar-config";
 import { createCalendarOAuthState, verifyCalendarConnectLinkToken } from "@/lib/google-calendar-oauth";
 import { enforceCalendarOAuthRateLimits } from "@/lib/google-calendar-oauth-limit";
 import { storeCalendarOAuthState } from "@/lib/google-calendar-oauth-store";
@@ -16,11 +17,14 @@ export const dynamic = "force-dynamic";
  * signed-out visitor to sign in first, checks they are an owner or admin of
  * the link's business, and sends them to Google as the integrations page's
  * Connect button does. Nothing changes until they agree there; the callback
- * then connects the calendar and opens that business.
+ * then connects the calendar and opens that business. Without the Google
+ * variables it sends them to the integrations page, which says Google
+ * Calendar isn't available, before anything else.
  */
 export async function GET(request: Request) {
   const appUrl = (path: string) => new URL(path, process.env.APP_BASE_URL ?? request.url);
   const failed = () => NextResponse.redirect(appUrl("/integrations?calendar=google&status=error"));
+  if (!googleCalendarConfigured()) return NextResponse.redirect(appUrl("/integrations?calendar=google&status=unavailable"));
   try {
     const url = new URL(request.url);
     const link = verifyCalendarConnectLinkToken(url.searchParams.get("token") ?? "");
