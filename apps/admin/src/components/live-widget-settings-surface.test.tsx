@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
@@ -38,19 +38,21 @@ function widget(id: string, values: Partial<WidgetKeyRecord> = {}): WidgetKeyRec
 
 /** A refused request; `id` refuses only that widget's changes. */
 type Refusal = { status: number; body: Record<string, unknown>; id?: string };
-/** `holdPatches` keeps every change waiting until the test calls `release`. */
-type Options = { issuance?: boolean; role?: string; keys?: WidgetKeyRecord[]; defaultOrigin?: string; refuseCreate?: Refusal; refusePatch?: Refusal; listFailsFirst?: boolean; holdPatches?: boolean };
+/** `holdPatches` keeps every change waiting until the test calls `release`; `listStaleTime` is how long a read of the widgets stays fresh. */
+type Options = { issuance?: boolean; role?: string; keys?: WidgetKeyRecord[]; defaultOrigin?: string; refuseCreate?: Refusal; refusePatch?: Refusal; listFailsFirst?: boolean; holdPatches?: boolean; listStaleTime?: number };
 const clients: QueryClient[] = [];
 const writeText = vi.fn(async (_text: string) => undefined);
 
 /** The page over a stand-in API that keeps the widgets it's given and the changes it's sent. */
-function setup({ issuance = true, role = "business_owner", keys = [], defaultOrigin = "", refuseCreate, refusePatch, listFailsFirst = false, holdPatches = false }: Options = {}) {
+function setup({ issuance = true, role = "business_owner", keys = [], defaultOrigin = "", refuseCreate, refusePatch, listFailsFirst = false, holdPatches = false, listStaleTime }: Options = {}) {
   let stored = keys.map((key) => ({ ...key }));
   let created = 0;
   let listFailed = false;
   let release = () => {};
   const held = holdPatches ? new Promise<void>((resolve) => { release = resolve; }) : null;
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  // Not read again when the window gets focus, as in the dashboard's own client (base-providers.tsx).
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnWindowFocus: false } } });
+  if (listStaleTime !== undefined) client.setQueryDefaults(["widget-keys", "business"], { staleTime: listStaleTime });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Maple Shop", slug: "maple-shop", active: true, role }] });
   client.setQueryData(["billing", "business"], { widgetIssuanceEnabled: issuance });
@@ -84,7 +86,9 @@ function setup({ issuance = true, role = "business_owner", keys = [], defaultOri
   vi.stubGlobal("fetch", fetchMock);
   render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveWidgetSettingsSurface defaultOrigin={defaultOrigin} /></QueryClientProvider></I18nextProvider>);
   const bodies = (method: string) => fetchMock.mock.calls.filter(([, init]) => init?.method === method).map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>);
-  return { bodies, release: () => release() };
+  /** Someone puts the widget on a website: the API now says when it was last used. */
+  const used = (id: string, lastUsedAt: string) => { stored = stored.map((key) => key.id === id ? { ...key, lastUsedAt } : key); };
+  return { bodies, release: () => release(), used };
 }
 
 beforeEach(() => {
@@ -92,6 +96,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  focusManager.setFocused(undefined);
   cleanup();
   clients.forEach((client) => client.clear());
   clients.length = 0;
@@ -126,6 +131,16 @@ async function dialogClosed() {
 }
 
 describe("the list of widgets", () => {
+  it("is read again when the person comes back to the page, so a widget just put on a website shows its first use", async () => {
+    const { used } = setup({ keys: [widget("k1")], listStaleTime: 0 });
+    expect(within(rowOf("Main website")).getByText("Never")).toBeTruthy();
+    // The first read, which the page makes as it opens, is over before the widget is used.
+    await waitFor(() => expect(clients[0]!.isFetching()).toBe(0));
+    used("k1", "2026-12-06T18:00:00.000Z");
+    act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
+    expect(await within(rowOf("Main website")).findByText(new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date("2026-12-06T18:00:00.000Z")))).toBeTruthy();
+  });
+
   it("shows each widget's name, websites, status and last use, a widget without a name by its first website", () => {
     setup({ keys: [
       widget("k1", { allowedOrigins: ["https://shop.example", "https://www.shop.example"], lastUsedAt: "2026-11-20T15:00:00.000Z" }),

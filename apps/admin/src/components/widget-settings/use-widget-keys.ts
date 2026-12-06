@@ -25,7 +25,14 @@ export function useWidgetKeys(businessId: string | undefined) {
   const queryClient = useQueryClient();
   const query = `businessId=${encodeURIComponent(businessId ?? "")}`;
   const billing = useQuery({ queryKey: ["billing", businessId], queryFn: () => requestJson<{ widgetIssuanceEnabled?: boolean }>(`/api/billing?${query}`), enabled: Boolean(businessId) });
-  const keys = useQuery({ queryKey: widgetKeysQueryKey(businessId), queryFn: () => requestJson<{ keys: WidgetKeyRecord[] }>(`/api/widget-keys?${query}`), enabled: Boolean(businessId) });
+  const keys = useQuery({
+    queryKey: widgetKeysQueryKey(businessId),
+    queryFn: () => requestJson<{ keys: WidgetKeyRecord[] }>(`/api/widget-keys?${query}`),
+    enabled: Boolean(businessId),
+    // Read again on coming back to the page, unlike the dashboard's other lists: someone who just put a
+    // widget on their website comes back to see it used, and a teammate may have paused one meanwhile.
+    refetchOnWindowFocus: true,
+  });
   const refresh = () => queryClient.invalidateQueries({ queryKey: widgetKeysQueryKey(businessId) });
 
   const create = useMutation({
