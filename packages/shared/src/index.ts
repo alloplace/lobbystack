@@ -16,7 +16,7 @@ export { csvCell, csvDocument, type CsvCell } from "./csv";
 export * from "./branding";
 export * from "./brandLinks";
 export * from "./brands/resolve";
-export type { BrandBillingPlan, BrandDefinition, BrandEnvironment, BrandImage, BrandIndex, BrandPlanDisplay, BrandSignInPage, BrandStarterKnowledge, BrandSurveyTemplates, BrandText } from "./brands/types";
+export type { BrandBillingPlan, BrandDefinition, BrandEnvironment, BrandImage, BrandIndex, BrandPlanDisplay, BrandSignInIcon, BrandSignInPage, BrandSignInPoint, BrandStarterKnowledge, BrandSurveyTemplates, BrandText } from "./brands/types";
 export { isCertificationMode, assertCertificationRecipient, assertCertificationOperationAllowed, assertCertificationCalendar, assertCertificationBillingSandbox, assertCertificationStripeKey } from "./certification";
 
 export type DeploymentMode = "cloud" | "self_hosted_standard" | "development";

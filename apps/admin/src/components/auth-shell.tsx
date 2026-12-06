@@ -2,8 +2,8 @@
 
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpenText, CalendarCheck, Clock3, LoaderCircle } from "lucide-react";
-import { brandPalette, currentBrand, localizedBrandText, type BrandPalette, type BrandSignInPage, type BrandText } from "@lobbystack/shared";
+import { BellRing, BookOpenText, CalendarCheck, Clock3, Globe, LoaderCircle, type LucideIcon } from "lucide-react";
+import { brandPalette, currentBrand, localizedBrandText, type BrandPalette, type BrandSignInIcon, type BrandSignInPage, type BrandText } from "@lobbystack/shared";
 
 import { useBranding } from "@/components/branding-provider";
 import { ScreenHelpButton } from "@/components/screen-help-button";
@@ -128,16 +128,27 @@ function ProgressDots({ current, total }: { current: number; total: number }) {
   );
 }
 
+// The icons a brand file can give a point, by the name it uses.
+const POINT_ICONS = {
+  clock: Clock3,
+  book: BookOpenText,
+  calendar: CalendarCheck,
+  globe: Globe,
+  bell: BellRing,
+} satisfies Record<BrandSignInIcon, LucideIcon>;
+
+// The shared points, and the icon each place gives a brand's point that names none.
 const POINTS = [
-  { key: "answer", Icon: Clock3 },
-  { key: "learn", Icon: BookOpenText },
-  { key: "book", Icon: CalendarCheck },
+  { key: "answer", icon: "clock" },
+  { key: "learn", icon: "book" },
+  { key: "book", icon: "calendar" },
 ] as const;
 
 /**
  * The brand's side of the page: its logo and name at the top, and in the
  * middle what the product does, a headline, a sentence and three points. A
- * brand file's signInPage section may set its own words for each part, and a
+ * brand file's signInPage section may set its own words for each part, a
+ * tagline under the headline, an icon and a bold title for each point, and a
  * dark panel; the shared words stand in for the rest.
  */
 function AuthBrandPanel({ page = currentBrand().signInPage }: { page?: BrandSignInPage }) {
@@ -145,8 +156,12 @@ function AuthBrandPanel({ page = currentBrand().signInPage }: { page?: BrandSign
   const locale = resolveLocale(i18n?.resolvedLanguage, i18n?.language);
   const words = (value: BrandText | null, key: string) => (value ? localizedBrandText(value, locale) : t(key));
   const points = page.points
-    ? page.points.map((point, index) => ({ Icon: POINTS[index % POINTS.length]!.Icon, text: localizedBrandText(point, locale) }))
-    : POINTS.map(({ key, Icon }) => ({ Icon, text: t(`panel.points.${key}`) }));
+    ? page.points.map((point, index) => ({
+      Icon: POINT_ICONS[point.icon ?? POINTS[index % POINTS.length]!.icon],
+      title: point.title ? localizedBrandText(point.title, locale) : null,
+      text: localizedBrandText(point.text, locale),
+    }))
+    : POINTS.map(({ key, icon }) => ({ Icon: POINT_ICONS[icon], title: null, text: t(`panel.points.${key}`) }));
   return (
     // A dark panel takes the dark theme inside it, in light mode too.
     <section className={cn("auth-brand-panel relative isolate overflow-hidden px-6 sm:px-10 lg:sticky lg:top-0 lg:h-svh lg:w-1/2 lg:shrink-0 lg:px-0", page.panel === "dark" && "dark")}>
@@ -160,12 +175,14 @@ function AuthBrandPanel({ page = currentBrand().signInPage }: { page?: BrandSign
         </div>
         <div className="mt-6 lg:my-auto lg:py-8">
           <p className="max-w-[16ch] text-balance font-heading text-[1.75rem] leading-[1.1] font-semibold tracking-tight sm:max-w-[20ch] sm:text-4xl xl:text-[2.75rem] xl:leading-[1.05] 2xl:text-5xl">{words(page.headline, "panel.headline")}</p>
-          <p className="mt-3 hidden max-w-md text-[15px] leading-7 text-(--panel-muted) sm:block lg:mt-4 lg:text-[17px]">{words(page.description, "panel.description")}</p>
+          {/* A tagline sits closer to the headline than to the sentence, as one group with it. */}
+          {page.tagline ? <p className="mt-2 text-pretty text-base leading-6 font-medium tracking-[0.04em] sm:text-lg lg:mt-3 lg:text-xl">{localizedBrandText(page.tagline, locale)}</p> : null}
+          <p className={cn("mt-3 hidden max-w-md text-pretty text-[15px] leading-7 text-(--panel-muted) sm:block lg:mt-4 lg:text-[17px]", page.tagline && "sm:mt-4 lg:mt-6")}>{words(page.description, "panel.description")}</p>
           <ul className="mt-10 hidden max-w-md flex-col gap-4 [@media(min-height:40rem)]:lg:flex">
-            {points.map(({ Icon, text }, index) => (
-              <li className="flex items-center gap-3 text-[15px] leading-6 font-medium" key={index}>
+            {points.map(({ Icon, title, text }, index) => (
+              <li className="flex items-center gap-3 text-[15px] leading-6" key={index}>
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--panel-hairline)"><Icon aria-hidden="true" className="size-4" /></span>
-                <span>{text}</span>
+                {title ? <span className="text-pretty"><span className="font-semibold">{title}</span>{" "}{text}</span> : <span className="text-pretty font-medium">{text}</span>}
               </li>
             ))}
           </ul>

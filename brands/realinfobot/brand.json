@@ -36,35 +36,68 @@
   },
   "signInPage": {
     "headline": {
-      "en": "The AI receptionist for real estate agents.",
-      "fr": "La réceptionniste IA des courtiers immobiliers.",
-      "es": "La recepcionista con IA para agentes inmobiliarios.",
-      "sr": "AI recepcioner za agente za nekretnine."
+      "en": "Make your sign come to life.",
+      "fr": "Donnez vie à votre pancarte.",
+      "es": "Dé vida a su cartel.",
+      "sr": "Oživite svoju tablu."
+    },
+    "tagline": {
+      "en": "One sign. One property. One voice.",
+      "fr": "Une pancarte. Une propriété. Une voix.",
+      "es": "Un cartel. Una propiedad. Una voz.",
+      "sr": "Jedna tabla. Jedna nekretnina. Jedan glas."
     },
     "description": {
-      "en": "It answers every call about your listings, tells buyers what they want to know and books showings while you're with clients.",
-      "fr": "Elle répond à chaque appel sur vos propriétés, renseigne les acheteurs et planifie les visites pendant que vous êtes avec vos clients.",
-      "es": "Contesta cada llamada sobre sus propiedades, informa a los compradores y agenda visitas mientras usted atiende a sus clientes.",
-      "sr": "Odgovara na svaki poziv o Vašim nekretninama, daje kupcima informacije i zakazuje razgledanja dok ste Vi sa klijentima."
+      "en": "Buyers scan or call your sign and get instant answers about the home, day or night. Every inquiry goes straight to you.",
+      "fr": "Les acheteurs scannent votre pancarte ou appellent le numéro affiché et obtiennent des réponses instantanées sur la maison, jour et nuit. Chaque demande vous parvient directement.",
+      "es": "Los compradores escanean su cartel o llaman al número que muestra y obtienen respuestas al instante sobre la casa, de día o de noche. Cada consulta le llega directamente a usted.",
+      "sr": "Kupci skeniraju Vašu tablu ili pozovu broj sa nje i odmah dobijaju odgovore o kući, danju i noću. Svaki upit stiže direktno Vama."
     },
     "points": [
       {
-        "en": "Answers calls about your listings at any hour",
-        "fr": "Répond aux appels sur vos propriétés, à toute heure",
-        "es": "Atiende llamadas sobre sus propiedades a toda hora",
-        "sr": "Odgovara na pozive o Vašim nekretninama u bilo koje doba"
+        "icon": "clock",
+        "title": {
+          "en": "Answer 24/7.",
+          "fr": "Répondez 24/7.",
+          "es": "Responda 24/7.",
+          "sr": "Odgovarajte 24/7."
+        },
+        "text": {
+          "en": "Never miss the person at your sign.",
+          "fr": "Ne manquez jamais la personne devant votre pancarte.",
+          "es": "Nunca pierda a quien se detiene frente a su cartel.",
+          "sr": "Ne propustite nikoga ko stane kod Vaše table."
+        }
       },
       {
-        "en": "Learns each listing from your website and files",
-        "fr": "Apprend chaque propriété grâce à votre site et à vos fichiers",
-        "es": "Conoce cada propiedad gracias a su sitio web y sus archivos",
-        "sr": "Upoznaje svaku nekretninu preko Vašeg sajta i fajlova"
+        "icon": "globe",
+        "title": {
+          "en": "Speak their language.",
+          "fr": "Parlez leur langue.",
+          "es": "Hable el idioma de cada comprador.",
+          "sr": "Govorite njihovim jezikom."
+        },
+        "text": {
+          "en": "Callers ask in theirs. You get it in yours.",
+          "fr": "Les appelants posent leurs questions dans la leur. Vous recevez tout dans la vôtre.",
+          "es": "Quien llama pregunta en su idioma, y usted lo recibe todo en el suyo.",
+          "sr": "Pozivaoci pitaju na svom jeziku, a Vi sve dobijate na svom."
+        }
       },
       {
-        "en": "Books showings and takes messages for you",
-        "fr": "Planifie les visites et prend les messages pour vous",
-        "es": "Agenda visitas y toma mensajes por usted",
-        "sr": "Zakazuje razgledanja i prima poruke umesto Vas"
+        "icon": "bell",
+        "title": {
+          "en": "Get instant alerts.",
+          "fr": "Recevez des alertes instantanées.",
+          "es": "Reciba alertas al instante.",
+          "sr": "Primajte obaveštenja odmah."
+        },
+        "text": {
+          "en": "Every inquiry, with the transcript, straight to your phone.",
+          "fr": "Chaque demande, avec la transcription, directement sur votre téléphone.",
+          "es": "Cada consulta, con la transcripción, directo a su teléfono.",
+          "sr": "Svaki upit, sa transkriptom, direktno na Vaš telefon."
+        }
       }
     ]
   }

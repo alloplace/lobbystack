@@ -8,7 +8,7 @@ import { AuthShell, brandScopeStyle } from "./auth-shell";
 const state = vi.hoisted(() => ({
   language: "en",
   branding: { appName: "Northwind Clinics", logoUrl: null as string | null, ready: true },
-  page: { panel: "accent", headline: null, description: null, points: null } as BrandSignInPage,
+  page: { panel: "accent", headline: null, tagline: null, description: null, points: null } as BrandSignInPage,
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/login" }));
@@ -20,13 +20,16 @@ vi.mock("@lobbystack/shared", async (importOriginal) => {
 });
 
 const words = (en: string, fr: string) => ({ en, fr, es: `${en} (es)`, sr: `${en} (sr)` });
+const point = (en: string, fr: string) => ({ icon: null, title: null, text: words(en, fr) });
 const panel = () => document.querySelector("section.auth-brand-panel") as HTMLElement;
+// Lucide names each icon in its class, as lucide-clock-3 for Clock3.
+const pointIcons = () => [...panel().querySelectorAll("li svg")].map((icon) => [...icon.classList].find((name) => name.startsWith("lucide-")));
 
 afterEach(() => {
   cleanup();
   state.language = "en";
   state.branding = { appName: "Northwind Clinics", logoUrl: null, ready: true };
-  state.page = { panel: "accent", headline: null, description: null, points: null };
+  state.page = { panel: "accent", headline: null, tagline: null, description: null, points: null };
 });
 
 describe("AuthShell", () => {
@@ -38,7 +41,8 @@ describe("AuthShell", () => {
     expect(brand.getByText("panel.headline")).toBeTruthy();
     expect(brand.getByText("panel.description")).toBeTruthy();
     expect(brand.getByText("panel.points.book")).toBeTruthy();
-    // No example call: the panel is the words alone.
+    expect(pointIcons()).toEqual(["lucide-clock-3", "lucide-book-open-text", "lucide-calendar-check"]);
+    // No example call: the panel is the words alone, with no tagline, which the shared words don't have.
     expect(panel().querySelector("figure")).toBeNull();
     expect(panel().classList.contains("dark")).toBe(false);
   });
@@ -65,8 +69,9 @@ describe("AuthShell", () => {
     state.page = {
       panel: "dark",
       headline: words("The AI receptionist for real estate agents.", "La réceptionniste IA des courtiers immobiliers."),
+      tagline: null,
       description: null,
-      points: [words("Answers calls", "Répond aux appels"), words("Learns each listing", "Apprend chaque propriété"), words("Books showings", "Planifie les visites")],
+      points: [point("Answers calls", "Répond aux appels"), point("Learns each listing", "Apprend chaque propriété"), point("Books showings", "Planifie les visites")],
     };
     render(<AuthShell title="Bon retour" />);
     const brand = within(panel());
@@ -74,7 +79,42 @@ describe("AuthShell", () => {
     // A part the brand leaves out keeps the shared words.
     expect(brand.getByText("panel.description")).toBeTruthy();
     expect(brand.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Répond aux appels", "Apprend chaque propriété", "Planifie les visites"]);
+    // Points that name no icon get the one their place gives.
+    expect(pointIcons()).toEqual(["lucide-clock-3", "lucide-book-open-text", "lucide-calendar-check"]);
     expect(panel().classList.contains("dark")).toBe(true);
+  });
+
+  it("shows a brand's tagline under the headline, and each point's own icon with its title in bold", () => {
+    state.page = {
+      panel: "accent",
+      headline: words("Make your sign come to life.", "Donnez vie à votre pancarte."),
+      tagline: words("One sign. One property. One voice.", "Une pancarte. Une propriété. Une voix."),
+      description: words("Buyers scan or call your sign.", "Les acheteurs scannent votre pancarte."),
+      points: [
+        { icon: "clock", title: words("Answer 24/7.", "Répondez 24/7."), text: words("Never miss the person at your sign.", "Ne manquez jamais la personne devant votre pancarte.") },
+        { icon: "globe", title: words("Speak their language.", "Parlez leur langue."), text: words("Callers ask in theirs. You get it in yours.", "Les appelants posent leurs questions dans la leur.") },
+        { icon: "bell", title: null, text: words("Every inquiry, straight to your phone.", "Chaque demande, sur votre téléphone.") },
+      ],
+    };
+    const { unmount } = render(<AuthShell title="Welcome back" />);
+    const brand = within(panel());
+    const headline = brand.getByText("Make your sign come to life.");
+    const tagline = brand.getByText("One sign. One property. One voice.");
+    expect(headline.nextElementSibling).toBe(tagline);
+    expect(tagline.nextElementSibling).toBe(brand.getByText("Buyers scan or call your sign."));
+    expect(brand.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Answer 24/7. Never miss the person at your sign.",
+      "Speak their language. Callers ask in theirs. You get it in yours.",
+      "Every inquiry, straight to your phone.",
+    ]);
+    expect(brand.getByText("Answer 24/7.").classList.contains("font-semibold")).toBe(true);
+    expect(brand.getByText("Every inquiry, straight to your phone.").classList.contains("font-medium")).toBe(true);
+    expect(pointIcons()).toEqual(["lucide-clock-3", "lucide-globe", "lucide-bell-ring"]);
+    unmount();
+    state.language = "fr";
+    render(<AuthShell title="Bon retour" />);
+    expect(within(panel()).getByText("Une pancarte. Une propriété. Une voix.")).toBeTruthy();
+    expect(within(panel()).getAllByRole("listitem")[0]!.textContent).toBe("Répondez 24/7. Ne manquez jamais la personne devant votre pancarte.");
   });
 
   it("shows a spinner in place of the form while the session is checked", () => {
