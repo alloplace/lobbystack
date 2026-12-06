@@ -62,11 +62,16 @@ function NewWidgetForm({ onOpenChange, defaultOrigin, startFromId, widgets, rece
   const [receptionistId, setReceptionistId] = useState<string | null>(listed(startingFrom));
   const [receptionistPicked, setReceptionistPicked] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  // A website typed into its field and not added yet.
+  const [websiteText, setWebsiteText] = useState("");
+  const websitesInput = useRef<HTMLInputElement>(null);
   const sources = [...widgets].sort((a, b) => widgetName(a, defaultOrigin).localeCompare(widgetName(b, defaultOrigin)));
   const defaultName = receptionists.find((receptionist) => receptionist.isDefault)?.name ?? "";
 
   const submit = async () => {
     setAttempted(true);
+    // Leaving the field added what was typed if it was a website, so what's left isn't one, and the field says why.
+    if (websiteText.trim()) { websitesInput.current?.focus(); return; }
     if (!websites.length || pending) return;
     const source = widgets.find((widget) => widget.id === startFrom);
     const label = nameToSave({ name, websites }, null, defaultOrigin);
@@ -95,7 +100,7 @@ function NewWidgetForm({ onOpenChange, defaultOrigin, startFromId, widgets, rece
           <Input id={`${id}-name`} maxLength={NAME_MAX} onChange={(event) => setName(event.target.value)} placeholder={nameFromWebsites(websites, defaultOrigin) || t("widget.fields.namePlaceholder")} value={name} />
           <FieldDescription>{t("widget.fields.nameHint")}</FieldDescription>
         </Field>
-        <WebsitesField compact onChange={setWebsites} requireOne={attempted} websites={websites} />
+        <WebsitesField compact onChange={setWebsites} requireOne={attempted} typing={{ onTextChange: setWebsiteText, inputRef: websitesInput }} websites={websites} />
         <EntryPointReceptionist hint={t("widget.fields.receptionistHint", { name: defaultName })} label={t("widget.fields.receptionist")} onChange={(picked) => { setReceptionistId(picked); setReceptionistPicked(true); }} receptionists={receptionists} value={receptionistId} />
         {sources.length ? (
           <Field>

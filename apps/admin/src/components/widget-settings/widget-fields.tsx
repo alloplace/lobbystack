@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { WidgetPosition } from "@lobbystack/shared";
 
@@ -37,16 +37,23 @@ export function SegmentedChoice<T extends string>({ labelledBy, value, options, 
   );
 }
 
+/** What a websites field says about itself to the dialog around it: what's typed in it and not added yet, and its input. */
+export type WebsitesTyping = { onTextChange: (text: string) => void; inputRef: RefObject<HTMLInputElement | null> };
+
 /**
  * The websites a widget runs on, one chip each. A website is added on Enter,
  * a comma, a paste or leaving the field, checked first; Backspace in the
  * empty field takes the last one off. `requireOne` warns while the list is
- * empty, since the chat then shows nowhere.
+ * empty, since the chat then shows nowhere. `typing` tells the dialog what's
+ * typed and not added yet, which it saves or refuses with the rest.
  */
-export function WebsitesField({ websites, onChange, disabled = false, requireOne = true, compact = false }: { websites: string[]; onChange: (websites: string[]) => void; disabled?: boolean; requireOne?: boolean; compact?: boolean }) {
+export function WebsitesField({ websites, onChange, typing, disabled = false, requireOne = true, compact = false }: { websites: string[]; onChange: (websites: string[]) => void; typing?: WebsitesTyping | undefined; disabled?: boolean; requireOne?: boolean; compact?: boolean }) {
   const { t } = useTranslation("settings");
   const id = useId();
-  const [text, setText] = useState("");
+  const ownInput = useRef<HTMLInputElement>(null);
+  const input = typing?.inputRef ?? ownInput;
+  const [text, setTypedText] = useState("");
+  const setText = (next: string) => { setTypedText(next); typing?.onTextChange(next); };
   const [problem, setProblem] = useState<string | null>(null);
   const commit = (raw: string) => {
     const parts = raw.split(/[\s,]+/).filter(Boolean);
@@ -74,7 +81,7 @@ export function WebsitesField({ websites, onChange, disabled = false, requireOne
               <li className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 ps-2.5 pe-1 text-sm" key={website}>
                 <span className="truncate" dir="ltr">{displayWebsite(website)}</span>
                 {disabled ? null : (
-                  <button aria-label={t("widget.fields.removeWebsite", { website: displayWebsite(website) })} className="flex size-5 flex-none items-center justify-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground" onClick={() => onChange(websites.filter((item) => item !== website))} type="button">
+                  <button aria-label={t("widget.fields.removeWebsite", { website: displayWebsite(website) })} className="flex size-5 flex-none items-center justify-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground" onClick={() => { onChange(websites.filter((item) => item !== website)); input.current?.focus(); }} type="button">
                     <X aria-hidden="true" className="size-3.5" />
                   </button>
                 )}
@@ -92,6 +99,7 @@ export function WebsitesField({ websites, onChange, disabled = false, requireOne
             dir="ltr"
             id={id}
             inputMode="url"
+            ref={input}
             onBlur={() => { if (text.trim()) commit(text); }}
             onChange={(event) => { setText(event.target.value); setProblem(null); }}
             onKeyDown={(event) => {
@@ -154,7 +162,7 @@ export function PositionField({ value, onChange, disabled = false }: { value: Wi
 }
 
 /** General: the widget's name, its websites and who answers. */
-export function GeneralFields({ draft, onChange, receptionists, ownOrigin = "", readOnly = false }: { draft: WidgetDraft; onChange: DraftChange; receptionists: ReceptionistOption[]; ownOrigin?: string; readOnly?: boolean }) {
+export function GeneralFields({ draft, onChange, receptionists, websitesTyping, ownOrigin = "", readOnly = false }: { draft: WidgetDraft; onChange: DraftChange; receptionists: ReceptionistOption[]; websitesTyping?: WebsitesTyping | undefined; ownOrigin?: string; readOnly?: boolean }) {
   const { t } = useTranslation("settings");
   const id = useId();
   const defaultName = receptionists.find((receptionist) => receptionist.isDefault)?.name ?? "";
@@ -165,7 +173,7 @@ export function GeneralFields({ draft, onChange, receptionists, ownOrigin = "", 
         <Input disabled={readOnly} id={id} maxLength={NAME_MAX} onChange={(event) => onChange({ name: event.target.value })} placeholder={nameFromWebsites(draft.websites, ownOrigin) || t("widget.fields.namePlaceholder")} value={draft.name} />
         <FieldDescription>{t("widget.fields.nameHint")}</FieldDescription>
       </Field>
-      <WebsitesField disabled={readOnly} onChange={(websites) => onChange({ websites })} websites={draft.websites} />
+      <WebsitesField disabled={readOnly} onChange={(websites) => onChange({ websites })} typing={websitesTyping} websites={draft.websites} />
       <EntryPointReceptionist hint={t("widget.fields.receptionistHint", { name: defaultName })} label={t("widget.fields.receptionist")} onChange={(receptionistId) => onChange({ receptionistId })} readOnly={readOnly} receptionists={receptionists} value={draft.receptionistId} />
     </FieldGroup>
   );

@@ -352,6 +352,16 @@ describe("a new widget", () => {
     await waitFor(() => expect(document.activeElement).toBe(look));
   });
 
+  it("won't create a widget while a website typed into the field isn't one", async () => {
+    const { bodies } = setup({ defaultOrigin: "https://shop.example" });
+    await userEvent.click(screen.getByRole("button", { name: "New widget" }));
+    await userEvent.type(websiteInput(), "shop");
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Create widget" }));
+    expect(within(dialog("New widget")).getByRole("alert").textContent).toBe("“shop” isn't a website address. Try one like example.com.");
+    expect(document.activeElement).toBe(websiteInput());
+    expect(bodies("POST")).toEqual([]);
+  });
+
   it("explains a refusal in the dialog and keeps what was typed", async () => {
     setup({ defaultOrigin: "https://shop.example", refuseCreate: { status: 403, body: { error: "New website chat widgets are not available yet.", code: "widget_issuance_disabled" } } });
     await userEvent.click(screen.getByRole("button", { name: "New widget" }));
@@ -448,6 +458,36 @@ describe("a widget's dialog", () => {
     await saveChanges();
     await dialogClosed();
     expect(bodies("PATCH")[0]).toMatchObject({ allowedOrigins: ["https://www.shop.example"] });
+  });
+
+  it("saves a website still being typed into the field, with the rest", async () => {
+    const { bodies } = setup({ keys: [widget("k1")] });
+    await openWidget("Main website");
+    await userEvent.type(websiteInput(), "blog.example");
+    expect(within(dialog()).getByText("Unsaved changes")).toBeTruthy();
+    await saveChanges();
+    await dialogClosed();
+    expect(bodies("PATCH")[0]).toMatchObject({ allowedOrigins: ["https://shop.example", "https://blog.example"] });
+  });
+
+  it("won't save while a website typed into the field isn't one, and asks before dropping it", async () => {
+    const { bodies } = setup({ keys: [widget("k1")] });
+    await openWidget("Main website");
+    await userEvent.type(websiteInput(), "shop");
+    await saveChanges();
+    expect(within(dialog()).getByRole("alert").textContent).toBe("“shop” isn't a website address. Try one like example.com.");
+    expect(document.activeElement).toBe(websiteInput());
+    expect(bodies("PATCH")).toEqual([]);
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
+  });
+
+  it("keeps the keyboard in the websites field after one is removed", async () => {
+    setup({ keys: [widget("k1", { allowedOrigins: ["https://shop.example", "https://blog.example"] })] });
+    await openWidget("Main website");
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Remove blog.example" }));
+    expect(chips()).toEqual(["shop.example"]);
+    expect(document.activeElement).toBe(websiteInput());
   });
 
   it("turns on asking for contact details and chatting with the team", async () => {

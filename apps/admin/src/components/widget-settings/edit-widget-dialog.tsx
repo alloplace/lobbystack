@@ -81,8 +81,12 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
   // What to do once the person agrees to drop their changes: close, or open another dialog.
   const [discarding, setDiscarding] = useState<(() => void) | null>(null);
   const popup = useRef<HTMLDivElement>(null);
+  // A website typed into its field and not added yet: a change too, saved or refused with the rest.
+  const [websiteText, setWebsiteText] = useState("");
+  const websitesInput = useRef<HTMLInputElement>(null);
+  const typing = websiteText.trim() !== "";
   const readOnly = !canManage || record.status === "revoked";
-  const dirty = !readOnly && !sameDraft(draft, initial, receptionists);
+  const dirty = !readOnly && (typing || !sameDraft(draft, initial, receptionists));
   const lastUsed = useLastUsedLine(record);
   useLeaveWarning(open && dirty);
 
@@ -94,6 +98,8 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
 
   const submit = async () => {
     setAttempted(true);
+    // Leaving the field added what was typed if it was a website, so what's left isn't one, and the field says why.
+    if (typing) { setTab("general"); websitesInput.current?.focus(); return; }
     if (!parseColor(draft.color)) { setTab("look"); return; }
     const label = nameToSave(draft, record.label, defaultOrigin);
     const answering = answeringReceptionist(record.receptionistId, receptionists);
@@ -144,10 +150,10 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
                 </TabsList>
               </div>
               <div className="pt-4">
-                <TabsContent className={panelClassName} value="general"><GeneralFields draft={draft} onChange={change} ownOrigin={defaultOrigin} readOnly={readOnly} receptionists={receptionists} /></TabsContent>
-                <TabsContent className={panelClassName} value="look"><WithPreview businessName={businessName} draft={draft}><LookFields businessName={businessName} colorInvalid={colorInvalid} draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
-                <TabsContent className={panelClassName} value="options"><WithPreview businessName={businessName} draft={draft}><ChatOptionsFields draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
-                {record.status === "revoked" ? null : <TabsContent className={panelClassName} value="install"><InstallPanel website={website ? displayWebsite(website) : null} widgetKey={record.key} /></TabsContent>}
+                <TabsContent className={panelClassName} keepMounted value="general"><GeneralFields draft={draft} onChange={change} ownOrigin={defaultOrigin} readOnly={readOnly} receptionists={receptionists} websitesTyping={{ onTextChange: setWebsiteText, inputRef: websitesInput }} /></TabsContent>
+                <TabsContent className={panelClassName} keepMounted value="look"><WithPreview businessName={businessName} draft={draft}><LookFields businessName={businessName} colorInvalid={colorInvalid} draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
+                <TabsContent className={panelClassName} keepMounted value="options"><WithPreview businessName={businessName} draft={draft}><ChatOptionsFields draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
+                {record.status === "revoked" ? null : <TabsContent className={panelClassName} keepMounted value="install"><InstallPanel website={website ? displayWebsite(website) : null} widgetKey={record.key} /></TabsContent>}
               </div>
             </Tabs>
           </div>
