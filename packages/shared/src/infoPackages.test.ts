@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanInfoPackageFirstName, fillInfoPackageText, infoPackageItemKind, infoPackageLimitsForPlan, infoPackageRetentionDays, maskEmailAddress, packageEmailSender, packageEmailsPerHour, unknownInfoPackageVariables } from "./infoPackages";
+import { cleanInfoPackageFirstName, fillInfoPackageText, infoPackageItemKind, infoPackageLimitsForPlan, infoPackagePauseReason, infoPackageRetentionDays, maskEmailAddress, packageEmailSender, packageEmailsPerHour, unknownInfoPackageVariables } from "./infoPackages";
 
 describe("info package words", () => {
   const values = { first_name: "Jane", business_name: "Maple Strata", package_name: "Move-in package" };
@@ -52,6 +52,22 @@ describe("info package plan limits", () => {
   it("keeps sends 30 days on Free and a year elsewhere", () => {
     expect(infoPackageRetentionDays("free_cloud")).toBe(30);
     expect(infoPackageRetentionDays("pro")).toBe(365);
+  });
+});
+
+describe("infoPackagePauseReason", () => {
+  it("pauses once more than 5% of 20 or more emails bounced for good", () => {
+    expect(infoPackagePauseReason({ sent: 20, hardBounces: 1, complaints: 0 })).toBeNull();
+    expect(infoPackagePauseReason({ sent: 20, hardBounces: 2, complaints: 0 })).toBe("bounces");
+    expect(infoPackagePauseReason({ sent: 40, hardBounces: 2, complaints: 0 })).toBeNull();
+    expect(infoPackagePauseReason({ sent: 40, hardBounces: 3, complaints: 0 })).toBe("bounces");
+    expect(infoPackagePauseReason({ sent: 19, hardBounces: 19, complaints: 0 })).toBeNull();
+  });
+
+  it("pauses at the second complaint, whatever was sent, and names complaints before bounces", () => {
+    expect(infoPackagePauseReason({ sent: 1, hardBounces: 0, complaints: 1 })).toBeNull();
+    expect(infoPackagePauseReason({ sent: 2, hardBounces: 0, complaints: 2 })).toBe("complaints");
+    expect(infoPackagePauseReason({ sent: 20, hardBounces: 5, complaints: 2 })).toBe("complaints");
   });
 });
 

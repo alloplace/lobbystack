@@ -588,6 +588,9 @@
       "paygTitle": "Plaćanje po potrošnji",
       "paygDescription": "Dodatna potrošnja koja se naplaćuje u ovom periodu. Resetuje se {{resetAt}}.",
       "knowledgeTitle": "Baza znanja",
+      "packageEmailsTitle": "Imejlovi sa informativnim paketima",
+      "packageEmailsBlocked": "Ovog meseca nije preostao nijedan. AI recepcioner nudi da primi poruku umesto da pošalje paket.",
+      "packageEmailsResets": "Broje se po kalendarskom mesecu. Resetuju se {{resetAt}}.",
       "voiceTitle": "Minuti razgovora",
       "voiceValue": "Iskorišćeno minuta: {{minutes}}",
       "voiceRemaining": "Preostalo minuta: {{minutes}}",
@@ -620,7 +623,8 @@
         "voice": "min",
         "outboundAttempts": "pokušaja",
         "segments": "segmenata",
-        "storage": "MB"
+        "storage": "MB",
+        "emails": "imejlova"
       },
       "unavailable": "Podaci o potrošnji nisu dostupni.",
       "customAllowance": "Iskorišćeno: {{used}} {{unit}} · Prilagođeni iznos"
@@ -1445,6 +1449,10 @@
       "webhookDisabled": {
         "title": "Webhook endpoint je isključen",
         "description": "Kada {{appName}} prestane da šalje događaje na webhook endpoint jer nijedna isporuka nije uspela oko jedan dan."
+      },
+      "infoPackages": {
+        "title": "Imejlovi sa paketima su pauzirani ili na limitu",
+        "description": "Kada se imejlovi sa paketima pauziraju jer je previše njih vraćeno ili označeno kao nepoželjna pošta, i jednom dnevno kada limit Vašeg plana spreči AI recepcionera da pošalje paket."
       },
       "callTranscript": {
         "summary": {

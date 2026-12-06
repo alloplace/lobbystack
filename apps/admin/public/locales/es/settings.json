@@ -588,6 +588,9 @@
       "paygTitle": "Uso de pago por consumo",
       "paygDescription": "Uso facturable adicional en este período. Se reinicia el {{resetAt}}.",
       "knowledgeTitle": "Base de conocimiento",
+      "packageEmailsTitle": "Correos de paquetes de información",
+      "packageEmailsBlocked": "No quedan este mes. La recepcionista de IA ofrece tomar un mensaje en lugar de enviar un paquete.",
+      "packageEmailsResets": "Se cuentan por mes calendario. Se reinician el {{resetAt}}.",
       "voiceTitle": "Minutos de voz",
       "voiceValue": "{{minutes}} minutos usados",
       "voiceRemaining": "{{minutes}} minutos restantes",
@@ -620,7 +623,8 @@
         "voice": "min",
         "outboundAttempts": "intentos",
         "segments": "segmentos",
-        "storage": "MB"
+        "storage": "MB",
+        "emails": "correos"
       },
       "unavailable": "Los datos de uso no están disponibles.",
       "customAllowance": "{{used}} {{unit}} usados · Volumen personalizado"
@@ -1445,6 +1449,10 @@
       "webhookDisabled": {
         "title": "Endpoint de webhook desactivado",
         "description": "Cuando {{appName}} deja de enviar eventos a un endpoint de webhook porque todas las entregas fallaron durante aproximadamente un día."
+      },
+      "infoPackages": {
+        "title": "Correos de paquete en pausa o en su límite",
+        "description": "Cuando los correos de paquete se pausan porque demasiados rebotaron o se marcaron como spam, y una vez al día cuando el límite de su plan impide que la recepcionista de IA envíe un paquete."
       },
       "callTranscript": {
         "summary": {

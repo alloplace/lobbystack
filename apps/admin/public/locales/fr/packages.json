@@ -110,6 +110,10 @@
     "incomplete": "Remplissez le nom de l'expéditeur, le courriel de réponse et l'adresse postale avant d'activer un lot.",
     "pausedTitle": "Les courriels de lot sont en pause",
     "paused": "Rien n'est envoyé tant que vous ne reprenez pas : {{reason}}",
+    "pausedReasons": {
+      "bounces": "Rien n'est envoyé tant que vous ne reprenez pas : plus de 5 % des courriels des 30 derniers jours ont rebondi. Une adresse qui rebondit a souvent été mal entendue ou mal tapée, alors consultez d'abord l'onglet Envoyés.",
+      "complaints": "Rien n'est envoyé tant que vous ne reprenez pas : 2 courriels des 7 derniers jours ont été signalés comme indésirables. Vérifiez que chaque lot ne va qu'aux personnes qui le demandent."
+    },
     "resume": "Reprendre les envois"
   },
   "editor": {
@@ -197,7 +201,13 @@
       "bounced": "Rejeté",
       "complained": "Signalé comme pourriel",
       "suppressed": "Non envoyé : désabonné",
-      "failed": "Échec"
+      "failed": "Échec",
+      "providerSuppressed": "Non envoyé : a déjà rebondi"
+    },
+    "bounce": {
+      "permanent": "L'adresse ne reçoit pas de courriel, alors aucun lot n'y sera plus envoyé.",
+      "transient": "La boîte l'a refusé pour l'instant, par exemple parce qu'elle est pleine.",
+      "undetermined": "Le serveur de courriel l'a refusé sans dire pourquoi."
     },
     "openCall": "Ouvrir l'appel",
     "downloads_one": "{{count}} téléchargement",

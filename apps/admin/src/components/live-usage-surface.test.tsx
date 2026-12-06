@@ -141,3 +141,37 @@ describe("top-ups on the usage page", () => {
     expect(screen.queryByText("billing.usage.buyTopUp")).toBeNull();
   });
 });
+
+describe("info package emails on the usage page", () => {
+  const usage = (emailsThisMonth: number, emailsPerMonth: number | null) => ({ packages: [], usage: { limits: { plan: "starter", packages: 5, storageBytes: 100 * 1024 * 1024, emailsPerMonth, retentionDays: 365 }, packages: 2, storageBytes: 0, emailsThisMonth } });
+  function setupPackages(packages: boolean, data: ReturnType<typeof usage>) {
+    language.value = "en";
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    clients.push(client);
+    client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true }] });
+    client.setQueryData(["billing", "business"], { effectivePlan: "starter", limits: builtInBillingPlanLimits.starter, account: { plan: "starter" }, usageStatus: { voiceSecondsUsed: 0, outboundCallAttemptsUsed: 0, alertSmsSegmentsUsed: 0, voiceBlocked: false }, knowledgeStorageBytesUsed: 0 });
+    // The Info packages page's own list, which the usage page shares.
+    client.setQueryData(["packages", "business", "list", "current"], data);
+    render(<QueryClientProvider client={client}><LiveUsageSurface packages={packages} /></QueryClientProvider>);
+  }
+
+  it("shows the month's package emails against the plan's, where info packages are on", () => {
+    setupPackages(true, usage(12, 200));
+    expect(screen.getByText("billing.usage.packageEmailsTitle")).toBeTruthy();
+    expect(screen.getByText(text => text.startsWith("12 /") && text.includes("200 billing.usage.units.emails"))).toBeTruthy();
+    expect(screen.queryByText("billing.usage.packageEmailsBlocked")).toBeNull();
+  });
+
+  it("says the receptionist takes messages once the month's are used", () => {
+    setupPackages(true, usage(200, 200));
+    expect(screen.getByText("billing.usage.packageEmailsBlocked")).toBeTruthy();
+  });
+
+  it("shows no line while info packages are off, or on a plan without package emails", () => {
+    setupPackages(false, usage(12, 200));
+    expect(screen.queryByText("billing.usage.packageEmailsTitle")).toBeNull();
+    cleanup();
+    setupPackages(true, usage(0, 0));
+    expect(screen.queryByText("billing.usage.packageEmailsTitle")).toBeNull();
+  });
+});

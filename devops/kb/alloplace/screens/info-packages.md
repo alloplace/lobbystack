@@ -25,8 +25,8 @@ This screen lists your packages with what each is doing, and holds the **Sending
 
 ## What you see on the Info packages screen (continued)
 
-- **Sending settings**: The card under the table. Every package email goes out under these settings, and a package can't be switched on until the sender name, reply-to email and mailing address are filled in. When package emails were paused because too many bounced or were marked as spam, the card says why and offers **Resume sending**.
-- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** where it was asked for, a call (which opens the call), a chat on your website or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed, or failed, and **Downloads** how many times its files were downloaded. The menu at the end of a row has **Send again**, except for a test, and **Turn link off** while the link works. **Show more** under the table loads older emails.
+- **Sending settings**: The card under the table. Every package email goes out under these settings, and a package can't be switched on until the sender name, reply-to email and mailing address are filled in. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there.
+- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** where it was asked for, a call (which opens the call), a chat on your website or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** to see whether the address doesn't take mail or the mailbox turned the email away for now. The menu at the end of a row has **Send again**, except for a test, and **Turn link off** while the link works. **Show more** under the table loads older emails.
 
 ## New package, on the Info packages screen
 
@@ -74,14 +74,24 @@ The form that opens from **New package**.
 1. Select **Sent** at the top of the screen.
 2. Open **More options** at the end of the email's row and select **Turn link off**. The email's download page then says the link no longer works.
 
+## How to resume sending after a pause, on the Info packages screen
+
+1. Select **Sent** at the top of the screen and look over the emails marked **Bounced** or **Marked as spam**. An address that bounced was often misheard or mistyped, and a spam mark means someone didn't expect the email.
+2. If a package goes out when nobody asked for it, change its **When to offer** line or pause it.
+3. Select **Packages** at the top of the screen and, under **Sending settings**, select **Resume sending**. Package emails go out again, and the bounces and spam marks that count toward a pause start again from that moment.
+
 ## Good to know about the Info packages screen
 
-- Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month. Archived packages don't count.
+- Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month, and **Settings** > **Usage** shows the month's package emails too. Archived packages don't count, and neither do test emails or emails that weren't sent. In any 24 hours, the business can send a quarter of the month's emails. When either limit is reached, the receptionist offers to take a message instead, and the team gets an alert at most once a day.
 - A package that was ever sent can't be deleted, only archived, so its sends stay in the Sent log.
 - A call or chat gets each package once and two packages at most, and a website visitor can ask for three package emails an hour. The same address gets at most three package emails a day from the business, and the same package once a day unless you send it again. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.
 - Every package email names the business, shows the mailing address and has an unsubscribe link.
-- The Sent log keeps each email for 30 days on the free plan and for a year on paid plans.
-- When too many package emails bounce or are marked as spam, sending pauses for the whole business until an owner or admin selects **Resume sending**.
+- The Sent log keeps each email for 30 days on the free plan and for a year on paid plans. After that the email leaves the log, but an address that unsubscribed, bounced or marked an email as spam stays blocked.
+
+## Good to know about the Info packages screen (continued)
+
+- Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Info package emails paused or at their limit** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.
+- **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**.
 
 ## Why isn't Info packages in the sidebar? (Info packages screen)
 
@@ -110,3 +120,23 @@ The person used the unsubscribe link in an earlier package email from the busine
 ## Why did Send again fail? (Info packages screen)
 
 The message says why: the address unsubscribed, or its emails bounced; the person already got three package emails today; your plan's package emails for the month are used up; or package emails are paused for the business.
+
+## A package email says Bounced. What happened? (Info packages screen)
+
+The person's mail server turned the email away. Hold the pointer over **Bounced** to see why. When the address doesn't take mail, often because it was misheard or mistyped, no package goes to it again from any business. If the person calls or chats again, the receptionist can send the package to the right address. When the mailbox turned the email away for now, such as when it was full, you can select **Send again** later.
+
+## A package email says Not sent: bounced before. What happened? (Info packages screen)
+
+The email service held it back, because earlier emails to that address bounced or were marked as spam. No package goes to that address again.
+
+## Why are package emails paused? (Info packages screen)
+
+More than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or 2 emails from the last 7 days were marked as spam. The card under **Sending settings** says which. Look over the **Sent** tab, then an owner or admin selects **Resume sending** on the same card. While sending is paused, the receptionist offers no package.
+
+## Why does a package email stay at Sent? (Info packages screen)
+
+The person's mail server hasn't answered yet, which can take up to a few days. Where the app doesn't hear back from the email service, every package email stays at **Sent**, even once it arrived.
+
+## I got an alert that package emails reached their limit. What now? (Info packages screen)
+
+Your plan's package emails for the month are used up, or the business sent a quarter of them in the last 24 hours. Until the month ends, or the 24 hours pass, the receptionist offers to take a message instead of emailing a package. **Settings** > **Usage** shows what's used, and an owner or admin can move to a plan that includes more on the **Plan** screen.

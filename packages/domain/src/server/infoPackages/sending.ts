@@ -16,6 +16,7 @@ import {
 
 import { failure } from "../requestHelpers";
 import { loadInfoPackageLimits } from "./limits";
+import { alertInfoPackageLimitInTransaction } from "./pausing";
 import { infoPackageEmailsSince, startOfUtcMonth } from "./sendCounts";
 import { infoPackageSettingsComplete, loadInfoPackageSettingsInTransaction } from "./settings";
 import { infoPackageAddressHash } from "./tokens";
@@ -149,6 +150,8 @@ export async function requestInfoPackageSendInTransaction(tx: DatabaseTransactio
     contactEmail = contact ? contact.email ?? "" : null;
   }
   const limit = await businessRefusal(tx, input, addressHash, now) ?? await deploymentRefusal(tx, input, addressHash);
+  // The team hears once a day when the plan's allowance stops a receptionist's send; the dashboard's own sends say so on the page.
+  if ((limit === "monthly_limit" || limit === "daily_limit") && input.channel !== "dashboard") await alertInfoPackageLimitInTransaction(tx, { businessId: input.businessId, reason: limit, now });
   if (limit) return refused(limit);
   const { retentionDays } = await loadInfoPackageLimits(tx, input.businessId);
   const [delivery] = await tx.insert(infoPackageDeliveries).values({

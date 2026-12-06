@@ -12,11 +12,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Surface } from "@/components/ui/surface";
 import { Button } from "@/components/ui/button";
 import { intlLocale } from "@/lib/locale";
+import { fetchPackages, packageListQueryKey } from "@/components/packages/package-queries";
 
-export function LiveUsageSurface() {
+/** `packages` is PACKAGES_ENABLED, which adds the month's info package emails beside billing's allowances. */
+export function LiveUsageSurface({ packages = false }: { packages?: boolean }) {
   const { i18n, t } = useTranslation("settings");
   const { businesses, business } = useActiveBusiness();
   const billing = useQuery({ queryKey: ["billing", business?.businessId], queryFn: () => requestJson<BillingUsageViewModel>(`/api/billing?businessId=${encodeURIComponent(business!.businessId)}`), enabled: Boolean(business?.businessId) });
+  // The Info packages page reads the same list, so either page fills the other's cache.
+  const packageList = useQuery({ queryKey: packageListQueryKey(business?.businessId, "current"), queryFn: () => fetchPackages(business!.businessId, "current"), enabled: packages && Boolean(business?.businessId) });
   const plan = billing.data?.effectivePlan ?? "free_cloud";
   // The effective plan's allowances, from the billing catalog once one is applied, else the brand's billing.json as the build carries it. Null means custom.
   const limits = billing.data?.limits;
@@ -44,7 +48,11 @@ export function LiveUsageSurface() {
   // On packs, everything draws on what the live packs hold for their whole length, which lasts until each pack
   // ends rather than resets with the month, as a plan's allowances do for its month.
   const pack = plan === "prepaid" ? status.pack ?? null : null;
-  const description = pack ? t("billing.usage.packDescription") : t("billing.usage.description", { resetAt: new Intl.DateTimeFormat(intlLocale(i18n.language), { month: "long", day: "numeric", timeZone: "UTC" }).format(resetAt) });
+  const resetLabel = new Intl.DateTimeFormat(intlLocale(i18n.language), { month: "long", day: "numeric", timeZone: "UTC" }).format(resetAt);
+  const description = pack ? t("billing.usage.packDescription") : t("billing.usage.description", { resetAt: resetLabel });
+  // Package emails count by calendar month (UTC) on every plan, packs included; a plan without any shows no line. They are never billed.
+  const packageEmails = packages ? packageList.data?.usage : undefined;
+  const emailLimit = packageEmails ? packageEmails.limits.emailsPerMonth : 0;
   // What the live top-ups have left on top of the plan, which uses draw once the plan's own allowance is used up.
   const topUp = plan === "enterprise" ? null : status.topUp ?? null;
   const topUpLine = (allowance: { total: number; left: number } | undefined, unit: string, per = 1) => !allowance || allowance.total <= 0 ? undefined
@@ -56,6 +64,7 @@ export function LiveUsageSurface() {
     {pack ? <UsageMeter blocked={pack.outboundCallAttempts.left <= 0 && !topUp?.outboundCallAttempts.left} blockedText={t("billing.usage.packAllowanceBlockedDescription")} extra={topUpLine(topUp?.outboundCallAttempts, t("billing.usage.units.outboundAttempts"))} included={pack.outboundCallAttempts.total} label={t("billing.usage.outboundAttemptsTitle")} unit={t("billing.usage.units.outboundAttempts")} used={pack.outboundCallAttempts.used} /> : <UsageMeter blocked={status.outboundCallAttemptsBlocked} extra={topUpLine(topUp?.outboundCallAttempts, t("billing.usage.units.outboundAttempts"))} included={included(limits?.outboundCallAttemptsIncluded)} label={t("billing.usage.outboundAttemptsTitle")} unit={t("billing.usage.units.outboundAttempts")} used={status.outboundCallAttemptsUsed} />}
     {pack ? <UsageMeter blocked={pack.alertSmsSegments.left <= 0 && !topUp?.alertSmsSegments.left} blockedText={t("billing.usage.packAllowanceBlockedDescription")} extra={topUpLine(topUp?.alertSmsSegments, t("billing.usage.units.segments"))} included={pack.alertSmsSegments.total} label={t("billing.usage.alertSmsTitle")} unit={t("billing.usage.units.segments")} used={pack.alertSmsSegments.used} /> : <UsageMeter blocked={status.alertSmsBlocked} extra={topUpLine(topUp?.alertSmsSegments, t("billing.usage.units.segments"))} included={included(limits?.alertSmsSegmentsIncluded)} label={t("billing.usage.alertSmsTitle")} unit={t("billing.usage.units.segments")} used={status.alertSmsSegmentsUsed} />}
     <UsageMeter blocked={false} included={included(limits?.knowledgeStorageBytes, 1024 * 1024)} label={t("billing.usage.knowledgeTitle")} unit={t("billing.usage.units.storage")} showUsedUnit used={Math.round(((billing.data?.knowledgeStorageBytesUsed ?? 0) / (1024 * 1024)) * 100) / 100} />
+    {packageEmails && emailLimit !== 0 ? <UsageMeter blocked={emailLimit !== null && packageEmails.emailsThisMonth >= emailLimit} blockedText={t("billing.usage.packageEmailsBlocked")} extra={pack ? t("billing.usage.packageEmailsResets", { resetAt: resetLabel }) : undefined} included={emailLimit} label={t("billing.usage.packageEmailsTitle")} unit={t("billing.usage.units.emails")} used={packageEmails.emailsThisMonth} /> : null}
   </></Surface></SectionBlock></div>;
 }
 

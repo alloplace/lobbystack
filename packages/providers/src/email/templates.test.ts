@@ -138,6 +138,12 @@ describe("alerts", () => {
     expect(html).toContain('<html lang="en">');
   });
 
+  it("open Info packages for a package email alert, and name it in the footer", () => {
+    const { text } = alert({ message: "Package emails are paused.", eventKind: "infoPackages", businessName: "Maple Dental", appUrl: base }, "Package emails are paused");
+    expect(text).toContain(`Open Info packages:\n${base}/agent/packages\n\n`);
+    expect(text).toContain("email alerts on for info package emails at Maple Dental");
+  });
+
   it("quote a website visitor's message, escaped", () => {
     const { text, html } = alert({ message: "Do you open <b>Saturdays</b>?", eventKind: "widgetChat", businessName: "Maple Dental", appUrl: base }, "New website chat message");
     expect(text).toContain("A visitor wrote this in the chat on your website:\n\n> Do you open <b>Saturdays</b>?\n\n");

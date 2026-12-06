@@ -18,7 +18,7 @@ import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { packageErrorMessage } from "./package-errors";
-import { deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, type PackageDelivery, type PackageDeliveryAction } from "./package-queries";
+import { deliveryBounceKey, deliveryStatusKey, deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, type PackageDelivery, type PackageDeliveryAction } from "./package-queries";
 import { PackagesNav } from "./packages-nav";
 
 // The Sent log, /agent/packages/sent (docs/features/info-packages.md#the-sent-log):
@@ -158,7 +158,7 @@ function SentTable({ rows, canAct, busyId, timeZone, onAction }: TableProps) {
               </TableCell>
               <TableCell>
                 <div className="flex flex-col items-start gap-1">
-                  <Badge title={row.statusReason ?? undefined} variant={deliveryStatusVariants[row.status]}>{t(`sent.status.${row.status}`)}</Badge>
+                  <Badge title={deliveryBounceKey(row) ? t(deliveryBounceKey(row)!) : row.statusReason ?? undefined} variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
                   {row.linkState === "on" ? null : <span className="text-xs text-muted-foreground">{t(row.linkState === "off" ? "sent.linkOff" : "sent.linkExpired")}</span>}
                 </div>
               </TableCell>

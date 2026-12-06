@@ -209,3 +209,16 @@ export async function unsubscribeInfoPackageAddressInTransaction(tx: DatabaseTra
   await tx.insert(emailSuppressions).values({ businessId: token.businessId, addressHash: token.addressHash, reason: "unsubscribed" }).onConflictDoNothing();
   return { senderName: sender };
 }
+
+/**
+ * Deletes the business's package emails past their keeping date, 30 days on
+ * Free and 365 on paid plans as `retention_until` recorded when each was
+ * asked for. The hourly privacy sweep calls it. The suppression lists keep
+ * only keyed hashes, and stay.
+ */
+export async function deleteExpiredInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; now: Date }): Promise<number> {
+  const deleted = await tx.delete(infoPackageDeliveries)
+    .where(and(eq(infoPackageDeliveries.businessId, input.businessId), lt(infoPackageDeliveries.retentionUntil, input.now)))
+    .returning({ id: infoPackageDeliveries.id });
+  return deleted.length;
+}

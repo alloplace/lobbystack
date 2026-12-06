@@ -58,4 +58,4 @@ Copies of the whole conversation stay in people's mailboxes after the dashboard 
 ## Know the gaps
 
 - Appointment notifications only go by text: the worker's email branch for them is never reached.
-- `RESEND_WEBHOOK_SECRET` turns on a Resend webhook that looks up each email by Resend's own ID, which sending over SMTP never records, so its events match no email.
+- `RESEND_WEBHOOK_SECRET` turns on a Resend webhook that looks up each email by Resend's own ID, which sending over SMTP never records, so its events match no email. Info package emails sent through Resend's API, on `develop/autoresponder`, are the exception: their events set each one's status ([info packages](info-packages.md#know-what-became-of-an-email)).

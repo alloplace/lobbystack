@@ -110,6 +110,10 @@
     "incomplete": "Popunite ime pošiljaoca, imejl za odgovore i poštansku adresu pre nego što uključite paket.",
     "pausedTitle": "Imejlovi sa paketima su pauzirani",
     "paused": "Ništa se ne šalje dok ne nastavite: {{reason}}",
+    "pausedReasons": {
+      "bounces": "Ništa se ne šalje dok ne nastavite: više od 5% imejlova iz poslednjih 30 dana je vraćeno. Adresa koja se vraća često je pogrešno čuta ili otkucana, pa prvo pregledajte karticu Poslato.",
+      "complaints": "Ništa se ne šalje dok ne nastavite: 2 imejla iz poslednjih 7 dana su označena kao nepoželjna pošta. Proverite da li svaki paket ide samo onima koji ga traže."
+    },
     "resume": "Nastavi slanje"
   },
   "editor": {
@@ -197,7 +201,13 @@
       "bounced": "Vraćeno",
       "complained": "Označeno kao neželjeno",
       "suppressed": "Nije poslato: odjavljen",
-      "failed": "Neuspelo"
+      "failed": "Neuspelo",
+      "providerSuppressed": "Nije poslato: ranije vraćeno"
+    },
+    "bounce": {
+      "permanent": "Adresa ne prima poštu, pa joj se nijedan paket više neće slati.",
+      "transient": "Sanduče ga je za sada odbilo, na primer zato što je puno.",
+      "undetermined": "Server za poštu ga je odbio bez objašnjenja."
     },
     "openCall": "Otvori poziv",
     "downloads_one": "{{count}} preuzimanje",

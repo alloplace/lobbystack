@@ -71,3 +71,21 @@ it("answers 500 with an error ID when the event can't be stored, and reports it 
   expect(response.headers.get("x-error-id")).toBe(errorId);
   await vi.waitFor(() => expect(mocks.report).toHaveBeenCalledExactlyOnceWith(failure, { operation: "resend.webhook", errorId, route: "/api/webhooks/resend", eventType: "email.bounced", webhookId: "msg_1" }));
 });
+
+it("keeps a bounce's type and a failure's reason, never the address, and queues the event for the business that sent the email", async () => {
+  const stored: unknown[] = [];
+  const businessTx = { insert: () => ({ values: (row: unknown) => { stored.push(row); return { onConflictDoNothing: () => ({ returning: async () => [{ id: `event-${stored.length}` }] }) }; } }) };
+  mocks.execute.mockResolvedValue({ rows: [{ business_id: "business-1" }] });
+  mocks.business.mockImplementation(async (_db: unknown, _context: unknown, persist: (value: typeof businessTx) => Promise<boolean>) => await persist(businessTx));
+  const bounced = { type: "email.bounced", created_at: "2026-12-06T04:00:00.000Z", data: { email_id: "re_1", to: ["sam@example.com"], bounce: { type: "Permanent", subType: "General", message: "550 mailbox unavailable for sam@example.com" } } };
+  const failed = { type: "email.failed", data: { email_id: "re_2", to: ["sam@example.com"], failed: { reason: "reached_daily_quota" } } };
+  expect((await POST(request(JSON.stringify(bounced)))).status).toBe(200);
+  expect((await POST(request(JSON.stringify(failed)))).status).toBe(200);
+  expect(stored).toEqual([
+    { provider: "resend", providerEventId: "msg_1", eventType: "email.bounced", businessId: "business-1", payload: { emailId: "re_1", eventType: "email.bounced", createdAt: "2026-12-06T04:00:00.000Z", bounceType: "Permanent" } },
+    { provider: "resend", providerEventId: "msg_1", eventType: "email.failed", businessId: "business-1", payload: { emailId: "re_2", eventType: "email.failed", failedReason: "reached_daily_quota" } },
+  ]);
+  expect(JSON.stringify(stored)).not.toContain("sam@example.com");
+  expect(mocks.enqueue).toHaveBeenCalledWith(businessTx, expect.objectContaining({ topic: "email.reconcileDelivery", businessId: "business-1", payload: { providerEventId: "event-1" } }));
+  expect(mocks.dispatcher).not.toHaveBeenCalled();
+});

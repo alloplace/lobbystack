@@ -145,6 +145,33 @@ export const INFO_PACKAGE_SEND_LIMITS = {
   perIpPerHour: 10,
 } as const;
 
+/**
+ * When a business's package emails pause on their own
+ * (docs/features/info-packages.md#know-when-sending-pauses): more than 5% of
+ * its emails from the last 30 days bounced for good, once 20 of them went
+ * out, or 2 of its emails from the last 7 days were marked as spam. Test
+ * emails don't count, and neither does anything sent before the business last
+ * resumed sending.
+ */
+export const INFO_PACKAGE_PAUSE_RULES = {
+  bounceShare: 0.05,
+  minimumSent: 20,
+  bounceWindowDays: 30,
+  complaints: 2,
+  complaintWindowDays: 7,
+} as const;
+
+/** Why a business's package emails paused on their own. */
+export const INFO_PACKAGE_PAUSE_REASONS = ["bounces", "complaints"] as const;
+export type InfoPackagePauseReason = (typeof INFO_PACKAGE_PAUSE_REASONS)[number];
+
+/** Whether these counts of a business's package emails pause its sending, and why: complaints first. */
+export function infoPackagePauseReason(counts: { sent: number; hardBounces: number; complaints: number }): InfoPackagePauseReason | null {
+  if (counts.complaints >= INFO_PACKAGE_PAUSE_RULES.complaints) return "complaints";
+  if (counts.sent >= INFO_PACKAGE_PAUSE_RULES.minimumSent && counts.hardBounces > counts.sent * INFO_PACKAGE_PAUSE_RULES.bounceShare) return "bounces";
+  return null;
+}
+
 /** Package emails the whole deployment sends in an hour, unless PACKAGE_EMAILS_PER_HOUR says otherwise. */
 export const INFO_PACKAGE_EMAILS_PER_HOUR_DEFAULT = 500;
 

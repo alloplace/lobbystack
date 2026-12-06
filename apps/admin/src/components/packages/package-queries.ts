@@ -88,6 +88,17 @@ export const deliveryStatusVariants: Record<PackageDelivery["status"], "default"
   suppressed: "outline",
   failed: "destructive",
 };
+
+/** The words for an email's status: one the email service held back, as the address bounced before, reads apart from an unsubscribe. */
+export function deliveryStatusKey(delivery: Pick<PackageDelivery, "status" | "statusReason">): string {
+  return delivery.status === "suppressed" && delivery.statusReason === "provider_suppressed" ? "sent.status.providerSuppressed" : `sent.status.${delivery.status}`;
+}
+
+/** What a bounce's kind means, for the status's tooltip, or null when there is no kind to name. */
+export function deliveryBounceKey(delivery: Pick<PackageDelivery, "status" | "statusReason">): string | null {
+  return delivery.status === "bounced" && (delivery.statusReason === "permanent" || delivery.statusReason === "transient" || delivery.statusReason === "undetermined") ? `sent.bounce.${delivery.statusReason}` : null;
+}
+
 export type PackageDeliveryAction = "resend" | "turnLinkOff";
 
 export type PackageListView = "current" | "archived";

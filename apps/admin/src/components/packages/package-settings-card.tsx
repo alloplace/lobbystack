@@ -76,7 +76,7 @@ export function PackageSettingsCard({ businessId, canManage }: { businessId: str
           <Alert variant="destructive">
             <AlertTitle>{t("settings.pausedTitle")}</AlertTitle>
             <AlertDescription>
-              <p>{t("settings.paused", { reason: settings.pausedReason ?? "" })}</p>
+              <p>{settings.pausedReason === "bounces" || settings.pausedReason === "complaints" ? t(`settings.pausedReasons.${settings.pausedReason}`) : t("settings.paused", { reason: settings.pausedReason ?? "" })}</p>
               {canManage ? <Button className="mt-3" disabled={save.isPending} onClick={() => save.mutate({ action: "resume" })} size="sm" variant="outline">{t("settings.resume")}</Button> : null}
             </AlertDescription>
           </Alert>

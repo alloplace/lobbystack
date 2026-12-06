@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Surface } from "@/components/ui/surface";
 import { requestJson } from "@/lib/request-json";
 
-import { callPackageDeliveriesQueryKey, callPackageDeliveriesUrl, deliveryStatusVariants, PACKAGES_SENT_PATH, type PackageDeliveryPage } from "./package-queries";
+import { callPackageDeliveriesQueryKey, callPackageDeliveriesUrl, deliveryBounceKey, deliveryStatusKey, deliveryStatusVariants, PACKAGES_SENT_PATH, type PackageDeliveryPage } from "./package-queries";
 
 /**
  * The info package emails a call asked for, under the call's events
@@ -33,7 +33,7 @@ export function CallPackageEmails({ businessId, callId }: { businessId: string; 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3" key={row.id}>
             <span className="type-item-title">{row.packageName}</span>
             <span className="type-body-muted ph-mask min-w-0 truncate">{row.recipientEmail}</span>
-            <Badge title={row.statusReason ?? undefined} variant={deliveryStatusVariants[row.status]}>{t(`sent.status.${row.status}`)}</Badge>
+            <Badge title={deliveryBounceKey(row) ? t(deliveryBounceKey(row)!) : row.statusReason ?? undefined} variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
           </div>
         ))}
         <div className="py-3">

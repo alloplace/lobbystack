@@ -110,6 +110,10 @@
     "incomplete": "Completa el nombre del remitente, el correo de respuesta y la dirección postal antes de activar un paquete.",
     "pausedTitle": "Los correos de paquete están en pausa",
     "paused": "No se envía nada hasta que los reanudes: {{reason}}",
+    "pausedReasons": {
+      "bounces": "No se envía nada hasta que los reanudes: más del 5 % de los correos de los últimos 30 días rebotaron. Una dirección que rebota suele haberse oído o escrito mal, así que revisa primero la pestaña Enviados.",
+      "complaints": "No se envía nada hasta que los reanudes: 2 correos de los últimos 7 días se marcaron como spam. Comprueba que cada paquete vaya solo a quien lo pide."
+    },
     "resume": "Reanudar envíos"
   },
   "editor": {
@@ -197,7 +201,13 @@
       "bounced": "Rebotado",
       "complained": "Marcado como spam",
       "suppressed": "No enviado: se dio de baja",
-      "failed": "Falló"
+      "failed": "Falló",
+      "providerSuppressed": "No enviado: ya rebotó antes"
+    },
+    "bounce": {
+      "permanent": "La dirección no recibe correo, así que no se le enviará ningún paquete más.",
+      "transient": "El buzón lo rechazó por ahora, por ejemplo porque está lleno.",
+      "undetermined": "El servidor de correo lo rechazó sin decir por qué."
     },
     "openCall": "Abrir la llamada",
     "downloads_one": "{{count}} descarga",

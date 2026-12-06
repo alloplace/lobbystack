@@ -770,6 +770,7 @@ const ALERTS: Record<string, { path: string; label: string; about: string }> = {
   transferFailed: { path: "/calls", label: "Open Calls", about: "failed call transfers" },
   calendarSync: { path: "/integrations", label: "Open Integrations", about: "calendar sync issues" },
   webhookDisabled: { path: "/integrations/webhooks", label: "Open Webhooks", about: "webhook endpoints turned off" },
+  infoPackages: { path: "/agent/packages", label: "Open Info packages", about: "info package emails" },
   dailyDigest: { path: "/", label: "Open the dashboard", about: "the daily summary" },
 };
 

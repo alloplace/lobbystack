@@ -702,6 +702,7 @@ Every 5 minutes, the worker also queues again the billing work that no job finis
 | Railway: a deployment crashed | The last lines of its log | For the worker, [7.16](#716-worker-crash-and-stuck-calls); for the others, [7.14](#714-incident-basics-who-acts-what-to-check-first-how-to-tell-users) |
 | Railway: usage, or a memory monitor | The workspace's usage page, and the service's **Metrics** | [7.13](#713-costs-and-usage-limits), [7.24](#724-scale-up) |
 | Railway: disk above 80% | The volume's size | Grow the volume now ([7.24](#724-scale-up)): a full volume stops the database |
+| The worker's log: `info_package.sending_paused`, on `develop/autoresponder` | The line's `businessId`, `reason` (`bounces` or `complaints`), `sent`, `hardBounces` and `complaints`; the business's audit log has the same, as `info_package_sending.paused` | A business's info package emails paused on their own, and its team was told ([info packages](../../features/info-packages.md#know-when-sending-pauses)). Nothing to do unless it repeats: every business shares the sending subdomain, so one business's complaints hurt all of them. Resuming is the business's owners' and admins' choice |
 | Twilio: error 11200 | **Monitor** > **Debugger**, its newest entries | [7.17](#717-emails-or-texts-not-going-out) |
 | Twilio: a low balance | Its billing pages | Add funds at once: at $0, calls and texts stop ([7.13](#713-costs-and-usage-limits)) |
 | OpenAI: spending | `platform.openai.com/usage` | [7.13](#713-costs-and-usage-limits) |

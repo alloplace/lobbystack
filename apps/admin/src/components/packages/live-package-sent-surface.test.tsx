@@ -58,6 +58,22 @@ describe("the Sent log", () => {
     expect(within(row).getByText("Dec 6, 2026, 11:30 AM")).toBeTruthy();
   });
 
+  it("tells a bounce for good from a passing one, and an email the service held back from an unsubscribe", async () => {
+    await setup({ pages: [{ deliveries: [
+      delivery({ id: "d1", status: "bounced", statusReason: "permanent" }),
+      delivery({ id: "d2", status: "bounced", statusReason: "transient" }),
+      delivery({ id: "d3", status: "suppressed", statusReason: "provider_suppressed" }),
+      delivery({ id: "d4", status: "suppressed", statusReason: "unsubscribed" }),
+      delivery({ id: "d5", status: "complained" }),
+    ], nextCursor: null }] });
+    const badge = (id: string) => within(document.querySelector(`[data-delivery="${id}"]`) as HTMLElement).getByText(/Bounced|Not sent|Marked as spam/);
+    expect(badge("d1").getAttribute("title")).toBe("The address doesn't take mail, so no package goes to it again.");
+    expect(badge("d2").getAttribute("title")).toBe("The mailbox turned it away for now, such as when it is full.");
+    expect(badge("d3").textContent).toBe("Not sent: bounced before");
+    expect(badge("d4").textContent).toBe("Not sent: unsubscribed");
+    expect(badge("d5").textContent).toBe("Marked as spam");
+  });
+
   it("sends a package again only after the person confirms, and says so", async () => {
     const { posts } = await setup();
     await userEvent.click(screen.getByRole("button", { name: "More options for the email to jane@example.com" }));

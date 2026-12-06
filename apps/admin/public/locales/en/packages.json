@@ -108,6 +108,10 @@
     "incomplete": "Fill in the sender name, reply-to email and mailing address before switching a package on.",
     "pausedTitle": "Package emails are paused",
     "paused": "Nothing is sent until you resume: {{reason}}",
+    "pausedReasons": {
+      "bounces": "Nothing is sent until you resume: more than 5% of the emails from the last 30 days bounced. An address that bounces was often misheard or mistyped, so look over the Sent tab first.",
+      "complaints": "Nothing is sent until you resume: 2 emails from the last 7 days were marked as spam. Check that each package goes only to people who ask for it."
+    },
     "resume": "Resume sending"
   },
   "editor": {
@@ -195,7 +199,13 @@
       "bounced": "Bounced",
       "complained": "Marked as spam",
       "suppressed": "Not sent: unsubscribed",
-      "failed": "Failed"
+      "failed": "Failed",
+      "providerSuppressed": "Not sent: bounced before"
+    },
+    "bounce": {
+      "permanent": "The address doesn't take mail, so no package goes to it again.",
+      "transient": "The mailbox turned it away for now, such as when it is full.",
+      "undetermined": "The mail server turned it away without saying why."
     },
     "openCall": "Open the call",
     "downloads_one": "{{count}} download",

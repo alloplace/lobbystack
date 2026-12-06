@@ -14,7 +14,7 @@ vi.mock("./surveys/surveyRetention", async (original) => ({
   deleteExpiredSurveyResponsesInTransaction: mocks.surveyResponses,
 }));
 
-import { aiTraceContexts, aiTraces, conversations, conversationSessions, entryLinkDailyScans, inboxItems, messages, transcripts, unansweredQuestions } from "@lobbystack/db";
+import { aiTraceContexts, aiTraces, conversations, conversationSessions, entryLinkDailyScans, inboxItems, infoPackageDeliveries, messages, transcripts, unansweredQuestions } from "@lobbystack/db";
 import { appendMessage } from "./conversations";
 import { receiveInboundSms } from "./sms";
 import { upsertTranscript } from "./voice";
@@ -119,7 +119,7 @@ describe("approved content retention", () => {
   it("keeps automatic content deletion disabled while follow-up, notification and QR scan sweeps still run", async () => {
     vi.stubEnv("CONTENT_RETENTION_ENABLED", "false");
     const result = await runPrivacyRetentionSweep(context, { businessId: "business", now });
-    expect(result).toMatchObject({ scrubbedMessages: 0, deletedTranscripts: 0, queuedRecordings: 0, scrubbedFollowUps: 0, scrubbedOperatorDeliveries: 1, deletedEntryLinkScanDays: 1, deletedSurveyResponses: 0 });
+    expect(result).toMatchObject({ scrubbedMessages: 0, deletedTranscripts: 0, queuedRecordings: 0, scrubbedFollowUps: 0, scrubbedOperatorDeliveries: 1, deletedEntryLinkScanDays: 1, deletedSurveyResponses: 0, deletedInfoPackageEmails: 0 });
     expect(updates.some((entry) => entry.table === messages)).toBe(false);
     expect(updates.some((entry) => entry.table === inboxItems)).toBe(false);
     // Only QR link scan counts, which carry nothing about the visitor, are deleted.
@@ -177,6 +177,14 @@ describe("approved content retention", () => {
     expect(query.sql).toContain('"entry_link_daily_scans"."day" < (');
     expect(query.sql).toContain("make_interval(months => ");
     expect(query.params).toEqual(["business", "2030-01-01", 13]);
+  });
+  it("deletes package emails past their keeping date, which keep the address they went to", async () => {
+    const result = await runPrivacyRetentionSweep(context, { businessId: "business", now });
+    expect(result.deletedInfoPackageEmails).toBe(1);
+    const query = new PgDialect().sqlToQuery(deletes.find((entry) => entry.table === infoPackageDeliveries)!.where!);
+    expect(query.sql).toContain('"info_package_deliveries"."business_id" = $');
+    expect(query.sql).toContain('"info_package_deliveries"."retention_until" < $');
+    expect(query.params).toEqual(["business", now.toISOString()]);
   });
   it("deletes survey responses past the months they are kept, by the sweep's own clock and in its transaction", async () => {
     const result = await runPrivacyRetentionSweep(context, { businessId: "business", now });
