@@ -94,7 +94,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const table = () => screen.getByRole("table");
+const table = () => screen.getByRole("table", { name: "Your widgets" });
 const rowOf = (name: string) => within(table()).getByRole("button", { name }).closest("tr") as HTMLElement;
 const rowNames = () => within(table()).getAllByRole("row").slice(1).map((row) => row.querySelector("button")?.textContent);
 const dialog = (name?: string) => screen.getByRole("dialog", name ? { name } : {});

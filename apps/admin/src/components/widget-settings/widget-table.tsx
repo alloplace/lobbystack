@@ -14,8 +14,9 @@ import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRo
 import { CopyCodeMenu, useCopyCode } from "./widget-install";
 import { DEFAULT_COLOR, displayWebsite, parseColor, widgetName, type WidgetKeyRecord, type WidgetStatus } from "./widget-model";
 
-// The list of widgets: a table on wider screens and a plain list on phones,
-// each row with its code to copy and a menu of what can be done with it.
+// The list of widgets: a table where the page has room for one, else a plain
+// list (phones, narrow windows), each row with its code to copy and a menu of
+// what can be done with it.
 
 export type RowActions = {
   /** Opens the widget's dialog: to edit it, or to look at it for people who can't. */
@@ -102,11 +103,11 @@ function useLastUsed() {
   return (record: WidgetKeyRecord) => record.lastUsedAt ? format.format(new Date(record.lastUsedAt)) : t("widget.list.never");
 }
 
-/** Phones: one line per widget, its menu holding the codes too. */
+/** Phones and narrow windows: one line per widget, its menu holding the codes too. */
 function WidgetList({ rows, canManage, busyId, actions }: TableProps) {
   const { t } = useTranslation("settings");
   return (
-    <Surface className="md:hidden">
+    <Surface className="@3xl/content:hidden">
       <ul aria-label={t("widget.list.title")} className="flex flex-col divide-y">
         {rows.map((record) => (
           <li className={cn("flex items-center gap-3 px-4 py-3", record.status === "revoked" && "opacity-70")} key={record.id}>
@@ -129,27 +130,24 @@ export function WidgetTable(props: TableProps) {
   const lastUsed = useLastUsed();
   // With one receptionist it answers every widget, so the column would only repeat its name.
   const showReceptionist = receptionists.length > 1;
+  // The status, the last use and the actions are as wide as what they show, in any language, and the
+  // other columns share what's left. On a narrower page the last use goes first, then who answers: a
+  // widget's dialog shows both.
+  const receptionistColumn = "hidden @4xl/content:table-cell";
+  const lastUsedColumn = showReceptionist ? "hidden @5xl/content:table-cell" : "hidden @4xl/content:table-cell";
   return (
     <>
       <WidgetList {...props} />
-      <TableCard className="hidden md:block">
-        <Table className="w-full min-w-[48rem] table-fixed">
-          <colgroup>
-            <col className={showReceptionist ? "w-[26%]" : "w-[32%]"} />
-            <col className={showReceptionist ? "w-[24%]" : "w-[30%]"} />
-            {showReceptionist ? <col className="w-[16%]" /> : null}
-            <col className={showReceptionist ? "w-[10%]" : "w-[12%]"} />
-            <col className={showReceptionist ? "w-[9%]" : "w-[11%]"} />
-            <col className="w-[15%]" />
-          </colgroup>
+      <TableCard className="hidden @3xl/content:block">
+        <Table aria-label={t("widget.list.title")}>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("widget.list.columns.widget")}</TableHead>
-              <TableHead>{t("widget.list.columns.websites")}</TableHead>
-              {showReceptionist ? <TableHead>{t("widget.list.columns.receptionist")}</TableHead> : null}
-              <TableHead>{t("widget.list.columns.status")}</TableHead>
-              <TableHead>{t("widget.list.columns.lastUsed")}</TableHead>
-              <TableHead><span className="sr-only">{t("widget.list.columns.actions")}</span></TableHead>
+              <TableHead className={showReceptionist ? "w-1/2 @4xl/content:w-2/5" : "w-1/2"}>{t("widget.list.columns.widget")}</TableHead>
+              <TableHead className={showReceptionist ? "w-1/2 @4xl/content:w-[35%]" : "w-1/2"}>{t("widget.list.columns.websites")}</TableHead>
+              {showReceptionist ? <TableHead className={cn(receptionistColumn, "w-1/4")}>{t("widget.list.columns.receptionist")}</TableHead> : null}
+              <TableHead className="w-px">{t("widget.list.columns.status")}</TableHead>
+              <TableHead className={cn(lastUsedColumn, "w-px")}>{t("widget.list.columns.lastUsed")}</TableHead>
+              <TableHead className="w-px"><span className="sr-only">{t("widget.list.columns.actions")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -164,9 +162,9 @@ export function WidgetTable(props: TableProps) {
                     </div>
                   </TableCell>
                   <TableCell className="max-w-0"><Websites websites={record.allowedOrigins} /></TableCell>
-                  {showReceptionist ? <TableCell className="max-w-0"><span className="block truncate text-sm">{answeringName(record, receptionists)}</span></TableCell> : null}
+                  {showReceptionist ? <TableCell className={cn(receptionistColumn, "max-w-0")}><span className="block truncate text-sm">{answeringName(record, receptionists)}</span></TableCell> : null}
                   <TableCell><StatusBadge status={record.status} /></TableCell>
-                  <TableCell className="truncate text-sm text-muted-foreground">{lastUsed(record)}</TableCell>
+                  <TableCell className={cn(lastUsedColumn, "text-sm text-muted-foreground")}>{lastUsed(record)}</TableCell>
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
                       {record.status !== "revoked" && record.key ? <CopyCodeMenu disabled={busyId === record.id} name={name} widgetKey={record.key} /> : null}

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { and, eq, sql } from "drizzle-orm";
@@ -45,6 +45,23 @@ async function removeFixtures(database: ReturnType<typeof migrator>, email: stri
   await database.db.execute(sql`delete from public.outbox_messages where aggregate_id in (select id from public.users where email = ${email})`);
   await database.db.execute(sql`delete from public.verifications where identifier = ${`email-verification-otp-${email}`}`);
   await database.db.execute(sql`delete from public.users where email = ${email}`);
+}
+
+/** What doesn't fit in a table: the table itself when it scrolls sideways, and anything that spills out of its cell. */
+async function spills(table: Locator): Promise<string[]> {
+  return table.evaluate((element) => {
+    const found: string[] = [];
+    const scroller = element.parentElement!;
+    if (scroller.scrollWidth > scroller.clientWidth) found.push(`the table: ${scroller.scrollWidth} px in ${scroller.clientWidth} px`);
+    for (const cell of element.querySelectorAll("th, td")) {
+      const box = cell.getBoundingClientRect();
+      for (const part of cell.querySelectorAll("*")) {
+        const inner = part.getBoundingClientRect();
+        if (inner.width > 1 && (inner.left < box.left - 0.5 || inner.right > box.right + 0.5)) found.push(`${part.textContent?.trim() || part.tagName} in ${cell.textContent?.trim() || cell.tagName}`);
+      }
+    }
+    return found;
+  });
 }
 
 async function sessionStatus(request: APIRequestContext, widgetKey: string, origin = hostOrigin): Promise<number> {
@@ -138,7 +155,7 @@ test("the sidebar opens widget settings, where an owner creates a widget in a di
     expect(await sessionStatus(request, widgetKey, "https://untrusted.example.invalid")).toBe(403);
 
     // The list opens the widget's dialog; a change there saves on Save.
-    const table = page.getByRole("table");
+    const table = page.getByRole("table", { name: settings.widget.list.title, exact: true });
     const openWidget = async (tab?: string) => {
       await table.getByRole("button", { name: "Main website", exact: true }).click();
       await expect(editor).toBeVisible();
@@ -151,6 +168,13 @@ test("the sidebar opens widget settings, where an owner creates a widget in a di
       await expect(editor).toBeHidden();
     };
     await expect(table.getByRole("row").filter({ hasText: "Main website" })).toContainText(hostOrigin);
+    // From a tablet's width up the list is a table that fits: nothing scrolls sideways or spills into the next column.
+    const viewport = page.viewportSize()!;
+    for (const width of [1100, 1280, 1600]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      await expect.poll(() => spills(table), { message: `at ${width} px` }).toEqual([]);
+    }
+    await page.setViewportSize(viewport);
     await page.screenshot({ path: testInfo.outputPath("widget-settings-list.png"), fullPage: true });
     await openWidget(settings.widget.edit.tabs.look);
     await editor.getByLabel(settings.widget.fields.title, { exact: true }).fill("Ask us anything");
