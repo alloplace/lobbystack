@@ -119,6 +119,8 @@ test("the sidebar opens widget settings, where an owner creates a widget in a di
     await ready.getByRole("button", { name: settings.widget.ready.customize, exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Main website", exact: true });
     await expect(editor.getByRole("tab", { name: settings.widget.edit.tabs.look, exact: true })).toHaveAttribute("aria-selected", "true");
+    // The tab row scrolls only sideways, on a phone: anything taller would put a scrollbar beside it on Windows.
+    expect(await editor.getByRole("tablist").evaluate((list) => list.parentElement!.scrollHeight - list.parentElement!.clientHeight)).toBe(0);
     await editor.getByLabel(settings.widget.fields.title, { exact: true }).fill("Ask the shop");
     await editor.getByLabel(settings.widget.fields.greeting, { exact: true }).fill("Hello from the shop.");
     await editor.getByRole("button", { name: settings.widget.positions.bottomLeft, exact: true }).click();

@@ -125,7 +125,8 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
             {readOnly ? <Alert className="mb-4"><AlertDescription>{record.status === "revoked" ? t(canManage && actions.onDuplicate ? "widget.edit.revokedDuplicate" : "widget.edit.revoked") : t("widget.readOnly")}</AlertDescription></Alert> : null}
             <Tabs onValueChange={(value) => setTab(value as EditTab)} value={tab}>
-              <div className="overflow-x-auto">
+              {/* Sideways only: the active tab's line sits a pixel below the list, which would add a scrollbar on Windows. */}
+              <div className="overflow-x-auto overflow-y-hidden pb-px">
                 <TabsList variant="line">
                   <TabsTrigger value="general">{t("widget.edit.tabs.general")}</TabsTrigger>
                   <TabsTrigger value="look">{t("widget.edit.tabs.look")}</TabsTrigger>
