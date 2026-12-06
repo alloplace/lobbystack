@@ -89,7 +89,8 @@ function Websites({ websites }: { websites: string[] }) {
   );
 }
 
-type TableProps = { rows: WidgetKeyRecord[]; receptionists: ReceptionistOption[]; canManage: boolean; busyId: string | null; actions: RowActions };
+/** `busyIds`: the widgets whose status is changing, whose menus wait for it. */
+type TableProps = { rows: WidgetKeyRecord[]; receptionists: ReceptionistOption[]; canManage: boolean; busyIds: ReadonlySet<string>; actions: RowActions };
 
 /** Who answers a widget's chats, by name: the default receptionist for a widget that names nobody, or one that was archived. */
 function answeringName(record: WidgetKeyRecord, receptionists: ReceptionistOption[]): string {
@@ -104,7 +105,7 @@ function useLastUsed() {
 }
 
 /** Phones and narrow windows: one line per widget, its menu holding the codes too. */
-function WidgetList({ rows, canManage, busyId, actions }: TableProps) {
+function WidgetList({ rows, canManage, busyIds, actions }: TableProps) {
   const { t } = useTranslation("settings");
   return (
     <Surface className="@3xl/content:hidden">
@@ -116,7 +117,7 @@ function WidgetList({ rows, canManage, busyId, actions }: TableProps) {
               <span className="flex min-w-0 items-center gap-2"><span className="truncate font-medium">{widgetName(record) || t("widget.list.untitled")}</span>{record.status === "active" ? null : <StatusBadge status={record.status} />}</span>
               <span className="truncate text-sm text-muted-foreground" dir="ltr">{record.allowedOrigins[0] ? displayWebsite(record.allowedOrigins[0]) : t("widget.list.noWebsites")}{record.allowedOrigins.length > 1 ? ` ${t("widget.list.moreWebsites", { number: record.allowedOrigins.length - 1 })}` : ""}</span>
             </button>
-            <WidgetRowMenu actions={actions} canManage={canManage} disabled={busyId === record.id} record={record} withCopy />
+            <WidgetRowMenu actions={actions} canManage={canManage} disabled={busyIds.has(record.id)} record={record} withCopy />
           </li>
         ))}
       </ul>
@@ -125,7 +126,7 @@ function WidgetList({ rows, canManage, busyId, actions }: TableProps) {
 }
 
 export function WidgetTable(props: TableProps) {
-  const { rows, receptionists, canManage, busyId, actions } = props;
+  const { rows, receptionists, canManage, busyIds, actions } = props;
   const { t } = useTranslation("settings");
   const lastUsed = useLastUsed();
   // With one receptionist it answers every widget, so the column would only repeat its name.
@@ -167,8 +168,8 @@ export function WidgetTable(props: TableProps) {
                   <TableCell className={cn(lastUsedColumn, "text-sm text-muted-foreground")}>{lastUsed(record)}</TableCell>
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
-                      {record.status !== "revoked" && record.key ? <CopyCodeMenu disabled={busyId === record.id} name={name} widgetKey={record.key} /> : null}
-                      <WidgetRowMenu actions={actions} canManage={canManage} disabled={busyId === record.id} record={record} />
+                      {record.status !== "revoked" && record.key ? <CopyCodeMenu disabled={busyIds.has(record.id)} name={name} widgetKey={record.key} /> : null}
+                      <WidgetRowMenu actions={actions} canManage={canManage} disabled={busyIds.has(record.id)} record={record} />
                     </div>
                   </TableCell>
                 </TableRow>

@@ -36,16 +36,20 @@ function widget(id: string, values: Partial<WidgetKeyRecord> = {}): WidgetKeyRec
   return { id, key: `wk_live_${id}`, label: "Main website", status: "active", allowedOrigins: ["https://shop.example"], config: {}, lastUsedAt: null, createdAt: "2026-10-01T00:00:00.000Z", receptionistId: null, ...values };
 }
 
-type Refusal = { status: number; body: Record<string, unknown> };
-type Options = { issuance?: boolean; role?: string; keys?: WidgetKeyRecord[]; defaultOrigin?: string; refuseCreate?: Refusal; refusePatch?: Refusal; listFailsFirst?: boolean };
+/** A refused request; `id` refuses only that widget's changes. */
+type Refusal = { status: number; body: Record<string, unknown>; id?: string };
+/** `holdPatches` keeps every change waiting until the test calls `release`. */
+type Options = { issuance?: boolean; role?: string; keys?: WidgetKeyRecord[]; defaultOrigin?: string; refuseCreate?: Refusal; refusePatch?: Refusal; listFailsFirst?: boolean; holdPatches?: boolean };
 const clients: QueryClient[] = [];
 const writeText = vi.fn(async (_text: string) => undefined);
 
 /** The page over a stand-in API that keeps the widgets it's given and the changes it's sent. */
-function setup({ issuance = true, role = "business_owner", keys = [], defaultOrigin = "", refuseCreate, refusePatch, listFailsFirst = false }: Options = {}) {
+function setup({ issuance = true, role = "business_owner", keys = [], defaultOrigin = "", refuseCreate, refusePatch, listFailsFirst = false, holdPatches = false }: Options = {}) {
   let stored = keys.map((key) => ({ ...key }));
   let created = 0;
   let listFailed = false;
+  let release = () => {};
+  const held = holdPatches ? new Promise<void>((resolve) => { release = resolve; }) : null;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Maple Shop", slug: "maple-shop", active: true, role }] });
@@ -65,7 +69,8 @@ function setup({ issuance = true, role = "business_owner", keys = [], defaultOri
       return Response.json({ ok: true, key: { id: record.id, key }, record: rest });
     }
     if (init?.method === "PATCH") {
-      if (refusePatch) return Response.json(refusePatch.body, { status: refusePatch.status });
+      if (held) await held;
+      if (refusePatch && (!refusePatch.id || refusePatch.id === url.searchParams.get("id"))) return Response.json(refusePatch.body, { status: refusePatch.status });
       const body = JSON.parse(String(init.body)) as Partial<WidgetKeyRecord>;
       stored = stored.map((key) => key.id === url.searchParams.get("id") ? { ...key, ...body, key: body.status === "revoked" ? null : key.key } : key);
       return Response.json({ ok: true });
@@ -79,7 +84,7 @@ function setup({ issuance = true, role = "business_owner", keys = [], defaultOri
   vi.stubGlobal("fetch", fetchMock);
   render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveWidgetSettingsSurface defaultOrigin={defaultOrigin} /></QueryClientProvider></I18nextProvider>);
   const bodies = (method: string) => fetchMock.mock.calls.filter(([, init]) => init?.method === method).map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>);
-  return { bodies };
+  return { bodies, release: () => release() };
 }
 
 beforeEach(() => {
@@ -524,6 +529,39 @@ describe("pausing and revoking", () => {
     expect(bodies("PATCH")[0]).toEqual({ status: "revoked" });
     await waitFor(() => expect(rowNames()).toEqual(["Blog"]));
     expect(screen.getByRole("button", { name: "Show revoked widgets (1)" })).toBeTruthy();
+  });
+
+  it("says how each status change went, however quickly they follow each other", async () => {
+    const { release } = setup({ keys: [widget("k1", { label: "Shop" }), widget("k2", { label: "Blog" })], holdPatches: true, refusePatch: { id: "k1", status: 404, body: { error: "The widget key was not found.", code: "not_found" } } });
+    await choose("Shop", "Pause");
+    await choose("Blog", "Pause");
+    release();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Blog is paused."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("That isn't there any more. Refresh the page."));
+  });
+
+  it("keeps a widget's menu off until its own change is done", async () => {
+    const { release } = setup({ keys: [widget("k1", { label: "Shop" }), widget("k2", { label: "Blog" })], holdPatches: true });
+    const menu = (name: string) => within(table()).getByRole("button", { name: `More options for ${name}` }) as HTMLButtonElement;
+    await choose("Shop", "Pause");
+    await waitFor(() => expect(menu("Shop").disabled).toBe(true));
+    await choose("Blog", "Pause");
+    await waitFor(() => expect(menu("Blog").disabled).toBe(true));
+    expect(menu("Shop").disabled).toBe(true);
+    release();
+    await waitFor(() => expect(menu("Shop").disabled).toBe(false));
+    expect(menu("Blog").disabled).toBe(false);
+  });
+
+  it("sends a revoke once, however often it's confirmed", async () => {
+    const { bodies, release } = setup({ keys: [widget("k1")], holdPatches: true });
+    await choose("Main website", "Revoke…");
+    const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Revoke widget" });
+    await userEvent.click(confirm);
+    await userEvent.click(confirm);
+    release();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Main website is revoked."));
+    expect(bodies("PATCH")).toEqual([{ status: "revoked" }]);
   });
 
   it("pauses a widget from its dialog without a toast over the dialog", async () => {

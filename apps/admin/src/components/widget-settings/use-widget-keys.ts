@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import type { WidgetConfig } from "@lobbystack/shared";
 
@@ -12,11 +12,14 @@ import type { WidgetKeyRecord, WidgetStatus } from "./widget-model";
 // widget makes to them, through /api/widget-keys. Creating and saving show
 // their errors in their dialog; a status change shows its own in a toast.
 
+type StatusChange = { id: string; status: WidgetStatus };
+
 export type WidgetCreate = { label?: string; allowedOrigins: string[]; config: WidgetConfig; receptionistId?: string };
 export type WidgetSave = { id: string; label?: string; allowedOrigins: string[]; config: WidgetConfig; receptionistId?: string };
 type CreateResult = { key: { id: string; key: string }; record?: Omit<WidgetKeyRecord, "key"> };
 
 export const widgetKeysQueryKey = (businessId: string | undefined) => ["widget-keys", businessId] as const;
+const statusChangeKey = (businessId: string | undefined) => ["widget-keys", businessId, "status"] as const;
 
 export function useWidgetKeys(businessId: string | undefined) {
   const queryClient = useQueryClient();
@@ -45,11 +48,14 @@ export function useWidgetKeys(businessId: string | undefined) {
     meta: { inlineError: true },
   });
   const setStatus = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: WidgetStatus }) => requestJson(`/api/widget-keys?${query}&id=${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status }) }),
+    mutationKey: statusChangeKey(businessId),
+    mutationFn: ({ id, status }: StatusChange) => requestJson(`/api/widget-keys?${query}&id=${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status }) }),
     onSuccess: () => refresh(),
     meta: { inlineError: true },
   });
-  return { billing, keys, create, save, setStatus };
+  // Every status change on its way, not only the latest: several widgets can be paused one after another.
+  const changing = useMutationState({ filters: { mutationKey: statusChangeKey(businessId), status: "pending" }, select: (mutation) => mutation.state.variables as StatusChange });
+  return { billing, keys, create, save, setStatus, changing };
 }
 
 /** A refused create or save in the dashboard's language where the page knows the refusal, else the server's words. */

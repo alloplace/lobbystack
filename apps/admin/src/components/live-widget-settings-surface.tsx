@@ -96,7 +96,7 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
   const { businesses, business } = useActiveBusiness();
   const businessId = business?.businessId;
   const canManage = business ? ["business_owner", "business_admin"].includes(business.role) : false;
-  const { billing, keys, create, save, setStatus } = useWidgetKeys(businessId);
+  const { billing, keys, create, save, setStatus, changing } = useWidgetKeys(businessId);
   const { receptionists } = useReceptionistChoices(businessId);
   const rows = keys.data?.keys ?? [];
   const counts = filterCounts(rows);
@@ -114,16 +114,19 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
   const openEdit = (record: WidgetKeyRecord, tab: EditTab = "general") => { save.reset(); setEditing({ open: true, record, tab, session: ++sessions.current }); };
   const closeEdit = () => setEditing((current) => current && { ...current, open: false });
   const openNew = (startFromId: string | null) => { closeEdit(); create.reset(); setNewWidget({ open: true, startFromId, session: ++sessions.current }); };
-  const changeStatus = (record: WidgetKeyRecord, status: Exclude<WidgetStatus, "revoked">) => {
+  // Each change waits for its own answer: a mutation's own callbacks would follow only the latest of several.
+  const changeStatus = async (record: WidgetKeyRecord, status: Exclude<WidgetStatus, "revoked">) => {
     // In a widget's dialog its badge says it; a toast there would cover the dialog's Save.
     const quiet = Boolean(editing?.open);
-    setStatus.mutate({ id: record.id, status }, {
-      onSuccess: () => { if (!quiet) toast.success(t(status === "disabled" ? "widget.actions.paused" : "widget.actions.resumed", { name: widgetName(record) || t("widget.list.untitled") })); },
-      onError: (error) => toast.error(widgetErrorMessage(error, t)),
-    });
+    try {
+      await setStatus.mutateAsync({ id: record.id, status });
+      if (!quiet) toast.success(t(status === "disabled" ? "widget.actions.paused" : "widget.actions.resumed", { name: widgetName(record) || t("widget.list.untitled") }));
+    } catch (error) {
+      toast.error(widgetErrorMessage(error, t));
+    }
   };
-  const actions: RowActions = { onOpen: (record) => openEdit(record), onDuplicate: canCreate ? (record) => openNew(record.id) : undefined, onStatus: changeStatus, onRevoke: askRevoke };
-  const busyId = setStatus.isPending ? setStatus.variables?.id ?? null : null;
+  const actions: RowActions = { onOpen: (record) => openEdit(record), onDuplicate: canCreate ? (record) => openNew(record.id) : undefined, onStatus: (record, status) => void changeStatus(record, status), onRevoke: askRevoke };
+  const busyIds = new Set(changing.map((change) => change.id));
 
   // Nothing to show: a search that finds nothing, else a status no widget has (All, when every one was revoked).
   const searching = Boolean(view.search.trim());
@@ -131,7 +134,7 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
     : businesses.isError || keys.isError ? <EmptyList action={{ label: t("widget.list.retry"), onClick: () => void (businesses.isError ? businesses.refetch() : keys.refetch()) }} text={t("widget.list.unavailable")} />
       : rows.length === 0 ? <EmptyList hint={canCreate ? t("widget.list.emptyHint") : undefined} text={t("widget.list.empty")} />
         : view.visible.length === 0 ? <EmptyList hint={!searching && view.filter === "all" && canCreate ? t("widget.list.emptyHint") : undefined} text={searching ? t("widget.list.noMatches") : t(`widget.list.emptyFilter.${view.filter}`)} />
-          : <WidgetTable actions={actions} busyId={busyId} canManage={canManage} receptionists={receptionists} rows={view.page} />;
+          : <WidgetTable actions={actions} busyIds={busyIds} canManage={canManage} receptionists={receptionists} rows={view.page} />;
 
   return (
     <PageSurface title={t("widget.title")}>
@@ -166,7 +169,7 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
         <EditWidgetDialog
           actions={actions} businessName={business?.name ?? ""} canManage={canManage} defaultOrigin={defaultOrigin} initialTab={editing.tab} key={`edit-${editing.session}`} onClose={closeEdit} open={editing.open}
           receptionists={receptionists} record={rows.find((record) => record.id === editing.record.id) ?? editing.record}
-          save={save.mutateAsync} saveError={save.error} saving={save.isPending} statusBusy={busyId === editing.record.id}
+          save={save.mutateAsync} saveError={save.error} saving={save.isPending} statusBusy={busyIds.has(editing.record.id)}
         />
       ) : null}
       <ConfirmActionDialog
@@ -182,7 +185,7 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
           if (editing?.record.id === revoking.id) closeEdit();
           toast.success(t("widget.actions.revoked", { name: widgetName(revoking) || t("widget.list.untitled") }));
         }}
-        onOpenChange={setRevokeOpen} open={revokeOpen} pending={setStatus.isPending}
+        onOpenChange={setRevokeOpen} open={revokeOpen} pending={revoking ? busyIds.has(revoking.id) : false}
         title={t("widget.revoke.title", { name: revoking ? widgetName(revoking) || t("widget.list.untitled") : "" })}
       />
     </PageSurface>
