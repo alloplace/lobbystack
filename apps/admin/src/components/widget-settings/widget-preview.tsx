@@ -42,7 +42,8 @@ export function WidgetPreview({ draft, businessName }: { draft: WidgetDraft; bus
     <figure className="flex flex-col gap-2">
       <figcaption className="text-sm font-medium">{t("widget.preview.title")}</figcaption>
       <div aria-hidden="true" className="flex flex-col gap-3 rounded-xl bg-muted p-3" data-testid="widget-preview" lang={language}>
-        <div className="overflow-hidden rounded-xl bg-white text-zinc-900 shadow-sm ring-1 ring-black/5">
+        {/* White by its code: the dashboard's dark mode repaints bg-white (globals.css), and the chat is always light. */}
+        <div className="overflow-hidden rounded-xl bg-[#fff] text-zinc-900 shadow-sm ring-1 ring-black/5">
           <div className="flex items-center gap-2 border-b border-zinc-200 px-3 py-2.5">
             <span className="flex size-7 flex-none items-center justify-center rounded-full text-xs font-bold" style={{ backgroundColor: color, color: onColor }}>{title[0]?.toUpperCase() ?? "?"}</span>
             <span className="flex min-w-0 flex-col">

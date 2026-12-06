@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
@@ -77,6 +81,19 @@ describe("the chat's preview", () => {
     expect(preview().textContent).toContain("Bonjour ! Comment pouvons-nous vous aider ?");
     expect(preview().getAttribute("lang")).toBe("fr");
     expect(screen.getByText("Your changes show here before you save them.")).toBeTruthy();
+  });
+
+  it("stays light in the dashboard's dark mode, as the chat itself does", () => {
+    // globals.css repaints some colour classes with the dashboard's theme, so a
+    // white card there turns dark in dark mode while its text stays dark.
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const repainted = [...css.matchAll(/([^{};]+)\{[^}]*!important[^}]*\}/g)].flatMap((rule) => rule[1]!.split(",").map((selector) => selector.trim()));
+    expect(repainted).toContain(".bg-white");
+    for (const showBeforeChat of [false, true]) {
+      const { unmount } = show({ subtitle: "We reply fast", greeting: "Hello", lead: { enabled: true, requireEmail: false, requirePhone: false, showBeforeChat } });
+      expect(repainted.filter((selector) => preview().querySelector(selector))).toEqual([]);
+      unmount();
+    }
   });
 
   it("fetches a language's words the first time it's shown", async () => {
