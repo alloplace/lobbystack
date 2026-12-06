@@ -256,7 +256,7 @@ describe("who can make and change widgets", () => {
     expect((within(view).getByLabelText("Name") as HTMLInputElement).disabled).toBe(true);
     expect(within(view).queryByRole("button", { name: "Save changes" })).toBeNull();
     await userEvent.click(within(view).getByRole("tab", { name: "Install" }));
-    expect(within(view).getByLabelText("Chat widget code").textContent).toBe(widgetEmbedSnippet(window.location.origin, "wk_live_k1"));
+    expect(within(view).getByRole("figure", { name: "Chat widget code" }).textContent).toBe(widgetEmbedSnippet(window.location.origin, "wk_live_k1"));
   });
 });
 
@@ -270,10 +270,11 @@ describe("a new widget", () => {
 
     expect(await screen.findByRole("dialog", { name: "Your widget is ready" })).toBeTruthy();
     expect(bodies("POST")[0]).toEqual({ label: "dev2.shop.example", allowedOrigins: ["https://dev2.shop.example"], config: { color: "#0f766e", position: "bottom-right", leadForm: { enabled: false, requireEmail: false, requirePhone: false, showBeforeChat: false }, liveChat: { enabled: false } } });
-    expect(within(dialog()).getByLabelText("Chat widget code").textContent).toBe(widgetEmbedSnippet(window.location.origin, "wk_live_created1"));
+    // A named figure, which screen readers announce by its name: a name on a bare pre isn't allowed (ARIA 1.2).
+    expect(within(dialog()).getByRole("figure", { name: "Chat widget code" }).textContent).toBe(widgetEmbedSnippet(window.location.origin, "wk_live_created1"));
     expect(within(dialog()).getByText("Paste it into every page of dev2.shop.example, just before the closing body tag. Use one code or the other on a page, not both.")).toBeTruthy();
     await userEvent.click(within(dialog()).getByRole("button", { name: "Talk button only" }));
-    expect(within(dialog()).getByLabelText("Talk button code").textContent).toBe(widgetTalkSnippet(window.location.origin, "wk_live_created1"));
+    expect(within(dialog()).getByRole("figure", { name: "Talk button code" }).textContent).toBe(widgetTalkSnippet(window.location.origin, "wk_live_created1"));
     await userEvent.click(within(dialog()).getByRole("button", { name: "Copy code" }));
     expect(writeText).toHaveBeenCalledWith(widgetTalkSnippet(window.location.origin, "wk_live_created1"));
     expect(within(dialog()).getByRole("button", { name: "Copied" })).toBeTruthy();

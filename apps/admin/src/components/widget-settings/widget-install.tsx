@@ -78,7 +78,10 @@ export function InstallPanel({ widgetKey, website }: { widgetKey: string | null;
         ]} value={mode} />
         <p className="text-sm text-muted-foreground">{t(mode === "chat" ? "widget.install.chatHint" : "widget.install.talkHint")}</p>
       </div>
-      <pre aria-label={t(mode === "chat" ? "widget.install.chatCode" : "widget.install.talkCode")} className="overflow-x-auto rounded-xl bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all" dir="ltr">{code}</pre>
+      {/* The figure carries the name: a name on a bare pre isn't allowed (ARIA 1.2), so screen readers skip it. */}
+      <figure aria-label={t(mode === "chat" ? "widget.install.chatCode" : "widget.install.talkCode")}>
+        <pre className="overflow-x-auto rounded-xl bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all" dir="ltr">{code}</pre>
+      </figure>
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={async () => setCopied(await copyText(code) ? mode : "failed")} size="sm" type="button">
           {copied === mode ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{copied === mode ? t("widget.install.copied") : t("widget.install.copy")}
