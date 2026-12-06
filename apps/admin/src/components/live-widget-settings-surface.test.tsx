@@ -368,6 +368,17 @@ describe("a new widget", () => {
     expect(bodies("POST")).toEqual([]);
   });
 
+  it("stays open after a click beside it, so what was typed isn't lost", async () => {
+    setup({ defaultOrigin: "https://shop.example" });
+    await userEvent.click(screen.getByRole("button", { name: "New widget" }));
+    await userEvent.type(within(dialog("New widget")).getByLabelText("Name"), "Shop");
+    fireEvent.pointerDown(document.body);
+    fireEvent.mouseDown(document.body);
+    fireEvent.click(document.body);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect((within(dialog("New widget")).getByLabelText("Name") as HTMLInputElement).value).toBe("Shop");
+  });
+
   it("explains a refusal in the dialog and keeps what was typed", async () => {
     setup({ defaultOrigin: "https://shop.example", refuseCreate: { status: 403, body: { error: "New website chat widgets are not available yet.", code: "widget_issuance_disabled" } } });
     await userEvent.click(screen.getByRole("button", { name: "New widget" }));

@@ -28,7 +28,7 @@ const article: HelpArticle = {
   fields: [
     {
       title: "New widget",
-      description: "Only what a widget needs to work. Everything else starts at the defaults, or as another widget has it, and you change it in the widget's dialog.",
+      description: "Only what a widget needs to work. Everything else starts at the defaults, or as another widget has it, and you change it in the widget's dialog. A click beside the dialog doesn't close it, so nothing you typed is lost: **Cancel** or Escape closes it.",
       fields: [
         { name: "Name", requirement: "optional", description: "A name your team sees in the list and on the **Public profile** screen, such as `Main website`. Visitors never see it. Up to 120 characters. Left empty, the widget takes its website's name, such as `example.com`, never the app's own address." },
         { name: "Allowed websites", requirement: "required", description: "The websites where this widget can run. Type an address, such as `example.com`, and press Enter, or paste several at once. Each becomes a tag with an **X** that removes it. Each covers every page of that website, and `https://` is added for you. An address still in the field when you save or create the widget is added too, and one that isn't a website address stops it, with the reason under the field. The field may start with the app's own address: remove it with its **X** if you don't need it." },

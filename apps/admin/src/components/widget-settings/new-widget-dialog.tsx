@@ -40,7 +40,8 @@ export function NewWidgetDialog(props: NewWidgetDialogProps) {
   const { open, onOpenChange } = props;
   const [created, setCreated] = useState<WidgetKeyRecord | null>(null);
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
+    // A click beside the form doesn't close it and lose what was typed; Cancel and Escape do. Once the widget exists, it does.
+    <Dialog disablePointerDismissal={!created} onOpenChange={onOpenChange} open={open}>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
         {created ? <ReadyStep created={created} defaultOrigin={props.defaultOrigin} onClose={() => onOpenChange(false)} onCustomize={props.onCustomize} /> : <NewWidgetForm {...props} onCreated={setCreated} />}
       </DialogContent>

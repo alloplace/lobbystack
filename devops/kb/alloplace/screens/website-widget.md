@@ -38,11 +38,14 @@ The bottom of the screen holds your own alerts for website chats. Each person on
 
 ## New widget, on the Website widget screen
 
-Only what a widget needs to work. Everything else starts at the defaults, or as another widget has it, and you change it in the widget's dialog.
+Only what a widget needs to work. Everything else starts at the defaults, or as another widget has it, and you change it in the widget's dialog. A click beside the dialog doesn't close it, so nothing you typed is lost: **Cancel** or Escape closes it.
 
 - **Name** (Optional): A name your team sees in the list and on the **Public profile** screen, such as `Main website`. Visitors never see it. Up to 120 characters. Left empty, the widget takes its website's name, such as `example.com`, never the app's own address.
 - **Allowed websites** (Required): The websites where this widget can run. Type an address, such as `example.com`, and press Enter, or paste several at once. Each becomes a tag with an **X** that removes it. Each covers every page of that website, and `https://` is added for you. An address still in the field when you save or create the widget is added too, and one that isn't a website address stops it, with the reason under the field. The field may start with the app's own address: remove it with its **X** if you don't need it.
 - **Receptionist**: Shown when the business has several AI agents. The receptionist that answers this widget's chats and calls. It starts with the default receptionist.
+
+## New widget, on the Website widget screen (continued)
+
 - **Start from**: Shown once the business has a widget. **Default look and options**, or **Copy of** another widget, which gives the new widget that widget's look and chat options, and its receptionist unless you chose one. **Duplicate** in a widget's **More options** opens this dialog with that widget already chosen.
 
 ## General, on the Website widget screen
