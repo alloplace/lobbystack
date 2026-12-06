@@ -26,50 +26,166 @@
   "widget": {
     "title": "Vidžet za sajt",
     "description": "Ugradite vidžet za ćaskanje na svoj sajt.",
-    "created": {
-      "title": "Ključ vidžeta je kreiran",
-      "description": "Ovaj kod možete ponovo kopirati bilo kada iz podešavanja vidžeta ispod.",
-      "copy": "Kopiraj",
-      "copied": "Kopirano",
-      "copySnippet": "Kopiraj kod za ugradnju",
-      "hint": "Dodajte kod na bilo koju stranicu na dozvoljenom domenu. Vidžet se učitava automatski.",
-      "done": "Gotovo"
-    },
-    "create": {
-      "title": "Kreirajte ključ vidžeta",
-      "description": "Svaki ključ pripada ovom radnom prostoru i ima sopstvenu listu dozvoljenih domena.",
-      "action": "Kreiraj ključ vidžeta"
-    },
+    "readOnly": "Samo vlasnici i administratori mogu da menjaju vidžete.",
+    "readOnlyList": "Samo vlasnici i administratori mogu da menjaju vidžete. Možete da otvorite vidžet da biste videli njegova podešavanja i kopirali njegov kod.",
     "restricted": {
       "title": "Novi vidžeti za sajt još nisu dostupni",
       "description": "Još ne izdajemo nove vidžete za ćaskanje na sajtu. Postojeći vidžeti i dalje rade, a ispod ih možete menjati ili pauzirati."
     },
+    "errors": {
+      "generic": "Vidžet nije mogao da se sačuva. Pokušajte ponovo."
+    },
+    "list": {
+      "title": "Vaši vidžeti",
+      "description": "Svaki vidžet postavlja ćaskanje ili dugme Razgovor na sajtove koje navedete.",
+      "search": "Pretraga po nazivu ili sajtu",
+      "statusFilter": "Status",
+      "filters": {
+        "all": "Svi ({{number}})",
+        "active": "Aktivni ({{number}})",
+        "disabled": "Pauzirani ({{number}})",
+        "revoked": "Opozvani ({{number}})"
+      },
+      "new": "Novi vidžet",
+      "columns": {
+        "widget": "Vidžet",
+        "websites": "Sajtovi",
+        "receptionist": "Recepcioner",
+        "status": "Status",
+        "lastUsed": "Poslednja upotreba",
+        "actions": "Radnje"
+      },
+      "never": "Nikad",
+      "untitled": "Vidžet bez naziva",
+      "noWebsites": "Nema sajta",
+      "moreWebsites": "+{{number}}",
+      "showRevoked": "Prikaži opozvane vidžete ({{number}})",
+      "empty": "Još nema vidžeta.",
+      "emptyHint": "Napravite vidžet da biste postavili ćaskanje ili dugme Razgovor na svoj sajt.",
+      "noMatches": "Nijedan vidžet ne odgovara pretrazi.",
+      "unavailable": "Vidžeti nisu dostupni.",
+      "retry": "Pokušajte ponovo",
+      "moreOptions": "Još opcija za {{name}}",
+      "copyCode": "Kopiraj kod",
+      "copyCodeFor": "Kopiraj kod za {{name}}",
+      "copyChat": "Kod vidžeta za ćaskanje",
+      "copyTalk": "Kod za dugme Razgovor",
+      "copiedChat": "Kod vidžeta za ćaskanje je kopiran.",
+      "copiedTalk": "Kod za dugme Razgovor je kopiran."
+    },
+    "actions": {
+      "edit": "Izmeni",
+      "view": "Prikaži",
+      "duplicate": "Dupliraj",
+      "pause": "Pauziraj",
+      "resume": "Nastavi",
+      "revoke": "Opozovi…",
+      "paused": "{{name}} je pauziran.",
+      "resumed": "{{name}} ponovo radi.",
+      "revoked": "{{name}} je opozvan."
+    },
+    "revoke": {
+      "title": "Opozvati {{name}}?",
+      "description": "Njegov kod prestaje da radi na svim sajtovima, a opozvani vidžet ne može ponovo da se uključi. Da biste ga zaustavili na neko vreme, radije ga pauzirajte.",
+      "confirm": "Opozovi vidžet",
+      "cancel": "Otkaži"
+    },
+    "discard": {
+      "title": "Odbaciti izmene?",
+      "description": "Izmene koje ste napravili na ovom vidžetu još nisu sačuvane.",
+      "confirm": "Odbaci izmene",
+      "keep": "Nastavi sa izmenama"
+    },
+    "new": {
+      "title": "Novi vidžet",
+      "description": "Dajte mu naziv i navedite gde će raditi. Izgled i opcije ćaskanja možete da promenite odmah posle toga.",
+      "startFrom": "Počni od",
+      "startFromNone": "Podrazumevani izgled i opcije",
+      "startFromWidget": "Kopija vidžeta {{name}}",
+      "startFromHint": "Kopira izgled i opcije ćaskanja vidžeta koji već imate.",
+      "create": "Napravi vidžet",
+      "cancel": "Otkaži"
+    },
+    "ready": {
+      "title": "Vaš vidžet je spreman",
+      "description": "Kopirajte njegov kod da biste ga postavili na {{website}}. Možete ga ponovo kopirati bilo kada sa liste vidžeta.",
+      "descriptionAny": "Kopirajte njegov kod da biste ga postavili na svoj sajt. Možete ga ponovo kopirati bilo kada sa liste vidžeta.",
+      "customize": "Promeni izgled i opcije",
+      "done": "Gotovo"
+    },
+    "edit": {
+      "lastUsed": "Poslednja upotreba: {{date}}",
+      "neverUsed": "Nikad nije korišćen",
+      "tabs": {
+        "general": "Opšte",
+        "look": "Izgled",
+        "options": "Opcije ćaskanja",
+        "install": "Instalacija"
+      },
+      "unsaved": "Nesačuvane izmene",
+      "cancel": "Otkaži",
+      "save": "Sačuvaj izmene",
+      "close": "Zatvori",
+      "saved": "{{name}} je sačuvan.",
+      "revoked": "Ovaj vidžet je opozvan. Njegov kod više ne radi, a njegova podešavanja ne mogu da se menjaju.",
+      "revokedDuplicate": "Ovaj vidžet je opozvan. Njegov kod više ne radi, a njegova podešavanja ne mogu da se menjaju. Duplirajte ga da biste napravili novi vidžet sa njegovim podešavanjima."
+    },
+    "install": {
+      "choose": "Šta postavljate na svoj sajt",
+      "chat": "Vidžet za ćaskanje",
+      "talk": "Samo dugme Razgovor",
+      "chatHint": "Oblačić za ćaskanje u uglu stranice. Posetioci se dopisuju sa Vašim recepcionerom i mogu da ga pozovu iz ćaskanja.",
+      "talkHint": "Samo dugme Razgovarajte s nama, koje poziva Vašeg recepcionera iz pregledača posetioca, bez ćaskanja.",
+      "chatCode": "Kod vidžeta za ćaskanje",
+      "talkCode": "Kod za dugme Razgovor",
+      "copy": "Kopiraj kod",
+      "copied": "Kopirano",
+      "copyFailed": "Kod nije mogao da se kopira. Označite ga i kopirajte sami.",
+      "where": "Nalepite ga na svaku stranicu sajta {{website}}, odmah pre zatvarajuće oznake body. Na jednoj stranici koristite jedan ili drugi kod, ne oba.",
+      "whereAny": "Nalepite ga na svaku stranicu svog sajta, odmah pre zatvarajuće oznake body. Na jednoj stranici koristite jedan ili drugi kod, ne oba.",
+      "noCode": "Ovaj vidžet je napravljen pre nego što su kodovi počeli da se čuvaju, pa njegov kod ne može da se prikaže. Napravite novi vidžet da biste dobili kod koji možete kopirati bilo kada."
+    },
     "fields": {
-      "label": "Naziv",
-      "labelPlaceholder": "Glavni sajt",
-      "origins": "Dozvoljeni domeni (lista sajtova koji smeju da prikazuju vidžet za ćaskanje)",
+      "name": "Naziv",
+      "namePlaceholder": "Glavni sajt",
+      "nameHint": "Vidi ga samo Vaš tim. Ako ostane prazan, dobija naziv svog sajta.",
+      "websites": "Dozvoljeni sajtovi",
+      "websitesHint": "Sajtovi koji smeju da prikazuju ovaj vidžet za ćaskanje. Svaki obuhvata sve svoje stranice, a https:// se dodaje sam. Dodajte i adresu sa www. ako je Vaš sajt koristi.",
+      "websitesPlaceholder": "Dodajte sajt, pa pritisnite Enter",
+      "websitesMore": "Dodajte još jedan",
+      "removeWebsite": "Ukloni {{website}}",
+      "invalidWebsite": "„{{value}}” nije adresa sajta. Probajte nešto poput example.com.",
+      "duplicateWebsite": "{{website}} je već na listi.",
+      "noWebsites": "Nijedan sajt nije naveden, pa ovaj vidžet ne može da se prikaže ni na jednom sajtu.",
+      "colorPicker": "Izaberite boju akcenta",
+      "colorPreset": "Koristi {{color}}",
+      "invalidColor": "Unesite kod boje, na primer #0f766e.",
+      "position": "Položaj na dnu stranice",
+      "titleHint": "Ako ostane prazan, ćaskanje prikazuje {{name}}.",
+      "subtitlePlaceholder": "Neobavezno",
+      "greetingPlaceholder": "Neobavezna prva poruka",
+      "greetingHint": "Prikazuje se ispod reda dobrodošlice kada posetilac otvori ćaskanje.",
+      "leadHint": "Dugme Ostavite svoje podatke se pojavljuje posle prve poruke posetioca.",
+      "showBeforeChat": "Pitaj pre početka ćaskanja",
       "color": "Boja akcenta",
-      "position": "Položaj",
       "title": "Naslov",
       "titlePlaceholder": "Pišite nam",
       "subtitle": "Podnaslov",
-      "subtitlePlaceholder": "Odgovaramo za nekoliko minuta",
       "greeting": "Pozdrav",
-      "greetingPlaceholder": "Zdravo. Kako možemo da pomognemo?",
       "localeOverride": "Jezik",
+      "appearanceHint": "Promene boje i položaja stižu na Vaš sajt za oko dva minuta.",
       "leadEnabled": "Tražite od posetilaca kontakt podatke",
       "requireEmail": "Obavezan imejl",
       "requirePhone": "Obavezan telefon",
-      "showBeforeChat": "Pitaj pre ćaskanja",
       "liveChat": "Dozvolite posetiocima da razgovaraju sa Vašim timom",
       "liveChatHint": "Tokom radnog vremena, posetilac koji traži osobu dobija nekoga iz Vašeg tima u razgovoru. Vaš tim dobija upozorenje i odgovara iz Poruka. Ako niko ne odgovori u roku od 3 minuta, recepcioner nudi da primi poruku.",
       "receptionist": "Recepcioner",
       "receptionistHint": "Razgovori i pozivi iz ovog vidžeta idu recepcioneru kog izaberete. Dok je pauziran, na njih odgovara {{name}}."
     },
     "positions": {
-      "bottomRight": "Dole desno",
-      "bottomLeft": "Dole levo",
-      "bottomCenter": "Dole u sredini"
+      "bottomLeft": "Levo",
+      "bottomCenter": "U sredini",
+      "bottomRight": "Desno"
     },
     "locales": {
       "visitor": "Jezik posetioca",
@@ -78,37 +194,14 @@
       "spanish": "Španski",
       "serbian": "Srpski"
     },
-    "leadCapture": {
-      "title": "Obrazac za kontakt",
-      "enabled": "Uključeno"
-    },
     "status": {
       "active": "Aktivan",
       "disabled": "Pauziran",
       "revoked": "Opozvan"
     },
-    "keys": {
-      "title": "Ključevi vidžeta",
-      "fallbackBusiness": "Aktivni radni prostor",
-      "refresh": "Osveži",
-      "loading": "Učitavanje ključeva vidžeta...",
-      "unavailable": "Ključevi vidžeta nisu dostupni.",
-      "empty": "Još nema ključeva vidžeta.",
-      "untitled": "Vidžet bez naziva",
-      "pause": "Pauziraj",
-      "resume": "Nastavi",
-      "revoke": "Opozovi",
-      "revokeConfirm": "Opozvati ovaj ključ vidžeta? Postojeće ugradnje će prestati da rade.",
-      "save": "Sačuvaj",
-      "saved": "Sačuvano",
-      "appearanceHint": "Promene boje i položaja stižu na vaš sajt za oko dva minuta.",
-      "snippet": "Kod za ugradnju",
-      "snippetCopied": "Kod je kopiran",
-      "noSnippet": "Ovaj vidžet je napravljen pre nego što su kodovi za ugradnju počeli da se čuvaju, pa njegov kod ne može da se prikaže. Napravite novi vidžet da biste dobili kod koji možete kopirati bilo kada.",
-      "talkSnippet": "Kod za dugme Razgovor",
-      "talkSnippetHint": "Samo dugme koje pokreće poziv sa vašim recepcionerom u pregledaču posetioca, bez ćaskanja. Na jednoj stranici koristite jedan ili drugi kod, ne oba.",
-      "copyTalkSnippet": "Kopiraj kod za dugme Razgovor",
-      "lastUsed": "Poslednja upotreba: {{date}}"
+    "alerts": {
+      "title": "Vaša upozorenja za ćaskanja na sajtu",
+      "description": "Svaka osoba u Vašem timu bira svoja upozorenja. Izmene ovde se čuvaju odmah."
     }
   },
   "publicPage": {

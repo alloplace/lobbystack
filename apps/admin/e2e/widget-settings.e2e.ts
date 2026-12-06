@@ -52,7 +52,7 @@ async function sessionStatus(request: APIRequestContext, widgetKey: string, orig
   return response.status();
 }
 
-test("the sidebar opens widget settings, where an owner creates, edits, pauses and revokes a widget that works on their site", async ({ page, request }, testInfo) => {
+test("the sidebar opens widget settings, where an owner creates a widget in a dialog, edits, pauses and revokes it, and it works on their site", async ({ page, request }, testInfo) => {
   test.setTimeout(180_000);
   const database = migrator();
   const email = `${prefix}-${randomUUID()}@example.invalid`;
@@ -83,33 +83,50 @@ test("the sidebar opens widget settings, where an owner creates, edits, pauses a
     await sidebar.getByRole("link", { name: settings.sections.widget, exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/widget$/);
     await expect(sidebar.getByRole("link", { name: settings.sections.widget, exact: true })).toHaveAttribute("data-active", "");
-    await expect(page.getByText(settings.widget.keys.empty, { exact: true })).toBeVisible();
+    await expect(page.getByText(settings.widget.list.empty, { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("widget-settings-empty.png"), fullPage: true });
 
-    // Create a widget key for the host site.
-    const form = page.locator('[data-slot="card"]').filter({ hasText: settings.widget.create.title });
-    await form.getByLabel(settings.widget.fields.label, { exact: true }).fill("Main website");
-    await form.getByLabel(settings.widget.fields.origins, { exact: true }).fill(hostOrigin);
-    await form.getByLabel(settings.widget.fields.title, { exact: true }).fill("Ask the shop");
-    await form.getByLabel(settings.widget.fields.greeting, { exact: true }).fill("Hello from the shop.");
-    // A select's accessible name also carries its chosen option, so match the label's start.
-    await form.getByRole("combobox", { name: new RegExp(`^${settings.widget.fields.position}`) }).selectOption("bottom-left");
+    // A new widget asks only for its name, its websites and who answers, then shows its code.
+    await page.getByRole("button", { name: settings.widget.list.new, exact: true }).click();
+    const newWidget = page.getByRole("dialog", { name: settings.widget.new.title, exact: true });
+    await newWidget.getByLabel(settings.widget.fields.name, { exact: true }).fill("Main website");
+    // It starts with the dashboard's own address; this site is the host page's.
+    const removeWebsite = newWidget.getByRole("button", { name: new RegExp(`^${settings.widget.fields.removeWebsite.replace("{{website}}", "")}`) });
+    while (await removeWebsite.count()) await removeWebsite.first().click();
+    const websites = newWidget.getByRole("textbox", { name: settings.widget.fields.websites, exact: true });
+    await websites.fill(hostOrigin);
+    await websites.press("Enter");
+    await expect(newWidget.getByRole("list", { name: settings.widget.fields.websites, exact: true }).getByRole("listitem")).toHaveText([hostOrigin]);
+    await page.screenshot({ path: testInfo.outputPath("widget-settings-new.png") });
     const createdKey = page.waitForResponse((response) => response.url().includes("/api/widget-keys?") && response.request().method() === "POST");
-    await form.getByRole("button", { name: settings.widget.create.action, exact: true }).click();
+    await newWidget.getByRole("button", { name: settings.widget.new.create, exact: true }).click();
     expect((await createdKey).ok()).toBe(true);
-    await expect(page.getByText(settings.widget.created.title, { exact: true })).toBeVisible();
-    const widgetKey = (await page.locator("code").filter({ hasText: /^wk_live_/ }).innerText()).trim();
-    // The new key's card shows the chat's snippet and, below it, the Talk button's.
-    const createdCard = page.locator('[data-slot="card"]').filter({ hasText: settings.widget.created.title });
-    const snippet = await createdCard.locator("pre").filter({ hasNotText: "mode=talk" }).innerText();
+    const ready = page.getByRole("dialog", { name: settings.widget.ready.title, exact: true });
+    await expect(ready).toBeVisible();
+    // The chat's code first, the Talk button's a click away.
+    const snippet = await ready.getByLabel(settings.widget.install.chatCode, { exact: true }).innerText();
+    const widgetKey = /key=(wk_live_[^"&]+)/.exec(snippet)?.[1] ?? "";
+    expect(widgetKey).toMatch(/^wk_live_/);
     expect(snippet).toContain(`/embed.js?key=${widgetKey}"`);
     expect(snippet).toContain(`data-widget-key="${widgetKey}"`);
-    await expect(createdCard.getByText(settings.widget.keys.talkSnippet, { exact: true })).toBeVisible();
-    const talkSnippet = await createdCard.locator("pre").filter({ hasText: "mode=talk" }).innerText();
+    await ready.getByRole("button", { name: settings.widget.install.talk, exact: true }).click();
+    const talkSnippet = await ready.getByLabel(settings.widget.install.talkCode, { exact: true }).innerText();
     expect(talkSnippet).toContain(`/embed.js?key=${widgetKey}&mode=talk"`);
     expect(talkSnippet).toContain(`data-mode="talk"`);
-    await page.screenshot({ path: testInfo.outputPath("widget-settings-created.png"), fullPage: true });
-    await page.getByRole("button", { name: settings.widget.created.done, exact: true }).click();
+    await page.screenshot({ path: testInfo.outputPath("widget-settings-created.png") });
+
+    // From there to its look, which saves with the rest of the widget.
+    await ready.getByRole("button", { name: settings.widget.ready.customize, exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Main website", exact: true });
+    await expect(editor.getByRole("tab", { name: settings.widget.edit.tabs.look, exact: true })).toHaveAttribute("aria-selected", "true");
+    await editor.getByLabel(settings.widget.fields.title, { exact: true }).fill("Ask the shop");
+    await editor.getByLabel(settings.widget.fields.greeting, { exact: true }).fill("Hello from the shop.");
+    await editor.getByRole("button", { name: settings.widget.positions.bottomLeft, exact: true }).click();
+    await expect(editor.getByText(settings.widget.edit.unsaved, { exact: true })).toBeVisible();
+    const looked = page.waitForResponse((response) => response.url().includes("/api/widget-keys?") && response.request().method() === "PATCH");
+    await editor.getByRole("button", { name: settings.widget.edit.save, exact: true }).click();
+    expect((await looked).ok()).toBe(true);
+    await expect(editor).toBeHidden();
 
     const row = async () => (await database.db.select().from(widgetKeys).where(eq(widgetKeys.businessId, businessId!)))[0];
     expect(await row()).toMatchObject({ label: "Main website", status: "active", allowedOrigins: [hostOrigin], config: expect.objectContaining({ title: "Ask the shop", greeting: "Hello from the shop.", position: "bottom-left" }) });
@@ -118,22 +135,37 @@ test("the sidebar opens widget settings, where an owner creates, edits, pauses a
     expect(await sessionStatus(request, widgetKey)).toBe(200);
     expect(await sessionStatus(request, widgetKey, "https://untrusted.example.invalid")).toBe(403);
 
-    // Edit the saved key.
-    const editor = page.locator("article").filter({ hasText: "Main website" });
+    // The list opens the widget's dialog; a change there saves on Save.
+    const table = page.getByRole("table");
+    const openWidget = async (tab?: string) => {
+      await table.getByRole("button", { name: "Main website", exact: true }).click();
+      await expect(editor).toBeVisible();
+      if (tab) await editor.getByRole("tab", { name: tab, exact: true }).click();
+    };
+    const saveWidget = async () => {
+      const saved = page.waitForResponse((response) => response.url().includes("/api/widget-keys?") && response.request().method() === "PATCH");
+      await editor.getByRole("button", { name: settings.widget.edit.save, exact: true }).click();
+      expect((await saved).ok()).toBe(true);
+      await expect(editor).toBeHidden();
+    };
+    await expect(table.getByRole("row").filter({ hasText: "Main website" })).toContainText(hostOrigin);
+    await page.screenshot({ path: testInfo.outputPath("widget-settings-list.png"), fullPage: true });
+    await openWidget(settings.widget.edit.tabs.look);
     await editor.getByLabel(settings.widget.fields.title, { exact: true }).fill("Ask us anything");
-    const saved = page.waitForResponse((response) => response.url().includes("/api/widget-keys?") && response.request().method() === "PATCH");
-    await editor.getByRole("button", { name: settings.widget.keys.save, exact: true }).click();
-    expect((await saved).ok()).toBe(true);
-    await expect(editor.getByText(settings.widget.keys.saved, { exact: true })).toBeVisible();
+    await saveWidget();
     await expect.poll(async () => (await row())?.config).toMatchObject({ title: "Ask us anything", greeting: "Hello from the shop." });
 
-    // The snippet can be copied again after a reload, and a site using it draws the bubble the dashboard saved.
+    // The code can be copied again after a reload, and a site using it draws the bubble the dashboard saved.
     await page.reload();
-    const savedSnippet = (await editor.locator("pre").filter({ hasText: "embed.js" }).filter({ hasNotText: "mode=talk" }).innerText()).trim();
+    await openWidget(settings.widget.edit.tabs.install);
+    const savedSnippet = (await editor.getByLabel(settings.widget.install.chatCode, { exact: true }).innerText()).trim();
     expect(savedSnippet).toBe(snippet.trim());
-    const savedTalkSnippet = (await editor.locator("pre").filter({ hasText: "mode=talk" }).innerText()).trim();
+    await editor.getByRole("button", { name: settings.widget.install.talk, exact: true }).click();
+    const savedTalkSnippet = (await editor.getByLabel(settings.widget.install.talkCode, { exact: true }).innerText()).trim();
     expect(savedTalkSnippet).toBe(talkSnippet.trim());
     await editor.screenshot({ path: testInfo.outputPath("widget-settings-editor.png") });
+    await editor.getByRole("button", { name: settings.widget.edit.cancel, exact: true }).click();
+    await expect(editor).toBeHidden();
     snippetSite = await serveSnippetSite({ chat: savedSnippet, talk: savedTalkSnippet });
     const bubbleOnSite = async () => {
       // A fresh context each time, so the browser cache can't hide a change.
@@ -171,30 +203,34 @@ test("the sidebar opens widget settings, where an owner creates, edits, pauses a
     } finally {
       await talkContext.close();
     }
-    await editor.getByLabel(new RegExp(`^${settings.widget.fields.color}`)).fill("#112233");
-    await editor.getByRole("combobox", { name: new RegExp(`^${settings.widget.fields.position}`) }).selectOption("bottom-center");
-    const language = editor.getByRole("combobox", { name: new RegExp(`^${settings.widget.fields.localeOverride}`) });
+    // A colour code typed, the middle of the page and French, saved together.
+    await openWidget(settings.widget.edit.tabs.look);
+    await editor.getByLabel(settings.widget.fields.color, { exact: true }).fill("#112233");
+    await editor.getByRole("button", { name: settings.widget.positions.bottomCenter, exact: true }).click();
+    const language = editor.getByLabel(settings.widget.fields.localeOverride, { exact: true });
     await language.selectOption("fr");
-    const restyled = page.waitForResponse((response) => response.url().includes("/api/widget-keys?") && response.request().method() === "PATCH");
-    await editor.getByRole("button", { name: settings.widget.keys.save, exact: true }).click();
-    expect((await restyled).ok()).toBe(true);
+    await saveWidget();
     expect(await bubbleOnSite()).toEqual({ position: "bottom-center", color: "rgb(17, 34, 51)" });
     // A language the settings set reaches the loader, which opens the chat in it, and "Visitor's language" takes it
     // out again, so the chat below follows the browser.
     const keyedAppearance = async () => (await request.get(`/embed.js?key=${encodeURIComponent(widgetKey)}`)).text();
     expect(await keyedAppearance()).toContain(`[${JSON.stringify(widgetKey)}]={"color":"#112233","position":"bottom-center","locale":"fr"};`);
+    await openWidget(settings.widget.edit.tabs.look);
     await language.selectOption({ label: settings.widget.locales.visitor });
-    const unset = page.waitForResponse((response) => response.url().includes("/api/widget-keys?") && response.request().method() === "PATCH");
-    await editor.getByRole("button", { name: settings.widget.keys.save, exact: true }).click();
-    expect((await unset).ok()).toBe(true);
+    await saveWidget();
     expect(await keyedAppearance()).toContain(`[${JSON.stringify(widgetKey)}]={"color":"#112233","position":"bottom-center"};`);
 
-    // Pausing stops new sessions and resuming brings them back.
-    await editor.getByRole("button", { name: settings.widget.keys.pause, exact: true }).click();
-    await expect(editor.getByText(settings.widget.status.disabled, { exact: true })).toBeVisible();
+    // Pausing from the row's menu stops new sessions and resuming brings them back.
+    const widgetRow = table.getByRole("row").filter({ hasText: "Main website" });
+    const rowAction = async (name: string) => {
+      await widgetRow.getByRole("button", { name: settings.widget.list.moreOptions.replace("{{name}}", "Main website"), exact: true }).click();
+      await page.getByRole("menuitem", { name, exact: true }).click();
+    };
+    await rowAction(settings.widget.actions.pause);
+    await expect(widgetRow.getByText(settings.widget.status.disabled, { exact: true })).toBeVisible();
     expect(await sessionStatus(request, widgetKey)).not.toBe(200);
-    await editor.getByRole("button", { name: settings.widget.keys.resume, exact: true }).click();
-    await expect(editor.getByText(settings.widget.status.active, { exact: true })).toBeVisible();
+    await rowAction(settings.widget.actions.resume);
+    await expect(widgetRow.getByText(settings.widget.status.active, { exact: true })).toBeVisible();
     expect(await sessionStatus(request, widgetKey)).toBe(200);
 
     // With the local AI endpoint, a visitor chats on the host site and the owner reads it in Messages.
@@ -220,11 +256,12 @@ test("the sidebar opens widget settings, where an owner creates, edits, pauses a
       await page.goto("/settings/widget");
     }
 
-    // Revoking is final.
-    const revokeEditor = page.locator("article").filter({ hasText: "Ask us anything" }).or(page.locator("article").filter({ hasText: "Main website" })).first();
-    page.once("dialog", (dialog) => void dialog.accept());
-    await revokeEditor.getByRole("button", { name: settings.widget.keys.revoke, exact: true }).click();
-    await expect(revokeEditor.getByText(settings.widget.status.revoked, { exact: true })).toBeVisible();
+    // Revoking asks first, is final, and takes the widget off the list.
+    await rowAction(settings.widget.actions.revoke);
+    const confirm = page.getByRole("alertdialog", { name: settings.widget.revoke.title.replace("{{name}}", "Main website"), exact: true });
+    await confirm.getByRole("button", { name: settings.widget.revoke.confirm, exact: true }).click();
+    await expect(widgetRow).toHaveCount(0);
+    await expect(page.getByRole("button", { name: settings.widget.list.showRevoked.replace("{{number}}", "1"), exact: true })).toBeVisible();
     expect((await row())?.status).toBe("revoked");
     expect(await sessionStatus(request, widgetKey)).not.toBe(200);
   } finally {

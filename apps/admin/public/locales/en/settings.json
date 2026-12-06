@@ -26,50 +26,166 @@
   "widget": {
     "title": "Website widget",
     "description": "Embed the chat widget on your website.",
-    "created": {
-      "title": "Widget key created",
-      "description": "You can copy this snippet again any time from the widget's settings below.",
-      "copy": "Copy",
-      "copied": "Copied",
-      "copySnippet": "Copy embed snippet",
-      "hint": "Add the snippet to any page on an allowed origin. The widget loads automatically.",
-      "done": "Done"
-    },
-    "create": {
-      "title": "Create a widget key",
-      "description": "Each key belongs to this workspace and has its own list of allowed origins.",
-      "action": "Create widget key"
-    },
+    "readOnly": "Only owners and admins can change widgets.",
+    "readOnlyList": "Only owners and admins can change widgets. You can open one to see its settings and copy its code.",
     "restricted": {
       "title": "New website widgets are not available yet",
       "description": "We do not issue new website chat widgets yet. Existing widgets keep working, and you can still edit or pause them below."
     },
+    "errors": {
+      "generic": "The widget couldn't be saved. Try again."
+    },
+    "list": {
+      "title": "Your widgets",
+      "description": "Each widget puts a chat or a Talk button on the websites you list.",
+      "search": "Search by name or website",
+      "statusFilter": "Status",
+      "filters": {
+        "all": "All ({{number}})",
+        "active": "Active ({{number}})",
+        "disabled": "Paused ({{number}})",
+        "revoked": "Revoked ({{number}})"
+      },
+      "new": "New widget",
+      "columns": {
+        "widget": "Widget",
+        "websites": "Websites",
+        "receptionist": "Receptionist",
+        "status": "Status",
+        "lastUsed": "Last used",
+        "actions": "Actions"
+      },
+      "never": "Never",
+      "untitled": "Untitled widget",
+      "noWebsites": "No website",
+      "moreWebsites": "+{{number}}",
+      "showRevoked": "Show revoked widgets ({{number}})",
+      "empty": "No widgets yet.",
+      "emptyHint": "Create one to put a chat or a Talk button on your website.",
+      "noMatches": "No widgets match your search.",
+      "unavailable": "Widgets are unavailable.",
+      "retry": "Try again",
+      "moreOptions": "More options for {{name}}",
+      "copyCode": "Copy code",
+      "copyCodeFor": "Copy code for {{name}}",
+      "copyChat": "Chat widget code",
+      "copyTalk": "Talk button code",
+      "copiedChat": "Chat widget code copied.",
+      "copiedTalk": "Talk button code copied."
+    },
+    "actions": {
+      "edit": "Edit",
+      "view": "View",
+      "duplicate": "Duplicate",
+      "pause": "Pause",
+      "resume": "Resume",
+      "revoke": "Revoke…",
+      "paused": "{{name}} is paused.",
+      "resumed": "{{name}} is back on.",
+      "revoked": "{{name}} is revoked."
+    },
+    "revoke": {
+      "title": "Revoke {{name}}?",
+      "description": "Its code stops working on every website, and a revoked widget can't be turned back on. To stop it for a while, pause it instead.",
+      "confirm": "Revoke widget",
+      "cancel": "Cancel"
+    },
+    "discard": {
+      "title": "Discard your changes?",
+      "description": "The changes you made to this widget aren't saved yet.",
+      "confirm": "Discard changes",
+      "keep": "Keep editing"
+    },
+    "new": {
+      "title": "New widget",
+      "description": "Name it and say where it will run. You can change its look and chat options right after.",
+      "startFrom": "Start from",
+      "startFromNone": "Default look and options",
+      "startFromWidget": "Copy of {{name}}",
+      "startFromHint": "Copies the look and chat options of a widget you already have.",
+      "create": "Create widget",
+      "cancel": "Cancel"
+    },
+    "ready": {
+      "title": "Your widget is ready",
+      "description": "Copy its code to put it on {{website}}. You can copy it again any time from the widget list.",
+      "descriptionAny": "Copy its code to put it on your website. You can copy it again any time from the widget list.",
+      "customize": "Change look and options",
+      "done": "Done"
+    },
+    "edit": {
+      "lastUsed": "Last used {{date}}",
+      "neverUsed": "Never used",
+      "tabs": {
+        "general": "General",
+        "look": "Look",
+        "options": "Chat options",
+        "install": "Install"
+      },
+      "unsaved": "Unsaved changes",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "close": "Close",
+      "saved": "{{name}} saved.",
+      "revoked": "This widget was revoked. Its code no longer works, and its settings can't be changed.",
+      "revokedDuplicate": "This widget was revoked. Its code no longer works, and its settings can't be changed. Duplicate it to start a new widget from its settings."
+    },
+    "install": {
+      "choose": "What to put on your website",
+      "chat": "Chat widget",
+      "talk": "Talk button only",
+      "chatHint": "A chat bubble in the corner of the page. Visitors chat with your receptionist and can call it from the chat.",
+      "talkHint": "Only a Talk to us button, which calls your receptionist from the visitor's browser, without the chat.",
+      "chatCode": "Chat widget code",
+      "talkCode": "Talk button code",
+      "copy": "Copy code",
+      "copied": "Copied",
+      "copyFailed": "The code couldn't be copied. Select it and copy it yourself.",
+      "where": "Paste it into every page of {{website}}, just before the closing body tag. Use one code or the other on a page, not both.",
+      "whereAny": "Paste it into every page of your website, just before the closing body tag. Use one code or the other on a page, not both.",
+      "noCode": "This widget was created before codes were saved, so its code can't be shown. Create a new widget to get one you can copy any time."
+    },
     "fields": {
-      "label": "Label",
-      "labelPlaceholder": "Main website",
-      "origins": "Allowed origins (list of websites allowed to host a chat widget)",
+      "name": "Name",
+      "namePlaceholder": "Main website",
+      "nameHint": "Only your team sees it. Left empty, it takes its website's name.",
+      "websites": "Allowed websites",
+      "websitesHint": "The websites allowed to host this chat widget. Each one covers all its pages, and https:// is added for you. Add the www. address too if your site uses it.",
+      "websitesPlaceholder": "Add a website, then press Enter",
+      "websitesMore": "Add another",
+      "removeWebsite": "Remove {{website}}",
+      "invalidWebsite": "“{{value}}” isn't a website address. Try one like example.com.",
+      "duplicateWebsite": "{{website}} is already in the list.",
+      "noWebsites": "No website is listed, so this widget can't show on any website.",
+      "colorPicker": "Pick an accent color",
+      "colorPreset": "Use {{color}}",
+      "invalidColor": "Enter a color code such as #0f766e.",
+      "position": "Position at the bottom of the page",
+      "titleHint": "Left empty, the chat shows {{name}}.",
+      "subtitlePlaceholder": "Optional",
+      "greetingPlaceholder": "Optional first message",
+      "greetingHint": "Shown under the welcome line when a visitor opens the chat.",
+      "leadHint": "A Leave your details button shows after the visitor's first message.",
+      "showBeforeChat": "Ask before the chat starts",
       "color": "Accent color",
-      "position": "Position",
       "title": "Title",
       "titlePlaceholder": "Chat with us",
       "subtitle": "Subtitle",
-      "subtitlePlaceholder": "We reply within a few minutes",
       "greeting": "Greeting",
-      "greetingPlaceholder": "Hi there. How can we help?",
       "localeOverride": "Language",
+      "appearanceHint": "Color and position changes reach your website within about two minutes.",
       "leadEnabled": "Ask visitors for their contact details",
       "requireEmail": "Require email",
       "requirePhone": "Require phone",
-      "showBeforeChat": "Ask before chat",
       "liveChat": "Let visitors chat with your team",
       "liveChatHint": "During opening hours, a visitor who asks for a person gets someone from your team in the chat. Your team gets an alert and replies from Messages. If nobody replies within 3 minutes, the receptionist offers to take a message.",
       "receptionist": "Receptionist",
       "receptionistHint": "Chats and calls from this widget go to the receptionist you pick. While it's paused, {{name}} answers them."
     },
     "positions": {
-      "bottomRight": "Bottom right",
-      "bottomLeft": "Bottom left",
-      "bottomCenter": "Bottom center"
+      "bottomLeft": "Left",
+      "bottomCenter": "Center",
+      "bottomRight": "Right"
     },
     "locales": {
       "visitor": "Visitor's language",
@@ -78,37 +194,14 @@
       "spanish": "Spanish",
       "serbian": "Serbian"
     },
-    "leadCapture": {
-      "title": "Lead form",
-      "enabled": "Enabled"
-    },
     "status": {
       "active": "Active",
       "disabled": "Paused",
       "revoked": "Revoked"
     },
-    "keys": {
-      "title": "Widget keys",
-      "fallbackBusiness": "Active workspace",
-      "refresh": "Refresh",
-      "loading": "Loading widget keys...",
-      "unavailable": "Widget keys are unavailable.",
-      "empty": "No widget keys yet.",
-      "untitled": "Untitled widget",
-      "pause": "Pause",
-      "resume": "Resume",
-      "revoke": "Revoke",
-      "revokeConfirm": "Revoke this widget key? Existing embeds will stop working.",
-      "save": "Save",
-      "saved": "Saved",
-      "appearanceHint": "Color and position changes reach your website within about two minutes.",
-      "snippet": "Embed snippet",
-      "snippetCopied": "Snippet copied",
-      "noSnippet": "This widget was created before snippets were saved, so its snippet can't be shown. Create a new widget to get one you can copy any time.",
-      "talkSnippet": "Talk button snippet",
-      "talkSnippetHint": "Only a button that starts a call with your receptionist in the visitor's browser, without the chat. Use one snippet or the other on a page, not both.",
-      "copyTalkSnippet": "Copy Talk button snippet",
-      "lastUsed": "Last used {{date}}"
+    "alerts": {
+      "title": "Your alerts for website chats",
+      "description": "Each person on your team chooses their own alerts. Changes here are saved at once."
     }
   },
   "publicPage": {

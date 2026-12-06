@@ -1,267 +1,188 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { TFunction } from "i18next";
-import { Check, Copy, Globe, Palette, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useTable, type PaginationState } from "@tanstack/react-table";
+import { Plus, Search } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { isInterfaceLocale, widgetEmbedSnippet, widgetTalkSnippet, type InterfaceLocale } from "@lobbystack/shared";
+import { toast } from "sonner";
 
-import { requestJson } from "@/lib/request-json";
 import { useActiveBusiness } from "@/hooks/use-active-business";
+import { ConfirmActionDialog } from "./confirm-action-dialog";
+import { DataTablePagination, paginationFeatures } from "./data-table/pagination";
 import { LiveNotificationSettingsSurface } from "./live-notification-settings-surface";
-import { EntryPointReceptionist } from "./receptionists/entry-point-receptionist";
-import { useReceptionistChoices, type ReceptionistOption } from "./receptionists/receptionist-choices";
-import { entryPointErrorMessage, isEntryPointError } from "./receptionists/receptionist-errors";
+import { TableCardSkeleton } from "./loading-skeletons";
 import { PageSurface } from "./page-surface";
+import { useReceptionistChoices } from "./receptionists/receptionist-choices";
+import { SectionBlock } from "./section-block";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
-import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { intlLocale } from "@/lib/locale";
+import { Input } from "./ui/input";
+import { NativeSelect, NativeSelectOption } from "./ui/native-select";
+import { Surface } from "./ui/surface";
+import { EditWidgetDialog, type EditTab } from "./widget-settings/edit-widget-dialog";
+import { NewWidgetDialog } from "./widget-settings/new-widget-dialog";
+import { useWidgetKeys, widgetErrorMessage } from "./widget-settings/use-widget-keys";
+import { filterCounts, inFilter, matchesSearch, widgetName, type WidgetFilter, type WidgetKeyRecord, type WidgetStatus } from "./widget-settings/widget-model";
+import { WidgetTable, type RowActions } from "./widget-settings/widget-table";
 
+// Settings > Website widget: the business's widgets as a table with search
+// and a status filter, a New widget dialog that ends with the new widget's
+// code, and a dialog per widget for its settings. The person's own alerts
+// for website chats follow, saved as they change.
 
-/** Languages the widget interface can be forced to, with their settings label keys. */
-const WIDGET_LOCALE_OPTIONS: Array<{ value: InterfaceLocale; labelKey: string }> = [
-  { value: "en", labelKey: "widget.locales.english" },
-  { value: "fr", labelKey: "widget.locales.french" },
-  { value: "es", labelKey: "widget.locales.spanish" },
-  { value: "sr", labelKey: "widget.locales.serbian" },
-];
-type WidgetKeyConfig = { color?: string; position?: "bottom-right" | "bottom-left" | "bottom-center"; title?: string; subtitle?: string; greeting?: string; localeOverride?: InterfaceLocale; leadForm?: { enabled?: boolean; requirePhone?: boolean; requireEmail?: boolean; showBeforeChat?: boolean }; liveChat?: { enabled: boolean } };
-// `key` is null for revoked keys and for keys created before keys were kept.
-// receptionistId names who answers the key's chats (the default receptionist unless the owner picked another).
-type WidgetKeyRecord = { id: string; key: string | null; label: string | null; status: "active" | "disabled" | "revoked"; allowedOrigins: string[]; config: WidgetKeyConfig; lastUsedAt: string | null; createdAt: string; receptionistId?: string | null };
-type WidgetKeySave = { id: string; label: string; allowedOrigins: string[]; config: WidgetKeyConfig; receptionistId?: string };
-type KeysResponse = { keys: WidgetKeyRecord[] };
-type CreatedKey = { id: string; key: string } | null;
-const DEFAULT_COLOR = "#0f766e";
+type EditState = { open: boolean; record: WidgetKeyRecord; tab: EditTab; session: number };
+type NewState = { open: boolean; startFromId: string | null; session: number };
 
-function originsFromText(value: string): string[] {
-  return value.split(/\s*[\n,]\s*/).map((item) => item.trim()).filter(Boolean);
-}
-
-// The origins field is a single-line input, which strips newlines, so join with commas.
-function originsToText(origins: string[]): string {
-  return origins.join(", ");
-}
-
-/**
- * defaultOrigin is the website a new key's allowed origins start with, the deployment's own address
- * (APP_BASE_URL's origin), which the owner can change. Empty leaves the field empty.
- */
-export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigin?: string } = {}) {
-  const { i18n, t } = useTranslation("settings");
-  const queryClient = useQueryClient();
-  const [label, setLabel] = useState("");
-  const [origins, setOrigins] = useState(defaultOrigin);
-  const [color, setColor] = useState(DEFAULT_COLOR);
-  const [position, setPosition] = useState<"bottom-right" | "bottom-left" | "bottom-center">("bottom-right");
-  const [leadEnabled, setLeadEnabled] = useState(false);
-  const [leadRequireEmail, setLeadRequireEmail] = useState(false);
-  const [leadRequirePhone, setLeadRequirePhone] = useState(false);
-  const [leadShowBeforeChat, setLeadShowBeforeChat] = useState(false);
-  const [liveChatEnabled, setLiveChatEnabled] = useState(false);
-  const [title, setTitle] = useState("");
-  const [subtitle, setSubtitle] = useState("");
-  const [greeting, setGreeting] = useState("");
-  const [localeOverride, setLocaleOverride] = useState<"" | InterfaceLocale>("");
-  // Null, or the default receptionist, leaves a new key with whoever is the default.
-  const [receptionistId, setReceptionistId] = useState<string | null>(null);
-  const [createdKey, setCreatedKey] = useState<CreatedKey>(null);
-  const [copied, setCopied] = useState(false);
-  const [savedId, setSavedId] = useState<string | null>(null);
-  const { businesses, business } = useActiveBusiness();
-  const billing = useQuery({ queryKey: ["billing", business?.businessId], queryFn: () => requestJson<{ widgetIssuanceEnabled?: boolean }>(`/api/billing?businessId=${encodeURIComponent(business!.businessId)}`), enabled: Boolean(business?.businessId) });
-  const keys = useQuery({ queryKey: ["widget-keys", business?.businessId], queryFn: () => requestJson<KeysResponse>(`/api/widget-keys?businessId=${encodeURIComponent(business!.businessId)}`), enabled: Boolean(business?.businessId) });
-  // With several receptionists each key names who answers its chats.
-  const { receptionists } = useReceptionistChoices(business?.businessId);
-  const defaultReceptionistId = receptionists.find((receptionist) => receptionist.isDefault)?.id ?? null;
-
-  const create = useMutation({
-    mutationFn: async () => await requestJson<{ key: { id: string; key: string } }>(`/api/widget-keys?businessId=${encodeURIComponent(business!.businessId)}`, {
-      method: "POST",
-      body: JSON.stringify({ ...(label.trim() ? { label: label.trim() } : {}), allowedOrigins: originsFromText(origins), config: { color, position, ...(title.trim() ? { title: title.trim() } : {}), ...(subtitle.trim() ? { subtitle: subtitle.trim() } : {}), ...(greeting.trim() ? { greeting: greeting.trim() } : {}), ...(localeOverride ? { localeOverride } : {}), leadForm: { enabled: leadEnabled, requireEmail: leadRequireEmail, requirePhone: leadRequirePhone, showBeforeChat: leadShowBeforeChat }, liveChat: { enabled: liveChatEnabled } }, ...(receptionistId && receptionistId !== defaultReceptionistId ? { receptionistId } : {}) }),
-    }),
-    onSuccess: async (result) => {
-      setCreatedKey(result.key);
-      setLabel(""); setOrigins(defaultOrigin); setCopied(false); setReceptionistId(null);
-      setColor(DEFAULT_COLOR); setPosition("bottom-right"); setTitle(""); setSubtitle(""); setGreeting(""); setLocaleOverride("");
-      setLeadEnabled(false); setLeadRequireEmail(false); setLeadRequirePhone(false); setLeadShowBeforeChat(false); setLiveChatEnabled(false);
-      await queryClient.invalidateQueries({ queryKey: ["widget-keys", business?.businessId] });
-    },
-    meta: { inlineError: true },
-  });
-
-  const patch = useMutation({
-    mutationFn: async (input: WidgetKeySave) => await requestJson(`/api/widget-keys?businessId=${encodeURIComponent(business!.businessId)}&id=${encodeURIComponent(input.id)}`, { method: "PATCH", body: JSON.stringify({ label: input.label, allowedOrigins: input.allowedOrigins, config: input.config, ...(input.receptionistId ? { receptionistId: input.receptionistId } : {}) }) }),
-    onMutate: () => setSavedId(null),
-    onSuccess: async (_result, input) => {
-      setSavedId(input.id);
-      await queryClient.invalidateQueries({ queryKey: ["widget-keys", business?.businessId] });
-    },
-    meta: { inlineError: true },
-  });
-
-  const setStatus = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: "active" | "disabled" | "revoked" }) => await requestJson(`/api/widget-keys?businessId=${encodeURIComponent(business!.businessId)}&id=${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status }) }),
-    onSuccess: async () => await queryClient.invalidateQueries({ queryKey: ["widget-keys", business?.businessId] }),
-  });
-
-  const rows = keys.data?.keys ?? [];
-  const embedOrigin = typeof window !== "undefined" ? window.location.origin : "";
-  const issuanceEnabled = billing.data?.widgetIssuanceEnabled === true;
-
+function WidgetToolbar({ search, onSearch, filter, onFilter, counts, showFilters, onNew }: { search: string; onSearch: (search: string) => void; filter: WidgetFilter; onFilter: (filter: WidgetFilter) => void; counts: Record<WidgetFilter, number>; showFilters: boolean; onNew?: (() => void) | undefined }) {
+  const { t } = useTranslation("settings");
+  const searchId = useId();
+  const filterId = useId();
+  const filters: WidgetFilter[] = ["all", "active", "disabled", ...(counts.revoked || filter === "revoked" ? ["revoked" as const] : [])];
+  if (!showFilters && !onNew) return null;
   return (
-    <PageSurface title={t("widget.title")}>
-      {createdKey ? (
-        <Card className="border-border bg-muted/30">
-          <CardHeader><CardTitle className="flex items-center gap-2 text-foreground"><Check className="size-5" />{t("widget.created.title")}</CardTitle><CardDescription>{t("widget.created.description")}</CardDescription></CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="break-all rounded-lg bg-foreground px-3 py-2 text-sm text-primary-foreground">{createdKey.key}</code>
-              <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(createdKey.key); setCopied(true); }}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? t("widget.created.copied") : t("widget.created.copy")}</Button>
-              <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(widgetEmbedSnippet(embedOrigin, createdKey.key)); setCopied(true); }}>{t("widget.created.copySnippet")}</Button>
-            </div>
-            <pre className="overflow-x-auto rounded-xl bg-foreground p-3 text-xs text-background" dir="ltr">{widgetEmbedSnippet(embedOrigin, createdKey.key)}</pre>
-            <p className="text-sm text-foreground">{t("widget.created.hint")}</p>
-            <TalkSnippet snippet={widgetTalkSnippet(embedOrigin, createdKey.key)} t={t} />
-            <Button variant="ghost" size="sm" onClick={() => setCreatedKey(null)}>{t("widget.created.done")}</Button>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {issuanceEnabled ? (
-        <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><Plus className="size-5 text-muted-foreground" />{t("widget.create.title")}</CardTitle><CardDescription>{t("widget.create.description")}</CardDescription></CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <label className="space-y-2 text-sm font-medium sm:col-span-2">{t("widget.fields.label")}<input className="min-h-11 w-full rounded-xl border border-border px-3 font-normal" value={label} onChange={(event) => setLabel(event.target.value)} placeholder={t("widget.fields.labelPlaceholder")} /></label>
-            <label className="space-y-2 text-sm font-medium sm:col-span-2">{t("widget.fields.origins")}<input className="min-h-11 w-full rounded-xl border border-border px-3 font-normal" value={origins} onChange={(event) => setOrigins(event.target.value)} placeholder="https://example.com, https://www.example.com" /></label>
-            <label className="space-y-2 text-sm font-medium">{t("widget.fields.color")}<div className="flex items-center gap-2"><input className="h-11 w-16 rounded-xl border p-1" type="color" value={color} onChange={(event) => setColor(event.target.value)} /><span className="text-sm text-muted-foreground">{color}</span></div></label>
-            <label className="space-y-2 text-sm font-medium">{t("widget.fields.position")}<select className="min-h-11 w-full rounded-xl border border-border bg-background px-3 font-normal" value={position} onChange={(event) => setPosition(event.target.value as typeof position)}><option value="bottom-right">{t("widget.positions.bottomRight")}</option><option value="bottom-left">{t("widget.positions.bottomLeft")}</option><option value="bottom-center">{t("widget.positions.bottomCenter")}</option></select></label>
-            <label className="space-y-2 text-sm font-medium">{t("widget.fields.title")}<input className="min-h-11 w-full rounded-xl border border-border px-3 font-normal" value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("widget.fields.titlePlaceholder")} /></label>
-            <label className="space-y-2 text-sm font-medium">{t("widget.fields.subtitle")}<input className="min-h-11 w-full rounded-xl border border-border px-3 font-normal" value={subtitle} onChange={(event) => setSubtitle(event.target.value)} placeholder={t("widget.fields.subtitlePlaceholder")} /></label>
-            <label className="space-y-2 text-sm font-medium sm:col-span-2">{t("widget.fields.greeting")}<textarea className="min-h-20 w-full rounded-xl border border-border p-3 font-normal" value={greeting} onChange={(event) => setGreeting(event.target.value)} placeholder={t("widget.fields.greetingPlaceholder")} /></label>
-            <label className="space-y-2 text-sm font-medium">{t("widget.fields.localeOverride")}<select className="min-h-11 w-full rounded-xl border border-border bg-background px-3 font-normal" value={localeOverride} onChange={(event) => setLocaleOverride(event.target.value as typeof localeOverride)}><option value="">{t("widget.locales.visitor")}</option>{WIDGET_LOCALE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{t(option.labelKey)}</option>)}</select></label>
-            <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input className="size-4" type="checkbox" checked={leadEnabled} onChange={(event) => setLeadEnabled(event.target.checked)} />{t("widget.fields.leadEnabled")}</label>
-            {leadEnabled ? <div className="grid gap-2 sm:col-span-2 sm:grid-cols-3"><label className="flex items-center gap-2 text-sm"><input className="size-4" type="checkbox" checked={leadRequireEmail} onChange={(event) => setLeadRequireEmail(event.target.checked)} />{t("widget.fields.requireEmail")}</label><label className="flex items-center gap-2 text-sm"><input className="size-4" type="checkbox" checked={leadRequirePhone} onChange={(event) => setLeadRequirePhone(event.target.checked)} />{t("widget.fields.requirePhone")}</label><label className="flex items-center gap-2 text-sm"><input className="size-4" type="checkbox" checked={leadShowBeforeChat} onChange={(event) => setLeadShowBeforeChat(event.target.checked)} />{t("widget.fields.showBeforeChat")}</label></div> : null}
-            <label className="flex items-start gap-2 text-sm font-medium sm:col-span-2"><input className="mt-0.5 size-4" type="checkbox" checked={liveChatEnabled} onChange={(event) => setLiveChatEnabled(event.target.checked)} /><span>{t("widget.fields.liveChat")}<span className="block text-xs font-normal text-muted-foreground">{t("widget.fields.liveChatHint")}</span></span></label>
-            {receptionists.length > 1 ? <div className="sm:col-span-2"><WidgetKeyReceptionist receptionists={receptionists} value={receptionistId} onChange={setReceptionistId} t={t} /></div> : null}
-            <div className="sm:col-span-2"><Button loading={create.isPending} disabled={!business || !origins.trim()} onClick={() => create.mutate()}>{t("widget.create.action")}</Button>{create.isError ? <p className="mt-2 text-sm text-destructive">{isEntryPointError(create.error) ? entryPointErrorMessage(create.error, t) : create.error.message}</p> : null}</div>
-          </CardContent>
-        </Card>
-      ) : billing.isSuccess ? (
-        <Alert>
-          <AlertTitle>{t("widget.restricted.title")}</AlertTitle>
-          <AlertDescription>{t("widget.restricted.description")}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
-          <div>
-            <CardTitle className="flex items-center gap-2"><Globe className="size-5 text-muted-foreground" />{t("widget.keys.title")}</CardTitle>
-            <CardDescription>{business?.name ?? t("widget.keys.fallbackBusiness")}</CardDescription>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {showFilters ? (
+        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:max-w-sm">
+            <label className="sr-only" htmlFor={searchId}>{t("widget.list.search")}</label>
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input className="pl-10" id={searchId} onChange={(event) => onSearch(event.target.value)} placeholder={t("widget.list.search")} type="search" value={search} />
           </div>
-          <Button variant="ghost" onClick={() => void keys.refetch()}><RefreshCw className="size-4" />{t("widget.keys.refresh")}</Button>
-        </CardHeader>
-        <CardContent>
-          {businesses.isLoading || keys.isLoading ? <p className="py-12 text-center text-sm text-muted-foreground">{t("widget.keys.loading")}</p> : null}
-          {businesses.isError || keys.isError ? <p className="py-12 text-center text-sm text-destructive">{t("widget.keys.unavailable")}</p> : null}
-          {!keys.isLoading && !keys.isError ? <div className="space-y-3">
-            {rows.length ? rows.map((row) => <WidgetKeyEditor key={row.id} row={row} receptionists={receptionists} onSave={(input) => patch.mutate(input)} onStatus={(status) => setStatus.mutate({ id: row.id, status })} busy={patch.isPending || setStatus.isPending} saved={savedId === row.id} embedOrigin={embedOrigin} locale={i18n.resolvedLanguage ?? i18n.language} t={t} />) : <p className="py-12 text-center text-sm text-muted-foreground">{t("widget.keys.empty")}</p>}
-            {patch.isError ? <p className="text-sm text-destructive">{isEntryPointError(patch.error) ? entryPointErrorMessage(patch.error, t) : patch.error.message}</p> : null}
-            {setStatus.isError ? <p className="text-sm text-destructive">{setStatus.error.message}</p> : null}
-          </div> : null}
-        </CardContent>
-      </Card>
-      <LiveNotificationSettingsSurface widgetOnly />
-    </PageSurface>
-  );
-}
-
-/** Who answers a widget key's chats, and what the choice does. */
-function WidgetKeyReceptionist({ receptionists, value, onChange, disabled = false, t }: { receptionists: ReceptionistOption[]; value: string | null | undefined; onChange: (receptionistId: string) => void; disabled?: boolean; t: TFunction<"settings"> }) {
-  const defaultName = receptionists.find((receptionist) => receptionist.isDefault)?.name ?? "";
-  return <EntryPointReceptionist disabled={disabled} hint={t("widget.fields.receptionistHint", { name: defaultName })} label={t("widget.fields.receptionist")} onChange={onChange} receptionists={receptionists} value={value} />;
-}
-
-/** A script tag to put on a website, with its copy button. */
-function WidgetSnippet({ title, hint, snippet, copyLabel, t }: { title: string; hint?: string; snippet: string; copyLabel: string; t: TFunction<"settings"> }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* The words take the room beside the button, which wraps below them only on a narrow screen. */}
-        <div className="min-w-0 flex-1 basis-64 space-y-0.5">
-          <p className="text-sm font-medium">{title}</p>
-          {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+          <label className="sr-only" htmlFor={filterId}>{t("widget.list.statusFilter")}</label>
+          <NativeSelect className="w-full sm:w-44" id={filterId} onChange={(event) => onFilter(event.target.value as WidgetFilter)} value={filter}>
+            {filters.map((option) => <NativeSelectOption key={option} value={option}>{t(`widget.list.filters.${option}`, { number: counts[option] })}</NativeSelectOption>)}
+          </NativeSelect>
         </div>
-        <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(snippet); setCopied(true); }}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? t("widget.keys.snippetCopied") : copyLabel}</Button>
-      </div>
-      <pre className="overflow-x-auto rounded-xl bg-muted p-3 text-xs" dir="ltr">{snippet}</pre>
+      ) : <div />}
+      {onNew ? <Button className="flex-none" onClick={onNew}><Plus data-icon="inline-start" />{t("widget.list.new")}</Button> : null}
     </div>
   );
 }
 
-/** The second snippet: only the Talk button, which starts a call in the visitor's browser, without the chat. */
-function TalkSnippet({ snippet, t }: { snippet: string; t: TFunction<"settings"> }) {
-  return <WidgetSnippet title={t("widget.keys.talkSnippet")} hint={t("widget.keys.talkSnippetHint")} snippet={snippet} copyLabel={t("widget.keys.copyTalkSnippet")} t={t} />;
+function EmptyList({ text, hint, action }: { text: string; hint?: string | undefined; action?: { label: string; onClick: () => void } | undefined }) {
+  return (
+    <Surface className="flex flex-col items-center gap-1 p-8 text-center">
+      <p className="text-sm font-medium">{text}</p>
+      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {action ? <Button className="mt-3" onClick={action.onClick} size="sm" variant="outline">{action.label}</Button> : null}
+    </Surface>
+  );
 }
 
-function WidgetKeyEditor({ row, receptionists, onSave, onStatus, busy, saved, embedOrigin, locale, t }: { row: WidgetKeyRecord; receptionists: ReceptionistOption[]; onSave: (input: WidgetKeySave) => void; onStatus: (status: "active" | "disabled" | "revoked") => void; busy: boolean; saved: boolean; embedOrigin: string; locale: string; t: TFunction<"settings"> }) {
-  const [label, setLabel] = useState(row.label ?? "");
-  const [origins, setOrigins] = useState(originsToText(row.allowedOrigins));
-  const [config, setConfig] = useState<WidgetKeyConfig>(row.config);
-  // Sent with Save only when the owner picked a receptionist other than the one answering now (a key that names nobody has the default).
-  const [receptionistId, setReceptionistId] = useState<string | null>(row.receptionistId ?? null);
-  const answering = row.receptionistId ?? receptionists.find((receptionist) => receptionist.isDefault)?.id ?? null;
+/** The search, the filter and the page of the list, the page going back to the first whenever the others change. */
+function useListView(rows: WidgetKeyRecord[]) {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<WidgetFilter>("all");
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
+  const visible = rows.filter((record) => inFilter(record, filter) && matchesSearch(record, search));
+  const table = useTable({ features: paginationFeatures, data: visible, columns: [], manualPagination: true, rowCount: visible.length, onPaginationChange: setPagination, state: { pagination } });
+  // Back to a page that exists when a revoke empties the last one.
+  const lastPage = Math.max(0, Math.ceil(visible.length / pagination.pageSize) - 1);
+  useEffect(() => {
+    if (pagination.pageIndex > lastPage) setPagination((current) => ({ ...current, pageIndex: lastPage }));
+  }, [lastPage, pagination.pageIndex]);
+  const pageIndex = Math.min(pagination.pageIndex, lastPage);
+  const page = visible.slice(pageIndex * pagination.pageSize, (pageIndex + 1) * pagination.pageSize);
+  const firstPage = () => setPagination((current) => ({ ...current, pageIndex: 0 }));
+  return {
+    search, filter, table, visible, page,
+    changeSearch: (next: string) => { setSearch(next); firstPage(); },
+    changeFilter: (next: WidgetFilter) => { setFilter(next); firstPage(); },
+  };
+}
+
+export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigin?: string } = {}) {
+  const { t } = useTranslation("settings");
+  const { businesses, business } = useActiveBusiness();
+  const businessId = business?.businessId;
+  const canManage = business ? ["business_owner", "business_admin"].includes(business.role) : false;
+  const { billing, keys, create, save, setStatus } = useWidgetKeys(businessId);
+  const { receptionists } = useReceptionistChoices(businessId);
+  const rows = keys.data?.keys ?? [];
+  const counts = filterCounts(rows);
+  const view = useListView(rows);
+  const issuanceEnabled = billing.data?.widgetIssuanceEnabled === true;
+  const canCreate = canManage && issuanceEnabled;
+  const sessions = useRef(0);
+  const [newWidget, setNewWidget] = useState<NewState>({ open: false, startFromId: null, session: 0 });
+  const [editing, setEditing] = useState<EditState | null>(null);
+  // Kept after the confirmation closes, so its title doesn't change while it fades.
+  const [revoking, setRevoking] = useState<WidgetKeyRecord | null>(null);
+  const [revokeOpen, setRevokeOpen] = useState(false);
+  const askRevoke = (record: WidgetKeyRecord) => { setRevoking(record); setRevokeOpen(true); };
+
+  const openEdit = (record: WidgetKeyRecord, tab: EditTab = "general") => { save.reset(); setEditing({ open: true, record, tab, session: ++sessions.current }); };
+  const closeEdit = () => setEditing((current) => current && { ...current, open: false });
+  const openNew = (startFromId: string | null) => { closeEdit(); create.reset(); setNewWidget({ open: true, startFromId, session: ++sessions.current }); };
+  const changeStatus = (record: WidgetKeyRecord, status: Exclude<WidgetStatus, "revoked">) => {
+    // In a widget's dialog its badge says it; a toast there would cover the dialog's Save.
+    const quiet = Boolean(editing?.open);
+    setStatus.mutate({ id: record.id, status }, {
+      onSuccess: () => { if (!quiet) toast.success(t(status === "disabled" ? "widget.actions.paused" : "widget.actions.resumed", { name: widgetName(record) || t("widget.list.untitled") })); },
+      onError: (error) => toast.error(widgetErrorMessage(error, t)),
+    });
+  };
+  const actions: RowActions = { onOpen: (record) => openEdit(record), onDuplicate: canCreate ? (record) => openNew(record.id) : undefined, onStatus: changeStatus, onRevoke: askRevoke };
+  const busyId = setStatus.isPending ? setStatus.variables?.id ?? null : null;
+
+  const list = businesses.isLoading || keys.isLoading ? <TableCardSkeleton columns={5} />
+    : businesses.isError || keys.isError ? <EmptyList action={{ label: t("widget.list.retry"), onClick: () => void (businesses.isError ? businesses.refetch() : keys.refetch()) }} text={t("widget.list.unavailable")} />
+      : rows.length === 0 ? <EmptyList hint={canCreate ? t("widget.list.emptyHint") : undefined} text={t("widget.list.empty")} />
+        : view.visible.length === 0 ? <EmptyList text={t("widget.list.noMatches")} />
+          : <WidgetTable actions={actions} busyId={busyId} canManage={canManage} receptionists={receptionists} rows={view.page} />;
+
   return (
-    <article className="rounded-xl border border-border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Palette className="size-4 text-muted-foreground" />
-          <p className="font-semibold">{row.label ?? t("widget.keys.untitled")}</p>
-          <Badge variant={row.status === "active" ? "default" : row.status === "disabled" ? "secondary" : "destructive"}>{t(`widget.status.${row.status}`)}</Badge>
-        </div>
-        <div className="flex items-center gap-2">
-          {row.status === "active" ? <Button size="sm" variant="outline" disabled={busy} onClick={() => onStatus("disabled")}>{t("widget.keys.pause")}</Button> : row.status === "disabled" ? <Button size="sm" variant="outline" disabled={busy} onClick={() => onStatus("active")}>{t("widget.keys.resume")}</Button> : null}
-          {row.status !== "revoked" ? <Button size="sm" variant="destructive" disabled={busy} onClick={() => { if (window.confirm(t("widget.keys.revokeConfirm"))) onStatus("revoked"); }}><Trash2 className="size-4" />{t("widget.keys.revoke")}</Button> : null}
-        </div>
+    <PageSurface title={t("widget.title")}>
+      <div className="flex w-full flex-col gap-12">
+        <SectionBlock description={t("widget.list.description")} title={t("widget.list.title")}>
+          {billing.isSuccess && !issuanceEnabled ? <Alert><AlertTitle>{t("widget.restricted.title")}</AlertTitle><AlertDescription>{t("widget.restricted.description")}</AlertDescription></Alert> : null}
+          {business && !canManage ? <Alert><AlertDescription>{t("widget.readOnlyList")}</AlertDescription></Alert> : null}
+          <WidgetToolbar counts={counts} filter={view.filter} onFilter={view.changeFilter} onNew={canCreate ? () => openNew(null) : undefined} onSearch={view.changeSearch} search={view.search} showFilters={rows.length > 1 || Boolean(view.search) || view.filter !== "all"} />
+          {list}
+          {view.filter === "all" && !view.search && counts.revoked ? <button className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => view.changeFilter("revoked")} type="button">{t("widget.list.showRevoked", { number: counts.revoked })}</button> : null}
+          <DataTablePagination labels={{
+            rowsPerPage: t("agent:pagination.rowsPerPage"),
+            pageOf: (page, pages) => t("agent:pagination.pageOf", { page, total: pages }),
+            firstPage: t("agent:pagination.firstPage"),
+            previousPage: t("agent:pagination.previousPage"),
+            nextPage: t("agent:pagination.nextPage"),
+            lastPage: t("agent:pagination.lastPage"),
+            goToPage: (page) => t("agent:pagination.goToPage", { page }),
+          }} table={view.table} />
+        </SectionBlock>
+        <SectionBlock description={t("widget.alerts.description")} title={t("widget.alerts.title")}>
+          <LiveNotificationSettingsSurface widgetOnly />
+        </SectionBlock>
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {/* Full width, as in the form above: the origins label is a sentence long, and side by side it would push its field below the label's. */}
-        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">{t("widget.fields.label")}<input className="min-h-10 w-full rounded-xl border border-border px-3 font-normal" value={label} onChange={(event) => setLabel(event.target.value)} /></label>
-        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">{t("widget.fields.origins")}<input className="min-h-10 w-full rounded-xl border border-border px-3 font-normal" value={origins} onChange={(event) => setOrigins(event.target.value)} /></label>
-        <label className="space-y-1.5 text-sm font-medium">{t("widget.fields.color")}<div className="flex items-center gap-2"><input className="h-10 w-14 rounded-xl border p-1" type="color" value={config.color ?? DEFAULT_COLOR} onChange={(event) => setConfig({ ...config, color: event.target.value })} /><span className="text-xs text-muted-foreground">{config.color ?? DEFAULT_COLOR}</span></div></label>
-        <label className="space-y-1.5 text-sm font-medium">{t("widget.fields.position")}<select className="min-h-10 w-full rounded-xl border border-border bg-background px-3 font-normal" value={config.position ?? "bottom-right"} onChange={(event) => setConfig({ ...config, position: event.target.value as NonNullable<WidgetKeyConfig["position"]> })}><option value="bottom-right">{t("widget.positions.bottomRight")}</option><option value="bottom-left">{t("widget.positions.bottomLeft")}</option><option value="bottom-center">{t("widget.positions.bottomCenter")}</option></select></label>
-        <label className="space-y-1.5 text-sm font-medium">{t("widget.fields.title")}<input className="min-h-10 w-full rounded-xl border border-border px-3 font-normal" value={config.title ?? ""} onChange={(event) => setConfig({ ...config, title: event.target.value })} /></label>
-        <label className="space-y-1.5 text-sm font-medium">{t("widget.fields.subtitle")}<input className="min-h-10 w-full rounded-xl border border-border px-3 font-normal" value={config.subtitle ?? ""} onChange={(event) => setConfig({ ...config, subtitle: event.target.value })} /></label>
-        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">{t("widget.fields.greeting")}<textarea className="min-h-16 w-full rounded-xl border border-border p-2 font-normal" value={config.greeting ?? ""} onChange={(event) => setConfig({ ...config, greeting: event.target.value })} /></label>
-        <label className="space-y-1.5 text-sm font-medium">{t("widget.fields.localeOverride")}<select className="min-h-10 w-full rounded-xl border border-border bg-background px-3 font-normal" value={config.localeOverride ?? ""} onChange={(event) => { const next = { ...config }; if (isInterfaceLocale(event.target.value)) next.localeOverride = event.target.value; else delete next.localeOverride; setConfig(next); }}><option value="">{t("widget.locales.visitor")}</option>{WIDGET_LOCALE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{t(option.labelKey)}</option>)}</select></label>
-        <p className="text-xs text-muted-foreground sm:col-span-2">{t("widget.keys.appearanceHint")}</p>
-        <div className="space-y-2 text-sm sm:col-span-2"><p className="font-medium">{t("widget.leadCapture.title")}</p><div className="flex flex-wrap gap-x-4 gap-y-2"><label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(config.leadForm?.enabled)} onChange={(event) => setConfig({ ...config, leadForm: { ...config.leadForm, enabled: event.target.checked } })} />{t("widget.leadCapture.enabled")}</label><label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(config.leadForm?.requireEmail)} onChange={(event) => setConfig({ ...config, leadForm: { enabled: Boolean(config.leadForm?.enabled), ...config.leadForm, requireEmail: event.target.checked } })} />{t("widget.fields.requireEmail")}</label><label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(config.leadForm?.requirePhone)} onChange={(event) => setConfig({ ...config, leadForm: { enabled: Boolean(config.leadForm?.enabled), ...config.leadForm, requirePhone: event.target.checked } })} />{t("widget.fields.requirePhone")}</label><label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(config.leadForm?.showBeforeChat)} onChange={(event) => setConfig({ ...config, leadForm: { enabled: Boolean(config.leadForm?.enabled), ...config.leadForm, showBeforeChat: event.target.checked } })} />{t("widget.fields.showBeforeChat")}</label></div></div>
-        <label className="flex items-start gap-2 text-sm sm:col-span-2"><input className="mt-0.5" type="checkbox" checked={Boolean(config.liveChat?.enabled)} onChange={(event) => setConfig({ ...config, liveChat: { enabled: event.target.checked } })} /><span className="font-medium">{t("widget.fields.liveChat")}<span className="block text-xs font-normal text-muted-foreground">{t("widget.fields.liveChatHint")}</span></span></label>
-        {receptionists.length > 1 && row.status !== "revoked" ? <div className="sm:col-span-2"><WidgetKeyReceptionist disabled={busy} receptionists={receptionists} value={receptionistId} onChange={setReceptionistId} t={t} /></div> : null}
-      </div>
-      {row.status !== "revoked" ? (
-        row.key ? (
-          <div className="mt-3 space-y-4">
-            <WidgetSnippet title={t("widget.keys.snippet")} snippet={widgetEmbedSnippet(embedOrigin, row.key)} copyLabel={t("widget.created.copySnippet")} t={t} />
-            <TalkSnippet snippet={widgetTalkSnippet(embedOrigin, row.key)} t={t} />
-          </div>
-        ) : (
-          <div className="mt-3 space-y-2">
-            <p className="text-sm font-medium">{t("widget.keys.snippet")}</p>
-            <p className="text-xs text-muted-foreground">{t("widget.keys.noSnippet")}</p>
-          </div>
-        )
+      <NewWidgetDialog
+        create={create.mutateAsync} defaultOrigin={defaultOrigin} error={create.error} key={`new-${newWidget.session}`}
+        onCustomize={(record) => { setNewWidget((current) => ({ ...current, open: false })); openEdit(record, "look"); }}
+        onOpenChange={(open) => setNewWidget((current) => ({ ...current, open }))}
+        open={newWidget.open} pending={create.isPending} receptionists={receptionists} startFromId={newWidget.startFromId} widgets={rows}
+      />
+      {editing ? (
+        <EditWidgetDialog
+          actions={actions} businessName={business?.name ?? ""} canManage={canManage} defaultOrigin={defaultOrigin} initialTab={editing.tab} key={`edit-${editing.session}`} onClose={closeEdit} open={editing.open}
+          receptionists={receptionists} record={rows.find((record) => record.id === editing.record.id) ?? editing.record}
+          save={save.mutateAsync} saveError={save.error} saving={save.isPending} statusBusy={busyId === editing.record.id}
+        />
       ) : null}
-      <div className="mt-3 flex items-center gap-3">
-        <Button size="sm" disabled={busy} onClick={() => onSave({ id: row.id, label: label.trim() || (row.label ?? ""), allowedOrigins: originsFromText(origins), config, ...(receptionistId && receptionistId !== answering ? { receptionistId } : {}) })}>{t("widget.keys.save")}</Button>
-        {saved ? <p className="flex items-center gap-1 text-xs text-muted-foreground" role="status"><Check className="size-3.5" />{t("widget.keys.saved")}</p> : null}
-        {row.lastUsedAt ? <p className="text-xs text-muted-foreground">{t("widget.keys.lastUsed", { date: new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium" }).format(new Date(row.lastUsedAt)) })}</p> : null}
-      </div>
-    </article>
+      <ConfirmActionDialog
+        cancelLabel={t("widget.revoke.cancel")} confirmLabel={t("widget.revoke.confirm")} confirmVariant="destructive" description={t("widget.revoke.description")}
+        onConfirm={async () => {
+          if (!revoking) return;
+          try {
+            await setStatus.mutateAsync({ id: revoking.id, status: "revoked" });
+          } catch (error) {
+            toast.error(widgetErrorMessage(error, t));
+            throw error;
+          }
+          if (editing?.record.id === revoking.id) closeEdit();
+          toast.success(t("widget.actions.revoked", { name: widgetName(revoking) || t("widget.list.untitled") }));
+        }}
+        onOpenChange={setRevokeOpen} open={revokeOpen} pending={setStatus.isPending}
+        title={t("widget.revoke.title", { name: revoking ? widgetName(revoking) || t("widget.list.untitled") : "" })}
+      />
+    </PageSurface>
   );
 }
