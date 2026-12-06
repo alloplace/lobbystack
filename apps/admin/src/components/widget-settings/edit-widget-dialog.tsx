@@ -46,7 +46,7 @@ type EditWidgetDialogProps = {
 /** A tab's fields with the drawing of the chat beside them, or below them on a phone. */
 function WithPreview({ draft, businessName, children }: { draft: WidgetDraft; businessName: string; children: ReactNode }) {
   return (
-    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_15rem]">
+    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_15rem]">
       {children}
       <div className="md:sticky md:top-0 md:self-start"><WidgetPreview businessName={businessName} draft={draft} /></div>
     </div>
