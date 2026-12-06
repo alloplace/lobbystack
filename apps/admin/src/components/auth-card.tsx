@@ -299,7 +299,8 @@ export function AuthCard({ mode }: { mode: "login" | "signup" }) {
           if (!token && pendingChallengeSubmit.current) { pendingChallengeSubmit.current = false; setLoading(false); setError(t("errors.turnstileRequired")); }
           if (token && pendingChallengeSubmit.current) { pendingChallengeSubmit.current = false; void submitCredentials(token); }
         }} siteKey={turnstileSiteKey} /> : null}
-        <p className="text-sm text-muted-foreground">{login ? t("login.noAccount") : t("signup.haveAccount")} <Link className={brandLink} href={authPath(login ? "/signup" : "/login")}>{login ? t("login.createOne") : t("signup.signIn")}</Link></p>
+        {/* The way to the other page: larger than the form's other text, so a visitor on the wrong page sees it, and the same size on sign-in and sign-up. */}
+        <p className="text-lg leading-7 text-muted-foreground">{login ? t("login.noAccount") : t("signup.haveAccount")} <Link className={cn(brandLink, "font-semibold whitespace-nowrap")} href={authPath(login ? "/signup" : "/login")}>{login ? t("login.createOne") : t("signup.signIn")}</Link></p>
       </div>
     </AuthShell>
   );

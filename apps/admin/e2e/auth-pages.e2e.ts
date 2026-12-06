@@ -10,6 +10,9 @@ test("login and signup pages expose accessible auth forms", async ({ page }) => 
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
   await expect(page.getByRole("link", { name: "Create one" })).toHaveAttribute("href", "/en/signup");
+  // The line to the other page is larger than the form's other text, and the same size on both pages.
+  await expect(page.getByRole("link", { name: "Create one" }).locator("..")).toHaveCSS("font-size", "18px");
+  await expect(page.getByRole("link", { name: "Create one" })).toHaveCSS("font-size", "18px");
   await expect(page.getByRole("button", { name: "Sign in" })).toHaveCSS("border-radius", "26px");
 
   await page.goto("/en/signup");
@@ -17,6 +20,8 @@ test("login and signup pages expose accessible auth forms", async ({ page }) => 
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/en/login");
+  await expect(page.getByRole("link", { name: "Sign in" }).locator("..")).toHaveCSS("font-size", "18px");
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveCSS("font-size", "18px");
 });
 
 test("legacy auth URLs redirect permanently to the canonical locale", async ({ page }) => {

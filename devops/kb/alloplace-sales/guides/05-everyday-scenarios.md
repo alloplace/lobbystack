@@ -98,7 +98,7 @@ A property management company runs three offices, or a cleaning company serves t
 
 With AlloPlace, one receptionist can answer for every location from one knowledge list, asking callers which office they mean. On Pro, up to 5 receptionists can each have a location's greeting, transfer number, website widget and QR code, sharing the plan's one phone number and minutes. Locations that each need their own phone number run as separate businesses, up to 10 per account, seen together on the **All businesses** page, or move to Enterprise, which has several numbers and dedicated setup help.
 
-Best fit: Pro for locations sharing one line, a business per location for separate lines, Enterprise for larger groups.
+Best fit: Pro for locations sharing one line, a business per location for separate lines, Enterprise for larger groups. For a strata company with many buildings, see "AlloPlace for property management companies".
 
 Also asked as: multiple locations, several offices, franchise, branches, two cities, chain, multi-site.
 

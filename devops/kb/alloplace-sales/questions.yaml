@@ -99,7 +99,7 @@
 - question: Can it work for my auto repair shop?
   answered_by: [guides/07-auto-property-and-other-industries.md]
 - question: I manage rental buildings, tenants call at all hours with maintenance requests
-  answered_by: [guides/07-auto-property-and-other-industries.md]
+  answered_by: [guides/07-auto-property-and-other-industries.md, guides/18-property-management.md]
 - question: I host an airbnb, can it answer guests?
   answered_by: [guides/07-auto-property-and-other-industries.md]
 - question: Does it work for a hair salon?
@@ -112,6 +112,62 @@
   answered_by: [guides/07-auto-property-and-other-industries.md]
 - question: We're a dental clinic, can we use it?
   answered_by: [guides/07-auto-property-and-other-industries.md, guides/12-trust-privacy-and-compliance.md]
+
+# Property management and the Strata Property Act
+- question: We're a strata management company in Vancouver, can AlloPlace help us?
+  answered_by: [guides/18-property-management.md]
+- question: Why is property management your main use case?
+  answered_by: [guides/18-property-management.md]
+- question: What do condo owners usually call their property manager about?
+  answered_by: [guides/18-property-management.md]
+- question: Water is coming through a tenant's ceiling at 2 am, what does it do?
+  answered_by: [guides/18-property-management.md, guides/07-auto-property-and-other-industries.md]
+- question: Can it answer for 30 strata buildings that each have different bylaws?
+  answered_by: [guides/18-property-management.md]
+- question: Can each building get its own receptionist and QR code in the lobby?
+  answered_by: [guides/18-property-management.md, guides/04-features-owners-use.md]
+- question: What should I upload so it knows our buildings?
+  answered_by: [guides/18-property-management.md]
+- question: Can it take Form B requests from realtors and lawyers?
+  answered_by: [guides/18-property-management.md, guides/19-strata-property-act-for-managers.md]
+- question: How fast does a strata have to provide an information certificate?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: What is a Form F certificate of payment?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: Owners want copies of minutes and financial statements, how long do we have?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: When must a strata hold its AGM, and how much notice do owners get?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: Can it handle noise complaints and bylaw fines?
+  answered_by: [guides/18-property-management.md, guides/19-strata-property-act-for-managers.md]
+- question: What's the maximum strata fine under the Standard Bylaws?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: Who pays to repair a leaking window or balcony in a strata?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: Can council approve an emergency repair without a vote?
+  answered_by: [guides/19-strata-property-act-for-managers.md, guides/18-property-management.md]
+- question: Can a BC strata ban rentals or pets?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: How are special levies approved, and what happens with late strata fees?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: Who pays the insurance deductible after a water leak?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: How does an owner take a dispute to the Civil Resolution Tribunal?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: Can owners install an EV charger in a strata building?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: What is the Strata Property Act?
+  answered_by: [guides/19-strata-property-act-for-managers.md]
+- question: Will your AI give my owners legal advice about the Strata Property Act?
+  answered_by: [guides/19-strata-property-act-for-managers.md, guides/18-property-management.md]
+- question: I'm a strata owner and my council won't fix my leak, can you help?
+  answered_by: [guides/19-strata-property-act-for-managers.md, guides/18-property-management.md]
+- question: Which plan fits a property management company with 12 buildings?
+  answered_by: [guides/18-property-management.md, guides/08-plans-and-choosing.md]
+- question: Does it connect to our property management software, like Yardi?
+  answered_by: [guides/18-property-management.md, guides/14-integrations-and-technology.md]
+- question: Do you work for rental property managers too, with showings and applications?
+  answered_by: [guides/18-property-management.md]
 
 # Plans and prices
 - question: How much does it cost?
