@@ -138,6 +138,14 @@ test("the sidebar opens widget settings, where an owner creates a widget in a di
     await expect(editor.getByRole("tab", { name: settings.widget.edit.tabs.look, exact: true })).toHaveAttribute("aria-selected", "true");
     // The tab row scrolls only sideways, on a phone: anything taller would put a scrollbar beside it on Windows.
     expect(await editor.getByRole("tablist").evaluate((list) => list.parentElement!.scrollHeight - list.parentElement!.clientHeight)).toBe(0);
+    // The keyboard starts on the open tab, and Tab takes it to the tab's panel, which shows that it has it.
+    await expect(editor.getByRole("tab", { name: settings.widget.edit.tabs.look, exact: true })).toBeFocused();
+    const panel = editor.getByRole("tabpanel");
+    const panelShadow = () => panel.evaluate((element) => getComputedStyle(element).boxShadow);
+    const unfocused = await panelShadow();
+    await page.keyboard.press("Tab");
+    await expect(panel).toBeFocused();
+    expect(await panelShadow()).not.toBe(unfocused);
     await editor.getByLabel(settings.widget.fields.title, { exact: true }).fill("Ask the shop");
     await editor.getByLabel(settings.widget.fields.greeting, { exact: true }).fill("Hello from the shop.");
     await editor.getByRole("button", { name: settings.widget.positions.bottomLeft, exact: true }).click();

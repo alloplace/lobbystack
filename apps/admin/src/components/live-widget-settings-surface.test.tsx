@@ -313,14 +313,24 @@ describe("a new widget", () => {
     expect(bodies("POST")[0]).toMatchObject({ label: "blog.example", allowedOrigins: ["https://blog.example"], config: { color: "#7c3aed" } });
   });
 
+  it("keeps the keyboard in the dialog once the widget is created, on its title", async () => {
+    setup({ defaultOrigin: "https://shop.example" });
+    await userEvent.click(screen.getByRole("button", { name: "New widget" }));
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Create widget" }));
+    const ready = await screen.findByRole("dialog", { name: "Your widget is ready" });
+    await waitFor(() => expect(document.activeElement).toBe(within(ready).getByRole("heading", { name: "Your widget is ready" })));
+  });
+
   it("goes on to the new widget's look", async () => {
     setup({ defaultOrigin: "https://shop.example" });
     await userEvent.click(screen.getByRole("button", { name: "New widget" }));
     await userEvent.click(within(dialog()).getByRole("button", { name: "Create widget" }));
     await userEvent.click(await screen.findByRole("button", { name: "Change look and options" }));
     const edit = await screen.findByRole("dialog", { name: "shop.example" });
-    expect(within(edit).getByRole("tab", { name: "Look" }).getAttribute("aria-selected")).toBe("true");
+    const look = within(edit).getByRole("tab", { name: "Look" });
+    expect(look.getAttribute("aria-selected")).toBe("true");
     expect((within(edit).getByLabelText("Accent color") as HTMLInputElement).value).toBe("#0f766e");
+    await waitFor(() => expect(document.activeElement).toBe(look));
   });
 
   it("explains a refusal in the dialog and keeps what was typed", async () => {
@@ -334,6 +344,12 @@ describe("a new widget", () => {
 });
 
 describe("a widget's dialog", () => {
+  it("opens with the keyboard on its open tab", async () => {
+    setup({ keys: [widget("k1")] });
+    await openWidget("Main website");
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog()).getByRole("tab", { name: "General" })));
+  });
+
   it("saves only after a change, says what was saved and closes", async () => {
     const { bodies } = setup({ keys: [widget("k1")] });
     await openWidget("Main website");

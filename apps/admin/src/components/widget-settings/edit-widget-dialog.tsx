@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -25,6 +25,9 @@ import { ColorDot, StatusBadge, WidgetRowMenu, type RowActions } from "./widget-
 // at a revoked one, get the same tabs to read.
 
 export type EditTab = "general" | "look" | "options" | "install";
+
+// A tab's panel takes the keyboard on its way to the fields (WAI-ARIA's tabs pattern), so it shows it.
+const panelClassName = "rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background";
 
 type EditWidgetDialogProps = {
   open: boolean;
@@ -77,6 +80,7 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
   const [attempted, setAttempted] = useState(false);
   // What to do once the person agrees to drop their changes: close, or open another dialog.
   const [discarding, setDiscarding] = useState<(() => void) | null>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const readOnly = !canManage || record.status === "revoked";
   const dirty = !readOnly && !sameDraft(draft, initial, receptionists);
   const lastUsed = useLastUsedLine(record);
@@ -109,7 +113,12 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
   return (
     <>
       <Dialog onOpenChange={(next) => { if (!next) guard(onClose); }} open={open}>
-        <DialogContent className="flex max-h-[calc(100svh-2rem)] flex-col gap-0 p-0 sm:max-w-3xl md:h-[min(46rem,calc(100svh-2rem))]">
+        <DialogContent
+          className="flex max-h-[calc(100svh-2rem)] flex-col gap-0 p-0 sm:max-w-3xl md:h-[min(46rem,calc(100svh-2rem))]"
+          // The open tab, rather than the header's menu: the arrow keys move between tabs, Tab goes into the fields.
+          initialFocus={() => popup.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? true}
+          ref={popup}
+        >
           <DialogHeader className="gap-1 border-b px-6 pt-6 pb-4 pe-14">
             <div className="flex min-w-0 items-center gap-2">
               <ColorDot color={record.config.color} />
@@ -135,10 +144,10 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
                 </TabsList>
               </div>
               <div className="pt-4">
-                <TabsContent value="general"><GeneralFields draft={draft} onChange={change} ownOrigin={defaultOrigin} readOnly={readOnly} receptionists={receptionists} /></TabsContent>
-                <TabsContent value="look"><WithPreview businessName={businessName} draft={draft}><LookFields businessName={businessName} colorInvalid={colorInvalid} draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
-                <TabsContent value="options"><WithPreview businessName={businessName} draft={draft}><ChatOptionsFields draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
-                {record.status === "revoked" ? null : <TabsContent value="install"><InstallPanel website={website ? displayWebsite(website) : null} widgetKey={record.key} /></TabsContent>}
+                <TabsContent className={panelClassName} value="general"><GeneralFields draft={draft} onChange={change} ownOrigin={defaultOrigin} readOnly={readOnly} receptionists={receptionists} /></TabsContent>
+                <TabsContent className={panelClassName} value="look"><WithPreview businessName={businessName} draft={draft}><LookFields businessName={businessName} colorInvalid={colorInvalid} draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
+                <TabsContent className={panelClassName} value="options"><WithPreview businessName={businessName} draft={draft}><ChatOptionsFields draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
+                {record.status === "revoked" ? null : <TabsContent className={panelClassName} value="install"><InstallPanel website={website ? displayWebsite(website) : null} widgetKey={record.key} /></TabsContent>}
               </div>
             </Tabs>
           </div>

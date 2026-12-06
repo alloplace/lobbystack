@@ -1,7 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { EntryPointReceptionist } from "../receptionists/entry-point-receptionist";
@@ -125,10 +125,13 @@ function ReadyStep({ created, defaultOrigin, onClose, onCustomize }: { created: 
   const { t } = useTranslation("settings");
   const main = mainWebsite(created.allowedOrigins, defaultOrigin);
   const website = main ? displayWebsite(main) : null;
+  // The form that had the keyboard is gone: the new title takes it, so a screen reader says the widget is ready.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="flex items-center gap-2">
+        <DialogTitle className="flex items-center gap-2 outline-none" ref={title} tabIndex={-1}>
           <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><Check className="size-4" /></span>
           {t("widget.ready.title")}
         </DialogTitle>
