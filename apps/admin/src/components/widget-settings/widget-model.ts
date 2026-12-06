@@ -43,7 +43,16 @@ export type WidgetDraft = {
 };
 
 export const DEFAULT_COLOR = "#0f766e";
-export const COLOR_PRESETS = ["#0f766e", "#1d4ed8", "#7c3aed", "#db2777", "#ea580c", "#16a34a", "#18181b"] as const;
+/** The colours to pick at once, each with the name a screen reader says (widget.fields.colors). */
+export const COLOR_PRESETS = [
+  { color: "#0f766e", name: "teal" },
+  { color: "#1d4ed8", name: "blue" },
+  { color: "#7c3aed", name: "violet" },
+  { color: "#db2777", name: "pink" },
+  { color: "#ea580c", name: "orange" },
+  { color: "#16a34a", name: "green" },
+  { color: "#18181b", name: "black" },
+] as const;
 // The limits widgetConfigSchema and the API put on these fields.
 export const NAME_MAX = 120;
 export const TITLE_MAX = 160;

@@ -135,9 +135,9 @@ export function ColorField({ value, onChange, disabled = false, invalid = false 
         <input aria-label={t("widget.fields.colorPicker")} className="size-9 flex-none cursor-pointer rounded-full border-0 bg-transparent p-0 disabled:cursor-not-allowed [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-black/10 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border [&::-webkit-color-swatch]:border-black/10 [&::-webkit-color-swatch-wrapper]:p-0" disabled={disabled} onChange={(event) => onChange(event.target.value)} type="color" value={longColor(parsed ?? DEFAULT_COLOR)} />
         <Input aria-describedby={invalid ? `${id}-problem` : undefined} aria-invalid={invalid || undefined} autoComplete="off" className="w-28 font-mono" disabled={disabled} id={id} maxLength={7} onChange={(event) => onChange(event.target.value)} spellCheck={false} value={value} />
         <div className="flex flex-wrap items-center gap-1.5">
-          {COLOR_PRESETS.map((preset) => {
-            const chosen = parsed?.toLowerCase() === preset;
-            return <button aria-label={t("widget.fields.colorPreset", { color: preset })} aria-pressed={chosen} className={cn("size-6 rounded-full ring-1 ring-black/10 transition-shadow disabled:cursor-not-allowed disabled:opacity-50", chosen && "ring-2 ring-foreground ring-offset-2 ring-offset-background")} disabled={disabled} key={preset} onClick={() => onChange(preset)} style={{ background: preset }} type="button" />;
+          {COLOR_PRESETS.map(({ color, name }) => {
+            const chosen = parsed?.toLowerCase() === color;
+            return <button aria-label={t(`widget.fields.colors.${name}`)} aria-pressed={chosen} className={cn("size-6 rounded-full ring-1 ring-black/10 transition-shadow disabled:cursor-not-allowed disabled:opacity-50", chosen && "ring-2 ring-foreground ring-offset-2 ring-offset-background")} disabled={disabled} key={color} onClick={() => onChange(color)} style={{ background: color }} type="button" />;
           })}
         </div>
       </div>

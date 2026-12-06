@@ -170,7 +170,15 @@
       "duplicateWebsite": "{{website}} est déjà dans la liste.",
       "noWebsites": "Aucun site web n'est indiqué, ce widget ne peut donc s'afficher sur aucun site web.",
       "colorPicker": "Choisir une couleur d’accent",
-      "colorPreset": "Utiliser {{color}}",
+      "colors": {
+        "teal": "Bleu sarcelle",
+        "blue": "Bleu",
+        "violet": "Violet",
+        "pink": "Rose",
+        "orange": "Orange",
+        "green": "Vert",
+        "black": "Noir"
+      },
       "invalidColor": "Entrez un code de couleur comme #0f766e.",
       "position": "Position au bas de la page",
       "titleHint": "Laissé vide, le clavardage affiche {{name}}.",

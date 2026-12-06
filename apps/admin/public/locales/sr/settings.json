@@ -170,7 +170,15 @@
       "duplicateWebsite": "{{website}} je već na listi.",
       "noWebsites": "Nijedan sajt nije naveden, pa ovaj vidžet ne može da se prikaže ni na jednom sajtu.",
       "colorPicker": "Izaberite boju akcenta",
-      "colorPreset": "Koristi {{color}}",
+      "colors": {
+        "teal": "Plavozelena",
+        "blue": "Plava",
+        "violet": "Ljubičasta",
+        "pink": "Roze",
+        "orange": "Narandžasta",
+        "green": "Zelena",
+        "black": "Crna"
+      },
       "invalidColor": "Unesite kod boje, na primer #0f766e.",
       "position": "Položaj na dnu stranice",
       "titleHint": "Ako ostane prazan, ćaskanje prikazuje {{name}}.",

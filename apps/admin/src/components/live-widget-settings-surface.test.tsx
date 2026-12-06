@@ -461,7 +461,8 @@ describe("a widget's dialog", () => {
   it("changes the look: a colour to pick or type, the position and the chat's words", async () => {
     const { bodies } = setup({ keys: [widget("k1")] });
     await openWidget("Main website", "Look");
-    await userEvent.click(within(dialog()).getByRole("button", { name: "Use #7c3aed" }));
+    // Named, so a screen reader says "Violet" rather than reading out its code.
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Violet" }));
     expect((within(dialog()).getByLabelText("Accent color") as HTMLInputElement).value).toBe("#7c3aed");
     await userEvent.click(within(dialog()).getByRole("button", { name: "Left" }));
     await userEvent.type(within(dialog()).getByLabelText("Title"), "Ask the shop");

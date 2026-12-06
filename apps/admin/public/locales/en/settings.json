@@ -170,7 +170,15 @@
       "duplicateWebsite": "{{website}} is already in the list.",
       "noWebsites": "No website is listed, so this widget can't show on any website.",
       "colorPicker": "Pick an accent color",
-      "colorPreset": "Use {{color}}",
+      "colors": {
+        "teal": "Teal",
+        "blue": "Blue",
+        "violet": "Violet",
+        "pink": "Pink",
+        "orange": "Orange",
+        "green": "Green",
+        "black": "Black"
+      },
       "invalidColor": "Enter a color code such as #0f766e.",
       "position": "Position at the bottom of the page",
       "titleHint": "Left empty, the chat shows {{name}}.",

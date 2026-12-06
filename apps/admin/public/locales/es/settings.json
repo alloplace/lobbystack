@@ -170,7 +170,15 @@
       "duplicateWebsite": "{{website}} ya está en la lista.",
       "noWebsites": "No hay ningún sitio web en la lista, así que este widget no puede aparecer en ningún sitio web.",
       "colorPicker": "Elegir un color de acento",
-      "colorPreset": "Usar {{color}}",
+      "colors": {
+        "teal": "Verde azulado",
+        "blue": "Azul",
+        "violet": "Violeta",
+        "pink": "Rosa",
+        "orange": "Naranja",
+        "green": "Verde",
+        "black": "Negro"
+      },
       "invalidColor": "Escriba un código de color como #0f766e.",
       "position": "Posición en la parte inferior de la página",
       "titleHint": "Si lo deja vacío, el chat muestra {{name}}.",
