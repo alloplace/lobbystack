@@ -30,7 +30,7 @@ A brand is a folder under `brands/` with a `brand.json` and its logo. `brands/in
 | `links.zapier` | An `https://` link on zapier.com: the brand's Zapier invite link, or its page in Zapier's app directory once it's listed. | No Zapier card on the Integrations page. |
 | `links.make` | An `https://` link on make.com: the invite link of the brand's app on Make. | No Make card on the Integrations page. |
 | `environments` | Settings by host label, such as `"dev*": { "appNameSuffix": " (dev)", "indexing": false }`. A pattern ending in `*` matches any first label that starts with it. | The plain brand on every host. |
-| `signInPage` | The panel beside the sign-in and sign-up forms: `panel` (`accent` or `dark`) and the brand's own `headline`, `description` and three `points`, each in all four languages ([the signInPage section](#the-signinpage-section)). | The accent panel and the shared words. |
+| `signInPage` | The panel beside the sign-in and sign-up forms: `panel` (`accent` or `dark`) and the brand's own `headline`, `tagline`, `description` and three `points`, each point with its words and, if the brand likes, its icon and a bold title, all in four languages ([the signInPage section](#the-signinpage-section)). | The accent panel and the shared words, with no tagline. |
 | `starterKnowledge` | Which industries the brand's deployments offer at onboarding's industry step, on the Knowledge page and through the API: `include`, the only ones to offer, and `exclude`, ones to leave out, each a list of industry keys ([the starterKnowledge section](#the-starterknowledge-section)). | Every industry. |
 
 `brands/brand.schema.json` and `brands/index.schema.json` give editors completion and checks.
@@ -157,7 +157,7 @@ Businesses' public profile pages put one color behind the chat, or behind the ca
 
 ## Color the sign-in pages
 
-The signed-out pages put the brand beside the form: sign-in, sign-up and its email code step, forgot password, and the pages that links in emails open (password reset, invitation, email change, email verification and account cancellation), and also the OAuth consent page. On a screen 1024 pixels wide or more, the page splits in two: the panel fills the left half from top to bottom, edge to edge with square corners, and the form sits in the right half. The panel holds the logo on a white tile beside the name at the top, and a headline, a sentence and three points about what the receptionist does. Those words and the form both sit in the middle of the screen's height, so they line up on every signed-out page, however much the footer under the form holds. The points show on screens at least 640 pixels tall. On a phone or a tablet the panel is a band across the top, above the form, with the logo, the name, the help button and the headline, and the sentence from 640 pixels wide; its words start where the form's do. The panel shows straight away while the page checks whether the visitor is already signed in. Until 2026-11-15 the panel also showed an example call; the maintainer took it out to keep the panel to its words.
+The signed-out pages put the brand beside the form: sign-in, sign-up and its email code step, forgot password, and the pages that links in emails open (password reset, invitation, email change, email verification and account cancellation), and also the OAuth consent page. On a screen 1024 pixels wide or more, the page splits in two: the panel fills the left half from top to bottom, edge to edge with square corners, and the form sits in the right half. The panel holds the logo on a white tile beside the name at the top, and a headline, a sentence and three points about what the receptionist does, each point with an icon in a circle. A brand can add a tagline, a short line just under the headline, as RealInfoBot does. Those words and the form both sit in the middle of the screen's height, so they line up on every signed-out page, however much the footer under the form holds. The points show on screens at least 640 pixels tall. On a phone or a tablet the panel is a band across the top, above the form, with the logo, the name, the help button, the headline and the tagline, and the sentence from 640 pixels wide; its words start where the form's do. On a narrow phone a longer tagline, such as RealInfoBot's in French or Serbian, takes two lines. The panel shows straight away while the page checks whether the visitor is already signed in. Until 2026-11-15 the panel also showed an example call; the maintainer took it out to keep the panel to its words.
 
 Under the form, the line that leads to the other page, "Don't have an account? **Create one**" on sign-in and "Already have an account? **Sign in**" on sign-up, is 18 pixels on both pages, larger than the rest of the form's text, with its link in bold over the accent's underline. The maintainer asked for it on 2026-12-06 to make the way to the other page easier to see; it was 14 pixels before. The link never breaks across lines: on a narrow phone the longer French line wraps, and **Créer un compte** or **Se connecter** starts the second line. `apps/admin/src/components/auth-card.tsx` draws the line for both pages, and the `auth-pages` browser journey checks its size on each.
 
@@ -176,20 +176,26 @@ So AlloPlace's yellow never becomes text on white, and a dark accent never becom
 
 ### The signInPage section
 
-A brand can set its own words and a dark panel in `brand.json`. Every part is optional, and the pages show the shared words for any part it leaves out:
+A brand can set its own words and a dark panel in `brand.json`. Every part is optional, and the pages show the shared words for any part it leaves out, except the tagline, which the shared words don't have:
 
 ```json
 "signInPage": {
   "panel": "dark",
-  "headline": { "en": "The AI receptionist for real estate agents.", "fr": "...", "es": "...", "sr": "..." },
+  "headline": { "en": "Make your sign come to life.", "fr": "...", "es": "...", "sr": "..." },
+  "tagline": { "en": "One sign. One property. One voice.", "fr": "...", "es": "...", "sr": "..." },
   "description": { "en": "...", "fr": "...", "es": "...", "sr": "..." },
-  "points": [{ "en": "...", "fr": "...", "es": "...", "sr": "..." }, { "...": "..." }, { "...": "..." }]
+  "points": [
+    { "icon": "clock", "title": { "en": "Answer 24/7.", "...": "..." }, "text": { "en": "Never miss the person at your sign.", "...": "..." } },
+    { "icon": "globe", "text": { "en": "...", "fr": "...", "es": "...", "sr": "..." } },
+    { "text": { "en": "...", "fr": "...", "es": "...", "sr": "..." } }
+  ]
 }
 ```
 
 - `panel`: `accent`, the default, fills the panel with the accent. `dark` makes it near-black with touches of the accent in light mode too, for a brand whose guidelines keep its colour to small areas.
-- The words, each in all four interface languages, `en`, `fr`, `es` and `sr`: `headline` up to 80 characters, `description` (the sentence under it) up to 200, and exactly three `points` of up to 80. A file that still has the old `exampleCall` part is refused, so take it out.
-- AlloPlace sets `"panel": "dark"`, since its guidelines keep its yellow to about a tenth of a screen. RealInfoBot sets its own words for real estate agents.
+- The words, each in all four interface languages, `en`, `fr`, `es` and `sr`: `headline` up to 80 characters, `tagline` (a short line under it, in a medium weight with a little letter spacing) up to 80, and `description` (the sentence under them) up to 200.
+- `points`: exactly three. Each has its `text`, up to 120 characters, and may have a `title`, up to 50, which opens the point in bold, and an `icon`: `clock`, `book`, `calendar`, `globe` or `bell`, all Lucide icons like the rest of the dashboard. A point without one gets the icon of its place, as the shared points do: a clock, a book, then a calendar. Until 2026-12-06 a point was its four languages alone, so a file that still has one is refused: put them under `text`. A file that still has the old `exampleCall` part is refused too, so take it out.
+- AlloPlace sets `"panel": "dark"`, since its guidelines keep its yellow to about a tenth of a screen. RealInfoBot sets its own words: since 2026-12-06, the maintainer's own, "Make your sign come to life." with the tagline "One sign. One property. One voice.", a sentence on buyers scanning or calling the sign, and three points with titles, beside a clock, a globe and a bell.
 
 `pnpm brands:build` checks the section like the rest of the file, and `brands/brand.schema.json` completes it in editors.
 

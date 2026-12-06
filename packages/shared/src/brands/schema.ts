@@ -6,7 +6,7 @@ import { billingProfileSchema, canonicalBillingProfileJson, resolveBillingPlans,
 import { MAX_APP_NAME_LENGTH, brandLogoContentType, normalizeAccentColor, normalizeAppName } from "../branding";
 import { normalizeEmailAddress, normalizeMakeUrl, normalizePageUrl, normalizeSiteUrl, normalizeZapierUrl } from "../brandLinks";
 import type { InterfaceLocale } from "../locales";
-import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandImage, BrandIndex, BrandPlanDisplay, BrandStarterKnowledge, BrandSurveyTemplates } from "./types";
+import type { BrandAccountLimits, BrandBillingPlan, BrandDefinition, BrandImage, BrandIndex, BrandPlanDisplay, BrandSignInIcon, BrandStarterKnowledge, BrandSurveyTemplates } from "./types";
 
 // The files under brands/ and how `pnpm brands:build` turns them into
 // generated.ts. Only the build script and tests import this module, so the
@@ -22,6 +22,9 @@ const PNG_NAME = /^[a-z0-9][a-z0-9._-]*\.png$/;
 const INDUSTRY_KEY = /^[a-z][a-z0-9_]{1,62}$/;
 // A survey template's key, as packages/survey-templates names its templates.
 const SURVEY_TEMPLATE_KEY = /^[a-z][a-z0-9_]{1,62}$/;
+
+// The icons a point on the sign-in panel can show, as BrandSignInIcon names them.
+const SIGN_IN_ICONS = ["clock", "book", "calendar", "globe", "bell"] as const satisfies readonly BrandSignInIcon[];
 
 const checked = (normalize: (value: unknown) => string | null, message: string) => z.string().refine((value) => normalize(value) !== null, message);
 
@@ -67,12 +70,18 @@ export const brandFileSchema = z.strictObject({
     }),
   ).optional(),
   // The panel beside the sign-in and sign-up forms. Each part is optional:
-  // the pages show the shared words for any the file leaves out.
+  // the pages show the shared words for any the file leaves out, and no
+  // tagline, which the shared words don't have.
   signInPage: z.strictObject({
     panel: z.enum(["accent", "dark"]).describe("accent (the default) fills the panel with the accent colour; dark makes it near-black with touches of the accent.").optional(),
     headline: brandText(80).optional(),
+    tagline: brandText(80).describe("A short line under the headline, in every interface language. Left out, there is none.").optional(),
     description: brandText(200).describe("The sentence under the headline, in every interface language.").optional(),
-    points: z.array(brandText(80)).length(3, "exactly three points").describe("Three short points, listed under the sentence.").optional(),
+    points: z.array(z.strictObject({
+      icon: z.enum(SIGN_IN_ICONS).describe("The icon beside the point. Left out, the first point gets clock, the second book and the third calendar.").optional(),
+      title: brandText(50).describe("A few words in bold that open the point, in every interface language.").optional(),
+      text: brandText(120).describe("The point's words, after its title if it has one, in every interface language."),
+    })).length(3, "exactly three points").describe("Three short points, listed under the sentence.").optional(),
   }).describe("The panel beside the sign-in and sign-up forms. The pages show the shared words for any part left out.").optional(),
   // Which industries the brand's deployments offer (docs/features/starter-knowledge.md).
   // The build checks each key against the industries there are.
@@ -283,8 +292,9 @@ export function compileBrands(sources: BrandSources, options: { industries?: rea
       signInPage: {
         panel: file.signInPage?.panel ?? "accent",
         headline: file.signInPage?.headline ?? null,
+        tagline: file.signInPage?.tagline ?? null,
         description: file.signInPage?.description ?? null,
-        points: file.signInPage?.points ?? null,
+        points: file.signInPage?.points?.map((point) => ({ icon: point.icon ?? null, title: point.title ?? null, text: point.text })) ?? null,
       },
     };
   }
