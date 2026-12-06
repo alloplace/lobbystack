@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Surface } from "../ui/surface";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { CopyCodeMenu, useCopyCode } from "./widget-install";
-import { DEFAULT_COLOR, displayWebsite, parseColor, widgetName, type WidgetKeyRecord, type WidgetStatus } from "./widget-model";
+import { DEFAULT_COLOR, displayWebsite, parseColor, websitesToShow, widgetName, type WidgetKeyRecord, type WidgetStatus } from "./widget-model";
 
 // The list of widgets: a table where the page has room for one, else a plain
 // list (phones, narrow windows), each row with its code to copy and a menu of
@@ -42,10 +42,10 @@ export function StatusBadge({ status }: { status: WidgetStatus }) {
 }
 
 /** The ⋯ menu of a row, and of a widget's dialog (without Edit there). `withCopy` adds the codes, for phones. */
-export function WidgetRowMenu({ record, canManage, actions, withEdit = true, withCopy = false, disabled = false }: { record: WidgetKeyRecord; canManage: boolean; actions: RowActions; withEdit?: boolean; withCopy?: boolean; disabled?: boolean }) {
+export function WidgetRowMenu({ record, ownOrigin, canManage, actions, withEdit = true, withCopy = false, disabled = false }: { record: WidgetKeyRecord; ownOrigin: string; canManage: boolean; actions: RowActions; withEdit?: boolean; withCopy?: boolean; disabled?: boolean }) {
   const { t } = useTranslation("settings");
   const copy = useCopyCode();
-  const name = widgetName(record) || t("widget.list.untitled");
+  const name = widgetName(record, ownOrigin) || t("widget.list.untitled");
   const live = record.status !== "revoked";
   const editable = canManage && live;
   const duplicate = canManage && actions.onDuplicate;
@@ -78,6 +78,7 @@ export function WidgetRowMenu({ record, canManage, actions, withEdit = true, wit
   );
 }
 
+/** A widget's main website and how many more it has, `websites` in the order to show them. */
 function Websites({ websites }: { websites: string[] }) {
   const { t } = useTranslation("settings");
   if (!websites.length) return <span className="text-sm text-muted-foreground">{t("widget.list.noWebsites")}</span>;
@@ -89,8 +90,12 @@ function Websites({ websites }: { websites: string[] }) {
   );
 }
 
-/** `busyIds`: the widgets whose status is changing, whose menus wait for it. */
-type TableProps = { rows: WidgetKeyRecord[]; receptionists: ReceptionistOption[]; canManage: boolean; busyIds: ReadonlySet<string>; actions: RowActions };
+/**
+ * `busyIds`: the widgets whose status is changing, whose menus wait for it.
+ * `ownOrigin`: the dashboard's own address, which a new widget starts with,
+ * listed after a widget's own websites and naming it only when it has none.
+ */
+type TableProps = { rows: WidgetKeyRecord[]; receptionists: ReceptionistOption[]; canManage: boolean; busyIds: ReadonlySet<string>; ownOrigin: string; actions: RowActions };
 
 /** Who answers a widget's chats, by name: the default receptionist for a widget that names nobody, or one that was archived. */
 function answeringName(record: WidgetKeyRecord, receptionists: ReceptionistOption[]): string {
@@ -105,28 +110,31 @@ function useLastUsed() {
 }
 
 /** Phones and narrow windows: one line per widget, its menu holding the codes too. */
-function WidgetList({ rows, canManage, busyIds, actions }: TableProps) {
+function WidgetList({ rows, canManage, busyIds, ownOrigin, actions }: TableProps) {
   const { t } = useTranslation("settings");
   return (
     <Surface className="@3xl/content:hidden">
       <ul aria-label={t("widget.list.title")} className="flex flex-col divide-y">
-        {rows.map((record) => (
-          <li className={cn("flex items-center gap-3 px-4 py-3", record.status === "revoked" && "opacity-70")} key={record.id}>
-            <ColorDot color={record.config.color} />
-            <button className="flex min-w-0 flex-1 flex-col text-start" onClick={() => actions.onOpen(record)} type="button">
-              <span className="flex min-w-0 items-center gap-2"><span className="truncate font-medium">{widgetName(record) || t("widget.list.untitled")}</span>{record.status === "active" ? null : <StatusBadge status={record.status} />}</span>
-              <span className="truncate text-sm text-muted-foreground" dir="ltr">{record.allowedOrigins[0] ? displayWebsite(record.allowedOrigins[0]) : t("widget.list.noWebsites")}{record.allowedOrigins.length > 1 ? ` ${t("widget.list.moreWebsites", { number: record.allowedOrigins.length - 1 })}` : ""}</span>
-            </button>
-            <WidgetRowMenu actions={actions} canManage={canManage} disabled={busyIds.has(record.id)} record={record} withCopy />
-          </li>
-        ))}
+        {rows.map((record) => {
+          const [main, ...more] = websitesToShow(record.allowedOrigins, ownOrigin);
+          return (
+            <li className={cn("flex items-center gap-3 px-4 py-3", record.status === "revoked" && "opacity-70")} key={record.id}>
+              <ColorDot color={record.config.color} />
+              <button className="flex min-w-0 flex-1 flex-col text-start" onClick={() => actions.onOpen(record)} type="button">
+                <span className="flex min-w-0 items-center gap-2"><span className="truncate font-medium">{widgetName(record, ownOrigin) || t("widget.list.untitled")}</span>{record.status === "active" ? null : <StatusBadge status={record.status} />}</span>
+                <span className="truncate text-sm text-muted-foreground" dir="ltr">{main ? displayWebsite(main) : t("widget.list.noWebsites")}{more.length ? ` ${t("widget.list.moreWebsites", { number: more.length })}` : ""}</span>
+              </button>
+              <WidgetRowMenu actions={actions} canManage={canManage} disabled={busyIds.has(record.id)} ownOrigin={ownOrigin} record={record} withCopy />
+            </li>
+          );
+        })}
       </ul>
     </Surface>
   );
 }
 
 export function WidgetTable(props: TableProps) {
-  const { rows, receptionists, canManage, busyIds, actions } = props;
+  const { rows, receptionists, canManage, busyIds, ownOrigin, actions } = props;
   const { t } = useTranslation("settings");
   const lastUsed = useLastUsed();
   // With one receptionist it answers every widget, so the column would only repeat its name.
@@ -153,7 +161,7 @@ export function WidgetTable(props: TableProps) {
           </TableHeader>
           <TableBody>
             {rows.map((record) => {
-              const name = widgetName(record) || t("widget.list.untitled");
+              const name = widgetName(record, ownOrigin) || t("widget.list.untitled");
               return (
                 <TableRow className={cn("h-14 cursor-pointer", record.status === "revoked" && "text-muted-foreground")} data-widget-id={record.id} key={record.id} onClick={() => actions.onOpen(record)}>
                   <TableCell className="max-w-0">
@@ -162,14 +170,14 @@ export function WidgetTable(props: TableProps) {
                       <button className="truncate text-start font-medium underline-offset-4 hover:underline" onClick={(event) => { event.stopPropagation(); actions.onOpen(record); }} title={name} type="button">{name}</button>
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-0"><Websites websites={record.allowedOrigins} /></TableCell>
+                  <TableCell className="max-w-0"><Websites websites={websitesToShow(record.allowedOrigins, ownOrigin)} /></TableCell>
                   {showReceptionist ? <TableCell className={cn(receptionistColumn, "max-w-0")}><span className="block truncate text-sm">{answeringName(record, receptionists)}</span></TableCell> : null}
                   <TableCell><StatusBadge status={record.status} /></TableCell>
                   <TableCell className={cn(lastUsedColumn, "text-sm text-muted-foreground")}>{lastUsed(record)}</TableCell>
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
                       {record.status !== "revoked" && record.key ? <CopyCodeMenu disabled={busyIds.has(record.id)} name={name} widgetKey={record.key} /> : null}
-                      <WidgetRowMenu actions={actions} canManage={canManage} disabled={busyIds.has(record.id)} record={record} />
+                      <WidgetRowMenu actions={actions} canManage={canManage} disabled={busyIds.has(record.id)} ownOrigin={ownOrigin} record={record} />
                     </div>
                   </TableCell>
                 </TableRow>

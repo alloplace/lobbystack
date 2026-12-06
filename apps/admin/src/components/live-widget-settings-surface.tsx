@@ -120,7 +120,7 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
     const quiet = Boolean(editing?.open);
     try {
       await setStatus.mutateAsync({ id: record.id, status });
-      if (!quiet) toast.success(t(status === "disabled" ? "widget.actions.paused" : "widget.actions.resumed", { name: widgetName(record) || t("widget.list.untitled") }));
+      if (!quiet) toast.success(t(status === "disabled" ? "widget.actions.paused" : "widget.actions.resumed", { name: widgetName(record, defaultOrigin) || t("widget.list.untitled") }));
     } catch (error) {
       toast.error(widgetErrorMessage(error, t));
     }
@@ -134,7 +134,7 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
     : businesses.isError || keys.isError ? <EmptyList action={{ label: t("widget.list.retry"), onClick: () => void (businesses.isError ? businesses.refetch() : keys.refetch()) }} text={t("widget.list.unavailable")} />
       : rows.length === 0 ? <EmptyList hint={canCreate ? t("widget.list.emptyHint") : undefined} text={t("widget.list.empty")} />
         : view.visible.length === 0 ? <EmptyList hint={!searching && view.filter === "all" && canCreate ? t("widget.list.emptyHint") : undefined} text={searching ? t("widget.list.noMatches") : t(`widget.list.emptyFilter.${view.filter}`)} />
-          : <WidgetTable actions={actions} busyIds={busyIds} canManage={canManage} receptionists={receptionists} rows={view.page} />;
+          : <WidgetTable actions={actions} busyIds={busyIds} canManage={canManage} ownOrigin={defaultOrigin} receptionists={receptionists} rows={view.page} />;
 
   return (
     <PageSurface title={t("widget.title")}>
@@ -183,10 +183,10 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
             throw error;
           }
           if (editing?.record.id === revoking.id) closeEdit();
-          toast.success(t("widget.actions.revoked", { name: widgetName(revoking) || t("widget.list.untitled") }));
+          toast.success(t("widget.actions.revoked", { name: widgetName(revoking, defaultOrigin) || t("widget.list.untitled") }));
         }}
         onOpenChange={setRevokeOpen} open={revokeOpen} pending={revoking ? busyIds.has(revoking.id) : false}
-        title={t("widget.revoke.title", { name: revoking ? widgetName(revoking) || t("widget.list.untitled") : "" })}
+        title={t("widget.revoke.title", { name: revoking ? widgetName(revoking, defaultOrigin) || t("widget.list.untitled") : "" })}
       />
     </PageSurface>
   );

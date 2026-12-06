@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ReceptionistOption } from "../receptionists/receptionist-choices";
-import { configFromDraft, displayWebsite, draftFromRecord, filterCounts, inFilter, longColor, mainWebsite, matchesSearch, nameToSave, parseColor, parseWebsite, sameDraft, widgetName, type WidgetKeyRecord } from "./widget-model";
+import { configFromDraft, displayWebsite, draftFromRecord, filterCounts, inFilter, longColor, mainWebsite, matchesSearch, nameToSave, parseColor, parseWebsite, sameDraft, websitesToShow, widgetName, type WidgetKeyRecord } from "./widget-model";
 
 function record(values: Partial<WidgetKeyRecord> = {}): WidgetKeyRecord {
   return { id: "w1", key: "wk_live_1", label: "Main website", status: "active", allowedOrigins: ["https://shop.example"], config: {}, lastUsedAt: null, createdAt: "2026-12-01T00:00:00.000Z", receptionistId: null, ...values };
@@ -47,6 +47,14 @@ describe("names", () => {
     expect(nameToSave({ name: "", websites: [own, "https://shop.example"] }, null, own)).toBe("shop.example");
     // With only the dashboard's address, that is the website.
     expect(nameToSave({ name: "", websites: [own] }, null, own)).toBe("dev2.dashboard.example");
+    expect(widgetName(record({ label: null, allowedOrigins: [own, "https://shop.example"] }), own)).toBe("shop.example");
+  });
+
+  it("lists a widget's own websites first, in their order, and the dashboard's address last", () => {
+    const own = "https://dev2.dashboard.example";
+    expect(websitesToShow([own, "https://shop.example", "https://blog.example"], own)).toEqual(["https://shop.example", "https://blog.example", own]);
+    expect(websitesToShow(["https://shop.example", own], own)).toEqual(["https://shop.example", own]);
+    expect(websitesToShow(["https://shop.example", own], "")).toEqual(["https://shop.example", own]);
   });
 });
 

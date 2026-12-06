@@ -15,7 +15,7 @@ import { widgetErrorMessage, type WidgetSave } from "./use-widget-keys";
 import { ChatOptionsFields, GeneralFields, LookFields, type DraftChange } from "./widget-fields";
 import { InstallPanel } from "./widget-install";
 import { WidgetPreview } from "./widget-preview";
-import { answeringReceptionist, configFromDraft, displayWebsite, draftFromRecord, mainWebsite, nameToSave, parseColor, sameDraft, widgetName, type WidgetDraft, type WidgetKeyRecord } from "./widget-model";
+import { answeringReceptionist, configFromDraft, displayWebsite, draftFromRecord, mainWebsite, nameToSave, parseColor, sameDraft, websitesToShow, widgetName, type WidgetDraft, type WidgetKeyRecord } from "./widget-model";
 import { ColorDot, StatusBadge, WidgetRowMenu, type RowActions } from "./widget-table";
 
 // A widget's dialog: four tabs, Look and Chat options with a drawing of the
@@ -88,7 +88,7 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
 
   const change: DraftChange = (next) => setDraft((current) => ({ ...current, ...next }));
   const guard = (action: () => void) => { if (dirty) setDiscarding(() => action); else action(); };
-  const name = widgetName(record) || t("widget.list.untitled");
+  const name = widgetName(record, defaultOrigin) || t("widget.list.untitled");
   const colorInvalid = attempted && !parseColor(draft.color);
   const website = mainWebsite(record.allowedOrigins, defaultOrigin);
 
@@ -124,11 +124,11 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
               <ColorDot color={record.config.color} />
               <DialogTitle className="truncate leading-normal">{name}</DialogTitle>
               <StatusBadge status={record.status} />
-              <div className="ms-auto"><WidgetRowMenu actions={headerActions} canManage={canManage} disabled={statusBusy} record={record} withEdit={false} /></div>
+              <div className="ms-auto"><WidgetRowMenu actions={headerActions} canManage={canManage} disabled={statusBusy} ownOrigin={defaultOrigin} record={record} withEdit={false} /></div>
             </div>
             <DialogDescription className="flex min-w-0 flex-wrap gap-x-1.5">
               <span>{lastUsed}</span>
-              {record.allowedOrigins.length ? <><span aria-hidden="true">·</span><span className="min-w-0 truncate" dir="ltr">{record.allowedOrigins.map(displayWebsite).join(", ")}</span></> : null}
+              {record.allowedOrigins.length ? <><span aria-hidden="true">·</span><span className="min-w-0 truncate" dir="ltr">{websitesToShow(record.allowedOrigins, defaultOrigin).map(displayWebsite).join(", ")}</span></> : null}
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">

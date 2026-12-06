@@ -143,6 +143,20 @@ describe("the list of widgets", () => {
     expect(within(table()).queryByRole("columnheader", { name: "Receptionist" })).toBeNull();
   });
 
+  it("shows each widget by its own website rather than the dashboard's address it starts with", async () => {
+    setup({ defaultOrigin: "https://dev2.shop.example", keys: [
+      widget("k1", { label: "Shop", allowedOrigins: ["https://dev2.shop.example", "https://shop.example"] }),
+      widget("k2", { label: null, allowedOrigins: ["https://dev2.shop.example", "https://blog.example"] }),
+    ] });
+    const shop = rowOf("Shop");
+    expect(within(shop).getByText("shop.example")).toBeTruthy();
+    expect(within(shop).queryByText("dev2.shop.example")).toBeNull();
+    expect(within(shop).getByText("+1")).toBeTruthy();
+    expect(rowNames()).toEqual(["Shop", "blog.example"]);
+    await openWidget("blog.example");
+    expect(within(dialog()).getByText("blog.example, dev2.shop.example")).toBeTruthy();
+  });
+
   it("says when the widgets can't load, and loads them again on request", async () => {
     setup({ keys: [widget("k1")], listFailsFirst: true });
     expect(await screen.findByText("Widgets are unavailable.")).toBeTruthy();

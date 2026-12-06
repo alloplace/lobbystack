@@ -62,7 +62,7 @@ function NewWidgetForm({ onOpenChange, defaultOrigin, startFromId, widgets, rece
   const [receptionistId, setReceptionistId] = useState<string | null>(listed(startingFrom));
   const [receptionistPicked, setReceptionistPicked] = useState(false);
   const [attempted, setAttempted] = useState(false);
-  const sources = [...widgets].sort((a, b) => widgetName(a).localeCompare(widgetName(b)));
+  const sources = [...widgets].sort((a, b) => widgetName(a, defaultOrigin).localeCompare(widgetName(b, defaultOrigin)));
   const defaultName = receptionists.find((receptionist) => receptionist.isDefault)?.name ?? "";
 
   const submit = async () => {
@@ -106,7 +106,7 @@ function NewWidgetForm({ onOpenChange, defaultOrigin, startFromId, widgets, rece
               if (!receptionistPicked) setReceptionistId(listed(widgets.find((widget) => widget.id === next)));
             }} value={startFrom}>
               <NativeSelectOption value="">{t("widget.new.startFromNone")}</NativeSelectOption>
-              {sources.map((widget) => <NativeSelectOption key={widget.id} value={widget.id}>{t("widget.new.startFromWidget", { name: widgetName(widget) || t("widget.list.untitled") })}</NativeSelectOption>)}
+              {sources.map((widget) => <NativeSelectOption key={widget.id} value={widget.id}>{t("widget.new.startFromWidget", { name: widgetName(widget, defaultOrigin) || t("widget.list.untitled") })}</NativeSelectOption>)}
             </NativeSelect>
             <FieldDescription>{t("widget.new.startFromHint")}</FieldDescription>
           </Field>

@@ -95,15 +95,20 @@ export function mainWebsite(websites: readonly string[], ownOrigin = ""): string
   return websites.find((website) => website !== ownOrigin) ?? websites[0];
 }
 
+/** A widget's websites as the page lists them: its own first, in their order, then the dashboard's address. */
+export function websitesToShow(websites: readonly string[], ownOrigin = ""): string[] {
+  return [...websites.filter((website) => website !== ownOrigin), ...websites.filter((website) => website === ownOrigin)];
+}
+
 /** The name a widget gets when it's left empty: its main website's. */
 export function nameFromWebsites(websites: readonly string[], ownOrigin = ""): string {
   const website = mainWebsite(websites, ownOrigin);
   return website ? displayWebsite(website) : "";
 }
 
-/** A widget's name in lists and titles: its own, else its first website's. Empty only when it has neither. */
-export function widgetName(record: Pick<WidgetKeyRecord, "label" | "allowedOrigins">): string {
-  return record.label?.trim() || nameFromWebsites(record.allowedOrigins);
+/** A widget's name in lists and titles: its own, else its main website's. Empty only when it has neither. */
+export function widgetName(record: Pick<WidgetKeyRecord, "label" | "allowedOrigins">, ownOrigin = ""): string {
+  return record.label?.trim() || nameFromWebsites(record.allowedOrigins, ownOrigin);
 }
 
 /** A colour code the widget takes, with its # added when typed without one; null when it isn't one. */
