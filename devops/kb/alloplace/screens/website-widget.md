@@ -26,7 +26,7 @@ The bottom of the screen holds your own alerts for website chats. Each person on
 
 ## What you see on the Website widget screen (continued)
 
-- **New widget**: The button above the list that opens the **New widget** dialog. When creating new widgets isn't available for the business, the notice **New website widgets are not available yet** shows instead. Widgets you already have keep working, and you can still change or pause them.
+- **New widget**: The button above the list that opens the **New widget** dialog. When creating new widgets isn't available for the business, owners and admins see the notice **New website widgets are not available yet** instead. Widgets you already have keep working, and you can still change or pause them.
 - **Copy code**: The button on each row, which copies the widget's **Chat widget code** or its **Talk button code**, as you choose. A message at the bottom of the screen says which one was copied. A revoked widget has no code.
 - **More options**: The button with three dots on each row. It holds **Edit**, or **View** for people who can't change widgets, **Duplicate**, **Pause** or **Resume**, and **Revoke…**. In the list on a phone or in a narrow window, it also holds the two codes.
 - **Your widget is ready**: What the **New widget** dialog shows once the widget is created: its code, with a choice of the **Chat widget** or the **Talk button only**, **Copy code**, **Change look and options**, which opens the widget's **Look** tab, and **Done**.

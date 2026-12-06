@@ -238,6 +238,12 @@ describe("who can make and change widgets", () => {
     expect(items).toEqual(["Edit", "Pause", "Revoke…"]);
   });
 
+  it("tells members only that they can't change widgets, not that new ones aren't available", () => {
+    setup({ issuance: false, role: "business_member", keys: [widget("k1")] });
+    expect(screen.getByText("Only owners and admins can change widgets. You can open one to see its settings and copy its code.")).toBeTruthy();
+    expect(screen.queryByText("New website widgets are not available yet")).toBeNull();
+  });
+
   it("lets members look at a widget and copy its code, but change nothing", async () => {
     setup({ role: "business_member", keys: [widget("k1")] });
     expect(screen.getByText("Only owners and admins can change widgets. You can open one to see its settings and copy its code.")).toBeTruthy();

@@ -140,7 +140,8 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
     <PageSurface title={t("widget.title")}>
       <div className="flex w-full flex-col gap-12">
         <SectionBlock description={t("widget.list.description")} title={t("widget.list.title")}>
-          {billing.isSuccess && !issuanceEnabled ? <Alert><AlertTitle>{t("widget.restricted.title")}</AlertTitle><AlertDescription>{t("widget.restricted.description")}</AlertDescription></Alert> : null}
+          {/* For the people who could make widgets: it tells them they can still change theirs, which members can't. */}
+          {canManage && billing.isSuccess && !issuanceEnabled ? <Alert><AlertTitle>{t("widget.restricted.title")}</AlertTitle><AlertDescription>{t("widget.restricted.description")}</AlertDescription></Alert> : null}
           {business && !canManage ? <Alert><AlertDescription>{t("widget.readOnlyList")}</AlertDescription></Alert> : null}
           <WidgetToolbar counts={counts} filter={view.filter} onFilter={view.changeFilter} onNew={canCreate ? () => openNew(null) : undefined} onSearch={view.changeSearch} search={view.search} showFilters={rows.length > 1 || Boolean(view.search) || view.filter !== "all"} />
           {list}
