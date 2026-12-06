@@ -46,7 +46,7 @@ Only what a widget needs to work. Everything else starts at the defaults, or as 
 
 ## New widget, on the Website widget screen (continued)
 
-- **Start from**: Shown once the business has a widget. **Default look and options**, or **Copy of** another widget, which gives the new widget that widget's look and chat options, and its receptionist unless you chose one. **Duplicate** in a widget's **More options** opens this dialog with that widget already chosen.
+- **Start from**: Shown once the business has a widget. **Default look and options**, or **Copy of** another widget, which gives the new widget that widget's look and chat options, and its receptionist unless you chose one. Revoked widgets come last, marked **(revoked)**. **Duplicate** in a widget's **More options** opens this dialog with that widget already chosen.
 
 ## General, on the Website widget screen
 

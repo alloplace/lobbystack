@@ -66,7 +66,8 @@ function NewWidgetForm({ onOpenChange, defaultOrigin, startFromId, widgets, rece
   // A website typed into its field and not added yet.
   const [websiteText, setWebsiteText] = useState("");
   const websitesInput = useRef<HTMLInputElement>(null);
-  const sources = [...widgets].sort((a, b) => widgetName(a, defaultOrigin).localeCompare(widgetName(b, defaultOrigin)));
+  // By name, revoked widgets last and marked: their look can still be copied, but they show nowhere.
+  const sources = [...widgets].sort((a, b) => Number(a.status === "revoked") - Number(b.status === "revoked") || widgetName(a, defaultOrigin).localeCompare(widgetName(b, defaultOrigin)));
   const defaultName = receptionists.find((receptionist) => receptionist.isDefault)?.name ?? "";
 
   const submit = async () => {
@@ -112,7 +113,7 @@ function NewWidgetForm({ onOpenChange, defaultOrigin, startFromId, widgets, rece
               if (!receptionistPicked) setReceptionistId(listed(widgets.find((widget) => widget.id === next)));
             }} value={startFrom}>
               <NativeSelectOption value="">{t("widget.new.startFromNone")}</NativeSelectOption>
-              {sources.map((widget) => <NativeSelectOption key={widget.id} value={widget.id}>{t("widget.new.startFromWidget", { name: widgetName(widget, defaultOrigin) || t("widget.list.untitled") })}</NativeSelectOption>)}
+              {sources.map((widget) => <NativeSelectOption key={widget.id} value={widget.id}>{t(widget.status === "revoked" ? "widget.new.startFromRevoked" : "widget.new.startFromWidget", { name: widgetName(widget, defaultOrigin) || t("widget.list.untitled") })}</NativeSelectOption>)}
             </NativeSelect>
             <FieldDescription>{t("widget.new.startFromHint")}</FieldDescription>
           </Field>

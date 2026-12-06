@@ -108,6 +108,7 @@
       "startFrom": "Partir de",
       "startFromNone": "Apparence et options par défaut",
       "startFromWidget": "Copie de {{name}}",
+      "startFromRevoked": "Copie de {{name}} (révoqué)",
       "startFromHint": "Copie l'apparence et les options de clavardage d'un widget que vous avez déjà.",
       "create": "Créer le widget",
       "cancel": "Annuler"

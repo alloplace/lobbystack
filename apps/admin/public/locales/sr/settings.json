@@ -108,6 +108,7 @@
       "startFrom": "Počni od",
       "startFromNone": "Podrazumevani izgled i opcije",
       "startFromWidget": "Kopija vidžeta {{name}}",
+      "startFromRevoked": "Kopija vidžeta {{name}} (opozvan)",
       "startFromHint": "Kopira izgled i opcije ćaskanja vidžeta koji već imate.",
       "create": "Napravi vidžet",
       "cancel": "Otkaži"

@@ -342,6 +342,14 @@ describe("a new widget", () => {
     expect(bodies("POST")[0]!.config).toEqual({ color: "#db2777", position: "bottom-left", title: "Ask us", leadForm: { enabled: true, requireEmail: true, requirePhone: false, showBeforeChat: false }, liveChat: { enabled: true } });
   });
 
+  it("offers revoked widgets to start from last, marked, so one isn't mistaken for a working widget of the same name", async () => {
+    setup({ keys: [widget("k1", { label: "Shop", status: "revoked" }), widget("k2", { label: "Blog" }), widget("k3", { label: "Shop", status: "disabled" })] });
+    await userEvent.click(screen.getByRole("button", { name: "New widget" }));
+    const options = within(within(dialog()).getByRole("combobox", { name: "Start from" })).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["Default look and options", "Copy of Blog", "Copy of Shop", "Copy of Shop (revoked)"]);
+    expect(options.map((option) => (option as HTMLOptionElement).value)).toEqual(["", "k2", "k3", "k1"]);
+  });
+
   it("duplicates a widget from its menu, without its websites", async () => {
     const { bodies } = setup({ keys: [widget("k1", { config: { color: "#7c3aed" } })] });
     await choose("Main website", "Duplicate");

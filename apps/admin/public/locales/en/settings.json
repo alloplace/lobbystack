@@ -108,6 +108,7 @@
       "startFrom": "Start from",
       "startFromNone": "Default look and options",
       "startFromWidget": "Copy of {{name}}",
+      "startFromRevoked": "Copy of {{name}} (revoked)",
       "startFromHint": "Copies the look and chat options of a widget you already have.",
       "create": "Create widget",
       "cancel": "Cancel"

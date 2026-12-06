@@ -108,6 +108,7 @@
       "startFrom": "Partir de",
       "startFromNone": "Aspecto y opciones predeterminados",
       "startFromWidget": "Copia de {{name}}",
+      "startFromRevoked": "Copia de {{name}} (revocado)",
       "startFromHint": "Copia el aspecto y las opciones de chat de un widget que ya tiene.",
       "create": "Crear widget",
       "cancel": "Cancelar"
