@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -14,13 +14,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { widgetErrorMessage, type WidgetSave } from "./use-widget-keys";
 import { ChatOptionsFields, GeneralFields, LookFields, type DraftChange } from "./widget-fields";
 import { InstallPanel } from "./widget-install";
+import { WidgetPreview } from "./widget-preview";
 import { answeringReceptionist, configFromDraft, displayWebsite, draftFromRecord, mainWebsite, nameToSave, parseColor, sameDraft, widgetName, type WidgetDraft, type WidgetKeyRecord } from "./widget-model";
 import { ColorDot, StatusBadge, WidgetRowMenu, type RowActions } from "./widget-table";
 
-// A widget's dialog: four tabs, and a footer that stays in view with Save and
-// says when there are changes to save. Closing with unsaved changes asks
-// first, and so does leaving the page. People who can't change widgets, and
-// anyone looking at a revoked one, get the same tabs to read.
+// A widget's dialog: four tabs, Look and Chat options with a drawing of the
+// chat beside them, and a footer that stays in view with Save and says when
+// there are changes to save. Closing with unsaved changes asks first, and so
+// does leaving the page. People who can't change widgets, and anyone looking
+// at a revoked one, get the same tabs to read.
 
 export type EditTab = "general" | "look" | "options" | "install";
 
@@ -40,6 +42,16 @@ type EditWidgetDialogProps = {
   defaultOrigin: string;
   onClose: () => void;
 };
+
+/** A tab's fields with the drawing of the chat beside them, or below them on a phone. */
+function WithPreview({ draft, businessName, children }: { draft: WidgetDraft; businessName: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_15rem]">
+      {children}
+      <div className="md:sticky md:top-0 md:self-start"><WidgetPreview businessName={businessName} draft={draft} /></div>
+    </div>
+  );
+}
 
 /** Asks before the page is left or reloaded while `active`. */
 function useLeaveWarning(active: boolean) {
@@ -123,8 +135,8 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
               </div>
               <div className="pt-4">
                 <TabsContent value="general"><GeneralFields draft={draft} onChange={change} ownOrigin={defaultOrigin} readOnly={readOnly} receptionists={receptionists} /></TabsContent>
-                <TabsContent value="look"><LookFields businessName={businessName} colorInvalid={colorInvalid} draft={draft} onChange={change} readOnly={readOnly} /></TabsContent>
-                <TabsContent value="options"><ChatOptionsFields draft={draft} onChange={change} readOnly={readOnly} /></TabsContent>
+                <TabsContent value="look"><WithPreview businessName={businessName} draft={draft}><LookFields businessName={businessName} colorInvalid={colorInvalid} draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
+                <TabsContent value="options"><WithPreview businessName={businessName} draft={draft}><ChatOptionsFields draft={draft} onChange={change} readOnly={readOnly} /></WithPreview></TabsContent>
                 {record.status === "revoked" ? null : <TabsContent value="install"><InstallPanel website={website ? displayWebsite(website) : null} widgetKey={record.key} /></TabsContent>}
               </div>
             </Tabs>

@@ -130,6 +130,11 @@
       "revoked": "Ce widget a été révoqué. Son code ne fonctionne plus et ses réglages ne peuvent pas être modifiés.",
       "revokedDuplicate": "Ce widget a été révoqué. Son code ne fonctionne plus et ses réglages ne peuvent pas être modifiés. Dupliquez-le pour créer un nouveau widget à partir de ses réglages."
     },
+    "preview": {
+      "title": "Aperçu",
+      "hint": "Vos changements s'affichent ici avant que vous les enregistriez.",
+      "visitorLanguage": "Affiché dans votre langue. Chaque visiteur voit le clavardage dans la sienne."
+    },
     "install": {
       "choose": "Ce que vous ajoutez à votre site web",
       "chat": "Widget de clavardage",

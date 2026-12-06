@@ -130,6 +130,11 @@
       "revoked": "Este widget fue revocado. Su código ya no funciona y su configuración no se puede cambiar.",
       "revokedDuplicate": "Este widget fue revocado. Su código ya no funciona y su configuración no se puede cambiar. Duplíquelo para empezar un widget nuevo a partir de su configuración."
     },
+    "preview": {
+      "title": "Vista previa",
+      "hint": "Sus cambios se muestran aquí antes de que los guarde.",
+      "visitorLanguage": "Se muestra en su idioma. Cada visitante ve el chat en el suyo."
+    },
     "install": {
       "choose": "Qué poner en su sitio web",
       "chat": "Widget de chat",

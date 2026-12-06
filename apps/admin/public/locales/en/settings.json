@@ -130,6 +130,11 @@
       "revoked": "This widget was revoked. Its code no longer works, and its settings can't be changed.",
       "revokedDuplicate": "This widget was revoked. Its code no longer works, and its settings can't be changed. Duplicate it to start a new widget from its settings."
     },
+    "preview": {
+      "title": "Preview",
+      "hint": "Your changes show here before you save them.",
+      "visitorLanguage": "Shown in your language. Each visitor sees the chat in theirs."
+    },
     "install": {
       "choose": "What to put on your website",
       "chat": "Chat widget",

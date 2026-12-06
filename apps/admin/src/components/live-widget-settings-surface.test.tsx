@@ -10,6 +10,8 @@ import { widgetEmbedSnippet, widgetTalkSnippet } from "@lobbystack/shared";
 import agentEn from "../../public/locales/en/agent.json";
 import receptionistsEn from "../../public/locales/en/receptionists.json";
 import settingsEn from "../../public/locales/en/settings.json";
+import widgetEn from "../../public/locales/en/widget.json";
+import widgetFr from "../../public/locales/fr/widget.json";
 import { LiveWidgetSettingsSurface } from "./live-widget-settings-surface";
 import { receptionistChoicesQueryKey, type ReceptionistOption } from "./receptionists/receptionist-choices";
 import type { WidgetKeyRecord } from "./widget-settings/widget-model";
@@ -25,7 +27,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const i18n = createInstance();
 beforeAll(async () => {
-  await i18n.init({ lng: "en", defaultNS: "settings", interpolation: { escapeValue: false }, resources: { en: { settings: settingsEn, receptionists: receptionistsEn, agent: agentEn } } });
+  await i18n.init({ lng: "en", defaultNS: "settings", interpolation: { escapeValue: false }, resources: { en: { settings: settingsEn, receptionists: receptionistsEn, agent: agentEn, widget: widgetEn }, fr: { widget: widgetFr } } });
 });
 
 const FRONT_DESK: ReceptionistOption = { id: "00000000-0000-4000-8000-0000000000a1", name: "Front desk", description: "", handle: null, isDefault: true, status: "active", listed: true, sortOrder: 0, locale: null, knowledgeScope: "all" };

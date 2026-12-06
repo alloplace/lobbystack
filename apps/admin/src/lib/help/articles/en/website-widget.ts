@@ -22,7 +22,7 @@ const article: HelpArticle = {
     { name: "Copy code", description: "The button on each row, which copies the widget's **Chat widget code** or its **Talk button code**, as you choose. A message at the bottom of the screen says which one was copied. A revoked widget has no code." },
     { name: "More options", description: "The button with three dots on each row. It holds **Edit**, or **View** for people who can't change widgets, **Duplicate**, **Pause** or **Resume**, and **Revoke…**. On a phone it also holds the two codes." },
     { name: "Your widget is ready", description: "What the **New widget** dialog shows once the widget is created: its code, with a choice of the **Chat widget** or the **Talk button only**, **Copy code**, **Change look and options**, which opens the widget's **Look** tab, and **Done**." },
-    { name: "Widget dialog", description: "Opens when you select a widget. Its top shows the widget's name, its status, the date it was last used and its websites, and the same **More options** button as its row. Its settings are on four tabs, **General**, **Look**, **Chat options** and **Install**. Its bottom shows **Unsaved changes** once you change something, with **Cancel** and **Save changes**. Closing it with unsaved changes asks first, with **Discard changes** and **Keep editing**, and so does leaving the page." },
+    { name: "Widget dialog", description: "Opens when you select a widget. Its top shows the widget's name, its status, the date it was last used and its websites, and the same **More options** button as its row. Its settings are on four tabs, **General**, **Look**, **Chat options** and **Install**, and **Look** and **Chat options** show a **Preview** of the chat beside their fields. Its bottom shows **Unsaved changes** once you change something, with **Cancel** and **Save changes**. Closing it with unsaved changes asks first, with **Discard changes** and **Keep editing**, and so does leaving the page." },
     { name: "Your alerts for website chats", description: "At the bottom of the screen: your own **Email** and **SMS** switches, the same ones as on the **Notifications** screen, and the alerts below them. While a channel is off, its column disappears and you get nothing that way. These save as soon as you change them." },
   ],
   fields: [
@@ -47,7 +47,7 @@ const article: HelpArticle = {
     },
     {
       title: "Look",
-      description: "How the chat button and the chat look on your website.",
+      description: "How the chat button and the chat look on your website. The **Preview** beside the fields draws the chat with your changes before you save them, in the language chosen under **Language**, or in yours while it is **Visitor's language**.",
       fields: [
         { name: "Accent color", description: "The color of the chat button and of the chat's highlights. Pick it with the color circle, type its code, such as `#0f766e`, or select one of the colors beside them. A code that isn't one keeps **Save changes** from saving and says so." },
         { name: "Position at the bottom of the page", description: "Where the chat button sits on your pages: **Left**, **Center** or **Right**, the default." },
@@ -59,7 +59,7 @@ const article: HelpArticle = {
     },
     {
       title: "Chat options",
-      description: "What the chat asks visitors, and whether your team can join it.",
+      description: "What the chat asks visitors, and whether your team can join it. The **Preview** beside them shows the **Leave your details** button, or the contact form when it is asked for first.",
       fields: [
         { name: "Ask visitors for their contact details", description: "Off to start with. When it's on, the chat shows a **Leave your details** button after the visitor's first message, which opens a form for their name, email and phone number, and the three boxes below show." },
         { name: "Require email", description: "The contact form then needs a valid email address before the visitor can send it. Visitors can still select **Skip**." },

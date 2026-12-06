@@ -130,6 +130,11 @@
       "revoked": "Ovaj vidžet je opozvan. Njegov kod više ne radi, a njegova podešavanja ne mogu da se menjaju.",
       "revokedDuplicate": "Ovaj vidžet je opozvan. Njegov kod više ne radi, a njegova podešavanja ne mogu da se menjaju. Duplirajte ga da biste napravili novi vidžet sa njegovim podešavanjima."
     },
+    "preview": {
+      "title": "Pregled",
+      "hint": "Izmene se ovde vide pre nego što ih sačuvate.",
+      "visitorLanguage": "Prikazano na Vašem jeziku. Svaki posetilac vidi ćaskanje na svom."
+    },
     "install": {
       "choose": "Šta postavljate na svoj sajt",
       "chat": "Vidžet za ćaskanje",
