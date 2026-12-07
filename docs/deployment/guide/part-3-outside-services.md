@@ -308,6 +308,8 @@ One sending domain can serve both environments, with a key for each.
 - `EMAIL_FROM` must be an address on your verified domain. When a brand file applies ([3.6](#36-your-brand)), LobbyStack puts the brand's name in front of it, so people see "AlloPlace" as the sender. In a copy of the code with no brand of its own, write the name yourself: `Your Business <no-reply@notifications.example.com>`.
 - If `EMAIL_FROM` is empty, the worker sends from `no-reply@localhost`, which Resend refuses because it isn't on your verified domain.
 
+**Info packages, only on `develop/autoresponder`:** their emails go through Resend's HTTP API when the worker has `RESEND_API_KEY`, and a Resend webhook, signed with the admin's `RESEND_WEBHOOK_SECRET`, tells the dashboard what became of each. [Resend's page](../../providers/resend.md#send-info-package-emails-through-resends-api) sets both up, step by step, with a check.
+
 **Other email services**
 
 | Service | Server and port | Catch |
