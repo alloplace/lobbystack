@@ -1097,7 +1097,11 @@
       "lastSyncState": "Last sync state",
       "lastSyncOk": "Healthy",
       "syncNeedsAttention": "Needs attention",
-      "discoveryFailed": "Calendar access or synchronization could not be verified. Retry synchronization or reconnect your Google account."
+      "discoveryFailed": "Calendar access or synchronization could not be verified. Retry synchronization or reconnect your Google account.",
+      "unavailable": "Unavailable",
+      "unavailableDescription": "Google Calendar isn't set up for {{appName}}, so this connection can't sync.",
+      "unavailableBookings": "Until it is, the receptionist can't check this calendar, so it takes each caller's details and preferred time for your team to book. Disconnect it to have the receptionist book from your opening hours again.",
+      "unavailableConnect": "Google Calendar isn't set up for {{appName}}, so it can't be connected."
     },
     "zapier": {
       "title": "Connect Zapier",

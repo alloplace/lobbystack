@@ -1125,7 +1125,11 @@
       "lastSyncState": "Stanje poslednje sinhronizacije",
       "lastSyncOk": "U redu",
       "syncNeedsAttention": "Potrebna je pažnja",
-      "discoveryFailed": "Nije bilo moguće proveriti pristup kalendaru ili sinhronizaciju. Pokušajte ponovo da sinhronizujete ili ponovo povežite Google nalog."
+      "discoveryFailed": "Nije bilo moguće proveriti pristup kalendaru ili sinhronizaciju. Pokušajte ponovo da sinhronizujete ili ponovo povežite Google nalog.",
+      "unavailable": "Nedostupno",
+      "unavailableDescription": "Google Calendar nije podešen za {{appName}}, pa ova veza ne može da se sinhronizuje.",
+      "unavailableBookings": "Dok se to ne podesi, recepcioner ne može da proveri ovaj kalendar, pa za svakog pozivaoca beleži podatke i željeno vreme kako bi vaš tim zakazao termin. Prekinite vezu da bi recepcioner ponovo zakazivao prema vašem radnom vremenu.",
+      "unavailableConnect": "Google Calendar nije podešen za {{appName}}, pa ne može da se poveže."
     },
     "zapier": {
       "title": "Povežite Zapier",

@@ -408,6 +408,8 @@ When an owner connects a calendar, Google warns that the app isn't verified, and
 
 The worker needs all three as well. Without them, a chosen calendar stays "Synchronizing" and never syncs, so the receptionist books nothing and takes messages instead ([8.9](part-8-troubleshooting.md#89-google-calendar)).
 
+Skipping Google Calendar is fine: without all three on the admin, the dashboard's **Integrations** page shows no Google Calendar card, so nobody can start a connection that would fail, and the admin's log says `google_calendar.off` each time it starts, naming the missing ones.
+
 ### The map on public profile pages
 
 Without a key, a business's public profile page shows a simple drawn map that opens Google Maps. With a Google Maps Embed key, it shows Google's own map, free and with no usage limit.
