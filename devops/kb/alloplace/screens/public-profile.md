@@ -58,7 +58,7 @@ Each switch is on to start with.
 
 ## Chat or Talk button, on the Public profile screen
 
-- **Website widget**: The widget the page uses, for its chat or its Talk button. The list shows your active widgets, most recently used first, by label with the date each was last used if it has been, followed by **None**. Widgets created before snippets were saved aren't listed. Until the page is first saved, it starts with the widget used most recently. Without an active widget to list, the card says **You don't have an active website widget yet.** in place of the list.
+- **Website widget**: The widget the page uses, for its chat or its Talk button. The list shows your active widgets, most recently used first, by name with the date each was last used if it has been, followed by **None**. Widgets created before codes were saved aren't listed. Until the page is first saved, it starts with the widget used most recently. Without an active widget to list, the card says **You don't have an active website widget yet.** in place of the list.
 - **Show on the page**: **Chat** shows the widget's chat, where visitors write to your receptionist and can call it from their browser too. **Talk button** shows a call card in the chat's place, with a **Talk to us** button that calls your receptionist from the visitor's browser, without the chat. The page shows one or the other, never both. It starts on **Chat**, and you can change it once a widget is chosen.
 
 ## Receptionists on your page, on the Public profile screen
@@ -110,7 +110,7 @@ Shown when the business has several AI agents. Only owners and admins see these 
 - **Publish page** and **Unpublish page** also save any changes you've made in the form.
 - A published page can be found by search engines as well as opened from its link.
 - The page's address is made from your business name when the business is created. Renaming the business on the **Team** screen doesn't change it, so links and QR codes you've shared keep working.
-- A widget chosen here runs on the page even when the page's address isn't in the widget's **Allowed origins**. The chat or the Talk button only shows once the page is published, and the preview shows a note in its place.
+- A widget chosen here runs on the page even when the page's address isn't in the widget's **Allowed websites**. The chat or the Talk button only shows once the page is published, and the preview shows a note in its place.
 - When the widget chosen here is paused or revoked, the page shows neither the chat nor the Talk button and this screen says so, with **None** in the list. To show them again, choose another widget and select **Save**, or resume the widget on the **Website widget** screen.
 - Without a website widget, a page that shows a phone number offers a panel to call your receptionist instead.
 - With **Talk button**, calls from the page reach the receptionist answering it, on a receptionist's own page too, and use voice minutes like other calls from the browser. The business doesn't need a phone number for them.
