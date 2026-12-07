@@ -4,8 +4,11 @@
 #
 # Brings up ephemeral `kinetic-yak-e2e-*` PostgreSQL, Redis, and Mailpit
 # containers on tmpfs, applies migrations and seed data with the real
-# unprivileged roles, builds the admin standalone server, and runs the
-# supported EN/FR journey subset against it with no live provider keys.
+# unprivileged roles, builds the admin standalone server, and runs every
+# journey apps/admin/playwright.config.ts collects against it, with no live
+# provider keys. A journey that needs a stand-in model or a prepared operator
+# skips itself unless its variable is set, so a new journey runs here, and in
+# CI's e2e job, without being added to a list.
 #
 # Usage:
 #   scripts/e2e-local.sh                 # full lifecycle: up, test, tear down
@@ -42,33 +45,7 @@ MAILPIT_UI_PORT="${E2E_MAILPIT_UI_PORT:-28025}"
 KEEP=0
 SKIP_BUILD=0
 OWN_SERVER_JOURNEYS=1
-TESTS=(
-  e2e/affiliate-program.e2e.ts
-  e2e/all-businesses.e2e.ts
-  e2e/auth-pages.e2e.ts
-  e2e/auth-return-to.e2e.ts
-  e2e/business-cancellation.e2e.ts
-  e2e/business-deletion.e2e.ts
-  e2e/business-timezone.e2e.ts
-  e2e/call-archive.e2e.ts
-  e2e/call-block.e2e.ts
-  e2e/call-delete.e2e.ts
-  e2e/help-pages.e2e.ts
-  e2e/message-archive.e2e.ts
-  e2e/onboarding-flow.e2e.ts
-  e2e/onboarding-pending.e2e.ts
-  e2e/operator-auth.e2e.ts
-  e2e/performance-startup.e2e.ts
-  e2e/public-profile.e2e.ts
-  e2e/qr-code-settings.e2e.ts
-  e2e/receptionists.e2e.ts
-  e2e/supported-journeys.e2e.ts
-  e2e/survey-cohorts.e2e.ts
-  e2e/survey-results.e2e.ts
-  e2e/surveys.e2e.ts
-  e2e/unanswered-questions.e2e.ts
-  e2e/widget-settings.e2e.ts
-)
+TESTS=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -127,8 +104,10 @@ echo "==> Applying migrations and seed data with unprivileged roles"
 pnpm --filter @lobbystack/db exec tsx src/cli.ts migrate
 pnpm --filter @lobbystack/db exec tsx src/cli.ts seed
 
-echo "==> Running the supported browser journeys"
-CI=1 pnpm --filter @lobbystack/admin exec playwright test "${TESTS[@]}"
+echo "==> Running the browser journeys"
+# The array may be empty, and bash before 4.4 calls an empty "${TESTS[@]}"
+# unbound under set -u.
+CI=1 pnpm --filter @lobbystack/admin exec playwright test ${TESTS[@]+"${TESTS[@]}"}
 
 if [[ "$OWN_SERVER_JOURNEYS" -eq 1 ]]; then
   echo "==> Running the access gate's journey against a server started with PROTECTION_TOKEN"
