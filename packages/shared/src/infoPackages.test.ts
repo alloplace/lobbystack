@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanInfoPackageFirstName, fillInfoPackageText, infoPackageItemKind, infoPackageLimitsForPlan, infoPackagePauseReason, infoPackageRetentionDays, maskEmailAddress, packageEmailSender, packageEmailsPerHour, unknownInfoPackageVariables } from "./infoPackages";
+import { cleanInfoPackageFirstName, fillInfoPackageText, infoPackageItemKind, infoPackageLimitsForPlan, infoPackagePauseReason, infoPackageRetentionDays, infoPackageTextFor, maskEmailAddress, packageEmailSender, packageEmailsPerHour, unknownInfoPackageVariables } from "./infoPackages";
 
 describe("info package words", () => {
   const values = { first_name: "Jane", business_name: "Maple Strata", package_name: "Move-in package" };
@@ -31,6 +31,18 @@ describe("info package words", () => {
     expect(infoPackageItemKind("image/png")).toBe("image");
     expect(infoPackageItemKind("application/octet-stream")).toBe("file");
     expect(infoPackageItemKind(null, true)).toBe("link");
+  });
+
+  it("gives an email its language's own text, else the main one", () => {
+    const main = { subject: "Your move-in package", body: "Hi {{first_name}}," };
+    const translations = { fr: { subject: "Votre trousse", body: "Bonjour {{first_name}}," }, es: { subject: " ", body: "Hola" } };
+    expect(infoPackageTextFor(main, translations, "fr")).toEqual(translations.fr);
+    expect(infoPackageTextFor(main, translations, "fr-CA")).toEqual(translations.fr);
+    // A language whose text has no subject, one with no text and one the email can't speak get the main text.
+    expect(infoPackageTextFor(main, translations, "es")).toEqual(main);
+    expect(infoPackageTextFor(main, translations, "sr")).toEqual(main);
+    expect(infoPackageTextFor(main, translations, "de")).toEqual(main);
+    expect(infoPackageTextFor(main, null, "fr")).toEqual(main);
   });
 
   it("masks an address to its first letter and domain", () => {

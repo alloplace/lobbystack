@@ -25,7 +25,7 @@ import {
   unsubscribeInfoPackageAddressInTransaction,
 } from "./deliveries";
 import { activePackage, as, asOwner, asWorker, chat, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, settings, worker, type Conversation, type Seeded } from "./fixtures.testing";
-import { createInfoPackageInTransaction, setInfoPackageStatusInTransaction } from "./library";
+import { createInfoPackageInTransaction, getInfoPackageInTransaction, setInfoPackageStatusInTransaction, updateInfoPackageInTransaction } from "./library";
 import { followInfoPackageDownload, loadInfoPackageUnsubscribe, openInfoPackageLink, unsubscribeInfoPackageAddress } from "./links";
 import { finishInfoPackageSend, loadInfoPackageSend } from "./send";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome, type InfoPackageSendRequest } from "./sending";
@@ -448,6 +448,20 @@ describe.skipIf(!client)("the worker's send", () => {
       expect(await worker(tx, (context) => loadInfoPackageSend(context, input))).toBeNull();
       const resolved = await tx.execute<{ business_id: string }>(sql`select app.resolve_business_by_email_provider_id('email_123') as business_id`);
       expect(resolved.rows[0]?.business_id).toBe(maple.businessId);
+    });
+  });
+
+  it("writes the email in the person's language when the package has its text, else in the main one", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const packageId = await activePackage(tx, maple);
+      const current = await owner(tx, maple, () => getInfoPackageInTransaction(tx, { businessId: maple.businessId, packageId }));
+      await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId, patch: { revision: current!.revision, emailTranslations: { fr: { subject: "Votre {{package_name}}", body: "Bonjour {{first_name}}," } } } }));
+      const french = queued(await send(tx, maple, asked(maple, packageId, await chat(tx, maple), "jane@example.com", { locale: "fr" })));
+      const spanish = queued(await send(tx, maple, asked(maple, packageId, await chat(tx, maple), "juan@example.com", { locale: "es" })));
+      const load = (deliveryId: string) => worker(tx, (context) => loadInfoPackageSend(context, { businessId: maple.businessId, deliveryId }));
+      expect(await load(french)).toMatchObject({ subject: "Votre Move-in package", body: "Bonjour Jane,", delivery: { locale: "fr" } });
+      expect(await load(spanish)).toMatchObject({ subject: "Your Move-in package from Maple Strata", body: "Hi Jane,\n\nHere is what you asked for.", delivery: { locale: "es" } });
     });
   });
 });

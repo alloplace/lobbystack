@@ -38,6 +38,15 @@ describe("reading package changes", () => {
     expect(refusal(() => readHttpsUrl("https://user:pass@maple.example", "privacyUrl"))).toBe("invalid_privacyUrl");
   });
 
+  it("reads the email's text in other languages, drops a language left empty, and wants a subject for one with words", () => {
+    expect(readInfoPackagePatch({ revision: 1, emailTranslations: { fr: { subject: " Votre trousse ", body: "Bonjour {{first_name}},\r\n" }, es: { subject: "", body: "  " } } }).emailTranslations)
+      .toEqual({ fr: { subject: "Votre trousse", body: "Bonjour {{first_name}}," } });
+    expect(refusal(() => readInfoPackagePatch({ revision: 1, emailTranslations: { de: { subject: "Ihr Paket", body: "" } } }))).toBe("invalid_emailTranslations");
+    expect(refusal(() => readInfoPackagePatch({ revision: 1, emailTranslations: { fr: { subject: "", body: "Bonjour" } } }))).toBe("invalid_emailTranslations");
+    expect(refusal(() => readInfoPackagePatch({ revision: 1, emailTranslations: { fr: { subject: "Votre {{nom}}", body: "" } } }))).toBe("invalid_emailSubject");
+    expect(refusal(() => readInfoPackagePatch({ revision: 1, emailTranslations: ["fr"] }))).toBe("invalid_emailTranslations");
+  });
+
   it("reads a send by hand: an address, a first name or none, and a package or a request", () => {
     const pkg = "0b9f3c8e-2f1a-4d5b-9c7e-1a2b3c4d5e6f";
     expect(readInfoPackageHandSendInput({ email: " jo@maple.example ", firstName: " Jo ", packageId: pkg, callId: "" })).toEqual({ email: "jo@maple.example", firstName: "Jo", packageId: pkg });

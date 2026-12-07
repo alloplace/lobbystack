@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, contacts, infoPackageDeliveries, infoPackageSettings, outboxMessages, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, businesses, contacts, conversations, infoPackageDeliveries, infoPackageSettings, outboxMessages, type DatabaseTransaction } from "@lobbystack/db";
 
 import { loadCallSummaryInput } from "../conversations";
 import { listInfoPackageDeliveriesInTransaction, resendInfoPackageDeliveryInTransaction, turnOffInfoPackageLinkInTransaction } from "./deliveries";
@@ -172,6 +172,33 @@ describe.skipIf(!client)("sending a package by hand", () => {
       expect(await owner(tx, seeded, (actor) => sendInfoPackageByHandInTransaction(tx, { ...actor, packageId: movein, email: "sam@example.com", callId: call.callId }))).toMatchObject({ status: "queued" });
       const [row] = await rows(tx, seeded.businessId);
       expect(row).toMatchObject({ callId: call.callId, conversationId: call.conversationId, contactId: call.contactId, receptionistId: seeded.mainId, locale: "en" });
+    });
+  });
+
+  it("writes in the person's language: the call's before the contact's, English for one it doesn't have, and the business's when neither is known", async () => {
+    await rollbackTest(async (tx) => {
+      const seeded = await seedBusiness(tx);
+      const movein = await activePackage(tx, seeded, "Move-in package");
+      await tx.update(businesses).set({ defaultLocale: "es" }).where(eq(businesses.id, seeded.businessId));
+      const locale = async (input: { callId?: string; contactId?: string }, email: string) => {
+        await owner(tx, seeded, (actor) => sendInfoPackageByHandInTransaction(tx, { ...actor, packageId: movein, email, ...input }));
+        const [row] = await tx.select({ locale: infoPackageDeliveries.locale }).from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, seeded.businessId), eq(infoPackageDeliveries.recipientEmail, email)));
+        return row?.locale;
+      };
+
+      // A call in French, from a contact who prefers Serbian: the call's language.
+      const call = await phoneCall(tx, seeded);
+      await tx.update(conversations).set({ locale: "fr-CA" }).where(eq(conversations.id, call.conversationId));
+      await tx.update(contacts).set({ preferredLocale: "sr" }).where(eq(contacts.id, call.contactId));
+      expect(await locale({ callId: call.callId! }, "call@example.com")).toBe("fr");
+
+      // A contact who prefers German: English, not the business's Spanish.
+      const german = randomUUID();
+      await tx.insert(contacts).values({ id: german, businessId: seeded.businessId, name: "Jonas Weber", preferredLocale: "de" });
+      expect(await locale({ contactId: german }, "jonas@example.com")).toBe("en");
+
+      // No language known: the business's.
+      expect(await locale({}, "nobody@example.com")).toBe("es");
     });
   });
 

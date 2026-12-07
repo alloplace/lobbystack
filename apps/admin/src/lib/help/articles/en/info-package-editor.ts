@@ -4,7 +4,7 @@ const article: HelpArticle = {
   slug: "info-package-editor",
   title: "Info package editor",
   section: "agent",
-  summary: "Change a package's name and when it is offered, its files and links, its email, how long its link works and which receptionists offer it, switch it on or pause it, and send yourself a test.",
+  summary: "Change a package's name and when it is offered, its files and links, its email and the same email in other languages, how long its link works and which receptionists offer it, switch it on or pause it, and send yourself a test.",
   screenPaths: ["/agent/packages/{packageId}"],
   location: ["Sidebar", "Agent", "Info packages", "a package's name"],
   access: "Everyone on the team can open a package to read it. Only owners and admins can change it, switch it on or pause it, and send a test.",
@@ -17,7 +17,7 @@ const article: HelpArticle = {
     { name: "Before you switch it on", description: "A list of what the package still needs, shown until it has everything." },
     { name: "Package", description: "The package's **Name** and its **When to offer** line." },
     { name: "Files and links", description: "What the person receives, in order. **Upload a file** adds a PDF, Word, PNG or JPEG file of up to 25 MB; **Add link** adds an address that starts with `https://`. Each item's name can be changed, and the arrows move it up or down. A package holds up to 10 items." },
-    { name: "Email", description: "The email's **Subject** and **Text**, and a **Preview** of them with sample values. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link." },
+    { name: "Email", description: "The email's **Subject** and **Text**, the same in **other languages**, and a **Preview** with sample values. Once the email has another language, **Preview in** shows what someone in each language gets. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link." },
     { name: "Receptionists", description: "**Every receptionist** offers the package, or only the **Chosen receptionists**. Each receptionist offers up to 10 packages." },
   ],
   fields: [
@@ -33,6 +33,7 @@ const article: HelpArticle = {
       fields: [
         { name: "Subject", requirement: "conditional", description: "Required before the package is switched on. Up to 150 characters." },
         { name: "Text", requirement: "optional", description: "Plain text of up to 4,000 characters. The hint under the box shows three words in double curly brackets you can put in the subject or the text: they become the person's first name when they gave one, the sender name and the package's name when the email goes out." },
+        { name: "In other languages", requirement: "optional", description: "A subject and text in English, French, Spanish or Serbian. Someone whose call or chat was in that language gets them; everyone else gets the main subject and text. A language's subject is required once it has text, and the same three words in double curly brackets work in it." },
         { name: "Link works for (days)", requirement: "required", description: "How long the download page works, from 1 to 90 days. It starts at 30." },
         { name: "Attach the files too", description: "Attaches the files as well as linking them, when they add up to 10 MB or less." },
       ],
@@ -46,6 +47,15 @@ const article: HelpArticle = {
         "Under **Email**, write the **Subject** and the **Text**, and check them in the **Preview**.",
         "Under **Receptionists**, choose who offers it.",
         "Select **Save**.",
+      ],
+    },
+    {
+      title: "Add the email in another language",
+      steps: [
+        "Under **Email**, select **Add a language** and choose the language.",
+        "Write its subject and text.",
+        "In the **Preview**, choose the language under **Preview in** to check what someone in it gets.",
+        "Select **Save**. To send yourself that language's email, leave it chosen under **Preview in** and select **Send a test to me**.",
       ],
     },
     {
@@ -66,6 +76,7 @@ const article: HelpArticle = {
   notes: [
     "Removing a file from a package also removes it from links already emailed.",
     "A package that is on can't be saved without a subject or without files and links: pause it first.",
+    "An email goes out in the language of the person's call or chat, or, when it is sent by hand from a contact's page, in the contact's preferred language. When that language isn't English, French, Spanish or Serbian, the email goes in English, and when the person's language isn't known, in the business's. The words the email adds around your text, such as the button and the unsubscribe line, are in that language too.",
     "You can send 10 tests a day. Tests don't count toward your plan's package emails, and a draft can be tested once it has a subject and something to send.",
   ],
   troubleshooting: [

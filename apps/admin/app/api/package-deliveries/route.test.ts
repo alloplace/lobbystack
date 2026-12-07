@@ -113,6 +113,15 @@ describe("a test from a package's editor", () => {
     expect(fixture.options).toHaveBeenCalledWith({ minimumRole: "business_admin" });
   });
 
+  it("goes in the language the editor previews when it names one, and refuses one the email can't speak", async () => {
+    await sendTest(post(`/api/packages/${PACKAGE}/test`, { locale: "es" }, { "x-lobbystack-locale": "fr", "x-lobbystack-locale-source": "header" }), params);
+    expect(fixture.send).toHaveBeenCalledWith(tx, expect.objectContaining({ locale: "es" }));
+    const refused = await sendTest(post(`/api/packages/${PACKAGE}/test`, { locale: "de" }), params);
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).code).toBe("invalid_locale");
+    expect(fixture.send).toHaveBeenCalledTimes(1);
+  });
+
   it("says why a test was refused, and finds no package by an ID that isn't one", async () => {
     fixture.send.mockResolvedValueOnce({ status: "refused", reason: "test_limit" });
     const limited = await sendTest(post(`/api/packages/${PACKAGE}/test`, {}), params);

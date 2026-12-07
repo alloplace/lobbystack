@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, isNull, or } from "drizzle-orm";
 
 import { businesses, infoPackageDeliveries, infoPackageItems, infoPackages, storageObjects, withBusinessTransaction } from "@lobbystack/db";
-import { fillInfoPackageText, normalizeInterfaceLocale, type InterfaceLocale } from "@lobbystack/shared";
+import { fillInfoPackageText, infoPackageTextFor, normalizeInterfaceLocale, type InterfaceLocale } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
 import { infoPackageAddressSuppressed } from "./sending";
@@ -30,7 +30,7 @@ export type InfoPackageSendWork = {
     locale: InterfaceLocale;
   };
   packageName: string;
-  /** The package's subject and text with their variables filled for this person. */
+  /** The package's subject and text in the email's language, or its main ones, with their variables filled for this person. */
   subject: string;
   body: string;
   attachFiles: boolean;
@@ -47,7 +47,7 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
     const [delivery] = await tx.select().from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId))).limit(1);
     // A queued email always has its address (info_package_deliveries_recipient_unless_requested).
     if (!delivery || delivery.status !== "queued" || !delivery.recipientEmail || !delivery.recipientHash) return null;
-    const [found] = await tx.select({ name: infoPackages.name, status: infoPackages.status, subject: infoPackages.emailSubject, body: infoPackages.emailBody, attachFiles: infoPackages.attachFiles }).from(infoPackages)
+    const [found] = await tx.select({ name: infoPackages.name, status: infoPackages.status, subject: infoPackages.emailSubject, body: infoPackages.emailBody, translations: infoPackages.emailTranslations, attachFiles: infoPackages.attachFiles }).from(infoPackages)
       .where(and(eq(infoPackages.businessId, input.businessId), eq(infoPackages.id, delivery.packageId))).limit(1);
     const [business] = await tx.select({ name: businesses.name, timezone: businesses.timezone }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1);
     const now = new Date();
@@ -61,6 +61,8 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
       : item.objectKey ? [{ name: item.name, kind: "file", contentType: item.contentType, sizeBytes: item.sizeBytes, objectKey: item.objectKey }] : []);
     const senderName = settings.senderName.trim() || business?.name || "";
     const values = { first_name: delivery.firstName ?? "", business_name: senderName, package_name: found?.name ?? delivery.packageName };
+    const locale = normalizeInterfaceLocale(delivery.locale) ?? "en";
+    const text = infoPackageTextFor({ subject: found?.subject ?? "", body: found?.body ?? "" }, found?.translations, locale);
     const packageOff = !found || found.status === "archived" || (delivery.request !== "test" && found.status !== "active");
     const hold = packageOff ? "package_off"
       : settings.pausedAt ? "sending_paused"
@@ -68,10 +70,10 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
       : await infoPackageAddressSuppressed(tx, input.businessId, delivery.recipientHash) ? "unsubscribed"
       : null;
     return {
-      delivery: { id: delivery.id, packageId: delivery.packageId, status: delivery.status, request: delivery.request, channel: delivery.channel, recipientEmail: delivery.recipientEmail, recipientHash: delivery.recipientHash, linkVersion: delivery.linkVersion, linkExpiresAt: delivery.linkExpiresAt, createdAt: delivery.createdAt, locale: normalizeInterfaceLocale(delivery.locale) ?? "en" },
+      delivery: { id: delivery.id, packageId: delivery.packageId, status: delivery.status, request: delivery.request, channel: delivery.channel, recipientEmail: delivery.recipientEmail, recipientHash: delivery.recipientHash, linkVersion: delivery.linkVersion, linkExpiresAt: delivery.linkExpiresAt, createdAt: delivery.createdAt, locale },
       packageName: found?.name ?? delivery.packageName,
-      subject: fillInfoPackageText(found?.subject ?? "", values).replace(/\s+/g, " ").trim(),
-      body: fillInfoPackageText(found?.body ?? "", values),
+      subject: fillInfoPackageText(text.subject, values).replace(/\s+/g, " ").trim(),
+      body: fillInfoPackageText(text.body, values),
       attachFiles: found?.attachFiles ?? false,
       items: sendable,
       settings: { senderName, replyTo: settings.replyTo, mailingAddress: settings.mailingAddress, contactLine: settings.contactLine, privacyUrl: settings.privacyUrl },

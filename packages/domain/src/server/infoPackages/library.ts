@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { auditLogs, infoPackageItems, infoPackageReceptionists, infoPackages, receptionistProfiles, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
-import { MAX_INFO_PACKAGES_PER_BUSINESS, type InfoPackageAudience, type InfoPackageStatus } from "@lobbystack/shared";
+import { MAX_INFO_PACKAGES_PER_BUSINESS, type InfoPackageAudience, type InfoPackageStatus, type InfoPackageTranslations } from "@lobbystack/shared";
 
 import { failure, isUniqueViolation } from "../requestHelpers";
 import type { InfoPackageCreateInput, InfoPackageItemInput, InfoPackagePatch } from "./input";
@@ -42,6 +42,8 @@ export type InfoPackageSummary = {
 export type InfoPackageDetail = InfoPackageSummary & {
   emailSubject: string;
   emailBody: string;
+  /** The subject and text in other languages (migration 0170). */
+  emailTranslations: InfoPackageTranslations;
   linkDays: number;
   attachFiles: boolean;
   revision: number;
@@ -152,7 +154,7 @@ function packageIssues(input: { emailSubject: string; audience: InfoPackageAudie
 
 /** A package with its files, links and receptionists; null when the business has none by that id. */
 export async function getInfoPackageInTransaction(tx: DatabaseTransaction, input: { businessId: string; packageId: string }): Promise<InfoPackageDetail | null> {
-  const [row] = await tx.select({ ...summaryColumns, emailSubject: infoPackages.emailSubject, emailBody: infoPackages.emailBody, linkDays: infoPackages.linkDays, attachFiles: infoPackages.attachFiles, revision: infoPackages.revision })
+  const [row] = await tx.select({ ...summaryColumns, emailSubject: infoPackages.emailSubject, emailBody: infoPackages.emailBody, emailTranslations: infoPackages.emailTranslations, linkDays: infoPackages.linkDays, attachFiles: infoPackages.attachFiles, revision: infoPackages.revision })
     .from(infoPackages).where(own(input.businessId, input.packageId)).limit(1);
   if (!row) return null;
   const items = await loadItems(tx, input.businessId, row.id);
@@ -252,7 +254,7 @@ export async function updateInfoPackageInTransaction(tx: DatabaseTransaction, in
   const { patch } = input;
   if (patch.revision !== current.revision) throw failure("Someone else changed this package. Reload it to see their changes.", 409, "info_package_conflict");
   if (patch.name !== undefined && patch.name.toLowerCase() !== current.name.toLowerCase()) await requireNameFree(tx, input.businessId, patch.name, current.id);
-  const fields = { name: patch.name, offerWhen: patch.offerWhen, audience: patch.audience, emailSubject: patch.emailSubject, emailBody: patch.emailBody, linkDays: patch.linkDays, attachFiles: patch.attachFiles };
+  const fields = { name: patch.name, offerWhen: patch.offerWhen, audience: patch.audience, emailSubject: patch.emailSubject, emailBody: patch.emailBody, emailTranslations: patch.emailTranslations, linkDays: patch.linkDays, attachFiles: patch.attachFiles };
   const changed = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
   try {
     await tx.update(infoPackages).set({ ...changed, revision: current.revision + 1, updatedAt: new Date() }).where(own(input.businessId, current.id));

@@ -1,5 +1,6 @@
 import {
   cleanInfoPackageFirstName,
+  isInterfaceLocale,
   isUuid,
   normalizeEmailAddress,
   unknownInfoPackageVariables,
@@ -18,6 +19,7 @@ import {
   INFO_PACKAGE_URL_MAX_LENGTH,
   MAX_RECEPTIONISTS_PER_REQUEST,
   type InfoPackageAudience,
+  type InfoPackageTranslations,
 } from "@lobbystack/shared";
 
 import { failure, isRecord } from "../requestHelpers";
@@ -41,6 +43,8 @@ export type InfoPackagePatch = {
   receptionistIds?: string[];
   emailSubject?: string;
   emailBody?: string;
+  /** Replaces the subject and text in other languages; a language left empty is dropped. */
+  emailTranslations?: InfoPackageTranslations;
   linkDays?: number;
   attachFiles?: boolean;
   items?: InfoPackageItemInput[];
@@ -89,6 +93,22 @@ function readTemplate(value: unknown, field: "emailSubject" | "emailBody"): stri
   return text;
 }
 
+/** The subject and text in other languages (docs/features/info-packages.md#the-text-in-other-languages): by interface language, each with a subject once it has any words. */
+function readTranslations(value: unknown): InfoPackageTranslations {
+  if (!isRecord(value)) throw failure("emailTranslations must give a subject and a text for each language.", 400, "invalid_emailTranslations");
+  const translations: InfoPackageTranslations = {};
+  for (const [language, raw] of Object.entries(value)) {
+    if (!isInterfaceLocale(language)) throw failure("A translation's language must be en, fr, es or sr.", 400, "invalid_emailTranslations");
+    if (!isRecord(raw)) throw failure("Each language needs a subject and a text.", 400, "invalid_emailTranslations");
+    const subject = readTemplate(raw.subject ?? "", "emailSubject");
+    const text = readTemplate(raw.body ?? "", "emailBody");
+    if (!subject && !text) continue;
+    if (!subject) throw failure(`Give the text in ${language} a subject.`, 400, "invalid_emailTranslations");
+    translations[language] = { subject, body: text };
+  }
+  return translations;
+}
+
 function readItems(value: unknown): InfoPackageItemInput[] {
   if (!Array.isArray(value)) throw failure("items must be a list.", 400, "invalid_items");
   if (value.length > INFO_PACKAGE_MAX_ITEMS) throw failure(`A package holds up to ${INFO_PACKAGE_MAX_ITEMS} files and links.`, 400, "invalid_items");
@@ -130,6 +150,7 @@ export function readInfoPackagePatch(body: unknown): InfoPackagePatch {
   if (body.receptionistIds !== undefined) patch.receptionistIds = readReceptionistIds(body.receptionistIds);
   if (body.emailSubject !== undefined) patch.emailSubject = readTemplate(body.emailSubject, "emailSubject");
   if (body.emailBody !== undefined) patch.emailBody = readTemplate(body.emailBody, "emailBody");
+  if (body.emailTranslations !== undefined) patch.emailTranslations = readTranslations(body.emailTranslations);
   if (body.linkDays !== undefined) {
     if (typeof body.linkDays !== "number" || !Number.isInteger(body.linkDays) || body.linkDays < 1 || body.linkDays > INFO_PACKAGE_LINK_DAYS_MAX) throw failure(`Links can work for 1 to ${INFO_PACKAGE_LINK_DAYS_MAX} days.`, 400, "invalid_linkDays");
     patch.linkDays = body.linkDays;

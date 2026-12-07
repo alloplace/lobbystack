@@ -77,6 +77,23 @@ describe.skipIf(!client)("the info package library", () => {
     });
   });
 
+  it("keeps the email's text in other languages as a change of its own, and the database takes only the email's languages", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const created = await owner(tx, maple, (actor) => createInfoPackageInTransaction(tx, { ...actor, package: { name: "Move-in package" } }));
+      expect(created.emailTranslations).toEqual({});
+      const french = { fr: { subject: "Votre {{package_name}}", body: "Bonjour {{first_name}}," } };
+      const saved = await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: created.revision, emailTranslations: french } }));
+      expect(saved).toMatchObject({ revision: 2, emailTranslations: french });
+      const [audit] = await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, maple.businessId), eq(auditLogs.eventType, "info_package.updated")));
+      expect(audit?.payload).toMatchObject({ fields: ["emailTranslations"] });
+      const cleared = await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: saved.revision, emailTranslations: {} } }));
+      expect(cleared.emailTranslations).toEqual({});
+      const german = await failure(tx, () => tx.update(infoPackages).set({ emailTranslations: { de: { subject: "Ihr Paket", body: "" } } as never }).where(eq(infoPackages.id, created.id)));
+      expect(german).not.toBeNull();
+    });
+  });
+
   it("takes only the business's own finished package uploads as files, each in one item", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);

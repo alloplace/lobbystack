@@ -1,6 +1,6 @@
-import { boolean, char, index, integer, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, char, index, integer, jsonb, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migrations 0167 and 0168 add for info packages, as 0169 changed them
+// The tables migrations 0167 and 0168 add for info packages, as 0169 and 0170 changed them
 // (docs/features/info-packages.md). index.ts imports this module, through
 // featureTables.ts, before it defines its own tables, so nothing here may read
 // one of them while this module loads: only the references' callbacks, which
@@ -12,6 +12,8 @@ type InfoPackageAudience = "all" | "selected";
 type InfoPackageDeliveryChannel = "call" | "chat" | "dashboard";
 type InfoPackageDeliveryRequest = "asked" | "accepted_offer" | "team" | "test";
 type InfoPackageDeliveryStatus = "requested" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
+/** The email's subject and text in other languages, by interface language (info_packages_email_translations_check). */
+type InfoPackageEmailTranslations = Partial<Record<"en" | "fr" | "es" | "sr", { subject: string; body: string }>>;
 
 /**
  * A package of files and links a receptionist emails to a caller or visitor
@@ -32,6 +34,8 @@ export const infoPackages = pgTable(
     audience: varchar("audience", { length: 16 }).$type<InfoPackageAudience>().default("all").notNull(),
     emailSubject: varchar("email_subject", { length: 150 }).default("").notNull(),
     emailBody: varchar("email_body", { length: 4000 }).default("").notNull(),
+    /** Since 0170: the subject and text in other languages; a language without its own gets the main ones. */
+    emailTranslations: jsonb("email_translations").$type<InfoPackageEmailTranslations>().default({}).notNull(),
     linkDays: integer("link_days").default(30).notNull(),
     attachFiles: boolean("attach_files").default(false).notNull(),
     revision: integer("revision").default(1).notNull(),

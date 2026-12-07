@@ -1,6 +1,6 @@
 # The Info package editor screen in the AlloPlace app
 
-Change a package's name and when it is offered, its files and links, its email, how long its link works and which receptionists offer it, switch it on or pause it, and send yourself a test.
+Change a package's name and when it is offered, its files and links, its email and the same email in other languages, how long its link works and which receptionists offer it, switch it on or pause it, and send yourself a test.
 
 - Where to find it: Sidebar > Agent > Info packages > a package's name
 - Who can use it: Everyone on the team can open a package to read it. Only owners and admins can change it, switch it on or pause it, and send a test.
@@ -18,7 +18,7 @@ Receptionists don't read a package's files to answer questions. To have them ans
 - **Before you switch it on**: A list of what the package still needs, shown until it has everything.
 - **Package**: The package's **Name** and its **When to offer** line.
 - **Files and links**: What the person receives, in order. **Upload a file** adds a PDF, Word, PNG or JPEG file of up to 25 MB; **Add link** adds an address that starts with `https://`. Each item's name can be changed, and the arrows move it up or down. A package holds up to 10 items.
-- **Email**: The email's **Subject** and **Text**, and a **Preview** of them with sample values. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link.
+- **Email**: The email's **Subject** and **Text**, the same in **other languages**, and a **Preview** with sample values. Once the email has another language, **Preview in** shows what someone in each language gets. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link.
 - **Receptionists**: **Every receptionist** offers the package, or only the **Chosen receptionists**. Each receptionist offers up to 10 packages.
 
 ## Package, on the Info package editor screen
@@ -30,6 +30,7 @@ Receptionists don't read a package's files to answer questions. To have them ans
 
 - **Subject** (Sometimes required): Required before the package is switched on. Up to 150 characters.
 - **Text** (Optional): Plain text of up to 4,000 characters. The hint under the box shows three words in double curly brackets you can put in the subject or the text: they become the person's first name when they gave one, the sender name and the package's name when the email goes out.
+- **In other languages** (Optional): A subject and text in English, French, Spanish or Serbian. Someone whose call or chat was in that language gets them; everyone else gets the main subject and text. A language's subject is required once it has text, and the same three words in double curly brackets work in it.
 - **Link works for (days)** (Required): How long the download page works, from 1 to 90 days. It starts at 30.
 - **Attach the files too**: Attaches the files as well as linking them, when they add up to 10 MB or less.
 
@@ -39,6 +40,13 @@ Receptionists don't read a package's files to answer questions. To have them ans
 2. Under **Email**, write the **Subject** and the **Text**, and check them in the **Preview**.
 3. Under **Receptionists**, choose who offers it.
 4. Select **Save**.
+
+## How to add the email in another language, on the Info package editor screen
+
+1. Under **Email**, select **Add a language** and choose the language.
+2. Write its subject and text.
+3. In the **Preview**, choose the language under **Preview in** to check what someone in it gets.
+4. Select **Save**. To send yourself that language's email, leave it chosen under **Preview in** and select **Send a test to me**.
 
 ## How to send yourself a test, on the Info package editor screen
 
@@ -54,6 +62,7 @@ Receptionists don't read a package's files to answer questions. To have them ans
 
 - Removing a file from a package also removes it from links already emailed.
 - A package that is on can't be saved without a subject or without files and links: pause it first.
+- An email goes out in the language of the person's call or chat, or, when it is sent by hand from a contact's page, in the contact's preferred language. When that language isn't English, French, Spanish or Serbian, the email goes in English, and when the person's language isn't known, in the business's. The words the email adds around your text, such as the button and the unsubscribe line, are in that language too.
 - You can send 10 tests a day. Tests don't count toward your plan's package emails, and a draft can be tested once it has a subject and something to send.
 
 ## Why can't I upload a file? (Info package editor screen)

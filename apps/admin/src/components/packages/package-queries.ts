@@ -1,4 +1,4 @@
-import type { InfoPackageAudience, InfoPackageStatus } from "@lobbystack/shared";
+import type { InfoPackageAudience, InfoPackageStatus, InfoPackageTranslations } from "@lobbystack/shared";
 
 import { requestJson } from "@/lib/request-json";
 
@@ -29,6 +29,7 @@ export type PackageRow = {
 export type PackageDetail = PackageRow & {
   emailSubject: string;
   emailBody: string;
+  emailTranslations: InfoPackageTranslations;
   linkDays: number;
   attachFiles: boolean;
   revision: number;

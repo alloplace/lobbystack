@@ -38,6 +38,7 @@ const keysByCode: Record<string, string> = {
   invalid_url: "errors.url",
   invalid_emailSubject: "errors.variables",
   invalid_emailBody: "errors.variables",
+  invalid_emailTranslations: "errors.translations",
   invalid_replyTo: "errors.replyTo",
   invalid_privacyUrl: "errors.privacyUrl",
   invalid_linkDays: "errors.linkDays",

@@ -7,7 +7,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { fillInfoPackageText, INFO_PACKAGE_BODY_MAX_LENGTH, INFO_PACKAGE_LINK_DAYS_MAX, INFO_PACKAGE_NAME_MAX_LENGTH, INFO_PACKAGE_OFFER_WHEN_MAX_LENGTH, INFO_PACKAGE_SUBJECT_MAX_LENGTH, type InfoPackageAudience } from "@lobbystack/shared";
+import { fillInfoPackageText, INFO_PACKAGE_BODY_MAX_LENGTH, INFO_PACKAGE_LINK_DAYS_MAX, INFO_PACKAGE_NAME_MAX_LENGTH, INFO_PACKAGE_OFFER_WHEN_MAX_LENGTH, INFO_PACKAGE_SUBJECT_MAX_LENGTH, infoPackageTextFor, interfaceLocales, intlLocale, normalizeInterfaceLocale, type InfoPackageAudience, type InfoPackageTranslations, type InterfaceLocale } from "@lobbystack/shared";
 
 import { PageSurface } from "@/components/page-surface";
 import { SegmentedChoice } from "@/components/receptionists/audience-field";
@@ -19,21 +19,32 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { requestJson } from "@/lib/request-json";
 import { PackageItemsField, type DraftItem } from "./package-items-field";
 import { packageErrorMessage, TEXT_VARIABLES } from "./package-errors";
 import { fetchPackage, fetchPackageSettings, packageListsQueryKey, packageQueryKey, packageSettingsQueryKey, packageUrl, PACKAGES_PATH, type PackageDetail } from "./package-queries";
+import { languageName, PackageTranslationsField, type DraftTranslation } from "./package-translations-field";
 
 // A package's editor, /agent/packages/<id>: its name and when the
 // receptionist offers it, its files and links, the email's subject and text
-// with a preview, how long links work, whether files are attached too, and
-// which receptionists offer it (docs/features/info-packages.md). As a long
+// with the same in other languages and a preview in each, how long links
+// work, whether files are attached too, and which receptionists offer it
+// (docs/features/info-packages.md). As a long
 // form it repeats its buttons at the bottom. Owners and admins change it;
 // the rest of the team reads it.
 
-type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; linkDays: string; attachFiles: boolean; items: DraftItem[] };
+type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; items: DraftItem[] };
+
+/** The languages' texts as the server keeps them, in the interface's order, so the order they were added in doesn't count as a change. */
+function translationsOf(entries: DraftTranslation[]): InfoPackageTranslations {
+  return Object.fromEntries(interfaceLocales.flatMap((locale) => {
+    const entry = entries.find((one) => one.locale === locale);
+    return entry ? [[locale, { subject: entry.subject, body: entry.body }]] : [];
+  }));
+}
 
 function draftOf(found: PackageDetail): Draft {
   return {
@@ -43,6 +54,10 @@ function draftOf(found: PackageDetail): Draft {
     receptionistIds: found.receptionistIds,
     emailSubject: found.emailSubject,
     emailBody: found.emailBody,
+    translations: interfaceLocales.flatMap((locale) => {
+      const own = found.emailTranslations[locale];
+      return own ? [{ locale, subject: own.subject, body: own.body }] : [];
+    }),
     linkDays: String(found.linkDays),
     attachFiles: found.attachFiles,
     items: found.items.map((item) => ({ key: item.id, id: item.id, kind: item.kind, displayName: item.displayName, ...(item.url ? { url: item.url } : {}), ...(item.file ? { fileName: item.file.fileName, sizeBytes: item.file.sizeBytes } : {}) })),
@@ -58,6 +73,7 @@ function patchOf(draft: Draft, revision: number) {
     receptionistIds: draft.audience === "selected" ? draft.receptionistIds : [],
     emailSubject: draft.emailSubject,
     emailBody: draft.emailBody,
+    emailTranslations: translationsOf(draft.translations),
     linkDays: Number(draft.linkDays),
     attachFiles: draft.attachFiles,
     items: draft.items.map((item) => ({ ...(item.id ? { id: item.id } : item.storageObjectId ? { storageObjectId: item.storageObjectId } : { url: item.url }), displayName: item.displayName })),
@@ -65,7 +81,7 @@ function patchOf(draft: Draft, revision: number) {
 }
 
 export function LivePackageEditor({ packageId }: { packageId: string }) {
-  const { t } = useTranslation(["packages", "agent"]);
+  const { i18n, t } = useTranslation(["packages", "agent"]);
   const queryClient = useQueryClient();
   const { business, businesses } = useActiveBusiness();
   const businessId = business?.businessId;
@@ -73,6 +89,7 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
   const query = useQuery({ queryKey: packageQueryKey(businessId, packageId), queryFn: () => fetchPackage(businessId!, packageId), enabled: Boolean(businessId) });
   const settings = useQuery({ queryKey: packageSettingsQueryKey(businessId), queryFn: () => fetchPackageSettings(businessId!), enabled: Boolean(businessId) });
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [previewLocale, setPreviewLocale] = useState<InterfaceLocale>(() => normalizeInterfaceLocale(i18n.resolvedLanguage ?? i18n.language) ?? "en");
   const saved = query.data?.package;
   useEffect(() => { if (saved) setDraft(draftOf(saved)); }, [saved]);
   const dirty = useMemo(() => Boolean(saved && draft && JSON.stringify(patchOf(draft, 0)) !== JSON.stringify(patchOf(draftOf(saved), 0))), [saved, draft]);
@@ -92,7 +109,7 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
     onError: (error) => { toast.error(packageErrorMessage(error, t)); },
   });
   const test = useMutation({
-    mutationFn: async () => await requestJson<{ sentTo: string }>(`/api/packages/${encodeURIComponent(packageId)}/test?${new URLSearchParams({ businessId: businessId! }).toString()}`, { method: "POST", body: "{}" }),
+    mutationFn: async (locale: InterfaceLocale | null) => await requestJson<{ sentTo: string }>(`/api/packages/${encodeURIComponent(packageId)}/test?${new URLSearchParams({ businessId: businessId! }).toString()}`, { method: "POST", body: JSON.stringify(locale ? { locale } : {}) }),
     onSuccess: ({ sentTo }) => { toast.success(t("toast.testSent", { email: sentTo })); },
     onError: (error) => { toast.error(packageErrorMessage(error, t)); },
   });
@@ -109,7 +126,7 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
       dirty={dirty}
       onAct={(action) => act.mutate(action)}
       onSave={() => save.mutate()}
-      onTest={() => test.mutate()}
+      onTest={() => test.mutate(draft.translations.length ? previewLocale : null)}
       status={saved.status}
     />
   );
@@ -129,7 +146,7 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
         <EditorCard description={t("editor.filesDescription")} title={t("editor.files")}>
           <PackageItemsField businessId={businessId} disabled={!editable} items={draft.items} onChange={(items) => set({ items })} />
         </EditorCard>
-        <EmailCard disabled={!editable} draft={draft} onChange={set} senderName={senderName} />
+        <EmailCard disabled={!editable} draft={draft} onChange={set} onPreviewLocale={setPreviewLocale} previewLocale={previewLocale} senderName={senderName} />
         <AudienceCard businessId={businessId} disabled={!editable} draft={draft} onChange={set} />
         {actions}
       </div>
@@ -200,10 +217,17 @@ function DetailsCard({ draft, onChange, disabled }: SectionProps) {
   );
 }
 
-function EmailCard({ draft, onChange, disabled, senderName }: SectionProps & { senderName: string }) {
-  const { t } = useTranslation("packages");
+type EmailProps = SectionProps & { senderName: string; previewLocale: InterfaceLocale; onPreviewLocale: (locale: InterfaceLocale) => void };
+
+function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPreviewLocale }: EmailProps) {
+  const { i18n, t } = useTranslation("packages");
   const id = useId();
+  const dashboardLocale = i18n.resolvedLanguage ?? i18n.language;
   const values = { first_name: t("editor.sampleFirstName"), business_name: senderName, package_name: draft.name };
+  const languages = draft.translations.length > 0;
+  const translations = translationsOf(draft.translations);
+  const shown = infoPackageTextFor({ subject: draft.emailSubject, body: draft.emailBody }, translations, languages ? previewLocale : null);
+  const ownText = languages && Boolean(translations[previewLocale]?.subject.trim());
   return (
     <EditorCard description={t("editor.emailDescription")} title={t("editor.email")}>
       <Field>
@@ -217,11 +241,22 @@ function EmailCard({ draft, onChange, disabled, senderName }: SectionProps & { s
         </FieldContent>
         <Textarea disabled={disabled} id={`${id}-body`} maxLength={INFO_PACKAGE_BODY_MAX_LENGTH} onChange={(event) => onChange({ emailBody: event.target.value })} rows={6} value={draft.emailBody} />
       </Field>
+      <PackageTranslationsField disabled={disabled} onChange={(next) => onChange({ translations: next })} translations={draft.translations} />
       <div className="rounded-lg bg-muted/50 p-4" data-testid="package-preview">
-        <p className="text-xs font-medium uppercase text-muted-foreground">{t("editor.preview")}</p>
-        <p className="mt-2 font-medium">{fillInfoPackageText(draft.emailSubject, values) || t("editor.noSubject")}</p>
-        <p className="mt-2 whitespace-pre-line text-sm">{fillInfoPackageText(draft.emailBody, values)}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium uppercase text-muted-foreground">{t("editor.preview")}</p>
+          {languages ? (
+            <NativeSelect aria-label={t("editor.previewIn")} onChange={(event) => onPreviewLocale(event.target.value as InterfaceLocale)} size="sm" value={previewLocale}>
+              {interfaceLocales.map((locale) => <NativeSelectOption key={locale} value={locale}>{languageName(locale, dashboardLocale)}</NativeSelectOption>)}
+            </NativeSelect>
+          ) : null}
+        </div>
+        <div lang={ownText ? intlLocale(previewLocale) : undefined}>
+          <p className="mt-2 font-medium">{fillInfoPackageText(shown.subject, values) || t("editor.noSubject")}</p>
+          <p className="mt-2 whitespace-pre-line text-sm">{fillInfoPackageText(shown.body, values)}</p>
+        </div>
         <p className="mt-3 text-xs text-muted-foreground">{t("editor.previewHint")}</p>
+        {languages ? <p className="mt-1 text-xs text-muted-foreground">{t(ownText ? "editor.previewOwnText" : "editor.previewMainText", { language: languageName(previewLocale, dashboardLocale) })}</p> : null}
       </div>
       <div className="grid gap-5 md:grid-cols-2">
         <Field>

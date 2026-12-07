@@ -1,5 +1,6 @@
 import { normalizeEmailAddress } from "./brandLinks";
 import { envFlag } from "./env";
+import { normalizeInterfaceLocale, type InterfaceLocale } from "./locales";
 
 // Info packages: files and links a receptionist emails to a caller or website
 // visitor who asks for them (docs/features/info-packages.md). The limits the
@@ -58,6 +59,24 @@ export function fillInfoPackageText(template: string, values: Record<InfoPackage
     .replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, name: string) => (name in values ? values[name as InfoPackageTextVariable] : whole))
     .replace(/[ \t]+([,.!?;:])/g, "$1")
     .replace(/[ \t]{2,}/g, " ");
+}
+
+/** A package email's own words in one language: its subject and its text, with their variables unfilled. */
+export type InfoPackageText = { subject: string; body: string };
+
+/**
+ * A package's subject and text in other languages
+ * (docs/features/info-packages.md#the-text-in-other-languages), keyed by the
+ * languages the email's fixed words come in. The main text goes to everyone
+ * whose language has none of its own.
+ */
+export type InfoPackageTranslations = Partial<Record<InterfaceLocale, InfoPackageText>>;
+
+/** The text an email in `locale` gets: its language's own, when it has a subject, else the main one. */
+export function infoPackageTextFor(main: InfoPackageText, translations: InfoPackageTranslations | null | undefined, locale: string | null | undefined): InfoPackageText {
+  const language = normalizeInterfaceLocale(locale);
+  const own = language ? translations?.[language] : undefined;
+  return own?.subject.trim() ? own : main;
 }
 
 /** The variables a subject or text uses that aren't one of INFO_PACKAGE_TEXT_VARIABLES. */

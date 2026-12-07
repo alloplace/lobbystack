@@ -1,7 +1,7 @@
 import { and, count, eq } from "drizzle-orm";
 
 import { auditLogs, businesses, calls, contacts, conversations, infoPackageDeliveries, infoPackages, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { cleanInfoPackageFirstName, normalizeEmailAddress, normalizeInterfaceLocale } from "@lobbystack/shared";
+import { cleanInfoPackageFirstName, normalizeEmailAddress, normalizeInterfaceLocale, type InterfaceLocale } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
 import { failure } from "../requestHelpers";
@@ -33,6 +33,15 @@ export async function infoPackagesForCallSummaryInTransaction(tx: DatabaseTransa
 }
 
 export type InfoPackageCallRequest = { packageId: string; email: string | null };
+
+/**
+ * An email's language (docs/features/info-packages.md#the-text-in-other-languages):
+ * the person's when it is known, English when that is a language the emails
+ * don't come in, and the business's when the person's isn't known.
+ */
+export function infoPackageEmailLocale(person: string | null | undefined, business: string | null | undefined): InterfaceLocale {
+  return person ? normalizeInterfaceLocale(person) ?? "en" : normalizeInterfaceLocale(business ?? undefined) ?? "en";
+}
 
 /**
  * Saves the packages a call's summary found the caller asked for and didn't
@@ -73,7 +82,7 @@ export async function recordInfoPackageRequests(context: DomainContext, input: {
         recipientEmail: request.email ? normalizeEmailAddress(request.email) : null,
         recipientHash: null,
         firstName,
-        locale: normalizeInterfaceLocale(call.conversationLocale ?? call.businessLocale) ?? "en",
+        locale: infoPackageEmailLocale(call.conversationLocale, call.businessLocale),
         linkExpiresAt: new Date(now.getTime() + found.linkDays * DAY_MS),
         retentionUntil: new Date(now.getTime() + retentionDays * DAY_MS),
         createdAt: now,
@@ -140,7 +149,10 @@ export async function sendInfoPackageByHandInTransaction(tx: DatabaseTransaction
   }
   if (!input.packageId) throw failure("Choose a package to send.", 400, "invalid_package");
   const [call] = input.callId
-    ? await tx.select({ conversationId: calls.conversationId, contactId: calls.contactId, receptionistId: calls.receptionistId }).from(calls).where(and(eq(calls.businessId, input.businessId), eq(calls.id, input.callId))).limit(1)
+    ? await tx.select({ conversationId: calls.conversationId, contactId: calls.contactId, receptionistId: calls.receptionistId, locale: conversations.locale })
+      .from(calls)
+      .leftJoin(conversations, and(eq(conversations.id, calls.conversationId), eq(conversations.businessId, calls.businessId)))
+      .where(and(eq(calls.businessId, input.businessId), eq(calls.id, input.callId))).limit(1)
     : [];
   if (input.callId && !call) throw failure("That call was not found.", 404, "not_found");
   const contactId = input.contactId ?? call?.contactId ?? null;
@@ -159,7 +171,8 @@ export async function sendInfoPackageByHandInTransaction(tx: DatabaseTransaction
     receptionistId: call?.receptionistId ?? null,
     contactId,
     requestedByUserId: input.actorUserId,
-    locale: normalizeInterfaceLocale(contact?.locale ?? undefined) ?? normalizeInterfaceLocale(business?.locale ?? undefined) ?? "en",
+    // The call's language first: it is the one the person spoke.
+    locale: infoPackageEmailLocale(call?.locale ?? contact?.locale, business?.locale),
     auditEventType: "info_package.sent_by_hand",
   });
 }
