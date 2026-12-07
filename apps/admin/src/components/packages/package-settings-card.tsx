@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { INFO_PACKAGE_CONTACT_LINE_MAX_LENGTH, INFO_PACKAGE_MAILING_ADDRESS_MAX_LENGTH, INFO_PACKAGE_SENDER_NAME_MAX_LENGTH, intlLocale } from "@lobbystack/shared";
 
+import { RequiredMark, RequiredNote } from "@/components/required-mark";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,15 +18,15 @@ import { packageErrorMessage } from "./package-errors";
 import { missingSettings, REQUIRED_SETTINGS, SENDING_SETTINGS_ANCHOR, settingsFieldOfError, settingsProblem, type SettingsField } from "./package-issues";
 import { fetchPackageSettings, packageListsQueryKey, packageSettingsQueryKey, packageSettingsUrl, packagesQueryKey, type PackageSettings } from "./package-queries";
 
-// The Sending settings card on the Info packages page: whose name package
+// The Sending settings card on the Autoresponders page: whose name package
 // emails go out under, where replies go, and the mailing address and contact
 // line anti-spam law asks every message to carry
 // (docs/features/info-packages.md#fill-in-the-sending-settings). A business whose
 // packages bounced or drew complaints is paused; an owner or admin resumes it.
-// Until the three a package can't go out without are filled in and saved, the
-// card says so in red and marks each empty one; a link to #sending-settings,
-// as from a package's editor, brings the card into view with the cursor in
-// the first of them.
+// The three a package can't go out without carry a red asterisk. Until they
+// are filled in and saved, the card says so in red and marks each empty one;
+// a link to #sending-settings, as from a package's editor, brings the card
+// into view with the cursor in the first of them.
 
 type Form = Record<SettingsField, string>;
 
@@ -97,12 +98,13 @@ export function PackageSettingsCard({ businessId, canManage }: { businessId: str
     return (
       <Field data-invalid={Boolean(mark) || undefined}>
         <FieldContent>
-          <FieldLabel htmlFor={`${id}-${name}`}>{t(`settings.${name}`)}</FieldLabel>
+          <FieldLabel htmlFor={`${id}-${name}`}>{t(`settings.${name}`)}{required(name) ? <RequiredMark className="-ml-1" /> : null}</FieldLabel>
           <FieldDescription>{t(`settings.${name}Hint`)}</FieldDescription>
         </FieldContent>
         <Input
           aria-describedby={mark ? `${id}-${name}-error` : undefined}
           aria-invalid={Boolean(mark) || undefined}
+          aria-required={required(name) || undefined}
           disabled={!canManage || save.isPending}
           id={`${id}-${name}`}
           maxLength={max}
@@ -143,6 +145,7 @@ export function PackageSettingsCard({ businessId, canManage }: { businessId: str
             </AlertDescription>
           </Alert>
         ) : null}
+        <RequiredNote text={t("fields.requiredNote")} />
         <div className="grid gap-5 md:grid-cols-2">
           {field("senderName", INFO_PACKAGE_SENDER_NAME_MAX_LENGTH)}
           {field("replyTo", 320, "email")}

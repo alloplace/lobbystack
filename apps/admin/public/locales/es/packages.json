@@ -8,7 +8,7 @@
       "archived": "Paquetes archivados"
     },
     "new": "Nuevo paquete",
-    "navLabel": "Vistas de los paquetes de información",
+    "navLabel": "Vistas de las respuestas automáticas",
     "tabs": {
       "library": "Paquetes",
       "sent": "Enviados"
@@ -185,14 +185,15 @@
     "no_subject": "Escribe el asunto del correo.",
     "no_items": "Agrega al menos un archivo o enlace.",
     "no_receptionists": "Elige al menos una recepcionista.",
-    "settings_incomplete": "Completa la configuración de envío en la página Paquetes de información.",
+    "settings_incomplete": "Completa la configuración de envío en la página Respuestas automáticas.",
     "settings_unsaved": "Guarda la configuración de envío. Hasta que la guardes, solo muestra sugerencias.",
     "settings_missing": "Completa estos campos de la configuración de envío: {{fields}}."
   },
   "fields": {
     "nameMissing": "Ponle un nombre al paquete.",
     "itemName": "Ponle un nombre a cada archivo y enlace.",
-    "linkDays": "Escribe un número entero de días, de 1 a {{max}}."
+    "linkDays": "Escribe un número entero de días, de 1 a {{max}}.",
+    "requiredNote": "Los campos marcados con * son obligatorios."
   },
   "sent": {
     "intro": "Cada correo de paquete: quién recibió qué paquete, desde qué llamada o chat, y si llegó. Un paquete que alguien pidió en una llamada y no recibió espera aquí al equipo. Los envíos se guardan {{days}} días.",
@@ -351,7 +352,7 @@
     "choosePackage": "Elige un paquete",
     "packageMissing": "Elige el paquete que quieres enviar.",
     "noPackages": "Todavía no hay ningún paquete activado.",
-    "openPackages": "Abrir Paquetes de información",
+    "openPackages": "Abrir Respuestas automáticas",
     "packagesUnavailable": "No se pudieron cargar los paquetes.",
     "retry": "Reintentar",
     "email": "Correo electrónico",

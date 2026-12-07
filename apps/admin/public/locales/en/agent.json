@@ -225,7 +225,7 @@
       "description": "Questions your receptionist couldn't answer. Each answer becomes knowledge it uses from then on."
     },
     "packages": {
-      "title": "Info packages",
+      "title": "Autoresponders",
       "description": "Files and links your receptionist emails to people who ask for them."
     },
     "services": {

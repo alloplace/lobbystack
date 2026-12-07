@@ -1,14 +1,14 @@
-# The Info packages screen in the RealInfoBot app
+# The Autoresponders screen in the RealInfoBot app
 
 Keep packages of files and links your receptionists email to callers and website visitors who ask for them, fill in the sending settings, follow every package email in the Sent log, and send the packages callers asked for and didn't get.
 
-- Where to find it: Sidebar > Agent > Info packages
+- Where to find it: Sidebar > Agent > Autoresponders
 - Who can use it: Everyone on the team can see the packages, the sending settings and the Sent log. Only owners and admins can add, switch on, pause, archive, restore or delete a package, change the sending settings or resume sending. Everyone but viewers can send a package again, turn a link off, send or dismiss a request that wasn't sent, and send a package from a contact's or a call's page.
 - Address: https://ca.realinfobot.com/agent/packages, https://ca.realinfobot.com/agent/packages/sent
 
-## What the Info packages screen is for
+## What the Autoresponders screen is for
 
-An info package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files.
+**Autoresponders** is where your info packages are kept. An info package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files.
 
 Each package says when to offer it in one line, and which receptionists offer it. The receptionist only sends a package you made, to an address the person confirmed. In a chat it repeats the typed address and asks whether it's right. On a call it asks the caller to spell the address and reads it back, letter by letter before the @, before it sends.
 
@@ -16,7 +16,7 @@ This screen lists your packages with what each is doing, and holds the **Sending
 
 When a caller asks for a package and doesn't get it, most often because the address wasn't clear on the line, the call's summary leaves a request **Waiting for the team** on the **Sent** tab and on the call's page, with the address heard on the call if there was one. Someone on the team checks the address with the caller and sends it, or dismisses it. Anyone but viewers can also send a package by hand with **Send a package** on a contact's or a call's page.
 
-## What you see on the Info packages screen
+## What you see on the Autoresponders screen
 
 - **Packages and Sent**: The two views at the top. **Packages** shows the library and the sending settings; **Sent** shows every package email. A number beside **Sent** counts the requests waiting for the team.
 - **Plan line**: Under the introduction: how many packages the business keeps, how much room its files use and how many package emails went out this month, each against what your plan allows. A plan without info packages says so instead.
@@ -25,36 +25,36 @@ When a caller asks for a package and doesn't get it, most often because the addr
 - **Packages table**: One row for each package, the newest first. **Package** shows its name, which opens it, and its "When to offer" line. **Status** shows **Draft**, **On**, **Paused** or **Archived**. **Offered by** shows **Every receptionist** or the receptionists chosen. **Files and links** counts its items, and **Sent this month** its emails this month, tests aside.
 - **More options**: The menu at the end of each row, for owners and admins: **Edit**, **Switch on** or **Pause**, **Archive**, and **Delete** for a package that never had an email. An archived package's menu has **Restore**, and **Delete** when it never had an email.
 
-## What you see on the Info packages screen (continued)
+## What you see on the Autoresponders screen (continued)
 
-- **Sending settings**: The card under the table. Every package email goes out under these settings, and no package can be switched on or sent until the sender name, reply-to email and mailing address are filled in and saved. Until then, a red box at the top of the screen and another on the card say so, and each of those fields left empty is marked in red. The suggested sender name and mailing address count only once you save them. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there.
+- **Sending settings**: The card under the table. Every package email goes out under these settings, and no package can be switched on or sent until the sender name, reply-to email and mailing address are filled in and saved. Those three have a red asterisk after their names. Until then, a red box at the top of the screen and another on the card say so, and each of those fields left empty is marked in red. The suggested sender name and mailing address count only once you save them. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there.
 
-## What you see on the Info packages screen (continued)
+## What you see on the Autoresponders screen (continued)
 
 - **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** where it was asked for, a call (which opens the call), a chat on your website or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** to see whether the address doesn't take mail or the mailbox turned the email away for now. The menu at the end of a row has **Send again**, except for a test, and **Turn link off** while the link works. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails.
 - **Show, on Sent**: Above the Sent log: **Every email and request**, or only the requests **Waiting for the team**, with how many there are.
 
-## What you see on the Info packages screen (continued)
+## What you see on the Autoresponders screen (continued)
 
 - **Export CSV, on Sent**: Beside **Show**: saves the rows the log shows, under the choice in **Show**, as a CSV file a spreadsheet opens, with one row for each email or request. Its dates are in the business's time zone, with a copy in UTC. It is greyed out while the log is empty, and everyone on the team can use it.
 - **Send a package**: A button at the top of a contact's page and a call's page, for everyone but viewers. It opens a form to send any package that is on to an address you checked with the person.
 
-## New package, on the Info packages screen
+## New package, on the Autoresponders screen
 
-The form that opens from **New package**.
+The form that opens from **New package**. A red asterisk after a name marks a required field.
 
 - **Name** (Required): What callers and visitors hear and read, such as "Move-in package". Up to 80 characters, and not the name of another package in use.
 - **When to offer** (Optional): One line on when the receptionist offers the package, such as "when someone asks about move-in day, the elevator or building rules". Up to 300 characters.
 
-## Send a package, on the Info packages screen
+## Send a package, on the Autoresponders screen
 
-The form that opens from **Send a package** on a contact's or a call's page, or from **Send** on a request.
+The form that opens from **Send a package** on a contact's or a call's page, or from **Send** on a request. A red asterisk after a name marks a required field.
 
 - **Package** (Required): A package that is on. A request already names its package, so its form has no choice.
 - **Email address** (Required): Where the package goes. It starts as the contact's email, or the address heard on the call. Check it with the person first: a misheard address bounces.
 - **First name** (Optional): The name the email greets the person by: one or two words of letters, with a space, hyphen or apostrophe between them. Leave it empty for no name.
 
-## Sending settings, on the Info packages screen
+## Sending settings, on the Autoresponders screen
 
 - **Sender name** (Required): The name package emails come from, followed by "via" and the app's name. It starts as the business's name.
 - **Reply-to email** (Required): The inbox that gets replies to a package email.
@@ -62,65 +62,65 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 - **Contact line** (Optional): A phone number, email or website people can reach the business at, shown beside the mailing address.
 - **Privacy policy link** (Optional): An address that starts with `https://`, linked from the email and the download page.
 
-## How to get ready to send packages, on the Info packages screen
+## How to get ready to send packages, on the Autoresponders screen
 
-1. Open **Info packages** in the sidebar.
+1. Open **Autoresponders** in the sidebar.
 2. In **Sending settings**, check the **Sender name**, enter a **Reply-to email** and the **Mailing address**, and select **Save settings**.
 
-## How to add a package, on the Info packages screen
+## How to add a package, on the Autoresponders screen
 
 1. Select **New package**.
 2. Enter a **Name** and a **When to offer** line, and select **Add package**.
 3. The package opens as a draft that no receptionist offers. Add its files and links and its email there, then select **Switch on**.
 
-## How to pause a package, on the Info packages screen
+## How to pause a package, on the Autoresponders screen
 
 1. Open **More options** at the end of the package's row and select **Pause**.
 2. Receptionists stop offering it. To offer it again, select **Switch on** in the same menu.
 
-## How to archive a package you no longer offer, on the Info packages screen
+## How to archive a package you no longer offer, on the Autoresponders screen
 
 1. Open **More options** at the end of the package's row and select **Archive**.
 2. Confirm with **Archive**. Links already emailed keep working until they expire.
 
-## How to send a package again, on the Info packages screen
+## How to send a package again, on the Autoresponders screen
 
 1. Select **Sent** at the top of the screen.
 2. Open **More options** at the end of the email's row and select **Send again**. The person gets a new email with a new link.
 
-## How to send a package a caller asked for and didn't get, on the Info packages screen
+## How to send a package a caller asked for and didn't get, on the Autoresponders screen
 
 1. Select **Sent** at the top of the screen. To see only the requests, choose **Waiting for the team** under **Show**.
 2. Open **More options** at the end of the request's row and select **Send**. On the call's page, select **Send** beside the package instead.
 3. Check the **Email address** with the caller, correct it if needed, and select **Send**. The request becomes the team's package email.
 
-## How to dismiss a request, on the Info packages screen
+## How to dismiss a request, on the Autoresponders screen
 
 1. Select **Sent** at the top of the screen.
 2. Open **More options** at the end of the request's row and select **Dismiss**, then confirm with **Dismiss**. Nothing is sent.
 
-## How to send a package from a contact or a call, on the Info packages screen
+## How to send a package from a contact or a call, on the Autoresponders screen
 
 1. Open the contact's page from **Contacts**, or the call's page from **Calls**, and select **Send a package** at the top.
 2. Choose the **Package**, check the **Email address** and the **First name**, and select **Send**.
 
-## How to save the Sent log as a spreadsheet, on the Info packages screen
+## How to save the Sent log as a spreadsheet, on the Autoresponders screen
 
 1. Select **Sent** at the top of the screen. To save only the requests, choose **Waiting for the team** under **Show**.
 2. Select **Export CSV**. The file, named for what it holds and the day, such as `package-emails-2026-12-07.csv`, holds the newest 20,000 rows at most.
 
-## How to stop a link from working, on the Info packages screen
+## How to stop a link from working, on the Autoresponders screen
 
 1. Select **Sent** at the top of the screen.
 2. Open **More options** at the end of the email's row and select **Turn link off**. The email's download page then says the link no longer works.
 
-## How to resume sending after a pause, on the Info packages screen
+## How to resume sending after a pause, on the Autoresponders screen
 
 1. Select **Sent** at the top of the screen and look over the emails marked **Bounced** or **Marked as spam**. An address that bounced was often misheard or mistyped, and a spam mark means someone didn't expect the email.
 2. If a package goes out when nobody asked for it, change its **When to offer** line or pause it.
 3. Select **Packages** at the top of the screen and, under **Sending settings**, select **Resume sending**. Package emails go out again, and the bounces and spam marks that count toward a pause start again from that moment.
 
-## Good to know about the Info packages screen
+## Good to know about the Autoresponders screen
 
 - Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month, and **Settings** > **Usage** shows the month's package emails too. Archived packages don't count, and neither do test emails or emails that weren't sent. In any 24 hours, the business can send a quarter of the month's emails. When either limit is reached, the receptionist offers to take a message instead, and the team gets an alert at most once a day.
 - A package that was ever sent can't be deleted, only archived, so its sends stay in the Sent log. Deleting a package that was never sent takes its waiting requests with it.
@@ -128,70 +128,70 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 - Send a package by hand only to someone who asked for it: the email tells them it came at their request.
 - A request waiting for the team counts toward no limit and none of your plan's emails until someone sends it. A package the team sends, by hand or from a request, goes under the same limits as the receptionist's, except that the team may send the same package to the same address twice in a day, and its email counts in the month's package emails.
 
-## Good to know about the Info packages screen (continued)
+## Good to know about the Autoresponders screen (continued)
 
 - A call or chat gets each package once and two packages at most, and a website visitor can ask for three package emails an hour, in chats and website calls together. The same address gets at most three package emails a day from the business, and the same package once a day unless you send it again. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.
 - Every package email names the business, shows the mailing address and has an unsubscribe link.
 - The Sent log keeps each email for 30 days on the free plan and for a year on paid plans. After that the email leaves the log, but an address that unsubscribed, bounced or marked an email as spam stays blocked.
 - Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Info package emails paused or at their limit** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.
 
-## Good to know about the Info packages screen (continued)
+## Good to know about the Autoresponders screen (continued)
 
 - **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**.
 - Your own systems can read the packages and the Sent log, and send a package as your team does, through the app's API with a key that has the **Info packages** access on **Settings** > **API keys**. A webhook endpoint can also be told each time a package email goes out.
 
-## Why isn't Info packages in the sidebar? (Info packages screen)
+## Why isn't Autoresponders in the sidebar? (Autoresponders screen)
 
-Info packages show only where the app offers them. Where it doesn't, nobody on the team has the **Info packages** link or its screens, whatever their role.
+Autoresponders shows only where the app offers info packages. Where it doesn't, nobody on the team has the **Autoresponders** link or its screens, whatever their role. Where it does, the link is the last one under **Agent**.
 
-## Why can't I see the New package button? (Info packages screen)
+## Why can't I see the New package button? (Autoresponders screen)
 
 Only owners and admins can add packages, and only on a plan that includes them. The plan line under the introduction says when yours doesn't.
 
-## Why does Switch on fail? (Info packages screen)
+## Why does Switch on fail? (Autoresponders screen)
 
 A package needs an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. Open the package: a red box at the top lists what it still needs, and each field to fix is marked in red. When the red box at the top of this screen says package emails can't go out yet, fill in and save the **Sending settings** first.
 
-## Why didn't the receptionist offer a package? (Info packages screen)
+## Why didn't the receptionist offer a package? (Autoresponders screen)
 
 It offers a package when the conversation matches the package's **When to offer** line, the package is on and offered by that receptionist, the sending settings are filled in, package emails aren't paused, and your plan includes them. It offers none on a survey call or chat. A call or chat that started before a change offers what it had when it started.
 
-## Where do I see the package emails from one call? (Info packages screen)
+## Where do I see the package emails from one call? (Autoresponders screen)
 
 On the call's page, under **Call events**: each package, the address it went to and whether it arrived, and each package the caller asked for and didn't get, with **Send**. **Open the Sent tab** opens every package email.
 
-## Why is a request waiting for the team? (Info packages screen)
+## Why is a request waiting for the team? (Autoresponders screen)
 
 The caller asked for a package and the receptionist didn't email it, most often because the address wasn't clear on the line. The address the receptionist heard, if any, was never confirmed: check it with the caller before you select **Send**. A request that isn't needed any more can be dismissed.
 
-## Why can't I see Send a package? (Info packages screen)
+## Why can't I see Send a package? (Autoresponders screen)
 
 Viewers can't send packages, and the button shows only where the app offers info packages. To send from a request, use **Send** on the **Sent** tab or the call's page.
 
-## A package email says Not sent: unsubscribed. What happened? (Info packages screen)
+## A package email says Not sent: unsubscribed. What happened? (Autoresponders screen)
 
 The person used the unsubscribe link in an earlier package email from the business, so no more packages go to that address.
 
-## Why did Send again fail? (Info packages screen)
+## Why did Send again fail? (Autoresponders screen)
 
 The message says why: the address unsubscribed, or its emails bounced; the person already got three package emails today; your plan's package emails for the month are used up; or package emails are paused for the business.
 
-## A package email says Bounced. What happened? (Info packages screen)
+## A package email says Bounced. What happened? (Autoresponders screen)
 
 The person's mail server turned the email away. Hold the pointer over **Bounced** to see why. When the address doesn't take mail, often because it was misheard or mistyped, no package goes to it again from any business. If the person calls or chats again, the receptionist can send the package to the right address. When the mailbox turned the email away for now, such as when it was full, you can select **Send again** later.
 
-## A package email says Not sent: bounced before. What happened? (Info packages screen)
+## A package email says Not sent: bounced before. What happened? (Autoresponders screen)
 
 The email service held it back, because earlier emails to that address bounced or were marked as spam. No package goes to that address again.
 
-## Why are package emails paused? (Info packages screen)
+## Why are package emails paused? (Autoresponders screen)
 
 More than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or 2 emails from the last 7 days were marked as spam. The card under **Sending settings** says which. Look over the **Sent** tab, then an owner or admin selects **Resume sending** on the same card. While sending is paused, the receptionist offers no package.
 
-## Why does a package email stay at Sent? (Info packages screen)
+## Why does a package email stay at Sent? (Autoresponders screen)
 
 The person's mail server hasn't answered yet, which can take up to a few days. Where the app doesn't hear back from the email service, every package email stays at **Sent**, even once it arrived.
 
-## I got an alert that package emails reached their limit. What now? (Info packages screen)
+## I got an alert that package emails reached their limit. What now? (Autoresponders screen)
 
 Your plan's package emails for the month are used up, or the business sent a quarter of them in the last 24 hours. Until the month ends, or the 24 hours pass, the receptionist offers to take a message instead of emailing a package. **Settings** > **Usage** shows what's used, and an owner or admin can move to a plan that includes more on the **Plan** screen.

@@ -53,10 +53,10 @@ describe("the team's Send a package", () => {
 
   it("offers only the packages that are on, starts from the contact's address and first name, and sends for the contact", async () => {
     const { dialog, posts } = await setup();
-    const select = within(dialog).getByLabelText(en.send.package);
+    const select = within(dialog).getByRole("combobox", { name: en.send.package });
     await within(dialog).findByRole("option", { name: "Move-in package" });
     expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual([en.send.choosePackage, "Move-in package"]);
-    expect((within(dialog).getByLabelText(en.send.email) as HTMLInputElement).value).toBe("jane@example.com");
+    expect((within(dialog).getByRole("textbox", { name: en.send.email }) as HTMLInputElement).value).toBe("jane@example.com");
     expect((within(dialog).getByLabelText(en.send.firstName) as HTMLInputElement).value).toBe("Jane");
 
     await userEvent.click(within(dialog).getByRole("button", { name: en.send.submit }));
@@ -72,20 +72,32 @@ describe("the team's Send a package", () => {
     expect(toast.success).toHaveBeenCalledWith("The package is on its way to j•••@example.com.");
   });
 
+  it("puts a red asterisk after the package and the address, which a screen reader hears as required, and none after the first name", async () => {
+    const { dialog } = await setup();
+    expect(within(dialog).getByTestId("required-note").textContent).toBe(en.fields.requiredNote);
+    // Found by the names a screen reader gives, which leave the drawn asterisk out.
+    for (const field of [within(dialog).getByRole("combobox", { name: en.send.package }), within(dialog).getByRole("textbox", { name: en.send.email })] as HTMLInputElement[]) {
+      expect(field.getAttribute("aria-required")).toBe("true");
+      expect(field.labels?.[0]?.textContent).toMatch(/^[^*]+\*$/);
+    }
+    const firstName = within(dialog).getByLabelText(en.send.firstName) as HTMLInputElement;
+    expect(firstName.getAttribute("aria-required")).toBeNull();
+  });
+
   it("sends from a call for the call, and checks the address and the name before sending", async () => {
     const { dialog, posts } = await setup({ target: { kind: "call", callId: "c1", email: null, name: "Dr. Sam" } });
     // A first word that isn't a name isn't offered as one.
     expect((within(dialog).getByLabelText(en.send.firstName) as HTMLInputElement).value).toBe("");
-    await userEvent.selectOptions(await within(dialog).findByLabelText(en.send.package), "p1");
-    await userEvent.type(within(dialog).getByLabelText(en.send.email), "sam at example");
+    await userEvent.selectOptions(await within(dialog).findByRole("combobox", { name: en.send.package }), "p1");
+    await userEvent.type(within(dialog).getByRole("textbox", { name: en.send.email }), "sam at example");
     await userEvent.type(within(dialog).getByLabelText(en.send.firstName), "Sam 2");
     await userEvent.click(within(dialog).getByRole("button", { name: en.send.submit }));
     expect(within(dialog).getByText(en.send.emailInvalid)).toBeTruthy();
     expect(within(dialog).getByText(en.send.firstNameInvalid)).toBeTruthy();
     expect(posts()).toHaveLength(0);
 
-    await userEvent.clear(within(dialog).getByLabelText(en.send.email));
-    await userEvent.type(within(dialog).getByLabelText(en.send.email), "sam@example.com");
+    await userEvent.clear(within(dialog).getByRole("textbox", { name: en.send.email }));
+    await userEvent.type(within(dialog).getByRole("textbox", { name: en.send.email }), "sam@example.com");
     await userEvent.clear(within(dialog).getByLabelText(en.send.firstName));
     await userEvent.type(within(dialog).getByLabelText(en.send.firstName), "Sam");
     await userEvent.click(within(dialog).getByRole("button", { name: en.send.submit }));
@@ -100,7 +112,7 @@ describe("the team's Send a package", () => {
     cleanup();
 
     const refused = await setup({ respond: Response.json({ error: "Package emails are paused for this business.", code: "info_package_paused" }, { status: 409 }) });
-    await userEvent.selectOptions(await within(refused.dialog).findByLabelText(en.send.package), "p1");
+    await userEvent.selectOptions(await within(refused.dialog).findByRole("combobox", { name: en.send.package }), "p1");
     await userEvent.click(within(refused.dialog).getByRole("button", { name: en.send.submit }));
     expect(toast.error).toHaveBeenCalledWith(en.errors.sendingPaused);
     expect(screen.getByRole("dialog")).toBeTruthy();

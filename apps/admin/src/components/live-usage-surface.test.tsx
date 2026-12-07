@@ -150,7 +150,7 @@ describe("info package emails on the usage page", () => {
     clients.push(client);
     client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true }] });
     client.setQueryData(["billing", "business"], { effectivePlan: "starter", limits: builtInBillingPlanLimits.starter, account: { plan: "starter" }, usageStatus: { voiceSecondsUsed: 0, outboundCallAttemptsUsed: 0, alertSmsSegmentsUsed: 0, voiceBlocked: false }, knowledgeStorageBytesUsed: 0 });
-    // The Info packages page's own list, which the usage page shares.
+    // The Autoresponders page's own list, which the usage page shares.
     client.setQueryData(["packages", "business", "list", "current"], data);
     render(<QueryClientProvider client={client}><LiveUsageSurface packages={packages} /></QueryClientProvider>);
   }

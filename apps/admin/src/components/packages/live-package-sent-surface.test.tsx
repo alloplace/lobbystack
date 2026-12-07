@@ -143,7 +143,7 @@ describe("the Sent log", () => {
       const dialog = await screen.findByRole("dialog");
       expect(within(dialog).getByText("Send Move-in package")).toBeTruthy();
       expect(within(dialog).getByText(en.send.emailHeard)).toBeTruthy();
-      const email = within(dialog).getByLabelText(en.send.email);
+      const email = within(dialog).getByRole("textbox", { name: en.send.email });
       expect((email as HTMLInputElement).value).toBe("jo@example.com");
       await userEvent.clear(email);
       await userEvent.type(email, "jo@maple.example");

@@ -7,7 +7,7 @@ import { requirePackagesEnabled } from "@/lib/packages-setting";
 
 export const dynamic = "force-dynamic";
 
-// The Sent log of the Info packages page (docs/features/info-packages.md#the-sent-log):
+// The Sent log of the Autoresponders page (docs/features/info-packages.md#the-sent-log):
 // the business's package emails, and the requests that wait for the team,
 // newest first, 50 at a time. ?cursor= is the page before's nextCursor,
 // ?packageId= keeps one package's, ?callId= one call's, which the call's page

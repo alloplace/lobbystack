@@ -2,14 +2,14 @@ import type { HelpArticle } from "../../types";
 
 const article: HelpArticle = {
   slug: "info-packages",
-  title: "Info packages",
+  title: "Autoresponders",
   section: "agent",
   summary: "Keep packages of files and links your receptionists email to callers and website visitors who ask for them, fill in the sending settings, follow every package email in the Sent log, and send the packages callers asked for and didn't get.",
   screenPaths: ["/agent/packages", "/agent/packages/sent"],
-  location: ["Sidebar", "Agent", "Info packages"],
+  location: ["Sidebar", "Agent", "Autoresponders"],
   access: "Everyone on the team can see the packages, the sending settings and the Sent log. Only owners and admins can add, switch on, pause, archive, restore or delete a package, change the sending settings or resume sending. Everyone but viewers can send a package again, turn a link off, send or dismiss a request that wasn't sent, and send a package from a contact's or a call's page.",
   purpose: [
-    "An info package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files.",
+    "**Autoresponders** is where your info packages are kept. An info package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files.",
     "Each package says when to offer it in one line, and which receptionists offer it. The receptionist only sends a package you made, to an address the person confirmed. In a chat it repeats the typed address and asks whether it's right. On a call it asks the caller to spell the address and reads it back, letter by letter before the @, before it sends.",
     "This screen lists your packages with what each is doing, and holds the **Sending settings** every package email goes out under. **Sent** lists every package email.",
     "When a caller asks for a package and doesn't get it, most often because the address wasn't clear on the line, the call's summary leaves a request **Waiting for the team** on the **Sent** tab and on the call's page, with the address heard on the call if there was one. Someone on the team checks the address with the caller and sends it, or dismisses it. Anyone but viewers can also send a package by hand with **Send a package** on a contact's or a call's page.",
@@ -21,7 +21,7 @@ const article: HelpArticle = {
     { name: "New package", description: "Opens the form for a new package. Only owners and admins see this button, and only on a plan that includes info packages." },
     { name: "Packages table", description: "One row for each package, the newest first. **Package** shows its name, which opens it, and its \"When to offer\" line. **Status** shows **Draft**, **On**, **Paused** or **Archived**. **Offered by** shows **Every receptionist** or the receptionists chosen. **Files and links** counts its items, and **Sent this month** its emails this month, tests aside." },
     { name: "More options", description: "The menu at the end of each row, for owners and admins: **Edit**, **Switch on** or **Pause**, **Archive**, and **Delete** for a package that never had an email. An archived package's menu has **Restore**, and **Delete** when it never had an email." },
-    { name: "Sending settings", description: "The card under the table. Every package email goes out under these settings, and no package can be switched on or sent until the sender name, reply-to email and mailing address are filled in and saved. Until then, a red box at the top of the screen and another on the card say so, and each of those fields left empty is marked in red. The suggested sender name and mailing address count only once you save them. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there." },
+    { name: "Sending settings", description: "The card under the table. Every package email goes out under these settings, and no package can be switched on or sent until the sender name, reply-to email and mailing address are filled in and saved. Those three have a red asterisk after their names. Until then, a red box at the top of the screen and another on the card say so, and each of those fields left empty is marked in red. The suggested sender name and mailing address count only once you save them. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there." },
     { name: "Sent log", description: "Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** where it was asked for, a call (which opens the call), a chat on your website or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** to see whether the address doesn't take mail or the mailbox turned the email away for now. The menu at the end of a row has **Send again**, except for a test, and **Turn link off** while the link works. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails." },
     { name: "Show, on Sent", description: "Above the Sent log: **Every email and request**, or only the requests **Waiting for the team**, with how many there are." },
     { name: "Export CSV, on Sent", description: "Beside **Show**: saves the rows the log shows, under the choice in **Show**, as a CSV file a spreadsheet opens, with one row for each email or request. Its dates are in the business's time zone, with a copy in UTC. It is greyed out while the log is empty, and everyone on the team can use it." },
@@ -30,7 +30,7 @@ const article: HelpArticle = {
   fields: [
     {
       title: "New package",
-      description: "The form that opens from **New package**.",
+      description: "The form that opens from **New package**. A red asterisk after a name marks a required field.",
       fields: [
         { name: "Name", requirement: "required", description: "What callers and visitors hear and read, such as \"Move-in package\". Up to 80 characters, and not the name of another package in use." },
         { name: "When to offer", requirement: "optional", description: "One line on when the receptionist offers the package, such as \"when someone asks about move-in day, the elevator or building rules\". Up to 300 characters." },
@@ -38,7 +38,7 @@ const article: HelpArticle = {
     },
     {
       title: "Send a package",
-      description: "The form that opens from **Send a package** on a contact's or a call's page, or from **Send** on a request.",
+      description: "The form that opens from **Send a package** on a contact's or a call's page, or from **Send** on a request. A red asterisk after a name marks a required field.",
       fields: [
         { name: "Package", requirement: "required", description: "A package that is on. A request already names its package, so its form has no choice." },
         { name: "Email address", requirement: "required", description: "Where the package goes. It starts as the contact's email, or the address heard on the call. Check it with the person first: a misheard address bounces." },
@@ -60,7 +60,7 @@ const article: HelpArticle = {
     {
       title: "Get ready to send packages",
       steps: [
-        "Open **Info packages** in the sidebar.",
+        "Open **Autoresponders** in the sidebar.",
         "In **Sending settings**, check the **Sender name**, enter a **Reply-to email** and the **Mailing address**, and select **Save settings**.",
       ],
     },
@@ -153,8 +153,8 @@ const article: HelpArticle = {
   ],
   troubleshooting: [
     {
-      question: "Why isn't Info packages in the sidebar?",
-      answer: "Info packages show only where the app offers them. Where it doesn't, nobody on the team has the **Info packages** link or its screens, whatever their role.",
+      question: "Why isn't Autoresponders in the sidebar?",
+      answer: "Autoresponders shows only where the app offers info packages. Where it doesn't, nobody on the team has the **Autoresponders** link or its screens, whatever their role. Where it does, the link is the last one under **Agent**.",
     },
     {
       question: "Why can't I see the New package button?",

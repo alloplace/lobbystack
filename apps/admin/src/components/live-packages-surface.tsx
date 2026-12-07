@@ -28,7 +28,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { NativeSelect, NativeSelectOption } from "./ui/native-select";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
-// The Info packages page, /agent/packages: the business's packages of files
+// The Autoresponders page, /agent/packages: the business's packages of files
 // and links a receptionist emails to a caller or visitor who asks for them,
 // what its plan allows, and the sending settings every package email goes out
 // under (docs/features/info-packages.md). Everyone on the team reads it;

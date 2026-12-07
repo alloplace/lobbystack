@@ -51,7 +51,7 @@ export function readInfoPackageEmailsApiFilter(query: URLSearchParams): InfoPack
   };
 }
 
-/** The packages in use, newest first, or the archived ones: as the Info packages page lists them, all in one page. */
+/** The packages in use, newest first, or the archived ones: as the Autoresponders page lists them, all in one page. */
 export async function listInfoPackagesForApi(context: DomainContext, caller: ApiCaller, request: { archived?: boolean | undefined } = {}): Promise<ApiInfoPackage[]> {
   return await inBusiness(context, caller, async (tx) => (await listInfoPackagesInTransaction(tx, { businessId: caller.businessId, view: request.archived ? "archived" : "current" })).map(serializeInfoPackage));
 }

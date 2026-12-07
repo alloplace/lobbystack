@@ -53,7 +53,7 @@ import { useOpenUpgradePlanDialog } from "./upgrade-plan-dialog-context";
 
 type DashboardShellProps = {
   children: React.ReactNode;
-  /** Whether PACKAGES_ENABLED is on, which the layout reads on the server: the Info packages link shows only then. */
+  /** Whether PACKAGES_ENABLED is on, which the layout reads on the server: the Autoresponders link shows only then. */
   packages?: boolean;
   /** Whether SURVEY_ENABLED is on, which the layout reads on the server: the Surveys link shows only then. */
   surveys?: boolean;
@@ -145,10 +145,11 @@ function ReplacementSidebar({ packages, surveys, user }: Pick<DashboardShellProp
     { label: t("agent:sections.receptionists.title"), href: "/agent/receptionists", icon: Headset },
     { label: t("agent:sections.knowledge.title"), href: "/agent/knowledge", icon: BookText },
     { label: t("agent:sections.questions.title"), href: "/agent/questions", icon: MessageCircleQuestionMark },
-    ...(packages ? [{ label: t("agent:sections.packages.title"), href: "/agent/packages", icon: PackageOpen }] : []),
     { label: t("agent:sections.services.title"), href: "/agent/services", icon: Blocks },
     { label: t("agent:sections.rules.title"), href: "/agent/rules", icon: Workflow },
     ...(surveys ? [{ label: t("agent:sections.surveys.title"), href: "/agent/surveys", icon: ListChecks }] : []),
+    // Autoresponders, the info packages, come last: right below Surveys, or below Rules where surveys are off.
+    ...(packages ? [{ label: t("agent:sections.packages.title"), href: "/agent/packages", icon: PackageOpen }] : []),
   ];
   const other: NavigationItem[] = [
     { label: t("nav:items.analytics"), href: "/analytics", icon: ChartColumnIncreasing },

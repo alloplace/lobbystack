@@ -78,7 +78,8 @@ async function setup(found: PackageDetail, options: SetupOptions = {}) {
   return { sent, arrives };
 }
 
-const nameField = () => screen.getByLabelText(en.editor.name) as HTMLInputElement;
+// By the name a screen reader gives: the red asterisk after a required label is drawn only, not read.
+const nameField = () => screen.getByRole("textbox", { name: en.editor.name }) as HTMLInputElement;
 
 describe("the draft in the editor", () => {
   it("keeps what's being typed when the package is fetched again, and saves it on the newest revision when only the status moved", async () => {
@@ -256,10 +257,10 @@ describe("what keeps a package from being sent", () => {
       en.issues.no_receptionists,
       `Fill in these sending settings: Reply-to email. ${en.editor.openSettings}`,
     ]);
-    // The settings are on the Info packages page: the link goes to their card there.
+    // The settings are on the Autoresponders page: the link goes to their card there.
     expect(within(alert).getByRole("link", { name: en.editor.openSettings }).getAttribute("href")).toBe("/agent/packages#sending-settings");
 
-    const subject = screen.getByLabelText(en.editor.subject);
+    const subject = screen.getByRole("textbox", { name: en.editor.subject });
     expect(subject.getAttribute("aria-invalid")).toBe("true");
     expect(described(subject)).toBe(en.issues.no_subject);
     const upload = screen.getByRole("button", { name: en.editor.upload });
@@ -275,9 +276,23 @@ describe("what keeps a package from being sent", () => {
     expect(document.activeElement).toBe(upload);
   });
 
+  it("puts a red asterisk after what the package can't be saved or sent without, which a screen reader hears as required", async () => {
+    await setup(saved({ status: "draft", audience: "selected", receptionistIds: [] }));
+    expect(screen.getByTestId("required-note").textContent).toBe(en.fields.requiredNote);
+    for (const field of [nameField(), screen.getByRole("textbox", { name: en.editor.subject }), screen.getByRole("spinbutton", { name: en.editor.linkDays })] as HTMLInputElement[]) {
+      expect(field.getAttribute("aria-required")).toBe("true");
+      expect(field.labels?.[0]?.textContent).toMatch(/^[^*]+\*$/);
+    }
+    for (const label of [en.editor.offerWhen, en.editor.body]) expect(screen.getByRole("textbox", { name: label }).getAttribute("aria-required")).toBeNull();
+    expect(screen.getByText(en.editor.files).textContent).toBe(`${en.editor.files}*`);
+    // The box of chosen receptionists shows its name now, asterisk and all.
+    expect(screen.getByText(en.editor.receptionists).textContent).toBe(`${en.editor.receptionists}*`);
+    expect(document.querySelector("[aria-haspopup=listbox]")!.getAttribute("aria-required")).toBe("true");
+  });
+
   it("takes a field's mark away as soon as it is filled in, and the list with it", async () => {
     await setup(saved({ status: "draft", emailSubject: "" }));
-    const subject = screen.getByLabelText(en.editor.subject);
+    const subject = screen.getByRole("textbox", { name: en.editor.subject });
     expect(subject.getAttribute("aria-invalid")).toBe("true");
     await userEvent.type(subject, "Your move-in package");
     expect(subject.getAttribute("aria-invalid")).toBeNull();
@@ -313,7 +328,7 @@ describe("what keeps a package from being sent", () => {
     await userEvent.clear(nameField());
     expect(nameField().getAttribute("aria-invalid")).toBe("true");
     expect(described(nameField())).toBe(en.fields.nameMissing);
-    const days = screen.getByLabelText(en.editor.linkDays);
+    const days = screen.getByRole("spinbutton", { name: en.editor.linkDays });
     await userEvent.clear(days);
     await userEvent.type(days, "120");
     expect(described(days)).toBe("Enter a whole number of days from 1 to 90.");
@@ -333,7 +348,7 @@ describe("what keeps a package from being sent", () => {
     const spanishSubject = within(spanish).getByLabelText("Subject in Spanish");
     expect(spanishSubject.getAttribute("aria-invalid")).toBe("true");
     expect(described(spanishSubject)).toBe(en.errors.translations);
-    const subject = screen.getByLabelText(en.editor.subject);
+    const subject = screen.getByRole("textbox", { name: en.editor.subject });
     await userEvent.type(subject, " {{{{name}}");
     expect(described(subject)).toBe("Use only {{first_name}}, {{business_name}} and {{package_name}} in the subject and text.");
     await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);

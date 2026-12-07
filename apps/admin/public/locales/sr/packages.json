@@ -8,7 +8,7 @@
       "archived": "Arhivirani paketi"
     },
     "new": "Novi paket",
-    "navLabel": "Prikazi informativnih paketa",
+    "navLabel": "Prikazi automatskih odgovora",
     "tabs": {
       "library": "Paketi",
       "sent": "Poslato"
@@ -185,14 +185,15 @@
     "no_subject": "Napišite naslov imejla.",
     "no_items": "Dodajte bar jedan fajl ili link.",
     "no_receptionists": "Izaberite bar jednog recepcionera.",
-    "settings_incomplete": "Popunite podešavanja slanja na stranici Informativni paketi.",
+    "settings_incomplete": "Popunite podešavanja slanja na stranici Automatski odgovori.",
     "settings_unsaved": "Sačuvajte podešavanja slanja. Dok ih ne sačuvate, prikazuju samo predloge.",
     "settings_missing": "Popunite ova podešavanja slanja: {{fields}}."
   },
   "fields": {
     "nameMissing": "Dajte paketu ime.",
     "itemName": "Dajte ime svakom fajlu i linku.",
-    "linkDays": "Unesite ceo broj dana, od 1 do {{max}}."
+    "linkDays": "Unesite ceo broj dana, od 1 do {{max}}.",
+    "requiredNote": "Polja označena sa * su obavezna."
   },
   "sent": {
     "intro": "Svaki imejl sa paketom: ko je dobio koji paket, iz kog poziva ili četa, i da li je stigao. Paket koji je pozivalac tražio, a nije dobio, ovde čeka tim. Slanja se čuvaju {{days}} dana.",
@@ -351,7 +352,7 @@
     "choosePackage": "Izaberite paket",
     "packageMissing": "Izaberite paket koji šaljete.",
     "noPackages": "Nijedan paket još nije uključen.",
-    "openPackages": "Otvori informativne pakete",
+    "openPackages": "Otvori automatske odgovore",
     "packagesUnavailable": "Paketi nisu mogli da se učitaju.",
     "retry": "Pokušaj ponovo",
     "email": "Imejl adresa",

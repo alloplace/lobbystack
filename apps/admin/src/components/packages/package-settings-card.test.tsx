@@ -35,7 +35,8 @@ async function setup(settings: Partial<PackageSettings>, canManage = true, refus
   return { saves: () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT") };
 }
 
-const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+// By the name a screen reader gives: the red asterisk after a required label is drawn only, not read.
+const input = (label: string) => screen.getByRole("textbox", { name: label }) as HTMLInputElement;
 const described = (element: Element) => document.getElementById(element.getAttribute("aria-describedby") ?? "")?.textContent;
 
 describe("the sending settings card", () => {
@@ -56,6 +57,19 @@ describe("the sending settings card", () => {
     cleanup();
     await setup({});
     expect(screen.queryByText("Package emails are paused")).toBeNull();
+  });
+
+  it("puts a red asterisk after the three no package email goes without, which a screen reader hears as required", async () => {
+    await setup({});
+    expect(screen.getByTestId("required-note").textContent).toBe(en.fields.requiredNote);
+    for (const name of ["senderName", "replyTo", "mailingAddress"] as const) {
+      expect(input(en.settings[name]).getAttribute("aria-required")).toBe("true");
+      expect(input(en.settings[name]).labels?.[0]?.textContent).toBe(`${en.settings[name]}*`);
+    }
+    for (const name of ["contactLine", "privacyUrl"] as const) {
+      expect(input(en.settings[name]).getAttribute("aria-required")).toBeNull();
+      expect(input(en.settings[name]).labels?.[0]?.textContent).toBe(en.settings[name]);
+    }
   });
 
   it("says in red that package emails can't go out, and marks each required field left empty", async () => {

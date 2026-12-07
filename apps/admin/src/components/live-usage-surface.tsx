@@ -19,7 +19,7 @@ export function LiveUsageSurface({ packages = false }: { packages?: boolean }) {
   const { i18n, t } = useTranslation("settings");
   const { businesses, business } = useActiveBusiness();
   const billing = useQuery({ queryKey: ["billing", business?.businessId], queryFn: () => requestJson<BillingUsageViewModel>(`/api/billing?businessId=${encodeURIComponent(business!.businessId)}`), enabled: Boolean(business?.businessId) });
-  // The Info packages page reads the same list, so either page fills the other's cache.
+  // The Autoresponders page reads the same list, so either page fills the other's cache.
   const packageList = useQuery({ queryKey: packageListQueryKey(business?.businessId, "current"), queryFn: () => fetchPackages(business!.businessId, "current"), enabled: packages && Boolean(business?.businessId) });
   const plan = billing.data?.effectivePlan ?? "free_cloud";
   // The effective plan's allowances, from the billing catalog once one is applied, else the brand's billing.json as the build carries it. Null means custom.

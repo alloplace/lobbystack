@@ -8,7 +8,7 @@ import { useActiveBusiness } from "@/hooks/use-active-business";
 import { cn } from "@/lib/utils";
 import { fetchWaitingPackageRequests, packageRequestsWaitingQueryKey } from "./package-queries";
 
-// The two views of the Info packages page: the library, and the Sent log of
+// The two views of the Autoresponders page: the library, and the Sent log of
 // every package email (docs/features/info-packages.md), which counts the
 // requests from calls that wait for the team.
 

@@ -54,7 +54,7 @@ const article: HelpArticle = {
         { name: "Calendar sync issue", description: "When an appointment can't sync to the calendar and needs attention." },
         { name: "Live call transfer failed", description: "When the receptionist tried to transfer a caller to a person, but the transfer didn't complete." },
         { name: "Webhook endpoint turned off", description: "When the app stops sending events to one of your webhook endpoints because every delivery failed for about a day." },
-        { name: "Info package emails paused or at their limit", description: "Shown where the app offers info packages. When package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Its email has a button that opens **Info packages**." },
+        { name: "Info package emails paused or at their limit", description: "Shown where the app offers info packages. When package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Its email has a button that opens **Autoresponders**." },
       ],
     },
     {

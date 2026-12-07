@@ -70,7 +70,7 @@ export default defineConfig({
       SURVEY_ENABLED: "true",
       // The surveys journey installs a template from the library, which is off unless an operator opts in.
       SURVEY_TEMPLATES_ENABLED: "true",
-      // The info package journeys open the Info packages page from the sidebar, which shows neither unless an operator opts in.
+      // The info package journeys open the Autoresponders page from the sidebar, which shows neither unless an operator opts in.
       PACKAGES_ENABLED: "true",
       DATABASE_URL: roleDatabaseUrl(baseDatabaseUrl, "lobbystack_app", process.env.LOBBYSTACK_APP_PASSWORD ?? replacement.LOBBYSTACK_APP_PASSWORD ?? "app", process.env.LOBBYSTACK_APP_DATABASE_URL),
       LOBBYSTACK_APP_DATABASE_URL: roleDatabaseUrl(baseDatabaseUrl, "lobbystack_app", process.env.LOBBYSTACK_APP_PASSWORD ?? replacement.LOBBYSTACK_APP_PASSWORD ?? "app", process.env.LOBBYSTACK_APP_DATABASE_URL),

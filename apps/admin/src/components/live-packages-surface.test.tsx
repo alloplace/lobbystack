@@ -49,7 +49,7 @@ const menu = async (name: string) => {
   return (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
 };
 
-describe("the Info packages list", () => {
+describe("the Autoresponders page's list of packages", () => {
   // The server keeps a package that was sent for its history, and refuses to delete it.
   it("offers Delete only for a package that was never sent", async () => {
     await setup([row({ id: "p1", name: "Move-in package", everSent: true }), row({ id: "p2", name: "Price list", everSent: false })]);
@@ -68,6 +68,20 @@ describe("the Info packages list", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: en.actions.pause }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(client.getQueryState(["packages", "maple", "package", "p1"])?.isInvalidated).toBe(true);
+  });
+
+  it("is called Autoresponders, as its sidebar link is, and marks the new package's name with a red asterisk", async () => {
+    await setup([row({})]);
+    expect(agent.sections.packages.title).toBe("Autoresponders");
+    expect(screen.getByRole("heading", { name: agent.sections.packages.title })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: en.page.new }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("required-note").textContent).toBe(en.fields.requiredNote);
+    // Found by the name a screen reader gives, which leaves the drawn asterisk out.
+    const name = within(dialog).getByRole("textbox", { name: en.editor.name }) as HTMLInputElement;
+    expect(name.getAttribute("aria-required")).toBe("true");
+    expect(name.labels?.[0]?.textContent).toBe(`${en.editor.name}*`);
+    expect(within(dialog).getByRole("textbox", { name: en.editor.offerWhen }).getAttribute("aria-required")).toBeNull();
   });
 
   // The settings' card is at the bottom of the page, under the packages.

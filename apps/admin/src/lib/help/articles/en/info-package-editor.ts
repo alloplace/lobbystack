@@ -6,7 +6,7 @@ const article: HelpArticle = {
   section: "agent",
   summary: "Change a package's name and when it is offered, its files and links, its email and the same email in other languages, how long its link works and which receptionists offer it, switch it on or pause it, and send yourself a test.",
   screenPaths: ["/agent/packages/{packageId}"],
-  location: ["Sidebar", "Agent", "Info packages", "a package's name"],
+  location: ["Sidebar", "Agent", "Autoresponders", "a package's name"],
   access: "Everyone on the team can open a package to read it. Only owners and admins can change it, switch it on or pause it, and send a test.",
   purpose: [
     "Here you put together what a person receives when they ask for the package: the files and links, in order, and the email's subject and text above the button that opens them.",
@@ -14,7 +14,8 @@ const article: HelpArticle = {
   ],
   areas: [
     { name: "Buttons", description: "At the top of the screen and again at the bottom: **Save**, **Switch on** or **Pause**, and **Send a test to me**, which emails the package to you as a recipient would get it. Save your changes before you switch a package on or send a test." },
-    { name: "Fix these before this package can be sent", description: "A red box under the buttons, there until the package has everything it needs to be switched on and sent: an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. Select an item to go to its field, which is marked in red too. The sending settings are on the Info packages screen: **Open the sending settings** goes to them." },
+    { name: "Fix these before this package can be sent", description: "A red box under the buttons, there until the package has everything it needs to be switched on and sent: an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. Select an item to go to its field, which is marked in red too. The sending settings are on the Autoresponders screen: **Open the sending settings** goes to them." },
+    { name: "Red asterisks", description: "A red asterisk after a field's name, or after **Files and links**, marks what the package can't be saved or sent without: its **Name**, at least one file or link, the **Subject**, how long the link works and, when it is for chosen receptionists, at least one receptionist." },
     { name: "Fields marked in red", description: "A field marked in red says under it what to fix: something the package needs before it can be sent, or a value that keeps it from being saved, such as an empty name, a language's text without a subject or link days outside 1 to 90. The mark goes as soon as the field is fixed. When a save is refused, the field it was refused for is marked with the reason." },
     { name: "Package", description: "The package's **Name** and its **When to offer** line." },
     { name: "Files and links", description: "What the person receives, in order. **Upload a file** adds a PDF, Word, PNG or JPEG file of up to 25 MB; **Add link** adds an address that starts with `https://`. Each item's name can be changed, and the arrows move it up or down. A package holds up to 10 items." },
@@ -88,7 +89,7 @@ const article: HelpArticle = {
     },
     {
       question: "Why does Send a test to me say the package can't be sent yet?",
-      answer: "A test needs an email subject, at least one file or link, and the sending settings filled in and saved. The red box at the top of the package lists what is missing. The sending settings are on the Info packages screen, under the table: until you save them, the sender name and mailing address there are only suggestions, so select **Save settings** even when they look right.",
+      answer: "A test needs an email subject, at least one file or link, and the sending settings filled in and saved. The red box at the top of the package lists what is missing. The sending settings are on the Autoresponders screen, under the table: until you save them, the sender name and mailing address there are only suggestions, so select **Save settings** even when they look right.",
     },
     {
       question: "Why does saving say someone else changed the package?",

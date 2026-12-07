@@ -81,7 +81,7 @@ On a deployment with `PROTECTION_TOKEN`, the access gate lets Resend's calls thr
 ### Check that the webhook works
 
 1. Send a package to each of Resend's test addresses, `delivered@resend.dev`, `bounced@resend.dev` and `complained@resend.dev`, [by hand](../features/info-packages.md#sending-by-hand) from a contact's page or from a website chat. They count against Resend's quota like any email.
-2. Within a minute or so, the **Sent** tab of **Info packages** shows them as **Delivered**, **Bounced** and **Marked as spam**.
+2. Within a minute or so, the **Sent** tab of **Autoresponders** shows them as **Delivered**, **Bounced** and **Marked as spam**.
 3. If they stay **Sent**, open the webhook's page in Resend, which shows the admin's answer to each call:
    - **200**: the call worked.
    - **401**: the secret doesn't match this webhook. Check that it was copied whole and that it is this deployment's webhook.

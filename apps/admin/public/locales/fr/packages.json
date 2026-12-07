@@ -8,7 +8,7 @@
       "archived": "Lots archivés"
     },
     "new": "Nouveau lot",
-    "navLabel": "Vues des lots d'information",
+    "navLabel": "Vues des réponses automatiques",
     "tabs": {
       "library": "Lots",
       "sent": "Envoyés"
@@ -185,14 +185,15 @@
     "no_subject": "Écrivez l'objet du courriel.",
     "no_items": "Ajoutez au moins un fichier ou un lien.",
     "no_receptionists": "Choisissez au moins une réceptionniste.",
-    "settings_incomplete": "Remplissez les paramètres d'envoi sur la page Lots d'information.",
+    "settings_incomplete": "Remplissez les paramètres d'envoi sur la page Réponses automatiques.",
     "settings_unsaved": "Enregistrez les paramètres d'envoi. Tant qu'ils ne sont pas enregistrés, ils ne montrent que des suggestions.",
     "settings_missing": "Remplissez ces paramètres d'envoi : {{fields}}."
   },
   "fields": {
     "nameMissing": "Donnez un nom au lot.",
     "itemName": "Donnez un nom à chaque fichier et à chaque lien.",
-    "linkDays": "Saisissez un nombre entier de jours, de 1 à {{max}}."
+    "linkDays": "Saisissez un nombre entier de jours, de 1 à {{max}}.",
+    "requiredNote": "Les champs marqués d'un * sont obligatoires."
   },
   "sent": {
     "intro": "Chaque courriel de lot : qui a reçu quel lot, depuis quel appel ou chat, et s'il est arrivé. Un lot qu'un appelant a demandé sans le recevoir attend ici l'équipe. Les envois sont conservés {{days}} jours.",
@@ -351,7 +352,7 @@
     "choosePackage": "Choisissez un lot",
     "packageMissing": "Choisissez le lot à envoyer.",
     "noPackages": "Aucun lot n'est encore activé.",
-    "openPackages": "Ouvrir les lots d'information",
+    "openPackages": "Ouvrir les réponses automatiques",
     "packagesUnavailable": "Les lots n'ont pas pu être chargés.",
     "retry": "Réessayer",
     "email": "Adresse courriel",
