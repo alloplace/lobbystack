@@ -70,3 +70,14 @@ it("fails closed when the limiter store is unavailable", async () => {
   expect(response.status).toBe(503);
   expect(mocks.state).not.toHaveBeenCalled();
 });
+
+it("refuses without the Google variables, after the membership check and before any quota or state", async () => {
+  vi.stubEnv("GOOGLE_CLIENT_SECRET", "");
+  const response = await GET(startRequest());
+  expect(response.status).toBe(403);
+  await expect(response.json()).resolves.toEqual({ error: "Google Calendar isn't available on this deployment.", code: "google_calendar_unavailable" });
+  expect(mocks.membership).toHaveBeenCalledTimes(1);
+  expect(mocks.rate).not.toHaveBeenCalled();
+  expect(mocks.state).not.toHaveBeenCalled();
+  expect(mocks.store).not.toHaveBeenCalled();
+});

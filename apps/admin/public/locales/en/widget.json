@@ -88,5 +88,8 @@
     "configLoad": "The widget could not be loaded.",
     "invalidKey": "This widget is not available.",
     "originDenied": "This website is not authorized to load this widget."
+  },
+  "preview": {
+    "sampleQuestion": "Are you open on Saturday?"
   }
 }

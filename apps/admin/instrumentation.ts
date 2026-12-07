@@ -74,6 +74,11 @@ export async function register(): Promise<void> {
   const { surveyTemplateOfferProblem } = await import("./src/lib/survey-template-offer");
   const templateOfferProblem = surveyTemplateOfferProblem(process.env);
   if (templateOfferProblem) logEvent("warn", "survey_templates.offer", templateOfferProblem);
+  // Checked once here, so the log says why the Integrations page offers no Google Calendar. Pages and routes
+  // read the same variables, which can't change while the admin runs.
+  const { googleCalendarStartupNotice } = await import("./src/lib/google-calendar-config");
+  const calendarOff = googleCalendarStartupNotice(process.env);
+  if (calendarOff) logEvent("info", "google_calendar.off", calendarOff);
   const { fleetStatusTokenProblem } = await import("./src/lib/fleet-status");
   const fleetTokenProblem = fleetStatusTokenProblem(process.env);
   if (fleetTokenProblem && process.env.NEXT_PHASE !== "phase-production-build") logEvent("warn", "fleet.status_token_too_short", { detail: fleetTokenProblem });

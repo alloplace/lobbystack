@@ -11,15 +11,26 @@ on:
       - main
       - "releases/**"
       - "develop/**"
+  # By hand on any branch, for when GitHub never starts a pull request's own run:
+  # every job below, on the branch's head.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request or to a development branch cancels the run it
+# replaces: the newer commit holds the older one's changes, so its run checks
+# both. Runs on main and on release branches always finish.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/develop/') }}
 
+# Each check runs once per commit, and the jobs run side by side, so a run takes
+# as long as its longest job (docs/development/README.md, "Know what CI runs").
 jobs:
+  # What needs the whole workspace built: the dependency audit, lint, the
+  # typecheck, the build and what reads its output. The unit tests run beside it
+  # in `tests`.
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -40,9 +51,10 @@ jobs:
       - name: Fail on High advisories in the services' production dependencies
         run: pnpm --filter "@lobbystack/admin..." --filter "@lobbystack/worker..." --filter "@lobbystack/control..." audit --prod --audit-level high
       - run: pnpm test:build-config
-      # Lint comes before anything has generated Next's route types, which is
-      # how the release gate's `pnpm lint` finds the checkout. After the
-      # typecheck it passed here and failed there.
+      # Lint comes before anything has generated Next's route types, so it reads
+      # the checkout as a fresh clone does: after the typecheck it once passed
+      # here and failed on a fresh clone (fork PR #204). Every other package's
+      # `lint` is its typecheck, which the next step runs.
       - run: pnpm --filter @lobbystack/admin --filter @lobbystack/landing --filter @lobbystack/control lint
       - run: pnpm typecheck
       - run: pnpm telemetry:coverage
@@ -55,7 +67,6 @@ jobs:
           status=0
           XDG_CONFIG_HOME="$(mktemp -d)" node packages/cli/dist/bin.js whoami || status=$?
           test "$status" -eq 3
-      - run: pnpm test
       - run: pnpm replacement:telemetry
       - name: Validate Compose config
         run: docker compose --env-file .env.example -f docker-compose.yml config --quiet
@@ -69,14 +80,52 @@ jobs:
             exit 1
           fi
 
-  # The Zapier integration is a standalone npm package on the Node version
-  # Zapier runs (22). Its tests mock every HTTP call.
-  zapier:
+  # Every unit test, once. The admin's, the worker's, db's and domain's suites
+  # run with coverage, and the job publishes its table (AUDIT-021: no floor
+  # yet). The other packages' suites and the scripts' tests run after them,
+  # without it.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The suites import the workspace packages from their dist/.
+      - run: pnpm -r --filter "./packages/**" build
+      - name: Test the admin, the worker, db and domain, measuring coverage
+        id: coverage
+        run: pnpm test:coverage
+      # Runs when the suites above failed too, so one red suite hides no other.
+      - name: Test the other packages and the scripts
+        if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
+        run: |
+          pnpm -r --filter "!@lobbystack/admin" --filter "!@lobbystack/worker" --filter "!@lobbystack/db" --filter "!@lobbystack/domain" test
+          pnpm test:scripts
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: coverage
+          path: |
+            apps/admin/coverage/lcov.info
+            apps/worker/coverage/lcov.info
+            packages/db/coverage/lcov.info
+            packages/domain/coverage/lcov.info
+          retention-days: 14
+
+  # The Zapier and Make apps, which live outside the pnpm workspace. Zapier's is
+  # a standalone npm package whose tests mock every HTTP call. Make's is JSON for
+  # Make's Apps Editor plus a build script, with no dependencies, whose tests
+  # check the files and the build without Make.
+  integrations:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: integrations/zapier
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -84,23 +133,15 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: integrations/zapier/package-lock.json
-      - run: npm ci
-      - run: npm test
-
-  # The Make app is JSON for Make's Apps Editor plus a build script, with no
-  # dependencies. Its tests check the files and the build without Make.
-  make:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
+      - name: Test the Zapier app
+        working-directory: integrations/zapier
+        run: |
+          npm ci
+          npm test
+      - name: Test the Make app
+        if: ${{ !cancelled() }}
         working-directory: integrations/make
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-      - run: npm test
+        run: npm test
 
   database:
     name: database (PostgreSQL ${{ matrix.postgres }})
@@ -190,37 +231,6 @@ jobs:
           LOBBYSTACK_RESET_TEST_DATABASE_URL: postgres://postgres:lobbystack@127.0.0.1:5432/lobbystack_test
         run: pnpm exec vitest run --config scripts/vitest.config.ts scripts/reset-database.integration.test.ts
 
-  # How much of the four suites' code the tests exercise (AUDIT-021). No
-  # threshold: the numbers are published for a month first, and only then do the
-  # measured figures become floors. It stays out of `validate` until then, so a
-  # coverage run never blocks a release.
-  coverage:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 12.15.0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm -r --filter "./packages/**" build
-      - name: Measure and publish coverage
-        run: pnpm test:coverage
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: coverage
-          path: |
-            apps/admin/coverage/lcov.info
-            apps/worker/coverage/lcov.info
-            packages/db/coverage/lcov.info
-            packages/domain/coverage/lcov.info
-          retention-days: 14
-
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -245,17 +255,17 @@ jobs:
   images:
     uses: ./.github/workflows/runtime-images.yml
 
-  # Post-merge certification. Releases wait for it, so production only moves
-  # once every check on the commit has passed. Release and development
-  # branches get it too, so what their deployments build from is certified the
-  # same way, and a failure shows on develop before it reaches a release.
+  # The release gate: the checks only a migrated, seeded database of its own can
+  # run, and Trivy's scan of the repository. A pull request meets it before it
+  # merges, and every push to main, a release branch or a development branch
+  # meets it again on what merged. Releases wait for it, so production only
+  # moves once every check on the commit has passed.
   replacement:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/heads/develop/'))
     uses: ./.github/workflows/replacement-platform.yml
 
   validate:
     if: always()
-    needs: [checks, zapier, make, database, e2e, images]
+    needs: [checks, tests, integrations, database, e2e, images, replacement]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

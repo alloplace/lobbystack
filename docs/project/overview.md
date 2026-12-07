@@ -45,7 +45,7 @@ The old `production` branch was rewritten on 2026-10-09 and deleted on 2026-10-1
 
 1. Branch from `main` and open a pull request into `main`. Use the template's Summary, Testing and Docs sections.
 2. Update the docs in the same pull request: `docs/` is the project's source of truth ([how this folder works](../README.md#keep-this-folder-true)).
-3. CI runs on every pull request and every push to `main`, to a release branch such as `releases/r2` or to a development branch such as `develop/r2`: checks, database, end-to-end, Zapier, Make and images, about 10 minutes. CodeQL runs beside it on pushes to those branches and on pull requests into them. A new push to a pull request cancels its running checks. Pushes to those branches also run the replacement validation, 13 to 20 minutes. Pushes to `alloplace/r1` run nothing.
+3. CI runs on every pull request and every push to `main`, to a release branch such as `releases/r2` or to a development branch such as `develop/r2`: checks, tests, database, end-to-end, integrations, images and the release gate (`replacement-validate`), side by side, about 8 minutes ([what each job checks](../development/README.md#know-what-ci-runs)). CodeQL runs beside it on pushes to those branches and on pull requests into them. A new push to a pull request or to a development branch cancels the run it replaces. Pushes to `alloplace/r1` run nothing.
 4. Merge only when CI is green. The maintainer merges, or says when to. The merge is a merge commit, "Merge pull request #N from devresponse/&lt;branch&gt;", pushed to `alloplace/r1` and then `main`.
 5. After the deploy, check the version line, then do any steps the pull request lists for after the deploy. The open ones are in [open items](open-items.md).
 
@@ -57,7 +57,7 @@ Three CI checks fail a pull request on things it didn't change:
 - CodeQL fails it on any new high alert. Keep backtracking regular expressions, such as `/\/+$/`, away from request values.
 - Since fork PR #170, the checks job's dependency audit fails it on any High or Critical advisory in what the admin and the worker run, the workspace packages they use included (`pnpm audit --prod`). Raise the package's override in `pnpm-workspace.yaml` to the first fixed version, with a comment naming the advisory, and change only that package in `pnpm-lock.yaml` ([guide 7.22](../deployment/guide/part-7-operations.md#722-upgrade-pinned-versions)).
 
-If GitHub never starts a pull request's CI because it never works out whether the pull request can merge, dispatch the `replacement-platform.yml` workflow on the branch with the target `replacement-validate`. It runs `main`'s validation on the branch in about 20 minutes, without staging secrets or image pushes. Merging on that run instead of the pull request's own CI needs the maintainer's word each time.
+If GitHub never starts a pull request's CI because it never works out whether the pull request can merge, start CI by hand on the branch: `gh workflow run ci.yml --ref <branch>`, or **Run workflow** on the CI workflow's page once `main`'s copy of the file allows it. It runs every job a pull request runs, the release gate included, on the branch's head rather than on its merge with the target, in about 8 minutes, without staging secrets or image pushes. Merging on that run instead of the pull request's own CI needs the maintainer's word each time.
 
 ## Find your way around the code
 

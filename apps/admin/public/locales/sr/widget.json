@@ -90,5 +90,8 @@
     "configLoad": "Vidžet nije mogao da se učita.",
     "invalidKey": "Ovaj vidžet nije dostupan.",
     "originDenied": "Ovaj sajt nema dozvolu da učita ovaj vidžet."
+  },
+  "preview": {
+    "sampleQuestion": "Da li radite subotom?"
   }
 }
