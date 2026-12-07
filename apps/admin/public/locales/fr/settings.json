@@ -1012,7 +1012,11 @@
       "lastSyncState": "État de la dernière synchronisation",
       "lastSyncOk": "Sain",
       "syncNeedsAttention": "Attention requise",
-      "discoveryFailed": "L’accès au calendrier ou sa synchronisation n’a pas pu être vérifié. Réessayez la synchronisation ou reconnectez votre compte Google."
+      "discoveryFailed": "L’accès au calendrier ou sa synchronisation n’a pas pu être vérifié. Réessayez la synchronisation ou reconnectez votre compte Google.",
+      "unavailable": "Indisponible",
+      "unavailableDescription": "Google Calendar n'est pas configuré pour {{appName}}, alors cette connexion ne peut pas se synchroniser.",
+      "unavailableBookings": "D'ici là, la réceptionniste ne peut pas consulter ce calendrier, alors elle note les coordonnées et l'heure souhaitée de chaque appelant pour que votre équipe fixe le rendez-vous. Déconnectez-le pour qu'elle réserve de nouveau selon vos heures d'ouverture.",
+      "unavailableConnect": "Google Calendar n'est pas configuré pour {{appName}}, alors il ne peut pas être connecté."
     },
     "zapier": {
       "title": "Connecter Zapier",

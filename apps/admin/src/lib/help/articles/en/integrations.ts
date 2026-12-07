@@ -10,16 +10,16 @@ const article: HelpArticle = {
   access: "Everyone on the team can open Integrations. Only owners and admins can connect, change or disconnect an integration. For everyone else the buttons are greyed out.",
   purpose: [
     "Integrations links the app to the tools your business already uses, so bookings, calls and messages reach them without anyone copying them by hand. Each tool has a card with a button to connect or manage it.",
-    "Google Calendar works both ways. Your AI receptionist doesn't book over the busy events on the calendar you choose, and every appointment that is booked, moved or cancelled is added to, changed on or removed from that calendar. When the business has several AI agents, they all use the same calendar.",
+    "Google Calendar works both ways. Your AI receptionist doesn't book over the busy events on the calendar you choose, and every appointment that is booked, moved or cancelled is added to, changed on or removed from that calendar. When the business has several AI agents, they all use the same calendar. The **Google Calendar** card appears only when Google Calendar is set up for your app.",
     "The **Webhooks** card leads to the screen that sends events to your own systems. The **Zapier** and **Make** cards appear only when your app has its own Zapier integration or Make app. If you don't see them, they aren't offered for your app, and you can still connect other tools with webhooks and API keys.",
   ],
   areas: [
     { name: "Needs attention", description: "A red banner at the top, shown to owners and admins, when the app can't confirm it still has access to your Google calendar or the last sync failed. It asks you to retry the sync or reconnect your Google account." },
-    { name: "Google Calendar", description: "The card's button shows the state of the connection: **Connect** when no Google account is connected, **Synchronizing** while the app reads a calendar you just chose, **Connected** while an account is connected and its last sync didn't fail, and **Reconnect Google** when the last sync failed and the connection needs fixing. **Connected** shows as soon as you connect an account, but nothing syncs until you choose a calendar. **Connect** takes you to Google to sign in. The others open the **Google Calendar** dialog." },
+    { name: "Google Calendar", description: "Shown only when Google Calendar is set up for your app, or when your business connected a calendar before. The card's button shows the state of the connection: **Connect** when no Google account is connected, **Synchronizing** while the app reads a calendar you just chose, **Connected** while an account is connected and its last sync didn't fail, **Reconnect Google** when the last sync failed and the connection needs fixing, and **Unavailable** when your business connected a calendar but Google Calendar isn't set up for your app any more, so it can't sync. **Connected** shows as soon as you connect an account, but nothing syncs until you choose a calendar. **Connect** takes you to Google to sign in. The others open the **Google Calendar** dialog." },
     { name: "Webhooks", description: "**Manage** opens the **Webhooks** screen, where you send calls, bookings and messages to your own tools." },
     { name: "Zapier", description: "Shown only when your app has its own Zapier integration, which connects the app to thousands of other apps without code. **Connect** opens the **Connect Zapier** dialog." },
     { name: "Make", description: "Shown only when your app has its own Make app, for visual scenarios that connect the app to your other apps. **Connect** opens the **Connect Make** dialog." },
-    { name: "Google Calendar dialog", description: "Shows a warning when the connection needs attention, titled **Needs attention** or **Reconnect required**, with **Refresh** to try the sync again while the account is still connected. Below it you choose the **Google calendar**. At the bottom, **Disconnect** removes the connection and **Reconnect Google** signs in to Google again. If no account is connected yet, the dialog shows **Connect Google** instead." },
+    { name: "Google Calendar dialog", description: "Shows a warning when the connection needs attention, titled **Needs attention** or **Reconnect required**, with **Refresh** to try the sync again while the account is still connected. Below it you choose the **Google calendar**. At the bottom, **Disconnect** removes the connection and **Reconnect Google** signs in to Google again. If no account is connected yet, the dialog shows **Connect Google** instead. When the card says **Unavailable**, the dialog only says why the connection can't sync and offers **Disconnect**." },
     { name: "Connect Zapier and Connect Make dialogs", description: "Each says what Zaps or scenarios can do and lists three steps: open the app in Zapier or Make, create an API key with **Create a key for Zapier** or **Create a key for Make**, and sign in from Zapier or Make with that key. A note at the bottom says when they can book appointments." },
   ],
   fields: [
@@ -120,7 +120,15 @@ const article: HelpArticle = {
     },
     {
       question: "I see \"Request failed.\" when I connect, refresh, choose a calendar or disconnect. What can I do?",
-      answer: "The app couldn't finish the request, for example because Google didn't answer in time. Reload the page and try again a little later. If **Connect** keeps failing this way, Google Calendar may not be available for your app yet, so contact support.",
+      answer: "The app couldn't finish the request, for example because Google didn't answer in time. Reload the page and try again a little later. If it keeps failing, contact support.",
+    },
+    {
+      question: "I don't see Google Calendar. Why?",
+      answer: "The **Google Calendar** card appears only when Google Calendar is set up for your app. Without it, the app has no way to reach Google, so there is nothing to connect, and your receptionist books from your **Opening hours** and the appointments already made. Contact support if you need Google Calendar.",
+    },
+    {
+      question: "The Google Calendar card says Unavailable. What does it mean?",
+      answer: "Your business connected a Google calendar earlier, but Google Calendar isn't set up for your app now, so the connection can't sync. While a calendar is chosen, your receptionist can't check it, so it takes each caller's details and preferred time for your team to book. Select **Unavailable**, then **Disconnect**, to have your receptionist book from your **Opening hours** again. Or keep the connection and contact support: it syncs again once Google Calendar is set up again.",
     },
     {
       question: "I see \"Too many calendar authorization attempts. Please try again later.\" What can I do?",

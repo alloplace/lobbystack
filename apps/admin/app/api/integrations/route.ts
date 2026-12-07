@@ -7,6 +7,7 @@ import { SecretBox } from "@lobbystack/providers";
 import { billingProviderNames, billingProviderOf } from "@lobbystack/shared";
 import { asApiResponse, businessIdFromRequest, jsonError, readJson, requireApiSession, withOperatorTransaction } from "@/lib/api-helpers";
 import { createDomainContext, createWorkerDomainContext } from "@/lib/domain-context";
+import { GOOGLE_CALENDAR_UNAVAILABLE, googleCalendarConfigured } from "@/lib/google-calendar-config";
 import { googleCalendarProvider } from "@/lib/google-calendar-provider";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,9 @@ export async function GET(request: Request) {
       const googleConnection = calendar.find((connection) => connection.provider === "google");
       let calendarOptions: Array<{ id: string; summary: string; primary: boolean; accessRole?: string; selected: boolean }> = [];
       let discoveryError: string | null = null;
-      if (googleConnection) {
+      // Without the Google variables there is nothing to ask Google with: the page shows a connection made before
+      // as not set up, instead of a discovery failure.
+      if (googleConnection && googleCalendarConfigured()) {
         try {
           calendarOptions = await calendarDiscovery(session.user.id, businessId, googleConnection.id);
         } catch (error) {
@@ -73,6 +76,7 @@ export async function PATCH(request: Request) {
     if (!businessId || !body.connectionId || (!body.calendarId && body.staffId === undefined)) return jsonError("businessId, connectionId, and calendarId or staffId are required.", 400);
     if (body.calendarId) {
       await withOperatorTransaction(request, async () => undefined, { minimumRole: "business_admin" });
+      if (!googleCalendarConfigured()) return jsonError(GOOGLE_CALENDAR_UNAVAILABLE, 403, "google_calendar_unavailable");
       const options = await calendarDiscovery(session.user.id, businessId, body.connectionId);
       const selected = options.find((option) => option.id === body.calendarId?.trim());
       if (!selected || !["owner", "writer"].includes(selected.accessRole ?? "")) return jsonError("Select a calendar you can write to.", 400);
@@ -89,6 +93,8 @@ export async function POST(request: Request) {
     const businessId = businessIdFromRequest(request);
     const body = await readJson(request) as { connectionId?: string };
     if (!businessId || !body.connectionId) return jsonError("businessId and connectionId are required.", 400);
+    // A sync needs Google too; disconnecting (DELETE) doesn't, so it works either way.
+    if (!googleCalendarConfigured()) return jsonError(GOOGLE_CALENDAR_UNAVAILABLE, 403, "google_calendar_unavailable");
     await refreshCalendar(createDomainContext(), { userId: session.user.id, businessId, connectionId: body.connectionId });
     return NextResponse.json({ ok: true });
   } catch (error) { return asApiResponse(error); }
