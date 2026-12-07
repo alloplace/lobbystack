@@ -220,6 +220,7 @@ import { reportServerError } from "../error-reporting";
 import { createDomainContext } from "../domain-context";
 import { enforceFixedWindow, fixedWindowLimit } from "../fixed-window-limit";
 import { calendarSigningConfigured, createCalendarConnectLink } from "../google-calendar-oauth";
+import { GOOGLE_CALENDAR_UNAVAILABLE, googleCalendarConfigured } from "../google-calendar-config";
 import { googleCalendarProvider } from "../google-calendar-provider";
 import { checkPhoneNumberSearchLimit } from "../phone-number-search-limit";
 import { checkPromoCodeLimit } from "../promo-code-limit";
@@ -339,12 +340,12 @@ function requireStarterKnowledge(): void {
   if (!isStarterKnowledgeEnabled()) throw new PublicApiError(403, "forbidden", "Industry starter knowledge isn't available on this deployment.");
 }
 
-const googleCalendarUnavailable = () => new PublicApiError(403, "forbidden", "Google Calendar isn't available on this deployment.");
+const googleCalendarUnavailable = () => new PublicApiError(403, "forbidden", GOOGLE_CALENDAR_UNAVAILABLE);
 
 /** Refuses where Google Calendar isn't set up: the OAuth client, and ENCRYPTION_KEY for the tokens the callback stores. Returns that key. */
 function requireGoogleCalendar(): string {
   const encryptionKey = process.env.ENCRYPTION_KEY;
-  if (!encryptionKey || !process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET || !process.env.GOOGLE_REDIRECT_URI) throw googleCalendarUnavailable();
+  if (!encryptionKey || !googleCalendarConfigured()) throw googleCalendarUnavailable();
   return encryptionKey;
 }
 

@@ -100,3 +100,17 @@ it("fails closed when the limiter store is unavailable", async () => {
   expect(response.status).toBe(503);
   expect(mocks.session).not.toHaveBeenCalled();
 });
+
+it("sends a sign-in begun before the Google variables went away to the integrations page, without touching its state", async () => {
+  const state = createCalendarOAuthState({ userId: "user-1", businessId: "business" });
+  vi.stubEnv("APP_BASE_URL", "https://app.example.test");
+  vi.stubEnv("GOOGLE_REDIRECT_URI", "");
+  const response = await GET(callback(state));
+  expect(response.status).toBe(307);
+  expect(response.headers.get("location")).toBe("https://app.example.test/integrations?calendar=google&status=unavailable");
+  expect(mocks.rate).not.toHaveBeenCalled();
+  expect(mocks.session).not.toHaveBeenCalled();
+  expect(mocks.consume).not.toHaveBeenCalled();
+  expect(mocks.exchange).not.toHaveBeenCalled();
+  expect(mocks.connect).not.toHaveBeenCalled();
+});

@@ -439,7 +439,7 @@ These optional variables are added by hand in Railway, or with `railway-vars.mjs
 | `FEEDBACK_TO_EMAIL` | admin | Dashboard feedback isn't emailed | An address |
 | `EMAIL_REPLY_TO` | worker | Replies go to `EMAIL_FROM` | An address |
 | `PUBLIC_API_RATE_LIMIT_PER_MINUTE` | admin | 120 requests a minute per API key | A number |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | admin, and the worker refers to them | No Google Calendar | Redirect: `${{APP_BASE_URL}}/api/calendar/google/callback`. Never make a new client: connected calendars would be cut off |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | admin, and the worker refers to them | No Google Calendar: **Integrations** shows no card for it, and the admin logs `google_calendar.off` as it starts ([calendar](../features/timezone-and-calendar.md#offer-google-calendar-only-where-it-is-set-up)) | Redirect: `${{APP_BASE_URL}}/api/calendar/google/callback`. Never make a new client: connected calendars would be cut off |
 | `GOOGLE_MAPS_EMBED_API_KEY` | admin | No map on public profile pages | `AIza…`, not secret |
 | `FIRECRAWL_API_KEY` | worker | No website import | `fc-…` |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST`, `POSTHOG_API_KEY`, `POSTHOG_HOST` | admin; worker | No dashboard analytics, and product events pile up in the database | Set by the script unless `POSTHOG=no` ([PostHog](#posthog-unless-posthogno)) |
