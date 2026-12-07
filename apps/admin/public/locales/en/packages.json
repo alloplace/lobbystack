@@ -252,6 +252,33 @@
       "title": "Dismiss the request for {{packageName}}?",
       "description": "The request leaves the Sent tab and the call's page, and nothing is sent. The call's transcript still shows what the caller asked for.",
       "confirm": "Dismiss"
+    },
+    "export": {
+      "button": "Export CSV",
+      "reading_one": "Reading {{count}} row",
+      "reading_other": "Reading {{count}} rows",
+      "failed": "The export didn't finish. Try again in a moment.",
+      "cut": "The file holds the newest {{limit}} rows, so older ones aren't in it.",
+      "columns": {
+        "date": "Date ({{zone}})",
+        "dateUtc": "Date (UTC)",
+        "package": "Package",
+        "email": "Email",
+        "firstName": "First name",
+        "from": "From",
+        "request": "Request",
+        "status": "Status",
+        "reason": "Reason",
+        "downloads": "Downloads",
+        "link": "Link",
+        "callId": "Call ID",
+        "chatId": "Chat ID"
+      },
+      "link": {
+        "on": "On",
+        "off": "Off",
+        "expired": "Expired"
+      }
     }
   },
   "errors": {

@@ -1606,6 +1606,8 @@
       "knowledge_write": "Dodavanje, izmena i brisanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "surveys_read": "Čitanje anketa, njihovih pitanja i dobijenih odgovora",
       "surveys_write": "Dodavanje, izmena, objavljivanje, pauziranje, arhiviranje i brisanje anketa, i izbor njihovih recepcionera",
+      "packages_read": "Čitanje informativnih paketa i evidencije poslatog",
+      "packages_write": "Slanje informativnog paketa imejlom nekoj osobi",
       "billing_manage": "Pregled plana, podešavanje limita potrošnje i pokretanje plaćanja",
       "phone_numbers_manage": "Pretraga, kupovina, zamena i oslobađanje brojeva telefona",
       "team_manage": "Pozivanje i uklanjanje članova tima, promena uloga i predaja firme",
@@ -1645,7 +1647,8 @@
       "message_taken": "Recepcioner je primio poruku za Vaš tim",
       "contact_created": "Dodat je novi kontakt",
       "survey_response_completed": "Odgovor na anketu je završen i spreman za čitanje",
-      "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu"
+      "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu",
+      "info_package_sent": "Informativni paket je poslat imejlom"
     },
     "create": {
       "action": "Dodaj endpoint",

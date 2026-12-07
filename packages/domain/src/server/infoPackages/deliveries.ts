@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 
 import { auditLogs, businesses, emailSuppressions, infoPackageDeliveries, infoPackageItems, infoPackageSettings, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
-import type { InfoPackageDeliveryChannel, InfoPackageDeliveryRequest, InfoPackageDeliveryStatus } from "@lobbystack/shared";
+import type { InfoPackageDeliveryChannel, InfoPackageDeliveryRequest, InfoPackageDeliveryStatus, InfoPackageLinkState } from "@lobbystack/shared";
 
 import { failure } from "../requestHelpers";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from "./sending";
@@ -12,8 +12,6 @@ import type { InfoPackageLinkToken, InfoPackageUnsubscribeToken } from "./tokens
 // acts as a member of the business; the download and unsubscribe pages, which
 // strangers open, run as the worker in the business their token names, after
 // its MAC was checked (tokens.ts).
-
-export type InfoPackageLinkState = "on" | "off" | "expired";
 
 export type InfoPackageDeliveryView = {
   id: string;
@@ -30,6 +28,10 @@ export type InfoPackageDeliveryView = {
   statusReason: string | null;
   callId: string | null;
   conversationId: string | null;
+  contactId: string | null;
+  receptionistId: string | null;
+  /** The language of the email's own words, one of the interface's four. */
+  locale: string;
   downloads: number;
   linkState: InfoPackageLinkState;
   linkExpiresAt: Date;
@@ -51,6 +53,9 @@ const columns = {
   statusReason: infoPackageDeliveries.statusReason,
   callId: infoPackageDeliveries.callId,
   conversationId: infoPackageDeliveries.conversationId,
+  contactId: infoPackageDeliveries.contactId,
+  receptionistId: infoPackageDeliveries.receptionistId,
+  locale: infoPackageDeliveries.locale,
   downloads: infoPackageDeliveries.downloads,
   linkDisabledAt: infoPackageDeliveries.linkDisabledAt,
   linkExpiresAt: infoPackageDeliveries.linkExpiresAt,
@@ -76,11 +81,13 @@ function encodeCursor(row: { createdAt: Date; id: string }): string {
   return Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString("base64url");
 }
 
+/** The page a cursor starts after; a 400 invalid_cursor for one this list didn't give. */
 function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string } | null {
   if (!cursor) return null;
   const [at, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
   const createdAt = new Date(at ?? "");
-  return id && /^[0-9a-f-]{36}$/i.test(id) && Number.isFinite(createdAt.getTime()) ? { createdAt, id } : null;
+  if (id && /^[0-9a-f-]{36}$/i.test(id) && Number.isFinite(createdAt.getTime())) return { createdAt, id };
+  throw failure("That cursor isn't one this list gave.", 400, "invalid_cursor");
 }
 
 /** The business's package emails, newest first, 50 at a time; `cursor` is the page before's nextCursor. `status` keeps one status, such as the requests waiting for the team. */
@@ -99,6 +106,12 @@ export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransac
   const page = rows.slice(0, limit);
   const last = page.at(-1);
   return { deliveries: page.map((row) => view(row, now)), nextCursor: rows.length > limit && last ? encodeCursor(last) : null };
+}
+
+/** One package email as the Sent log shows it, or null for one the business doesn't have. */
+export async function getInfoPackageDeliveryInTransaction(tx: DatabaseTransaction, input: { businessId: string; deliveryId: string }, now: Date = new Date()): Promise<InfoPackageDeliveryView | null> {
+  const [row] = await selectRows(tx, and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId)), 1);
+  return row ? view(row, now) : null;
 }
 
 async function requireDelivery(tx: DatabaseTransaction, businessId: string, deliveryId: string) {

@@ -9,6 +9,7 @@ import { ENTRY_LINK_LABEL_MAX_LENGTH, entryLinkStatuses, knowledgeAudiences, MAX
 import { appointmentChangeVerificationModes, bookingModes, CONTACT_PASSCODE_DEFAULT_LENGTH, CONTACT_PASSCODE_LOCK_ATTEMPTS, CONTACT_PASSCODE_MAX_LENGTH, CONTACT_PASSCODE_MIN_LENGTH, isContactPasscode, isGuessableContactPasscode, RECEPTIONIST_INSTRUCTIONS_MAX_LENGTH, RECEPTIONIST_TEXT_MAX_LENGTH, RULE_CONTENT_CALL_MAX_LENGTH, RULE_TITLE_MAX_LENGTH, RULES_MAX, transferModes } from "../receptionist";
 import { widgetPositions } from "../widget";
 import { CONTACT_PASSCODES_MAX_PER_REQUEST, KNOWLEDGE_UPLOAD_MAX_BYTES, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, webhookEventTypes, weekdays } from "./constants";
+import { apiInfoPackageEmailSchema } from "./packageSchemas";
 import { id, nullableTimestamp, timestamp } from "./primitives";
 import { apiSurveyResponseCohortAssignedSchema, apiSurveyResponseSchema } from "./surveySchemas";
 import { apiBillingCodeTopUpCreateSchema, apiBillingCodeTopUpSchema, apiBillingTopUpSchema, requireTopUpGives } from "./topUpSchemas";
@@ -1622,6 +1623,7 @@ export const apiWebhookEventSchemas = {
   "contact.created": eventEnvelope("contact.created", apiContactSchema),
   "survey_response.completed": eventEnvelope("survey_response.completed", apiSurveyResponseSchema),
   "survey_response.cohort_assigned": eventEnvelope("survey_response.cohort_assigned", apiSurveyResponseCohortAssignedSchema),
+  "info_package.sent": eventEnvelope("info_package.sent", apiInfoPackageEmailSchema),
 } as const;
 
 export const apiWebhookTestEventSchema = eventEnvelope(WEBHOOK_TEST_EVENT_TYPE, z.object({ endpoint_id: id, message: z.string() }));

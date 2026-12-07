@@ -256,6 +256,34 @@
       "title": "Écarter la demande de {{packageName}} ?",
       "description": "La demande quitte l'onglet Envoyés et la page de l'appel, et rien n'est envoyé. La transcription de l'appel montre toujours ce que l'appelant a demandé.",
       "confirm": "Écarter"
+    },
+    "export": {
+      "button": "Exporter en CSV",
+      "reading_one": "Lecture de {{count}} ligne",
+      "reading_many": "Lecture de {{count}} lignes",
+      "reading_other": "Lecture de {{count}} lignes",
+      "failed": "L'export ne s'est pas terminé. Réessayez dans un instant.",
+      "cut": "Le fichier contient les {{limit}} lignes les plus récentes : les plus anciennes n'y sont pas.",
+      "columns": {
+        "date": "Date ({{zone}})",
+        "dateUtc": "Date (UTC)",
+        "package": "Lot",
+        "email": "Courriel",
+        "firstName": "Prénom",
+        "from": "Depuis",
+        "request": "Demande",
+        "status": "État",
+        "reason": "Raison",
+        "downloads": "Téléchargements",
+        "link": "Lien",
+        "callId": "ID de l'appel",
+        "chatId": "ID du clavardage"
+      },
+      "link": {
+        "on": "Actif",
+        "off": "Désactivé",
+        "expired": "Expiré"
+      }
     }
   },
   "errors": {

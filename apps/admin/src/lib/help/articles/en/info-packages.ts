@@ -24,6 +24,7 @@ const article: HelpArticle = {
     { name: "Sending settings", description: "The card under the table. Every package email goes out under these settings, and a package can't be switched on until the sender name, reply-to email and mailing address are filled in. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there." },
     { name: "Sent log", description: "Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** where it was asked for, a call (which opens the call), a chat on your website or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** to see whether the address doesn't take mail or the mailbox turned the email away for now. The menu at the end of a row has **Send again**, except for a test, and **Turn link off** while the link works. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails." },
     { name: "Show, on Sent", description: "Above the Sent log: **Every email and request**, or only the requests **Waiting for the team**, with how many there are." },
+    { name: "Export CSV, on Sent", description: "Beside **Show**: saves the rows the log shows, under the choice in **Show**, as a CSV file a spreadsheet opens, with one row for each email or request. Its dates are in the business's time zone, with a copy in UTC. It is greyed out while the log is empty, and everyone on the team can use it." },
     { name: "Send a package", description: "A button at the top of a contact's page and a call's page, for everyone but viewers. It opens a form to send any package that is on to an address you checked with the person." },
   ],
   fields: [
@@ -115,6 +116,13 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "Save the Sent log as a spreadsheet",
+      steps: [
+        "Select **Sent** at the top of the screen. To save only the requests, choose **Waiting for the team** under **Show**.",
+        "Select **Export CSV**. The file, named for what it holds and the day, such as `package-emails-2026-12-07.csv`, holds the newest 20,000 rows at most.",
+      ],
+    },
+    {
       title: "Stop a link from working",
       steps: [
         "Select **Sent** at the top of the screen.",
@@ -140,6 +148,7 @@ const article: HelpArticle = {
     "The Sent log keeps each email for 30 days on the free plan and for a year on paid plans. After that the email leaves the log, but an address that unsubscribed, bounced or marked an email as spam stays blocked.",
     "Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Info package emails paused or at their limit** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.",
     "**Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**.",
+    "Your own systems can read the packages and the Sent log, and send a package as your team does, through the app's API with a key that has the **Info packages** access on **Settings** > **API keys**. A webhook endpoint can also be told each time a package email goes out.",
   ],
   troubleshooting: [
     {
@@ -199,7 +208,7 @@ const article: HelpArticle = {
       answer: "Your plan's package emails for the month are used up, or the business sent a quarter of them in the last 24 hours. Until the month ends, or the 24 hours pass, the receptionist offers to take a message instead of emailing a package. **Settings** > **Usage** shows what's used, and an owner or admin can move to a plan that includes more on the **Plan** screen.",
     },
   ],
-  related: ["info-package-editor", "knowledge", "questions", "usage", "notifications"],
+  related: ["info-package-editor", "knowledge", "questions", "usage", "notifications", "api-keys", "webhooks"],
 };
 
 export default article;

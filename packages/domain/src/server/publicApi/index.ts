@@ -5,6 +5,8 @@ export * from "./knowledgeSearch";
 export * from "./operations";
 export * from "./operatorBilling";
 export * from "./packCheckouts";
+export * from "./packageResources";
+export * from "./packages";
 export * from "./platformKeys";
 export { serializePublicProfile } from "./publicProfileFields";
 export * from "./resources";

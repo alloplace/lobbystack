@@ -1606,6 +1606,8 @@
       "knowledge_write": "Agregar, editar y eliminar entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "surveys_read": "Leer las encuestas, sus preguntas y las respuestas recibidas",
       "surveys_write": "Agregar, editar, publicar, pausar, archivar y eliminar encuestas, y elegir sus recepcionistas",
+      "packages_read": "Leer los paquetes de información y el registro de enviados",
+      "packages_write": "Enviar un paquete de información por correo a alguien",
       "billing_manage": "Ver el plan, fijar el límite de gasto e iniciar pagos",
       "phone_numbers_manage": "Buscar, comprar, reemplazar y liberar números de teléfono",
       "team_manage": "Invitar y quitar miembros del equipo, cambiar roles y entregar el negocio",
@@ -1645,7 +1647,8 @@
       "message_taken": "La recepcionista tomó un mensaje para su equipo",
       "contact_created": "Se agregó un nuevo contacto",
       "survey_response_completed": "Una respuesta a una encuesta terminó y está lista para leerse",
-      "survey_response_cohort_assigned": "Una respuesta a una encuesta entró en una cohorte"
+      "survey_response_cohort_assigned": "Una respuesta a una encuesta entró en una cohorte",
+      "info_package_sent": "Se envió por correo un paquete de información"
     },
     "create": {
       "action": "Agregar endpoint",

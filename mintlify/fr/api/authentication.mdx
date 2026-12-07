@@ -71,6 +71,8 @@ Chaque point de terminaison, sauf `GET /me`, exige une portée. Une clé qui ne 
 | `knowledge:write` | `POST /knowledge`, `PATCH` et `DELETE` sur `/knowledge/{entry_id}`, `POST /knowledge/sources`, `PATCH` et `DELETE` sur `/knowledge/sources/{source_id}`, `POST /knowledge/sources/{source_id}/expand`, `/retry` et `/cancel`, `POST /knowledge/uploads` et `POST /knowledge/uploads/{upload_id}/complete` |
 | `surveys:read` | `GET /surveys`, `GET /surveys/{survey_id}`, `GET /surveys/{survey_id}/responses`, `GET /surveys/{survey_id}/responses/{response_id}` |
 | `surveys:write` | `POST /surveys`, `PATCH` et `DELETE` sur `/surveys/{survey_id}`, `POST /surveys/{survey_id}/publish`, `/pause`, `/resume`, `/archive` et `/restore` |
+| `packages:read` | `GET /packages`, `GET /packages/{package_id}`, `GET /package-emails`, `GET /package-emails/{email_id}` |
+| `packages:write` | `POST /packages/{package_id}/send` |
 | `billing:manage` | `GET` et `PATCH /billing`, `GET /billing/plans`, `POST /billing/checkout`, `GET /billing/checkout/{checkout_id}` et, avec la clé de plateforme d'un opérateur, `POST` et `DELETE /billing/managed-plan`, `DELETE /billing/promo-plan`, `GET /billing/catalog`, `GET` et `POST /billing/catalog/runs`, `POST /billing/catalog/polar-links`, `GET` et `POST /billing/codes`, et `DELETE /billing/codes/{code_id}` |
 | `phone_numbers:manage` | `GET /phone-numbers`, `POST /phone-numbers/search`, `POST /phone-numbers/claims`, `GET /phone-numbers/claims/{claim_id}`, `DELETE /phone-numbers/{phone_number_id}` et `POST /phone-numbers/{phone_number_id}/replace` |
 | `team:manage` | `GET /team`, `POST /team/invitations`, `DELETE /team/invitations/{invitation_id}`, `PATCH` et `DELETE` sur `/team/members/{membership_id}`, `POST /team/claim-link` |

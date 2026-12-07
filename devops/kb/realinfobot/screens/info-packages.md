@@ -33,6 +33,7 @@ When a caller asks for a package and doesn't get it, most often because the addr
 ## What you see on the Info packages screen (continued)
 
 - **Show, on Sent**: Above the Sent log: **Every email and request**, or only the requests **Waiting for the team**, with how many there are.
+- **Export CSV, on Sent**: Beside **Show**: saves the rows the log shows, under the choice in **Show**, as a CSV file a spreadsheet opens, with one row for each email or request. Its dates are in the business's time zone, with a copy in UTC. It is greyed out while the log is empty, and everyone on the team can use it.
 - **Send a package**: A button at the top of a contact's page and a call's page, for everyone but viewers. It opens a form to send any package that is on to an address you checked with the person.
 
 ## New package, on the Info packages screen
@@ -100,6 +101,11 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 1. Open the contact's page from **Contacts**, or the call's page from **Calls**, and select **Send a package** at the top.
 2. Choose the **Package**, check the **Email address** and the **First name**, and select **Send**.
 
+## How to save the Sent log as a spreadsheet, on the Info packages screen
+
+1. Select **Sent** at the top of the screen. To save only the requests, choose **Waiting for the team** under **Show**.
+2. Select **Export CSV**. The file, named for what it holds and the day, such as `package-emails-2026-12-07.csv`, holds the newest 20,000 rows at most.
+
 ## How to stop a link from working, on the Info packages screen
 
 1. Select **Sent** at the top of the screen.
@@ -125,6 +131,10 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 - The Sent log keeps each email for 30 days on the free plan and for a year on paid plans. After that the email leaves the log, but an address that unsubscribed, bounced or marked an email as spam stays blocked.
 - Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Info package emails paused or at their limit** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.
 - **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**.
+
+## Good to know about the Info packages screen (continued)
+
+- Your own systems can read the packages and the Sent log, and send a package as your team does, through the app's API with a key that has the **Info packages** access on **Settings** > **API keys**. A webhook endpoint can also be told each time a package email goes out.
 
 ## Why isn't Info packages in the sidebar? (Info packages screen)
 

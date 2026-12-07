@@ -71,6 +71,8 @@ Cada endpoint, salvo `GET /me`, requiere un permiso (scope). Una clave sin ese p
 | `knowledge:write` | `POST /knowledge`, `PATCH` y `DELETE` en `/knowledge/{entry_id}`, `POST /knowledge/sources`, `PATCH` y `DELETE` en `/knowledge/sources/{source_id}`, `POST /knowledge/sources/{source_id}/expand`, `/retry` y `/cancel`, `POST /knowledge/uploads` y `POST /knowledge/uploads/{upload_id}/complete` |
 | `surveys:read` | `GET /surveys`, `GET /surveys/{survey_id}`, `GET /surveys/{survey_id}/responses`, `GET /surveys/{survey_id}/responses/{response_id}` |
 | `surveys:write` | `POST /surveys`, `PATCH` y `DELETE` en `/surveys/{survey_id}`, `POST /surveys/{survey_id}/publish`, `/pause`, `/resume`, `/archive` y `/restore` |
+| `packages:read` | `GET /packages`, `GET /packages/{package_id}`, `GET /package-emails`, `GET /package-emails/{email_id}` |
+| `packages:write` | `POST /packages/{package_id}/send` |
 | `billing:manage` | `GET` y `PATCH /billing`, `GET /billing/plans`, `POST /billing/checkout`, `GET /billing/checkout/{checkout_id}` y, con la clave de plataforma de un operador, `POST` y `DELETE /billing/managed-plan`, `DELETE /billing/promo-plan`, `GET /billing/catalog`, `GET` y `POST /billing/catalog/runs`, `POST /billing/catalog/polar-links`, `GET` y `POST /billing/codes`, y `DELETE /billing/codes/{code_id}` |
 | `phone_numbers:manage` | `GET /phone-numbers`, `POST /phone-numbers/search`, `POST /phone-numbers/claims`, `GET /phone-numbers/claims/{claim_id}`, `DELETE /phone-numbers/{phone_number_id}` y `POST /phone-numbers/{phone_number_id}/replace` |
 | `team:manage` | `GET /team`, `POST /team/invitations`, `DELETE /team/invitations/{invitation_id}`, `PATCH` y `DELETE` en `/team/members/{membership_id}`, `POST /team/claim-link` |

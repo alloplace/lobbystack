@@ -12,6 +12,10 @@ export type InfoPackageStatus = (typeof INFO_PACKAGE_STATUSES)[number];
 export const INFO_PACKAGE_AUDIENCES = ["all", "selected"] as const;
 export type InfoPackageAudience = (typeof INFO_PACKAGE_AUDIENCES)[number];
 
+/** What keeps a package from being switched on. */
+export const INFO_PACKAGE_ISSUES = ["no_subject", "no_items", "no_receptionists", "settings_incomplete"] as const;
+export type InfoPackageIssue = (typeof INFO_PACKAGE_ISSUES)[number];
+
 export const INFO_PACKAGE_NAME_MAX_LENGTH = 80;
 export const INFO_PACKAGE_OFFER_WHEN_MAX_LENGTH = 300;
 export const INFO_PACKAGE_SUBJECT_MAX_LENGTH = 150;
@@ -142,6 +146,10 @@ export type InfoPackageDeliveryChannel = (typeof INFO_PACKAGE_DELIVERY_CHANNELS)
 
 export const INFO_PACKAGE_DELIVERY_REQUESTS = ["asked", "accepted_offer", "team", "test"] as const;
 export type InfoPackageDeliveryRequest = (typeof INFO_PACKAGE_DELIVERY_REQUESTS)[number];
+
+/** Whether a package email's link opens its documents: on, turned off by the team, or past its days. */
+export const INFO_PACKAGE_LINK_STATES = ["on", "off", "expired"] as const;
+export type InfoPackageLinkState = (typeof INFO_PACKAGE_LINK_STATES)[number];
 
 export const INFO_PACKAGE_REQUEST_EVIDENCE_MAX_LENGTH = 500;
 

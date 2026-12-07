@@ -19,6 +19,7 @@ Webhooks send an HTTPS `POST` to your URL when something happens in a business, 
 | `contact.created` | A new contact appears, from a call, a text, a booking, the website widget or the API. | Contact | `contacts:read` |
 | `survey_response.completed` | A survey's conversation ends, whether the respondent answered every question, stopped part-way or declined. | Survey response | `surveys:read` |
 | `survey_response.cohort_assigned` | A survey response joins a cohort when it ends. You get one event for each cohort. | Survey response, with `cohort` | `surveys:read` |
+| `info_package.sent` | An info package's email goes out, whether the AI receptionist sent it during a call or chat, or your team or the API sent it. | Package email | `packages:read` |
 
 `data` has the same shape as the matching API resource. For example, `GET /appointments` returns the objects an `appointment.booked` event carries, so a list endpoint doubles as sample data.
 
@@ -31,6 +32,10 @@ Webhooks send an HTTPS `POST` to your URL when something happens in a business, 
 A phone call's response ends once. A website chat's response can end more than once, because a visitor who stopped can continue. Both events then arrive again with the same `data.id`. A visitor can also correct an answer after the survey ended, which can move the response into another cohort and send `survey_response.cohort_assigned` for it. Keep one record for each response and replace it when a newer event arrives.
 
 `data.contact` names the respondent only when they agreed to a follow-up. Otherwise it's `null`.
+
+### Package email events
+
+`info_package.sent` carries the email as `GET /package-emails/{email_id}` returns it, with `data.status` set to `sent`. LobbyStack sends it once for each email, when the email service takes it, and never for a test email your team sends itself. Whether the email then arrived, bounced or was marked as spam changes `data.status` to `delivered`, `bounced` or `complained` without another event, so read the email again with `GET /package-emails/{email_id}` when you need to know. `data.request` says who wanted it: `asked` and `accepted_offer` for a caller or visitor, `team` for your team and the API.
 
 ## Add an endpoint
 

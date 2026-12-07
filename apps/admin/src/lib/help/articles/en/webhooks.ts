@@ -4,12 +4,12 @@ const article: HelpArticle = {
   slug: "webhooks",
   title: "Webhooks",
   section: "manage",
-  summary: "Send finished calls, bookings, messages taken, new contacts and survey responses to your own systems as they happen, and check each delivery in a log.",
+  summary: "Send finished calls, bookings, messages taken, new contacts, survey responses and info package emails to your own systems as they happen, and check each delivery in a log.",
   screenPaths: ["/integrations/webhooks"],
   location: ["Sidebar", "Manage", "Integrations", "Manage on the Webhooks card"],
   access: "Only owners and admins can see and manage webhooks. Everyone else sees a message saying so, and for them the **Manage** button on the **Webhooks** card is greyed out.",
   purpose: [
-    "A webhook tells another system about something that just happened in your business. When a call ends, an appointment is booked, moved or cancelled, your AI receptionist takes a message, a new contact is added, or a survey response ends or joins a cohort, the app sends the details to an address you choose, such as your CRM, an automation tool or your own server.",
+    "A webhook tells another system about something that just happened in your business. When a call ends, an appointment is booked, moved or cancelled, your AI receptionist takes a message, a new contact is added, a survey response ends or joins a cohort, or an info package is emailed to someone, the app sends the details to an address you choose, such as your CRM, an automation tool or your own server.",
     "Each address that receives events is an endpoint. You choose which events each endpoint gets, and every request is signed with the endpoint's own secret, so the receiving system can check that it really came from the app.",
     "Setting up the receiving side usually needs a developer, or a tool that gives you a webhook address to paste here. Once it runs, the delivery log shows the events sent and whether they arrived, and lets you send an event again.",
     "When the business has several AI agents, each endpoint receives the events of all of them. The details of a call or of a message taken say which receptionist it was.",
@@ -30,12 +30,12 @@ const article: HelpArticle = {
       fields: [
         { name: "Endpoint URL", requirement: "required", description: "The address that receives the events, such as `https://example.com/webhooks`. It must start with `https://` and be reachable by anyone on the internet. Local and private network addresses, and addresses with a user name or password in them, are refused." },
         { name: "Description", requirement: "optional", description: "A note to tell your endpoints apart, such as CRM sync. Up to 200 characters." },
-        { name: "Events to send", requirement: "required", description: "The events this endpoint receives. Tick at least one. A new endpoint starts with all eight ticked." },
+        { name: "Events to send", requirement: "required", description: "The events this endpoint receives. Tick at least one. A new endpoint starts with all nine ticked." },
       ],
     },
     {
       title: "Events to send",
-      description: "Each event shows its name, as it appears in requests and in the delivery log, with what it means. The request carries the details of the call, appointment, message, contact or survey response as they were when it happened.",
+      description: "Each event shows its name, as it appears in requests and in the delivery log, with what it means. The request carries the details of the call, appointment, message, contact, survey response or package email as they were when it happened.",
       fields: [
         { name: "A call ended and its summary is ready", description: "Sent as `call.completed` once the call's summary is saved." },
         { name: "An appointment was booked", description: "Sent as `appointment.booked`." },
@@ -45,6 +45,7 @@ const article: HelpArticle = {
         { name: "A new contact was added", description: "Sent as `contact.created`." },
         { name: "A survey response ended and is ready to read", description: "Sent as `survey_response.completed` when a survey's conversation ends, whether the respondent answered every question, stopped part-way or declined. The details say which, and whether it was a test conversation or a repeat." },
         { name: "A survey response joined a cohort", description: "Sent as `survey_response.cohort_assigned` for each cohort a response joins when it ends. The details name the cohort and carry the whole response. Responses a survey already has when a cohort's rule is added or changed aren't sent." },
+        { name: "An info package was emailed to someone", description: "Sent as `info_package.sent` when an info package's email goes out, whether the receptionist sent it during a call or chat or your team sent it by hand. The details name the package and carry the address, the first name, and the call, chat and contact it came from. A test email from the package's editor isn't sent." },
       ],
     },
     {
@@ -131,6 +132,7 @@ const article: HelpArticle = {
     "The details of a survey response name the respondent only when they agreed to a follow-up, as the survey's results do.",
     "A survey response from a call ends once. One from a website chat can end more than once, because a visitor who stopped can go on. Each time it ends, and each time it then joins a cohort, the event is sent again with the same response ID, so the receiving system can keep one record for each response.",
     "When a visitor corrects an answer after a chat's survey has ended and no new question comes up, no new event is sent unless the response joins another cohort.",
+    "An info package's email is sent as an event once, when it goes out. Whether it then arrived, bounced or was marked as spam shows in its status on the **Sent** tab of **Info packages**, which the API reads too.",
     "Endpoints added through the app's API, or by a Zap or a Make scenario, appear here too. A Zap's or scenario's endpoint has a description that starts with `Zapier:` or `Make:`, and deleting it stops that Zap or scenario from receiving events.",
     "When a business is handed over to a new owner, the endpoints set up by the person who handed it over, or by a partner, are turned **Off**, without the red warning. Check where each one sends events before you turn it back on.",
     "Don't rotate the secret of an endpoint whose description starts with `Zapier:`. The Zap checks each event with the secret it got when it was turned on and ignores events signed with a new one. Turn the Zap off and on again instead, which gives it a new endpoint.",
@@ -181,7 +183,7 @@ const article: HelpArticle = {
       answer: "Fix the receiving system and check it with **Send test event**. Then turn the endpoint back on with its switch, open **Delivery log** and send the events that failed again with **Resend** on their rows. Send them again only once the endpoint is on, because an event sent again to an endpoint that is off is skipped. Events that happened while it was off weren't kept for it and can't be sent.",
     },
   ],
-  related: ["integrations", "api-keys", "survey-results", "notifications", "team"],
+  related: ["integrations", "api-keys", "survey-results", "info-packages", "notifications", "team"],
   keywords: ["webhook endpoint", "callbacks", "event notifications", "HTTP POST", "signing secret", "delivery log", "resend", "CRM sync", "automation", "real time events", "Standard Webhooks"],
 };
 

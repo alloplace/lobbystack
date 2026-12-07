@@ -104,7 +104,8 @@ const requestNotFound = () => failure("That request was not found. Someone may h
 
 export type InfoPackageHandSend = {
   businessId: string;
-  actorUserId: string;
+  /** Who on the team sent it; null for an API key, which writes its own audit row. */
+  actorUserId: string | null;
   /** The address the team checked with the person. */
   email: string;
   firstName?: string | null | undefined;

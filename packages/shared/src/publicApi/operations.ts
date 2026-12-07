@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEFAULT_APP_NAME } from "../branding";
+import { INFO_PACKAGE_DELIVERY_STATUSES } from "../infoPackages";
 import { SURVEY_RESULTS_NONE, surveyResponseChannels } from "../surveys/results";
 
 import { BUSINESS_HEADER, CONTACT_PASSCODES_MAX_PER_REQUEST, PUBLIC_API_AVAILABILITY_MAX_DAYS, PUBLIC_API_DEFAULT_PAGE_SIZE, PUBLIC_API_DEFAULT_RATE_LIMIT_PER_MINUTE, PUBLIC_API_MAX_PAGE_SIZE, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, businessApiKeyScopes, webhookEventScope, webhookEventTypes, type ApiKeyScope, type BusinessApiKeyScope, type WebhookEventType } from "./constants";
@@ -116,6 +117,7 @@ import {
   apiWidgetKeyUpdateSchema,
 } from "./schemas";
 import { apiStarterIndustrySchema, apiStarterKnowledgeApplySchema, apiStarterKnowledgeRemovedSchema, apiStarterKnowledgeSchema, apiStarterKnowledgeUpgradeCreateSchema, apiStarterKnowledgeUpgradeSchema } from "./starterKnowledgeSchemas";
+import { apiInfoPackageDetailSchema, apiInfoPackageEmailSchema, apiInfoPackageSchema, apiInfoPackageSendSchema } from "./packageSchemas";
 import { apiSurveyCreateSchema, apiSurveyDetailSchema, apiSurveyPublishSchema, apiSurveyResponseSchema, apiSurveySchema, apiSurveyUpdateSchema } from "./surveySchemas";
 import { apiBillingTopUpCreateSchema, apiBillingTopUpSchema, apiTopUpCheckoutCreateSchema, apiTopUpCheckoutSchema } from "./topUpSchemas";
 
@@ -154,6 +156,14 @@ const pageParams: Param[] = [
 ];
 
 /** What narrows a survey's responses, as the filters of its results page do. */
+/** What narrows the package emails, as the Sent log's filters do. */
+const packageEmailFilterParams: Param[] = [
+  { name: "package_id", in: "query", description: "Only this package's emails, from GET /packages.", schema: { type: "string", format: "uuid" } },
+  { name: "call_id", in: "query", description: "Only the emails asked for on this call, from GET /calls.", schema: { type: "string", format: "uuid" } },
+  { name: "contact_id", in: "query", description: "Only the emails to this contact, from GET /contacts.", schema: { type: "string", format: "uuid" } },
+  { name: "status", in: "query", description: "Only the emails with this status, such as requested for the requests waiting for the team.", schema: { type: "string", enum: [...INFO_PACKAGE_DELIVERY_STATUSES] } },
+];
+
 const surveyResponseFilterParams: Param[] = [
   { name: "start_date", in: "query", description: "Only responses that started on this day or later, YYYY-MM-DD. A day runs from midnight to midnight in the business's time zone.", schema: { type: "string", format: "date" } },
   { name: "end_date", in: "query", description: "Only responses that started on this day or earlier, YYYY-MM-DD.", schema: { type: "string", format: "date" } },
@@ -315,6 +325,11 @@ export const apiOperations = {
   restoreSurvey: { method: "POST", path: "/surveys/{survey_id}/restore", tag: "Surveys", summary: "Restore a survey", description: "Brings an archived survey back, paused when it was published and as a draft otherwise, with no receptionists: give it its receptionists again, then resume it. Restoring one that isn't archived changes nothing. A 409 conflict when the business already keeps the most surveys it may.", scope: "surveys:write", params: [idParam("survey_id", "survey")], response: "SurveyDetail", status: 200 },
   listSurveyResponses: { method: "GET", path: "/surveys/{survey_id}/responses", tag: "Surveys", summary: "List a survey's responses", description: "Newest first, each with its answers. The team's own test conversations and repeats are left out unless asked for, as on the survey's results page. A response names its respondent only when they agreed to be contacted about their answers. A response is deleted 13 months after it started, with its answers, unless the deployment has turned content retention off.", scope: "surveys:read", list: true, params: [idParam("survey_id", "survey"), ...pageParams, ...surveyResponseFilterParams], response: "SurveyResponse", status: 200 },
   getSurveyResponse: { method: "GET", path: "/surveys/{survey_id}/responses/{response_id}", tag: "Surveys", summary: "Get a survey response", description: "One response with its answers, a test conversation or a repeat included.", scope: "surveys:read", params: [idParam("survey_id", "survey"), idParam("response_id", "response")], response: "SurveyResponse", status: 200 },
+  listPackages: { method: "GET", path: "/packages", tag: "Info packages", summary: "List info packages", description: "The packages in use, newest first, all in one page, without their email or files: GET /packages/{package_id} has them. Info packages are off unless the deployment switches them on; while they are off, every package address answers 404.", scope: "packages:read", list: true, params: [{ name: "archived", in: "query", description: "true lists the archived packages instead.", schema: { type: "boolean" } }], response: "InfoPackage", status: 200 },
+  getPackage: { method: "GET", path: "/packages/{package_id}", tag: "Info packages", summary: "Get an info package", description: "With its email in each language it has, its files and links, and what keeps it from being switched on.", scope: "packages:read", params: [idParam("package_id", "info package")], response: "InfoPackageDetail", status: 200 },
+  sendPackage: { method: "POST", path: "/packages/{package_id}/send", tag: "Info packages", summary: "Email an info package", description: "Emails a package that is on to an address, as the team does from a contact's or a call's page, under the same checks and limits: the same package may go to the same address twice a day, and the email counts in the plan's package emails. It is queued: the email's status moves to sent once the provider takes it, and an info_package.sent event goes out then. A 409 conflict for a package that isn't on, sending paused, an address that unsubscribed or bounced, or a blocked contact; a 409 plan_limit_reached when the month's package emails are used up; a 429 rate_limited when a daily limit is reached; and a 400 invalid_request for an address that isn't one. Each refusal's details name its reason in code.", scope: "packages:write", idempotent: true, params: [idParam("package_id", "info package")], request: "InfoPackageSend", response: "InfoPackageEmail", status: 202 },
+  listPackageEmails: { method: "GET", path: "/package-emails", tag: "Info packages", summary: "List package emails", description: "Every package email, newest first, as the Sent log shows them: those the receptionist sent, the team's, tests, and the requests that wait for the team. An email leaves the list once the business's plan stops keeping it.", scope: "packages:read", list: true, params: [...pageParams, ...packageEmailFilterParams], response: "InfoPackageEmail", status: 200 },
+  getPackageEmail: { method: "GET", path: "/package-emails/{email_id}", tag: "Info packages", summary: "Get a package email", description: "One package email, with what became of it.", scope: "packages:read", params: [idParam("email_id", "package email")], response: "InfoPackageEmail", status: 200 },
   listWebhooks: { method: "GET", path: "/webhooks", tag: "Webhooks", summary: "List webhook endpoints", scope: "webhooks:manage", list: true, response: "WebhookEndpoint", status: 200 },
   // Not idempotent: a stored replay would keep the plain signing secret in idempotency_keys.
   createWebhook: { method: "POST", path: "/webhooks", tag: "Webhooks", summary: "Create a webhook endpoint", description: "Subscribes a URL to events. The key also needs the read scope for each event, such as calls:read for call.completed. The response includes the signing secret once. This endpoint ignores Idempotency-Key, so after a network error, check GET /webhooks before you retry.", scope: "webhooks:manage", request: "WebhookEndpointCreate", response: "WebhookEndpointWithSecret", status: 201 },
@@ -530,6 +545,10 @@ export const apiComponentSchemas = {
   SurveyUpdate: apiSurveyUpdateSchema,
   SurveyPublish: apiSurveyPublishSchema,
   SurveyResponse: apiSurveyResponseSchema,
+  InfoPackage: apiInfoPackageSchema,
+  InfoPackageDetail: apiInfoPackageDetailSchema,
+  InfoPackageEmail: apiInfoPackageEmailSchema,
+  InfoPackageSend: apiInfoPackageSendSchema,
   WebhookEndpoint: apiWebhookEndpointSchema,
   WebhookEndpointWithSecret: apiWebhookEndpointWithSecretSchema,
   WebhookEndpointCreate: apiWebhookEndpointCreateSchema,
@@ -658,7 +677,7 @@ export function buildOpenApiDocument(input: { serverUrl: string; appName?: strin
     },
     servers: [{ url: input.serverUrl }],
     security: [{ bearerAuth: [] }],
-    tags: ["Business", "Receptionist", "Billing", "Phone numbers", "Onboarding", "Team", "Website chat", "Public profile", "QR links", "Calendars", "Notifications", "Calls", "Contacts", "Appointments", "Messages", "Knowledge", "Surveys", "Webhooks", "Platform"].map((name) => ({ name })),
+    tags: ["Business", "Receptionist", "Billing", "Phone numbers", "Onboarding", "Team", "Website chat", "Public profile", "QR links", "Calendars", "Notifications", "Calls", "Contacts", "Appointments", "Messages", "Knowledge", "Surveys", "Info packages", "Webhooks", "Platform"].map((name) => ({ name })),
     paths,
     webhooks,
     components: {

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { auditLogs, infoPackageItems, infoPackageReceptionists, infoPackages, receptionistProfiles, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
-import { MAX_INFO_PACKAGES_PER_BUSINESS, type InfoPackageAudience, type InfoPackageStatus, type InfoPackageTranslations } from "@lobbystack/shared";
+import { MAX_INFO_PACKAGES_PER_BUSINESS, type InfoPackageAudience, type InfoPackageIssue, type InfoPackageStatus, type InfoPackageTranslations } from "@lobbystack/shared";
 
 import { failure, isUniqueViolation } from "../requestHelpers";
 import type { InfoPackageCreateInput, InfoPackageItemInput, InfoPackagePatch } from "./input";
@@ -20,9 +20,6 @@ import { infoPackageSettingsComplete, loadInfoPackageSettingsInTransaction } fro
 
 export type InfoPackageFile = { id: string; fileName: string; contentType: string; sizeBytes: number | null };
 export type InfoPackageItemView = { id: string; position: number; displayName: string; kind: "file" | "link"; url: string | null; file: InfoPackageFile | null };
-
-/** What keeps a package from being switched on. */
-export type InfoPackageIssue = "no_subject" | "no_items" | "no_receptionists" | "settings_incomplete";
 
 export type InfoPackageSummary = {
   id: string;

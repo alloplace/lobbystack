@@ -68,6 +68,9 @@
       "name": "Surveys"
     },
     {
+      "name": "Info packages"
+    },
+    {
       "name": "Webhooks"
     },
     {
@@ -18502,6 +18505,701 @@
         }
       }
     },
+    "/packages": {
+      "get": {
+        "operationId": "listPackages",
+        "summary": "List info packages",
+        "description": "The packages in use, newest first, all in one page, without their email or files: GET /packages/{package_id} has them. Info packages are off unless the deployment switches them on; while they are off, every package address answers 404.",
+        "tags": [
+          "Info packages"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "packages:read",
+        "parameters": [
+          {
+            "name": "archived",
+            "in": "query",
+            "description": "true lists the archived packages instead.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "next_cursor",
+                    "has_more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InfoPackage"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as cursor to get the next page. Null on the last page."
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the packages:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/packages/{package_id}": {
+      "get": {
+        "operationId": "getPackage",
+        "summary": "Get an info package",
+        "description": "With its email in each language it has, its files and links, and what keeps it from being switched on.",
+        "tags": [
+          "Info packages"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "packages:read",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "description": "The info package id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/InfoPackageDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the packages:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/packages/{package_id}/send": {
+      "post": {
+        "operationId": "sendPackage",
+        "summary": "Email an info package",
+        "description": "Emails a package that is on to an address, as the team does from a contact's or a call's page, under the same checks and limits: the same package may go to the same address twice a day, and the email counts in the plan's package emails. It is queued: the email's status moves to sent once the provider takes it, and an info_package.sent event goes out then. A 409 conflict for a package that isn't on, sending paused, an address that unsubscribed or bounced, or a blocked contact; a 409 plan_limit_reached when the month's package emails are used up; a 429 rate_limited when a daily limit is reached; and a 400 invalid_request for an address that isn't one. Each refusal's details name its reason in code.",
+        "tags": [
+          "Info packages"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "packages:write",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "description": "The info package id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A unique value, up to 255 characters, that makes retries of this request safe for 24 hours.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InfoPackageSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/InfoPackageEmail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the packages:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was already used with a different request body (idempotency_key_reused).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/package-emails": {
+      "get": {
+        "operationId": "listPackageEmails",
+        "summary": "List package emails",
+        "description": "Every package email, newest first, as the Sent log shows them: those the receptionist sent, the team's, tests, and the requests that wait for the team. An email leaves the list once the business's plan stops keeping it.",
+        "tags": [
+          "Info packages"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "packages:read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page, 1 to 100. Defaults to 25.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The next_cursor value from the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "package_id",
+            "in": "query",
+            "description": "Only this package's emails, from GET /packages.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "call_id",
+            "in": "query",
+            "description": "Only the emails asked for on this call, from GET /calls.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "contact_id",
+            "in": "query",
+            "description": "Only the emails to this contact, from GET /contacts.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only the emails with this status, such as requested for the requests waiting for the team.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "requested",
+                "queued",
+                "sent",
+                "delivered",
+                "bounced",
+                "complained",
+                "suppressed",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "next_cursor",
+                    "has_more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InfoPackageEmail"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as cursor to get the next page. Null on the last page."
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the packages:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/package-emails/{email_id}": {
+      "get": {
+        "operationId": "getPackageEmail",
+        "summary": "Get a package email",
+        "description": "One package email, with what became of it.",
+        "tags": [
+          "Info packages"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "packages:read",
+        "parameters": [
+          {
+            "name": "email_id",
+            "in": "path",
+            "required": true,
+            "description": "The package email id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/InfoPackageEmail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the packages:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
     "/webhooks": {
       "get": {
         "operationId": "listWebhooks",
@@ -19640,6 +20338,56 @@
         }
       }
     },
+    "info_package.sent": {
+      "post": {
+        "summary": "info_package.sent",
+        "description": "Signed with the Standard Webhooks scheme: verify webhook-signature against webhook-id, webhook-timestamp and the raw body.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "Event id. The same for every retry of this event.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "Unix time in seconds when this attempt was signed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "Space-separated signatures, each v1,<base64 HMAC-SHA256>.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InfoPackageSentEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status within 10 seconds to acknowledge the event."
+          }
+        }
+      }
+    },
     "webhook.test": {
       "post": {
         "summary": "webhook.test",
@@ -19696,7 +20444,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, knowledge:read, knowledge:write, surveys:read, surveys:write, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
+        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, knowledge:read, knowledge:write, surveys:read, surveys:write, packages:read, packages:write, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
       }
     },
     "schemas": {
@@ -19804,6 +20552,8 @@
                     "knowledge:write",
                     "surveys:read",
                     "surveys:write",
+                    "packages:read",
+                    "packages:write",
                     "webhooks:manage",
                     "billing:manage",
                     "phone_numbers:manage",
@@ -35487,6 +36237,592 @@
         "additionalProperties": false,
         "description": "One respondent's answers to one version of a survey, from a call or a website chat."
       },
+      "InfoPackage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "name": {
+            "type": "string",
+            "description": "What callers and visitors hear and read."
+          },
+          "offer_when": {
+            "type": "string",
+            "description": "The line the receptionist goes by to offer it, in the team's words."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "archived"
+            ],
+            "description": "draft until it is switched on. active while receptionists offer it. paused: switched off for now. archived: kept for its emails' history."
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "all",
+              "selected"
+            ],
+            "description": "all: every receptionist offers it. selected: only the receptionists in receptionist_ids."
+          },
+          "receptionist_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Stable identifier (UUID)."
+            },
+            "description": "The receptionists that offer it when audience is selected, from GET /receptionists. Empty for all."
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Its files and links."
+          },
+          "emails_this_month": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Its emails sent this calendar month (UTC), tests aside."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "offer_when",
+          "status",
+          "audience",
+          "receptionist_ids",
+          "item_count",
+          "emails_this_month",
+          "created_at",
+          "updated_at",
+          "archived_at"
+        ],
+        "additionalProperties": false,
+        "description": "A package of files and links the receptionist emails to people who ask for it."
+      },
+      "InfoPackageDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "name": {
+            "type": "string",
+            "description": "What callers and visitors hear and read."
+          },
+          "offer_when": {
+            "type": "string",
+            "description": "The line the receptionist goes by to offer it, in the team's words."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "archived"
+            ],
+            "description": "draft until it is switched on. active while receptionists offer it. paused: switched off for now. archived: kept for its emails' history."
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "all",
+              "selected"
+            ],
+            "description": "all: every receptionist offers it. selected: only the receptionists in receptionist_ids."
+          },
+          "receptionist_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Stable identifier (UUID)."
+            },
+            "description": "The receptionists that offer it when audience is selected, from GET /receptionists. Empty for all."
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Its files and links."
+          },
+          "emails_this_month": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Its emails sent this calendar month (UTC), tests aside."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email_subject": {
+            "type": "string",
+            "description": "The email's subject. It may hold {{first_name}}, {{business_name}} and {{package_name}}, filled when it goes out."
+          },
+          "email_body": {
+            "type": "string",
+            "description": "The email's text, plain, with the same three variables."
+          },
+          "email_translations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "type": "string",
+                  "enum": [
+                    "en",
+                    "fr",
+                    "es",
+                    "sr"
+                  ],
+                  "description": "en, fr, es or sr."
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "language",
+                "subject",
+                "body"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The subject and text in other languages. An email in one of them takes its subject and text; any other takes email_subject and email_body."
+          },
+          "link_days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many days an email's download link works."
+          },
+          "attach_files": {
+            "type": "boolean",
+            "description": "true attaches the files as well as linking them, when they add up to 10 MB or less."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Goes up with each change saved."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stable identifier (UUID)."
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Its place in the email, from 0."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name the email and the download page show."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "file",
+                    "link"
+                  ]
+                },
+                "url": {
+                  "description": "A link's https address. Null for a file.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "file": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "The uploaded file's name."
+                        },
+                        "content_type": {
+                          "type": "string"
+                        },
+                        "size_bytes": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "content_type",
+                        "size_bytes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "An uploaded file. Null for a link."
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "name",
+                "kind",
+                "url",
+                "file"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The files and links, in the order the email lists them."
+          },
+          "ever_sent": {
+            "type": "boolean",
+            "description": "true once it was ever sent, tests aside: such a package is archived, never deleted."
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "no_subject",
+                "no_items",
+                "no_receptionists",
+                "settings_incomplete"
+              ]
+            },
+            "description": "What keeps it from being switched on: no_subject, no_items, no_receptionists, or settings_incomplete for the business's sending settings. Empty when nothing does."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "offer_when",
+          "status",
+          "audience",
+          "receptionist_ids",
+          "item_count",
+          "emails_this_month",
+          "created_at",
+          "updated_at",
+          "archived_at",
+          "email_subject",
+          "email_body",
+          "email_translations",
+          "link_days",
+          "attach_files",
+          "revision",
+          "items",
+          "ever_sent",
+          "issues"
+        ],
+        "additionalProperties": false,
+        "description": "A package with its email and its files and links."
+      },
+      "InfoPackageEmail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "package_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "package_name": {
+            "type": "string",
+            "description": "The package's name when the email was asked for."
+          },
+          "email": {
+            "description": "The address it went to. Null only for a request that wasn't sent and has no address yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_name": {
+            "description": "The first name the email greets.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "queued",
+              "sent",
+              "delivered",
+              "bounced",
+              "complained",
+              "suppressed",
+              "failed"
+            ],
+            "description": "requested: asked for on a call and not sent, waiting for the team. queued, then sent once the email provider took it. delivered, bounced or complained: what the provider said became of it. suppressed: not sent, as the address is on a suppression list. failed: not sent."
+          },
+          "status_reason": {
+            "description": "Why it bounced or failed, in a short code, when the provider said.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "call",
+              "chat",
+              "dashboard"
+            ],
+            "description": "Where it was asked for: call, chat, or dashboard for the team's own sends, the API's included."
+          },
+          "request": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "accepted_offer",
+              "team",
+              "test"
+            ],
+            "description": "asked: the person asked for it. accepted_offer: the receptionist offered it and the person said yes. team: the team sent it. test: a test the team sent itself."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "fr",
+              "es",
+              "sr"
+            ],
+            "description": "The language of the email's own words: en, fr, es or sr."
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call it was asked for on, for GET /calls/{call_id}, while the call is kept."
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call's or website chat's conversation, while it is kept."
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The contact it went to, for GET /contacts/{contact_id}."
+          },
+          "receptionist_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist that took the request, from GET /receptionists."
+          },
+          "downloads": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many times its documents were downloaded."
+          },
+          "link": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off",
+              "expired"
+            ],
+            "description": "on while the download link works, off once the team turned it off, expired after its days."
+          },
+          "link_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the provider took it. Null until then, and for one that wasn't sent."
+          }
+        },
+        "required": [
+          "id",
+          "package_id",
+          "package_name",
+          "email",
+          "first_name",
+          "status",
+          "status_reason",
+          "channel",
+          "request",
+          "language",
+          "call_id",
+          "conversation_id",
+          "contact_id",
+          "receptionist_id",
+          "downloads",
+          "link",
+          "link_expires_at",
+          "created_at",
+          "sent_at"
+        ],
+        "additionalProperties": false,
+        "description": "One package email to one address, or a request for one that waits for the team."
+      },
+      "InfoPackageSend": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The address the person gave for the package. Send a package only to someone who asked for it: the email says it came at their request."
+          },
+          "first_name": {
+            "description": "The first name the email greets, in letters only. Left out or null, it greets nobody by name.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact_id": {
+            "description": "The contact the email is for, from GET /contacts. Its email goes in the contact's empty email.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "call_id": {
+            "description": "The call the person asked on, from GET /calls. The email keeps the call, its contact and its receptionist.",
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
       "WebhookEndpoint": {
         "type": "object",
         "properties": {
@@ -35516,7 +36852,8 @@
                 "message.taken",
                 "contact.created",
                 "survey_response.completed",
-                "survey_response.cohort_assigned"
+                "survey_response.cohort_assigned",
+                "info_package.sent"
               ]
             }
           },
@@ -35593,7 +36930,8 @@
                 "message.taken",
                 "contact.created",
                 "survey_response.completed",
-                "survey_response.cohort_assigned"
+                "survey_response.cohort_assigned",
+                "info_package.sent"
               ]
             }
           },
@@ -35668,7 +37006,8 @@
                 "message.taken",
                 "contact.created",
                 "survey_response.completed",
-                "survey_response.cohort_assigned"
+                "survey_response.cohort_assigned",
+                "info_package.sent"
               ]
             }
           },
@@ -35705,7 +37044,8 @@
                 "message.taken",
                 "contact.created",
                 "survey_response.completed",
-                "survey_response.cohort_assigned"
+                "survey_response.cohort_assigned",
+                "info_package.sent"
               ]
             }
           },
@@ -37611,6 +38951,239 @@
             ],
             "additionalProperties": false,
             "description": "A response to a survey, with the cohort it has just joined."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "api_version",
+          "created_at",
+          "business_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "InfoPackageSentEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id. Also sent as the webhook-id header; use it to ignore duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "info_package.sent"
+          },
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "package_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "package_name": {
+                "type": "string",
+                "description": "The package's name when the email was asked for."
+              },
+              "email": {
+                "description": "The address it went to. Null only for a request that wasn't sent and has no address yet.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "first_name": {
+                "description": "The first name the email greets.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "requested",
+                  "queued",
+                  "sent",
+                  "delivered",
+                  "bounced",
+                  "complained",
+                  "suppressed",
+                  "failed"
+                ],
+                "description": "requested: asked for on a call and not sent, waiting for the team. queued, then sent once the email provider took it. delivered, bounced or complained: what the provider said became of it. suppressed: not sent, as the address is on a suppression list. failed: not sent."
+              },
+              "status_reason": {
+                "description": "Why it bounced or failed, in a short code, when the provider said.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "channel": {
+                "type": "string",
+                "enum": [
+                  "call",
+                  "chat",
+                  "dashboard"
+                ],
+                "description": "Where it was asked for: call, chat, or dashboard for the team's own sends, the API's included."
+              },
+              "request": {
+                "type": "string",
+                "enum": [
+                  "asked",
+                  "accepted_offer",
+                  "team",
+                  "test"
+                ],
+                "description": "asked: the person asked for it. accepted_offer: the receptionist offered it and the person said yes. team: the team sent it. test: a test the team sent itself."
+              },
+              "language": {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "fr",
+                  "es",
+                  "sr"
+                ],
+                "description": "The language of the email's own words: en, fr, es or sr."
+              },
+              "call_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The call it was asked for on, for GET /calls/{call_id}, while the call is kept."
+              },
+              "conversation_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The call's or website chat's conversation, while it is kept."
+              },
+              "contact_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The contact it went to, for GET /contacts/{contact_id}."
+              },
+              "receptionist_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The receptionist that took the request, from GET /receptionists."
+              },
+              "downloads": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many times its documents were downloaded."
+              },
+              "link": {
+                "type": "string",
+                "enum": [
+                  "on",
+                  "off",
+                  "expired"
+                ],
+                "description": "on while the download link works, off once the team turned it off, expired after its days."
+              },
+              "link_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              },
+              "sent_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 timestamp in UTC."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the provider took it. Null until then, and for one that wasn't sent."
+              }
+            },
+            "required": [
+              "id",
+              "package_id",
+              "package_name",
+              "email",
+              "first_name",
+              "status",
+              "status_reason",
+              "channel",
+              "request",
+              "language",
+              "call_id",
+              "conversation_id",
+              "contact_id",
+              "receptionist_id",
+              "downloads",
+              "link",
+              "link_expires_at",
+              "created_at",
+              "sent_at"
+            ],
+            "additionalProperties": false,
+            "description": "One package email to one address, or a request for one that waits for the team."
           }
         },
         "required": [

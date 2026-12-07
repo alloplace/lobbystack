@@ -256,6 +256,34 @@
       "title": "Odbaciti zahtev za paket {{packageName}}?",
       "description": "Zahtev nestaje sa kartice Poslato i sa stranice poziva, i ništa se ne šalje. Transkript poziva i dalje pokazuje šta je pozivalac tražio.",
       "confirm": "Odbaci"
+    },
+    "export": {
+      "button": "Izvezi CSV",
+      "reading_one": "Čita se {{count}} red",
+      "reading_few": "Čitaju se {{count}} reda",
+      "reading_other": "Čita se {{count}} redova",
+      "failed": "Izvoz nije završen. Pokušajte ponovo za trenutak.",
+      "cut": "Datoteka sadrži najnovijih {{limit}} redova, pa starijih u njoj nema.",
+      "columns": {
+        "date": "Datum ({{zone}})",
+        "dateUtc": "Datum (UTC)",
+        "package": "Paket",
+        "email": "Imejl",
+        "firstName": "Ime",
+        "from": "Iz",
+        "request": "Zahtev",
+        "status": "Status",
+        "reason": "Razlog",
+        "downloads": "Preuzimanja",
+        "link": "Link",
+        "callId": "ID poziva",
+        "chatId": "ID četa"
+      },
+      "link": {
+        "on": "Aktivan",
+        "off": "Isključen",
+        "expired": "Istekao"
+      }
     }
   },
   "errors": {

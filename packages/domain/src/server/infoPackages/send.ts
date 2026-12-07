@@ -4,6 +4,7 @@ import { businesses, infoPackageDeliveries, infoPackageItems, infoPackages, stor
 import { fillInfoPackageText, infoPackageTextFor, normalizeInterfaceLocale, type InterfaceLocale } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
+import { emitWebhookEventInTransaction } from "../publicApi/webhooks";
 import { infoPackageAddressSuppressed } from "./sending";
 import { infoPackageSettingsComplete, loadInfoPackageSettingsInTransaction, type InfoPackageSettingsView } from "./settings";
 
@@ -87,7 +88,10 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
  * Records what became of a queued package email: sent, with the provider's
  * email ID; not sent because the address is suppressed; or failed, with a
  * short reason. A delivery that is no longer queued is left as it is, so a
- * retried job can't undo a later status.
+ * retried job can't undo a later status. A sent email, tests aside, sends the
+ * info_package.sent webhook event to the endpoints that subscribe to it
+ * (docs/features/info-packages.md#the-api), once, as only this write moves an
+ * email from queued to sent.
  */
 export async function finishInfoPackageSend(context: DomainContext, input: { businessId: string; deliveryId: string; status: "sent" | "suppressed" | "failed"; reason?: string | undefined; provider?: "resend" | "smtp" | undefined; providerMessageId?: string | undefined }): Promise<boolean> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
@@ -99,7 +103,9 @@ export async function finishInfoPackageSend(context: DomainContext, input: { bus
       ...(input.providerMessageId ? { providerMessageId: input.providerMessageId.slice(0, 255) } : {}),
       ...(input.status === "sent" ? { sentAt: now } : {}),
       updatedAt: now,
-    }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId), eq(infoPackageDeliveries.status, "queued"))).returning({ id: infoPackageDeliveries.id });
+    }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId), eq(infoPackageDeliveries.status, "queued"))).returning({ id: infoPackageDeliveries.id, request: infoPackageDeliveries.request });
+    const [finished] = updated;
+    if (finished && input.status === "sent" && finished.request !== "test") await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "info_package.sent", resourceId: finished.id });
     return updated.length > 0;
   });
 }

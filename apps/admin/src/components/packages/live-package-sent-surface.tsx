@@ -20,6 +20,7 @@ import { NativeSelect, NativeSelectOption } from "../ui/native-select";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { packageErrorMessage } from "./package-errors";
 import { deliveryBounceKey, deliveryStatusKey, deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, packageSentLogQueryKey, type PackageDelivery, type PackageDeliveryAction, type PackageSentFilter } from "./package-queries";
+import { PackageSentExportButton } from "./package-sent-export-button";
 import { PackagesNav } from "./packages-nav";
 import { SendPackageDialog } from "./send-package-dialog";
 
@@ -31,6 +32,7 @@ import { SendPackageDialog } from "./send-package-dialog";
 // the team reads it; everyone but viewers sends a package again, turns an
 // email's link off or dismisses a request, each after a question, and sends a
 // request from its own dialog, since these reach someone outside the business.
+// Export CSV saves the rows under the filter shown, for everyone who reads it.
 
 type Asking = { delivery: PackageDelivery; action: PackageDeliveryAction; open: boolean };
 /** A row's action: one of the questions above, or a request's Send. */
@@ -82,12 +84,13 @@ export function LivePackageSentSurface() {
       <div className="flex w-full flex-col gap-6">
         <PackagesNav current="sent" />
         {retentionDays === undefined ? null : <p className="max-w-3xl text-sm text-muted-foreground">{t("sent.intro", { days: retentionDays })}</p>}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <label className="text-sm text-muted-foreground" htmlFor={filterId}>{t("page.view")}</label>
           <NativeSelect className="w-60" id={filterId} onChange={(event) => setFilter(event.target.value as PackageSentFilter)} value={filter}>
             <NativeSelectOption value="all">{t("sent.filter.all")}</NativeSelectOption>
             <NativeSelectOption value="requested">{t("sent.filter.requested", { count: waiting })}</NativeSelectOption>
           </NativeSelect>
+          <PackageSentExportButton businessId={business.businessId} className="ml-auto" disabled={log.isPending || rows.length === 0} filter={filter} timeZone={business.timezone} />
         </div>
         {log.isPending ? <TableCardSkeleton columns={6} /> : (
           <SentTable

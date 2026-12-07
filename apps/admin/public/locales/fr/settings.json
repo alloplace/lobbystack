@@ -1606,6 +1606,8 @@
       "knowledge_write": "Ajouter, modifier et supprimer des entrées de connaissances, des FAQ, des sites web et des fichiers",
       "surveys_read": "Lire les sondages, leurs questions et les réponses reçues",
       "surveys_write": "Ajouter, modifier, publier, mettre en pause, archiver et supprimer des sondages, et choisir leurs réceptionnistes",
+      "packages_read": "Lire les lots d'information et le journal des envois",
+      "packages_write": "Envoyer un lot d'information par courriel à quelqu'un",
       "billing_manage": "Voir le forfait, fixer le plafond de dépenses et lancer des paiements",
       "phone_numbers_manage": "Rechercher, acheter, remplacer et libérer des numéros de téléphone",
       "team_manage": "Inviter et retirer des membres de l'équipe, changer les rôles et céder l'entreprise",
@@ -1645,7 +1647,8 @@
       "message_taken": "La réceptionniste a pris un message pour votre équipe",
       "contact_created": "Un nouveau contact a été ajouté",
       "survey_response_completed": "Une réponse à un sondage est terminée et prête à lire",
-      "survey_response_cohort_assigned": "Une réponse à un sondage est entrée dans une cohorte"
+      "survey_response_cohort_assigned": "Une réponse à un sondage est entrée dans une cohorte",
+      "info_package_sent": "Un lot d'information a été envoyé par courriel"
     },
     "create": {
       "action": "Ajouter un point de terminaison",

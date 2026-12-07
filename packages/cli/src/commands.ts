@@ -662,4 +662,11 @@ export const groups: Record<string, Group> = Object.fromEntries([
     responses: { operation: "listSurveyResponses", columns: columns("id", "started_at", "status", "channel", "language", "test") },
     response: { operation: "getSurveyResponse" },
   }),
+  group("packages", "Info packages the receptionist emails to people who ask for them, their emails, and sending one as the team does.", {
+    list: { operation: "listPackages", columns: columns("id", "name", "status", "audience", "item_count", "emails_this_month") },
+    get: { operation: "getPackage" },
+    send: { operation: "sendPackage", args: ["email"], show: (data) => `Queued ${String(data.package_name)} for ${String(data.email)}. See whether it arrived with lobbystack packages email ${String(data.id)}.` },
+    emails: { operation: "listPackageEmails", columns: columns("id", "created_at", "package_name", "email", "status", "channel") },
+    email: { operation: "getPackageEmail" },
+  }),
 ]);

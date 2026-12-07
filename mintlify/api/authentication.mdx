@@ -71,6 +71,8 @@ Each endpoint except `GET /me` requires one scope. A key without it gets `403` w
 | `knowledge:write` | `POST /knowledge`, `PATCH` and `DELETE` on `/knowledge/{entry_id}`, `POST /knowledge/sources`, `PATCH` and `DELETE` on `/knowledge/sources/{source_id}`, `POST /knowledge/sources/{source_id}/expand`, `/retry` and `/cancel`, `POST /knowledge/uploads` and `POST /knowledge/uploads/{upload_id}/complete` |
 | `surveys:read` | `GET /surveys`, `GET /surveys/{survey_id}`, `GET /surveys/{survey_id}/responses`, `GET /surveys/{survey_id}/responses/{response_id}` |
 | `surveys:write` | `POST /surveys`, `PATCH` and `DELETE` on `/surveys/{survey_id}`, `POST /surveys/{survey_id}/publish`, `/pause`, `/resume`, `/archive` and `/restore` |
+| `packages:read` | `GET /packages`, `GET /packages/{package_id}`, `GET /package-emails`, `GET /package-emails/{email_id}` |
+| `packages:write` | `POST /packages/{package_id}/send` |
 | `billing:manage` | `GET` and `PATCH /billing`, `GET /billing/plans`, `POST /billing/checkout`, `GET /billing/checkout/{checkout_id}` and, with an operator's platform key, `POST` and `DELETE /billing/managed-plan`, `DELETE /billing/promo-plan`, `GET /billing/catalog`, `GET` and `POST /billing/catalog/runs`, `POST /billing/catalog/polar-links`, `GET` and `POST /billing/codes`, and `DELETE /billing/codes/{code_id}` |
 | `phone_numbers:manage` | `GET /phone-numbers`, `POST /phone-numbers/search`, `POST /phone-numbers/claims`, `GET /phone-numbers/claims/{claim_id}`, `DELETE /phone-numbers/{phone_number_id}` and `POST /phone-numbers/{phone_number_id}/replace` |
 | `team:manage` | `GET /team`, `POST /team/invitations`, `DELETE /team/invitations/{invitation_id}`, `PATCH` and `DELETE` on `/team/members/{membership_id}`, `POST /team/claim-link` |

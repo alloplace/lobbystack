@@ -126,7 +126,8 @@ export const callPackageDeliveriesQueryKey = (businessId: string | undefined, ca
 export const packagesUrl = (businessId: string, view?: PackageListView) => withBusiness("/api/packages", businessId, view === "archived" ? { view } : {});
 export const packageUrl = (businessId: string, packageId: string) => withBusiness(`/api/packages/${encodeURIComponent(packageId)}`, businessId);
 export const packageSettingsUrl = (businessId: string) => withBusiness("/api/package-settings", businessId);
-export const packageDeliveriesUrl = (businessId: string, cursor?: string, filter: PackageSentFilter = "all") => withBusiness("/api/package-deliveries", businessId, { ...(cursor ? { cursor } : {}), ...(filter === "requested" ? { status: "requested" } : {}) });
+/** The Sent log's address: a page after `cursor`, under the tab's filter, of `limit` rows (the route's own 50 when left out). */
+export const packageDeliveriesUrl = (businessId: string, cursor?: string, filter: PackageSentFilter = "all", limit?: number) => withBusiness("/api/package-deliveries", businessId, { ...(cursor ? { cursor } : {}), ...(filter === "requested" ? { status: "requested" } : {}), ...(limit ? { limit: String(limit) } : {}) });
 /** Where the team's Send a package posts. */
 export const sendPackageUrl = (businessId: string) => withBusiness("/api/package-deliveries", businessId);
 export const callPackageDeliveriesUrl = (businessId: string, callId: string) => withBusiness("/api/package-deliveries", businessId, { callId });

@@ -207,6 +207,11 @@ const REFUSAL_ERRORS: Record<InfoPackageSendRefusal, { status: number; code: str
   deployment_limit: { status: 429, code: "info_package_rate_limited", message: "Too many package emails are going out right now. Try again in an hour." },
 };
 
+/** The English words for a refused send, which the dashboard's routes and the v1 API give. */
+export function infoPackageRefusalMessage(reason: InfoPackageSendRefusal): string {
+  return REFUSAL_ERRORS[reason].message;
+}
+
 /** The error a dashboard route answers with when a send is refused: a status, a code the pages translate, and English words. */
 export function infoPackageRefusalError(reason: InfoPackageSendRefusal): Error {
   const { status, code, message } = REFUSAL_ERRORS[reason];

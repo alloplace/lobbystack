@@ -19,6 +19,7 @@ Les webhooks envoient une requête HTTPS `POST` à votre URL quand quelque chose
 | `contact.created` | Un nouveau contact apparaît, à partir d'un appel, d'un texto, d'une réservation, du widget du site Web ou de l'API. | Contact | `contacts:read` |
 | `survey_response.completed` | La conversation d'un sondage se termine, que la personne ait répondu à toutes les questions, se soit arrêtée en cours de route ou ait refusé. | Réponse à un sondage | `surveys:read` |
 | `survey_response.cohort_assigned` | Une réponse à un sondage entre dans une cohorte lorsqu'elle se termine. Vous recevez un événement par cohorte. | Réponse à un sondage, avec `cohort` | `surveys:read` |
+| `info_package.sent` | Le courriel d'un lot d'information part, que la réceptionniste IA l'ait envoyé pendant un appel ou un clavardage, ou que votre équipe ou l'API l'ait envoyé. | Courriel de lot | `packages:read` |
 
 `data` a la même forme que la ressource API correspondante. Par exemple, `GET /appointments` renvoie les objets que transporte un événement `appointment.booked`. Un point de terminaison de liste sert donc aussi de données d'exemple.
 
@@ -31,6 +32,10 @@ Les webhooks envoient une requête HTTPS `POST` à votre URL quand quelque chose
 La réponse d'un appel téléphonique se termine une seule fois. Celle d'un clavardage du site Web peut se terminer plus d'une fois, car une personne qui s'est arrêtée peut continuer. Les deux événements arrivent alors de nouveau avec le même `data.id`. Une personne peut aussi corriger une réponse après la fin du sondage, ce qui peut faire entrer la réponse dans une autre cohorte et envoyer `survey_response.cohort_assigned` pour celle-ci. Conservez un seul enregistrement par réponse et remplacez-le lorsqu'un événement plus récent arrive.
 
 `data.contact` nomme la personne uniquement si elle a accepté d'être recontactée. Sinon, sa valeur est `null`.
+
+### Événements de courriel de lot
+
+`info_package.sent` transporte le courriel tel que `GET /package-emails/{email_id}` le renvoie, avec `data.status` à `sent`. LobbyStack l'envoie une seule fois par courriel, quand le service de courriel le prend en charge, et jamais pour un courriel de test que votre équipe s'envoie. Que le courriel soit ensuite arrivé, ait rebondi ou ait été signalé comme indésirable fait passer `data.status` à `delivered`, `bounced` ou `complained` sans autre événement. Lisez donc de nouveau le courriel avec `GET /package-emails/{email_id}` quand vous avez besoin de le savoir. `data.request` indique qui l'a voulu : `asked` et `accepted_offer` pour un appelant ou un visiteur, `team` pour votre équipe et l'API.
 
 ## Ajouter un point de terminaison
 

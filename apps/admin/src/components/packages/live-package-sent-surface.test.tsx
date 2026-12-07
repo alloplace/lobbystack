@@ -11,9 +11,12 @@ import en from "../../../public/locales/en/packages.json";
 import type { Business } from "@/hooks/use-active-business";
 import { LivePackageSentSurface } from "./live-package-sent-surface";
 import type { PackageDelivery } from "./package-queries";
+import { packageExportToday } from "./package-sent-export";
 
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
+const saveFile = vi.hoisted(() => vi.fn<(blob: Blob, fileName: string) => void>());
+vi.mock("@/lib/qr-code-files", async (original) => ({ ...(await original<typeof import("@/lib/qr-code-files")>()), saveFile }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/agent/packages/sent" }));
 
 const clients: QueryClient[] = [];
@@ -28,7 +31,8 @@ const delivery = (values: Partial<PackageDelivery>): PackageDelivery => ({
 
 async function setup({ business = owner, pages = [{ deliveries: [delivery({})], nextCursor: null as string | null }], requests = [] as PackageDelivery[], respond = undefined as Response | undefined } = {}) {
   const i18n = createInstance();
-  await i18n.init({ lng: "en", defaultNS: "packages", resources: { en: { packages: en, agent } } });
+  // As the dashboard's own i18n does (src/i18n.ts): React escapes what it shows, and a file's words aren't HTML.
+  await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [business] });
@@ -169,6 +173,60 @@ describe("the Sent log", () => {
       await waitFor(() => expect(document.querySelector('[data-delivery="d1"]')).toBeNull());
       expect(fetchMock.mock.calls.some(([url]) => { const query = new URL(String(url), "http://localhost").searchParams; return query.get("status") === "requested" && !query.has("limit"); })).toBe(true);
       expect(screen.getByRole("option", { name: "Waiting for the team (2)" })).toBeTruthy();
+    });
+  });
+
+  describe("Export CSV", () => {
+    /** The file saved last: its name and type, its first bytes, and its lines with Intl's narrow spaces as plain ones. */
+    const saved = async () => {
+      const [blob, name] = saveFile.mock.calls.at(-1)!;
+      return { name, type: blob.type, start: [...new Uint8Array(await blob.arrayBuffer()).slice(0, 3)], lines: (await blob.text()).split("\r\n").map((line) => line.replace(/[\u202f\u00a0]/g, " ")) };
+    };
+    const exporting = () => screen.getByRole("button", { name: en.sent.export.button }) as HTMLButtonElement;
+    const heading = "Date (America/Vancouver),Date (UTC),Package,Email,First name,From,Request,Status,Reason,Downloads,Link,Call ID,Chat ID";
+
+    it("saves the rows under the filter shown as a CSV file, in the business's time and the dashboard's words", async () => {
+      const request = delivery({ id: "r1", status: "requested", sentAt: null, recipientEmail: null, firstName: null, downloads: 0, conversationId: null });
+      const { fetchMock } = await setup({ requests: [request] });
+      await userEvent.click(exporting());
+      await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
+      const query = new URL(String(fetchMock.mock.calls.at(-1)![0]), "http://localhost").searchParams;
+      expect([query.get("limit"), query.get("status"), query.get("cursor")]).toEqual(["100", null, null]);
+      const file = await saved();
+      expect(file.name).toBe(`package-emails-${packageExportToday("America/Vancouver")}.csv`);
+      expect(file.type).toBe("text/csv;charset=utf-8");
+      // The mark that tells Excel the file is UTF-8, which reading it as text takes off.
+      expect(file.start).toEqual([0xef, 0xbb, 0xbf]);
+      expect(file.lines).toEqual([heading, '"Dec 6, 2026, 11:30 AM",2026-12-06T18:30:05.000Z,Move-in package,jane@example.com,Jane,Call,Asked for it,Delivered,,2,On,c1,v1', ""]);
+
+      // The requests alone, once the filter shows them alone.
+      await userEvent.selectOptions(screen.getByLabelText(en.page.view), "requested");
+      await waitFor(() => expect(document.querySelector('[data-delivery="d1"]')).toBeNull());
+      await waitFor(() => expect(exporting().disabled).toBe(false));
+      await userEvent.click(exporting());
+      await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(2));
+      const requested = await saved();
+      expect(requested.name).toBe(`package-requests-${packageExportToday("America/Vancouver")}.csv`);
+      expect(requested.lines).toEqual([heading, '"Dec 6, 2026, 11:30 AM",2026-12-06T18:30:00.000Z,Move-in package,,,Call,Asked for it,Waiting for the team,,,,c1,', ""]);
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.warning).not.toHaveBeenCalled();
+    });
+
+    it("says so, and saves nothing, when a page of the log can't be read", async () => {
+      await setup();
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Boom." }, { status: 500 })));
+      await userEvent.click(exporting());
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(en.sent.export.failed));
+      expect(saveFile).not.toHaveBeenCalled();
+      await waitFor(() => expect(exporting().disabled).toBe(false));
+    });
+
+    it("has nothing to save while the log is empty, and is there for a viewer too", async () => {
+      await setup({ pages: [{ deliveries: [], nextCursor: null }] });
+      expect(exporting().disabled).toBe(true);
+      cleanup();
+      await setup({ business: { ...owner, role: "viewer" } });
+      expect(exporting().disabled).toBe(false);
     });
   });
 });

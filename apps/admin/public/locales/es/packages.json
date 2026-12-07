@@ -256,6 +256,34 @@
       "title": "¿Descartar la solicitud de {{packageName}}?",
       "description": "La solicitud sale de la pestaña Enviados y de la página de la llamada, y no se envía nada. La transcripción de la llamada sigue mostrando lo que pidió quien llamó.",
       "confirm": "Descartar"
+    },
+    "export": {
+      "button": "Exportar CSV",
+      "reading_one": "Leyendo {{count}} fila",
+      "reading_many": "Leyendo {{count}} filas",
+      "reading_other": "Leyendo {{count}} filas",
+      "failed": "La exportación no terminó. Inténtalo de nuevo en un momento.",
+      "cut": "El archivo contiene las {{limit}} filas más recientes, así que las más antiguas no están.",
+      "columns": {
+        "date": "Fecha ({{zone}})",
+        "dateUtc": "Fecha (UTC)",
+        "package": "Paquete",
+        "email": "Correo",
+        "firstName": "Nombre",
+        "from": "Desde",
+        "request": "Solicitud",
+        "status": "Estado",
+        "reason": "Motivo",
+        "downloads": "Descargas",
+        "link": "Enlace",
+        "callId": "ID de la llamada",
+        "chatId": "ID del chat"
+      },
+      "link": {
+        "on": "Activo",
+        "off": "Desactivado",
+        "expired": "Vencido"
+      }
     }
   },
   "errors": {

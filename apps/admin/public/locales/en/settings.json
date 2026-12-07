@@ -1578,6 +1578,8 @@
       "knowledge_write": "Add, edit and delete knowledge entries, FAQs, websites and files",
       "surveys_read": "Read surveys, their questions and the responses to them",
       "surveys_write": "Add, edit, publish, pause, archive and delete surveys, and choose their receptionists",
+      "packages_read": "Read info packages and the Sent log of package emails",
+      "packages_write": "Email an info package to someone",
       "billing_manage": "See the plan, set the spending cap and start checkouts",
       "phone_numbers_manage": "Find, buy, replace and release phone numbers",
       "team_manage": "Invite and remove team members, change roles and hand the business over",
@@ -1617,7 +1619,8 @@
       "message_taken": "The receptionist took a message for your team",
       "contact_created": "A new contact was added",
       "survey_response_completed": "A survey response ended and is ready to read",
-      "survey_response_cohort_assigned": "A survey response joined a cohort"
+      "survey_response_cohort_assigned": "A survey response joined a cohort",
+      "info_package_sent": "An info package was emailed to someone"
     },
     "create": {
       "action": "Add endpoint",
