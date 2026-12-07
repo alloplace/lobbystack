@@ -31,6 +31,10 @@ import { markSurveyRepeatInTransaction } from "./surveyRepeats";
 import { startSurveyResponse } from "./surveyResponses";
 import { createSurveyInTransaction, publishSurveyInTransaction } from "./surveys";
 
+/** Each contact gets the next number: two random ones in one business could match, which `contacts_business_phone_unique` refuses. */
+let phonesMade = 0;
+const nextPhone = () => `+1604555${String(++phonesMade).padStart(4, "0")}`;
+
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
 const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
 if (testUrl) {
@@ -127,7 +131,7 @@ const countsOnceIn = async (tx: DatabaseTransaction, survey: Survey, days: numbe
 
 /** A caller the business knows by their number. */
 async function caller(tx: DatabaseTransaction, business: Business): Promise<string> {
-  const [contact] = await tx.insert(contacts).values({ businessId: business.businessId, phone: `+1604555${String(Math.floor(Math.random() * 10_000)).padStart(4, "0")}` }).returning({ id: contacts.id });
+  const [contact] = await tx.insert(contacts).values({ businessId: business.businessId, phone: nextPhone() }).returning({ id: contacts.id });
   return contact!.id;
 }
 

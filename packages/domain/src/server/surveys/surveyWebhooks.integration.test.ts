@@ -35,6 +35,10 @@ import { saveCallSurveyFill } from "./surveyFill";
 import { startSurveyResponse } from "./surveyResponses";
 import { createSurveyInTransaction, publishSurveyInTransaction } from "./surveys";
 
+/** Each contact gets the next number: two random ones in one business could match, which `contacts_business_phone_unique` refuses. */
+let phonesMade = 0;
+const nextPhone = () => `+1604555${String(++phonesMade).padStart(4, "0")}`;
+
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
 const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
 if (testUrl) {
@@ -146,7 +150,7 @@ type Call = { responseId: string; callId: string; contactId: string };
 
 /** A call that is running the survey, as the worker starts its response. `contactId` for a caller who has called before. */
 async function calling(tx: DatabaseTransaction, business: Business, survey: Survey, from: { contactId?: string; test?: boolean } = {}): Promise<Call> {
-  const contactId = from.contactId ?? (await tx.insert(contacts).values({ businessId: business.businessId, name: "Ada Caller", phone: `+1604555${String(Math.floor(Math.random() * 10_000)).padStart(4, "0")}` }).returning({ id: contacts.id }))[0]!.id;
+  const contactId = from.contactId ?? (await tx.insert(contacts).values({ businessId: business.businessId, name: "Ada Caller", phone: nextPhone() }).returning({ id: contacts.id }))[0]!.id;
   const [conversation] = await tx.insert(conversations).values({ businessId: business.businessId, contactId, channel: "voice", receptionistId: business.visitsId }).returning({ id: conversations.id });
   const [call] = await tx.insert(calls).values({ businessId: business.businessId, conversationId: conversation!.id, contactId, provider: "openai_live", providerCallId: `sess_${randomUUID()}`, transport: "voice", startedAt: new Date(), receptionistId: business.visitsId }).returning({ id: calls.id });
   const responseId = await asWorker(tx, () => startSurveyResponse(business.context, { businessId: business.businessId, surveyId: survey.surveyId, surveyVersionId: survey.versionId, receptionistId: business.visitsId, callId: call!.id, channel: from.test ? "web_voice" : "voice", ...(from.test ? { test: true } : {}) }));

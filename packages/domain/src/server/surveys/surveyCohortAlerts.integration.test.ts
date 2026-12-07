@@ -33,6 +33,10 @@ import { saveCallSurveyFill } from "./surveyFill";
 import { startSurveyResponse } from "./surveyResponses";
 import { createSurveyInTransaction, publishSurveyInTransaction } from "./surveys";
 
+/** Each contact gets the next number: two random ones in one business could match, which `contacts_business_phone_unique` refuses. */
+let phonesMade = 0;
+const nextPhone = () => `+1604555${String(++phonesMade).padStart(4, "0")}`;
+
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
 const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
 if (testUrl) {
@@ -151,7 +155,7 @@ const said = (key: string, value: number | boolean): Entries[number] => ({ key, 
  * each as the worker runs it. Returns the response's id.
  */
 async function called(tx: DatabaseTransaction, business: Business, survey: Survey, entries: Entries, status: "completed" | "partial" | "declined", from: { channel: "voice" | "web_voice"; test?: boolean } = { channel: "voice" }): Promise<string> {
-  const [contact] = await tx.insert(contacts).values({ businessId: business.businessId, phone: `+1604555${String(Math.floor(Math.random() * 10_000)).padStart(4, "0")}` }).returning({ id: contacts.id });
+  const [contact] = await tx.insert(contacts).values({ businessId: business.businessId, phone: nextPhone() }).returning({ id: contacts.id });
   const [conversation] = await tx.insert(conversations).values({ businessId: business.businessId, contactId: contact!.id, channel: "voice", receptionistId: business.visitsId }).returning({ id: conversations.id });
   const [call] = await tx.insert(calls).values({ businessId: business.businessId, conversationId: conversation!.id, contactId: contact!.id, provider: "openai_live", providerCallId: `sess_${randomUUID()}`, transport: "voice", startedAt: new Date(), receptionistId: business.visitsId }).returning({ id: calls.id });
   const responseId = await asWorker(tx, () => startSurveyResponse(business.context, { businessId: business.businessId, surveyId: survey.surveyId, surveyVersionId: survey.versionId, receptionistId: business.visitsId, callId: call!.id, ...from }));
