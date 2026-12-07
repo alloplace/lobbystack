@@ -1,0 +1,71 @@
+# Review the info packages code after the merge, 2026-12-07
+
+On 2026-12-07 `develop/r3` was merged into `develop/autoresponder` at `4ed50e9b`, and the maintainer asked for the info packages code to be verified once more: the new additions, the routes, the files and the unit tests, so that the branch is ready for production after the merge. This page keeps what that review found and what changed. For how info packages work now, read [info packages](../features/info-packages.md).
+
+## Know how it was done
+
+Four passes read the code the branch adds to `develop/r3`, each by an automated reviewer and none by a person. Each finding was then read against the code by the work that maintains the branch. One that held up got a test that fails without its fix, where a test can show it, and then the fix; a few were sentences that said more than the code does, and are corrected. The passes' own notes weren't kept with the branch, so this page is written from the fixes, their tests and the code before them, grouped by what they touched. Writing it turned up two more cases, marked below.
+
+The fixes are on `develop/autoresponder` after `4ed50e9b`, with migration `0171`. The tests named here were run against the code before their fixes, and failed, except where a row says there is none; the tests of `0171`, which a database can't easily run without it, take the place of one that checked the old deletion.
+
+## Know the answer
+
+None of the fixes needed a change to the feature's structure. These are the ones a business would have met first:
+
+- **Deleting a call, a chat or a contact gave the business its limits back.** Its package emails went with it, and so did every count the limits make from them, so a business could send its month again, or more to one address than a day allows, by deleting what it sent from.
+- **An email that went could be marked Failed for good.** A try after one that went built a different email, which Resend refuses under the same key, and a failure to save that it went fell into the send's own error handling.
+- **The editor dropped edits** whenever a newer copy of the package arrived, as when someone paused it, and when a file finished uploading after other changes.
+- **A website call counted no visitor's limit,** so a visitor who had asked for 3 packages in the chat within the hour could ask again on a call, and **a prospect demo's call was told of packages** that its backend never sends.
+
+## Know what happened to each finding
+
+| Area | What the review found | What changed | Test |
+| --- | --- | --- | --- |
+| Data | Deleting a call, a chat or a contact deleted its package emails (`ON DELETE CASCADE` in `0168`), and with them every count the limits make | Migration `0171`: the email stays, with no address, first name or words of the person, and still counts until its keeping date. Nothing shows it or opens its link, and one that hadn't gone, or a request, isn't sent ([where it is stored](../features/info-packages.md#know-where-it-is-stored)). This changes what deleting does, and going back to deleting them is a small change if the maintainer prefers it | `erasing.integration.test.ts`, `sending.integration.test.ts` |
+| Data | The two functions that count an address's emails and look it up on the deployment's list compared the `char(64)` hash column with a `text` argument, which keeps PostgreSQL from using the column's index | `0171` compares as `char(64)` | None: the answers were already right, and only the query plan changes |
+| Sending | Two businesses sending to one address at the same moment could both take its last place for the day, since only each business's own sends were held | The address's sends from every business are held too, after the business's own (`lockAddress` in `sending.ts`) | `sending.integration.test.ts` |
+| Sending | Two teammates sending the same request at once could both send it | The request is locked; it is deleted only while it is still a request, and a send that finds it gone is rolled back (`requests.ts`) | `requests.integration.test.ts` |
+| Library | Emptying the subject of a package that is on was refused by the table's own check, with no words the editor could show | Refused first, with 409 `info_package_incomplete` and what it would lack | `library.integration.test.ts` |
+| Library | A package address whose id isn't a UUID failed in the query instead of finding nothing; the Sent log's cursor took any 36 hexadecimal characters and dashes | Such an id names no package, so the routes answer 404, and the cursor takes only a UUID (`isUuid`) | `library.integration.test.ts` |
+| Settings | **Resume sending** on a business that wasn't paused wrote an `info_package_sending.resumed` audit row and refreshed the snapshot. A pause counts bounces and complaints only since the last resume, so such a call also wiped what a pause counts | Only a paused business changes (`settings.ts`) | `guards.integration.test.ts` |
+| Storage | A file uploaded in the editor and never saved into a package stayed in storage and counted against the plan's file room for good; a file taken out of a package counted until the sweep deleted it | An upload is kept a day unless a **Save** keeps it, and a removed file stops counting at once (`storage.ts`, `limits.ts`, `library.ts`) | `library.integration.test.ts` |
+| Sending | An email whose job was lost, as when the database was down for its last try, stayed **Queued** for good and counted toward the limits | The hourly privacy sweep marks it **Failed** a day on, with the reason `not_sent_in_time` | `erasing.integration.test.ts` |
+| Receptionist | A request saved the conversation it was handed even when no call or chat of the business named it | Only the business's own call's or chat's conversation is saved and counted (`receptionist.ts`) | `offering.integration.test.ts` |
+| Worker | Each try signed the files' storage addresses afresh, so a try after one that went built a different email, which Resend refuses under the same key: the email that went was then marked **Failed** | Addresses are signed as of the request (`signedAt` in the S3 and local storage), so every try builds the same email | `infoPackageSend.test.ts`, `s3.test.ts`, `local.test.ts` |
+| Worker | A failure to save that the email went was caught as a failure to send: on the last try it marked an email that went **Failed** | The save is tried 3 more times over about 5 seconds, then left to the job's next try, which gets the provider's first answer back; `info_package.record_failed` says so | `infoPackageSend.test.ts` |
+| Worker | The files' addresses for the provider worked an hour, while the job tries again for about 3 hours | They work 24 hours from the request | `infoPackageSend.test.ts` |
+| Worker | Attachments were named after the stored file, whose name lost its accents and spaces | Each is named as the package names it, with its file's extension, and without the characters a mail app can't hold, that would read as a path, or that turn a name around (`attachmentFileName`) | `infoPackageSend.test.ts` |
+| Worker | When the provider refused the email for its attachments, for good, the person got nothing | The same email goes with its files as links only, under a key of its own, and `info_package.attachments_refused` says so | `infoPackageSend.test.ts` |
+| Worker, found while writing this page | The links-only email above went for any lasting refusal, Resend's `invalid_idempotent_request` too, which means an earlier try sent another email under the key, so the person could get two | It goes only for a refusal a file can cause; a refusal of the key marks the email **Failed** | `infoPackageSend.test.ts` |
+| Mailer | A certification run's refusal of an address outside its list read as a failure a later try could get past, so the job tried again for 3 hours | It is a lasting refusal, `certification_blocked`, through either mailer | `packageMailer.test.ts` |
+| Mailer | Through SMTP, a file the client couldn't fetch from storage read as the mail server's failure | It is `attachment_unavailable`, a lasting refusal, so the email goes with links | `packageMailer.test.ts` |
+| Mailer | The mailer's comment said a retry over SMTP sends one email. Only Resend, by its API or its SMTP relay, keeps the key: another SMTP server can take a second copy | The comment and the feature page say so; it stays a limit ([what is left](#know-what-is-left)) | None: a sentence |
+| Text | A first name could be any run of letter words up to 40 characters, so a caller could put a short sentence into the greeting | One or two words of letters, each 20 at most | `packages/shared/src/infoPackages.test.ts` |
+| Text | Filling the variables also took the space out before every punctuation mark in the business's text, and doubled spaces anywhere, so French "Bonjour !" lost its space | Only an empty variable takes its space along | `packages/shared/src/infoPackages.test.ts` |
+| Text | `{{constructor}}` in a text was filled with a function's source, since every object has that name | Only the three variables are filled | `packages/shared/src/infoPackages.test.ts` |
+| API | The send operation's description said the same package may go to the same address twice a day, which reads as a promise the address's own limits don't keep | It names the address's limits: 3 emails a day from the business and 5 from every business, and the OpenAPI file was written again from it | None: a sentence |
+| Receptionist | A prospect demo's GPT-Live instructions listed the business's packages and the rule for taking an address, though a demo's backend sends none | A demo's session is built intake-only, and its instructions list none | `packages/agent-core/src/infoPackages.test.ts`, the session route's `route.test.ts` |
+| Receptionist | A browser call from the widget or the public page counted no visitor's or IP address's limit | The admin hands the worker the visitor and the IP address's digest, and the worker counts them on the chat's own counters ([on a call or in a chat](../features/info-packages.md#offer-a-package-on-a-call-or-in-a-chat)) | `infoPackageGate.test.ts`, `liveCalls.test.ts`, `fixedWindow.test.ts`, the session route's `route.test.ts` |
+| Receptionist | A call was handed the masked address, `s•••@example.com`, to say as it is | A call hears "the address they confirmed, at example.com" | `packages/agent-core/src/infoPackages.test.ts` |
+| Receptionist | The visitor's limit told a caller that packages can't be emailed "from this chat" | "From this conversation" | `packages/agent-core/src/infoPackages.test.ts` |
+| Download page | A document's download was counted before its storage address was made, and a failure to make it then had no handling, so the person met an error and the count stayed | The address first, with 503 and no count when it fails, then the count, whose failure still sends the person on | `app/d/[token]/[itemId]/route.test.ts` |
+| Editor | A newer copy of the package, as a pause or another tab's save brings, replaced the edits waiting to be saved | Edits carry over when only the status or the revision moved, and otherwise stay on the copy they were made from, so a save meets the conflict instead of overwriting the other change (`rebaseDraft`) | `live-package-editor.test.tsx` |
+| Editor | A file that finished uploading dropped the edits made while it uploaded, and the other way round | Every change applies to the draft as it is then | `live-package-editor.test.tsx` |
+| Editor | Edits made while a save was under way were lost when it answered | The fields are locked while it saves | `live-package-editor.test.tsx` |
+| Editor, found while writing this page | A file whose upload finished while a save was under way was dropped when the save answered | It stays for the next save (`afterSave`) | `live-package-editor.test.tsx` |
+| Editor | With no business chosen, the editor said the package couldn't be loaded | It asks for a business, as other pages do | `live-package-editor.test.tsx` |
+| Package list | **Delete** showed for a package that was sent, which the server refuses with 409 `info_package_sent` | Each row says whether it was ever sent (`everSent`), and **Delete** shows only for one that wasn't | `live-packages-surface.test.tsx` |
+| Package list | After an action from the list, the package's own page kept the status and revision from before for a few seconds, so its editor could open on them and meet a conflict on its first save | The action refreshes every query of the business's packages | `live-packages-surface.test.tsx` |
+| Send form | When the list of packages failed to load, the form showed an empty choice | It says so, with **Try again**, and **Send** stays off | `send-package-dialog.test.tsx` |
+| Help | The help said **Delete** is offered for every package, a first name is "letters only", a visitor's limit is "in a chat", and nothing of what deleting a call does to its package emails | Each is corrected, and `pnpm help:kb` wrote the support knowledge bases' screen guides again | None: words |
+
+A test in `live-package-editor.test.tsx` also failed now and then under load: a newer copy reaches the editor on TanStack Query's timer, which the test didn't wait for. It waits now, and passed 12 runs of 12 under load, where it had failed 4 of 10.
+
+## Know what is left
+
+- **Through an SMTP server other than Resend's,** a try that fails after the server took the email can send a second copy, whose `Message-ID`, made from the same key, lets most mail apps show the two as one.
+- **Sends at the same moment may pass the deployment's hourly cap** by a few emails, since that cap has no hold of its own.
+- **A browser call that the worker recovered after a restart** has no visitor's or IP address's count, though the business's own limits hold.
+- **Edits that meet someone else's save** stay only until the page is reloaded, with nothing that merges the two.
+- **An email that went on a try whose saving failed** is marked **Failed** if the team changes its package or turns its link off before the next try, which Resend then refuses as a changed email under the same key.
+- **GPT-Live's instructions changed,** so `pnpm voice:eval --scenario packages` is owed before a merge, with an OpenAI key, as the repository's guidelines ask.

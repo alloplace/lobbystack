@@ -18752,7 +18752,7 @@
       "post": {
         "operationId": "sendPackage",
         "summary": "Email an info package",
-        "description": "Emails a package that is on to an address, as the team does from a contact's or a call's page, under the same checks and limits: the same package may go to the same address twice a day, and the email counts in the plan's package emails. It is queued: the email's status moves to sent once the provider takes it, and an info_package.sent event goes out then. A 409 conflict for a package that isn't on, sending paused, an address that unsubscribed or bounced, or a blocked contact; a 409 plan_limit_reached when the month's package emails are used up; a 429 rate_limited when a daily limit is reached; and a 400 invalid_request for an address that isn't one. Each refusal's details name its reason in code.",
+        "description": "Emails a package that is on to an address, as the team does from a contact's or a call's page, under the same checks and limits: an address gets 3 package emails a day at most from the business, and 5 from every business on the deployment, a package sent to it before included, and the email counts in the plan's package emails. It is queued: the email's status moves to sent once the provider takes it, and an info_package.sent event goes out then. A 409 conflict for a package that isn't on, sending paused, an address that unsubscribed or bounced, or a blocked contact; a 409 plan_limit_reached when the month's package emails are used up; a 429 rate_limited when a daily limit is reached; and a 400 invalid_request for an address that isn't one. Each refusal's details name its reason in code.",
         "tags": [
           "Info packages"
         ],
@@ -36796,7 +36796,7 @@
             "description": "The address the person gave for the package. Send a package only to someone who asked for it: the email says it came at their request."
           },
           "first_name": {
-            "description": "The first name the email greets, in letters only. Left out or null, it greets nobody by name.",
+            "description": "The first name the email greets: one or two words of letters. Left out or null, it greets nobody by name.",
             "anyOf": [
               {
                 "type": "string",

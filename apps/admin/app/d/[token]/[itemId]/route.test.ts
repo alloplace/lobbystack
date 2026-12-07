@@ -31,8 +31,27 @@ describe("a document on a package email's download page", () => {
     expect(response.headers.get("location")).toBe("https://files.example.com/b1/package/o1/bylaws.pdf?signature=abc");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(mocks.follow).toHaveBeenCalledExactlyOnceWith({ db: "worker" }, { token: TOKEN, itemId: ITEM, count: true });
+    // Found without a count, then counted once the file's address is made.
+    expect(mocks.follow.mock.calls).toEqual([[{ db: "worker" }, { token: TOKEN, itemId: ITEM, count: false }], [{ db: "worker" }, { token: TOKEN, itemId: ITEM, count: true }]]);
     expect(mocks.download).toHaveBeenCalledExactlyOnceWith({ key: "b1/package/o1/bylaws.pdf", expiresInSeconds: 300 });
+  });
+
+  it("counts nothing, and asks the visitor to try again, when the file's address can't be made", async () => {
+    const failure = new Error("storage unavailable");
+    mocks.download.mockRejectedValue(failure);
+    const response = await GET(...click());
+    expect(response.status).toBe(503);
+    expect(mocks.follow).toHaveBeenCalledExactlyOnceWith({ db: "worker" }, { token: TOKEN, itemId: ITEM, count: false });
+    expect(mocks.report).toHaveBeenCalledExactlyOnceWith(failure, { operation: "info_package.download", route: "/d/[token]/[itemId]" });
+  });
+
+  it("still sends the person to the document when only the count fails", async () => {
+    const failure = new Error("connection reset");
+    mocks.follow.mockResolvedValueOnce({ kind: "file", objectKey: "b1/package/o1/bylaws.pdf" }).mockRejectedValueOnce(failure);
+    const response = await GET(...click());
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toContain("bylaws.pdf?signature=abc");
+    expect(mocks.report).toHaveBeenCalledExactlyOnceWith(failure, { operation: "info_package.download_count", route: "/d/[token]/[itemId]" });
   });
 
   it("opens a link at its own address", async () => {

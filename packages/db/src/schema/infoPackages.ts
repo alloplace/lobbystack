@@ -115,15 +115,16 @@ export const infoPackageDeliveries = pgTable(
     packageId: uuid("package_id").notNull(),
     packageName: varchar("package_name", { length: 80 }).notNull(),
     packageRevision: integer("package_revision").notNull(),
-    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "cascade" }),
-    callId: uuid("call_id").references(() => calls.id, { onDelete: "cascade" }),
-    conversationId: uuid("conversation_id").references(() => conversations.id, { onDelete: "cascade" }),
+    /** Deleting the contact, the call or the chat erases the email (info_package_deliveries_erase, migration 0171): see erasedAt. */
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+    callId: uuid("call_id").references(() => calls.id, { onDelete: "set null" }),
+    conversationId: uuid("conversation_id").references(() => conversations.id, { onDelete: "set null" }),
     receptionistId: uuid("receptionist_id").references(() => receptionistProfiles.id, { onDelete: "set null" }),
     requestedByUserId: uuid("requested_by_user_id").references(() => users.id, { onDelete: "set null" }),
     channel: varchar("channel", { length: 16 }).$type<InfoPackageDeliveryChannel>().notNull(),
     request: varchar("request", { length: 16 }).$type<InfoPackageDeliveryRequest>().notNull(),
     requestEvidence: varchar("request_evidence", { length: 500 }).default("").notNull(),
-    /** Null only for a request that wasn't sent and has no address yet (info_package_deliveries_recipient_unless_requested). */
+    /** Null for a request that wasn't sent and has no address yet, or an erased email (info_package_deliveries_recipient_unless_requested). */
     recipientEmail: varchar("recipient_email", { length: 320 }),
     /** HMAC-SHA256 of the lower-cased address, keyed from ENCRYPTION_KEY; null only while the status is requested. */
     recipientHash: char("recipient_hash", { length: 64 }),
@@ -140,6 +141,12 @@ export const infoPackageDeliveries = pgTable(
     lastDownloadedAt: timestamp("last_downloaded_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     retentionUntil: timestamp("retention_until", { withTimezone: true }).notNull(),
+    /**
+     * When its call, chat or contact was deleted: the address, first name and
+     * words are gone, nothing shows the email, and it only counts toward the
+     * limits until the privacy sweep deletes it.
+     */
+    erasedAt: timestamp("erased_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

@@ -19,12 +19,13 @@ import {
   type LiveCallEnd,
   type OpenLiveCall,
 } from "@lobbystack/domain";
-import { renewVoicePresenceGateway, updateVoicePresence } from "@lobbystack/jobs";
+import { renewVoicePresenceGateway, updateVoicePresence, type FixedWindowStore } from "@lobbystack/jobs";
 import { callOpening, envFlag, isLiveModel, isUuid, MAX_PHONE_CALL_MS, normalizeAppointmentChangePolicy, type BusinessContextSnapshot, type LiveModel } from "@lobbystack/shared";
 import { logEvent, recordException, reportError, setSpanAttributes, withCallContext, withOpenSpan, type CallContext, type Span } from "@lobbystack/telemetry/node";
 import OpenAI from "openai";
 
 import { createGreetingRecordings, startOpeningRecording, type GreetingRecordingStore } from "./greetingRecordings";
+import { websiteCallInfoPackages } from "./infoPackageGate";
 import { recordLiveCallLatency, recordLiveDelegation, recordLiveDelegationGeneration } from "./liveCallTelemetry";
 
 export const LIVE_ATTACH_PATH = "/internal/live/attach";
@@ -53,6 +54,9 @@ type AttachRequest = {
   maxDurationMs?: number;
   /** Prospect demos only answer questions and take messages. */
   intakeOnly?: boolean;
+  /** A website call's visitor and IP address digest, whose hourly package-email limits it counts (infoPackageGate.ts). */
+  visitorId?: string;
+  ipHash?: string;
   /**
    * A retried webhook delivery's re-attach: the call may be under way, so
    * turns are numbered after the saved ones and a call with a transcript gets
@@ -216,6 +220,8 @@ export function parseAttachRequest(raw: string): AttachRequest | undefined {
     ...(typeof body.callerPhone === "string" ? { callerPhone: body.callerPhone } : {}),
     ...(typeof body.maxDurationMs === "number" && body.maxDurationMs > 0 ? { maxDurationMs: body.maxDurationMs } : {}),
     ...(body.intakeOnly === true ? { intakeOnly: true } : {}),
+    ...(typeof body.visitorId === "string" && body.visitorId && body.visitorId.length <= 128 ? { visitorId: body.visitorId } : {}),
+    ...(typeof body.ipHash === "string" && /^[0-9a-f]{64}$/.test(body.ipHash) ? { ipHash: body.ipHash } : {}),
     ...(body.resume === true ? { resume: true } : {}),
     ...(typeof body.recordedGreeting?.text === "string" && body.recordedGreeting.text.trim() ? { recordedGreeting: { text: body.recordedGreeting.text.trim(), play: body.recordedGreeting.play === true } } : {}),
     ...(typeof body.receptionistId === "string" && isUuid(body.receptionistId) ? { receptionistId: body.receptionistId } : {}),
@@ -268,7 +274,7 @@ function inCallContext<T extends object>(inCall: InCall, options: T): T {
  * and creates or accepts the OpenAI session, then calls this endpoint so the
  * worker holds the sideband for the rest of the call.
  */
-export function createLiveCallHandler(input: { domain: DomainContext; attachLock?: AttachLock; greetingRecordings?: GreetingRecordingStore }) {
+export function createLiveCallHandler(input: { domain: DomainContext; attachLock?: AttachLock; greetingRecordings?: GreetingRecordingStore; packageLimits?: FixedWindowStore }) {
   // `inCall` runs code from outside a call, such as a shutdown's wrap-up, in
   // the call's context, so the timers and callbacks it starts keep its IDs.
   const active = new Map<string, { request: AttachRequest; controller: LiveCallController; wrapUp: (reason: LiveCallWrapUp) => Promise<void>; inCall: InCall }>();
@@ -562,6 +568,7 @@ export function createLiveCallHandler(input: { domain: DomainContext; attachLock
         callControl,
         ...(request.callerPhone ? { callerPhone: request.callerPhone } : {}),
         ...(request.intakeOnly ? { intakeOnly: true } : {}),
+        ...websiteCallInfoPackages(input.packageLimits, request),
       };
       const agent = createReceptionistAgent({ model, context: agentContext, directToolAnswers: true });
       traceContext = { snapshot, instructions: receptionistInstructions({ context: agentContext }) };

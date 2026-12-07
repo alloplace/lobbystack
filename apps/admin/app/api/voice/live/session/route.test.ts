@@ -80,6 +80,27 @@ describe("POST /api/voice/live/session", () => {
     expect(mocks.startLiveWebCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sessionId: "live_1", billable: false, sessionPurpose: "prospect_demo", prospectDemoId: "demo_1" }));
     expect(mocks.recordProspectDemoCallStarted).toHaveBeenCalledWith(expect.anything(), { businessId: "biz_1", prospectDemoId: "demo_1", callId: "call_1", channel: "web_voice", provider: "openai_live" });
     expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "live_1", callId: "call_1", channel: "web_voice", intakeOnly: true, maxDurationMs: 120_000, model: "gpt-live-1.1" }));
+    // Its receptionist offers no info package, so GPT-Live isn't told of any.
+    expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ intakeOnly: true }));
+  });
+
+  // The worker counts a website call's package emails on the counters a chat counts.
+  it("names a website call's visitor and IP address digest to the worker, and a test call's or demo's neither", async () => {
+    vi.stubEnv("TRUSTED_CLIENT_IP_HEADER", "x-real-ip");
+    const call = (widgetId: string, extra: Record<string, string> = {}) => POST(new Request("https://admin.lobbystack.test/api/voice/live/session", { method: "POST", headers: { "content-type": "application/json", "x-real-ip": "203.0.113.10" }, body: JSON.stringify({ sdp: "v=0\r\n", widgetId, ...extra }) }));
+    mocks.access.mockResolvedValue({ ...widget, visitorId: "visitor_1" });
+    expect((await call("lobbystack-widget")).status).toBe(201);
+    expect(mocks.attach).toHaveBeenLastCalledWith(expect.objectContaining({ visitorId: "visitor_1", ipHash: expect.stringMatching(/^[0-9a-f]{64}$/) }));
+    expect(mocks.sessionConfig.mock.lastCall![1]).not.toHaveProperty("intakeOnly");
+    mocks.access.mockResolvedValue({ businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-dashboard-test-call", dashboardTestCall: true, visitorId: "visitor_1" });
+    expect((await call("lobbystack-dashboard-test-call")).status).toBe(201);
+    expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("visitorId");
+    expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("ipHash");
+    mocks.access.mockResolvedValue({ businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-prospect-demo", prospectDemoId: "demo_1", dashboardTestCall: false, visitorId: "visitor_1" });
+    expect((await call("lobbystack-prospect-demo", { businessSlug: "acme", prospectDemoToken: "secret" })).status).toBe(201);
+    expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("visitorId");
+    expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("ipHash");
+    vi.unstubAllEnvs();
   });
 
   it("stops before creating a session when the plan is out of minutes", async () => {

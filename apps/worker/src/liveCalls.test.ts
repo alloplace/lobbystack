@@ -83,7 +83,8 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   recordAiGenerationEvent: mocks.recordAiGenerationEvent,
   recordAiTrace: mocks.recordAiTrace,
 }));
-vi.mock("@lobbystack/jobs", () => ({ renewVoicePresenceGateway: vi.fn(async () => undefined), updateVoicePresence: vi.fn(async () => undefined) }));
+// The package gate's counters are the real ones, over a fake Redis.
+vi.mock("@lobbystack/jobs", async (original) => ({ ...(await original<typeof import("@lobbystack/jobs")>()), renewVoicePresenceGateway: vi.fn(async () => undefined), updateVoicePresence: vi.fn(async () => undefined) }));
 vi.mock("openai", () => ({ default: class { live = { sessions: { hangup: mocks.hangup } }; } }));
 
 import { createLiveCallHandler, liveDrainTimeoutMs, parseAttachRequest, providerSeconds, RELEASE_ATTACH_LOCK, RENEW_ATTACH_LOCK } from "./liveCalls";
@@ -195,6 +196,24 @@ describe("createLiveCallHandler", () => {
     // An attach that names none answers as the default receptionist.
     await handler.handle(attachRequest({ sessionId: "live_default", businessId: "biz_1", callId: "call_2", channel: "voice" }), response());
     expect(mocks.snapshot).toHaveBeenLastCalledWith(expect.anything(), { businessId: "biz_1", receptionistId: undefined });
+  });
+
+  // The visitor's package emails count on the counters a website chat counts (infoPackageGate.ts).
+  it("gives a website call's agent the visitor's package gate, and a phone call's none", async () => {
+    vi.stubEnv("LIVE_PROTOTYPE_ENABLED", "true");
+    vi.stubEnv("INTERNAL_SERVICE_TOKEN", "token");
+    vi.stubEnv("OPENAI_API_KEY", "sk-test");
+    mocks.snapshot.mockResolvedValue({ businessId: "biz_1", greeting: "Hi" });
+    const packageLimits = { eval: vi.fn(async () => 0) };
+    const handler = createLiveCallHandler({ domain: { db: {} as never }, packageLimits });
+    await handler.handle(attachRequest({ sessionId: "live_site", businessId: "biz_1", callId: "call_1", channel: "web_voice", visitorId: "visitor_1", ipHash: "b".repeat(64) }), response());
+    await (mocks.controllers_.at(-1)!.options.setup as Promise<unknown>);
+    const context = (mocks.createReceptionistAgent.mock.lastCall![0] as { context: { infoPackages?: { gate: () => Promise<boolean> } } }).context;
+    await expect(context.infoPackages!.gate()).resolves.toBe(true);
+    expect(packageLimits.eval).toHaveBeenCalledWith(expect.any(String), 2, expect.stringContaining(":widget:package-visitor-hour:biz_1:visitor_1:"), expect.stringContaining(`:widget:package-ip-hour:biz_1:${"b".repeat(64)}:`), "3", "3601", "10", "3601");
+    await handler.handle(attachRequest({ sessionId: "live_phone", businessId: "biz_1", callId: "call_2", channel: "voice", callerPhone: "+14165550100" }), response());
+    await (mocks.controllers_.at(-1)!.options.setup as Promise<unknown>);
+    expect((mocks.createReceptionistAgent.mock.lastCall![0] as { context: object }).context).not.toHaveProperty("infoPackages");
   });
 
   it("ends a browser session over the sideband it holds, or over a new one", async () => {
@@ -1423,6 +1442,15 @@ describe("parseAttachRequest", () => {
     expect(parseAttachRequest(JSON.stringify({ ...call, model: "gpt-live-1.1" }))).toEqual({ ...call, model: "gpt-live-1.1" });
     expect(parseAttachRequest(JSON.stringify({ ...call, model: "gpt-realtime-2.1" }))).toEqual(call);
     expect(parseAttachRequest(JSON.stringify({ ...call, model: 1.1 }))).toEqual(call);
+  });
+
+  it("keeps a website call's visitor and IP address digest only when they look like them", () => {
+    const call = { sessionId: "live_1", businessId: "biz_1", callId: "call_1", channel: "web_voice" };
+    const ipHash = "a".repeat(64);
+    expect(parseAttachRequest(JSON.stringify({ ...call, visitorId: "visitor_1", ipHash }))).toEqual({ ...call, visitorId: "visitor_1", ipHash });
+    expect(parseAttachRequest(JSON.stringify({ ...call, visitorId: "", ipHash: "203.0.113.10" }))).toEqual(call);
+    expect(parseAttachRequest(JSON.stringify({ ...call, visitorId: "v".repeat(129), ipHash: ipHash.toUpperCase() }))).toEqual(call);
+    expect(parseAttachRequest(JSON.stringify({ ...call, visitorId: 7, ipHash: 7 }))).toEqual(call);
   });
 
   it("marks a retried delivery's attach as a resume", () => {

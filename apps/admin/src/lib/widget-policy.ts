@@ -1,3 +1,4 @@
+import { infoPackageRequestLimits } from "@lobbystack/jobs";
 import { INFO_PACKAGE_SEND_LIMITS } from "@lobbystack/shared";
 
 import { enforceFixedWindow, fixedWindowLimit, type FixedWindowLimit } from "./fixed-window-limit";
@@ -51,9 +52,8 @@ export async function enforceWidgetRateLimits(input: Parameters<typeof buildWidg
  * ready to send counts. Redis missing or failing in production says no.
  */
 export async function allowInfoPackageRequest(input: { businessId: string; visitorId: string; ipHash?: string | undefined }): Promise<boolean> {
-  const limits = [limit("package-visitor-hour", `${input.businessId}:${input.visitorId}`, INFO_PACKAGE_SEND_LIMITS.perVisitorPerHour, hour, "rate_limit_package_visitor")];
-  if (input.ipHash) limits.push(limit("package-ip-hour", `${input.businessId}:${input.ipHash}`, INFO_PACKAGE_SEND_LIMITS.perIpPerHour, hour, "rate_limit_package_ip"));
-  return (await enforceFixedWindow(limits)).allowed;
+  // The worker counts a website call's requests on the same counters (apps/worker/src/infoPackageGate.ts).
+  return (await enforceFixedWindow(infoPackageRequestLimits(input, INFO_PACKAGE_SEND_LIMITS))).allowed;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;

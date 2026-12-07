@@ -6,13 +6,13 @@ import { EXPIRED_FOLLOW_UP_BODY, EXPIRED_FOLLOW_UP_TITLE } from "./followUpReten
 import type { DomainContext } from "./context";
 import { isContentRetentionEnabled } from "./contentRetentionPolicy";
 import { deleteExpiredEntryLinkScansInTransaction } from "./entryLinks";
-import { deleteExpiredInfoPackageDeliveriesInTransaction } from "./infoPackages/deliveries";
+import { deleteExpiredInfoPackageDeliveriesInTransaction, stopStaleInfoPackageDeliveriesInTransaction } from "./infoPackages/deliveries";
 import { deleteExpiredSurveyResponsesInTransaction } from "./surveys/surveyRetention";
 
 export async function runPrivacyRetentionSweep(
   context: DomainContext,
   input: { businessId: string; now?: Date },
-): Promise<{ scrubbedFollowUps: number; scrubbedMessages: number; scrubbedOperatorDeliveries: number; deletedTranscripts: number; deletedUnansweredQuestions: number; deletedAiTraces: number; deletedEntryLinkScanDays: number; deletedSurveyResponses: number; deletedInfoPackageEmails: number; queuedRecordings: number }> {
+): Promise<{ scrubbedFollowUps: number; scrubbedMessages: number; scrubbedOperatorDeliveries: number; deletedTranscripts: number; deletedUnansweredQuestions: number; deletedAiTraces: number; deletedEntryLinkScanDays: number; deletedSurveyResponses: number; deletedInfoPackageEmails: number; stoppedInfoPackageEmails: number; queuedRecordings: number }> {
   const now = input.now ?? new Date();
   const contentRetentionEnabled = isContentRetentionEnabled();
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
@@ -65,6 +65,8 @@ export async function runPrivacyRetentionSweep(
     const deletedSurveyResponses = !contentRetentionEnabled ? 0 : await deleteExpiredSurveyResponsesInTransaction(tx, { businessId: input.businessId, now });
     // A package email keeps the address it went to, so it waits on content retention too: it goes after its plan's 30 or 365 days.
     const deletedInfoPackageEmails = !contentRetentionEnabled ? 0 : await deleteExpiredInfoPackageDeliveriesInTransaction(tx, { businessId: input.businessId, now });
+    // A package email whose job is gone would wait as queued for good, counting toward the limits: a day on, it is marked failed.
+    const stoppedInfoPackageEmails = await stopStaleInfoPackageDeliveriesInTransaction(tx, { businessId: input.businessId, now });
     const scrubbedOperatorDeliveries = await tx.update(operatorNotificationDeliveries)
       .set({ subject: "[content expired]", body: "[content expired]", destination: "[expired]", sender: null, contentExpiresAt: new Date("9999-12-31T00:00:00.000Z"), updatedAt: now })
       .where(and(eq(operatorNotificationDeliveries.businessId, input.businessId), lt(operatorNotificationDeliveries.contentExpiresAt, now)))
@@ -114,6 +116,7 @@ export async function runPrivacyRetentionSweep(
       deletedEntryLinkScanDays,
       deletedSurveyResponses,
       deletedInfoPackageEmails,
+      stoppedInfoPackageEmails,
       queuedRecordings: expiredRecordings.length,
     };
   });

@@ -158,6 +158,10 @@ describe.skipIf(!client)("info package guards on PostgreSQL", () => {
       await sentEmail(tx, maple, packageId, { status: "failed" });
       await apply(tx, maple, test, "email.bounced", { bounceType: "Permanent" });
       expect(await pause(tx, maple.businessId)).toMatchObject({ pausedAt: null });
+      // Resuming a business that isn't paused changes nothing, so it can't wipe the bounces a pause counts.
+      const resumes = async () => (await tx.select({ id: auditLogs.id }).from(auditLogs).where(and(eq(auditLogs.businessId, maple.businessId), eq(auditLogs.eventType, "info_package_sending.resumed")))).length;
+      await owner(tx, maple, (actor) => resumeInfoPackageSendingInTransaction(tx, actor));
+      expect(await resumes()).toBe(0);
 
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       try {
@@ -184,6 +188,7 @@ describe.skipIf(!client)("info package guards on PostgreSQL", () => {
       // An owner resumes: the bounces before that don't count toward another pause.
       await owner(tx, maple, (actor) => resumeInfoPackageSendingInTransaction(tx, actor));
       expect(await pause(tx, maple.businessId)).toMatchObject({ pausedAt: null, pausedReason: null });
+      expect(await resumes()).toBe(1);
       expect(await apply(tx, maple, emails[3]!, "email.bounced", { bounceType: "Permanent" })).toMatchObject({ paused: null });
       expect(await pause(tx, maple.businessId)).toMatchObject({ pausedAt: null });
     });

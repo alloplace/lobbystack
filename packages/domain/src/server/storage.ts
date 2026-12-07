@@ -11,14 +11,15 @@ import { isAllowedUploadContentType } from "@lobbystack/contracts";
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import type { DomainContext } from "./context";
 import { contentExpiryForPlan, isContentRetentionEnabled, resolveBusinessBillingPlan } from "./contentRetentionPolicy";
-import { requireInfoPackageStorageRoom } from "./infoPackages/limits";
+import { INFO_PACKAGE_UNSAVED_FILE_MS, requireInfoPackageStorageRoom } from "./infoPackages/limits";
 import { loadBusinessPlanLimits } from "./usage";
 
 export type StorageProvider = {
   createUpload(input: { key: string; contentType: string; length: number; checksum?: string }): Promise<{ url: string; headers?: Record<string, string>; expiresAt?: Date }>;
   headObject(input: { key: string }): Promise<{ length: number; contentType: string; checksum?: string } | null>;
   deleteObject(input: { key: string }): Promise<void>;
-  createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string }): Promise<string>;
+  /** `signedAt` signs the link as of that time, so the same key and time give the same link. */
+  createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string; signedAt?: Date }): Promise<string>;
 };
 
 export type BinaryStorageProvider = StorageProvider & {
@@ -111,7 +112,8 @@ export async function completeUploadInTransaction(
     // The pending row already counts the file's length.
     await requireInfoPackageStorageRoom(tx, input.businessId, metadata.length, { counted: true });
   }
-  const finalized = await tx.update(storageObjects).set({ status: "ready", contentLength: metadata.length, contentType: metadata.contentType, ...(metadata.checksum ? { checksum: metadata.checksum } : {}), updatedAt: new Date() }).where(and(eq(storageObjects.id, input.objectId), eq(storageObjects.businessId, input.businessId), eq(storageObjects.status, "pending"))).returning({ id: storageObjects.id });
+  // A package file goes with the storage sweep a day on unless a package's Save keeps it, so one the editor never saved doesn't fill the plan for good.
+  const finalized = await tx.update(storageObjects).set({ status: "ready", contentLength: metadata.length, contentType: metadata.contentType, ...(metadata.checksum ? { checksum: metadata.checksum } : {}), ...(input.purpose === "package" ? { retentionUntil: new Date(Date.now() + INFO_PACKAGE_UNSAVED_FILE_MS) } : {}), updatedAt: new Date() }).where(and(eq(storageObjects.id, input.objectId), eq(storageObjects.businessId, input.businessId), eq(storageObjects.status, "pending"))).returning({ id: storageObjects.id });
   if (!finalized.length) throw new Error("Upload is missing or already finalized.");
   if (input.purpose === "knowledge") {
     const [document] = await tx.insert(knowledgeDocuments).values({

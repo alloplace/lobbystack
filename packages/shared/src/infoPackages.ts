@@ -41,14 +41,18 @@ export const INFO_PACKAGE_CONTACT_LINE_MAX_LENGTH = 200;
 export const INFO_PACKAGE_TEXT_VARIABLES = ["first_name", "business_name", "package_name"] as const;
 export type InfoPackageTextVariable = (typeof INFO_PACKAGE_TEXT_VARIABLES)[number];
 
-/** A first name as it may reach an email: letters, with spaces, hyphens and apostrophes between them, 40 at most. */
-const FIRST_NAME = /^\p{L}+(?:[ '’-]\p{L}+)*$/u;
+/**
+ * A first name as it may reach an email: one or two words of letters (with
+ * their accents), each 20 at most, with a space, hyphen or apostrophe between
+ * them. Two short words carry a name, and no sentence.
+ */
+const FIRST_NAME = /^\p{L}[\p{L}\p{M}]{0,19}(?:[ '’-]\p{L}[\p{L}\p{M}]{0,19})?$/u;
 export const INFO_PACKAGE_FIRST_NAME_MAX_LENGTH = 40;
 
 /** The first name a stranger gave, when it is only letters; anything else is dropped, so no link or sentence of theirs reaches the email. */
 export function cleanInfoPackageFirstName(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const name = value.replace(/\s+/g, " ").trim();
+  const name = value.normalize("NFC").replace(/\s+/g, " ").trim();
   if (!name || name.length > INFO_PACKAGE_FIRST_NAME_MAX_LENGTH || !FIRST_NAME.test(name)) return null;
   return name;
 }
@@ -56,13 +60,17 @@ export function cleanInfoPackageFirstName(value: unknown): string | null {
 /**
  * A package's subject or text with its variables filled. A variable it
  * doesn't know stays as written, so a typo shows in the test email. An empty
- * first name leaves no gap before a comma: "Hi {{first_name}}," reads "Hi,".
+ * value takes the space before it along, unless a letter or a digit follows:
+ * "Hi {{first_name}}," reads "Hi,", and "Bonjour {{first_name}} !" reads
+ * "Bonjour !". The rest of the text stays as the business wrote it.
  */
 export function fillInfoPackageText(template: string, values: Record<InfoPackageTextVariable, string>): string {
-  return template
-    .replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, name: string) => (name in values ? values[name as InfoPackageTextVariable] : whole))
-    .replace(/[ \t]+([,.!?;:])/g, "$1")
-    .replace(/[ \t]{2,}/g, " ");
+  return template.replace(/([ \t]*)\{\{\s*([a-z_]+)\s*\}\}/g, (whole: string, space: string, name: string, offset: number, text: string) => {
+    if (!Object.hasOwn(values, name)) return whole;
+    const value = values[name as InfoPackageTextVariable];
+    if (value) return space + value;
+    return /[\p{L}\p{N}]/u.test(text.charAt(offset + whole.length)) ? space : "";
+  });
 }
 
 /** A package email's own words in one language: its subject and its text, with their variables unfilled. */

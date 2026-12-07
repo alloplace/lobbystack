@@ -76,4 +76,23 @@ describe("package mailers", () => {
     const mailer = createSmtpPackageMailer({ sendMessage: async () => { throw Object.assign(new Error("550 no such user"), { code: "EENVELOPE", responseCode: 550 }); } });
     await expect(mailer.send(message)).rejects.toMatchObject({ permanent: true, code: "smtp_550" });
   });
+
+  it("reports a file the mail server's client couldn't fetch as permanent, so the email can go with its links", async () => {
+    const mailer = createSmtpPackageMailer({ sendMessage: async () => { throw Object.assign(new Error("Invalid status code 403"), { code: "EFETCH" }); } });
+    await expect(mailer.send(message)).rejects.toMatchObject({ permanent: true, code: "attachment_unavailable" });
+  });
+
+  it("refuses for good, through either mailer, an address a certification run doesn't own", async () => {
+    vi.stubEnv("LOBBYSTACK_CERTIFICATION_MODE", "true");
+    vi.stubEnv("LOBBYSTACK_CERTIFICATION_EMAILS", "owner@example.test");
+    try {
+      const fetch = vi.fn(async () => answer(200, { id: "resend-email-1" }));
+      await expect(createResendPackageMailer({ apiKey: "re_test", fetch }).send(message)).rejects.toMatchObject({ permanent: true, code: "certification_blocked" });
+      expect(fetch).not.toHaveBeenCalled();
+      const smtp = createSmtpPackageMailer({ sendMessage: async () => { throw new Error("CERTIFICATION_RECIPIENT_BLOCKED"); } });
+      await expect(smtp.send(message)).rejects.toMatchObject({ permanent: true, code: "certification_blocked" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

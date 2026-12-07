@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 
 import { auditLogs, businessPublicProfiles, businesses, infoPackageSettings, type DatabaseTransaction } from "@lobbystack/db";
 
@@ -56,8 +56,10 @@ export async function saveInfoPackageSettingsInTransaction(tx: DatabaseTransacti
 
 /** Lets a paused business send again, once a person has looked at why it was paused. */
 export async function resumeInfoPackageSendingInTransaction(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string }): Promise<InfoPackageSettingsView> {
+  // Only a paused business changes: resuming one that is sending leaves no
+  // audit row and no snapshot refresh behind.
   const [row] = await tx.update(infoPackageSettings).set({ pausedAt: null, pausedReason: null, updatedByUserId: input.actorUserId, updatedAt: new Date() })
-    .where(eq(infoPackageSettings.businessId, input.businessId)).returning({ pausedReason: infoPackageSettings.pausedReason });
+    .where(and(eq(infoPackageSettings.businessId, input.businessId), isNotNull(infoPackageSettings.pausedAt))).returning({ businessId: infoPackageSettings.businessId });
   if (row) {
     await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.actorUserId, eventType: "info_package_sending.resumed", entityType: "info_package_settings", entityId: input.businessId, payload: {} });
     // A paused business's receptionists offer no package, so resuming brings them back.

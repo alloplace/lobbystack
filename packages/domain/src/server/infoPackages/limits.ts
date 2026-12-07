@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 import { infoPackages, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
 import { infoPackageLimitsForPlan, infoPackageRetentionDays, type InfoPackagePlanLimits } from "@lobbystack/shared";
@@ -18,10 +18,22 @@ export async function loadInfoPackageLimits(tx: DatabaseTransaction, businessId:
   return { plan, ...infoPackageLimitsForPlan(plan), retentionDays: infoPackageRetentionDays(plan) };
 }
 
-/** Bytes of package files the business keeps, uploads still under way counted, deleted ones not. */
-export async function infoPackageStorageBytes(tx: DatabaseTransaction, businessId: string): Promise<number> {
+/**
+ * How long a finished package upload that no package holds is kept: the
+ * storage sweep deletes it a day after its upload, as when the editor was
+ * closed without saving or the file was removed before Save. Saving it into
+ * a package keeps it (replaceItems).
+ */
+export const INFO_PACKAGE_UNSAVED_FILE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Bytes of package files the business keeps: uploads under way, files in a
+ * package, and uploads no package holds yet until their day is up. A file
+ * removed from a package stops counting at once, before the sweep deletes it.
+ */
+export async function infoPackageStorageBytes(tx: DatabaseTransaction, businessId: string, now: Date = new Date()): Promise<number> {
   const [row] = await tx.select({ total: sql<string>`coalesce(sum(${storageObjects.contentLength}), 0)::text` }).from(storageObjects)
-    .where(and(eq(storageObjects.businessId, businessId), eq(storageObjects.purpose, "package"), inArray(storageObjects.status, ["pending", "ready"])));
+    .where(and(eq(storageObjects.businessId, businessId), eq(storageObjects.purpose, "package"), inArray(storageObjects.status, ["pending", "ready"]), or(isNull(storageObjects.retentionUntil), gt(storageObjects.retentionUntil, now))));
   return Number(row?.total ?? 0);
 }
 

@@ -93,21 +93,24 @@ export function infoPackageGuidance(offer: Offer & { channel: AgentChannel }): s
   ].join("\n");
 }
 
+/** What GPT-Live's instructions know of the call besides the snapshot: a prospect demo is intake only, and its backend sends no package. */
+export type LiveOffer = { intakeOnly?: boolean | undefined };
+
 /** GPT-Live's line among the backend's capabilities, with the packages listed under it. */
-export function infoPackageCapability(snapshot: BusinessContextSnapshot): string[] {
-  const packages = offeredInfoPackages({ snapshot });
+export function infoPackageCapability(snapshot: BusinessContextSnapshot, call: LiveOffer = {}): string[] {
+  const packages = offeredInfoPackages({ snapshot, intakeOnly: call.intakeOnly });
   if (!packages.length) return [];
   return [`- Info packages: email the caller one of the business's info packages, with links to its documents. ${LIST_HEADING}`, ...infoPackageList(packages, "  ")];
 }
 
 /** When GPT-Live hands a package to the backend. */
-export function infoPackageDelegateWhen(snapshot: BusinessContextSnapshot): string[] {
-  return offeredInfoPackages({ snapshot }).length ? ["- The caller asks for one of the info packages, or says yes when you offer one, and has confirmed their email address as the info package rules say."] : [];
+export function infoPackageDelegateWhen(snapshot: BusinessContextSnapshot, call: LiveOffer = {}): string[] {
+  return offeredInfoPackages({ snapshot, intakeOnly: call.intakeOnly }).length ? ["- The caller asks for one of the info packages, or says yes when you offer one, and has confirmed their email address as the info package rules say."] : [];
 }
 
 /** How GPT-Live offers a package and takes a spoken address: spelled, read back in two parts, and confirmed before the send. */
-export function infoPackageLiveRules(snapshot: BusinessContextSnapshot): string {
-  if (!offeredInfoPackages({ snapshot }).length) return "";
+export function infoPackageLiveRules(snapshot: BusinessContextSnapshot, call: LiveOffer = {}): string {
+  if (!offeredInfoPackages({ snapshot, intakeOnly: call.intakeOnly }).length) return "";
   return [
     "Info package rules:",
     `- When the caller asks about something one of the info packages covers, offer to email it, saying what the address is for: "I can email you our [package name]. What's the best email address for it? We'll only use it to send this package." ${CHOOSING}`,
@@ -141,14 +144,21 @@ const REFUSED: Record<InfoPackageSendRefusal | "visitor_limit", string> = {
   monthly_limit: NOT_NOW,
   test_limit: NOT_NOW,
   deployment_limit: NOT_NOW,
-  visitor_limit: `Packages can't be emailed from this chat right now. ${TAKE_MESSAGE}`,
+  visitor_limit: `Packages can't be emailed from this conversation right now. ${TAKE_MESSAGE}`,
 };
 
 const NOT_CONFIRMED = "The address hasn't been confirmed. Repeat it back to the person and ask whether it's right, then send it once they say yes.";
 
-/** The result a queued email gets, which GPT-Live hears as it is (live/directAnswer.ts). */
-export function infoPackageQueuedText(packageName: string, to: string): string {
-  return `The email with the ${packageName} is on its way to ${to}. It should arrive within a few minutes. If it doesn't, the person can look in their spam folder.`;
+/**
+ * The result a queued email gets, which GPT-Live hears as it is
+ * (live/directAnswer.ts). `to` is the masked address, as j•••@example.com. A
+ * call hears only the part after the @, since the masked part can't be said
+ * aloud, and the chat shows the address as it is.
+ */
+export function infoPackageQueuedText(packageName: string, to: string, spoken = false): string {
+  const at = to.lastIndexOf("@");
+  const where = !spoken ? to : at >= 0 && at < to.length - 1 ? `the address they confirmed, at ${to.slice(at + 1)}` : "the address they confirmed";
+  return `The email with the ${packageName} is on its way to ${where}. It should arrive within a few minutes. If it doesn't, the person can look in their spam folder.`;
 }
 
 /**
@@ -211,7 +221,7 @@ export function createInfoPackageTools(context: Pick<AgentToolContext, "domain" 
         });
         log(chosen.id, input.request, outcome.status === "queued" ? "queued" : outcome.reason);
         if (outcome.status !== "queued") return { ok: false, reason: REFUSED[outcome.reason] };
-        return { ok: true, packageName: outcome.packageName, to: outcome.to, status: infoPackageQueuedText(outcome.packageName, outcome.to) };
+        return { ok: true, packageName: outcome.packageName, to: outcome.to, status: infoPackageQueuedText(outcome.packageName, outcome.to, channel === "call") };
       },
     }),
   };

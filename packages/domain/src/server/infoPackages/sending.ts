@@ -66,6 +66,17 @@ async function lockSends(tx: DatabaseTransaction, businessId: string): Promise<v
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`info_package_sends:${businessId}`}, 0))`);
 }
 
+/**
+ * Holds every business's sends to one address until the transaction ends, so
+ * two businesses can't both take the address's last place for the day. Taken
+ * after the business's own lock, and one address a transaction, so two sends
+ * never wait on each other in a circle. The deployment's hourly cap has no
+ * such lock: a few sends at once may pass it by a few emails.
+ */
+async function lockAddress(tx: DatabaseTransaction, addressHash: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`info_package_address:${addressHash}`}, 0))`);
+}
+
 async function countDeliveries(tx: DatabaseTransaction, where: ReturnType<typeof and>): Promise<number> {
   const [row] = await tx.select({ total: count() }).from(infoPackageDeliveries).where(where);
   return row?.total ?? 0;
@@ -145,6 +156,7 @@ export async function requestInfoPackageSendInTransaction(tx: DatabaseTransactio
   if (settings.pausedAt) return refused("sending_paused");
   if (!infoPackageSettingsComplete(settings)) return refused("not_ready");
   const addressHash = infoPackageAddressHash(email);
+  await lockAddress(tx, addressHash);
   if (await infoPackageAddressSuppressed(tx, input.businessId, addressHash)) return refused("unsubscribed");
   let contactEmail: string | null = null;
   if (input.contactId) {

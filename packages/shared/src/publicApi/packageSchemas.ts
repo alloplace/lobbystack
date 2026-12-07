@@ -88,7 +88,7 @@ export const apiInfoPackageEmailSchema = z.object({
 
 export const apiInfoPackageSendSchema = z.strictObject({
   email: z.string().max(320).describe("The address the person gave for the package. Send a package only to someone who asked for it: the email says it came at their request."),
-  first_name: z.string().max(INFO_PACKAGE_FIRST_NAME_MAX_LENGTH).nullable().optional().describe("The first name the email greets, in letters only. Left out or null, it greets nobody by name."),
+  first_name: z.string().max(INFO_PACKAGE_FIRST_NAME_MAX_LENGTH).nullable().optional().describe("The first name the email greets: one or two words of letters. Left out or null, it greets nobody by name."),
   contact_id: id.optional().describe("The contact the email is for, from GET /contacts. Its email goes in the contact's empty email."),
   call_id: id.optional().describe("The call the person asked on, from GET /calls. The email keeps the call, its contact and its receptionist."),
 });

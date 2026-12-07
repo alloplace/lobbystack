@@ -93,6 +93,8 @@ export function SendPackageDialog({ businessId, target, open, onOpenChange }: Pr
   });
 
   const noPackages = !request && packages.isSuccess && choices.length === 0;
+  // Without the list there is nothing to choose, so the dialog says so and offers to load it again.
+  const listFailed = !request && packages.isError;
   return (
     <Dialog onOpenChange={(next) => { if (!send.isPending) onOpenChange(next); }} open={open}>
       <DialogContent>
@@ -110,7 +112,12 @@ export function SendPackageDialog({ businessId, target, open, onOpenChange }: Pr
             <DialogTitle>{request ? t("send.requestTitle", { packageName: request.packageName }) : t("send.title")}</DialogTitle>
             <DialogDescription>{t("send.description")}</DialogDescription>
           </DialogHeader>
-          {request ? null : noPackages ? (
+          {request ? null : listFailed ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-destructive" role="alert">
+              {t("send.packagesUnavailable")}
+              <Button disabled={packages.isFetching} onClick={() => void packages.refetch()} size="sm" type="button" variant="outline">{t("send.retry")}</Button>
+            </div>
+          ) : noPackages ? (
             <p className="text-sm text-muted-foreground">{t("send.noPackages")} <Link className="underline underline-offset-4" href={PACKAGES_PATH}>{t("send.openPackages")}</Link></p>
           ) : (
             <Field data-invalid={packageMissing || undefined}>
@@ -140,7 +147,7 @@ export function SendPackageDialog({ businessId, target, open, onOpenChange }: Pr
           </Field>
           <DialogFooter>
             <Button disabled={send.isPending} onClick={() => onOpenChange(false)} type="button" variant="outline">{t("actions.cancel")}</Button>
-            <Button disabled={send.isPending || noPackages} type="submit">{t(send.isPending ? "send.sending" : "send.submit")}</Button>
+            <Button disabled={send.isPending || noPackages || listFailed} type="submit">{t(send.isPending ? "send.sending" : "send.submit")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

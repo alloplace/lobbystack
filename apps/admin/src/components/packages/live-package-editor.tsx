@@ -64,6 +64,43 @@ function draftOf(found: PackageDetail): Draft {
   };
 }
 
+/** The draft being edited, and the copy of the package it was made from. */
+type Editing = { base: PackageDetail; draft: Draft };
+
+/** Whether two drafts hold the same package, as a save would send it. */
+function sameContent(left: Draft, right: Draft): boolean {
+  return JSON.stringify(patchOf(left, 0)) === JSON.stringify(patchOf(right, 0));
+}
+
+/**
+ * The draft once a copy of the package arrives: the first one, or a newer one
+ * after a refetch (the window regaining focus), a pause or a save in another
+ * tab. Edits waiting in the draft are never thrown away. When only the status
+ * or the revision moved, they carry over to the new copy. When someone else
+ * changed what the draft holds, a draft without edits takes their copy, and
+ * one with edits stays on the copy it was made from, so saving it meets the
+ * server's conflict instead of overwriting their change.
+ */
+export function rebaseDraft(current: Editing | null, saved: PackageDetail): Editing {
+  if (!current) return { base: saved, draft: draftOf(saved) };
+  const fresh = draftOf(saved);
+  if (sameContent(draftOf(current.base), fresh)) return { base: saved, draft: current.draft };
+  return sameContent(current.draft, draftOf(current.base)) ? { base: saved, draft: fresh } : current;
+}
+
+/**
+ * The draft once a save answers: the saved copy, plus any file whose upload
+ * finished while the save was under way. The fields are locked while it
+ * saves, so an upload is the only change that can land meanwhile, and it
+ * waits for the next save as a new item.
+ */
+export function afterSave(current: Editing | null, from: Editing, saved: PackageDetail): Editing {
+  const fresh = draftOf(saved);
+  const sent = new Set(from.draft.items.map((item) => item.key));
+  const added = current ? current.draft.items.filter((item) => !sent.has(item.key) && !item.id) : [];
+  return { base: saved, draft: added.length ? { ...fresh, items: [...fresh.items, ...added] } : fresh };
+}
+
 function patchOf(draft: Draft, revision: number) {
   return {
     revision,
@@ -88,19 +125,22 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
   const canManage = business ? ["business_owner", "business_admin"].includes(business.role) : false;
   const query = useQuery({ queryKey: packageQueryKey(businessId, packageId), queryFn: () => fetchPackage(businessId!, packageId), enabled: Boolean(businessId) });
   const settings = useQuery({ queryKey: packageSettingsQueryKey(businessId), queryFn: () => fetchPackageSettings(businessId!), enabled: Boolean(businessId) });
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [previewLocale, setPreviewLocale] = useState<InterfaceLocale>(() => normalizeInterfaceLocale(i18n.resolvedLanguage ?? i18n.language) ?? "en");
   const saved = query.data?.package;
-  useEffect(() => { if (saved) setDraft(draftOf(saved)); }, [saved]);
-  const dirty = useMemo(() => Boolean(saved && draft && JSON.stringify(patchOf(draft, 0)) !== JSON.stringify(patchOf(draftOf(saved), 0))), [saved, draft]);
+  useEffect(() => { if (saved) setEditing((current) => rebaseDraft(current, saved)); }, [saved]);
+  const dirty = useMemo(() => Boolean(editing && !sameContent(editing.draft, draftOf(editing.base))), [editing]);
 
   const refresh = async (next: PackageDetail) => {
     queryClient.setQueryData(packageQueryKey(businessId, packageId), { package: next });
     await queryClient.invalidateQueries({ queryKey: packageListsQueryKey(businessId) });
   };
+  // Saved against the revision the draft was made from, and the fields are
+  // locked while it saves, so the saved copy is the new draft, with a file
+  // that finished uploading meanwhile kept for the next save.
   const save = useMutation({
-    mutationFn: async () => (await requestJson<{ package: PackageDetail }>(packageUrl(businessId!, packageId), { method: "PATCH", body: JSON.stringify(patchOf(draft!, saved!.revision)) })).package,
-    onSuccess: async (next) => { await refresh(next); toast.success(t("toast.saved", { name: next.name })); },
+    mutationFn: async (from: Editing) => (await requestJson<{ package: PackageDetail }>(packageUrl(businessId!, packageId), { method: "PATCH", body: JSON.stringify(patchOf(from.draft, from.base.revision)) })).package,
+    onSuccess: async (next, from) => { setEditing((current) => afterSave(current, from, next)); await refresh(next); toast.success(t("toast.saved", { name: next.name })); },
     onError: (error) => { toast.error(packageErrorMessage(error, t)); },
   });
   const act = useMutation({
@@ -115,9 +155,13 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
   });
 
   const title = t("agent:sections.packages.title");
-  if (businesses.isLoading || (businessId && query.isPending)) return <PageSurface title={title}><p className="text-sm text-muted-foreground">{t("editor.loading")}</p></PageSurface>;
-  if (query.isError || !saved || !draft || !businessId) return <PageSurface title={title}><p className="text-sm text-destructive">{packageErrorMessage(query.error, t, "page.unavailable")}</p></PageSurface>;
+  // The first copy becomes the draft just after it renders, so until then the page is still loading.
+  if (businesses.isLoading || (businessId && (query.isPending || (saved && !editing)))) return <PageSurface title={title}><p className="text-sm text-muted-foreground">{t("editor.loading")}</p></PageSurface>;
+  if (!businessId) return <PageSurface title={title}><p className="text-sm text-muted-foreground">{t("agent:empty.description")}</p></PageSurface>;
+  if (query.isError || !saved || !editing) return <PageSurface title={title}><p className="text-sm text-destructive">{packageErrorMessage(query.error, t, "page.unavailable")}</p></PageSurface>;
+  const { draft } = editing;
   const editable = canManage && saved.status !== "archived";
+  const fieldsLocked = !editable || save.isPending;
   const busy = save.isPending || act.isPending || test.isPending;
   const actions = (
     <EditorActions
@@ -125,12 +169,14 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
       canManage={editable}
       dirty={dirty}
       onAct={(action) => act.mutate(action)}
-      onSave={() => save.mutate()}
+      onSave={() => save.mutate(editing)}
       onTest={() => test.mutate(draft.translations.length ? previewLocale : null)}
       status={saved.status}
     />
   );
-  const set = (next: Partial<Draft>) => setDraft({ ...draft, ...next });
+  // Always on the draft as it is now: an upload that finishes later adds its file to the edits made meanwhile.
+  const set = (next: Partial<Draft>) => setEditing((current) => (current ? { ...current, draft: { ...current.draft, ...next } } : current));
+  const setItems = (update: (items: DraftItem[]) => DraftItem[]) => setEditing((current) => (current ? { ...current, draft: { ...current.draft, items: update(current.draft.items) } } : current));
   const senderName = settings.data?.settings.senderName || settings.data?.settings.suggested.senderName || "";
 
   return (
@@ -142,12 +188,12 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
         </div>
         {actions}
         {saved.issues.length && saved.status !== "archived" ? <IssuesNote issues={saved.issues} /> : null}
-        <DetailsCard disabled={!editable} draft={draft} onChange={set} />
+        <DetailsCard disabled={fieldsLocked} draft={draft} onChange={set} />
         <EditorCard description={t("editor.filesDescription")} title={t("editor.files")}>
-          <PackageItemsField businessId={businessId} disabled={!editable} items={draft.items} onChange={(items) => set({ items })} />
+          <PackageItemsField businessId={businessId} disabled={fieldsLocked} items={draft.items} onChange={setItems} />
         </EditorCard>
-        <EmailCard disabled={!editable} draft={draft} onChange={set} onPreviewLocale={setPreviewLocale} previewLocale={previewLocale} senderName={senderName} />
-        <AudienceCard businessId={businessId} disabled={!editable} draft={draft} onChange={set} />
+        <EmailCard disabled={fieldsLocked} draft={draft} onChange={set} onPreviewLocale={setPreviewLocale} previewLocale={previewLocale} senderName={senderName} />
+        <AudienceCard businessId={businessId} disabled={fieldsLocked} draft={draft} onChange={set} />
         {actions}
       </div>
     </PageSurface>

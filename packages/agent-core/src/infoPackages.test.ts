@@ -5,9 +5,10 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOrigin
 
 import { requestInfoPackageForConversation } from "@lobbystack/domain";
 import { receptionistInstructions } from "./agent";
-import { infoPackageList, offeredInfoPackages } from "./infoPackages";
+import { infoPackageList, infoPackageQueuedText, offeredInfoPackages } from "./infoPackages";
 import { buildLiveInstructions } from "./instructions";
 import { directToolAnswer } from "./live/directAnswer";
+import { buildBrowserSessionConfig } from "./live/session";
 import { createReceptionistTools, type AgentToolContext } from "./tools";
 
 type Execute = (input: object, options: object) => Promise<Record<string, unknown>>;
@@ -80,6 +81,13 @@ describe("sendInfoPackage", () => {
     });
   });
 
+  it("tells a call only the address's domain, since the masked part can't be said aloud", async () => {
+    const result = await sendInfoPackage(call);
+    expect(result.status).toBe("The email with the Move-in package is on its way to the address they confirmed, at example.com. It should arrive within a few minutes. If it doesn't, the person can look in their spam folder.");
+    expect(JSON.stringify((await sendInfoPackage({ ...call, channel: "web_voice" })).status)).not.toContain("•");
+    expect(infoPackageQueuedText("Price list", "•••", true)).toContain("on its way to the address they confirmed. It should");
+  });
+
   it("names a call's request and falls back to the business's language", async () => {
     await sendInfoPackage(call, { ...ask, request: "accepted_offer", evidence: undefined });
     expect(vi.mocked(requestInfoPackageForConversation).mock.lastCall?.[1]).toMatchObject({ channel: "call", callId: call.callId, request: "accepted_offer", locale: "fr" });
@@ -93,7 +101,7 @@ describe("sendInfoPackage", () => {
 
   it("stops at the visitor's limits before asking", async () => {
     const gate = vi.fn().mockResolvedValue(false);
-    expect(await sendInfoPackage({ ...chat, infoPackages: { gate } }, ask)).toEqual({ ok: false, reason: expect.stringContaining("can't be emailed from this chat right now") });
+    expect(await sendInfoPackage({ ...chat, infoPackages: { gate } }, ask)).toEqual({ ok: false, reason: expect.stringContaining("can't be emailed from this conversation right now") });
     expect(gate).toHaveBeenCalledTimes(1);
     expect(requestInfoPackageForConversation).not.toHaveBeenCalled();
     // An unconfirmed address never counts against them.
@@ -167,6 +175,13 @@ describe("what the receptionist is told about info packages", () => {
     expect(buildLiveInstructions(demoSnapshot)).not.toContain("Info package");
     vi.stubEnv("PACKAGES_ENABLED", "false");
     expect(buildLiveInstructions(snapshot)).not.toContain("Info package");
+  });
+
+  it("offers GPT-Live no package on a prospect demo, whose backend sends none", () => {
+    expect(buildBrowserSessionConfig(snapshot).instructions).toContain("Info package rules:");
+    expect(buildLiveInstructions(snapshot, undefined, "web_voice", { intakeOnly: true })).not.toMatch(/info package/i);
+    expect(buildBrowserSessionConfig(snapshot, { intakeOnly: true }).instructions).not.toMatch(/info package/i);
+    expect(receptionistInstructions({ context: { ...call, channel: "web_voice", intakeOnly: true } })).not.toMatch(/info package/i);
   });
 
   it("keeps the list inside its budget, leaving out a package too long for what's left", () => {

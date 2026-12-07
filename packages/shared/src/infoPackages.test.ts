@@ -8,6 +8,18 @@ describe("info package words", () => {
   it("fills the three variables and leaves no gap where an empty first name was", () => {
     expect(fillInfoPackageText("Hi {{first_name}}, your {{ package_name }} from {{business_name}}.", values)).toBe("Hi Jane, your Move-in package from Maple Strata.");
     expect(fillInfoPackageText("Hi {{first_name}},", { ...values, first_name: "" })).toBe("Hi,");
+    expect(fillInfoPackageText("Hi {{first_name}} and welcome", { ...values, first_name: "" })).toBe("Hi and welcome");
+  });
+
+  it("changes nothing in the business's own text but the variables", () => {
+    // French puts a space before ! ? : ; and the business's spacing is its own.
+    expect(fillInfoPackageText("Bonjour {{first_name}} ! Prix : 5 €.  Merci ?", values)).toBe("Bonjour Jane ! Prix : 5 €.  Merci ?");
+    expect(fillInfoPackageText("Bonjour {{first_name}} !", { ...values, first_name: "" })).toBe("Bonjour !");
+    expect(fillInfoPackageText("Table:\n  a , b", values)).toBe("Table:\n  a , b");
+  });
+
+  it("fills only its own variables, never what every object has", () => {
+    expect(fillInfoPackageText("{{constructor}} {{toString}} {{__proto__}}", values)).toBe("{{constructor}} {{toString}} {{__proto__}}");
   });
 
   it("leaves a variable it doesn't know as written, and names it", () => {
@@ -23,6 +35,17 @@ describe("info package words", () => {
     expect(cleanInfoPackageFirstName("Bob. Click here")).toBeNull();
     expect(cleanInfoPackageFirstName("a".repeat(41))).toBeNull();
     expect(cleanInfoPackageFirstName(42)).toBeNull();
+  });
+
+  it("takes one or two short words, so a stranger can't write a sentence into the greeting", () => {
+    expect(cleanInfoPackageFirstName("Mary Kate")).toBe("Mary Kate");
+    expect(cleanInfoPackageFirstName("Buy cheap pills")).toBeNull();
+    expect(cleanInfoPackageFirstName("Mary-Kate Ann")).toBeNull();
+    expect(cleanInfoPackageFirstName("a".repeat(20))).toBe("a".repeat(20));
+    expect(cleanInfoPackageFirstName("a".repeat(21))).toBeNull();
+    // Names written with marks, and names typed as a letter and a separate accent.
+    expect(cleanInfoPackageFirstName("प्रिया")).toBe("प्रिया");
+    expect(cleanInfoPackageFirstName("Jose\u0301")).toBe("José");
   });
 
   it("names a file's kind by its content type", () => {

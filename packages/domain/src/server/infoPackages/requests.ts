@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 
 import { auditLogs, businesses, calls, contacts, conversations, infoPackageDeliveries, infoPackages, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { cleanInfoPackageFirstName, normalizeEmailAddress, normalizeInterfaceLocale, type InterfaceLocale } from "@lobbystack/shared";
@@ -126,8 +126,10 @@ export type InfoPackageHandSend = {
  */
 export async function sendInfoPackageByHandInTransaction(tx: DatabaseTransaction, input: InfoPackageHandSend): Promise<InfoPackageSendOutcome> {
   if (input.requestId) {
+    // Locked, so two people sending the same request send it once: the second
+    // waits here, then finds it gone.
     const [request] = await tx.select().from(infoPackageDeliveries)
-      .where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.requestId), eq(infoPackageDeliveries.status, "requested"))).limit(1);
+      .where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.requestId), eq(infoPackageDeliveries.status, "requested"), isNull(infoPackageDeliveries.erasedAt))).limit(1).for("update");
     if (!request) throw requestNotFound();
     const outcome = await requestInfoPackageSendInTransaction(tx, {
       businessId: input.businessId,
@@ -145,7 +147,11 @@ export async function sendInfoPackageByHandInTransaction(tx: DatabaseTransaction
       locale: request.locale,
       auditEventType: "info_package.request_sent",
     });
-    if (outcome.status === "queued") await tx.delete(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, request.id)));
+    if (outcome.status === "queued") {
+      const removed = await tx.delete(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, request.id), eq(infoPackageDeliveries.status, "requested"))).returning({ id: infoPackageDeliveries.id });
+      // Gone meanwhile: throwing rolls the new send back with it.
+      if (!removed.length) throw requestNotFound();
+    }
     return outcome;
   }
   if (!input.packageId) throw failure("Choose a package to send.", 400, "invalid_package");

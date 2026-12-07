@@ -23,7 +23,7 @@ When a caller asks for a package and doesn't get it, most often because the addr
 - **Show**: Chooses which packages the list shows: **Packages in use**, the ones that aren't archived, or **Archived packages**.
 - **New package**: Opens the form for a new package. Only owners and admins see this button, and only on a plan that includes info packages.
 - **Packages table**: One row for each package, the newest first. **Package** shows its name, which opens it, and its "When to offer" line. **Status** shows **Draft**, **On**, **Paused** or **Archived**. **Offered by** shows **Every receptionist** or the receptionists chosen. **Files and links** counts its items, and **Sent this month** its emails this month, tests aside.
-- **More options**: The menu at the end of each row, for owners and admins: **Edit**, **Switch on** or **Pause**, **Archive** and **Delete**. An archived package's menu has **Restore** and **Delete**.
+- **More options**: The menu at the end of each row, for owners and admins: **Edit**, **Switch on** or **Pause**, **Archive**, and **Delete** for a package that never had an email. An archived package's menu has **Restore**, and **Delete** when it never had an email.
 
 ## What you see on the Info packages screen (continued)
 
@@ -49,7 +49,7 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 
 - **Package** (Required): A package that is on. A request already names its package, so its form has no choice.
 - **Email address** (Required): Where the package goes. It starts as the contact's email, or the address heard on the call. Check it with the person first: a misheard address bounces.
-- **First name** (Optional): The name the email greets the person by, in letters only. Leave it empty for no name.
+- **First name** (Optional): The name the email greets the person by: one or two words of letters, with a space, hyphen or apostrophe between them. Leave it empty for no name.
 
 ## Sending settings, on the Info packages screen
 
@@ -121,19 +121,20 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 
 - Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month, and **Settings** > **Usage** shows the month's package emails too. Archived packages don't count, and neither do test emails or emails that weren't sent. In any 24 hours, the business can send a quarter of the month's emails. When either limit is reached, the receptionist offers to take a message instead, and the team gets an alert at most once a day.
 - A package that was ever sent can't be deleted, only archived, so its sends stay in the Sent log. Deleting a package that was never sent takes its waiting requests with it.
+- When a call, a chat or a contact is deleted, its package emails leave the Sent log together with the address they went to, and their links stop working. They still count toward the limits and your plan's package emails, and one that hadn't gone out yet isn't sent.
 - Send a package by hand only to someone who asked for it: the email tells them it came at their request.
 - A request waiting for the team counts toward no limit and none of your plan's emails until someone sends it. A package the team sends, by hand or from a request, goes under the same limits as the receptionist's, except that the team may send the same package to the same address twice in a day, and its email counts in the month's package emails.
 
 ## Good to know about the Info packages screen (continued)
 
-- A call or chat gets each package once and two packages at most, and a website visitor can ask for three package emails an hour. The same address gets at most three package emails a day from the business, and the same package once a day unless you send it again. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.
+- A call or chat gets each package once and two packages at most, and a website visitor can ask for three package emails an hour, in chats and website calls together. The same address gets at most three package emails a day from the business, and the same package once a day unless you send it again. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.
 - Every package email names the business, shows the mailing address and has an unsubscribe link.
 - The Sent log keeps each email for 30 days on the free plan and for a year on paid plans. After that the email leaves the log, but an address that unsubscribed, bounced or marked an email as spam stays blocked.
 - Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Info package emails paused or at their limit** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.
-- **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**.
 
 ## Good to know about the Info packages screen (continued)
 
+- **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**.
 - Your own systems can read the packages and the Sent log, and send a package as your team does, through the app's API with a key that has the **Info packages** access on **Settings** > **API keys**. A webhook endpoint can also be told each time a package email goes out.
 
 ## Why isn't Info packages in the sidebar? (Info packages screen)

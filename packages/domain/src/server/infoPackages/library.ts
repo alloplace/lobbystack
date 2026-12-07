@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { auditLogs, infoPackageItems, infoPackageReceptionists, infoPackages, receptionistProfiles, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
-import { MAX_INFO_PACKAGES_PER_BUSINESS, type InfoPackageAudience, type InfoPackageIssue, type InfoPackageStatus, type InfoPackageTranslations } from "@lobbystack/shared";
+import { isUuid, MAX_INFO_PACKAGES_PER_BUSINESS, type InfoPackageAudience, type InfoPackageIssue, type InfoPackageStatus, type InfoPackageTranslations } from "@lobbystack/shared";
 
 import { failure, isUniqueViolation } from "../requestHelpers";
 import type { InfoPackageCreateInput, InfoPackageItemInput, InfoPackagePatch } from "./input";
@@ -31,6 +31,8 @@ export type InfoPackageSummary = {
   itemCount: number;
   /** Package emails sent this calendar month (UTC), tests aside. */
   sentThisMonth: number;
+  /** Sent at least once, tests aside: such a package is archived, never deleted. */
+  everSent: boolean;
   createdAt: Date;
   updatedAt: Date;
   archivedAt: Date | null;
@@ -45,8 +47,6 @@ export type InfoPackageDetail = InfoPackageSummary & {
   attachFiles: boolean;
   revision: number;
   items: InfoPackageItemView[];
-  /** Sent at least once, tests aside: such a package is archived, never deleted. */
-  everSent: boolean;
   issues: InfoPackageIssue[];
 };
 
@@ -112,7 +112,7 @@ export async function listInfoPackagesInTransaction(tx: DatabaseTransaction, inp
     .orderBy(desc(infoPackages.createdAt), asc(infoPackages.id));
   const ids = rows.map((row) => row.id);
   const [receptionists, items, sends] = [await receptionistIdsByPackage(tx, input.businessId, ids), await itemCounts(tx, input.businessId, ids), await infoPackageSendCounts(tx, input.businessId, ids)];
-  return rows.map((row) => ({ ...row, receptionistIds: receptionists.get(row.id) ?? [], itemCount: items.get(row.id) ?? 0, sentThisMonth: sends.get(row.id)?.thisMonth ?? 0 }));
+  return rows.map((row) => ({ ...row, receptionistIds: receptionists.get(row.id) ?? [], itemCount: items.get(row.id) ?? 0, sentThisMonth: sends.get(row.id)?.thisMonth ?? 0, everSent: (sends.get(row.id)?.ever ?? 0) > 0 }));
 }
 
 async function loadItems(tx: DatabaseTransaction, businessId: string, packageId: string): Promise<InfoPackageItemView[]> {
@@ -151,6 +151,8 @@ function packageIssues(input: { emailSubject: string; audience: InfoPackageAudie
 
 /** A package with its files, links and receptionists; null when the business has none by that id. */
 export async function getInfoPackageInTransaction(tx: DatabaseTransaction, input: { businessId: string; packageId: string }): Promise<InfoPackageDetail | null> {
+  // An address's id that isn't a UUID names no package, rather than failing the query.
+  if (!isUuid(input.packageId)) return null;
   const [row] = await tx.select({ ...summaryColumns, emailSubject: infoPackages.emailSubject, emailBody: infoPackages.emailBody, emailTranslations: infoPackages.emailTranslations, linkDays: infoPackages.linkDays, attachFiles: infoPackages.attachFiles, revision: infoPackages.revision })
     .from(infoPackages).where(own(input.businessId, input.packageId)).limit(1);
   if (!row) return null;
@@ -214,11 +216,14 @@ async function replaceItems(tx: DatabaseTransaction, businessId: string, package
   const newFiles = items.flatMap((item) => (!item.id && item.storageObjectId ? [item.storageObjectId] : []));
   if (new Set(newFiles).size !== newFiles.length) throw failure("A file can be added to a package once.", 400, "invalid_items");
   if (newFiles.length) {
-    const ready = await tx.select({ id: storageObjects.id }).from(storageObjects)
-      .where(and(eq(storageObjects.businessId, businessId), inArray(storageObjects.id, newFiles), eq(storageObjects.purpose, "package"), eq(storageObjects.status, "ready")));
-    if (ready.length !== newFiles.length) throw failure("A file isn't uploaded yet, or isn't a package file.", 400, "invalid_items");
     const used = await tx.select({ id: infoPackageItems.id }).from(infoPackageItems).where(and(eq(infoPackageItems.businessId, businessId), inArray(infoPackageItems.storageObjectId, newFiles))).limit(1);
     if (used.length) throw failure("That file is already in a package. Upload it again to use it here too.", 400, "invalid_items");
+    // Keeping a file clears the day an unsaved upload has, or the past date a removed one got, so the storage sweep leaves it.
+    // A file the sweep already took isn't ready any more, and the save is refused.
+    const kept = await tx.update(storageObjects).set({ retentionUntil: null, updatedAt: new Date() })
+      .where(and(eq(storageObjects.businessId, businessId), inArray(storageObjects.id, newFiles), eq(storageObjects.purpose, "package"), eq(storageObjects.status, "ready")))
+      .returning({ id: storageObjects.id });
+    if (kept.length !== newFiles.length) throw failure("A file isn't uploaded yet, or isn't a package file.", 400, "invalid_items");
   }
   const removed = existing.filter((item) => !keptIds.has(item.id));
   if (removed.length) {
@@ -251,6 +256,8 @@ export async function updateInfoPackageInTransaction(tx: DatabaseTransaction, in
   const { patch } = input;
   if (patch.revision !== current.revision) throw failure("Someone else changed this package. Reload it to see their changes.", 409, "info_package_conflict");
   if (patch.name !== undefined && patch.name.toLowerCase() !== current.name.toLowerCase()) await requireNameFree(tx, input.businessId, patch.name, current.id);
+  // Said here, before the table's own check (info_packages_active_has_subject) refuses the save with no words.
+  if (current.status === "active" && patch.emailSubject !== undefined && !patch.emailSubject.trim()) throw failure(`A package that is on needs ${issueWords(["no_subject"])}. Pause it first to save it without.`, 409, "info_package_incomplete");
   const fields = { name: patch.name, offerWhen: patch.offerWhen, audience: patch.audience, emailSubject: patch.emailSubject, emailBody: patch.emailBody, emailTranslations: patch.emailTranslations, linkDays: patch.linkDays, attachFiles: patch.attachFiles };
   const changed = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
   try {

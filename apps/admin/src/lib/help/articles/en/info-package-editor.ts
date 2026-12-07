@@ -35,7 +35,7 @@ const article: HelpArticle = {
         { name: "Text", requirement: "optional", description: "Plain text of up to 4,000 characters. The hint under the box shows three words in double curly brackets you can put in the subject or the text: they become the person's first name when they gave one, the sender name and the package's name when the email goes out." },
         { name: "In other languages", requirement: "optional", description: "A subject and text in English, French, Spanish or Serbian. Someone whose call or chat was in that language gets them; everyone else gets the main subject and text. A language's subject is required once it has text, and the same three words in double curly brackets work in it." },
         { name: "Link works for (days)", requirement: "required", description: "How long the download page works, from 1 to 90 days. It starts at 30." },
-        { name: "Attach the files too", description: "Attaches the files as well as linking them, when they add up to 10 MB or less." },
+        { name: "Attach the files too", description: "Attaches the files as well as linking them, when they add up to 10 MB or less. When the email service won't take the attachments, the email goes with the links alone." },
       ],
     },
   ],
@@ -83,6 +83,10 @@ const article: HelpArticle = {
     {
       question: "Why can't I upload a file?",
       answer: "Files must be PDF, Word, PNG or JPEG, of up to 25 MB, and fit in the room your plan gives package files.",
+    },
+    {
+      question: "Why does saving say someone else changed the package?",
+      answer: "Someone saved the package, or you saved it in another tab, after you started your changes. Your changes stay on the screen and nothing is saved, so theirs aren't lost. Copy anything you want to keep, reload the page to see their version, then make your changes again.",
     },
   ],
   related: ["info-packages", "knowledge"],

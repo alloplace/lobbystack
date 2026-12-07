@@ -133,7 +133,7 @@ async function main(): Promise<void> {
     await configureSchedulers(queues, businessRows, appliedSchedulers);
   };
   const embeddings = createEmbeddingProvider();
-  const liveCalls = createLiveCallHandler({ domain: { db: database.db, snapshotCache: getWorkerSnapshotCache(), ...(embeddings ? { embeddings } : {}) }, attachLock: realtime, greetingRecordings: realtime });
+  const liveCalls = createLiveCallHandler({ domain: { db: database.db, snapshotCache: getWorkerSnapshotCache(), ...(embeddings ? { embeddings } : {}) }, attachLock: realtime, greetingRecordings: realtime, packageLimits: realtime });
   // What /health/ready answers, and what this copy's heartbeat and gauges report.
   const state = { ready: false, redis: false, database: false, storage: false, activeJobs: 0, get liveCalls() { return liveCalls.activeCalls(); }, draining: false };
   // Each queue's jobs as the health check below last counted them, so reporting them costs no extra Redis call.

@@ -164,9 +164,10 @@ export class S3StorageProvider {
     return await result.Body.transformToByteArray();
   }
 
-  async createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string }): Promise<string> {
+  /** A link to download the object. Signed as of `signedAt` when given, the same link each time for the same key and time, valid until `expiresInSeconds` after it. */
+  async createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string; signedAt?: Date }): Promise<string> {
     await this.ensureBucket();
-    return await this.run("create_download", async () => await getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: input.key, ...(input.range ? { Range: input.range } : {}) }), { expiresIn: Math.min(86_400, Math.max(1, input.expiresInSeconds)) }));
+    return await this.run("create_download", async () => await getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: input.key, ...(input.range ? { Range: input.range } : {}) }), { expiresIn: Math.min(86_400, Math.max(1, input.expiresInSeconds)), ...(input.signedAt ? { signingDate: input.signedAt } : {}) }));
   }
 
   async deleteObject(input: { key: string }): Promise<void> {

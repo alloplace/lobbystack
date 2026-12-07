@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, businesses, contacts, conversations, infoPackageDeliveries, infoPackageSettings, outboxMessages, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, businesses, contacts, conversations, infoPackageDeliveries, infoPackageSettings, outboxMessages, users, type DatabaseTransaction } from "@lobbystack/db";
 
 import { loadCallSummaryInput } from "../conversations";
 import { listInfoPackageDeliveriesInTransaction, resendInfoPackageDeliveryInTransaction, turnOffInfoPackageLinkInTransaction } from "./deliveries";
-import { activePackage, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, worker, type Seeded } from "./fixtures.testing";
+import { activePackage, asOwner, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, worker, type Seeded } from "./fixtures.testing";
 import { deleteInfoPackageInTransaction, getInfoPackageInTransaction, setInfoPackageStatusInTransaction } from "./library";
 import { requestInfoPackageForConversation } from "./receptionist";
 import { countInfoPackageRequestsInTransaction, dismissInfoPackageRequestInTransaction, recordInfoPackageRequests, sendInfoPackageByHandInTransaction } from "./requests";
@@ -130,6 +130,48 @@ describe.skipIf(!client)("requests that weren't sent", () => {
       expect(await audits(tx, seeded.businessId, "info_package.request_dismissed")).toEqual([{ entityId: movein, actorUserId: seeded.userId, payload: { callId: call.callId } }]);
       expect((await failure(tx, () => owner(tx, seeded, (actor) => dismissInfoPackageRequestInTransaction(tx, { ...actor, deliveryId: waiting!.id }))))?.code).toBe("info_package_request_not_found");
     });
+  });
+
+  it("sends nothing for a request a teammate dismissed while two others were sending it", async () => {
+    // Committed rows, so the transactions really race; deleted at the end. Nothing here is sent, so no count of another test changes.
+    const { seeded, requestId } = await client!.db.transaction(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const movein = await activePackage(tx, maple, "Move-in package");
+      const call = await phoneCall(tx, maple);
+      await request(tx, maple, call.callId!, [{ packageId: movein, email: "sam.lee@example.com" }]);
+      const [waiting] = await rows(tx, maple.businessId);
+      return { seeded: maple, requestId: waiting!.id };
+    });
+    const blocker = await client!.pool.connect();
+    let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    try {
+      // The dismissal holds the request until it commits; both sends wait for it, then find the request gone.
+      await blocker.query("begin");
+      await blocker.query("delete from info_package_deliveries where id = $1", [requestId]);
+      pending = Promise.allSettled([0, 1].map(() => client!.db.transaction(async (tx) => {
+        await asOwner(tx, seeded);
+        return await sendInfoPackageByHandInTransaction(tx, { businessId: seeded.businessId, actorUserId: seeded.userId, requestId, email: "sam.lee@example.com" });
+      })));
+      await vi.waitFor(async () => {
+        // Count only the waiters behind this blocker, the second one queued behind the first: other test files run their own lock races in parallel.
+        const result = await blocker.query<{ waiting: number }>(`
+          with first as (select pid from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid)))
+          select count(*)::int as waiting from pg_locks
+          where not granted and (pid in (select pid from first) or exists (select 1 from first where first.pid = any(pg_blocking_pids(pg_locks.pid))))`);
+        expect(result.rows[0]?.waiting).toBe(2);
+      }, { timeout: 3000 });
+      await blocker.query("commit");
+      const results = await pending;
+      expect(results.map((result) => (result.status === "rejected" ? (result.reason as { code?: string }).code : result.status))).toEqual(["info_package_request_not_found", "info_package_request_not_found"]);
+      expect(await rows(client!.db as unknown as DatabaseTransaction, seeded.businessId)).toEqual([]);
+    } finally {
+      await blocker.query("rollback");
+      blocker.release();
+      await pending;
+      await client!.db.delete(outboxMessages).where(eq(outboxMessages.businessId, seeded.businessId));
+      await client!.db.delete(businesses).where(eq(businesses.id, seeded.businessId));
+      await client!.db.delete(users).where(eq(users.id, seeded.userId));
+    }
   });
 
   it("doesn't keep a package from being deleted, and goes with it", async () => {

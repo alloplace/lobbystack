@@ -12,6 +12,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => {
 });
 
 import { handleJob } from "./handlers";
+import { attachmentFileName, buildInfoPackageMessage, runInfoPackageSendJob } from "./infoPackageSend";
 
 const domain = { db: undefined as never };
 const businessId = randomUUID();
@@ -83,8 +84,10 @@ describe("package.send", () => {
     const storage = { createDownloadUrl: vi.fn(async ({ key }: { key: string }) => `https://storage.example.test/${key}?sig=1`) };
     const packageMailer = mailer();
     await handleJob(job(), { domain, packageMailer, storage: storage as never });
-    expect((packageMailer.send.mock.calls[0]![0] as PackageEmailMessage).attachments).toEqual([{ filename: "price-list.pdf", path: `https://storage.example.test/${businessId}/package/obj/price-list.pdf?sig=1` }]);
-    expect(storage.createDownloadUrl).toHaveBeenCalledWith({ key: `${businessId}/package/obj/price-list.pdf`, expiresInSeconds: 3600 });
+    // Named as the email lists it, with the file's own extension.
+    expect((packageMailer.send.mock.calls[0]![0] as PackageEmailMessage).attachments).toEqual([{ filename: "Price list.pdf", path: `https://storage.example.test/${businessId}/package/obj/price-list.pdf?sig=1` }]);
+    // Signed as of the request and good for a day, so every try of the job sends the same email.
+    expect(storage.createDownloadUrl).toHaveBeenCalledWith({ key: `${businessId}/package/obj/price-list.pdf`, expiresInSeconds: 86_400, signedAt: new Date("2026-12-06T20:00:00Z") });
 
     vi.mocked(loadInfoPackageSend).mockResolvedValue(work({ attachFiles: true, items: [{ name: "Big", kind: "file", contentType: "application/pdf", sizeBytes: 11 * 1024 * 1024, objectKey: "k/big.pdf" }] }));
     await handleJob(job(), { domain, packageMailer, storage: storage as never });
@@ -106,6 +109,76 @@ describe("package.send", () => {
     expect(packageMailer.send).not.toHaveBeenCalled();
     expect(lines(warn).map((line) => line.reason)).toEqual(["unsubscribed", "email_off", "packages_off"]);
     expect(lines(warn)[0]).toEqual({ level: "warn", message: "info_package.not_sent", ...ids, reason: "unsubscribed", request: "asked" });
+  });
+
+  it("builds the same email on every try, so the provider's key answers a second try with the first email", async () => {
+    const storage = { createDownloadUrl: vi.fn(async ({ key, signedAt }: { key: string; signedAt?: Date }) => `https://storage.example.test/${key}?date=${signedAt?.toISOString() ?? new Date().toISOString()}`) };
+    const input = { businessId, appName: "Brand", storage };
+    const first = await buildInfoPackageMessage(work({ attachFiles: true }), input);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(await buildInfoPackageMessage(work({ attachFiles: true }), input)).toEqual(first);
+  });
+
+  it.each(["invalid_attachment", "attachment_unavailable", "smtp_552"])("sends the files as links when the provider refuses them for good (%s), under a key of its own", async (code) => {
+    vi.mocked(loadInfoPackageSend).mockResolvedValue(work({ attachFiles: true }));
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const storage = { createDownloadUrl: vi.fn(async ({ key }: { key: string }) => `https://storage.example.test/${key}?sig=1`) };
+    const packageMailer = mailer(async (message) => {
+      if (message.attachments?.length) throw new PackageMailerError("The provider refused the attached files.", { permanent: true, code });
+      return { messageId: "resend-2" };
+    });
+    await expect(handleJob(job(), { domain, packageMailer, storage: storage as never }, { isFinalAttempt: false })).resolves.toMatchObject({ status: "completed" });
+    const [withFiles, withLinks] = packageMailer.send.mock.calls.map(([message]) => message as PackageEmailMessage);
+    expect(withFiles?.idempotencyKey).toBe(`info-package:${deliveryId}`);
+    expect(withLinks).toMatchObject({ idempotencyKey: `info-package:${deliveryId}:links`, to: "jane@example.test" });
+    expect(withLinks?.attachments).toBeUndefined();
+    expect(withLinks?.text).not.toBe(withFiles?.text);
+    expect(finishInfoPackageSend).toHaveBeenCalledTimes(1);
+    expect(finishInfoPackageSend).toHaveBeenCalledWith(domain, { ...ids, status: "sent", provider: "resend", providerMessageId: "resend-2" });
+    expect(lines(warn)).toEqual([{ level: "warn", message: "info_package.attachments_refused", ...ids, provider: "resend", error: code }]);
+    expect(lines(info)).toEqual([{ level: "info", message: "info_package.sent", ...ids, provider: "resend", request: "asked", channel: "call", attached: false }]);
+  });
+
+  it("sends no second email when the refusal is of the key, not the files, since the first may have gone", async () => {
+    vi.mocked(loadInfoPackageSend).mockResolvedValue(work({ attachFiles: true }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const storage = { createDownloadUrl: vi.fn(async ({ key }: { key: string }) => `https://storage.example.test/${key}?sig=1`) };
+    // Resend's answer when an earlier try sent another email under the same key, as when the link was turned off in between.
+    const packageMailer = mailer(async () => { throw new PackageMailerError("Resend refused the email (409 invalid_idempotent_request).", { permanent: true, code: "invalid_idempotent_request" }); });
+    await expect(handleJob(job(), { domain, packageMailer, storage: storage as never }, { isFinalAttempt: false })).resolves.toMatchObject({ status: "completed" });
+    expect(packageMailer.send).toHaveBeenCalledTimes(1);
+    expect(finishInfoPackageSend).toHaveBeenCalledWith(domain, { ...ids, status: "failed", reason: "invalid_idempotent_request" });
+    expect(lines(warn).map((line) => line.message)).toEqual(["info_package.send_failed"]);
+  });
+
+  it("records an email that went though the first writes fail, and never marks it failed", async () => {
+    vi.mocked(loadInfoPackageSend).mockResolvedValue(work());
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    vi.mocked(finishInfoPackageSend).mockRejectedValueOnce(new Error("connection reset")).mockRejectedValueOnce(new Error("connection reset"));
+    const packageMailer = mailer();
+    await expect(runInfoPackageSendJob({ domain, packageMailer, recordRetryDelaysMs: [0, 0, 0] }, job(), { isFinalAttempt: false })).resolves.toMatchObject({ status: "completed" });
+    expect(packageMailer.send).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(finishInfoPackageSend).mock.calls.map(([, input]) => input.status)).toEqual(["sent", "sent", "sent"]);
+  });
+
+  it("leaves an email it can't record to the job's next try, and says so", async () => {
+    vi.mocked(loadInfoPackageSend).mockResolvedValue(work());
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const down = new Error("database is down");
+    vi.mocked(finishInfoPackageSend).mockRejectedValueOnce(down).mockRejectedValueOnce(down).mockRejectedValueOnce(down).mockRejectedValueOnce(down);
+    await expect(runInfoPackageSendJob({ domain, packageMailer: mailer(), recordRetryDelaysMs: [0, 0, 0] }, job(), { isFinalAttempt: true })).rejects.toThrow("database is down");
+    expect(vi.mocked(finishInfoPackageSend).mock.calls.map(([, input]) => input.status)).toEqual(["sent", "sent", "sent", "sent"]);
+    expect(lines(error)).toEqual([{ level: "error", message: "info_package.record_failed", ...ids, provider: "resend", error: "Error" }]);
+  });
+
+  it("names an attached file as the email lists it, never as a path or with its text turned around", () => {
+    const objectKey = "b/package/o/R_glement_int_rieur.pdf";
+    expect(attachmentFileName({ name: "Règlement intérieur", objectKey })).toBe("Règlement intérieur.pdf");
+    expect(attachmentFileName({ name: "Bylaws.PDF", objectKey })).toBe("Bylaws.PDF");
+    expect(attachmentFileName({ name: "../../etc/passwd", objectKey })).toBe("etc passwd.pdf");
+    expect(attachmentFileName({ name: "invoice\u202Efdp.exe", objectKey })).toBe("invoice fdp.exe.pdf");
+    expect(attachmentFileName({ name: "  \u0000 ", objectKey })).toBe("R_glement_int_rieur.pdf");
   });
 
   it("skips a delivery an earlier run already settled", async () => {

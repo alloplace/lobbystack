@@ -41,7 +41,9 @@ export function packageFileContentType(file: { name: string; type: string }): st
 let nextKey = 0;
 export const newItemKey = () => `new-${(nextKey += 1)}`;
 
-type Props = { businessId: string; items: DraftItem[]; onChange: (items: DraftItem[]) => void; disabled: boolean };
+// onChange takes an update of the items as they are when it applies, so an
+// upload that finishes after other changes adds its file to them.
+type Props = { businessId: string; items: DraftItem[]; onChange: (update: (items: DraftItem[]) => DraftItem[]) => void; disabled: boolean };
 
 export function PackageItemsField({ businessId, items, onChange, disabled }: Props) {
   const { i18n, t } = useTranslation("packages");
@@ -52,12 +54,14 @@ export function PackageItemsField({ businessId, items, onChange, disabled }: Pro
   const [link, setLink] = useState({ name: "", url: "" });
   const full = items.length >= INFO_PACKAGE_MAX_ITEMS;
 
-  const move = (index: number, by: -1 | 1) => {
-    const next = [...items];
+  const move = (key: string, by: -1 | 1) => onChange((current) => {
+    const index = current.findIndex((item) => item.key === key);
+    if (index < 0 || index + by < 0 || index + by >= current.length) return current;
+    const next = [...current];
     const [item] = next.splice(index, 1);
-    if (item) next.splice(index + by, 0, item);
-    onChange(next);
-  };
+    next.splice(index + by, 0, item!);
+    return next;
+  });
 
   const upload = async (file: File) => {
     const contentType = packageFileContentType(file);
@@ -66,7 +70,8 @@ export function PackageItemsField({ businessId, items, onChange, disabled }: Pro
     setUploading(true);
     try {
       const objectId = await uploadPackageFile({ businessId, file, contentType }, t("editor.uploadFailed"));
-      onChange([...items, { key: newItemKey(), storageObjectId: objectId, kind: "file", displayName: file.name.replace(/\.[^.]+$/, "").slice(0, INFO_PACKAGE_ITEM_NAME_MAX_LENGTH) || file.name.slice(0, INFO_PACKAGE_ITEM_NAME_MAX_LENGTH), fileName: file.name, sizeBytes: file.size }]);
+      const added: DraftItem = { key: newItemKey(), storageObjectId: objectId, kind: "file", displayName: file.name.replace(/\.[^.]+$/, "").slice(0, INFO_PACKAGE_ITEM_NAME_MAX_LENGTH) || file.name.slice(0, INFO_PACKAGE_ITEM_NAME_MAX_LENGTH), fileName: file.name, sizeBytes: file.size };
+      onChange((current) => [...current, added]);
     } catch (error) {
       toast.error(error instanceof Error && error.message === t("editor.uploadFailed") ? error.message : packageErrorMessage(error, t, "editor.uploadFailed"));
     } finally {
@@ -78,7 +83,8 @@ export function PackageItemsField({ businessId, items, onChange, disabled }: Pro
   const addLink = () => {
     const url = link.url.trim();
     if (!/^https:\/\/\S+$/.test(url)) { toast.error(t("errors.url")); return; }
-    onChange([...items, { key: newItemKey(), url, kind: "link", displayName: (link.name.trim() || url).slice(0, INFO_PACKAGE_ITEM_NAME_MAX_LENGTH) }]);
+    const added: DraftItem = { key: newItemKey(), url, kind: "link", displayName: (link.name.trim() || url).slice(0, INFO_PACKAGE_ITEM_NAME_MAX_LENGTH) };
+    onChange((current) => [...current, added]);
     setLink({ name: "", url: "" });
   };
 
@@ -89,14 +95,14 @@ export function PackageItemsField({ businessId, items, onChange, disabled }: Pro
           {items.map((item, index) => (
             <li className="flex flex-wrap items-center gap-2 p-3" key={item.key}>
               {item.kind === "file" ? <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <Link2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
-              <Input aria-label={t("editor.itemName", { position: index + 1 })} className="min-w-40 flex-1" disabled={disabled} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => onChange(items.map((other) => (other.key === item.key ? { ...other, displayName: event.target.value } : other)))} value={item.displayName} />
+              <Input aria-label={t("editor.itemName", { position: index + 1 })} className="min-w-40 flex-1" disabled={disabled} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => { const displayName = event.target.value; onChange((current) => current.map((other) => (other.key === item.key ? { ...other, displayName } : other))); }} value={item.displayName} />
               <span className="min-w-0 max-w-64 truncate text-xs text-muted-foreground" title={item.url ?? item.fileName}>
                 {item.kind === "link" ? item.url : [item.fileName, item.sizeBytes ? formatBytes(item.sizeBytes, locale) : null].filter(Boolean).join(" · ")}
               </span>
               <div className="ml-auto flex items-center gap-1">
-                <Button aria-label={t("editor.moveUp", { name: item.displayName })} disabled={disabled || index === 0} onClick={() => move(index, -1)} size="icon-sm" type="button" variant="ghost"><ArrowUp /></Button>
-                <Button aria-label={t("editor.moveDown", { name: item.displayName })} disabled={disabled || index === items.length - 1} onClick={() => move(index, 1)} size="icon-sm" type="button" variant="ghost"><ArrowDown /></Button>
-                <Button aria-label={t("editor.remove", { name: item.displayName })} disabled={disabled} onClick={() => onChange(items.filter((other) => other.key !== item.key))} size="icon-sm" type="button" variant="ghost"><Trash2 /></Button>
+                <Button aria-label={t("editor.moveUp", { name: item.displayName })} disabled={disabled || index === 0} onClick={() => move(item.key, -1)} size="icon-sm" type="button" variant="ghost"><ArrowUp /></Button>
+                <Button aria-label={t("editor.moveDown", { name: item.displayName })} disabled={disabled || index === items.length - 1} onClick={() => move(item.key, 1)} size="icon-sm" type="button" variant="ghost"><ArrowDown /></Button>
+                <Button aria-label={t("editor.remove", { name: item.displayName })} disabled={disabled} onClick={() => onChange((current) => current.filter((other) => other.key !== item.key))} size="icon-sm" type="button" variant="ghost"><Trash2 /></Button>
               </div>
             </li>
           ))}

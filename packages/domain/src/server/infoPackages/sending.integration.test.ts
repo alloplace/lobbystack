@@ -187,6 +187,24 @@ describe.skipIf(!client)("asking for a package email", () => {
     });
   });
 
+  it("holds every business's sends to an address while one to it is asked for, and no other address's", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const packageId = await activePackage(tx, maple);
+      queued(await send(tx, maple, asked(maple, packageId, await chat(tx, maple), "sam@example.com")));
+      // Another business's send takes this lock first (lockAddress), so it waits here until this transaction ends.
+      const other = await client!.pool.connect();
+      try {
+        const tryLock = async (email: string) => (await other.query<{ got: boolean }>("select pg_try_advisory_lock(hashtextextended($1, 0)) as got", [`info_package_address:${infoPackageAddressHash(email)}`])).rows[0]?.got;
+        expect(await tryLock("sam@example.com")).toBe(false);
+        expect(await tryLock("lee@example.com")).toBe(true);
+      } finally {
+        await other.query("select pg_advisory_unlock_all()");
+        other.release();
+      }
+    });
+  });
+
   it("counts one person's emails from every business, and the deployment's in the hour", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
@@ -390,23 +408,29 @@ describe.skipIf(!client)("package emails and row level security", () => {
     });
   });
 
-  it("deletes a call's, a chat's and a contact's package emails with them", async () => {
+  it("keeps a deleted call's, chat's and contact's package emails with no address, so the limits still count them", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const packageId = await activePackage(tx, maple);
       const call = await phoneCall(tx, maple);
       const onChat = await chat(tx, maple);
       const byContact = await chat(tx, maple);
-      queued(await send(tx, maple, asked(maple, packageId, call, "sam@example.com")));
-      queued(await send(tx, maple, asked(maple, packageId, onChat, "lee@example.com")));
-      queued(await send(tx, maple, asked(maple, packageId, byContact, "kim@example.com")));
-      expect(await deliveryCount(tx, maple.businessId)).toBe(3);
+      const addresses = ["sam@example.com", "lee@example.com", "kim@example.com"];
+      queued(await send(tx, maple, asked(maple, packageId, call, addresses[0])));
+      queued(await send(tx, maple, asked(maple, packageId, onChat, addresses[1])));
+      queued(await send(tx, maple, asked(maple, packageId, byContact, addresses[2])));
+      const erased = async () => (await tx.select({ erasedAt: infoPackageDeliveries.erasedAt }).from(infoPackageDeliveries).where(eq(infoPackageDeliveries.businessId, maple.businessId))).filter((row) => row.erasedAt).length;
+      expect(await erased()).toBe(0);
       await tx.delete(calls).where(eq(calls.id, call.callId!));
-      expect(await deliveryCount(tx, maple.businessId)).toBe(2);
+      expect(await erased()).toBe(1);
       await tx.delete(conversations).where(eq(conversations.id, onChat.conversationId));
-      expect(await deliveryCount(tx, maple.businessId)).toBe(1);
+      expect(await erased()).toBe(2);
       await tx.delete(contacts).where(eq(contacts.id, byContact.contactId));
-      expect(await deliveryCount(tx, maple.businessId)).toBe(0);
+      expect(await erased()).toBe(3);
+      expect(await deliveryCount(tx, maple.businessId)).toBe(3);
+      const left = await tx.select({ recipientEmail: infoPackageDeliveries.recipientEmail, recipientHash: infoPackageDeliveries.recipientHash }).from(infoPackageDeliveries).where(eq(infoPackageDeliveries.businessId, maple.businessId));
+      expect(left.map((row) => row.recipientEmail)).toEqual([null, null, null]);
+      expect(left.map((row) => row.recipientHash).sort()).toEqual(addresses.map((email) => infoPackageAddressHash(email)).sort());
     });
   });
 });

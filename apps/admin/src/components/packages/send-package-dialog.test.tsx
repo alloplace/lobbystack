@@ -17,17 +17,19 @@ const clients: QueryClient[] = [];
 afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 const row = (values: Partial<PackageRow>): PackageRow => ({
-  id: "p1", name: "Move-in package", offerWhen: "", status: "active", audience: "all", receptionistIds: [], itemCount: 2, sentThisMonth: 0, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z", archivedAt: null, ...values,
+  id: "p1", name: "Move-in package", offerWhen: "", status: "active", audience: "all", receptionistIds: [], itemCount: 2, sentThisMonth: 0, everSent: false, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z", archivedAt: null, ...values,
 });
 const contact: SendPackageTarget = { kind: "contact", contactId: "k1", email: "jane@example.com", name: "Jane Doe" };
 
-async function setup({ target = contact, packages = [row({}), row({ id: "p2", name: "Price list", status: "draft" }), row({ id: "p3", name: "Parking rules", status: "paused" })], respond = undefined as Response | undefined } = {}) {
+async function setup({ target = contact, packages = [row({}), row({ id: "p2", name: "Price list", status: "draft" }), row({ id: "p3", name: "Parking rules", status: "paused" })], respond = undefined as Response | undefined, listFailures = 0 } = {}) {
   const i18n = createInstance();
   await i18n.init({ lng: "en", defaultNS: "packages", resources: { en: { packages: en } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
+  let failuresLeft = listFailures;
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method === "POST") return respond ?? Response.json({ sentTo: "j•••@example.com", deliveryId: "d9" });
+    if (failuresLeft > 0) { failuresLeft -= 1; return Response.json({ error: "Database unavailable" }, { status: 503 }); }
     return Response.json({ packages, usage: { limits: { plan: "pro", packages: 25, storageBytes: null, emailsPerMonth: 1000, retentionDays: 365 }, packages: 3, storageBytes: 0, emailsThisMonth: 0 } });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -39,6 +41,16 @@ async function setup({ target = contact, packages = [row({}), row({ id: "p2", na
 }
 
 describe("the team's Send a package", () => {
+  it("says when the packages couldn't be loaded, sends nothing, and loads them again", async () => {
+    const { dialog, posts } = await setup({ listFailures: 1 });
+    expect(await within(dialog).findByText(en.send.packagesUnavailable)).toBeTruthy();
+    expect((within(dialog).getByRole("button", { name: en.send.submit }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(within(dialog).getByRole("button", { name: en.send.retry }));
+    await within(dialog).findByRole("option", { name: "Move-in package" });
+    expect(within(dialog).queryByText(en.send.packagesUnavailable)).toBeNull();
+    expect(posts()).toHaveLength(0);
+  });
+
   it("offers only the packages that are on, starts from the contact's address and first name, and sends for the contact", async () => {
     const { dialog, posts } = await setup();
     const select = within(dialog).getByLabelText(en.send.package);

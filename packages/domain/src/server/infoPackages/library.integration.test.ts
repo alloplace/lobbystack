@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
+
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditLogs, infoPackageItems, infoPackages, outboxMessages, storageObjects } from "@lobbystack/db";
 
+import { completeUploadInTransaction } from "../storage";
 import { as, asOwner, failure, infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, settings, upload } from "./fixtures.testing";
 import {
   createInfoPackageInTransaction,
@@ -11,7 +14,7 @@ import {
   setInfoPackageStatusInTransaction,
   updateInfoPackageInTransaction,
 } from "./library";
-import { loadInfoPackageUsageInTransaction } from "./limits";
+import { infoPackageStorageBytes, loadInfoPackageUsageInTransaction } from "./limits";
 import { loadInfoPackageSettingsInTransaction, saveInfoPackageSettingsInTransaction } from "./settings";
 
 // The package library on PostgreSQL (migration 0167): plan limits, names,
@@ -21,6 +24,8 @@ import { loadInfoPackageSettingsInTransaction, saveInfoPackageSettingsInTransact
 const client = infoPackageTestClient();
 afterAll(async () => { await client?.pool.end(); });
 const rollbackTest = (run: Parameters<typeof rollback>[1]) => rollback(client!, run);
+
+const HOUR_MS = 60 * 60 * 1000;
 
 describe.skipIf(!client)("the info package library", () => {
   it("adds a draft, refuses a second package of the same name whatever the capitals, and audits both steps", async () => {
@@ -143,6 +148,52 @@ describe.skipIf(!client)("the info package library", () => {
       expect(await tx.select().from(infoPackages).where(eq(infoPackages.id, created.id))).toEqual([]);
       const [file] = await tx.select({ retentionUntil: storageObjects.retentionUntil }).from(storageObjects).where(eq(storageObjects.id, fileId));
       expect(file?.retentionUntil).not.toBeNull();
+    });
+  });
+
+  it("refuses, in words, to empty the subject of a package that is on, and names no package for an id that isn't one", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      await owner(tx, maple, (actor) => saveInfoPackageSettingsInTransaction(tx, { ...actor, settings }));
+      const fileId = await upload(tx, maple.businessId);
+      const created = await owner(tx, maple, (actor) => createInfoPackageInTransaction(tx, { ...actor, package: { name: "Move-in package" } }));
+      const saved = await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: created.revision, emailSubject: "Your move-in package", items: [{ storageObjectId: fileId, displayName: "Bylaws" }] } }));
+      const on = await owner(tx, maple, (actor) => setInfoPackageStatusInTransaction(tx, { ...actor, packageId: saved.id, action: "activate" }));
+      const emptied = await owner(tx, maple, (actor) => failure(tx, () => updateInfoPackageInTransaction(tx, { ...actor, packageId: on.id, patch: { revision: on.revision, emailSubject: "" } })));
+      expect(emptied).toMatchObject({ status: 409, code: "info_package_incomplete", message: "A package that is on needs an email subject. Pause it first to save it without." });
+
+      expect(await owner(tx, maple, (actor) => getInfoPackageInTransaction(tx, { businessId: actor.businessId, packageId: "not-a-package" }))).toBeNull();
+      const missing = await owner(tx, maple, (actor) => failure(tx, () => updateInfoPackageInTransaction(tx, { ...actor, packageId: "not-a-package", patch: { revision: 1, name: "Other" } })));
+      expect(missing).toMatchObject({ status: 404 });
+    });
+  });
+
+  it("keeps an upload no package holds for a day, keeps a saved file, and stops counting a removed one until it is added again", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const fileId = randomUUID();
+      await tx.insert(storageObjects).values({ id: fileId, businessId: maple.businessId, objectKey: `${maple.businessId}/package/${fileId}/prices.pdf`, purpose: "package", fileName: "prices.pdf", contentType: "application/pdf", contentLength: 2000, status: "pending", expiresAt: new Date(Date.now() + HOUR_MS) });
+      await owner(tx, maple, (actor) => completeUploadInTransaction(tx, { businessId: actor.businessId, objectId: fileId, purpose: "package", fileName: "prices.pdf", metadata: { length: 2000, contentType: "application/pdf" } }));
+      const keptUntil = async () => (await tx.select({ retentionUntil: storageObjects.retentionUntil }).from(storageObjects).where(eq(storageObjects.id, fileId)))[0]?.retentionUntil;
+      const used = (at?: Date) => owner(tx, maple, (actor) => infoPackageStorageBytes(tx, actor.businessId, at));
+      const dayOn = () => new Date(Date.now() + 25 * HOUR_MS);
+      // Unsaved, the storage sweep deletes it a day on, and the plan stops counting it then.
+      expect((await keptUntil())!.getTime()).toBeGreaterThan(Date.now() + 23 * HOUR_MS);
+      expect(await used()).toBe(2000);
+      expect(await used(dayOn())).toBe(0);
+
+      const created = await owner(tx, maple, (actor) => createInfoPackageInTransaction(tx, { ...actor, package: { name: "Price list" } }));
+      const saved = await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: created.revision, items: [{ storageObjectId: fileId, displayName: "Prices" }] } }));
+      expect(await keptUntil()).toBeNull();
+      expect(await used(dayOn())).toBe(2000);
+
+      // Removed, it stops counting at once and waits for the sweep, unless a Save adds it back first.
+      const removed = await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: saved.revision, items: [] } }));
+      expect(await keptUntil()).not.toBeNull();
+      expect(await used()).toBe(0);
+      await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: removed.revision, items: [{ storageObjectId: fileId, displayName: "Prices" }] } }));
+      expect(await keptUntil()).toBeNull();
+      expect(await used()).toBe(2000);
     });
   });
 

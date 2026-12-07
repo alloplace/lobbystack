@@ -20,6 +20,8 @@ export type PackageRow = {
   receptionistIds: string[];
   itemCount: number;
   sentThisMonth: number;
+  /** Sent at least once, tests aside: such a package is archived, never deleted. */
+  everSent: boolean;
   createdAt: string;
   updatedAt: string;
   archivedAt: string | null;
@@ -34,7 +36,6 @@ export type PackageDetail = PackageRow & {
   attachFiles: boolean;
   revision: number;
   items: PackageItem[];
-  everSent: boolean;
   issues: PackageIssue[];
 };
 

@@ -117,6 +117,7 @@ The third tab of the page.
 - Archiving hides a call from the **Calls** list, its search and **Recent Calls** on **Home**. Nothing is deleted: the transcript, recording and follow-ups stay, the call still counts on **Home**, on the **Analytics** screen and in your usage, and its page still opens.
 - There is no list of archived calls. Reach one from the caller's **Activity** tab on the **Contacts** screen, which lists their 25 latest calls, or from a link to it, such as a follow-up on **Home** or the email after the call.
 - Deleting a call removes it for good, with its transcript, recording, summary, follow-ups and the messages your receptionist took during it. It can't be undone. The call no longer counts on **Home** or on the **Analytics** screen, but your usage and bill stay the same.
+- Where the app offers info packages, the call's package emails leave the Sent log and their links stop working, but they still count toward your plan's package emails.
 - When the caller left no number or email, such as a **Web caller**, their contact goes with the call once it has no other call, conversation or appointment. A caller with a number or email keeps their contact and the rest of their history.
 - Copies made before a call is deleted stay where they are, such as the email your team got after the call or a recording you downloaded.
 

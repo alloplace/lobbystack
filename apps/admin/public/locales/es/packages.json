@@ -320,7 +320,7 @@
     "requestNotFound": "Esa solicitud ya se envió o se descartó. Vuelve a cargar la página.",
     "requestNotSent": "Esta solicitud aún no se envió. Usa su propio botón Enviar.",
     "email": "Eso no es una dirección de correo.",
-    "firstName": "Un nombre lleva solo letras, con espacios, guiones o apóstrofos entre ellas.",
+    "firstName": "Un nombre es una o dos palabras de letras, con un espacio, un guion o un apóstrofo entre ellas.",
     "choosePackage": "Elige un paquete para enviar."
   },
   "callEmails": {
@@ -337,6 +337,8 @@
     "packageMissing": "Elige el paquete que quieres enviar.",
     "noPackages": "Todavía no hay ningún paquete activado.",
     "openPackages": "Abrir Paquetes de información",
+    "packagesUnavailable": "No se pudieron cargar los paquetes.",
+    "retry": "Reintentar",
     "email": "Correo electrónico",
     "emailHint": "Verifica la dirección con la persona antes de enviar.",
     "emailHeard": "Tu recepcionista oyó esta dirección en la llamada. Verifícala con quien llamó antes de enviar.",
@@ -344,7 +346,7 @@
     "emailInvalid": "Escribe un correo electrónico, por ejemplo nombre@ejemplo.com.",
     "firstName": "Nombre",
     "firstNameHint": "El correo saluda a la persona por este nombre. Déjalo vacío para no usar ningún nombre.",
-    "firstNameInvalid": "Usa solo letras, con espacios, guiones o apóstrofos entre ellas.",
+    "firstNameInvalid": "Usa una o dos palabras de letras, con un espacio, un guion o un apóstrofo entre ellas.",
     "submit": "Enviar",
     "sending": "Enviando…",
     "done": "El paquete va en camino a {{email}}."

@@ -174,6 +174,7 @@ export const SCHEMA_MIGRATIONS = [
   "0168_info_package_deliveries.sql",
   "0169_info_package_requests.sql",
   "0170_info_package_texts.sql",
+  "0171_info_package_kept_counts.sql",
 ] as const;
 
 const CONCURRENT_INDEX_DIRECTIVE = /^-- lobbystack:concurrent-index ([a-z][a-z0-9_]*)$/m;

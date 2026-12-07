@@ -164,6 +164,27 @@ describe.skipIf(!client)("a package asked for on a call or in a chat", () => {
     });
   });
 
+  it("saves only the conversation the business's own call or chat names", async () => {
+    await rollbackTest(async (tx) => {
+      const seeded = await seedBusiness(tx);
+      const other = await seedBusiness(tx, "pro", "Cedar Strata");
+      const [first, second] = [await activePackage(tx, seeded, "One"), await activePackage(tx, seeded, "Two")];
+      const call = await phoneCall(tx, seeded);
+      const visit = await chat(tx, seeded);
+      const theirs = await chat(tx, other);
+
+      // A call's own conversation wins over one named beside it.
+      expect((await ask(tx, seeded, { packageId: first!, callId: call.callId, conversationId: visit.conversationId })).status).toBe("queued");
+      // Another business's chat, or an id that isn't one, names nothing here: the send goes ahead without them.
+      expect((await ask(tx, seeded, { packageId: second!, channel: "chat", conversationId: theirs.conversationId, email: "lee@example.com" })).status).toBe("queued");
+      expect((await ask(tx, seeded, { packageId: second!, channel: "chat", conversationId: "not-a-conversation", callId: "not-a-call", email: "kim@example.com" })).status).toBe("queued");
+      await as(tx, null);
+      const saved = await tx.select({ packageId: infoPackageDeliveries.packageId, callId: infoPackageDeliveries.callId, conversationId: infoPackageDeliveries.conversationId, contactId: infoPackageDeliveries.contactId }).from(infoPackageDeliveries).where(eq(infoPackageDeliveries.businessId, seeded.businessId));
+      expect(saved.find((row) => row.packageId === first)).toEqual({ packageId: first, callId: call.callId, conversationId: call.conversationId, contactId: call.contactId });
+      expect(saved.filter((row) => row.packageId === second)).toEqual([{ packageId: second, callId: null, conversationId: null, contactId: null }, { packageId: second, callId: null, conversationId: null, contactId: null }]);
+    });
+  });
+
   it("refuses while the switch is off, and never reaches another business's call", async () => {
     await rollbackTest(async (tx) => {
       const seeded = await seedBusiness(tx);

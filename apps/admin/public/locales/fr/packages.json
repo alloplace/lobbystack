@@ -320,7 +320,7 @@
     "requestNotFound": "Cette demande a déjà été envoyée ou écartée. Rechargez la page.",
     "requestNotSent": "Cette demande n'a pas encore été envoyée. Utilisez son propre bouton Envoyer.",
     "email": "Ce n'est pas une adresse courriel.",
-    "firstName": "Un prénom ne contient que des lettres, avec des espaces, traits d'union ou apostrophes entre elles.",
+    "firstName": "Un prénom tient en un ou deux mots de lettres, avec une espace, un trait d'union ou une apostrophe entre eux.",
     "choosePackage": "Choisissez un lot à envoyer."
   },
   "callEmails": {
@@ -337,6 +337,8 @@
     "packageMissing": "Choisissez le lot à envoyer.",
     "noPackages": "Aucun lot n'est encore activé.",
     "openPackages": "Ouvrir les lots d'information",
+    "packagesUnavailable": "Les lots n'ont pas pu être chargés.",
+    "retry": "Réessayer",
     "email": "Adresse courriel",
     "emailHint": "Vérifiez l'adresse avec la personne avant d'envoyer.",
     "emailHeard": "Votre réceptionniste a entendu cette adresse pendant l'appel. Vérifiez-la avec l'appelant avant d'envoyer.",
@@ -344,7 +346,7 @@
     "emailInvalid": "Saisissez une adresse courriel, par exemple nom@exemple.com.",
     "firstName": "Prénom",
     "firstNameHint": "Le courriel salue la personne par ce prénom. Laissez vide pour ne nommer personne.",
-    "firstNameInvalid": "Utilisez seulement des lettres, avec des espaces, traits d'union ou apostrophes entre elles.",
+    "firstNameInvalid": "Utilisez un ou deux mots de lettres, avec une espace, un trait d'union ou une apostrophe entre eux.",
     "submit": "Envoyer",
     "sending": "Envoi…",
     "done": "Le lot est en route vers {{email}}."

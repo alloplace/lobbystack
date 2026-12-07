@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 
 import { auditLogs, businesses, emailSuppressions, infoPackageDeliveries, infoPackageItems, infoPackageSettings, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
-import type { InfoPackageDeliveryChannel, InfoPackageDeliveryRequest, InfoPackageDeliveryStatus, InfoPackageLinkState } from "@lobbystack/shared";
+import { isUuid, type InfoPackageDeliveryChannel, type InfoPackageDeliveryRequest, type InfoPackageDeliveryStatus, type InfoPackageLinkState } from "@lobbystack/shared";
 
 import { failure } from "../requestHelpers";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from "./sending";
@@ -11,7 +11,9 @@ import type { InfoPackageLinkToken, InfoPackageUnsubscribeToken } from "./tokens
 // open (docs/features/info-packages.md#the-sent-log). The dashboard reads and
 // acts as a member of the business; the download and unsubscribe pages, which
 // strangers open, run as the worker in the business their token names, after
-// its MAC was checked (tokens.ts).
+// its MAC was checked (tokens.ts). An email whose call, chat or contact was
+// deleted (erased_at, migration 0171) only counts toward the limits: nothing
+// here shows it, acts on it or opens its link.
 
 export type InfoPackageDeliveryView = {
   id: string;
@@ -86,7 +88,7 @@ function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string
   if (!cursor) return null;
   const [at, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
   const createdAt = new Date(at ?? "");
-  if (id && /^[0-9a-f-]{36}$/i.test(id) && Number.isFinite(createdAt.getTime())) return { createdAt, id };
+  if (id && isUuid(id) && Number.isFinite(createdAt.getTime())) return { createdAt, id };
   throw failure("That cursor isn't one this list gave.", 400, "invalid_cursor");
 }
 
@@ -96,6 +98,7 @@ export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransac
   const after = decodeCursor(input.cursor);
   const where = and(
     eq(infoPackageDeliveries.businessId, input.businessId),
+    isNull(infoPackageDeliveries.erasedAt),
     input.packageId ? eq(infoPackageDeliveries.packageId, input.packageId) : undefined,
     input.callId ? eq(infoPackageDeliveries.callId, input.callId) : undefined,
     input.contactId ? eq(infoPackageDeliveries.contactId, input.contactId) : undefined,
@@ -110,12 +113,12 @@ export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransac
 
 /** One package email as the Sent log shows it, or null for one the business doesn't have. */
 export async function getInfoPackageDeliveryInTransaction(tx: DatabaseTransaction, input: { businessId: string; deliveryId: string }, now: Date = new Date()): Promise<InfoPackageDeliveryView | null> {
-  const [row] = await selectRows(tx, and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId)), 1);
+  const [row] = await selectRows(tx, and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId), isNull(infoPackageDeliveries.erasedAt)), 1);
   return row ? view(row, now) : null;
 }
 
 async function requireDelivery(tx: DatabaseTransaction, businessId: string, deliveryId: string) {
-  const [row] = await tx.select().from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.id, deliveryId))).limit(1);
+  const [row] = await tx.select().from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.id, deliveryId), isNull(infoPackageDeliveries.erasedAt))).limit(1);
   if (!row) throw failure("That package email was not found.", 404, "info_package_delivery_not_found");
   return row;
 }
@@ -179,7 +182,7 @@ async function senderName(tx: DatabaseTransaction, businessId: string): Promise<
 /** A link's delivery when its version is the current one, else null: a link made before the team turned it off opens nothing. */
 async function linkDelivery(tx: DatabaseTransaction, token: InfoPackageLinkToken) {
   const [row] = await tx.select({ id: infoPackageDeliveries.id, packageId: infoPackageDeliveries.packageId, packageName: infoPackageDeliveries.packageName, linkVersion: infoPackageDeliveries.linkVersion, linkDisabledAt: infoPackageDeliveries.linkDisabledAt, linkExpiresAt: infoPackageDeliveries.linkExpiresAt, locale: infoPackageDeliveries.locale, status: infoPackageDeliveries.status })
-    .from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, token.businessId), eq(infoPackageDeliveries.id, token.deliveryId))).limit(1);
+    .from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, token.businessId), eq(infoPackageDeliveries.id, token.deliveryId), isNull(infoPackageDeliveries.erasedAt))).limit(1);
   return row && row.status !== "suppressed" ? row : null;
 }
 
@@ -229,6 +232,23 @@ export async function unsubscribeInfoPackageAddressInTransaction(tx: DatabaseTra
   if (!sender) return null;
   await tx.insert(emailSuppressions).values({ businessId: token.businessId, addressHash: token.addressHash, reason: "unsubscribed" }).onConflictDoNothing();
   return { senderName: sender };
+}
+
+/** How long a package email may wait to go before the privacy sweep stops it. The send job's own tries end after about 3 hours. */
+export const INFO_PACKAGE_SEND_DEADLINE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Marks failed, as `not_sent_in_time`, the business's package emails still
+ * queued a day after they were asked for. Their job is gone, as when the
+ * database was down for its last try, so nothing would send them, and a
+ * queued email counts toward the limits. The hourly privacy sweep calls it.
+ */
+export async function stopStaleInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; now: Date }): Promise<number> {
+  const stopped = await tx.update(infoPackageDeliveries)
+    .set({ status: "failed", statusReason: "not_sent_in_time", updatedAt: input.now })
+    .where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.status, "queued"), lt(infoPackageDeliveries.createdAt, new Date(input.now.getTime() - INFO_PACKAGE_SEND_DEADLINE_MS))))
+    .returning({ id: infoPackageDeliveries.id });
+  return stopped.length;
 }
 
 /**

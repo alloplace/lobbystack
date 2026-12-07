@@ -140,7 +140,8 @@ async function startBrowserCall(request: Request) {
     // a way gpt-live-1 may not share, such as a project that doesn't allow
     // gpt-live-1.1 or its own concurrent-session limit being full.
     const { config: sessionConfig, result: live } = await withLiveModelFallback(
-      buildBrowserSessionConfig(snapshot, { greetingRecorded: recordedGreeting?.play === true }),
+      // A prospect demo's receptionist offers no info package, so GPT-Live isn't told of any.
+      buildBrowserSessionConfig(snapshot, { greetingRecorded: recordedGreeting?.play === true, ...(access.prospectDemoId ? { intakeOnly: true } : {}) }),
       async (session) => await client.live.create({ session, transport: { type: "webrtc", sdp: body.sdp } }),
       (fallback) => logEvent("warn", "live.model_fallback", { channel: "web_voice", widgetId: access.widgetId, ...fallback }),
     ).catch((error: unknown) => {
@@ -178,6 +179,8 @@ async function startBrowserCall(request: Request) {
           channel: "web_voice",
           ...(call.maxDurationMs ? { maxDurationMs: call.maxDurationMs } : {}),
           ...(access.prospectDemoId ? { intakeOnly: true } : {}),
+          // A website call counts its package emails against the visitor's and the IP address's hourly limits, as a chat does.
+          ...(access.prospectDemoId || access.dashboardTestCall ? {} : { ...(access.visitorId ? { visitorId: access.visitorId } : {}), ...(ipHash ? { ipHash } : {}) }),
           ...(recordedGreeting ? { recordedGreeting } : {}),
           ...(receptionistId ? { receptionistId } : {}),
           model: sessionConfig.model,

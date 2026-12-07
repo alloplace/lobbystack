@@ -320,7 +320,7 @@
     "requestNotFound": "Taj zahtev je već poslat ili odbačen. Ponovo učitajte stranicu.",
     "requestNotSent": "Ovaj zahtev još nije poslat. Koristite njegovo dugme Pošalji.",
     "email": "To nije imejl adresa.",
-    "firstName": "Ime sadrži samo slova, sa razmacima, crticama ili apostrofima između njih.",
+    "firstName": "Ime ima jednu ili dve reči od slova, sa razmakom, crticom ili apostrofom između njih.",
     "choosePackage": "Izaberite paket za slanje."
   },
   "callEmails": {
@@ -337,6 +337,8 @@
     "packageMissing": "Izaberite paket koji šaljete.",
     "noPackages": "Nijedan paket još nije uključen.",
     "openPackages": "Otvori informativne pakete",
+    "packagesUnavailable": "Paketi nisu mogli da se učitaju.",
+    "retry": "Pokušaj ponovo",
     "email": "Imejl adresa",
     "emailHint": "Proverite adresu sa osobom pre slanja.",
     "emailHeard": "Vaš recepcioner je čuo ovu adresu u pozivu. Proverite je sa pozivaocem pre slanja.",
@@ -344,7 +346,7 @@
     "emailInvalid": "Unesite imejl adresu, na primer ime@primer.com.",
     "firstName": "Ime",
     "firstNameHint": "Imejl pozdravlja osobu ovim imenom. Ostavite prazno da se ime ne navodi.",
-    "firstNameInvalid": "Koristite samo slova, sa razmacima, crticama ili apostrofima između njih.",
+    "firstNameInvalid": "Koristite jednu ili dve reči od slova, sa razmakom, crticom ili apostrofom između njih.",
     "submit": "Pošalji",
     "sending": "Slanje…",
     "done": "Paket je na putu ka adresi {{email}}."

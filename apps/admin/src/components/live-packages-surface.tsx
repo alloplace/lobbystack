@@ -15,7 +15,7 @@ import { TableCardSkeleton } from "./loading-skeletons";
 import { NewPackageDialog } from "./packages/new-package-dialog";
 import { packageErrorMessage } from "./packages/package-errors";
 import { PackagesNav } from "./packages/packages-nav";
-import { fetchPackages, formatBytes, packageEditorPath, packageListQueryKey, packageListsQueryKey, packageUrl, type PackageAction, type PackageListView, type PackageRow, type PackageUsage } from "./packages/package-queries";
+import { fetchPackages, formatBytes, packageEditorPath, packageListQueryKey, packagesQueryKey, packageUrl, type PackageAction, type PackageListView, type PackageRow, type PackageUsage } from "./packages/package-queries";
 import { PackageSettingsCard } from "./packages/package-settings-card";
 import { PageSurface } from "./page-surface";
 import { useReceptionistChoices, type ReceptionistOption } from "./receptionists/receptionist-choices";
@@ -58,7 +58,8 @@ export function LivePackagesSurface() {
     },
     onSuccess: async (_result, { row, action }) => {
       toast.success(t(`toast.${action}`, { name: row.name }));
-      await queryClient.invalidateQueries({ queryKey: packageListsQueryKey(businessId) });
+      // The package's own page too, so its editor doesn't open on the status and revision from before.
+      await queryClient.invalidateQueries({ queryKey: packagesQueryKey(businessId) });
     },
     onError: (error) => { toast.error(packageErrorMessage(error, t)); },
   });
@@ -203,7 +204,7 @@ function PackageRowMenu({ row, busy, onAction }: { row: PackageRow; busy: boolea
             <DropdownMenuItem onClick={() => onAction("archive")} variant="destructive"><Archive />{t("actions.archive")}</DropdownMenuItem>
           </>
         )}
-        <DropdownMenuItem onClick={() => onAction("delete")} variant="destructive"><Trash2 />{t("actions.delete")}</DropdownMenuItem>
+        {row.everSent ? null : <DropdownMenuItem onClick={() => onAction("delete")} variant="destructive"><Trash2 />{t("actions.delete")}</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -315,7 +315,7 @@
     "requestNotFound": "That request was already sent or dismissed. Reload the page.",
     "requestNotSent": "This request wasn't sent yet. Use its own Send.",
     "email": "That isn't an email address.",
-    "firstName": "A first name uses letters only, with spaces, hyphens or apostrophes between them.",
+    "firstName": "A first name is one or two words of letters, with a space, hyphen or apostrophe between them.",
     "choosePackage": "Choose a package to send."
   },
   "callEmails": {
@@ -332,6 +332,8 @@
     "packageMissing": "Choose the package to send.",
     "noPackages": "No package is on yet.",
     "openPackages": "Open Info packages",
+    "packagesUnavailable": "The packages couldn't be loaded.",
+    "retry": "Try again",
     "email": "Email address",
     "emailHint": "Check the address with the person before you send.",
     "emailHeard": "Your receptionist heard this address on the call. Check it with the caller before you send.",
@@ -339,7 +341,7 @@
     "emailInvalid": "Enter an email address, such as name@example.com.",
     "firstName": "First name",
     "firstNameHint": "The email greets them by this name. Leave it empty for no name.",
-    "firstNameInvalid": "Use letters only, with spaces, hyphens or apostrophes between them.",
+    "firstNameInvalid": "Use one or two words of letters, with a space, hyphen or apostrophe between them.",
     "submit": "Send",
     "sending": "Sending…",
     "done": "The package is on its way to {{email}}."

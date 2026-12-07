@@ -8,9 +8,12 @@ import { permanentSmtpRefusal, type SmtpEmailProvider } from "./smtp";
 // through Resend's HTTP API when RESEND_API_KEY is set, which hands back the
 // email's ID so Resend's delivered, bounced and complained events reach the
 // delivery; otherwise over the deployment's SMTP server, with the same headers
-// and no delivery status. Either way a retry of one delivery sends one email:
-// Resend keeps an idempotency key for 24 hours, and the SMTP message ID is
-// made from the same key.
+// and no delivery status. Through Resend, its API or its SMTP relay, a retry of
+// one delivery sends one email: Resend keeps the idempotency key for 24 hours
+// and answers a retry of the same email with the first one's ID. Another SMTP
+// server ignores the key, so a try that fails after the server took the email
+// can send a second copy; its Message-ID, made from the same key, lets most
+// mail apps show the two as one.
 
 export type PackageEmailMessage = {
   from: { name: string; address: string };
@@ -45,6 +48,12 @@ export class PackageMailerError extends Error {
   }
 }
 
+/** The certification run's refusal of an address outside its own list, which no later try gets past. */
+function certificationRefusal(error: unknown): PackageMailerError | undefined {
+  if (!(error instanceof Error) || error.message !== "CERTIFICATION_RECIPIENT_BLOCKED") return undefined;
+  return new PackageMailerError("A certification run sends only to its own addresses.", { permanent: true, code: "certification_blocked" });
+}
+
 /** A display name and address as one From value, the name quoted so a comma or a quote in it can't change the address. */
 export function formatSenderAddress(from: { name: string; address: string }): string {
   const name = from.name.replace(/[\r\n]+/g, " ").replaceAll("\\", "\\\\").replaceAll('"', '\\"').trim();
@@ -64,7 +73,11 @@ export function createResendPackageMailer(options: { apiKey: string; baseUrl?: s
   return {
     provider: "resend",
     async send(message) {
-      assertCertificationRecipient("email", message.to);
+      try {
+        assertCertificationRecipient("email", message.to);
+      } catch (error) {
+        throw certificationRefusal(error) ?? error;
+      }
       const body = {
         from: formatSenderAddress(message.from),
         to: [message.to],
@@ -113,6 +126,10 @@ export function createSmtpPackageMailer(smtp: Pick<SmtpEmailProvider, "sendMessa
           messageId: `<${createHash("sha256").update(message.idempotencyKey).digest("hex")}@mail.lobbystack.internal>`,
         });
       } catch (error) {
+        const blocked = certificationRefusal(error);
+        if (blocked) throw blocked;
+        // Nodemailer couldn't fetch a file from storage: nothing went, and the email can still go with its links alone.
+        if ((error as { code?: unknown } | null)?.code === "EFETCH") throw new PackageMailerError(`The mail server's client couldn't fetch an attached file: ${error instanceof Error ? error.message : String(error)}`, { permanent: true, code: "attachment_unavailable" });
         const refusal = permanentSmtpRefusal(error);
         throw new PackageMailerError(`The mail server refused the email${refusal ? ` (${refusal})` : ""}: ${error instanceof Error ? error.message : String(error)}`, { permanent: refusal !== undefined, code: refusal ? `smtp_${refusal}` : "smtp_failed" });
       }

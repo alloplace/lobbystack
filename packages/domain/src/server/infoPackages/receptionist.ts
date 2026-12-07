@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
 import { calls, conversations, withBusinessTransaction } from "@lobbystack/db";
-import { infoPackagesEnabled } from "@lobbystack/shared";
+import { infoPackagesEnabled, isUuid } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from "./sending";
@@ -35,14 +35,15 @@ export type InfoPackageConversationRequest = {
 export async function requestInfoPackageForConversation(context: DomainContext, input: InfoPackageConversationRequest): Promise<InfoPackageSendOutcome> {
   if (!infoPackagesEnabled()) return { status: "refused", reason: "packages_off" };
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const [call] = input.callId
+    const [call] = input.callId && isUuid(input.callId)
       ? await tx.select({ conversationId: calls.conversationId, contactId: calls.contactId, receptionistId: calls.receptionistId }).from(calls).where(and(eq(calls.businessId, input.businessId), eq(calls.id, input.callId))).limit(1)
       : [];
-    const conversationId = input.conversationId ?? call?.conversationId ?? undefined;
-    const [conversation] = conversationId && !call
-      ? await tx.select({ contactId: conversations.contactId, receptionistId: conversations.receptionistId }).from(conversations).where(and(eq(conversations.businessId, input.businessId), eq(conversations.id, conversationId))).limit(1)
+    const [conversation] = !call && input.conversationId && isUuid(input.conversationId)
+      ? await tx.select({ id: conversations.id, contactId: conversations.contactId, receptionistId: conversations.receptionistId }).from(conversations).where(and(eq(conversations.businessId, input.businessId), eq(conversations.id, input.conversationId))).limit(1)
       : [];
     const found = call ?? conversation;
+    // Only a conversation the business's own call or chat names is saved, and counted under the conversation's limits.
+    const conversationId = call ? call.conversationId ?? undefined : conversation?.id;
     return await requestInfoPackageSendInTransaction(tx, {
       businessId: input.businessId,
       packageId: input.packageId,
