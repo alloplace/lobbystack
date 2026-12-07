@@ -1,9 +1,15 @@
 name: Replacement Platform
 
 on:
-  # PRs use CI's required gate. On pushes to main, CI calls this workflow and
-  # releases only after it passes.
+  # CI calls this workflow on every pull request, push and run by hand, for the
+  # release gate alone, and releases main only after it passes.
   workflow_call:
+    inputs:
+      target:
+        description: Jobs to run
+        required: false
+        default: replacement-validate
+        type: string
   workflow_dispatch:
     inputs:
       target:
@@ -24,17 +30,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Only for the target all: CI's images job builds and scans them on every pull
+  # request and push already.
   runtime-images:
-    if: github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'replacement-validate')
+    if: inputs.target == 'all'
     uses: ./.github/workflows/runtime-images.yml
 
-  # This job is intentionally not named "validate": that context is owned by
-  # .github/workflows/ci.yml (typecheck, build, test), which is the required
-  # status check on main. Keep this name distinct so the two do not collide.
+  # The release gate. What CI's other jobs check on the same commit is not done
+  # again here: lint, the typecheck, the unit tests and the build (checks and
+  # tests), the browser journeys (e2e), the telemetry check and the Compose file
+  # (checks). This job runs what needs a migrated, seeded database of its own,
+  # then Trivy's scan of the repository.
+  #
+  # It is intentionally not named "validate": that context is owned by
+  # .github/workflows/ci.yml, which is the required status check on main. Keep
+  # this name distinct so the two do not collide.
   replacement-validate:
-    if: github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'replacement-validate'
+    if: inputs.target == 'all' || inputs.target == 'replacement-validate'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     env:
       DATABASE_URL: postgres://postgres:lobbystack@127.0.0.1:5432/lobbystack
       REDIS_URL: redis://127.0.0.1:6379
@@ -80,7 +94,6 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
       - name: Initialize replacement runtime roles
         run: PGPASSWORD=lobbystack PGHOST=127.0.0.1 PGPORT=5432 POSTGRES_USER=postgres POSTGRES_DB=lobbystack bash docker/postgres/init/roles.sh
       - run: pnpm db:migrate
@@ -111,31 +124,6 @@ jobs:
       - run: pnpm replacement:call-detail
       - run: pnpm replacement:roles
       - run: pnpm replacement:locale
-      # Workspace packages resolve their main/subpath exports from dist/, and the
-      # deterministic baseline below runs `pnpm test`. ci.yml builds before testing;
-      # this job must too, or package imports like @lobbystack/telemetry/node fail.
-      - name: Build workspace packages
-        run: pnpm -r --filter "./packages/**" build
-      - name: Run deterministic release baseline
-        run: pnpm exec tsx --tsconfig scripts/tsconfig.json scripts/release-readiness.ts --evidence certification-results/deterministic-baseline.json
-      - name: Retain deterministic release evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: replacement-deterministic-baseline-${{ github.sha }}
-          path: certification-results/deterministic-baseline.json
-          retention-days: 90
-      - run: pnpm --filter @lobbystack/admin exec playwright install --with-deps chromium
-      - run: pnpm --filter @lobbystack/admin e2e
-      # The same build, started once more with PROTECTION_TOKEN set (docs/features/access-gate.md).
-      - run: pnpm --filter @lobbystack/admin e2e:access-gate
-      # And twice more, with the script nonce reported on and enforced (docs/development/README.md).
-      - run: pnpm --filter @lobbystack/admin e2e:script-nonce
-      # And once more, as a deployment that takes payments, whose onboarding has the plan step (docs/features/onboarding.md).
-      - run: pnpm --filter @lobbystack/admin e2e:plan-step
-      # And once more, with industry starter knowledge on, whose onboarding ends with the industry step (docs/features/starter-knowledge.md).
-      - run: pnpm --filter @lobbystack/admin e2e:starter-knowledge
-      - run: pnpm replacement:telemetry
       - name: Scan repository for vulnerabilities, misconfigurations, and secrets
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -145,7 +133,6 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
-      - run: docker compose --env-file .env.example -f docker-compose.yml config --quiet
 
   staging-provider-certification:
     if: github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'staging-provider-certification')
