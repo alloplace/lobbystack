@@ -45,6 +45,10 @@ import { saveCallSurveyFill } from "./surveyFill";
 import { startSurveyResponse } from "./surveyResponses";
 import { createSurveyInTransaction, publishSurveyInTransaction } from "./surveys";
 
+/** Each contact gets the next number: two random ones in one business could match, which `contacts_business_phone_unique` refuses. */
+let phonesMade = 0;
+const nextPhone = () => `+1604555${String(++phonesMade).padStart(4, "0")}`;
+
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
 const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
 if (testUrl) {
@@ -97,7 +101,7 @@ async function seed(tx: DatabaseTransaction) {
 
   /** A phone call that ran the survey and gave this score: whether its reading was saved, and the response's id. */
   const called = async (score: number): Promise<{ saved: boolean; responseId: string }> => {
-    const [contact] = await tx.insert(contacts).values({ businessId, phone: `+1604555${String(Math.floor(Math.random() * 10_000)).padStart(4, "0")}` }).returning({ id: contacts.id });
+    const [contact] = await tx.insert(contacts).values({ businessId, phone: nextPhone() }).returning({ id: contacts.id });
     const [conversation] = await tx.insert(conversations).values({ businessId, contactId: contact!.id, channel: "voice", receptionistId: receptionist.id }).returning({ id: conversations.id });
     const [call] = await tx.insert(calls).values({ businessId, conversationId: conversation!.id, contactId: contact!.id, provider: "openai_live", providerCallId: `sess_${randomUUID()}`, transport: "voice", startedAt: new Date(), receptionistId: receptionist.id }).returning({ id: calls.id });
     await tx.execute(sql`set local session authorization lobbystack_worker`);
