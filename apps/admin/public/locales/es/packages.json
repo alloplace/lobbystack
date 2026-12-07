@@ -15,7 +15,8 @@
     },
     "waiting_one": "{{count}} solicitud espera al equipo",
     "waiting_many": "{{count}} solicitudes esperan al equipo",
-    "waiting_other": "{{count}} solicitudes esperan al equipo"
+    "waiting_other": "{{count}} solicitudes esperan al equipo",
+    "settingsNeeded": "Ningún paquete se puede activar ni enviar hasta que la configuración de envío, al final de esta página, esté completa y guardada."
   },
   "usage": {
     "notIncluded": "Tu plan no incluye paquetes de información. Mejora tu plan para enviar paquetes a quienes llaman y a los visitantes.",
@@ -111,7 +112,10 @@
     "privacyUrl": "Enlace a la política de privacidad",
     "privacyUrlHint": "Una dirección https://. Opcional y recomendado.",
     "save": "Guardar configuración",
-    "incomplete": "Completa el nombre del remitente, el correo de respuesta y la dirección postal antes de activar un paquete.",
+    "required": "Los correos de paquete no pueden salir sin este dato.",
+    "neededTitle": "Los correos de paquete aún no pueden salir",
+    "neededUnsaved": "Esta configuración aún no está guardada, así que los campos solo muestran sugerencias. Revísalos, completa lo marcado en rojo y guarda.",
+    "neededMissing": "Ningún paquete se puede activar ni enviar hasta que estos campos estén completos y guardados: {{fields}}.",
     "pausedTitle": "Los correos de paquete están en pausa",
     "paused": "No se envía nada hasta que los reanudes: {{reason}}",
     "pausedReasons": {
@@ -172,7 +176,8 @@
     "audienceAll": "Todas las recepcionistas",
     "audienceSelected": "Recepcionistas elegidas",
     "receptionists": "Recepcionistas que lo ofrecen",
-    "issuesTitle": "Antes de activarlo:",
+    "issuesTitle": "Corrige esto antes de que este paquete se pueda enviar:",
+    "openSettings": "Abrir la configuración de envío",
     "unsaved": "Cambios sin guardar",
     "saveFirst": "Guarda primero tus cambios."
   },
@@ -180,7 +185,14 @@
     "no_subject": "Escribe el asunto del correo.",
     "no_items": "Agrega al menos un archivo o enlace.",
     "no_receptionists": "Elige al menos una recepcionista.",
-    "settings_incomplete": "Completa la configuración de envío en la página Paquetes de información."
+    "settings_incomplete": "Completa la configuración de envío en la página Paquetes de información.",
+    "settings_unsaved": "Guarda la configuración de envío. Hasta que la guardes, solo muestra sugerencias.",
+    "settings_missing": "Completa estos campos de la configuración de envío: {{fields}}."
+  },
+  "fields": {
+    "nameMissing": "Ponle un nombre al paquete.",
+    "itemName": "Ponle un nombre a cada archivo y enlace.",
+    "linkDays": "Escribe un número entero de días, de 1 a {{max}}."
   },
   "sent": {
     "intro": "Cada correo de paquete: quién recibió qué paquete, desde qué llamada o chat, y si llegó. Un paquete que alguien pidió en una llamada y no recibió espera aquí al equipo. Los envíos se guardan {{days}} días.",
@@ -296,6 +308,9 @@
     "planLimit": "Tu plan no permite más paquetes. Archiva uno o mejora tu plan.",
     "storageLimit": "El espacio de tu plan para archivos de paquetes está lleno. Quita un archivo o mejora tu plan.",
     "incomplete": "El paquete aún no está completo. Mira lo que le falta arriba del editor.",
+    "fixToSend": "Este paquete aún no se puede enviar. Corrige lo que indica el recuadro rojo de arriba.",
+    "fixToSave": "Este paquete aún no se puede guardar. Corrige los campos marcados en rojo.",
+    "fixToSaveOn": "Este paquete está activado, así que no se puede guardar sin lo que indica el recuadro rojo de arriba. Corrígelo o pausa primero el paquete.",
     "status": "El paquete no se puede cambiar así ahora. Vuelve a cargar la página.",
     "sent": "Este paquete se envió, así que se guarda por su historial. Archívalo.",
     "sendingPaused": "Los correos de paquete están en pausa para este negocio. Reanuda los envíos en la configuración de envío.",

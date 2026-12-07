@@ -27,12 +27,15 @@ When a caller asks for a package and doesn't get it, most often because the addr
 
 ## What you see on the Info packages screen (continued)
 
-- **Sending settings**: The card under the table. Every package email goes out under these settings, and a package can't be switched on until the sender name, reply-to email and mailing address are filled in. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there.
-- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** where it was asked for, a call (which opens the call), a chat on your website or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** to see whether the address doesn't take mail or the mailbox turned the email away for now. The menu at the end of a row has **Send again**, except for a test, and **Turn link off** while the link works. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails.
+- **Sending settings**: The card under the table. Every package email goes out under these settings, and no package can be switched on or sent until the sender name, reply-to email and mailing address are filled in and saved. Until then, a red box at the top of the screen and another on the card say so, and each of those fields left empty is marked in red. The suggested sender name and mailing address count only once you save them. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there.
 
 ## What you see on the Info packages screen (continued)
 
+- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, **From** where it was asked for, a call (which opens the call), a chat on your website or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** to see whether the address doesn't take mail or the mailbox turned the email away for now. The menu at the end of a row has **Send again**, except for a test, and **Turn link off** while the link works. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails.
 - **Show, on Sent**: Above the Sent log: **Every email and request**, or only the requests **Waiting for the team**, with how many there are.
+
+## What you see on the Info packages screen (continued)
+
 - **Export CSV, on Sent**: Beside **Show**: saves the rows the log shows, under the choice in **Show**, as a CSV file a spreadsheet opens, with one row for each email or request. Its dates are in the business's time zone, with a copy in UTC. It is greyed out while the log is empty, and everyone on the team can use it.
 - **Send a package**: A button at the top of a contact's page and a call's page, for everyone but viewers. It opens a form to send any package that is on to an address you checked with the person.
 
@@ -147,7 +150,7 @@ Only owners and admins can add packages, and only on a plan that includes them. 
 
 ## Why does Switch on fail? (Info packages screen)
 
-A package needs an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in. Open the package: the top of the screen lists what it still needs.
+A package needs an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. Open the package: a red box at the top lists what it still needs, and each field to fix is marked in red. When the red box at the top of this screen says package emails can't go out yet, fill in and save the **Sending settings** first.
 
 ## Why didn't the receptionist offer a package? (Info packages screen)
 

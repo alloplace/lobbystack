@@ -14,7 +14,8 @@
       "sent": "Sent"
     },
     "waiting_one": "{{count}} request waits for the team",
-    "waiting_other": "{{count}} requests wait for the team"
+    "waiting_other": "{{count}} requests wait for the team",
+    "settingsNeeded": "No package can be switched on or sent until the sending settings at the bottom of this page are filled in and saved."
   },
   "usage": {
     "notIncluded": "Your plan doesn't include info packages. Upgrade your plan to email packages to callers and visitors.",
@@ -108,7 +109,10 @@
     "privacyUrl": "Privacy policy link",
     "privacyUrlHint": "An https:// address. Optional, and recommended.",
     "save": "Save settings",
-    "incomplete": "Fill in the sender name, reply-to email and mailing address before switching a package on.",
+    "required": "Package emails can't go out without this.",
+    "neededTitle": "Package emails can't go out yet",
+    "neededUnsaved": "These settings aren't saved yet, so the fields only show suggestions. Check them, fill in what's marked in red and save.",
+    "neededMissing": "No package can be switched on or sent until these are filled in and saved: {{fields}}.",
     "pausedTitle": "Package emails are paused",
     "paused": "Nothing is sent until you resume: {{reason}}",
     "pausedReasons": {
@@ -169,7 +173,8 @@
     "audienceAll": "Every receptionist",
     "audienceSelected": "Chosen receptionists",
     "receptionists": "Receptionists that offer it",
-    "issuesTitle": "Before you switch it on:",
+    "issuesTitle": "Fix these before this package can be sent:",
+    "openSettings": "Open the sending settings",
     "unsaved": "Unsaved changes",
     "saveFirst": "Save your changes first."
   },
@@ -177,7 +182,14 @@
     "no_subject": "Write the email's subject.",
     "no_items": "Add at least one file or link.",
     "no_receptionists": "Choose at least one receptionist.",
-    "settings_incomplete": "Fill in the sending settings on the Info packages page."
+    "settings_incomplete": "Fill in the sending settings on the Info packages page.",
+    "settings_unsaved": "Save the sending settings. Until you save them, they only show suggestions.",
+    "settings_missing": "Fill in these sending settings: {{fields}}."
+  },
+  "fields": {
+    "nameMissing": "Give the package a name.",
+    "itemName": "Give each file and link a name.",
+    "linkDays": "Enter a whole number of days from 1 to {{max}}."
   },
   "sent": {
     "intro": "Every package email: who got which package, from which call or chat, and whether it arrived. A package a caller asked for and didn't get waits here for the team. Sends are kept for {{days}} days.",
@@ -291,6 +303,9 @@
     "planLimit": "Your plan doesn't allow more packages. Archive one, or upgrade your plan.",
     "storageLimit": "Your plan's room for package files is full. Remove a file, or upgrade your plan.",
     "incomplete": "The package isn't complete yet. See what it still needs at the top of the editor.",
+    "fixToSend": "This package can't be sent yet. Fix what the red box at the top lists.",
+    "fixToSave": "This package can't be saved yet. Fix the fields marked in red.",
+    "fixToSaveOn": "This package is on, so it can't be saved without what the red box at the top lists. Fix those, or pause it first.",
     "status": "The package can't be changed that way now. Reload the page.",
     "sent": "This package was sent, so it is kept for its history. Archive it instead.",
     "sendingPaused": "Package emails are paused for this business. Resume sending in the sending settings.",

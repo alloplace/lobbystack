@@ -35,6 +35,7 @@ const keysByCode: Record<string, string> = {
   invalid_package: "errors.choosePackage",
   invalid_name: "errors.name",
   invalid_items: "errors.items",
+  invalid_displayName: "fields.itemName",
   invalid_url: "errors.url",
   invalid_emailSubject: "errors.variables",
   invalid_emailBody: "errors.variables",

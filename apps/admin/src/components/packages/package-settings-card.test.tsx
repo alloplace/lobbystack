@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
@@ -9,22 +10,33 @@ import en from "../../../public/locales/en/packages.json";
 import { PackageSettingsCard } from "./package-settings-card";
 import type { PackageSettings } from "./package-queries";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; });
+afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); window.location.hash = ""; });
 
 const saved: PackageSettings = { senderName: "Maple Strata", replyTo: "office@maple.example", mailingAddress: "100 Main St", contactLine: "", privacyUrl: null, pausedAt: null, pausedReason: null, saved: true, suggested: { senderName: "Maple Strata", mailingAddress: "" } };
 
-async function setup(settings: Partial<PackageSettings>, canManage = true) {
+async function setup(settings: Partial<PackageSettings>, canManage = true, refusal?: string) {
   const i18n = createInstance();
-  await i18n.init({ lng: "en", defaultNS: "packages", resources: { en: { packages: en } } });
+  await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["packages", "maple", "settings"], { settings: { ...saved, ...settings } });
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (refusal) return Response.json({ error: "Refused.", code: refusal }, { status: 400 });
+    const body = JSON.parse(String(init?.body ?? "{}")) as Partial<PackageSettings>;
+    return Response.json({ settings: { ...saved, ...settings, ...body, saved: true } });
+  });
+  vi.stubGlobal("fetch", fetchMock);
   render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><PackageSettingsCard businessId="maple" canManage={canManage} /></QueryClientProvider></I18nextProvider>);
   await screen.findByTestId("package-settings");
+  return { saves: () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT") };
 }
+
+const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+const described = (element: Element) => document.getElementById(element.getAttribute("aria-describedby") ?? "")?.textContent;
 
 describe("the sending settings card", () => {
   it("says why sending paused on its own, in words, with Resume sending for owners and admins", async () => {
@@ -44,5 +56,64 @@ describe("the sending settings card", () => {
     cleanup();
     await setup({});
     expect(screen.queryByText("Package emails are paused")).toBeNull();
+  });
+
+  it("says in red that package emails can't go out, and marks each required field left empty", async () => {
+    await setup({ replyTo: "", mailingAddress: "" });
+    const needed = screen.getByTestId("package-settings-needed");
+    expect(needed.textContent).toContain(en.settings.neededTitle);
+    expect(needed.textContent).toContain("until these are filled in and saved: Reply-to email and Mailing address.");
+    expect(input(en.settings.replyTo).getAttribute("aria-invalid")).toBe("true");
+    expect(described(input(en.settings.replyTo))).toBe(en.settings.required);
+    expect(input(en.settings.mailingAddress).getAttribute("aria-invalid")).toBe("true");
+    expect(input(en.settings.senderName).getAttribute("aria-invalid")).toBeNull();
+    // Optional ones stay as they are.
+    expect(input(en.settings.contactLine).getAttribute("aria-invalid")).toBeNull();
+    cleanup();
+    await setup({});
+    expect(screen.queryByTestId("package-settings-needed")).toBeNull();
+  });
+
+  it("says settings that were never saved must be saved, though the suggestions fill their fields", async () => {
+    await setup({ saved: false, senderName: "", replyTo: "", mailingAddress: "", suggested: { senderName: "Maple Strata", mailingAddress: "100 Main St" } });
+    expect(screen.getByTestId("package-settings-needed").textContent).toContain(en.settings.neededUnsaved);
+    expect(input(en.settings.senderName).value).toBe("Maple Strata");
+    expect(input(en.settings.senderName).getAttribute("aria-invalid")).toBeNull();
+    expect(input(en.settings.replyTo).getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("takes a mark away as the field is filled in, and says when changes wait to be saved", async () => {
+    await setup({ replyTo: "" });
+    expect(screen.queryByText(en.editor.unsaved)).toBeNull();
+    await userEvent.type(input(en.settings.replyTo), "office@maple.example");
+    expect(input(en.settings.replyTo).getAttribute("aria-invalid")).toBeNull();
+    expect(screen.getByText(en.editor.unsaved)).toBeTruthy();
+  });
+
+  it("checks the reply-to address before saving, marks it and keeps the cursor there", async () => {
+    const { saves } = await setup({});
+    await userEvent.clear(input(en.settings.replyTo));
+    await userEvent.type(input(en.settings.replyTo), "office@maple");
+    await userEvent.click(screen.getByRole("button", { name: en.settings.save }));
+    expect(toast.error).toHaveBeenCalledWith(en.errors.replyTo);
+    expect(saves()).toHaveLength(0);
+    expect(described(input(en.settings.replyTo))).toBe(en.errors.replyTo);
+    await waitFor(() => expect(document.activeElement).toBe(input(en.settings.replyTo)));
+  });
+
+  it("marks the field a refused save names, with the server's words", async () => {
+    await setup({}, true, "invalid_privacyUrl");
+    await userEvent.type(input(en.settings.privacyUrl), "https://name:secret@maple.example/privacy");
+    await userEvent.click(screen.getByRole("button", { name: en.settings.save }));
+    await waitFor(() => expect(input(en.settings.privacyUrl).getAttribute("aria-invalid")).toBe("true"));
+    expect(described(input(en.settings.privacyUrl))).toBe(en.errors.privacyUrl);
+    expect(toast.error).toHaveBeenCalledWith(en.errors.privacyUrl);
+  });
+
+  it("comes into view with the cursor in the first field to fill in when a link points at it", async () => {
+    window.location.hash = "#sending-settings";
+    await setup({ replyTo: "" });
+    expect(screen.getByTestId("package-settings").id).toBe("sending-settings");
+    await waitFor(() => expect(document.activeElement).toBe(input(en.settings.replyTo)));
   });
 });
