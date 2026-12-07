@@ -52,7 +52,7 @@ export async function enforceWidgetRateLimits(input: Parameters<typeof buildWidg
  * ready to send counts. Redis missing or failing in production says no.
  */
 export async function allowInfoPackageRequest(input: { businessId: string; visitorId: string; ipHash?: string | undefined }): Promise<boolean> {
-  // The worker counts a website call's requests on the same counters (apps/worker/src/infoPackageGate.ts).
+  // The worker counts a website call's requests on the same counters (its infoPackageGate.ts).
   return (await enforceFixedWindow(infoPackageRequestLimits(input, INFO_PACKAGE_SEND_LIMITS))).allowed;
 }
 

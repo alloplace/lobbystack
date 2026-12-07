@@ -41,7 +41,15 @@ export function infoPackageTestClient(): TestClient | undefined {
 
 export async function rollbackTest(client: TestClient, run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
-  await expect(client.db.transaction(async (tx) => { await run(tx); throw rollback; })).rejects.toBe(rollback);
+  await expect(client.db.transaction(async (tx) => {
+    // Each business gets a billing account, which reads the plans. The billing
+    // tests that change those tables hold this lock alone, so wait for them
+    // first rather than meet them halfway (a deadlock on PostgreSQL 16, 12-07).
+    // Shared, so these tests still run beside each other.
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext('lobbystack.billing_catalog'))`);
+    await run(tx);
+    throw rollback;
+  })).rejects.toBe(rollback);
 }
 
 /** Acts as a runtime role from here on, or as the migrator again with null. */

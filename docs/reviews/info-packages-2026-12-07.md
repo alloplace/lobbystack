@@ -61,6 +61,8 @@ None of the fixes needed a change to the feature's structure. These are the ones
 
 A test in `live-package-editor.test.tsx` also failed now and then under load: a newer copy reaches the editor on TanStack Query's timer, which the test didn't wait for. It waits now, and passed 12 runs of 12 under load, where it had failed 4 of 10.
 
+The first CI run on these fixes found two more, neither in what a business meets. The release gate's import check, which reads the admin's files as text, refused a comment in `apps/admin/src/lib/widget-policy.ts` that named a worker file by its path; the comment names it without the path now. And the PostgreSQL 16 database job met a deadlock: a package test gave its business a billing account, which checks the plan it names, while `billingStorage.integration.test.ts` changed the billing tables, and each waited for a table the other held. The package tests now take the billing catalog's lock, shared, before anything else, as the billing tests that change those tables take it alone. A reproduction of the deadlock, not kept, failed before that change and passed after it.
+
 ## Know what is left
 
 - **Through an SMTP server other than Resend's,** a try that fails after the server took the email can send a second copy, whose `Message-ID`, made from the same key, lets most mail apps show the two as one.
