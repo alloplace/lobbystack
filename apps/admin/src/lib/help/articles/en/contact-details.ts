@@ -7,7 +7,7 @@ const article: HelpArticle = {
   summary: "See one contact's calls, messages and appointments in one place, check whether they can get texts, and set the keypad PIN they use to change appointments by phone.",
   screenPaths: ["/contacts/{contactId}"],
   location: ["Sidebar", "General", "Contacts", "Select a contact"],
-  access: "Everyone on the team can open a contact's page. Only owners and admins can block, unblock or delete the contact, and set or remove its keypad PIN.",
+  access: "Everyone on the team can open a contact's page. Everyone but viewers can send the contact an info package. Only owners and admins can block, unblock or delete the contact, and set or remove its keypad PIN.",
   purpose: [
     "A contact's page gathers what your AI receptionist and your team know about one person: their phone number and email, how often they called, wrote and booked, and each of those in one timeline.",
     "Use it before you call a customer back, to check their appointments, or to find out why they don't get texts. The **Details** tab shows whether they agreed to texts, said no or texted STOP, and whether they are blocked.",
@@ -16,6 +16,7 @@ const article: HelpArticle = {
   areas: [
     { name: "Contacts", description: "The link at the top goes back to the list of contacts." },
     { name: "Header", description: "The contact's name, or their phone number or email, or **Phone caller**, **Web caller**, **Website visitor** or **Unknown contact** when nothing else is known. Icons below show each way they have reached you. A blocked contact shows **Blocked** and when it was blocked." },
+    { name: "Send a package", description: "Beside **More options**, for everyone but viewers where the app offers info packages: opens a form to email the contact a package that is on. It starts with the contact's email, which you check with them before sending." },
     { name: "More options", description: "The menu at the top right: **Block contact**, or **Unblock contact** for a blocked contact, and **Delete contact**. Only owners and admins can use them." },
     { name: "Phone, Email and First seen", description: "The contact's phone number with a button to copy it, their email, and the date the contact was added. A dash means nothing is saved." },
     { name: "Totals", description: "**Calls**, **Messages**, **Appointments** and **Conversations** count everything on record for the contact. Each call, text thread and website chat counts as one conversation." },
@@ -197,7 +198,7 @@ const article: HelpArticle = {
       answer: "Contact details can't be edited on this page. They come from calls, texts, chats and bookings, and apps connected to your business can change them.",
     },
   ],
-  related: ["contacts", "messages", "calls", "call-details", "appointments", "ai-settings"],
+  related: ["contacts", "messages", "calls", "call-details", "appointments", "ai-settings", "info-packages"],
   keywords: ["contact page", "customer profile", "customer history", "caller history", "keypad PIN", "passcode", "PIN locked", "SMS consent", "opt out", "texts not received", "unblock contact", "customer details"],
 };
 

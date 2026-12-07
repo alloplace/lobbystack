@@ -5,6 +5,7 @@ import {
   cleanInfoPackageFirstName,
   INFO_PACKAGE_REQUEST_EVIDENCE_MAX_LENGTH,
   INFO_PACKAGE_SEND_LIMITS,
+  INFO_PACKAGE_UNSENT_STATUSES,
   maskEmailAddress,
   normalizeEmailAddress,
   normalizeInterfaceLocale,
@@ -22,12 +23,13 @@ import { infoPackageSettingsComplete, loadInfoPackageSettingsInTransaction } fro
 import { infoPackageAddressHash } from "./tokens";
 
 // Asking for a package email (docs/features/info-packages.md#limits). The
-// receptionist's tool, a test from the editor and the team's "Send again" all
-// come here, in the business's transaction: the request is checked against the
-// package, the sending settings, the suppression lists and six limits, then
-// saved as a delivery with a `package.send` job in the same transaction, which
-// the worker sends. A refusal saves nothing and says why, so the receptionist
-// can tell the person in words.
+// receptionist's tool, a test from the editor, the team's "Send again" and its
+// sends by hand (requests.ts) all come here, in the business's transaction:
+// the request is checked against the package, the sending settings, the
+// suppression lists and six limits, then saved as a delivery with a
+// `package.send` job in the same transaction, which the worker sends. A
+// refusal saves nothing and says why, so the receptionist can tell the person
+// in words.
 
 export type InfoPackageSendRequest = {
   businessId: string;
@@ -48,6 +50,8 @@ export type InfoPackageSendRequest = {
   locale?: string | null | undefined;
   /** Package emails the deployment sends in an hour; PACKAGE_EMAILS_PER_HOUR when left out. */
   deploymentPerHour?: number | undefined;
+  /** The audit row a team member's send writes; a test writes info_package.test_sent whatever this says. */
+  auditEventType?: "info_package.sent_again" | "info_package.sent_by_hand" | "info_package.request_sent" | undefined;
 };
 
 export type InfoPackageSendOutcome =
@@ -55,7 +59,6 @@ export type InfoPackageSendOutcome =
   | { status: "refused"; reason: InfoPackageSendRefusal };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const UNSENT = ["suppressed", "failed"] as const;
 const refused = (reason: InfoPackageSendRefusal): InfoPackageSendOutcome => ({ status: "refused", reason });
 
 /** Holds the business's sends until the transaction ends, so two requests can't both take the last place under a limit. */
@@ -80,7 +83,7 @@ export async function infoPackageAddressSuppressed(tx: DatabaseTransaction, busi
 async function businessRefusal(tx: DatabaseTransaction, input: InfoPackageSendRequest, addressHash: string, now: Date): Promise<InfoPackageSendRefusal | null> {
   const { businessId } = input;
   const dayAgo = new Date(now.getTime() - DAY_MS);
-  const sent = notInArray(infoPackageDeliveries.status, [...UNSENT]);
+  const sent = notInArray(infoPackageDeliveries.status, [...INFO_PACKAGE_UNSENT_STATUSES]);
   if (input.request === "test") {
     const tests = await countDeliveries(tx, and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.request, "test"), gte(infoPackageDeliveries.createdAt, dayAgo)));
     return tests >= INFO_PACKAGE_SEND_LIMITS.testsPerDay ? "test_limit" : null;
@@ -182,7 +185,7 @@ export async function requestInfoPackageSendInTransaction(tx: DatabaseTransactio
   if (input.contactId && contactEmail === "") await tx.update(contacts).set({ email, updatedAt: now }).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, input.contactId)));
   await enqueueOutbox(tx, { topic: "package.send", businessId: input.businessId, aggregateType: "info_package_delivery", aggregateId: delivery.id, dedupeKey: `package-send:${delivery.id}`, payload: { deliveryId: delivery.id } });
   if (input.requestedByUserId) {
-    await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.requestedByUserId, eventType: input.request === "test" ? "info_package.test_sent" : "info_package.sent_again", entityType: "info_package", entityId: input.packageId, payload: { deliveryId: delivery.id } });
+    await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.requestedByUserId, eventType: input.request === "test" ? "info_package.test_sent" : input.auditEventType ?? "info_package.sent_again", entityType: "info_package", entityId: input.packageId, payload: { deliveryId: delivery.id } });
   }
   return { status: "queued", deliveryId: delivery.id, packageName: found.name, to: maskEmailAddress(email) };
 }

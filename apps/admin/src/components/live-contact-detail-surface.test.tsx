@@ -15,10 +15,10 @@ afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); client
 
 const appointment = { startsAt: "2026-09-02T15:00:00Z", endsAt: "2026-09-02T15:30:00Z", timezone: "UTC", status: "confirmed", sourceChannel: "web_chat", serviceName: "Consultation", staffName: "Sam" };
 
-function renderDetail(preferredLocale: string, calendarSyncStates: string[] = [], smsConsentStatus: string | null = null) {
+function renderDetail(preferredLocale: string, calendarSyncStates: string[] = [], smsConsentStatus: string | null = null, { packages = false, role = "business_owner" } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
-  client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Business", active: true, role: "business_owner" }] });
+  client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Business", active: true, role }] });
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({
     contact: { id: "contact", legacyConvexId: null, name: "Ana", phone: "+14155550100", email: null, timezone: null, preferredLocale, smsConsentStatus, smsConsentUpdatedAt: null, smsConsentSource: null, operatorBlockedAt: null, createdAt: "2026-09-01T12:00:00Z" },
     calls: [],
@@ -26,7 +26,7 @@ function renderDetail(preferredLocale: string, calendarSyncStates: string[] = []
     appointments: calendarSyncStates.map((calendarSyncState, index) => ({ ...appointment, id: `appointment-${index}`, calendarSyncState })),
     activityCounts: { calls: 0, messages: 0, appointments: calendarSyncStates.length, conversations: 0 },
   })));
-  render(<QueryClientProvider client={client}><LiveContactDetailSurface contactId="contact" /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LiveContactDetailSurface contactId="contact" packages={packages} /></QueryClientProvider>);
 }
 
 describe("contact detail preferred language", () => {
@@ -180,5 +180,21 @@ describe("contact detail activity", () => {
     const link = (callId: string) => container.querySelector<HTMLElement>(`a[href="/calls/${callId}"]`)!;
     expect(within(link("archived-call")).getByText("detail.activity.callArchived")).toBeTruthy();
     expect(within(link("listed-call")).queryByText("detail.activity.callArchived")).toBeNull();
+  });
+});
+
+describe("contact detail Send a package", () => {
+  it("shows for everyone on the team but viewers, and only while info packages are on", async () => {
+    language.current = "en";
+    renderDetail("en", [], null, { packages: true, role: "scheduler" });
+    expect(await screen.findByRole("button", { name: "send.action" })).toBeTruthy();
+    cleanup();
+    renderDetail("en", [], null, { packages: true, role: "viewer" });
+    await screen.findByText("Ana");
+    expect(screen.queryByRole("button", { name: "send.action" })).toBeNull();
+    cleanup();
+    renderDetail("en", [], null, { packages: false });
+    await screen.findByText("Ana");
+    expect(screen.queryByRole("button", { name: "send.action" })).toBeNull();
   });
 });

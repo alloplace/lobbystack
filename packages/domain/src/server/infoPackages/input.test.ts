@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readHttpsUrl, readInfoPackageCreateInput, readInfoPackagePatch, readInfoPackageSettingsInput } from "./input";
+import { readHttpsUrl, readInfoPackageCreateInput, readInfoPackageHandSendInput, readInfoPackagePatch, readInfoPackageSettingsInput } from "./input";
 
 const refusal = (run: () => unknown) => { try { run(); return null; } catch (error) { return (error as { code?: string }).code; } };
 
@@ -36,5 +36,15 @@ describe("reading package changes", () => {
     expect(readInfoPackageSettingsInput({ senderName: "Maple", replyTo: "office@maple.example", mailingAddress: "100 Main St", privacyUrl: "" })).toEqual({ senderName: "Maple", replyTo: "office@maple.example", mailingAddress: "100 Main St", contactLine: "", privacyUrl: null });
     expect(refusal(() => readInfoPackageSettingsInput({ replyTo: "office at maple" }))).toBe("invalid_replyTo");
     expect(refusal(() => readHttpsUrl("https://user:pass@maple.example", "privacyUrl"))).toBe("invalid_privacyUrl");
+  });
+
+  it("reads a send by hand: an address, a first name or none, and a package or a request", () => {
+    const pkg = "0b9f3c8e-2f1a-4d5b-9c7e-1a2b3c4d5e6f";
+    expect(readInfoPackageHandSendInput({ email: " jo@maple.example ", firstName: " Jo ", packageId: pkg, callId: "" })).toEqual({ email: "jo@maple.example", firstName: "Jo", packageId: pkg });
+    expect(readInfoPackageHandSendInput({ email: "jo@maple.example", firstName: "", requestId: pkg })).toEqual({ email: "jo@maple.example", firstName: null, requestId: pkg });
+    expect(refusal(() => readInfoPackageHandSendInput({ email: "jo at maple", packageId: pkg }))).toBe("invalid_email");
+    expect(refusal(() => readInfoPackageHandSendInput({ email: "jo@maple.example" }))).toBe("invalid_package");
+    expect(refusal(() => readInfoPackageHandSendInput({ email: "jo@maple.example", packageId: "1" }))).toBe("invalid_packageId");
+    expect(refusal(() => readInfoPackageHandSendInput({ email: "jo@maple.example", packageId: pkg, firstName: "Jo https://x.example" }))).toBe("invalid_firstName");
   });
 });

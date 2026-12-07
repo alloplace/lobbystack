@@ -12,7 +12,10 @@
     "tabs": {
       "library": "Lots",
       "sent": "Envoyés"
-    }
+    },
+    "waiting_one": "{{count}} demande attend l'équipe",
+    "waiting_many": "{{count}} demandes attendent l'équipe",
+    "waiting_other": "{{count}} demandes attendent l'équipe"
   },
   "usage": {
     "notIncluded": "Votre forfait n'inclut pas les lots d'information. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
@@ -73,7 +76,8 @@
     "resumed": "Les envois reprennent.",
     "testSent": "Un test est en route vers {{email}}.",
     "resent": "Le lot est de nouveau en route.",
-    "linkOff": "Le lien est désactivé. Personne ne peut plus télécharger les fichiers depuis ce courriel."
+    "linkOff": "Le lien est désactivé. Personne ne peut plus télécharger les fichiers depuis ce courriel.",
+    "dismissed": "La demande est écartée. Rien n'a été envoyé."
   },
   "archive": {
     "title": "Archiver {{name}} ?",
@@ -170,7 +174,7 @@
     "settings_incomplete": "Remplissez les paramètres d'envoi sur la page Lots d'information."
   },
   "sent": {
-    "intro": "Chaque courriel de lot : qui a reçu quel lot, depuis quel appel ou chat, et s'il est arrivé. Les envois sont conservés {{days}} jours.",
+    "intro": "Chaque courriel de lot : qui a reçu quel lot, depuis quel appel ou chat, et s'il est arrivé. Un lot qu'un appelant a demandé sans le recevoir attend ici l'équipe. Les envois sont conservés {{days}} jours.",
     "unavailable": "Impossible de charger le journal des envois. Rechargez la page pour réessayer.",
     "empty": "Aucun courriel de lot pour l'instant.",
     "more": "Afficher plus",
@@ -202,7 +206,8 @@
       "complained": "Signalé comme pourriel",
       "suppressed": "Non envoyé : désabonné",
       "failed": "Échec",
-      "providerSuppressed": "Non envoyé : a déjà rebondi"
+      "providerSuppressed": "Non envoyé : a déjà rebondi",
+      "requested": "En attente de l'équipe"
     },
     "bounce": {
       "permanent": "L'adresse ne reçoit pas de courriel, alors aucun lot n'y sera plus envoyé.",
@@ -227,6 +232,21 @@
       "title": "Désactiver le lien ?",
       "description": "Plus personne ne pourra ouvrir les documents du courriel envoyé à {{recipient}}. Un lien désactivé ne peut pas être réactivé.",
       "confirm": "Désactiver le lien"
+    },
+    "filter": {
+      "all": "Tous les courriels et demandes",
+      "requested": "En attente de l'équipe ({{count}})"
+    },
+    "emptyRequests": "Aucune demande n'attend l'équipe.",
+    "noAddress": "Pas encore d'adresse",
+    "heardOnCall": "Entendue pendant l'appel, non vérifiée",
+    "sendRequest": "Envoyer",
+    "dismiss": "Écarter",
+    "requestOptions": "Options pour la demande de {{packageName}}",
+    "dismissDialog": {
+      "title": "Écarter la demande de {{packageName}} ?",
+      "description": "La demande quitte l'onglet Envoyés et la page de l'appel, et rien n'est envoyé. La transcription de l'appel montre toujours ce que l'appelant a demandé.",
+      "confirm": "Écarter"
     }
   },
   "errors": {
@@ -258,10 +278,37 @@
     "monthlyLimit": "Les courriels de lot de votre forfait sont épuisés pour ce mois-ci. Passez à un forfait supérieur pour en envoyer plus.",
     "testLimit": "Vous pouvez envoyer 10 courriels de test par jour. Réessayez demain.",
     "deliveryTest": "Un test ne peut pas être renvoyé d'ici. Envoyez un nouveau test depuis le lot.",
-    "deliveryNotFound": "Ce courriel n'est plus dans le journal des envois. Rechargez la page."
+    "deliveryNotFound": "Ce courriel n'est plus dans le journal des envois. Rechargez la page.",
+    "requestNotFound": "Cette demande a déjà été envoyée ou écartée. Rechargez la page.",
+    "requestNotSent": "Cette demande n'a pas encore été envoyée. Utilisez son propre bouton Envoyer.",
+    "email": "Ce n'est pas une adresse courriel.",
+    "firstName": "Un prénom ne contient que des lettres, avec des espaces, traits d'union ou apostrophes entre elles.",
+    "choosePackage": "Choisissez un lot à envoyer."
   },
   "callEmails": {
-    "title": "Lots d'information envoyés pendant cet appel",
+    "title": "Lots d'information de cet appel",
     "openSent": "Ouvrir l'onglet Envoyés"
+  },
+  "send": {
+    "action": "Envoyer un lot",
+    "title": "Envoyer un lot",
+    "requestTitle": "Envoyer {{packageName}}",
+    "description": "N'envoyez un lot qu'à une personne qui l'a demandé. Le courriel part au nom de votre entreprise avec les liens du lot, dans les mêmes limites que les courriels de votre réceptionniste.",
+    "package": "Lot",
+    "choosePackage": "Choisissez un lot",
+    "packageMissing": "Choisissez le lot à envoyer.",
+    "noPackages": "Aucun lot n'est encore activé.",
+    "openPackages": "Ouvrir les lots d'information",
+    "email": "Adresse courriel",
+    "emailHint": "Vérifiez l'adresse avec la personne avant d'envoyer.",
+    "emailHeard": "Votre réceptionniste a entendu cette adresse pendant l'appel. Vérifiez-la avec l'appelant avant d'envoyer.",
+    "emailUnclear": "L'adresse n'était pas claire pendant l'appel. Demandez-la à l'appelant.",
+    "emailInvalid": "Saisissez une adresse courriel, par exemple nom@exemple.com.",
+    "firstName": "Prénom",
+    "firstNameHint": "Le courriel salue la personne par ce prénom. Laissez vide pour ne nommer personne.",
+    "firstNameInvalid": "Utilisez seulement des lettres, avec des espaces, traits d'union ou apostrophes entre elles.",
+    "submit": "Envoyer",
+    "sending": "Envoi…",
+    "done": "Le lot est en route vers {{email}}."
   }
 }

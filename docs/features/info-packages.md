@@ -2,7 +2,7 @@
 
 An info package is a set of files and links a business prepares once, such as a price list, a brochure and a link to its booking page, with the email that carries them. When a caller or a website visitor asks for one, the receptionist takes their email address and the package arrives within minutes, with a link to a page that holds the documents.
 
-The feature is being built in parts on the branch `develop/autoresponder`, cut from `develop/r3` at `3bf403f5` and kept apart from it for testing: it merges nowhere until the maintainer approves it by hand. It is off unless `PACKAGES_ENABLED` is set ([switch info packages on](#switch-info-packages-on)), and its migrations are `0167` and `0168`. This page describes what the branch holds, checked against `develop/autoresponder` at `85698aca` with part 4's changes.
+The feature is being built in parts on the branch `develop/autoresponder`, cut from `develop/r3` at `3bf403f5` and kept apart from it for testing: it merges nowhere until the maintainer approves it by hand. It is off unless `PACKAGES_ENABLED` is set ([switch info packages on](#switch-info-packages-on)), and its migrations are `0167` to `0169`. This page describes what the branch holds, checked against `develop/autoresponder` at `1c9129ef` with phase 2's requests and sending by hand.
 
 **So far:** part 1, the library: the **Info packages** page, a package's editor, the business's [sending settings](#fill-in-the-sending-settings) and the [plan limits](#plan-limits). Part 2, sending: a request [checked against six limits](#limits) and saved with a job for the worker, [the email](#the-email) in the person's language through Resend's API or SMTP, [a download page and unsubscribing](#links-and-unsubscribing) by signed links, [the Sent log](#the-sent-log) with **Send again** and **Turn link off**, and [a test email](#send-a-test-email) from the editor. Part 3, the receptionist: the packages each receptionist offers, and [a package asked for on a call or in a chat](#offer-a-package-on-a-call-or-in-a-chat), with a spoken address read back before it is sent. Part 4, the guards: [what Resend says became of each email](#know-what-became-of-an-email), the deployment's suppression list it fills, [pausing a business](#know-when-sending-pauses) whose emails bounce or are marked as spam, the team's alerts, a line under **Settings > Usage** and deleting old emails. Phase 1 is complete; [what's left](#know-what-is-still-to-build) is trying it for real.
 
@@ -77,11 +77,11 @@ A call's page lists the package emails the call asked for under its events, each
 
 - **Every member** reads the packages, a package's editor and the Sent log.
 - **Owners and admins** add, change, switch on, pause, archive, restore and delete packages, save the sending settings, resume sending and send a test.
-- **Everyone but viewers** sends a package email again and turns its link off, from the Sent log.
+- **Everyone but viewers** sends a package email again and turns its link off, from the Sent log, sends or dismisses a [request that wasn't sent](#requests-that-werent-sent), and [sends a package by hand](#sending-by-hand) from a contact's or a call's page.
 
 ## Sending
 
-A package email starts as a request: from the receptionist [on a call or in a chat](#offer-a-package-on-a-call-or-in-a-chat), from **Send a test to me** in the editor, or from **Send again** in the Sent log. `requestInfoPackageSendInTransaction` (`packages/domain/src/server/infoPackages/sending.ts`) checks it in the business's transaction, holding the business's sends until the transaction ends so two requests can't both take the last place under a limit:
+A package email starts as a request: from the receptionist [on a call or in a chat](#offer-a-package-on-a-call-or-in-a-chat), from **Send a test to me** in the editor, from **Send again** in the Sent log, or from the team's [**Send a package**](#sending-by-hand), on a contact's or a call's page or for a [request that wasn't sent](#requests-that-werent-sent). `requestInfoPackageSendInTransaction` (`packages/domain/src/server/infoPackages/sending.ts`) checks it in the business's transaction, holding the business's sends until the transaction ends so two requests can't both take the last place under a limit:
 
 1. The package must be on, or for a test anything but archived, with a subject and something to send, and offered by the receptionist that asks.
 2. The business's sending must not be paused, and its settings must be filled in.
@@ -96,12 +96,12 @@ An email is **Queued**, **Sent**, **Failed** or **Not sent: unsubscribed**. Thro
 
 ## Limits
 
-Six limits keep one business, one person or the whole deployment from sending too much. Emails that were never sent don't count against any of them.
+Six limits keep one business, one person or the whole deployment from sending too much. Emails that were never sent don't count against any of them, and neither do requests that wait for the team.
 
 | Limit | How much | Refusal |
 | --- | --- | --- |
 | A call or a chat | 2 packages, each once | `already_sent`, `conversation_limit` |
-| One address, from one business | 3 emails a day, and the same package once a day, except by **Send again** | `already_sent`, `recipient_limit` |
+| One address, from one business | 3 emails a day, and the same package once a day, except when the team sends it | `already_sent`, `recipient_limit` |
 | One address, from every business on the deployment | 5 emails a day | `recipient_limit` |
 | One business | Its plan's emails a month, and a quarter of them in a day, at least 1 | `monthly_limit`, `daily_limit` |
 | Test emails | 10 a day for each business | `test_limit` |
@@ -117,7 +117,7 @@ The dashboard's routes answer a refusal with 404 `not_found` while the switch is
 
 - **From** "Sender name via App name", at `PACKAGE_EMAIL_FROM`'s address, and **reply-to** the business's inbox.
 - **The business's own words:** its subject and text with their variables filled. Nothing a stranger said reaches the email but a first name of letters, 40 at most, which the business's text placed.
-- **Fixed words in the person's language,** English, French, Spanish or Serbian, else English: the **Open the documents** button to the download page, what the package holds, until when the link works, in the business's time zone, a line when the files are attached too, why the email came ("because you asked for it on a call on…", "…in a chat on their website on…", or "again at your request"), the mailing address, the contact line, the privacy policy and **unsubscribe**.
+- **Fixed words in the person's language,** English, French, Spanish or Serbian, else English: the **Open the documents** button to the download page, what the package holds, until when the link works, in the business's time zone, a line when the files are attached too, why the email came ("because you asked for it on a call on…", "…in a chat on their website on…", or, from the team, "at your request"), the mailing address, the contact line, the privacy policy and **unsubscribe**.
 - **One-click unsubscribing** for mail apps: `List-Unsubscribe` names `/u/<token>/one-click` and `List-Unsubscribe-Post` says `List-Unsubscribe=One-Click` (RFC 8058).
 - **Attachments,** when the package asks for them and its files add up to 10 MB or less: the provider fetches each from storage by a signed address that works for an hour.
 - **A test** has "[Test]" before its subject and a line that says people who ask get the same email without it.
@@ -180,6 +180,24 @@ Its button opens **Info packages**, and the daily summary counts these alerts as
 
 Both ask first, and both write an audit row. A bounce's badge says, on hover, whether the address doesn't take mail or only turned the email away for now. An email is kept 30 days on Free and 365 on the other plans, as the plan was when it was asked for: the hourly privacy sweep (`runPrivacyRetentionSweep`) deletes it after that, while content retention is on (`CONTENT_RETENTION_ENABLED`, on unless set to `false`), as it does transcripts. The suppression lists keep only keyed hashes, and stay.
 
+## Requests that weren't sent
+
+A caller can ask for a package the receptionist doesn't email, most often because the address stayed unclear on the line. While `PACKAGES_ENABLED` is on, the call's summary (`summarizeCall` in `packages/agent-core/src/callSummary.ts`) gets the names of the packages the call's receptionist offered, from the same list as the snapshot (`infoPackagesForCallSummaryInTransaction` in `packages/domain/src/server/infoPackages/requests.ts`), and says which ones the caller asked for and didn't get, with the address it heard, if any. It keeps only names from that list, each once, and an address only when it reads as one (`cleanPackageRequests`). A prospect demo's call, which saves no unanswered questions, gets no list.
+
+When the worker finishes the call (`saveCallSummaryFindings` in `apps/worker/src/callSummary.ts`), `recordInfoPackageRequests` saves each as a delivery with the status `requested` (migration `0169`): the call, its contact and receptionist, the caller's first name and language, and the heard address or none, with no address hash and no job. A request:
+
+- is never sent by the worker, and counts toward no limit, no plan allowance, no month's usage and no package's "ever sent", so a package with only requests can still be deleted, which takes them with it;
+- shares the call's unique index with its sends (`info_package_deliveries_conversation_unique`), so a package the call already sent, or already asked for, is skipped, and an archived package is skipped too;
+- shows in the Sent log as **Waiting for the team**, with **Heard on the call, not checked** under a heard address or **No address yet**, and on the call's page with **Send**. **Sent** counts them (`waiting` in `GET /api/package-deliveries`), and **Show** offers them alone.
+
+**Send** opens [the team's form](#sending-by-hand) with the request's package and the heard address. Sending it makes a delivery from the dashboard (`request: team`) with the request's call, contact, first name, links and language, writes `info_package.request_sent` and deletes the request; a refused send leaves it waiting. **Dismiss** deletes it, after a question, and writes `info_package.request_dismissed`. **Send again** and **Turn link off** answer 409 `info_package_request_not_sent` for a request. A request that can't be saved logs `info_package.request_failed` as a warning and leaves the call finished.
+
+## Sending by hand
+
+**Send a package**, at the top of a contact's and a call's page for everyone but viewers while the switch is on, and **Send** on a request open one form (`apps/admin/src/components/packages/send-package-dialog.tsx`): a package that is on, unless a request names it, the address, which starts as the contact's email or the heard address, and the first name the email greets, letters only or none. It asks the team to send only to someone who asked, and the email says it came "at your request".
+
+The form posts to `POST /api/package-deliveries` (`readInfoPackageHandSendInput` in `input.ts`, then `sendInfoPackageByHandInTransaction` in `requests.ts`). The send is the team's (`channel: dashboard`, `request: team`) and goes through [every check](#sending): the package on, sending not paused, the address on no suppression list, the contact not blocked, and room under the limits, where, as for **Send again**, the same package may go to the same address twice in a day and a call's two packages don't apply. From a call it keeps the call, its chat and receptionist and its contact; from a contact, the contact. The email's fixed words are in the contact's language, else the business's, else English, or a request's own. It writes `info_package.sent_by_hand`, and its address fills the contact's empty email, as any send does.
+
 ## Send a test email
 
 **Send a test to me** in a package's editor sends the package to the signed-in person's own address, with the business's saved settings. A draft or a paused package can be tested; an archived one can't. A business sends 10 tests a day, which don't count against its month, and each shows in the Sent log as **Test**.
@@ -192,7 +210,7 @@ Both ask first, and both write an audit row. A bounce's badge says, on hover, wh
 | `info_package_items` | `0167` | A package's files and links, in order |
 | `info_package_receptionists` | `0167` | The chosen receptionists of a package for chosen ones |
 | `info_package_settings` | `0167` | The business's sending settings and its pause |
-| `info_package_deliveries` | `0168` | Each package email: the package and its name then, the address and its hash, the call, chat, contact or person it came from, its status, its link's version and date, and its downloads |
+| `info_package_deliveries` | `0168`, `0169` | Each package email: the package and its name then, the address and its hash, the call, chat, contact or person it came from, its status, its link's version and date, and its downloads. Since `0169`, also the requests that wait for the team, with the status `requested` and an address that may be missing |
 | `email_suppressions` | `0168` | The business's suppression list, as keyed hashes |
 | `email_suppressions_global` | `0168` | The deployment's suppression list, through functions only |
 
@@ -209,11 +227,13 @@ Every business table has forced row-level security. Deleting a call, a chat or a
 - `packages/agent-core/src/infoPackages.test.ts`: who gets the tool, what it sends and answers, what it logs, the chat's and GPT-Live's instructions, and the answer GPT-Live hears. `apps/admin/src/lib/widget-policy.test.ts` counts the visitor's limits, and `call-package-emails.test.tsx` the call page's list.
 - Four call scenarios in `scripts/voice/scenarios.ts`, run with `pnpm voice:eval --scenario packages` ([voice testing](../voice/testing.md#check-an-info-package-call)): a caller who asks, one who corrects a letter, one who turns the offer down and one who asks for a package that doesn't exist. They need an OpenAI key, and haven't run yet.
 - `packages/domain/src/server/infoPackages/guards.integration.test.ts`, on PostgreSQL, under the worker's own login: each of Resend's events on an email and the order they can't undo, the deployment's list stopping another business's send, a pause at the second bounce for good of 20 emails and at the second complaint of the week, with its audit row, snapshot refresh, alert and log line, counting afresh after **Resume sending**, the once-a-day limit alert and none for the dashboard's sends, a stored event applied through the worker's job, and the privacy sweep's deletion. `packages/shared/src/infoPackages.test.ts` holds the pause rules at their edges, and `contentRetention.test.ts` the sweep's query.
+- `packages/domain/src/server/infoPackages/requests.integration.test.ts`, on PostgreSQL: the call summary's list of packages, requests saved once and counted nowhere, a request sent or dismissed and what each writes, a request going with its package, and sending by hand from a contact or a call with its language, links and refusals. `packages/agent-core/src/callSummary.test.ts` and `apps/worker/src/handlers.callSummary.test.ts`: the summary's package names, their cleaning, and saving them only while the switch is on. `send-package-dialog.test.tsx`, `live-package-sent-surface.test.tsx`, `call-package-emails.test.tsx` and `live-contact-detail-surface.test.tsx`: the form, the waiting requests and who sees **Send a package**.
 - `apps/admin/app/api/webhooks/resend/route.test.ts` keeps a bounce's type and a failure's reason and never the address; `live-usage-surface.test.tsx`, `settings-notifications.test.tsx`, `package-settings-card.test.tsx` and `live-package-sent-surface.test.tsx` check the usage line, the alert's row, the pause's words and the statuses' words.
 
 ## Know what is still to build
 
 - **Trying part 3 against GPT-Live:** the four call scenarios and a real call need an OpenAI key, and a chat on a deployment with the switch on.
 - **Trying part 4 against Resend:** a webhook set up in Resend's dashboard with `RESEND_WEBHOOK_SECRET` on the admin, then a chat that asks for a package for each of Resend's simulation addresses: `delivered@resend.dev`, `bounced@resend.dev`, `complained@resend.dev` and `suppressed@resend.dev`. Labels such as `complained+1@resend.dev` and `complained+2@resend.dev` make two complaints, which pause the business. They count against Resend's quota like any email.
-- **Phase 2, as the design has it:** requests that weren't sent, with a **Send** button for the team; sending a package by hand from a contact or a call; the v1 API, an `info_package.sent` webhook event and CLI commands; a package's text in several languages; a CSV of the Sent log.
+- **Phase 2, as the design has it:** built so far, requests that weren't sent and sending by hand. Still to come: the v1 API, an `info_package.sent` webhook event and CLI commands; a package's text in several languages; a CSV of the Sent log.
+- **Trying requests on a real call:** a call where the caller asks for a package and the address stays unclear, to see the request on the Sent tab, then **Send** it.
 - Follow-up emails stay out, as the design recommends, until a lawyer has read them against CASL.

@@ -12,7 +12,10 @@
     "tabs": {
       "library": "Paketi",
       "sent": "Poslato"
-    }
+    },
+    "waiting_one": "{{count}} zahtev čeka tim",
+    "waiting_few": "{{count}} zahteva čekaju tim",
+    "waiting_other": "{{count}} zahteva čeka tim"
   },
   "usage": {
     "notIncluded": "Vaš plan ne uključuje informativne pakete. Pređite na viši plan da biste slali pakete pozivaocima i posetiocima.",
@@ -73,7 +76,8 @@
     "resumed": "Slanje je ponovo uključeno.",
     "testSent": "Proba je na putu ka adresi {{email}}.",
     "resent": "Paket je ponovo na putu.",
-    "linkOff": "Link je isključen. Niko ne može da preuzme fajlove iz tog imejla."
+    "linkOff": "Link je isključen. Niko ne može da preuzme fajlove iz tog imejla.",
+    "dismissed": "Zahtev je odbačen. Ništa nije poslato."
   },
   "archive": {
     "title": "Arhivirati paket {{name}}?",
@@ -170,7 +174,7 @@
     "settings_incomplete": "Popunite podešavanja slanja na stranici Informativni paketi."
   },
   "sent": {
-    "intro": "Svaki imejl sa paketom: ko je dobio koji paket, iz kog poziva ili četa, i da li je stigao. Slanja se čuvaju {{days}} dana.",
+    "intro": "Svaki imejl sa paketom: ko je dobio koji paket, iz kog poziva ili četa, i da li je stigao. Paket koji je pozivalac tražio, a nije dobio, ovde čeka tim. Slanja se čuvaju {{days}} dana.",
     "unavailable": "Evidencija poslatog nije mogla da se učita. Ponovo učitajte stranicu da pokušate opet.",
     "empty": "Još nema imejlova sa paketima.",
     "more": "Prikaži još",
@@ -202,7 +206,8 @@
       "complained": "Označeno kao neželjeno",
       "suppressed": "Nije poslato: odjavljen",
       "failed": "Neuspelo",
-      "providerSuppressed": "Nije poslato: ranije vraćeno"
+      "providerSuppressed": "Nije poslato: ranije vraćeno",
+      "requested": "Čeka tim"
     },
     "bounce": {
       "permanent": "Adresa ne prima poštu, pa joj se nijedan paket više neće slati.",
@@ -227,6 +232,21 @@
       "title": "Isključiti link?",
       "description": "Niko više neće moći da otvori dokumente iz imejla poslatog na {{recipient}}. Isključen link ne može ponovo da se uključi.",
       "confirm": "Isključi link"
+    },
+    "filter": {
+      "all": "Svi imejlovi i zahtevi",
+      "requested": "Čeka tim ({{count}})"
+    },
+    "emptyRequests": "Nijedan zahtev ne čeka tim.",
+    "noAddress": "Još nema adrese",
+    "heardOnCall": "Čuta u pozivu, nije proverena",
+    "sendRequest": "Pošalji",
+    "dismiss": "Odbaci",
+    "requestOptions": "Opcije za zahtev za paket {{packageName}}",
+    "dismissDialog": {
+      "title": "Odbaciti zahtev za paket {{packageName}}?",
+      "description": "Zahtev nestaje sa kartice Poslato i sa stranice poziva, i ništa se ne šalje. Transkript poziva i dalje pokazuje šta je pozivalac tražio.",
+      "confirm": "Odbaci"
     }
   },
   "errors": {
@@ -258,10 +278,37 @@
     "monthlyLimit": "Imejlovi sa paketima iz vašeg plana su potrošeni za ovaj mesec. Pređite na veći plan da biste slali više.",
     "testLimit": "Možete da pošaljete 10 probnih imejlova dnevno. Pokušajte sutra.",
     "deliveryTest": "Proba ne može ponovo da se pošalje odavde. Pošaljite novu probu iz paketa.",
-    "deliveryNotFound": "Ovaj imejl više nije u dnevniku slanja. Ponovo učitajte stranicu."
+    "deliveryNotFound": "Ovaj imejl više nije u dnevniku slanja. Ponovo učitajte stranicu.",
+    "requestNotFound": "Taj zahtev je već poslat ili odbačen. Ponovo učitajte stranicu.",
+    "requestNotSent": "Ovaj zahtev još nije poslat. Koristite njegovo dugme Pošalji.",
+    "email": "To nije imejl adresa.",
+    "firstName": "Ime sadrži samo slova, sa razmacima, crticama ili apostrofima između njih.",
+    "choosePackage": "Izaberite paket za slanje."
   },
   "callEmails": {
-    "title": "Informativni paketi poslati tokom ovog poziva",
+    "title": "Informativni paketi iz ovog poziva",
     "openSent": "Otvori karticu Poslato"
+  },
+  "send": {
+    "action": "Pošalji paket",
+    "title": "Pošalji paket",
+    "requestTitle": "Pošalji paket {{packageName}}",
+    "description": "Paket šaljite samo onome ko ga je tražio. Imejl šalje Vaša firma, sa linkovima paketa, uz ista ograničenja kao imejlovi Vašeg recepcionera.",
+    "package": "Paket",
+    "choosePackage": "Izaberite paket",
+    "packageMissing": "Izaberite paket koji šaljete.",
+    "noPackages": "Nijedan paket još nije uključen.",
+    "openPackages": "Otvori informativne pakete",
+    "email": "Imejl adresa",
+    "emailHint": "Proverite adresu sa osobom pre slanja.",
+    "emailHeard": "Vaš recepcioner je čuo ovu adresu u pozivu. Proverite je sa pozivaocem pre slanja.",
+    "emailUnclear": "Adresa nije bila jasna u pozivu. Zatražite je od pozivaoca.",
+    "emailInvalid": "Unesite imejl adresu, na primer ime@primer.com.",
+    "firstName": "Ime",
+    "firstNameHint": "Imejl pozdravlja osobu ovim imenom. Ostavite prazno da se ime ne navodi.",
+    "firstNameInvalid": "Koristite samo slova, sa razmacima, crticama ili apostrofima između njih.",
+    "submit": "Pošalji",
+    "sending": "Slanje…",
+    "done": "Paket je na putu ka adresi {{email}}."
   }
 }

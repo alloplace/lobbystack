@@ -45,7 +45,8 @@ export type InfoPackageSendWork = {
 export async function loadInfoPackageSend(context: DomainContext, input: { businessId: string; deliveryId: string }): Promise<InfoPackageSendWork | null> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const [delivery] = await tx.select().from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId))).limit(1);
-    if (!delivery || delivery.status !== "queued") return null;
+    // A queued email always has its address (info_package_deliveries_recipient_unless_requested).
+    if (!delivery || delivery.status !== "queued" || !delivery.recipientEmail || !delivery.recipientHash) return null;
     const [found] = await tx.select({ name: infoPackages.name, status: infoPackages.status, subject: infoPackages.emailSubject, body: infoPackages.emailBody, attachFiles: infoPackages.attachFiles }).from(infoPackages)
       .where(and(eq(infoPackages.businessId, input.businessId), eq(infoPackages.id, delivery.packageId))).limit(1);
     const [business] = await tx.select({ name: businesses.name, timezone: businesses.timezone }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1);

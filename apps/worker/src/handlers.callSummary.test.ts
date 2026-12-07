@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CallSummarizer } from "@lobbystack/agent-core";
 import type { JobEnvelope } from "@lobbystack/contracts";
-import { finalizeConversationSession, loadCallSummaryInput, recordAiGenerationEvent, recordUnansweredQuestion, type CallSummaryInput } from "@lobbystack/domain";
+import { finalizeConversationSession, loadCallSummaryInput, recordAiGenerationEvent, recordInfoPackageRequests, recordUnansweredQuestion, type CallSummaryInput } from "@lobbystack/domain";
 
 vi.mock("@lobbystack/domain", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@lobbystack/domain")>();
@@ -13,6 +13,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => {
     finalizeConversationSession: vi.fn(),
     loadCallSummaryInput: vi.fn(),
     recordAiGenerationEvent: vi.fn(),
+    recordInfoPackageRequests: vi.fn(),
     recordUnansweredQuestion: vi.fn(),
   };
 });
@@ -21,6 +22,7 @@ import { handleJob } from "./handlers";
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 const domain = { db: undefined as never };
@@ -43,6 +45,7 @@ function summaryInput(overrides: Partial<CallSummaryInput> = {}): CallSummaryInp
     needsCallerName: true,
     needsUnansweredQuestions: true,
     channel: "voice",
+    packages: [],
     ...overrides,
   };
 }
@@ -61,7 +64,7 @@ describe("conversation.finalizeSession call summaries", () => {
     vi.mocked(loadCallSummaryInput).mockResolvedValue(input);
     vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: true });
     vi.mocked(recordAiGenerationEvent).mockResolvedValue("event");
-    const callSummarizer = summarizer(async () => ({ summary: "Asked about Friday hours; told the office is open 9 to 5.", callerName: "Marie", unansweredQuestions: [], usage }));
+    const callSummarizer = summarizer(async () => ({ summary: "Asked about Friday hours; told the office is open 9 to 5.", callerName: "Marie", unansweredQuestions: [], packageRequests: [], usage }));
 
     await expect(handleJob(finalizeJob(businessId, callId), { domain, callSummarizer })).resolves.toEqual({ status: "completed", entityId: "session" });
 
@@ -73,7 +76,7 @@ describe("conversation.finalizeSession call summaries", () => {
   it("summarizes in the business locale", async () => {
     vi.mocked(loadCallSummaryInput).mockResolvedValue(summaryInput({ locale: "fr", transcript: [{ speaker: "caller", text: "Bonjour, êtes-vous ouverts vendredi?" }] }));
     vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: true });
-    const callSummarizer = summarizer(async () => ({ summary: "A demandé les heures du vendredi.", callerName: null, unansweredQuestions: [], usage }));
+    const callSummarizer = summarizer(async () => ({ summary: "A demandé les heures du vendredi.", callerName: null, unansweredQuestions: [], packageRequests: [], usage }));
 
     await handleJob(finalizeJob(randomUUID(), randomUUID()), { domain, callSummarizer });
 
@@ -126,7 +129,7 @@ describe("conversation.finalizeSession call summaries", () => {
 
   it("skips the model for finalized calls and near-empty transcripts", async () => {
     vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: false });
-    const callSummarizer = summarizer(async () => ({ summary: "unused", callerName: null, unansweredQuestions: [], usage }));
+    const callSummarizer = summarizer(async () => ({ summary: "unused", callerName: null, unansweredQuestions: [], packageRequests: [], usage }));
 
     vi.mocked(loadCallSummaryInput).mockResolvedValueOnce(undefined);
     await expect(handleJob(finalizeJob(randomUUID(), randomUUID()), { domain, callSummarizer })).resolves.toEqual({ status: "skipped", entityId: "session" });
@@ -142,7 +145,7 @@ describe("conversation.finalizeSession call summaries", () => {
     const callId = randomUUID();
     vi.mocked(loadCallSummaryInput).mockResolvedValue(summaryInput({ needsSummary: false }));
     vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: true });
-    const callSummarizer = summarizer(async () => ({ summary: "Booked a cleaning.", callerName: "Marie", unansweredQuestions: [], usage }));
+    const callSummarizer = summarizer(async () => ({ summary: "Booked a cleaning.", callerName: "Marie", unansweredQuestions: [], packageRequests: [], usage }));
 
     await handleJob(finalizeJob(businessId, callId), { domain, callSummarizer });
 
@@ -156,7 +159,7 @@ describe("conversation.finalizeSession call summaries", () => {
     vi.mocked(loadCallSummaryInput).mockResolvedValue(input);
     vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: true });
     vi.mocked(recordUnansweredQuestion).mockResolvedValue({ id: "question", timesAsked: 1, status: "open" });
-    const callSummarizer = summarizer(async () => ({ summary: "Asked for the support number; not on file.", callerName: "Marie", unansweredQuestions: ["What is your support phone number?", "Do you validate parking?"], usage }));
+    const callSummarizer = summarizer(async () => ({ summary: "Asked for the support number; not on file.", callerName: "Marie", unansweredQuestions: ["What is your support phone number?", "Do you validate parking?"], packageRequests: [], usage }));
 
     await expect(handleJob(finalizeJob(businessId, callId), { domain, callSummarizer })).resolves.toEqual({ status: "completed", entityId: "session" });
 
@@ -169,7 +172,7 @@ describe("conversation.finalizeSession call summaries", () => {
   it("doesn't save them again when another run already finalized the call", async () => {
     vi.mocked(loadCallSummaryInput).mockResolvedValue(summaryInput());
     vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: false });
-    const callSummarizer = summarizer(async () => ({ summary: "Asked for the support number.", callerName: null, unansweredQuestions: ["What is your support phone number?"], usage }));
+    const callSummarizer = summarizer(async () => ({ summary: "Asked for the support number.", callerName: null, unansweredQuestions: ["What is your support phone number?"], packageRequests: [], usage }));
 
     await handleJob(finalizeJob(randomUUID(), randomUUID()), { domain, callSummarizer });
 
@@ -179,7 +182,7 @@ describe("conversation.finalizeSession call summaries", () => {
   it("saves nothing from a prospect demo", async () => {
     vi.mocked(loadCallSummaryInput).mockResolvedValue(summaryInput({ needsUnansweredQuestions: false }));
     vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: true });
-    const callSummarizer = summarizer(async () => ({ summary: "Asked for the support number.", callerName: null, unansweredQuestions: ["What is your support phone number?"], usage }));
+    const callSummarizer = summarizer(async () => ({ summary: "Asked for the support number.", callerName: null, unansweredQuestions: ["What is your support phone number?"], packageRequests: [], usage }));
 
     await handleJob(finalizeJob(randomUUID(), randomUUID()), { domain, callSummarizer });
 
@@ -193,7 +196,7 @@ describe("conversation.finalizeSession call summaries", () => {
     vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: true });
     vi.mocked(recordUnansweredQuestion).mockRejectedValueOnce(new Error("database down")).mockResolvedValueOnce({ id: "question", timesAsked: 1, status: "open" });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const callSummarizer = summarizer(async () => ({ summary: "Asked two things.", callerName: null, unansweredQuestions: ["What is your support phone number?", "Do you validate parking?"], usage }));
+    const callSummarizer = summarizer(async () => ({ summary: "Asked two things.", callerName: null, unansweredQuestions: ["What is your support phone number?", "Do you validate parking?"], packageRequests: [], usage }));
 
     await expect(handleJob(finalizeJob(businessId, callId), { domain, callSummarizer })).resolves.toEqual({ status: "completed", entityId: "session" });
 
@@ -201,5 +204,67 @@ describe("conversation.finalizeSession call summaries", () => {
     const logged = warn.mock.calls.map(([line]) => { try { return JSON.parse(String(line)); } catch { return undefined; } });
     expect(logged).toContainEqual(expect.objectContaining({ message: "knowledge.unanswered_question_failed", businessId, callId }));
     warn.mockRestore();
+  });
+  describe("info packages asked for and not sent", () => {
+    const brochure = { id: randomUUID(), name: "Move-in package" };
+    const prices = { id: randomUUID(), name: "Price list" };
+
+    it("names the receptionist's packages to the summary and saves what the caller didn't get as requests", async () => {
+      vi.stubEnv("PACKAGES_ENABLED", "true");
+      const businessId = randomUUID();
+      const callId = randomUUID();
+      const input = summaryInput({ packages: [brochure, prices] });
+      vi.mocked(loadCallSummaryInput).mockResolvedValue(input);
+      vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: true });
+      vi.mocked(recordInfoPackageRequests).mockResolvedValue(1);
+      const callSummarizer = summarizer(async () => ({ summary: "Asked for the move-in package; the address stayed unclear.", callerName: "Marie Dupont", unansweredQuestions: [], packageRequests: [{ package: "Move-in package", email: "marie@example.com" }], usage }));
+
+      await expect(handleJob(finalizeJob(businessId, callId), { domain, callSummarizer })).resolves.toEqual({ status: "completed", entityId: "session" });
+
+      expect(callSummarizer.summarize).toHaveBeenCalledWith({ transcript: input.transcript, locale: "en", disposition: "caller_finished", packages: ["Move-in package", "Price list"] });
+      expect(recordInfoPackageRequests).toHaveBeenCalledWith(domain, { businessId, callId, callerName: "Marie Dupont", requests: [{ packageId: brochure.id, email: "marie@example.com" }] });
+      expect(vi.mocked(finalizeConversationSession).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(recordInfoPackageRequests).mock.invocationCallOrder[0]!);
+    });
+
+    it("asks nothing about packages while PACKAGES_ENABLED is off", async () => {
+      vi.stubEnv("PACKAGES_ENABLED", "");
+      const input = summaryInput({ packages: [brochure] });
+      vi.mocked(loadCallSummaryInput).mockResolvedValue(input);
+      vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: true });
+      const callSummarizer = summarizer(async () => ({ summary: "Asked about Friday hours.", callerName: null, unansweredQuestions: [], packageRequests: [], usage }));
+
+      await handleJob(finalizeJob(randomUUID(), randomUUID()), { domain, callSummarizer });
+
+      expect(callSummarizer.summarize).toHaveBeenCalledWith({ transcript: input.transcript, locale: "en", disposition: "caller_finished" });
+      expect(recordInfoPackageRequests).not.toHaveBeenCalled();
+    });
+
+    it("saves no request when another run already finalized the call", async () => {
+      vi.stubEnv("PACKAGES_ENABLED", "true");
+      vi.mocked(loadCallSummaryInput).mockResolvedValue(summaryInput({ packages: [brochure] }));
+      vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: false });
+      const callSummarizer = summarizer(async () => ({ summary: "Asked for the move-in package.", callerName: null, unansweredQuestions: [], packageRequests: [{ package: "Move-in package", email: null }], usage }));
+
+      await handleJob(finalizeJob(randomUUID(), randomUUID()), { domain, callSummarizer });
+
+      expect(recordInfoPackageRequests).not.toHaveBeenCalled();
+    });
+
+    it("logs requests it couldn't save, and the call is still finalized", async () => {
+      vi.stubEnv("PACKAGES_ENABLED", "true");
+      const businessId = randomUUID();
+      const callId = randomUUID();
+      vi.mocked(loadCallSummaryInput).mockResolvedValue(summaryInput({ packages: [brochure] }));
+      vi.mocked(finalizeConversationSession).mockResolvedValue({ sessionId: "session", finalized: true });
+      vi.mocked(recordInfoPackageRequests).mockRejectedValueOnce(new Error("database down"));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const callSummarizer = summarizer(async () => ({ summary: "Asked for the move-in package.", callerName: null, unansweredQuestions: [], packageRequests: [{ package: "Move-in package", email: null }], usage }));
+
+      await expect(handleJob(finalizeJob(businessId, callId), { domain, callSummarizer })).resolves.toEqual({ status: "completed", entityId: "session" });
+
+      const logged = warn.mock.calls.map(([line]) => { try { return JSON.parse(String(line)); } catch { return undefined; } });
+      expect(logged).toContainEqual(expect.objectContaining({ message: "info_package.request_failed", businessId, callId }));
+      warn.mockRestore();
+    });
   });
 });

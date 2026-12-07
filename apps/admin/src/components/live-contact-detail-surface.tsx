@@ -28,6 +28,7 @@ import { BackLink, DetailSection, MetadataField, truncateId, useCopiedField } fr
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { SendPackageButton } from "@/components/packages/send-package-dialog";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Surface } from "@/components/ui/surface";
@@ -124,7 +125,8 @@ function smsConsentStatusLabel(status: string, t: ReturnType<typeof useTranslati
   return key ? t(`detail.details.smsConsentStatusValues.${key}`) : humanize(status);
 }
 
-export function LiveContactDetailSurface({ contactId }: { contactId: string }) {
+/** `packages`: whether PACKAGES_ENABLED is on, which the page reads on the server; Send a package shows only then. */
+export function LiveContactDetailSurface({ contactId, packages = false }: { contactId: string; packages?: boolean }) {
   const { i18n, t } = useTranslation("contacts");
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -133,6 +135,8 @@ export function LiveContactDetailSurface({ contactId }: { contactId: string }) {
   const [deleteTarget, setDeleteTarget] = useState<ContactDeleteTarget | null>(null);
   const { businesses, business } = useActiveBusiness();
   const canMutate = business ? ["business_owner", "business_admin"].includes(business.role) : false;
+  // Everyone but viewers sends a package by hand (docs/features/info-packages.md#sending-by-hand).
+  const canSendPackage = packages && business ? business.role !== "viewer" : false;
   const detail = useQuery({
     queryKey: ["contact", business?.businessId, contactId],
     queryFn: () => requestJson<Detail>(`/api/contacts/${encodeURIComponent(contactId)}?businessId=${encodeURIComponent(business!.businessId)}`),
@@ -162,13 +166,16 @@ export function LiveContactDetailSurface({ contactId }: { contactId: string }) {
           {getContactChannels(channels).length ? <ContactChannelIcons channels={channels} /> : null}
           {contact.operatorBlockedAt ? <div className="flex flex-wrap items-center gap-2"><Badge variant="destructive">{t("detail.blocking.badge")}</Badge><span className="type-body-muted">{t("detail.blocking.blockedAtInline", { time: dateTime(contact.operatorBlockedAt, i18n.language) })}</span></div> : null}
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button aria-label={t("table.actions.moreOptions")} size="icon-sm" variant="ghost" />}><Ellipsis /></DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem disabled={!canMutate} onClick={() => setBlockDialogOpen(true)}>{contact.operatorBlockedAt ? <ShieldCheck /> : <ShieldBan />}{contact.operatorBlockedAt ? t("detail.blocking.unblockAction") : t("detail.blocking.blockAction")}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!canMutate} onClick={() => setDeleteTarget({ id: contact.id, phone: contact.phone, email: contact.email, calls: data.activityCounts.calls, conversations: data.activityCounts.conversations, appointments: data.activityCounts.appointments })} variant="destructive"><Trash2 />{t("table.actions.deleteContact")}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center gap-2 self-start">
+          {canSendPackage && business ? <SendPackageButton businessId={business.businessId} target={() => ({ kind: "contact", contactId: contact.id, email: contact.email, name: contact.name })} /> : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button aria-label={t("table.actions.moreOptions")} size="icon-sm" variant="ghost" />}><Ellipsis /></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={!canMutate} onClick={() => setBlockDialogOpen(true)}>{contact.operatorBlockedAt ? <ShieldCheck /> : <ShieldBan />}{contact.operatorBlockedAt ? t("detail.blocking.unblockAction") : t("detail.blocking.blockAction")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={!canMutate} onClick={() => setDeleteTarget({ id: contact.id, phone: contact.phone, email: contact.email, calls: data.activityCounts.calls, conversations: data.activityCounts.conversations, appointments: data.activityCounts.appointments })} variant="destructive"><Trash2 />{t("table.actions.deleteContact")}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">

@@ -21,7 +21,8 @@ export type InfoPackageDeliveryView = {
   sentAt: Date | null;
   packageId: string;
   packageName: string;
-  recipientEmail: string;
+  /** Null only for a request that wasn't sent and has no address yet; a request's address was heard on the call, never confirmed. */
+  recipientEmail: string | null;
   firstName: string | null;
   channel: InfoPackageDeliveryChannel;
   request: InfoPackageDeliveryRequest;
@@ -82,14 +83,16 @@ function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string
   return id && /^[0-9a-f-]{36}$/i.test(id) && Number.isFinite(createdAt.getTime()) ? { createdAt, id } : null;
 }
 
-/** The business's package emails, newest first, 50 at a time; `cursor` is the page before's nextCursor. */
-export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; cursor?: string | undefined; limit?: number | undefined; packageId?: string | undefined; callId?: string | undefined }, now: Date = new Date()): Promise<InfoPackageDeliveryPage> {
+/** The business's package emails, newest first, 50 at a time; `cursor` is the page before's nextCursor. `status` keeps one status, such as the requests waiting for the team. */
+export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; cursor?: string | undefined; limit?: number | undefined; packageId?: string | undefined; callId?: string | undefined; contactId?: string | undefined; status?: InfoPackageDeliveryStatus | undefined }, now: Date = new Date()): Promise<InfoPackageDeliveryPage> {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
   const after = decodeCursor(input.cursor);
   const where = and(
     eq(infoPackageDeliveries.businessId, input.businessId),
     input.packageId ? eq(infoPackageDeliveries.packageId, input.packageId) : undefined,
     input.callId ? eq(infoPackageDeliveries.callId, input.callId) : undefined,
+    input.contactId ? eq(infoPackageDeliveries.contactId, input.contactId) : undefined,
+    input.status ? eq(infoPackageDeliveries.status, input.status) : undefined,
     after ? or(lt(infoPackageDeliveries.createdAt, after.createdAt), and(eq(infoPackageDeliveries.createdAt, after.createdAt), lt(infoPackageDeliveries.id, after.id))) : undefined,
   );
   const rows = await selectRows(tx, where, limit + 1);
@@ -104,10 +107,14 @@ async function requireDelivery(tx: DatabaseTransaction, businessId: string, deli
   return row;
 }
 
+/** A request that wasn't sent has no email or link yet: the team sends it with its own Send. */
+const notSentYet = () => failure("This request wasn't sent yet. Send it from its own Send button.", 409, "info_package_request_not_sent");
+
 /** Sends a package email's package to the same person again, as the team: the same checks as any send, but the same day is allowed. */
 export async function resendInfoPackageDeliveryInTransaction(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string; deliveryId: string }): Promise<InfoPackageSendOutcome> {
   const original = await requireDelivery(tx, input.businessId, input.deliveryId);
   if (original.request === "test") throw failure("A test can't be sent again from here. Send a new test from the package.", 409, "info_package_delivery_test");
+  if (original.status === "requested" || !original.recipientEmail) throw notSentYet();
   return await requestInfoPackageSendInTransaction(tx, {
     businessId: input.businessId,
     packageId: original.packageId,
@@ -128,6 +135,7 @@ export async function resendInfoPackageDeliveryInTransaction(tx: DatabaseTransac
 /** Turns a package email's link off for good: every link made for it stops opening the files. */
 export async function turnOffInfoPackageLinkInTransaction(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string; deliveryId: string }, now: Date = new Date()): Promise<InfoPackageDeliveryView> {
   const current = await requireDelivery(tx, input.businessId, input.deliveryId);
+  if (current.status === "requested") throw notSentYet();
   if (!current.linkDisabledAt) {
     await tx.update(infoPackageDeliveries).set({ linkDisabledAt: now, linkVersion: current.linkVersion + 1, updatedAt: now }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, current.id)));
     await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.actorUserId, eventType: "info_package.link_turned_off", entityType: "info_package_delivery", entityId: current.id, payload: { packageId: current.packageId } });

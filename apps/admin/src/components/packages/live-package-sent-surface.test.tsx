@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
@@ -26,7 +26,7 @@ const delivery = (values: Partial<PackageDelivery>): PackageDelivery => ({
   channel: "call", request: "asked", status: "delivered", statusReason: null, callId: "c1", conversationId: "v1", downloads: 2, linkState: "on", linkExpiresAt: "2027-01-05T18:30:00.000Z", ...values,
 });
 
-async function setup({ business = owner, pages = [{ deliveries: [delivery({})], nextCursor: null as string | null }], respond = undefined as Response | undefined } = {}) {
+async function setup({ business = owner, pages = [{ deliveries: [delivery({})], nextCursor: null as string | null }], requests = [] as PackageDelivery[], respond = undefined as Response | undefined } = {}) {
   const i18n = createInstance();
   await i18n.init({ lng: "en", defaultNS: "packages", resources: { en: { packages: en, agent } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -34,9 +34,10 @@ async function setup({ business = owner, pages = [{ deliveries: [delivery({})], 
   client.setQueryData(["businesses"], { businesses: [business] });
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") return respond ?? Response.json({ sentTo: "j•••@example.com", deliveryId: "d2" });
-    const cursor = new URL(url, "http://localhost").searchParams.get("cursor");
-    const page = cursor ? pages[1]! : pages[0]!;
-    return Response.json({ ...page, retentionDays: 365 });
+    const query = new URL(url, "http://localhost").searchParams;
+    if (query.get("status") === "requested") return Response.json({ deliveries: requests.slice(0, Number(query.get("limit") ?? 50)), nextCursor: null, retentionDays: 365, waiting: requests.length });
+    const page = query.get("cursor") ? pages[1]! : pages[0]!;
+    return Response.json({ ...page, retentionDays: 365, waiting: requests.length });
   });
   vi.stubGlobal("fetch", fetchMock);
   render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackageSentSurface /></QueryClientProvider></I18nextProvider>);
@@ -111,5 +112,63 @@ describe("the Sent log", () => {
     expect(await screen.findByText("sam@example.com")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("cursor=page2"))).toBe(true);
     expect(screen.queryByRole("button", { name: en.sent.more })).toBeNull();
+  });
+
+  describe("requests that weren't sent", () => {
+    const heard = delivery({ id: "r1", status: "requested", sentAt: null, recipientEmail: "jo@example.com", firstName: "Jo", downloads: 0, linkState: "expired" });
+    const unclear = delivery({ id: "r2", status: "requested", sentAt: null, packageName: "Price list", recipientEmail: null, firstName: null, downloads: 0 });
+    const withRequests = { pages: [{ deliveries: [heard, unclear, delivery({})], nextCursor: null }], requests: [heard, unclear] };
+
+    it("show as waiting for the team, with the address heard on the call or none, and the Sent tab counts them", async () => {
+      await setup(withRequests);
+      const row = (id: string) => within(document.querySelector(`[data-delivery="${id}"]`) as HTMLElement);
+      expect(row("r1").getByText(en.sent.status.requested)).toBeTruthy();
+      expect(row("r1").getByText(en.sent.heardOnCall)).toBeTruthy();
+      expect(row("r1").getByText("—")).toBeTruthy();
+      // A request has no link yet, so an old one doesn't read "Link expired".
+      expect(row("r1").queryByText(en.sent.linkExpired)).toBeNull();
+      expect(row("r2").getByText(en.sent.noAddress)).toBeTruthy();
+      expect(await screen.findByText("2 requests wait for the team")).toBeTruthy();
+    });
+
+    it("send from the dialog with the address the team checked, which replaces the request", async () => {
+      const { posts } = await setup(withRequests);
+      await userEvent.click(screen.getByRole("button", { name: "Options for the request for Move-in package" }));
+      expect(screen.queryByRole("menuitem", { name: en.sent.resend })).toBeNull();
+      await userEvent.click(await screen.findByRole("menuitem", { name: en.sent.sendRequest }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Send Move-in package")).toBeTruthy();
+      expect(within(dialog).getByText(en.send.emailHeard)).toBeTruthy();
+      const email = within(dialog).getByLabelText(en.send.email);
+      expect((email as HTMLInputElement).value).toBe("jo@example.com");
+      await userEvent.clear(email);
+      await userEvent.type(email, "jo@maple.example");
+      await userEvent.click(within(dialog).getByRole("button", { name: en.send.submit }));
+      expect(posts()).toHaveLength(1);
+      expect(posts()[0]![0]).toBe("/api/package-deliveries?businessId=maple");
+      expect(JSON.parse(String(posts()[0]![1]!.body))).toEqual({ requestId: "r1", email: "jo@maple.example", firstName: "Jo" });
+      expect(toast.success).toHaveBeenCalledWith("The package is on its way to j•••@example.com.");
+    });
+
+    it("are dismissed only after the person confirms", async () => {
+      const { posts } = await setup(withRequests);
+      await userEvent.click(screen.getByRole("button", { name: "Options for the request for Price list" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: en.sent.dismiss }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(within(dialog).getByText("Dismiss the request for Price list?")).toBeTruthy();
+      expect(posts()).toHaveLength(0);
+      await userEvent.click(within(dialog).getByRole("button", { name: en.sent.dismissDialog.confirm }));
+      expect(posts()[0]![0]).toBe("/api/package-deliveries/r2?businessId=maple");
+      expect(JSON.parse(String(posts()[0]![1]!.body))).toEqual({ action: "dismiss" });
+      expect(toast.success).toHaveBeenCalledWith(en.toast.dismissed);
+    });
+
+    it("show alone with the filter", async () => {
+      const { fetchMock } = await setup(withRequests);
+      await userEvent.selectOptions(screen.getByLabelText(en.page.view), "requested");
+      await waitFor(() => expect(document.querySelector('[data-delivery="d1"]')).toBeNull());
+      expect(fetchMock.mock.calls.some(([url]) => { const query = new URL(String(url), "http://localhost").searchParams; return query.get("status") === "requested" && !query.has("limit"); })).toBe(true);
+      expect(screen.getByRole("option", { name: "Waiting for the team (2)" })).toBeTruthy();
+    });
   });
 });

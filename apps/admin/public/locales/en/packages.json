@@ -12,7 +12,9 @@
     "tabs": {
       "library": "Packages",
       "sent": "Sent"
-    }
+    },
+    "waiting_one": "{{count}} request waits for the team",
+    "waiting_other": "{{count}} requests wait for the team"
   },
   "usage": {
     "notIncluded": "Your plan doesn't include info packages. Upgrade your plan to email packages to callers and visitors.",
@@ -71,7 +73,8 @@
     "resumed": "Sending is on again.",
     "testSent": "A test is on its way to {{email}}.",
     "resent": "The package is on its way again.",
-    "linkOff": "The link is off. Nobody can download the files from that email."
+    "linkOff": "The link is off. Nobody can download the files from that email.",
+    "dismissed": "The request is dismissed. Nothing was sent."
   },
   "archive": {
     "title": "Archive {{name}}?",
@@ -168,7 +171,7 @@
     "settings_incomplete": "Fill in the sending settings on the Info packages page."
   },
   "sent": {
-    "intro": "Every package email: who got which package, from which call or chat, and whether it arrived. Sends are kept for {{days}} days.",
+    "intro": "Every package email: who got which package, from which call or chat, and whether it arrived. A package a caller asked for and didn't get waits here for the team. Sends are kept for {{days}} days.",
     "unavailable": "The Sent log couldn't be loaded. Reload the page to try again.",
     "empty": "No package emails yet.",
     "more": "Show more",
@@ -200,7 +203,8 @@
       "complained": "Marked as spam",
       "suppressed": "Not sent: unsubscribed",
       "failed": "Failed",
-      "providerSuppressed": "Not sent: bounced before"
+      "providerSuppressed": "Not sent: bounced before",
+      "requested": "Waiting for the team"
     },
     "bounce": {
       "permanent": "The address doesn't take mail, so no package goes to it again.",
@@ -224,6 +228,21 @@
       "title": "Turn the link off?",
       "description": "Nobody can open the documents from the email to {{recipient}} any more. A link can't be turned back on.",
       "confirm": "Turn link off"
+    },
+    "filter": {
+      "all": "Every email and request",
+      "requested": "Waiting for the team ({{count}})"
+    },
+    "emptyRequests": "No request waits for the team.",
+    "noAddress": "No address yet",
+    "heardOnCall": "Heard on the call, not checked",
+    "sendRequest": "Send",
+    "dismiss": "Dismiss",
+    "requestOptions": "Options for the request for {{packageName}}",
+    "dismissDialog": {
+      "title": "Dismiss the request for {{packageName}}?",
+      "description": "The request leaves the Sent tab and the call's page, and nothing is sent. The call's transcript still shows what the caller asked for.",
+      "confirm": "Dismiss"
     }
   },
   "errors": {
@@ -255,10 +274,37 @@
     "monthlyLimit": "Your plan's package emails for this month are used up. Upgrade your plan to send more.",
     "testLimit": "You can send 10 test emails a day. Try again tomorrow.",
     "deliveryTest": "A test can't be sent again from here. Send a new test from the package.",
-    "deliveryNotFound": "This email is no longer in the Sent log. Reload the page."
+    "deliveryNotFound": "This email is no longer in the Sent log. Reload the page.",
+    "requestNotFound": "That request was already sent or dismissed. Reload the page.",
+    "requestNotSent": "This request wasn't sent yet. Use its own Send.",
+    "email": "That isn't an email address.",
+    "firstName": "A first name uses letters only, with spaces, hyphens or apostrophes between them.",
+    "choosePackage": "Choose a package to send."
   },
   "callEmails": {
-    "title": "Info packages emailed on this call",
+    "title": "Info packages from this call",
     "openSent": "Open the Sent tab"
+  },
+  "send": {
+    "action": "Send a package",
+    "title": "Send a package",
+    "requestTitle": "Send {{packageName}}",
+    "description": "Send a package only to someone who asked for it. The email goes out from your business with the package's links, under the same limits as your receptionist's emails.",
+    "package": "Package",
+    "choosePackage": "Choose a package",
+    "packageMissing": "Choose the package to send.",
+    "noPackages": "No package is on yet.",
+    "openPackages": "Open Info packages",
+    "email": "Email address",
+    "emailHint": "Check the address with the person before you send.",
+    "emailHeard": "Your receptionist heard this address on the call. Check it with the caller before you send.",
+    "emailUnclear": "The address wasn't clear on the call. Ask the caller for it.",
+    "emailInvalid": "Enter an email address, such as name@example.com.",
+    "firstName": "First name",
+    "firstNameHint": "The email greets them by this name. Leave it empty for no name.",
+    "firstNameInvalid": "Use letters only, with spaces, hyphens or apostrophes between them.",
+    "submit": "Send",
+    "sending": "Sending…",
+    "done": "The package is on its way to {{email}}."
   }
 }

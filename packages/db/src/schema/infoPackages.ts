@@ -1,6 +1,6 @@
 import { boolean, char, index, integer, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migrations 0167 and 0168 add for info packages
+// The tables migrations 0167 and 0168 add for info packages, as 0169 changed them
 // (docs/features/info-packages.md). index.ts imports this module, through
 // featureTables.ts, before it defines its own tables, so nothing here may read
 // one of them while this module loads: only the references' callbacks, which
@@ -11,7 +11,7 @@ type InfoPackageStatus = "draft" | "active" | "paused" | "archived";
 type InfoPackageAudience = "all" | "selected";
 type InfoPackageDeliveryChannel = "call" | "chat" | "dashboard";
 type InfoPackageDeliveryRequest = "asked" | "accepted_offer" | "team" | "test";
-type InfoPackageDeliveryStatus = "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
+type InfoPackageDeliveryStatus = "requested" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
 
 /**
  * A package of files and links a receptionist emails to a caller or visitor
@@ -119,9 +119,10 @@ export const infoPackageDeliveries = pgTable(
     channel: varchar("channel", { length: 16 }).$type<InfoPackageDeliveryChannel>().notNull(),
     request: varchar("request", { length: 16 }).$type<InfoPackageDeliveryRequest>().notNull(),
     requestEvidence: varchar("request_evidence", { length: 500 }).default("").notNull(),
-    recipientEmail: varchar("recipient_email", { length: 320 }).notNull(),
-    /** HMAC-SHA256 of the lower-cased address, keyed from ENCRYPTION_KEY. */
-    recipientHash: char("recipient_hash", { length: 64 }).notNull(),
+    /** Null only for a request that wasn't sent and has no address yet (info_package_deliveries_recipient_unless_requested). */
+    recipientEmail: varchar("recipient_email", { length: 320 }),
+    /** HMAC-SHA256 of the lower-cased address, keyed from ENCRYPTION_KEY; null only while the status is requested. */
+    recipientHash: char("recipient_hash", { length: 64 }),
     firstName: varchar("first_name", { length: 40 }),
     locale: varchar("locale", { length: 8 }).default("en").notNull(),
     status: varchar("status", { length: 16 }).$type<InfoPackageDeliveryStatus>().default("queued").notNull(),

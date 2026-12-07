@@ -56,18 +56,19 @@ export type PackageSettings = {
   suggested: { senderName: string; mailingAddress: string };
 };
 
-/** A package email as the Sent log lists it (GET /api/package-deliveries). */
+/** A package email as the Sent log lists it (GET /api/package-deliveries), or a request that wasn't sent (status requested). */
 export type PackageDelivery = {
   id: string;
   createdAt: string;
   sentAt: string | null;
   packageId: string;
   packageName: string;
-  recipientEmail: string;
+  /** Null only for a request without an address; a request's address was heard on the call and never checked. */
+  recipientEmail: string | null;
   firstName: string | null;
   channel: "call" | "chat" | "dashboard";
   request: "asked" | "accepted_offer" | "team" | "test";
-  status: "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
+  status: "requested" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
   statusReason: string | null;
   callId: string | null;
   conversationId: string | null;
@@ -76,10 +77,15 @@ export type PackageDelivery = {
   linkExpiresAt: string;
 };
 
-export type PackageDeliveryPage = { deliveries: PackageDelivery[]; nextCursor: string | null; retentionDays: number };
+/** `waiting`: how many requests wait for the team, whatever the page holds. */
+export type PackageDeliveryPage = { deliveries: PackageDelivery[]; nextCursor: string | null; retentionDays: number; waiting: number };
+
+/** What the Sent log shows: every row, or only the requests that wait for the team. */
+export type PackageSentFilter = "all" | "requested";
 
 /** How each status of a package email shows, in the Sent log and on a call's page. */
 export const deliveryStatusVariants: Record<PackageDelivery["status"], "default" | "secondary" | "outline" | "destructive"> = {
+  requested: "outline",
   queued: "outline",
   sent: "secondary",
   delivered: "default",
@@ -89,7 +95,7 @@ export const deliveryStatusVariants: Record<PackageDelivery["status"], "default"
   failed: "destructive",
 };
 
-/** The words for an email's status: one the email service held back, as the address bounced before, reads apart from an unsubscribe. */
+/** The words for an email's status: one the email service held back, as the address bounced before, reads apart from an unsubscribe; a request reads "Waiting for the team". */
 export function deliveryStatusKey(delivery: Pick<PackageDelivery, "status" | "statusReason">): string {
   return delivery.status === "suppressed" && delivery.statusReason === "provider_suppressed" ? "sent.status.providerSuppressed" : `sent.status.${delivery.status}`;
 }
@@ -99,7 +105,7 @@ export function deliveryBounceKey(delivery: Pick<PackageDelivery, "status" | "st
   return delivery.status === "bounced" && (delivery.statusReason === "permanent" || delivery.statusReason === "transient" || delivery.statusReason === "undetermined") ? `sent.bounce.${delivery.statusReason}` : null;
 }
 
-export type PackageDeliveryAction = "resend" | "turnLinkOff";
+export type PackageDeliveryAction = "resend" | "turnLinkOff" | "dismiss";
 
 export type PackageListView = "current" | "archived";
 export type PackageAction = "activate" | "pause" | "archive" | "restore";
@@ -112,12 +118,16 @@ export const packageListQueryKey = (businessId: string | undefined, view: Packag
 export const packageQueryKey = (businessId: string | undefined, packageId: string) => [...packagesQueryKey(businessId), "package", packageId] as const;
 export const packageSettingsQueryKey = (businessId: string | undefined) => [...packagesQueryKey(businessId), "settings"] as const;
 export const packageDeliveriesQueryKey = (businessId: string | undefined) => [...packagesQueryKey(businessId), "sent"] as const;
+export const packageSentLogQueryKey = (businessId: string | undefined, filter: PackageSentFilter) => [...packageDeliveriesQueryKey(businessId), "log", filter] as const;
+export const packageRequestsWaitingQueryKey = (businessId: string | undefined) => [...packageDeliveriesQueryKey(businessId), "waiting"] as const;
 export const callPackageDeliveriesQueryKey = (businessId: string | undefined, callId: string) => [...packageDeliveriesQueryKey(businessId), "call", callId] as const;
 
 export const packagesUrl = (businessId: string, view?: PackageListView) => withBusiness("/api/packages", businessId, view === "archived" ? { view } : {});
 export const packageUrl = (businessId: string, packageId: string) => withBusiness(`/api/packages/${encodeURIComponent(packageId)}`, businessId);
 export const packageSettingsUrl = (businessId: string) => withBusiness("/api/package-settings", businessId);
-export const packageDeliveriesUrl = (businessId: string, cursor?: string) => withBusiness("/api/package-deliveries", businessId, cursor ? { cursor } : {});
+export const packageDeliveriesUrl = (businessId: string, cursor?: string, filter: PackageSentFilter = "all") => withBusiness("/api/package-deliveries", businessId, { ...(cursor ? { cursor } : {}), ...(filter === "requested" ? { status: "requested" } : {}) });
+/** Where the team's Send a package posts. */
+export const sendPackageUrl = (businessId: string) => withBusiness("/api/package-deliveries", businessId);
 export const callPackageDeliveriesUrl = (businessId: string, callId: string) => withBusiness("/api/package-deliveries", businessId, { callId });
 export const packageDeliveryUrl = (businessId: string, deliveryId: string) => withBusiness(`/api/package-deliveries/${encodeURIComponent(deliveryId)}`, businessId);
 
@@ -134,8 +144,13 @@ export async function fetchPackage(businessId: string, packageId: string): Promi
   return await requestJson(packageUrl(businessId, packageId));
 }
 
-export async function fetchPackageDeliveries(businessId: string, cursor?: string): Promise<PackageDeliveryPage> {
-  return await requestJson(packageDeliveriesUrl(businessId, cursor));
+export async function fetchPackageDeliveries(businessId: string, cursor?: string, filter: PackageSentFilter = "all"): Promise<PackageDeliveryPage> {
+  return await requestJson(packageDeliveriesUrl(businessId, cursor, filter));
+}
+
+/** How many requests wait for the team, for the Sent tab's count: one row is enough to read it. */
+export async function fetchWaitingPackageRequests(businessId: string): Promise<number> {
+  return (await requestJson<PackageDeliveryPage>(withBusiness("/api/package-deliveries", businessId, { status: "requested", limit: "1" }))).waiting;
 }
 
 export async function fetchPackageSettings(businessId: string): Promise<{ settings: PackageSettings }> {

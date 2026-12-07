@@ -110,8 +110,12 @@ export function infoPackageRetentionDays(plan: string): number {
   return plan === "free_cloud" ? 30 : 365;
 }
 
-export const INFO_PACKAGE_DELIVERY_STATUSES = ["queued", "sent", "delivered", "bounced", "complained", "suppressed", "failed"] as const;
+/** `requested`: asked for on a call and not sent, waiting for the team (docs/features/info-packages.md#requests-that-werent-sent). */
+export const INFO_PACKAGE_DELIVERY_STATUSES = ["requested", "queued", "sent", "delivered", "bounced", "complained", "suppressed", "failed"] as const;
 export type InfoPackageDeliveryStatus = (typeof INFO_PACKAGE_DELIVERY_STATUSES)[number];
+
+/** Deliveries that never went out: no limit and no plan allowance counts them. */
+export const INFO_PACKAGE_UNSENT_STATUSES = ["requested", "suppressed", "failed"] as const satisfies readonly InfoPackageDeliveryStatus[];
 
 /** Where a package email was asked for: a call, a website chat, or the dashboard (a test, or the team sending it again). */
 export const INFO_PACKAGE_DELIVERY_CHANNELS = ["call", "chat", "dashboard"] as const;

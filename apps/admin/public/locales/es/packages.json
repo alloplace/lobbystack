@@ -12,7 +12,10 @@
     "tabs": {
       "library": "Paquetes",
       "sent": "Enviados"
-    }
+    },
+    "waiting_one": "{{count}} solicitud espera al equipo",
+    "waiting_many": "{{count}} solicitudes esperan al equipo",
+    "waiting_other": "{{count}} solicitudes esperan al equipo"
   },
   "usage": {
     "notIncluded": "Tu plan no incluye paquetes de información. Mejora tu plan para enviar paquetes a quienes llaman y a los visitantes.",
@@ -73,7 +76,8 @@
     "resumed": "Los envíos se reanudaron.",
     "testSent": "Una prueba va en camino a {{email}}.",
     "resent": "El paquete va en camino otra vez.",
-    "linkOff": "El enlace está desactivado. Nadie puede descargar los archivos desde ese correo."
+    "linkOff": "El enlace está desactivado. Nadie puede descargar los archivos desde ese correo.",
+    "dismissed": "La solicitud se descartó. No se envió nada."
   },
   "archive": {
     "title": "¿Archivar {{name}}?",
@@ -170,7 +174,7 @@
     "settings_incomplete": "Completa la configuración de envío en la página Paquetes de información."
   },
   "sent": {
-    "intro": "Cada correo de paquete: quién recibió qué paquete, desde qué llamada o chat, y si llegó. Los envíos se guardan {{days}} días.",
+    "intro": "Cada correo de paquete: quién recibió qué paquete, desde qué llamada o chat, y si llegó. Un paquete que alguien pidió en una llamada y no recibió espera aquí al equipo. Los envíos se guardan {{days}} días.",
     "unavailable": "No se pudo cargar el registro de enviados. Vuelve a cargar la página para intentarlo de nuevo.",
     "empty": "Aún no hay correos de paquetes.",
     "more": "Mostrar más",
@@ -202,7 +206,8 @@
       "complained": "Marcado como spam",
       "suppressed": "No enviado: se dio de baja",
       "failed": "Falló",
-      "providerSuppressed": "No enviado: ya rebotó antes"
+      "providerSuppressed": "No enviado: ya rebotó antes",
+      "requested": "Esperando al equipo"
     },
     "bounce": {
       "permanent": "La dirección no recibe correo, así que no se le enviará ningún paquete más.",
@@ -227,6 +232,21 @@
       "title": "¿Desactivar el enlace?",
       "description": "Nadie podrá abrir los documentos del correo enviado a {{recipient}}. Un enlace desactivado no se puede volver a activar.",
       "confirm": "Desactivar el enlace"
+    },
+    "filter": {
+      "all": "Todos los correos y solicitudes",
+      "requested": "Esperando al equipo ({{count}})"
+    },
+    "emptyRequests": "Ninguna solicitud espera al equipo.",
+    "noAddress": "Aún sin dirección",
+    "heardOnCall": "Oída en la llamada, sin verificar",
+    "sendRequest": "Enviar",
+    "dismiss": "Descartar",
+    "requestOptions": "Opciones de la solicitud de {{packageName}}",
+    "dismissDialog": {
+      "title": "¿Descartar la solicitud de {{packageName}}?",
+      "description": "La solicitud sale de la pestaña Enviados y de la página de la llamada, y no se envía nada. La transcripción de la llamada sigue mostrando lo que pidió quien llamó.",
+      "confirm": "Descartar"
     }
   },
   "errors": {
@@ -258,10 +278,37 @@
     "monthlyLimit": "Los correos de paquete de tu plan para este mes se agotaron. Mejora tu plan para enviar más.",
     "testLimit": "Puedes enviar 10 correos de prueba al día. Inténtalo mañana.",
     "deliveryTest": "Una prueba no se puede volver a enviar desde aquí. Envía una prueba nueva desde el paquete.",
-    "deliveryNotFound": "Este correo ya no está en el registro de enviados. Vuelve a cargar la página."
+    "deliveryNotFound": "Este correo ya no está en el registro de enviados. Vuelve a cargar la página.",
+    "requestNotFound": "Esa solicitud ya se envió o se descartó. Vuelve a cargar la página.",
+    "requestNotSent": "Esta solicitud aún no se envió. Usa su propio botón Enviar.",
+    "email": "Eso no es una dirección de correo.",
+    "firstName": "Un nombre lleva solo letras, con espacios, guiones o apóstrofos entre ellas.",
+    "choosePackage": "Elige un paquete para enviar."
   },
   "callEmails": {
-    "title": "Paquetes de información enviados en esta llamada",
+    "title": "Paquetes de información de esta llamada",
     "openSent": "Abrir la pestaña Enviados"
+  },
+  "send": {
+    "action": "Enviar un paquete",
+    "title": "Enviar un paquete",
+    "requestTitle": "Enviar {{packageName}}",
+    "description": "Envía un paquete solo a quien lo pidió. El correo sale de tu negocio con los enlaces del paquete, con los mismos límites que los correos de tu recepcionista.",
+    "package": "Paquete",
+    "choosePackage": "Elige un paquete",
+    "packageMissing": "Elige el paquete que quieres enviar.",
+    "noPackages": "Todavía no hay ningún paquete activado.",
+    "openPackages": "Abrir Paquetes de información",
+    "email": "Correo electrónico",
+    "emailHint": "Verifica la dirección con la persona antes de enviar.",
+    "emailHeard": "Tu recepcionista oyó esta dirección en la llamada. Verifícala con quien llamó antes de enviar.",
+    "emailUnclear": "La dirección no quedó clara en la llamada. Pídesela a quien llamó.",
+    "emailInvalid": "Escribe un correo electrónico, por ejemplo nombre@ejemplo.com.",
+    "firstName": "Nombre",
+    "firstNameHint": "El correo saluda a la persona por este nombre. Déjalo vacío para no usar ningún nombre.",
+    "firstNameInvalid": "Usa solo letras, con espacios, guiones o apóstrofos entre ellas.",
+    "submit": "Enviar",
+    "sending": "Enviando…",
+    "done": "El paquete va en camino a {{email}}."
   }
 }

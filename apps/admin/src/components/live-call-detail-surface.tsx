@@ -21,6 +21,7 @@ import { CallRecordingPlayer } from "@/components/audio/call-recording-player";
 import { CallDeleteButton } from "@/components/call-delete";
 import { CallerBlockButton, CallerBlockStatus } from "@/components/caller-block";
 import { CallPackageEmails } from "@/components/packages/call-package-emails";
+import { SendPackageButton } from "@/components/packages/send-package-dialog";
 import { SurfaceErrorBoundary } from "@/components/surface-error-boundary";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { useReceptionistChoices } from "@/components/receptionists/receptionist-choices";
@@ -83,7 +84,7 @@ function CallEventTimeline({ events, locale }: { events: Detail["timeline"]; loc
   );
 }
 
-/** `packages`: whether PACKAGES_ENABLED is on, which the page reads on the server; the call's package emails show only then. */
+/** `packages`: whether PACKAGES_ENABLED is on, which the page reads on the server; the call's package emails and Send a package show only then. */
 export function LiveCallDetailSurface({ callId, packages = false }: { callId: string; packages?: boolean }) {
   const { i18n, t } = useTranslation(["calls", "receptionists"]);
   const router = useRouter();
@@ -94,6 +95,8 @@ export function LiveCallDetailSurface({ callId, packages = false }: { callId: st
   const { businesses, business } = useActiveBusiness();
   // Archiving hides the call from the whole team, deleting removes it for good, and blocking stops a number's calls for it, so the server lets only owners and admins do any of them.
   const canArchive = business ? ["business_owner", "business_admin"].includes(business.role) : false;
+  // Everyone but viewers sends a package by hand (docs/features/info-packages.md#sending-by-hand).
+  const canSendPackage = packages && business ? business.role !== "viewer" : false;
   // With several receptionists the call says which one answered.
   const several = useReceptionistChoices(business?.businessId).receptionists.length > 1;
   const detail = useQuery({
@@ -176,13 +179,18 @@ export function LiveCallDetailSurface({ callId, packages = false }: { callId: st
             </div>
           ) : null}
         </div>
-        {canArchive ? (
+        {canArchive || canSendPackage ? (
           <div className="flex flex-wrap gap-2 self-start">
-            {canBlockCaller && business ? <CallerBlockButton blocked={Boolean(contact?.blockedAt)} businessId={business.businessId} callId={callId} number={callerPhone} /> : null}
-            {call.archivedAt
-              ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
-              : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>}
-            {business ? <CallDeleteButton businessId={business.businessId} callId={callId} callerOnly={contact ? contact.phone === null && contact.email === null : false} /> : null}
+            {canSendPackage && business ? <SendPackageButton businessId={business.businessId} target={() => ({ kind: "call", callId, email: contact?.email ?? null, name: contact?.name ?? null })} /> : null}
+            {canArchive ? (
+              <>
+                {canBlockCaller && business ? <CallerBlockButton blocked={Boolean(contact?.blockedAt)} businessId={business.businessId} callId={callId} number={callerPhone} /> : null}
+                {call.archivedAt
+                  ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
+                  : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>}
+                {business ? <CallDeleteButton businessId={business.businessId} callId={callId} callerOnly={contact ? contact.phone === null && contact.email === null : false} /> : null}
+              </>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -201,7 +209,7 @@ export function LiveCallDetailSurface({ callId, packages = false }: { callId: st
         <Surface className="px-4"><CallEventTimeline events={detail.data.timeline} locale={i18n.language} /></Surface>
       </SectionBlock>
 
-      {packages && business ? <CallPackageEmails businessId={business.businessId} callId={callId} /> : null}
+      {packages && business ? <CallPackageEmails businessId={business.businessId} callId={callId} canSend={canSendPackage} /> : null}
 
       <Tabs defaultValue="transcript">
         <TabsList variant="pills">

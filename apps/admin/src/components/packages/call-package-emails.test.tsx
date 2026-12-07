@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
@@ -17,14 +18,14 @@ const delivery: PackageDelivery = {
   channel: "call", request: "asked", status: "delivered", statusReason: null, callId: "c1", conversationId: "v1", downloads: 0, linkState: "on", linkExpiresAt: "2027-01-05T18:30:00.000Z",
 };
 
-async function setup(respond: () => Response) {
+async function setup(respond: () => Response, canSend = false) {
   const i18n = createInstance();
   await i18n.init({ lng: "en", defaultNS: "packages", resources: { en: { packages: en } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   const fetchMock = vi.fn(async () => respond());
   vi.stubGlobal("fetch", fetchMock);
-  const { container } = render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><CallPackageEmails businessId="maple" callId="c1" /></QueryClientProvider></I18nextProvider>);
+  const { container } = render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><CallPackageEmails businessId="maple" callId="c1" canSend={canSend} /></QueryClientProvider></I18nextProvider>);
   return { container, fetchMock };
 }
 
@@ -51,5 +52,25 @@ describe("a call's package emails", () => {
       expect(container.textContent).toBe("");
       cleanup();
     }
+  });
+
+  it("lists a package the caller asked for and didn't get, with Send for everyone but viewers", async () => {
+    const request: PackageDelivery = { ...delivery, id: "r1", packageName: "Price list", status: "requested", sentAt: null, recipientEmail: null, firstName: null };
+    const page = () => Response.json({ deliveries: [request, delivery], nextCursor: null, retentionDays: 365, waiting: 1 });
+    await setup(page, true);
+    const row = (await screen.findByText("Price list")).parentElement!;
+    expect(within(row).getByText(en.sent.status.requested)).toBeTruthy();
+    expect(within(row).getByText(en.sent.noAddress)).toBeTruthy();
+    // One Send: the email that went out has none.
+    expect(screen.getAllByRole("button", { name: en.sent.sendRequest })).toHaveLength(1);
+    await userEvent.click(within(row).getByRole("button", { name: en.sent.sendRequest }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Send Price list")).toBeTruthy();
+    expect(within(dialog).getByText(en.send.emailUnclear)).toBeTruthy();
+    cleanup();
+
+    await setup(page);
+    expect(await screen.findByText("Price list")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: en.sent.sendRequest })).toBeNull();
   });
 });

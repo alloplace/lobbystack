@@ -1,9 +1,9 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal, Send, Unlink } from "lucide-react";
+import { MoreHorizontal, Send, Unlink, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -16,19 +16,25 @@ import { PageSurface } from "../page-surface";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { NativeSelect, NativeSelectOption } from "../ui/native-select";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { packageErrorMessage } from "./package-errors";
-import { deliveryBounceKey, deliveryStatusKey, deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, type PackageDelivery, type PackageDeliveryAction } from "./package-queries";
+import { deliveryBounceKey, deliveryStatusKey, deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, packageSentLogQueryKey, type PackageDelivery, type PackageDeliveryAction, type PackageSentFilter } from "./package-queries";
 import { PackagesNav } from "./packages-nav";
+import { SendPackageDialog } from "./send-package-dialog";
 
 // The Sent log, /agent/packages/sent (docs/features/info-packages.md#the-sent-log):
 // every package email of the business, newest first, with who got which
 // package from which call or chat, whether it arrived and how often its
-// documents were downloaded. Everyone on the team reads it; everyone but
-// viewers sends a package again or turns an email's link off, each after a
-// question, since both reach someone outside the business.
+// documents were downloaded, and the requests from calls that wait for the
+// team (docs/features/info-packages.md#requests-that-werent-sent). Everyone on
+// the team reads it; everyone but viewers sends a package again, turns an
+// email's link off or dismisses a request, each after a question, and sends a
+// request from its own dialog, since these reach someone outside the business.
 
 type Asking = { delivery: PackageDelivery; action: PackageDeliveryAction; open: boolean };
+/** A row's action: one of the questions above, or a request's Send. */
+type RowAction = PackageDeliveryAction | "send";
 
 export function LivePackageSentSurface() {
   const { t } = useTranslation(["packages", "agent"]);
@@ -37,9 +43,12 @@ export function LivePackageSentSurface() {
   const businessId = business?.businessId;
   const canAct = business ? business.role !== "viewer" : false;
   const [asking, setAsking] = useState<Asking | null>(null);
+  const [sending, setSending] = useState<{ request: PackageDelivery; open: boolean } | null>(null);
+  const [filter, setFilter] = useState<PackageSentFilter>("all");
+  const filterId = useId();
   const log = useInfiniteQuery({
-    queryKey: packageDeliveriesQueryKey(businessId),
-    queryFn: ({ pageParam }) => fetchPackageDeliveries(businessId!, pageParam),
+    queryKey: packageSentLogQueryKey(businessId, filter),
+    queryFn: ({ pageParam }) => fetchPackageDeliveries(businessId!, pageParam, filter),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: Boolean(businessId),
@@ -50,7 +59,7 @@ export function LivePackageSentSurface() {
       await requestJson(packageDeliveryUrl(businessId!, delivery.id), { method: "POST", body: JSON.stringify({ action }) });
     },
     onSuccess: async (_result, { action }) => {
-      toast.success(t(action === "resend" ? "toast.resent" : "toast.linkOff"));
+      toast.success(t(action === "resend" ? "toast.resent" : action === "dismiss" ? "toast.dismissed" : "toast.linkOff"));
       setAsking((current) => (current ? { ...current, open: false } : null));
       await queryClient.invalidateQueries({ queryKey: packageDeliveriesQueryKey(businessId) });
       // A send again counts in the library's "sent this month".
@@ -65,17 +74,30 @@ export function LivePackageSentSurface() {
   if (log.isError) return <PageSurface title={title}><div className="flex w-full flex-col gap-6"><PackagesNav current="sent" /><p className="text-sm text-destructive">{t("sent.unavailable")}</p></div></PageSurface>;
   const rows = log.data?.pages.flatMap((page) => page.deliveries) ?? [];
   const retentionDays = log.data?.pages[0]?.retentionDays;
+  const waiting = log.data?.pages[0]?.waiting ?? 0;
+  const dialogKey = asking?.action === "turnLinkOff" ? "linkOffDialog" : asking?.action === "dismiss" ? "dismissDialog" : "resendDialog";
 
   return (
     <PageSurface title={title}>
       <div className="flex w-full flex-col gap-6">
         <PackagesNav current="sent" />
         {retentionDays === undefined ? null : <p className="max-w-3xl text-sm text-muted-foreground">{t("sent.intro", { days: retentionDays })}</p>}
+        <div className="flex items-center gap-2">
+          <label className="text-sm text-muted-foreground" htmlFor={filterId}>{t("page.view")}</label>
+          <NativeSelect className="w-60" id={filterId} onChange={(event) => setFilter(event.target.value as PackageSentFilter)} value={filter}>
+            <NativeSelectOption value="all">{t("sent.filter.all")}</NativeSelectOption>
+            <NativeSelectOption value="requested">{t("sent.filter.requested", { count: waiting })}</NativeSelectOption>
+          </NativeSelect>
+        </div>
         {log.isPending ? <TableCardSkeleton columns={6} /> : (
           <SentTable
             busyId={act.isPending ? act.variables?.delivery.id ?? null : null}
             canAct={canAct}
-            onAction={(delivery, action) => setAsking({ delivery, action, open: true })}
+            empty={t(filter === "requested" ? "sent.emptyRequests" : "sent.empty")}
+            onAction={(delivery, action) => {
+              if (action === "send") setSending({ request: delivery, open: true });
+              else setAsking({ delivery, action, open: true });
+            }}
             rows={rows}
             timeZone={business.timezone}
           />
@@ -85,23 +107,29 @@ export function LivePackageSentSurface() {
         ) : null}
         <ConfirmActionDialog
           cancelLabel={t("actions.cancel")}
-          confirmLabel={t(asking?.action === "turnLinkOff" ? "sent.linkOffDialog.confirm" : "sent.resendDialog.confirm")}
-          confirmVariant={asking?.action === "turnLinkOff" ? "destructive" : "default"}
-          description={t(asking?.action === "turnLinkOff" ? "sent.linkOffDialog.description" : "sent.resendDialog.description", { recipient: asking?.delivery.recipientEmail ?? "" })}
+          confirmLabel={t(`sent.${dialogKey}.confirm`)}
+          confirmVariant={asking?.action === "resend" ? "default" : "destructive"}
+          description={t(`sent.${dialogKey}.description`, { recipient: asking?.delivery.recipientEmail ?? "", packageName: asking?.delivery.packageName ?? "" })}
           onConfirm={async () => { if (asking) await act.mutateAsync({ delivery: asking.delivery, action: asking.action }); }}
           onOpenChange={(open) => { if (!open) setAsking((current) => (current ? { ...current, open: false } : null)); }}
           open={asking?.open ?? false}
           pending={act.isPending}
-          title={t(asking?.action === "turnLinkOff" ? "sent.linkOffDialog.title" : "sent.resendDialog.title", { packageName: asking?.delivery.packageName ?? "" })}
+          title={t(`sent.${dialogKey}.title`, { packageName: asking?.delivery.packageName ?? "" })}
+        />
+        <SendPackageDialog
+          businessId={business.businessId}
+          onOpenChange={(open) => setSending((current) => (current ? { ...current, open } : null))}
+          open={sending?.open ?? false}
+          target={sending ? { kind: "request", request: sending.request } : null}
         />
       </div>
     </PageSurface>
   );
 }
 
-type TableProps = { rows: PackageDelivery[]; canAct: boolean; busyId: string | null; timeZone: string | undefined; onAction: (delivery: PackageDelivery, action: PackageDeliveryAction) => void };
+type TableProps = { rows: PackageDelivery[]; canAct: boolean; busyId: string | null; timeZone: string | undefined; empty: string; onAction: (delivery: PackageDelivery, action: RowAction) => void };
 
-function SentTable({ rows, canAct, busyId, timeZone, onAction }: TableProps) {
+function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TableProps) {
   const { i18n, t } = useTranslation("packages");
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const when = (value: string) => {
@@ -145,8 +173,9 @@ function SentTable({ rows, canAct, busyId, timeZone, onAction }: TableProps) {
               </TableCell>
               <TableCell className="max-w-0">
                 <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm" title={row.recipientEmail}>{row.recipientEmail}</span>
-                  {row.firstName ? <span className="truncate text-sm text-muted-foreground">{row.firstName}</span> : null}
+                  {row.recipientEmail ? <span className="ph-mask truncate text-sm" title={row.recipientEmail}>{row.recipientEmail}</span> : <span className="truncate text-sm text-muted-foreground">{t("sent.noAddress")}</span>}
+                  {row.firstName ? <span className="ph-mask truncate text-sm text-muted-foreground">{row.firstName}</span> : null}
+                  {row.status === "requested" && row.recipientEmail ? <span className="truncate text-xs text-muted-foreground">{t("sent.heardOnCall")}</span> : null}
                 </div>
               </TableCell>
               <TableCell className="max-w-0">
@@ -159,15 +188,15 @@ function SentTable({ rows, canAct, busyId, timeZone, onAction }: TableProps) {
               <TableCell>
                 <div className="flex flex-col items-start gap-1">
                   <Badge title={deliveryBounceKey(row) ? t(deliveryBounceKey(row)!) : row.statusReason ?? undefined} variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
-                  {row.linkState === "on" ? null : <span className="text-xs text-muted-foreground">{t(row.linkState === "off" ? "sent.linkOff" : "sent.linkExpired")}</span>}
+                  {row.linkState === "on" || row.status === "requested" ? null : <span className="text-xs text-muted-foreground">{t(row.linkState === "off" ? "sent.linkOff" : "sent.linkExpired")}</span>}
                 </div>
               </TableCell>
-              <TableCell className="text-sm tabular-nums">{t("sent.downloads", { count: row.downloads })}</TableCell>
+              <TableCell className="text-sm tabular-nums">{row.status === "requested" ? "—" : t("sent.downloads", { count: row.downloads })}</TableCell>
               {canAct ? <TableCell className="text-right"><SentRowMenu busy={busyId === row.id} onAction={(action) => onAction(row, action)} row={row} /></TableCell> : null}
             </TableRow>
           )) : (
             <TableRow>
-              <TableCell className="h-24 text-center text-muted-foreground" colSpan={canAct ? 7 : 6}>{t("sent.empty")}</TableCell>
+              <TableCell className="h-24 text-center text-muted-foreground" colSpan={canAct ? 7 : 6}>{empty}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -176,16 +205,24 @@ function SentTable({ rows, canAct, busyId, timeZone, onAction }: TableProps) {
   );
 }
 
-/** Send the package again, except a test, which goes again from the editor; turn the link off while it still works. */
-function SentRowMenu({ row, busy, onAction }: { row: PackageDelivery; busy: boolean; onAction: (action: PackageDeliveryAction) => void }) {
+/**
+ * A request: send it, after checking the address, or dismiss it. An email:
+ * send the package again, except a test, which goes again from the editor;
+ * turn the link off while it still works.
+ */
+function SentRowMenu({ row, busy, onAction }: { row: PackageDelivery; busy: boolean; onAction: (action: RowAction) => void }) {
   const { t } = useTranslation("packages");
-  const canResend = row.request !== "test";
-  const canTurnOff = row.linkState === "on";
-  if (!canResend && !canTurnOff) return null;
+  const requested = row.status === "requested";
+  const canResend = !requested && row.request !== "test";
+  const canTurnOff = !requested && row.linkState === "on";
+  if (!requested && !canResend && !canTurnOff) return null;
+  const label = requested ? t("sent.requestOptions", { packageName: row.packageName }) : t("sent.moreOptions", { recipient: row.recipientEmail ?? "" });
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button aria-label={t("sent.moreOptions", { recipient: row.recipientEmail })} disabled={busy} size="icon-sm" variant="ghost"><MoreHorizontal /></Button>} />
+      <DropdownMenuTrigger render={<Button aria-label={label} disabled={busy} size="icon-sm" variant="ghost"><MoreHorizontal /></Button>} />
       <DropdownMenuContent align="end" className="w-fit min-w-44 p-1">
+        {requested ? <DropdownMenuItem onClick={() => onAction("send")}><Send />{t("sent.sendRequest")}</DropdownMenuItem> : null}
+        {requested ? <DropdownMenuItem onClick={() => onAction("dismiss")} variant="destructive"><X />{t("sent.dismiss")}</DropdownMenuItem> : null}
         {canResend ? <DropdownMenuItem onClick={() => onAction("resend")}><Send />{t("sent.resend")}</DropdownMenuItem> : null}
         {canTurnOff ? <DropdownMenuItem onClick={() => onAction("turnLinkOff")} variant="destructive"><Unlink />{t("sent.turnLinkOff")}</DropdownMenuItem> : null}
       </DropdownMenuContent>

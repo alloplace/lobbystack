@@ -64,7 +64,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
     reason: {
       call: (sender, name, date) => `${sender} sent you ${name} because you asked for it on a call on ${date}.`,
       chat: (sender, name, date) => `${sender} sent you ${name} because you asked for it in a chat on their website on ${date}.`,
-      team: (sender, name) => `${sender} sent you ${name} again at your request.`,
+      team: (sender, name) => `${sender} sent you ${name} at your request.`,
       test: (sender, date) => `This test was sent from ${sender}'s dashboard on ${date}.`,
     },
     unsubscribeLead: (sender) => `To get no more of these emails from ${sender},`,
@@ -83,7 +83,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
     reason: {
       call: (sender, name, date) => `${sender} vous a envoyé ${name} à la suite de votre demande lors d'un appel le ${date}.`,
       chat: (sender, name, date) => `${sender} vous a envoyé ${name} à la suite de votre demande dans une discussion sur son site web le ${date}.`,
-      team: (sender, name) => `${sender} vous envoie de nouveau ${name} à votre demande.`,
+      team: (sender, name) => `${sender} vous envoie ${name} à votre demande.`,
       test: (sender, date) => `Ce test a été envoyé depuis le tableau de bord de ${sender} le ${date}.`,
     },
     unsubscribeLead: (sender) => `Pour ne plus recevoir ces courriels de ${sender},`,
@@ -102,7 +102,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
     reason: {
       call: (sender, name, date) => `${sender} le envió ${name} en respuesta a su solicitud en una llamada el ${date}.`,
       chat: (sender, name, date) => `${sender} le envió ${name} en respuesta a su solicitud en un chat de su sitio web el ${date}.`,
-      team: (sender, name) => `${sender} le volvió a enviar ${name} a solicitud suya.`,
+      team: (sender, name) => `${sender} le envió ${name} a solicitud suya.`,
       test: (sender, date) => `Esta prueba se envió desde el panel de ${sender} el ${date}.`,
     },
     unsubscribeLead: (sender) => `Para no recibir más estos correos de ${sender},`,
@@ -121,7 +121,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
     reason: {
       call: (_sender, name, date) => `Ovaj imejl ste dobili jer ste zatražili ${name} tokom poziva (${date}).`,
       chat: (_sender, name, date) => `Ovaj imejl ste dobili jer ste zatražili ${name} u četu na veb-sajtu (${date}).`,
-      team: (_sender, name) => `Ovaj imejl ste dobili jer ste zatražili ${name}, pa vam ga je tim ponovo poslao.`,
+      team: (_sender, name) => `Ovaj imejl ste dobili jer ste zatražili ${name}, pa vam ga je tim poslao.`,
       test: (_sender, date) => `Ovaj probni imejl je poslat sa kontrolne table (${date}).`,
     },
     unsubscribeLead: () => "Ako više ne želite ove imejlove,",

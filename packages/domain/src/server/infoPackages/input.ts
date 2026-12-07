@@ -1,10 +1,12 @@
 import {
+  cleanInfoPackageFirstName,
   isUuid,
   normalizeEmailAddress,
   unknownInfoPackageVariables,
   INFO_PACKAGE_AUDIENCES,
   INFO_PACKAGE_BODY_MAX_LENGTH,
   INFO_PACKAGE_CONTACT_LINE_MAX_LENGTH,
+  INFO_PACKAGE_FIRST_NAME_MAX_LENGTH,
   INFO_PACKAGE_ITEM_NAME_MAX_LENGTH,
   INFO_PACKAGE_LINK_DAYS_MAX,
   INFO_PACKAGE_MAILING_ADDRESS_MAX_LENGTH,
@@ -45,6 +47,13 @@ export type InfoPackagePatch = {
 };
 
 export type InfoPackageSettingsInput = { senderName: string; replyTo: string; mailingAddress: string; contactLine: string; privacyUrl: string | null };
+
+/**
+ * What the team's Send a package sends (docs/features/info-packages.md#sending-by-hand):
+ * the address it checked with the person, a first name or null for none, and
+ * a package or a request that wasn't sent, from a contact or a call.
+ */
+export type InfoPackageHandSendInput = { email: string; firstName?: string | null; packageId?: string; requestId?: string; contactId?: string; callId?: string };
 
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
@@ -144,4 +153,28 @@ export function readInfoPackageSettingsInput(body: unknown): InfoPackageSettings
     contactLine: readText(body.contactLine ?? "", "contactLine", INFO_PACKAGE_CONTACT_LINE_MAX_LENGTH),
     privacyUrl: readHttpsUrl(body.privacyUrl, "privacyUrl"),
   };
+}
+
+function readOptionalId(value: unknown, field: "packageId" | "requestId" | "contactId" | "callId"): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !isUuid(value)) throw failure(`${field} must be an ID.`, 400, `invalid_${field}`);
+  return value;
+}
+
+export function readInfoPackageHandSendInput(body: unknown): InfoPackageHandSendInput {
+  if (!isRecord(body)) throw failure("Send the address and the package.", 400, "invalid_body");
+  const email = readText(body.email ?? "", "email", 320);
+  if (!normalizeEmailAddress(email)) throw failure("That isn't an email address.", 400, "invalid_email");
+  const input: InfoPackageHandSendInput = { email };
+  if (body.firstName === null) input.firstName = null;
+  else if (body.firstName !== undefined) {
+    const typed = readText(body.firstName, "firstName", INFO_PACKAGE_FIRST_NAME_MAX_LENGTH);
+    // The email greets by this name, so one that isn't a name is refused rather than dropped.
+    input.firstName = typed ? cleanInfoPackageFirstName(typed) : null;
+    if (typed && !input.firstName) throw failure("A first name is letters, with spaces, hyphens or apostrophes between them.", 400, "invalid_firstName");
+  }
+  const ids = { packageId: readOptionalId(body.packageId, "packageId"), requestId: readOptionalId(body.requestId, "requestId"), contactId: readOptionalId(body.contactId, "contactId"), callId: readOptionalId(body.callId, "callId") };
+  if (!ids.packageId && !ids.requestId) throw failure("Choose a package to send.", 400, "invalid_package");
+  for (const [field, id] of Object.entries(ids)) if (id) input[field as keyof typeof ids] = id;
+  return input;
 }

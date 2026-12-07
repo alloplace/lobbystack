@@ -3,7 +3,7 @@
 Open one call to read the transcript, play or download the recording, follow the steps the call went through and close the follow-ups your AI receptionist took.
 
 - Where to find it: Sidebar > General > Calls > Select a call
-- Who can use it: Everyone on the team can open a call, read its transcript and play or download its recording. Owners, admins and schedulers can mark follow-ups done and select **Translate**, and only owners and admins can archive, restore and delete calls and block or unblock the caller's number.
+- Who can use it: Everyone on the team can open a call, read its transcript and play or download its recording. Owners, admins and schedulers can mark follow-ups done, select **Translate** and send info packages, and only owners and admins can archive, restore and delete calls and block or unblock the caller's number.
 - Address: `/calls/{callId}`
 
 Also known as: call page, transcript, call recording, download recording, follow-up, mark done, archive call, restore call, delete call, remove call, delete recording, delete transcript, block number, block caller, unblock number, spam caller, call events, callback, call ID, copy phone number, keypad, translation, translate call.
@@ -22,11 +22,12 @@ Use it to check how the receptionist handled a caller, to follow up on a message
 - **Caller**: The caller's name as the page title. Without a saved name, it shows their number or email address, or **Phone caller** or **Web caller** when the caller left no details. **Blocked** shows, with the date, while the caller's number is blocked, or **Blocked by your receptionist on** and the date when your receptionist blocked it after an abusive call. A call that was declined because its number was blocked shows **Blocked call**, even after the number is unblocked. **Archived** shows, with the date, when the call has been archived.
 - **Block number and Unblock number**: Owners and admins see **Block number** beside the caller's name on a phone call from a number the page shows, or **Unblock number** while that number is blocked. A call from a browser or from a hidden number has no number to block, so it has no button.
 - **Archive, Restore and Delete**: Owners and admins see **Archive** beside the caller's name, or **Restore** on an archived call, and **Delete**, which removes the call for good.
+- **Send a package**: Beside the caller's name, for everyone but viewers where the app offers info packages: opens a form to email the caller a package that is on, to an address you checked with them.
 
 ## What you see on the Call details screen (continued)
 
 - **Call events**: The steps the call went through, from left to right, each with its time when known: **Received**, **Connected**, **Transferred** when the receptionist tried to transfer the call, then **Completed** or **Failed**. **Failed** marks a call that was missed, busy, cancelled or couldn't start because of a technical problem, and **Transferred** has a red cross when the transfer didn't go through. A call from a blocked contact goes from **Received** straight to **Blocked**. A green check marks a step the call reached, a red cross a step that failed, and a grey circle a step not reached yet, such as **Completed** while the call is still going.
-- **Info packages emailed on this call**: Under the call events, when the receptionist emailed info packages on the call: each package, the address it went to and its status, such as **Sent** or **Delivered**. **Open the Sent tab** opens every package email. Calls that emailed none, and apps without info packages, don't show it.
+- **Info packages from this call**: Under the call events, when the call asked for info packages: each package, the address it went to and its status, such as **Sent** or **Delivered**. A package the caller asked for and didn't get, most often because the address wasn't clear, shows **Waiting for the team**, with **Send** for everyone but viewers. **Open the Sent tab** opens every package email. Calls that asked for none, and apps without info packages, don't show it.
 
 ## What you see on the Call details screen (continued)
 
