@@ -90,5 +90,8 @@
     "configLoad": "No se pudo cargar el widget.",
     "invalidKey": "Este widget no está disponible.",
     "originDenied": "Este sitio web no tiene permiso para cargar este widget."
+  },
+  "preview": {
+    "sampleQuestion": "¿Abren los sábados?"
   }
 }
