@@ -13,6 +13,7 @@ import { PageSurface } from "@/components/page-surface";
 import { SegmentedChoice } from "@/components/receptionists/audience-field";
 import { useReceptionistChoices } from "@/components/receptionists/receptionist-choices";
 import { ReceptionistMultiSelect } from "@/components/receptionists/receptionist-multi-select";
+import { RequiredMark, RequiredNote } from "@/components/required-mark";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,10 +38,10 @@ import { usePackageMarks } from "./use-package-marks";
 // work, whether files are attached too, and which receptionists offer it
 // (docs/features/info-packages.md). As a long
 // form it repeats its buttons at the bottom. Owners and admins change it;
-// the rest of the team reads it. What keeps the package from being sent is
-// listed in red at the top and marked in red on each field, from the draft as
-// it is typed (use-package-marks.ts), and a refused save marks the field it
-// names.
+// the rest of the team reads it. What it can't be saved or sent without has a
+// red asterisk. What keeps the package from being sent is listed in red at the
+// top and marked in red on each field, from the draft as it is typed
+// (use-package-marks.ts), and a refused save marks the field it names.
 
 type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; items: DraftItem[] };
 
@@ -237,8 +238,9 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
         </div>
         {actions}
         {issues.length ? <IssuesAlert issues={issues} missing={settingsNow ? missingSettings(settingsNow) : null} onGo={focusField} ref={issuesRef} unsaved={settingsNow ? !settingsNow.saved : false} /> : null}
+        <RequiredNote text={t("fields.requiredNote")} />
         <DetailsCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} />
-        <EditorCard description={t("editor.filesDescription")} title={t("editor.files")}>
+        <EditorCard description={t("editor.filesDescription")} required title={t("editor.files")}>
           <div className="flex flex-col gap-2" id={fieldId("items")}>
             <PackageItemsField businessId={businessId} describedBy={marks.items ? `${fieldId("items")}-error` : undefined} disabled={fieldsLocked} invalid={Boolean(marks.items)} items={draft.items} onChange={setItems} />
             {marks.items ? <FieldError id={`${fieldId("items")}-error`}>{marks.items}</FieldError> : null}
@@ -274,7 +276,7 @@ type IssuesAlertProps = { issues: PackageIssue[]; missing: RequiredSetting[] | n
 
 /**
  * What keeps the package from being sent, in red at the top: each item takes
- * the cursor to its field, and the sending settings, on the Info packages
+ * the cursor to its field, and the sending settings, on the Autoresponders
  * page, are named and linked.
  */
 function IssuesAlert({ issues, missing, unsaved, onGo, ref }: IssuesAlertProps) {
@@ -307,11 +309,12 @@ function IssuesAlert({ issues, missing, unsaved, onGo, ref }: IssuesAlertProps) 
   );
 }
 
-function EditorCard({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+/** A card of the editor; a required one, as Files and links, has a red asterisk after its title. */
+function EditorCard({ title, description, required = false, children }: { title: string; description?: string; required?: boolean; children: ReactNode }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle>{title}{required ? <RequiredMark className="ml-1" /> : null}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
       <CardContent className="grid gap-5">{children}</CardContent>
@@ -337,8 +340,8 @@ function DetailsCard({ draft, onChange, disabled, fieldId, marks }: SectionProps
   return (
     <EditorCard description={t("editor.detailsDescription")} title={t("editor.details")}>
       <Field data-invalid={Boolean(marks.name) || undefined}>
-        <FieldLabel htmlFor={fieldId("name")}>{t("editor.name")}</FieldLabel>
-        <Input disabled={disabled} id={fieldId("name")} maxLength={INFO_PACKAGE_NAME_MAX_LENGTH} onChange={(event) => onChange({ name: event.target.value })} value={draft.name} {...markProps("name", fieldId, marks)} />
+        <FieldLabel htmlFor={fieldId("name")}>{t("editor.name")}<RequiredMark className="-ml-1" /></FieldLabel>
+        <Input aria-required disabled={disabled} id={fieldId("name")} maxLength={INFO_PACKAGE_NAME_MAX_LENGTH} onChange={(event) => onChange({ name: event.target.value })} value={draft.name} {...markProps("name", fieldId, marks)} />
         <Mark field="name" fieldId={fieldId} marks={marks} />
       </Field>
       <Field>
@@ -367,8 +370,8 @@ function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPre
   return (
     <EditorCard description={t("editor.emailDescription")} title={t("editor.email")}>
       <Field data-invalid={Boolean(marks.subject) || undefined}>
-        <FieldLabel htmlFor={fieldId("subject")}>{t("editor.subject")}</FieldLabel>
-        <Input disabled={disabled} id={fieldId("subject")} maxLength={INFO_PACKAGE_SUBJECT_MAX_LENGTH} onChange={(event) => onChange({ emailSubject: event.target.value })} value={draft.emailSubject} {...markProps("subject", fieldId, marks)} />
+        <FieldLabel htmlFor={fieldId("subject")}>{t("editor.subject")}<RequiredMark className="-ml-1" /></FieldLabel>
+        <Input aria-required disabled={disabled} id={fieldId("subject")} maxLength={INFO_PACKAGE_SUBJECT_MAX_LENGTH} onChange={(event) => onChange({ emailSubject: event.target.value })} value={draft.emailSubject} {...markProps("subject", fieldId, marks)} />
         <Mark field="subject" fieldId={fieldId} marks={marks} />
       </Field>
       <Field data-invalid={Boolean(marks.body) || undefined}>
@@ -402,10 +405,10 @@ function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPre
       <div className="grid gap-5 md:grid-cols-2">
         <Field data-invalid={Boolean(marks.linkDays) || undefined}>
           <FieldContent>
-            <FieldLabel htmlFor={fieldId("linkDays")}>{t("editor.linkDays")}</FieldLabel>
+            <FieldLabel htmlFor={fieldId("linkDays")}>{t("editor.linkDays")}<RequiredMark className="-ml-1" /></FieldLabel>
             <FieldDescription>{t("editor.linkDaysHint", { max: INFO_PACKAGE_LINK_DAYS_MAX })}</FieldDescription>
           </FieldContent>
-          <Input className="w-28" disabled={disabled} id={fieldId("linkDays")} inputMode="numeric" max={INFO_PACKAGE_LINK_DAYS_MAX} min={1} onChange={(event) => onChange({ linkDays: event.target.value })} type="number" value={draft.linkDays} {...markProps("linkDays", fieldId, marks)} />
+          <Input aria-required className="w-28" disabled={disabled} id={fieldId("linkDays")} inputMode="numeric" max={INFO_PACKAGE_LINK_DAYS_MAX} min={1} onChange={(event) => onChange({ linkDays: event.target.value })} type="number" value={draft.linkDays} {...markProps("linkDays", fieldId, marks)} />
           <Mark field="linkDays" fieldId={fieldId} marks={marks} />
         </Field>
         <Field orientation="horizontal">
@@ -436,7 +439,7 @@ function AudienceCard({ draft, onChange, disabled, businessId, fieldId, marks }:
       {draft.audience === "selected" || marks.receptionists ? (
         <div className="flex flex-col gap-2" id={fieldId("receptionists")}>
           {draft.audience === "selected" ? (
-            <ReceptionistMultiSelect alwaysShow className="w-full" describedBy={marks.receptionists ? `${fieldId("receptionists")}-error` : undefined} disabled={disabled} hideLabel invalid={Boolean(marks.receptionists)} label={t("editor.receptionists")} onChange={(receptionistIds) => onChange({ receptionistIds })} receptionists={choices.receptionists} value={draft.receptionistIds} />
+            <ReceptionistMultiSelect alwaysShow className="w-full" describedBy={marks.receptionists ? `${fieldId("receptionists")}-error` : undefined} disabled={disabled} invalid={Boolean(marks.receptionists)} label={t("editor.receptionists")} onChange={(receptionistIds) => onChange({ receptionistIds })} receptionists={choices.receptionists} required value={draft.receptionistIds} />
           ) : null}
           <Mark field="receptionists" fieldId={fieldId} marks={marks} />
         </div>

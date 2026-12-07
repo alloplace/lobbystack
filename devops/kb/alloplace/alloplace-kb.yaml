@@ -130,7 +130,7 @@ knowledge:
     - path: screens/survey-results.md
       title: "Screen guide: Survey results"
     - path: screens/info-packages.md
-      title: "Screen guide: Info packages"
+      title: "Screen guide: Autoresponders"
     - path: screens/info-package-editor.md
       title: "Screen guide: Info package editor"
     - path: screens/analytics.md

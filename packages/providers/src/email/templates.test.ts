@@ -138,9 +138,9 @@ describe("alerts", () => {
     expect(html).toContain('<html lang="en">');
   });
 
-  it("open Info packages for a package email alert, and name it in the footer", () => {
+  it("open Autoresponders, the page of info packages, for a package email alert, and name it in the footer", () => {
     const { text } = alert({ message: "Package emails are paused.", eventKind: "infoPackages", businessName: "Maple Dental", appUrl: base }, "Package emails are paused");
-    expect(text).toContain(`Open Info packages:\n${base}/agent/packages\n\n`);
+    expect(text).toContain(`Open Autoresponders:\n${base}/agent/packages\n\n`);
     expect(text).toContain("email alerts on for info package emails at Maple Dental");
   });
 

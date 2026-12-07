@@ -6,7 +6,7 @@ import { requirePackagesEnabled } from "@/lib/packages-setting";
 
 export const dynamic = "force-dynamic";
 
-// The business's info packages, for the Info packages page
+// The business's info packages, for the Autoresponders page
 // (docs/features/info-packages.md). GET lists the ones in use, newest first,
 // or the archived ones with ?view=archived, with what the plan allows and what
 // the business uses of it. Anyone on the team reads them; owners and admins

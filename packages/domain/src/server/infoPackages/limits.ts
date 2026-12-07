@@ -49,7 +49,7 @@ export async function requireInfoPackageStorageRoom(tx: DatabaseTransaction, bus
   }
 }
 
-/** What the business uses of its plan's package limits, for the Info packages page and Settings > Usage. */
+/** What the business uses of its plan's package limits, for the Autoresponders page and Settings > Usage. */
 export type InfoPackageUsage = { limits: InfoPackageLimitsView; packages: number; storageBytes: number; emailsThisMonth: number };
 
 export async function loadInfoPackageUsageInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<InfoPackageUsage> {

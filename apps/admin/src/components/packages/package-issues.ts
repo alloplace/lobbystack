@@ -54,7 +54,7 @@ export function blocksTest(issue: PackageIssue): boolean {
   return issue !== "no_receptionists";
 }
 
-/** The field each issue is fixed in; the settings are fixed on the Info packages page. */
+/** The field each issue is fixed in; the settings are fixed on the Autoresponders page. */
 export const ISSUE_FIELDS: Partial<Record<PackageIssue, PackageField>> = { no_items: "items", no_subject: "subject", no_receptionists: "receptionists" };
 
 /** Whether a link's days are a whole number the server keeps: 1 to the most. */
@@ -141,5 +141,5 @@ export function isNotReady(error: unknown): boolean {
   return code === "info_package_not_ready" || code === "info_package_incomplete";
 }
 
-/** Where the sending settings are, on the Info packages page. */
+/** Where the sending settings are, on the Autoresponders page. */
 export const SENDING_SETTINGS_ANCHOR = "sending-settings";

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-// The info packages switch, PACKAGES_ENABLED, shows the sidebar's Info packages
+// The info packages switch, PACKAGES_ENABLED, shows the sidebar's Autoresponders
 // link and its pages, lets receptionists offer packages and lets the worker send
 // them (docs/features/info-packages.md#switch-info-packages-on). It reaches the
 // admin and the worker however a deployment starts them, the same on both, and
@@ -36,7 +36,7 @@ describe("the info packages switch", () => {
     expect(compose.match(/PACKAGE_EMAIL_FROM: \$\{PACKAGE_EMAIL_FROM:-\}/g)).toHaveLength(1);
   });
 
-  it("is on for the journeys' server, whose package journeys open the Info packages page from the sidebar", () => {
+  it("is on for the journeys' server, whose package journeys open the Autoresponders page from the sidebar", () => {
     expect(read("apps/admin/playwright.config.ts")).toContain('PACKAGES_ENABLED: "true"');
   });
 });

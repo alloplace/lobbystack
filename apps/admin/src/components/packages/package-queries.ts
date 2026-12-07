@@ -2,7 +2,7 @@ import type { InfoPackageAudience, InfoPackageStatus, InfoPackageTranslations } 
 
 import { requestJson } from "@/lib/request-json";
 
-// What the Info packages pages read from /api/packages and
+// What the Autoresponders pages read from /api/packages and
 // /api/package-settings, the addresses they call and the keys their queries
 // are cached under (docs/features/info-packages.md).
 

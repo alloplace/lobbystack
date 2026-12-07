@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { INFO_PACKAGE_NAME_MAX_LENGTH, INFO_PACKAGE_OFFER_WHEN_MAX_LENGTH } from "@lobbystack/shared";
 
+import { RequiredMark, RequiredNote } from "@/components/required-mark";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -17,8 +18,9 @@ import { requestJson } from "@/lib/request-json";
 import { packageErrorMessage } from "./package-errors";
 import { packageEditorPath, packageListsQueryKey, packagesUrl, type PackageDetail } from "./package-queries";
 
-// Adds a package from the Info packages page: a name and when to offer it.
-// It saves a draft no receptionist offers and opens the editor on it.
+// Adds a package from the Autoresponders page: a name, marked with a red
+// asterisk as required, and when to offer it. It saves a draft no
+// receptionist offers and opens the editor on it.
 
 type Props = { businessId: string; open: boolean; onOpenChange: (open: boolean) => void };
 
@@ -62,12 +64,13 @@ export function NewPackageDialog({ businessId, open, onOpenChange }: Props) {
             <DialogTitle>{t("create.title")}</DialogTitle>
             <DialogDescription>{t("create.description")}</DialogDescription>
           </DialogHeader>
+          <RequiredNote className="-mt-3" text={t("fields.requiredNote")} />
           <Field data-invalid={missing || undefined}>
             <FieldContent>
-              <FieldLabel htmlFor={`${id}-name`}>{t("editor.name")}</FieldLabel>
+              <FieldLabel htmlFor={`${id}-name`}>{t("editor.name")}<RequiredMark className="-ml-1" /></FieldLabel>
               <FieldDescription>{t("create.nameHint")}</FieldDescription>
             </FieldContent>
-            <Input aria-invalid={missing || undefined} id={`${id}-name`} maxLength={INFO_PACKAGE_NAME_MAX_LENGTH} onChange={(event) => setName(event.target.value)} value={name} />
+            <Input aria-invalid={missing || undefined} aria-required id={`${id}-name`} maxLength={INFO_PACKAGE_NAME_MAX_LENGTH} onChange={(event) => setName(event.target.value)} value={name} />
             {missing ? <FieldError>{t("create.nameMissing")}</FieldError> : null}
           </Field>
           <Field>

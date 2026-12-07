@@ -1,4 +1,4 @@
-// What the Info packages pages say when the server refuses a change, by the
+// What the Autoresponders pages say when the server refuses a change, by the
 // code it sends, as keys in the packages namespace. The server's own words are
 // English, so a code the pages don't know gets a general message, with the
 // error ID a logged failure came with.

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { cleanInfoPackageFirstName, INFO_PACKAGE_FIRST_NAME_MAX_LENGTH } from "@lobbystack/shared";
 
+import { RequiredMark, RequiredNote } from "@/components/required-mark";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -24,7 +25,8 @@ import { fetchPackages, packageDeliveriesQueryKey, packageListQueryKey, packageL
 // limits as the receptionist's. From a contact's or a call's page it sends any
 // package that is on; for a request that wasn't sent, the package the caller
 // asked for, to the address heard on the call once someone has checked it.
-// Everyone on the team but viewers.
+// Everyone on the team but viewers. The package and the address carry a red
+// asterisk as required.
 
 export type SendPackageTarget =
   | { kind: "request"; request: PackageDelivery }
@@ -112,6 +114,7 @@ export function SendPackageDialog({ businessId, target, open, onOpenChange }: Pr
             <DialogTitle>{request ? t("send.requestTitle", { packageName: request.packageName }) : t("send.title")}</DialogTitle>
             <DialogDescription>{t("send.description")}</DialogDescription>
           </DialogHeader>
+          <RequiredNote className="-mt-3" text={t("fields.requiredNote")} />
           {request ? null : listFailed ? (
             <div className="flex flex-wrap items-center gap-2 text-sm text-destructive" role="alert">
               {t("send.packagesUnavailable")}
@@ -121,8 +124,8 @@ export function SendPackageDialog({ businessId, target, open, onOpenChange }: Pr
             <p className="text-sm text-muted-foreground">{t("send.noPackages")} <Link className="underline underline-offset-4" href={PACKAGES_PATH}>{t("send.openPackages")}</Link></p>
           ) : (
             <Field data-invalid={packageMissing || undefined}>
-              <FieldLabel htmlFor={`${id}-package`}>{t("send.package")}</FieldLabel>
-              <NativeSelect aria-invalid={packageMissing || undefined} className="w-full" disabled={packages.isPending} id={`${id}-package`} onChange={(event) => setPackageId(event.target.value)} value={packageId}>
+              <FieldLabel htmlFor={`${id}-package`}>{t("send.package")}<RequiredMark className="-ml-1" /></FieldLabel>
+              <NativeSelect aria-invalid={packageMissing || undefined} aria-required className="w-full" disabled={packages.isPending} id={`${id}-package`} onChange={(event) => setPackageId(event.target.value)} value={packageId}>
                 <NativeSelectOption value="">{t("send.choosePackage")}</NativeSelectOption>
                 {choices.map((row) => <NativeSelectOption key={row.id} value={row.id}>{row.name}</NativeSelectOption>)}
               </NativeSelect>
@@ -131,10 +134,10 @@ export function SendPackageDialog({ businessId, target, open, onOpenChange }: Pr
           )}
           <Field data-invalid={emailInvalid || undefined}>
             <FieldContent>
-              <FieldLabel htmlFor={`${id}-email`}>{t("send.email")}</FieldLabel>
+              <FieldLabel htmlFor={`${id}-email`}>{t("send.email")}<RequiredMark className="-ml-1" /></FieldLabel>
               <FieldDescription>{request ? t(request.recipientEmail ? "send.emailHeard" : "send.emailUnclear") : t("send.emailHint")}</FieldDescription>
             </FieldContent>
-            <Input aria-invalid={emailInvalid || undefined} autoComplete="off" className="ph-mask" id={`${id}-email`} inputMode="email" maxLength={320} onChange={(event) => setEmail(event.target.value)} type="email" value={email} />
+            <Input aria-invalid={emailInvalid || undefined} aria-required autoComplete="off" className="ph-mask" id={`${id}-email`} inputMode="email" maxLength={320} onChange={(event) => setEmail(event.target.value)} type="email" value={email} />
             {emailInvalid ? <FieldError>{t("send.emailInvalid")}</FieldError> : null}
           </Field>
           <Field data-invalid={firstNameInvalid || undefined}>

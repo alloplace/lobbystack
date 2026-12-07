@@ -20,11 +20,11 @@ const WENT_OUT = ["sent", "delivered", "bounced", "complained"] as const;
 const PAUSE_ALERTS: Record<InfoPackagePauseReason, { subject: string; body: string }> = {
   bounces: {
     subject: "Package emails are paused: too many bounced",
-    body: `More than ${INFO_PACKAGE_PAUSE_RULES.bounceShare * 100}% of your info package emails from the last ${INFO_PACKAGE_PAUSE_RULES.bounceWindowDays} days bounced, so the AI receptionist stopped offering and sending packages. An address that bounces was often misheard or mistyped. Look over the Sent tab under Info packages, then choose Resume sending on the Info packages page.`,
+    body: `More than ${INFO_PACKAGE_PAUSE_RULES.bounceShare * 100}% of your info package emails from the last ${INFO_PACKAGE_PAUSE_RULES.bounceWindowDays} days bounced, so the AI receptionist stopped offering and sending packages. An address that bounces was often misheard or mistyped. Look over the Sent tab under Autoresponders, then choose Resume sending on the Autoresponders page.`,
   },
   complaints: {
     subject: "Package emails are paused: marked as spam",
-    body: `${INFO_PACKAGE_PAUSE_RULES.complaints} of your info package emails from the last ${INFO_PACKAGE_PAUSE_RULES.complaintWindowDays} days were marked as spam, so the AI receptionist stopped offering and sending packages. Check that each package goes only to people who ask for it, and look over the Sent tab under Info packages, then choose Resume sending on the Info packages page.`,
+    body: `${INFO_PACKAGE_PAUSE_RULES.complaints} of your info package emails from the last ${INFO_PACKAGE_PAUSE_RULES.complaintWindowDays} days were marked as spam, so the AI receptionist stopped offering and sending packages. Check that each package goes only to people who ask for it, and look over the Sent tab under Autoresponders, then choose Resume sending on the Autoresponders page.`,
   },
 };
 

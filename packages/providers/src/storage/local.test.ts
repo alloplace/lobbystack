@@ -49,7 +49,8 @@ describe("LocalStorageProvider", () => {
 
   it("signs a download as of a given time, the same link each time, valid from then", async () => {
     const storage = await provider();
-    const signedAt = new Date("2026-12-06T20:00:00Z");
+    // An hour ago, in whole seconds. A fixed date stopped working once its day-long link expired.
+    const signedAt = new Date((Math.floor(Date.now() / 1000) - 3_600) * 1000);
     const first = await storage.createDownloadUrl({ key: "business/package/object/guide.pdf", expiresInSeconds: 86_400, signedAt });
     expect(await storage.createDownloadUrl({ key: "business/package/object/guide.pdf", expiresInSeconds: 86_400, signedAt })).toBe(first);
     expect(storage.verifyToken(new URL(first).searchParams.get("token")!, "download")).toMatchObject({ expiresAt: signedAt.getTime() / 1000 + 86_400 });

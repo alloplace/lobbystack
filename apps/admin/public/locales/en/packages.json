@@ -8,7 +8,7 @@
       "archived": "Archived packages"
     },
     "new": "New package",
-    "navLabel": "Info packages views",
+    "navLabel": "Autoresponders views",
     "tabs": {
       "library": "Packages",
       "sent": "Sent"
@@ -182,14 +182,15 @@
     "no_subject": "Write the email's subject.",
     "no_items": "Add at least one file or link.",
     "no_receptionists": "Choose at least one receptionist.",
-    "settings_incomplete": "Fill in the sending settings on the Info packages page.",
+    "settings_incomplete": "Fill in the sending settings on the Autoresponders page.",
     "settings_unsaved": "Save the sending settings. Until you save them, they only show suggestions.",
     "settings_missing": "Fill in these sending settings: {{fields}}."
   },
   "fields": {
     "nameMissing": "Give the package a name.",
     "itemName": "Give each file and link a name.",
-    "linkDays": "Enter a whole number of days from 1 to {{max}}."
+    "linkDays": "Enter a whole number of days from 1 to {{max}}.",
+    "requiredNote": "Fields marked * are required."
   },
   "sent": {
     "intro": "Every package email: who got which package, from which call or chat, and whether it arrived. A package a caller asked for and didn't get waits here for the team. Sends are kept for {{days}} days.",
@@ -346,7 +347,7 @@
     "choosePackage": "Choose a package",
     "packageMissing": "Choose the package to send.",
     "noPackages": "No package is on yet.",
-    "openPackages": "Open Info packages",
+    "openPackages": "Open Autoresponders",
     "packagesUnavailable": "The packages couldn't be loaded.",
     "retry": "Try again",
     "email": "Email address",

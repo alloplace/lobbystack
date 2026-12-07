@@ -238,7 +238,7 @@
       "description": "Les questions auxquelles votre réceptionniste n'a pas su répondre. Chaque réponse devient une connaissance qu'elle utilise ensuite."
     },
     "packages": {
-      "title": "Lots d'information",
+      "title": "Réponses automatiques",
       "description": "Des fichiers et des liens que votre réceptionniste envoie par courriel aux personnes qui les demandent."
     },
     "services": {
