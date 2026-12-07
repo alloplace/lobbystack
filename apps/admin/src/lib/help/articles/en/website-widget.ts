@@ -21,7 +21,7 @@ const article: HelpArticle = {
     { name: "New widget", description: "The button above the list that opens the **New widget** dialog. When creating new widgets isn't available for the business, owners and admins see the notice **New website widgets are not available yet** instead. Widgets you already have keep working, and you can still change or pause them." },
     { name: "Copy code", description: "The button on each row, which copies the widget's **Chat widget code** or its **Talk button code**, as you choose. A message at the bottom of the screen says which one was copied. A revoked widget has no code." },
     { name: "More options", description: "The button with three dots on each row. It holds **Edit**, or **View** for people who can't change widgets, **Duplicate**, **Pause** or **Resume**, and **Revoke…**. In the list on a phone or in a narrow window, it also holds the two codes." },
-    { name: "Your widget is ready", description: "What the **New widget** dialog shows once the widget is created: its code, with a choice of the **Chat widget** or the **Talk button only**, **Copy code**, **Change look and options**, which opens the widget's **Look** tab, and **Done**." },
+    { name: "Your widget is ready", description: "What the **New widget** dialog shows once the widget is created: its two codes, for the **Chat widget** and for the **Talk button only**, one under the other, each with its own **Copy code**, then **Change look and options**, which opens the widget's **Look** tab, and **Done**." },
     { name: "Widget dialog", description: "Opens when you select a widget. Its top shows the widget's name, its status, the date it was last used and its websites, and the same **More options** button as its row. Its settings are on four tabs, **General**, **Look**, **Chat options** and **Install**, and **Look** and **Chat options** show a **Preview** of the chat beside their fields. Its bottom shows **Unsaved changes** once you change something, with **Cancel** and **Save changes**. Closing it with unsaved changes asks first, with **Discard changes** and **Keep editing**, and so do your browser's Back button and leaving the page. Back closes the dialog and keeps you on this screen. The address of the page with a widget open opens that widget, to bookmark or to send to someone on your team." },
     { name: "Your alerts for website chats", description: "At the bottom of the screen: your own **Email** and **SMS** switches, the same ones as on the **Notifications** screen, and the alerts below them. While a channel is off, its column disappears and you get nothing that way. These save as soon as you change them." },
   ],
@@ -70,10 +70,11 @@ const article: HelpArticle = {
     },
     {
       title: "Install",
-      description: "The widget's code, also shown when the widget is created.",
+      description: "The widget's two codes, one under the other, also shown when the widget is created. Put one or the other on a page, not both.",
       fields: [
-        { name: "What to put on your website", description: "**Chat widget**, a chat button in a corner of the page, or **Talk button only**, a **Talk to us** button that calls your receptionist from the visitor's browser, without the chat. The code below changes with your choice." },
-        { name: "Copy code", description: "Copies the code shown. The button reads **Copied**. If your browser doesn't allow it, a message says so: select the code and copy it yourself." },
+        { name: "Chat widget", description: "The code for a chat button in a corner of the page. Visitors chat with your receptionist and can call it from the chat." },
+        { name: "Talk button only", description: "The code for a **Talk to us** button alone, which calls your receptionist from the visitor's browser, without the chat." },
+        { name: "Copy code", description: "Each code has its own. It copies that code, and the button reads **Copied**. If your browser doesn't allow it, a message under the code says so: select the code and copy it yourself." },
       ],
     },
     {
@@ -102,7 +103,7 @@ const article: HelpArticle = {
         "Enter a **Name**, such as the website's name, or leave it empty to use the website's.",
         "In **Allowed websites**, type your website's address, such as `example.com`, and press Enter. Add every address the website uses, such as the one with `www.` too.",
         "Select **Create widget**.",
-        "Under **Your widget is ready**, keep **Chat widget**, select **Copy code**, then select **Done**, or **Change look and options** to set the widget's color and words first.",
+        "Under **Your widget is ready**, select **Copy code** beside **Chat widget**, then select **Done**, or **Change look and options** to set the widget's color and words first.",
         "Paste the code into every page that should show the chat, or into the place your website builder takes custom code for all pages, and publish your website.",
         "Open your website, select the chat button and send a test message. The chat shows on the **Messages** screen.",
       ],
@@ -111,7 +112,7 @@ const article: HelpArticle = {
       title: "Put only a Talk button on your website",
       steps: [
         "Create a widget as in **Put a chat on your website**, or use one you already have. Its **Allowed websites** must list your website.",
-        "Select **Copy code** on the widget's row, then **Talk button code**. Or open the widget, select the **Install** tab, choose **Talk button only** and select **Copy code**.",
+        "Select **Copy code** on the widget's row, then **Talk button code**. Or open the widget, select the **Install** tab and select **Copy code** beside **Talk button only**.",
         "Paste the code into every page that should show the button, in place of the chat widget's code where a page has it, and publish your website.",
         "Open your website, select **Talk to us** and allow the microphone when your browser asks. Your receptionist answers, and the call shows on the **Calls** screen.",
       ],

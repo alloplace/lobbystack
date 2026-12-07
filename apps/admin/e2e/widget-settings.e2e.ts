@@ -120,16 +120,18 @@ test("the sidebar opens widget settings, where an owner creates a widget in a di
     expect((await createdKey).ok()).toBe(true);
     const ready = page.getByRole("dialog", { name: settings.widget.ready.title, exact: true });
     await expect(ready).toBeVisible();
-    // The chat's code first, the Talk button's a click away.
+    // Both codes at once, one under the other, each with its own Copy code: no switch between them.
     const snippet = await ready.getByLabel(settings.widget.install.chatCode, { exact: true }).innerText();
     const widgetKey = /key=(wk_live_[^"&]+)/.exec(snippet)?.[1] ?? "";
     expect(widgetKey).toMatch(/^wk_live_/);
     expect(snippet).toContain(`/embed.js?key=${widgetKey}"`);
     expect(snippet).toContain(`data-widget-key="${widgetKey}"`);
-    await ready.getByRole("button", { name: settings.widget.install.talk, exact: true }).click();
     const talkSnippet = await ready.getByLabel(settings.widget.install.talkCode, { exact: true }).innerText();
     expect(talkSnippet).toContain(`/embed.js?key=${widgetKey}&mode=talk"`);
     expect(talkSnippet).toContain(`data-mode="talk"`);
+    await expect(ready.getByRole("button", { name: `${settings.widget.install.copy} ${settings.widget.install.chat}`, exact: true })).toBeVisible();
+    await expect(ready.getByRole("button", { name: `${settings.widget.install.copy} ${settings.widget.install.talk}`, exact: true })).toBeVisible();
+    await expect(ready.getByRole("button", { name: settings.widget.install.talk, exact: true })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("widget-settings-created.png") });
 
     // From there to its look, which saves with the rest of the widget.
@@ -220,7 +222,6 @@ test("the sidebar opens widget settings, where an owner creates a widget in a di
     await openWidget(settings.widget.edit.tabs.install);
     const savedSnippet = (await editor.getByLabel(settings.widget.install.chatCode, { exact: true }).innerText()).trim();
     expect(savedSnippet).toBe(snippet.trim());
-    await editor.getByRole("button", { name: settings.widget.install.talk, exact: true }).click();
     const savedTalkSnippet = (await editor.getByLabel(settings.widget.install.talkCode, { exact: true }).innerText()).trim();
     expect(savedTalkSnippet).toBe(talkSnippet.trim());
     await editor.screenshot({ path: testInfo.outputPath("widget-settings-editor.png") });

@@ -115,8 +115,8 @@
     },
     "ready": {
       "title": "Your widget is ready",
-      "description": "Copy its code to put it on {{website}}. You can copy it again any time from the widget list.",
-      "descriptionAny": "Copy its code to put it on your website. You can copy it again any time from the widget list.",
+      "description": "Copy one of its codes to put it on {{website}}. You can copy them again any time from the widget list.",
+      "descriptionAny": "Copy one of its codes to put it on your website. You can copy them again any time from the widget list.",
       "customize": "Change look and options",
       "done": "Done"
     },
@@ -143,7 +143,6 @@
       "visitorLanguage": "Shown in your language. Each visitor sees the chat in theirs."
     },
     "install": {
-      "choose": "What to put on your website",
       "chat": "Chat widget",
       "talk": "Talk button only",
       "chatHint": "A chat bubble in the corner of the page. Visitors chat with your receptionist and can call it from the chat.",
@@ -153,8 +152,8 @@
       "copy": "Copy code",
       "copied": "Copied",
       "copyFailed": "The code couldn't be copied. Select it and copy it yourself.",
-      "where": "Paste it into every page of {{website}}, just before the closing body tag. Use one code or the other on a page, not both.",
-      "whereAny": "Paste it into every page of your website, just before the closing body tag. Use one code or the other on a page, not both.",
+      "where": "Paste the code you copy into every page of {{website}}, just before the closing body tag. Use one code or the other on a page, not both.",
+      "whereAny": "Paste the code you copy into every page of your website, just before the closing body tag. Use one code or the other on a page, not both.",
       "noCode": "This widget was created before codes were saved, so its code can't be shown. Create a new widget to get one you can copy any time."
     },
     "fields": {

@@ -29,7 +29,7 @@ The bottom of the screen holds your own alerts for website chats. Each person on
 - **New widget**: The button above the list that opens the **New widget** dialog. When creating new widgets isn't available for the business, owners and admins see the notice **New website widgets are not available yet** instead. Widgets you already have keep working, and you can still change or pause them.
 - **Copy code**: The button on each row, which copies the widget's **Chat widget code** or its **Talk button code**, as you choose. A message at the bottom of the screen says which one was copied. A revoked widget has no code.
 - **More options**: The button with three dots on each row. It holds **Edit**, or **View** for people who can't change widgets, **Duplicate**, **Pause** or **Resume**, and **Revoke…**. In the list on a phone or in a narrow window, it also holds the two codes.
-- **Your widget is ready**: What the **New widget** dialog shows once the widget is created: its code, with a choice of the **Chat widget** or the **Talk button only**, **Copy code**, **Change look and options**, which opens the widget's **Look** tab, and **Done**.
+- **Your widget is ready**: What the **New widget** dialog shows once the widget is created: its two codes, for the **Chat widget** and for the **Talk button only**, one under the other, each with its own **Copy code**, then **Change look and options**, which opens the widget's **Look** tab, and **Done**.
 
 ## What you see on the Website widget screen (continued)
 
@@ -82,10 +82,11 @@ What the chat asks visitors, and whether your team can join it. The **Preview** 
 
 ## Install, on the Website widget screen
 
-The widget's code, also shown when the widget is created.
+The widget's two codes, one under the other, also shown when the widget is created. Put one or the other on a page, not both.
 
-- **What to put on your website**: **Chat widget**, a chat button in a corner of the page, or **Talk button only**, a **Talk to us** button that calls your receptionist from the visitor's browser, without the chat. The code below changes with your choice.
-- **Copy code**: Copies the code shown. The button reads **Copied**. If your browser doesn't allow it, a message says so: select the code and copy it yourself.
+- **Chat widget**: The code for a chat button in a corner of the page. Visitors chat with your receptionist and can call it from the chat.
+- **Talk button only**: The code for a **Talk to us** button alone, which calls your receptionist from the visitor's browser, without the chat.
+- **Copy code**: Each code has its own. It copies that code, and the button reads **Copied**. If your browser doesn't allow it, a message under the code says so: select the code and copy it yourself.
 
 ## Channels, on the Website widget screen
 
@@ -108,14 +109,14 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 2. Enter a **Name**, such as the website's name, or leave it empty to use the website's.
 3. In **Allowed websites**, type your website's address, such as `example.com`, and press Enter. Add every address the website uses, such as the one with `www.` too.
 4. Select **Create widget**.
-5. Under **Your widget is ready**, keep **Chat widget**, select **Copy code**, then select **Done**, or **Change look and options** to set the widget's color and words first.
+5. Under **Your widget is ready**, select **Copy code** beside **Chat widget**, then select **Done**, or **Change look and options** to set the widget's color and words first.
 6. Paste the code into every page that should show the chat, or into the place your website builder takes custom code for all pages, and publish your website.
 7. Open your website, select the chat button and send a test message. The chat shows on the **Messages** screen.
 
 ## How to put only a Talk button on your website, on the Website widget screen
 
 1. Create a widget as in **Put a chat on your website**, or use one you already have. Its **Allowed websites** must list your website.
-2. Select **Copy code** on the widget's row, then **Talk button code**. Or open the widget, select the **Install** tab, choose **Talk button only** and select **Copy code**.
+2. Select **Copy code** on the widget's row, then **Talk button code**. Or open the widget, select the **Install** tab and select **Copy code** beside **Talk button only**.
 3. Paste the code into every page that should show the button, in place of the chat widget's code where a page has it, and publish your website.
 4. Open your website, select **Talk to us** and allow the microphone when your browser asks. Your receptionist answers, and the call shows on the **Calls** screen.
 

@@ -290,13 +290,15 @@ describe("a new widget", () => {
     expect(await screen.findByRole("dialog", { name: "Your widget is ready" })).toBeTruthy();
     expect(bodies("POST")[0]).toEqual({ label: "dev2.shop.example", allowedOrigins: ["https://dev2.shop.example"], config: { color: "#0f766e", position: "bottom-right", leadForm: { enabled: false, requireEmail: false, requirePhone: false, showBeforeChat: false }, liveChat: { enabled: false } } });
     // A named figure, which screen readers announce by its name: a name on a bare pre isn't allowed (ARIA 1.2).
+    // Both codes at once, one under the other, each with its own Copy code: no switch between them.
     expect(within(dialog()).getByRole("figure", { name: "Chat widget code" }).textContent).toBe(widgetEmbedSnippet(window.location.origin, "wk_live_created1"));
-    expect(within(dialog()).getByText("Paste it into every page of dev2.shop.example, just before the closing body tag. Use one code or the other on a page, not both.")).toBeTruthy();
-    await userEvent.click(within(dialog()).getByRole("button", { name: "Talk button only" }));
     expect(within(dialog()).getByRole("figure", { name: "Talk button code" }).textContent).toBe(widgetTalkSnippet(window.location.origin, "wk_live_created1"));
-    await userEvent.click(within(dialog()).getByRole("button", { name: "Copy code" }));
+    expect(within(dialog()).queryByRole("button", { name: "Talk button only" })).toBeNull();
+    expect(within(dialog()).getByText("Paste the code you copy into every page of dev2.shop.example, just before the closing body tag. Use one code or the other on a page, not both.")).toBeTruthy();
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Copy code Talk button only" }));
     expect(writeText).toHaveBeenCalledWith(widgetTalkSnippet(window.location.origin, "wk_live_created1"));
-    expect(within(dialog()).getByRole("button", { name: "Copied" })).toBeTruthy();
+    expect(within(dialog()).getByRole("button", { name: "Copied Talk button only" })).toBeTruthy();
+    expect(within(dialog()).getByRole("button", { name: "Copy code Chat widget" })).toBeTruthy();
 
     await userEvent.click(within(dialog()).getByRole("button", { name: "Done" }));
     await dialogClosed();
@@ -311,7 +313,7 @@ describe("a new widget", () => {
     await userEvent.click(within(dialog()).getByRole("button", { name: "Create widget" }));
     await screen.findByRole("dialog", { name: "Your widget is ready" });
     expect(bodies("POST")[0]).toMatchObject({ label: "maple.example", allowedOrigins: ["https://dev2.shop.example", "https://maple.example"] });
-    expect(within(dialog()).getByText("Copy its code to put it on maple.example. You can copy it again any time from the widget list.")).toBeTruthy();
+    expect(within(dialog()).getByText("Copy one of its codes to put it on maple.example. You can copy them again any time from the widget list.")).toBeTruthy();
   });
 
   it("asks for a website, and takes only website addresses, each once", async () => {
@@ -595,6 +597,35 @@ describe("a widget's code", () => {
     await userEvent.click(within(table()).getByRole("button", { name: "Copy code for Main website" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Chat widget code" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("The code couldn't be copied. Select it and copy it yourself."));
+  });
+
+  it("shows both codes on Install, one under the other, each with its own Copy code", async () => {
+    setup({ keys: [widget("k1")] });
+    await openWidget("Main website", "Install");
+    const chat = within(dialog()).getByRole("group", { name: "Chat widget" });
+    const talk = within(dialog()).getByRole("group", { name: "Talk button only" });
+    expect(chat.compareDocumentPosition(talk) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(chat).getByRole("figure", { name: "Chat widget code" }).textContent).toBe(widgetEmbedSnippet(window.location.origin, "wk_live_k1"));
+    expect(within(talk).getByRole("figure", { name: "Talk button code" }).textContent).toBe(widgetTalkSnippet(window.location.origin, "wk_live_k1"));
+
+    await userEvent.click(within(chat).getByRole("button", { name: "Copy code Chat widget" }));
+    expect(writeText).toHaveBeenLastCalledWith(widgetEmbedSnippet(window.location.origin, "wk_live_k1"));
+    expect(within(chat).getByRole("button", { name: "Copied Chat widget" })).toBeTruthy();
+    await userEvent.click(within(talk).getByRole("button", { name: "Copy code Talk button only" }));
+    expect(writeText).toHaveBeenLastCalledWith(widgetTalkSnippet(window.location.origin, "wk_live_k1"));
+    // Only the code copied last says so.
+    expect(within(talk).getByRole("button", { name: "Copied Talk button only" })).toBeTruthy();
+    expect(within(chat).getByRole("button", { name: "Copy code Chat widget" })).toBeTruthy();
+  });
+
+  it("says under a code when it couldn't be copied", async () => {
+    writeText.mockRejectedValueOnce(new Error("Not allowed"));
+    setup({ keys: [widget("k1")] });
+    await openWidget("Main website", "Install");
+    const talk = within(dialog()).getByRole("group", { name: "Talk button only" });
+    await userEvent.click(within(talk).getByRole("button", { name: "Copy code Talk button only" }));
+    expect(within(talk).getByRole("alert").textContent).toBe("The code couldn't be copied. Select it and copy it yourself.");
+    expect(within(dialog()).getAllByRole("alert")).toHaveLength(1);
   });
 
   it("explains why an older widget has no code", async () => {

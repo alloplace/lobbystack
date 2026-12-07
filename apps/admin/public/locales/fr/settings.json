@@ -115,8 +115,8 @@
     },
     "ready": {
       "title": "Votre widget est prêt",
-      "description": "Copiez son code pour l'ajouter à {{website}}. Vous pourrez le copier de nouveau à tout moment depuis la liste des widgets.",
-      "descriptionAny": "Copiez son code pour l'ajouter à votre site web. Vous pourrez le copier de nouveau à tout moment depuis la liste des widgets.",
+      "description": "Copiez l'un de ses codes pour l'ajouter à {{website}}. Vous pourrez les copier de nouveau à tout moment depuis la liste des widgets.",
+      "descriptionAny": "Copiez l'un de ses codes pour l'ajouter à votre site web. Vous pourrez les copier de nouveau à tout moment depuis la liste des widgets.",
       "customize": "Modifier l'apparence et les options",
       "done": "Terminé"
     },
@@ -143,7 +143,6 @@
       "visitorLanguage": "Affiché dans votre langue. Chaque visiteur voit le clavardage dans la sienne."
     },
     "install": {
-      "choose": "Ce que vous ajoutez à votre site web",
       "chat": "Widget de clavardage",
       "talk": "Bouton Parler seulement",
       "chatHint": "Une bulle de clavardage dans le coin de la page. Les visiteurs clavardent avec votre réceptionniste et peuvent l'appeler depuis le clavardage.",
@@ -153,8 +152,8 @@
       "copy": "Copier le code",
       "copied": "Copié",
       "copyFailed": "Le code n'a pas pu être copié. Sélectionnez-le et copiez-le vous-même.",
-      "where": "Collez-le dans chaque page de {{website}}, juste avant la balise de fermeture du body. Utilisez l'un ou l'autre code sur une page, pas les deux.",
-      "whereAny": "Collez-le dans chaque page de votre site web, juste avant la balise de fermeture du body. Utilisez l'un ou l'autre code sur une page, pas les deux.",
+      "where": "Collez le code copié dans chaque page de {{website}}, juste avant la balise de fermeture du body. Utilisez l'un ou l'autre code sur une page, pas les deux.",
+      "whereAny": "Collez le code copié dans chaque page de votre site web, juste avant la balise de fermeture du body. Utilisez l'un ou l'autre code sur une page, pas les deux.",
       "noCode": "Ce widget a été créé avant l'enregistrement des codes, son code ne peut donc pas être affiché. Créez un nouveau widget pour obtenir un code à copier en tout temps."
     },
     "fields": {
