@@ -93,15 +93,19 @@ function setup({ issuance = true, role = "business_owner", keys = [], defaultOri
 
 beforeEach(() => {
   Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
+  window.history.replaceState(null, "", "/");
 });
 
-afterEach(() => {
+afterEach(async () => {
   focusManager.setFocused(undefined);
   cleanup();
   clients.forEach((client) => client.clear());
   clients.length = 0;
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  // A dialog that closed stepped back in the history: let that finish before the next test's address.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  window.history.replaceState(null, "", "/");
 });
 
 const table = () => screen.getByRole("table", { name: "Your widgets" });
@@ -679,5 +683,104 @@ describe("the websites field", () => {
     fireEvent.change(input, { target: { value: "blog.example" } });
     fireEvent.blur(input);
     expect(chips()).toEqual(["shop.example", "blog.example"]);
+  });
+});
+
+describe("the page's address", () => {
+  const address = () => window.location.search;
+  const back = () => act(() => window.history.back());
+
+  it("names the open widget, so the browser's Back closes its dialog rather than leaving the page", async () => {
+    setup({ keys: [widget("k1")] });
+    await openWidget("Main website");
+    expect(address()).toBe("?widget=k1");
+    back();
+    await dialogClosed();
+    expect(address()).toBe("");
+  });
+
+  it("asks before Back drops unsaved changes, and keeps the widget in the address while it asks", async () => {
+    setup({ keys: [widget("k1")] });
+    await openWidget("Main website");
+    await userEvent.type(within(dialog()).getByLabelText("Name"), " 2");
+    back();
+    await userEvent.click(within(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).getByRole("button", { name: "Keep editing" }));
+    expect((within(dialog("Main website")).getByLabelText("Name") as HTMLInputElement).value).toBe("Main website 2");
+    await waitFor(() => expect(address()).toBe("?widget=k1"));
+    back();
+    await userEvent.click(within(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).getByRole("button", { name: "Discard changes" }));
+    await dialogClosed();
+    await waitFor(() => expect(address()).toBe(""));
+  });
+
+  it("steps back when the dialog closes, so the next Back leaves the page and Forward opens the widget again", async () => {
+    setup({ keys: [widget("k1")] });
+    await openWidget("Main website");
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+    await dialogClosed();
+    await waitFor(() => expect(address()).toBe(""));
+    act(() => window.history.forward());
+    expect(await screen.findByRole("dialog", { name: "Main website" })).toBeTruthy();
+    expect(address()).toBe("?widget=k1");
+  });
+
+  it("closes a question on top first: Back from Revoke's question leaves the widget's dialog open", async () => {
+    setup({ keys: [widget("k1")] });
+    await openWidget("Main website");
+    await userEvent.click(within(dialog()).getByRole("button", { name: "More options for Main website" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Revoke…" }));
+    await screen.findByRole("alertdialog", { name: "Revoke Main website?" });
+    back();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(dialog("Main website")).toBeTruthy();
+    await waitFor(() => expect(address()).toBe("?widget=k1"));
+  });
+
+  it("opens the widget a link names, and Back then closes it on this page rather than going to the one before", async () => {
+    window.history.replaceState(null, "", "/elsewhere");
+    window.history.pushState(null, "", "/?widget=k1");
+    setup({ keys: [widget("k1")] });
+    expect(await screen.findByRole("dialog", { name: "Main website" })).toBeTruthy();
+    back();
+    await dialogClosed();
+    expect(window.location.pathname + address()).toBe("/");
+  });
+
+  it("shows the list for a link to a widget that isn't there, and takes it out of the address", async () => {
+    window.history.replaceState(null, "", "/?widget=gone");
+    setup({ keys: [widget("k1")] });
+    await waitFor(() => expect(address()).toBe(""));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows the list for a link to New widget to someone who can't make widgets", async () => {
+    window.history.replaceState(null, "", "/?widget=new");
+    setup({ role: "business_member", keys: [widget("k1")] });
+    await waitFor(() => expect(address()).toBe(""));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("names New widget too, and swaps it for the new widget when its look opens, so one Back closes that", async () => {
+    setup({ defaultOrigin: "https://shop.example" });
+    await userEvent.click(screen.getByRole("button", { name: "New widget" }));
+    expect(address()).toBe("?widget=new");
+    back();
+    await dialogClosed();
+    expect(address()).toBe("");
+    await userEvent.click(screen.getByRole("button", { name: "New widget" }));
+    await userEvent.click(within(dialog("New widget")).getByRole("button", { name: "Create widget" }));
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "Your widget is ready" })).getByRole("button", { name: "Change look and options" }));
+    expect(await screen.findByRole("dialog", { name: "shop.example" })).toBeTruthy();
+    await waitFor(() => expect(address()).toBe("?widget=created-1"));
+    back();
+    await dialogClosed();
+    expect(address()).toBe("");
+  });
+
+  it("opens New widget from a link for an owner", async () => {
+    window.history.replaceState(null, "", "/?widget=new");
+    setup({ keys: [widget("k1")] });
+    expect(await screen.findByRole("dialog", { name: "New widget" })).toBeTruthy();
+    expect(address()).toBe("?widget=new");
   });
 });

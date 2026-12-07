@@ -19,8 +19,9 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { NativeSelect, NativeSelectOption } from "./ui/native-select";
 import { Surface } from "./ui/surface";
-import { EditWidgetDialog, type EditTab } from "./widget-settings/edit-widget-dialog";
+import { EditWidgetDialog, type EditTab, type EditWidgetDialogHandle } from "./widget-settings/edit-widget-dialog";
 import { NewWidgetDialog } from "./widget-settings/new-widget-dialog";
+import { NEW_WIDGET_DIALOG, useDialogAddress } from "./widget-settings/use-dialog-address";
 import { useWidgetKeys, widgetErrorMessage } from "./widget-settings/use-widget-keys";
 import { filterCounts, inFilter, matchesSearch, widgetName, type WidgetFilter, type WidgetKeyRecord, type WidgetStatus } from "./widget-settings/widget-model";
 import { WidgetTable, type RowActions } from "./widget-settings/widget-table";
@@ -114,6 +115,28 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
   const openEdit = (record: WidgetKeyRecord, tab: EditTab = "general") => { save.reset(); setEditing({ open: true, record, tab, session: ++sessions.current }); };
   const closeEdit = () => setEditing((current) => current && { ...current, open: false });
   const openNew = (startFromId: string | null) => { closeEdit(); create.reset(); setNewWidget({ open: true, startFromId, session: ++sessions.current }); };
+
+  // The open dialog is in the address: Back closes it, and a link or a reload opens it.
+  const editDialog = useRef<EditWidgetDialogHandle>(null);
+  useDialogAddress(editing?.open ? editing.record.id : newWidget.open ? NEW_WIDGET_DIALOG : null, {
+    ready: Boolean(business) && keys.isSuccess && !billing.isPending,
+    onBack: () => {
+      // A question on top of the dialog goes first.
+      if (revokeOpen) setRevokeOpen(false);
+      else if (editing?.open) editDialog.current?.requestClose();
+      else setNewWidget((current) => ({ ...current, open: false }));
+    },
+    onLink: (dialog) => {
+      if (dialog === NEW_WIDGET_DIALOG) {
+        if (!canCreate) return false;
+        openNew(null);
+        return true;
+      }
+      const record = rows.find((row) => row.id === dialog);
+      if (record) openEdit(record);
+      return Boolean(record);
+    },
+  });
   // Each change waits for its own answer: a mutation's own callbacks would follow only the latest of several.
   const changeStatus = async (record: WidgetKeyRecord, status: Exclude<WidgetStatus, "revoked">) => {
     // In a widget's dialog its badge says it; a toast there would cover the dialog's Save.
@@ -168,7 +191,7 @@ export function LiveWidgetSettingsSurface({ defaultOrigin = "" }: { defaultOrigi
       />
       {editing ? (
         <EditWidgetDialog
-          actions={actions} businessName={business?.name ?? ""} canManage={canManage} defaultOrigin={defaultOrigin} initialTab={editing.tab} key={`edit-${editing.session}`} onClose={closeEdit} open={editing.open}
+          actions={actions} businessName={business?.name ?? ""} canManage={canManage} defaultOrigin={defaultOrigin} initialTab={editing.tab} key={`edit-${editing.session}`} onClose={closeEdit} open={editing.open} ref={editDialog}
           receptionists={receptionists} record={rows.find((record) => record.id === editing.record.id) ?? editing.record}
           save={save.mutateAsync} saveError={save.error} saving={save.isPending} statusBusy={busyIds.has(editing.record.id)}
         />

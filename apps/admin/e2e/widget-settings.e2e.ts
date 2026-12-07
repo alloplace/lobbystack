@@ -189,6 +189,32 @@ test("the sidebar opens widget settings, where an owner creates a widget in a di
     await saveWidget();
     await expect.poll(async () => (await row())?.config).toMatchObject({ title: "Ask us anything", greeting: "Hello from the shop." });
 
+    // The open widget is in the address: Back closes its dialog on this page, asking first about unsaved
+    // changes, and the address opens it again.
+    await openWidget();
+    await expect(page).toHaveURL(/\/settings\/widget\?widget=[\w-]+$/);
+    const widgetAddress = page.url();
+    await page.goBack();
+    await expect(editor).toBeHidden();
+    await expect(page).toHaveURL(/\/settings\/widget$/);
+    await openWidget();
+    await editor.getByLabel(settings.widget.fields.name, { exact: true }).fill("Main website 2");
+    await page.goBack();
+    const discard = page.getByRole("alertdialog", { name: settings.widget.discard.title, exact: true });
+    await discard.getByRole("button", { name: settings.widget.discard.keep, exact: true }).click();
+    await expect(editor.getByLabel(settings.widget.fields.name, { exact: true })).toHaveValue("Main website 2");
+    await expect(page).toHaveURL(widgetAddress);
+    await editor.getByRole("button", { name: settings.widget.edit.cancel, exact: true }).click();
+    await discard.getByRole("button", { name: settings.widget.discard.confirm, exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect(page).toHaveURL(/\/settings\/widget$/);
+    await page.goto(widgetAddress);
+    await expect(editor).toBeVisible();
+    await page.goBack();
+    await expect(editor).toBeHidden();
+    await expect(page).toHaveURL(/\/settings\/widget$/);
+    await expect(table).toBeVisible();
+
     // The code can be copied again after a reload, and a site using it draws the bubble the dashboard saved.
     await page.reload();
     await openWidget(settings.widget.edit.tabs.install);

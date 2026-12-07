@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -26,6 +26,9 @@ import { ColorDot, StatusBadge, WidgetRowMenu, type RowActions } from "./widget-
 
 export type EditTab = "general" | "look" | "options" | "install";
 
+/** What the page asks of an open dialog: to close as its X does, asking first about unsaved changes (the browser's Back). */
+export type EditWidgetDialogHandle = { requestClose: () => void };
+
 // A tab's panel takes the keyboard on its way to the fields (WAI-ARIA's tabs pattern), so it shows it.
 const panelClassName = "rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background";
 
@@ -44,6 +47,7 @@ type EditWidgetDialogProps = {
   /** The dashboard's own address, which names a widget only when it has no other website. */
   defaultOrigin: string;
   onClose: () => void;
+  ref?: Ref<EditWidgetDialogHandle>;
 };
 
 /** A tab's fields with the drawing of the chat beside them, or below them on a phone. */
@@ -72,7 +76,7 @@ function useLastUsedLine(record: WidgetKeyRecord): string {
   return t("widget.edit.lastUsed", { date: new Intl.DateTimeFormat(intlLocale(i18n.resolvedLanguage ?? i18n.language), { dateStyle: "medium" }).format(new Date(record.lastUsedAt)) });
 }
 
-export function EditWidgetDialog({ open, record, initialTab, canManage, businessName, receptionists, actions, statusBusy, save, saving, saveError, defaultOrigin, onClose }: EditWidgetDialogProps) {
+export function EditWidgetDialog({ open, record, initialTab, canManage, businessName, receptionists, actions, statusBusy, save, saving, saveError, defaultOrigin, onClose, ref }: EditWidgetDialogProps) {
   const { t } = useTranslation("settings");
   const [initial] = useState(() => draftFromRecord(record));
   const [draft, setDraft] = useState<WidgetDraft>(initial);
@@ -92,6 +96,7 @@ export function EditWidgetDialog({ open, record, initialTab, canManage, business
 
   const change: DraftChange = (next) => setDraft((current) => ({ ...current, ...next }));
   const guard = (action: () => void) => { if (dirty) setDiscarding(() => action); else action(); };
+  useImperativeHandle(ref, () => ({ requestClose: () => guard(onClose) }));
   const name = widgetName(record, defaultOrigin) || t("widget.list.untitled");
   const colorInvalid = attempted && !parseColor(draft.color);
   const website = mainWebsite(record.allowedOrigins, defaultOrigin);

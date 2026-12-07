@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import agentEn from "../../public/locales/en/agent.json";
 import receptionistsEn from "../../public/locales/en/receptionists.json";
@@ -63,12 +63,20 @@ function setup({ receptionists = [FRONT_DESK, KITSILANO, BILLING], keys = [] as 
   return { bodies };
 }
 
-afterEach(() => {
+// The page keeps its open dialog in the address, so each test starts from the plain one.
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+});
+
+afterEach(async () => {
   cleanup();
   clients.forEach((client) => client.clear());
   clients.length = 0;
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  // A dialog that closed stepped back in the history: let that finish before the next test's address.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  window.history.replaceState(null, "", "/");
 });
 
 const table = () => screen.getByRole("table");
