@@ -15,8 +15,12 @@ Receptionists don't read a package's files to answer questions. To have them ans
 ## What you see on the Info package editor screen
 
 - **Buttons**: At the top of the screen and again at the bottom: **Save**, **Switch on** or **Pause**, and **Send a test to me**, which emails the package to you as a recipient would get it. Save your changes before you switch a package on or send a test.
-- **Before you switch it on**: A list of what the package still needs, shown until it has everything.
+- **Fix these before this package can be sent**: A red box under the buttons, there until the package has everything it needs to be switched on and sent: an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. Select an item to go to its field, which is marked in red too. The sending settings are on the Info packages screen: **Open the sending settings** goes to them.
+- **Fields marked in red**: A field marked in red says under it what to fix: something the package needs before it can be sent, or a value that keeps it from being saved, such as an empty name, a language's text without a subject or link days outside 1 to 90. The mark goes as soon as the field is fixed. When a save is refused, the field it was refused for is marked with the reason.
 - **Package**: The package's **Name** and its **When to offer** line.
+
+## What you see on the Info package editor screen (continued)
+
 - **Files and links**: What the person receives, in order. **Upload a file** adds a PDF, Word, PNG or JPEG file of up to 25 MB; **Add link** adds an address that starts with `https://`. Each item's name can be changed, and the arrows move it up or down. A package holds up to 10 items.
 - **Email**: The email's **Subject** and **Text**, the same in **other languages**, and a **Preview** with sample values. Once the email has another language, **Preview in** shows what someone in each language gets. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link.
 - **Receptionists**: **Every receptionist** offers the package, or only the **Chosen receptionists**. Each receptionist offers up to 10 packages.
@@ -50,12 +54,13 @@ Receptionists don't read a package's files to answer questions. To have them ans
 
 ## How to send yourself a test, on the Info package editor screen
 
-1. Save your changes.
-2. Select **Send a test to me**. The email goes to the address you sign in with, and shows in the Sent log as a test.
+1. If a red box at the top lists anything but the receptionists, fix it: a test needs everything else.
+2. Save your changes.
+3. Select **Send a test to me**. The email goes to the address you sign in with, and shows in the Sent log as a test.
 
 ## How to switch the package on, on the Info package editor screen
 
-1. Check that **Before you switch it on** lists nothing.
+1. Check that the red box **Fix these before this package can be sent** isn't at the top. If it is, select each item and fix it, and save.
 2. Select **Switch on**. Receptionists offer it from their next conversation.
 
 ## Good to know about the Info package editor screen
@@ -68,6 +73,10 @@ Receptionists don't read a package's files to answer questions. To have them ans
 ## Why can't I upload a file? (Info package editor screen)
 
 Files must be PDF, Word, PNG or JPEG, of up to 25 MB, and fit in the room your plan gives package files.
+
+## Why does Send a test to me say the package can't be sent yet? (Info package editor screen)
+
+A test needs an email subject, at least one file or link, and the sending settings filled in and saved. The red box at the top of the package lists what is missing. The sending settings are on the Info packages screen, under the table: until you save them, the sender name and mailing address there are only suggestions, so select **Save settings** even when they look right.
 
 ## Why does saving say someone else changed the package? (Info package editor screen)
 

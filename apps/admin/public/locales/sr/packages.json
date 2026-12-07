@@ -15,7 +15,8 @@
     },
     "waiting_one": "{{count}} zahtev čeka tim",
     "waiting_few": "{{count}} zahteva čekaju tim",
-    "waiting_other": "{{count}} zahteva čeka tim"
+    "waiting_other": "{{count}} zahteva čeka tim",
+    "settingsNeeded": "Nijedan paket ne može da se uključi ni pošalje dok se podešavanja slanja na dnu ove stranice ne popune i sačuvaju."
   },
   "usage": {
     "notIncluded": "Vaš plan ne uključuje informativne pakete. Pređite na viši plan da biste slali pakete pozivaocima i posetiocima.",
@@ -111,7 +112,10 @@
     "privacyUrl": "Link ka politici privatnosti",
     "privacyUrlHint": "Adresa sa https://. Nije obavezno, ali se preporučuje.",
     "save": "Sačuvaj podešavanja",
-    "incomplete": "Popunite ime pošiljaoca, imejl za odgovore i poštansku adresu pre nego što uključite paket.",
+    "required": "Imejlovi sa paketima ne mogu da se šalju bez ovoga.",
+    "neededTitle": "Imejlovi sa paketima još ne mogu da se šalju",
+    "neededUnsaved": "Ova podešavanja još nisu sačuvana, pa polja prikazuju samo predloge. Proverite ih, popunite ono što je označeno crvenom bojom i sačuvajte.",
+    "neededMissing": "Nijedan paket ne može da se uključi ni pošalje dok se ova polja ne popune i sačuvaju: {{fields}}.",
     "pausedTitle": "Imejlovi sa paketima su pauzirani",
     "paused": "Ništa se ne šalje dok ne nastavite: {{reason}}",
     "pausedReasons": {
@@ -172,7 +176,8 @@
     "audienceAll": "Svi recepcioneri",
     "audienceSelected": "Izabrani recepcioneri",
     "receptionists": "Recepcioneri koji ga nude",
-    "issuesTitle": "Pre nego što ga uključite:",
+    "issuesTitle": "Ispravite ovo pre nego što paket može da se pošalje:",
+    "openSettings": "Otvori podešavanja slanja",
     "unsaved": "Nesačuvane izmene",
     "saveFirst": "Prvo sačuvajte izmene."
   },
@@ -180,7 +185,14 @@
     "no_subject": "Napišite naslov imejla.",
     "no_items": "Dodajte bar jedan fajl ili link.",
     "no_receptionists": "Izaberite bar jednog recepcionera.",
-    "settings_incomplete": "Popunite podešavanja slanja na stranici Informativni paketi."
+    "settings_incomplete": "Popunite podešavanja slanja na stranici Informativni paketi.",
+    "settings_unsaved": "Sačuvajte podešavanja slanja. Dok ih ne sačuvate, prikazuju samo predloge.",
+    "settings_missing": "Popunite ova podešavanja slanja: {{fields}}."
+  },
+  "fields": {
+    "nameMissing": "Dajte paketu ime.",
+    "itemName": "Dajte ime svakom fajlu i linku.",
+    "linkDays": "Unesite ceo broj dana, od 1 do {{max}}."
   },
   "sent": {
     "intro": "Svaki imejl sa paketom: ko je dobio koji paket, iz kog poziva ili četa, i da li je stigao. Paket koji je pozivalac tražio, a nije dobio, ovde čeka tim. Slanja se čuvaju {{days}} dana.",
@@ -296,6 +308,9 @@
     "planLimit": "Vaš plan ne dozvoljava više paketa. Arhivirajte jedan ili pređite na viši plan.",
     "storageLimit": "Prostor vašeg plana za fajlove paketa je pun. Uklonite fajl ili pređite na viši plan.",
     "incomplete": "Paket još nije kompletan. Pogledajte šta mu nedostaje na vrhu uređivača.",
+    "fixToSend": "Ovaj paket još ne može da se pošalje. Ispravite ono što navodi crveni okvir na vrhu.",
+    "fixToSave": "Ovaj paket još ne može da se sačuva. Ispravite polja označena crvenom bojom.",
+    "fixToSaveOn": "Ovaj paket je uključen, pa ne može da se sačuva bez onoga što navodi crveni okvir na vrhu. Ispravite to ili ga prvo pauzirajte.",
     "status": "Paket sada ne može da se promeni na taj način. Ponovo učitajte stranicu.",
     "sent": "Ovaj paket je poslat, pa se čuva zbog istorije. Arhivirajte ga.",
     "sendingPaused": "Imejlovi sa paketima su pauzirani za ovu firmu. Nastavite slanje u podešavanjima slanja.",

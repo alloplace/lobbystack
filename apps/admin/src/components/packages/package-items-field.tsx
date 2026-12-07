@@ -10,7 +10,9 @@ import { INFO_PACKAGE_ITEM_NAME_MAX_LENGTH, INFO_PACKAGE_MAX_ITEMS } from "@lobb
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { uploadPackageFile } from "@/lib/storage-upload";
+import { cn } from "@/lib/utils";
 import { packageErrorMessage } from "./package-errors";
+import { itemNameMissing } from "./package-issues";
 import { formatBytes } from "./package-queries";
 
 // A package's files and links in the editor, in the order the email and the
@@ -42,10 +44,13 @@ let nextKey = 0;
 export const newItemKey = () => `new-${(nextKey += 1)}`;
 
 // onChange takes an update of the items as they are when it applies, so an
-// upload that finishes after other changes adds its file to them.
-type Props = { businessId: string; items: DraftItem[]; onChange: (update: (items: DraftItem[]) => DraftItem[]) => void; disabled: boolean };
+// upload that finishes after other changes adds its file to them. When the
+// editor marks the list (no items, or a save refused for one), it is drawn in
+// red, and describedBy names the message the editor shows under it; an item
+// without a name is marked on its own.
+type Props = { businessId: string; items: DraftItem[]; onChange: (update: (items: DraftItem[]) => DraftItem[]) => void; disabled: boolean; invalid?: boolean; describedBy?: string | undefined };
 
-export function PackageItemsField({ businessId, items, onChange, disabled }: Props) {
+export function PackageItemsField({ businessId, items, onChange, disabled, invalid = false, describedBy }: Props) {
   const { i18n, t } = useTranslation("packages");
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const id = useId();
@@ -91,11 +96,11 @@ export function PackageItemsField({ businessId, items, onChange, disabled }: Pro
   return (
     <div className="flex flex-col gap-3" data-testid="package-items">
       {items.length ? (
-        <ol className="flex flex-col divide-y rounded-lg border">
+        <ol className={cn("flex flex-col divide-y rounded-lg border", invalid && "border-destructive")}>
           {items.map((item, index) => (
             <li className="flex flex-wrap items-center gap-2 p-3" key={item.key}>
               {item.kind === "file" ? <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <Link2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
-              <Input aria-label={t("editor.itemName", { position: index + 1 })} className="min-w-40 flex-1" disabled={disabled} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => { const displayName = event.target.value; onChange((current) => current.map((other) => (other.key === item.key ? { ...other, displayName } : other))); }} value={item.displayName} />
+              <Input aria-describedby={itemNameMissing(item) ? describedBy : undefined} aria-invalid={itemNameMissing(item) || undefined} aria-label={t("editor.itemName", { position: index + 1 })} className="min-w-40 flex-1" disabled={disabled} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => { const displayName = event.target.value; onChange((current) => current.map((other) => (other.key === item.key ? { ...other, displayName } : other))); }} value={item.displayName} />
               <span className="min-w-0 max-w-64 truncate text-xs text-muted-foreground" title={item.url ?? item.fileName}>
                 {item.kind === "link" ? item.url : [item.fileName, item.sizeBytes ? formatBytes(item.sizeBytes, locale) : null].filter(Boolean).join(" · ")}
               </span>
@@ -107,11 +112,11 @@ export function PackageItemsField({ businessId, items, onChange, disabled }: Pro
             </li>
           ))}
         </ol>
-      ) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{t("editor.noItems")}</p>}
+      ) : <p className={cn("rounded-lg border border-dashed p-4 text-sm", invalid ? "border-destructive text-destructive" : "text-muted-foreground")}>{t("editor.noItems")}</p>}
       {disabled ? null : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <input accept={ACCEPT} className="sr-only" id={`${id}-file`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} ref={fileInput} type="file" />
-          <Button disabled={uploading || full} onClick={() => fileInput.current?.click()} type="button" variant="outline"><Upload data-icon="inline-start" />{t(uploading ? "editor.uploading" : "editor.upload")}</Button>
+          <Button aria-describedby={items.length ? undefined : describedBy} disabled={uploading || full} onClick={() => fileInput.current?.click()} type="button" variant="outline"><Upload data-icon="inline-start" />{t(uploading ? "editor.uploading" : "editor.upload")}</Button>
           <div className="flex flex-1 flex-col gap-2 sm:flex-row">
             <Input aria-label={t("editor.linkName")} disabled={full} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => setLink({ ...link, name: event.target.value })} placeholder={t("editor.linkName")} value={link.name} />
             <Input aria-label={t("editor.linkUrl")} disabled={full} onChange={(event) => setLink({ ...link, url: event.target.value })} placeholder="https://" type="url" value={link.url} />

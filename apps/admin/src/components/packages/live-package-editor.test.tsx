@@ -10,7 +10,7 @@ import agent from "../../../public/locales/en/agent.json";
 import en from "../../../public/locales/en/packages.json";
 import type { Business } from "@/hooks/use-active-business";
 import { LivePackageEditor } from "./live-package-editor";
-import type { PackageDetail } from "./package-queries";
+import type { PackageDetail, PackageSettings } from "./package-queries";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -29,16 +29,31 @@ const saved = (values: Partial<PackageDetail>): PackageDetail => ({
   items: [{ id: "i1", position: 0, displayName: "Building rules", kind: "link", url: "https://maple.example/rules", file: null }], everSent: false, issues: [], ...values,
 } as PackageDetail);
 
-async function setup(found: PackageDetail, options: { patched?: Promise<void> } = {}) {
+const complete: PackageSettings = { senderName: "Maple Strata", replyTo: "office@maple.example", mailingAddress: "100 Main St", contactLine: "", privacyUrl: null, pausedAt: null, pausedReason: null, saved: true, suggested: { senderName: "Maple Strata", mailingAddress: "" } };
+
+type SetupOptions = {
+  patched?: Promise<void>;
+  /** The sending settings the page starts with: complete unless changed. */
+  settings?: Partial<PackageSettings>;
+  /** What the server holds when the page asks again, as after another tab's change. */
+  settingsLater?: Partial<PackageSettings>;
+  /** The server refuses every request of this method with this code. */
+  refusal?: { method: string; status: number; code: string };
+};
+
+async function setup(found: PackageDetail, options: SetupOptions = {}) {
   const i18n = createInstance();
-  await i18n.init({ lng: "en", defaultNS: "packages", resources: { en: { packages: en, agent } } });
+  await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [owner] });
   client.setQueryData(["packages", "maple", "package", "p1"], { package: found });
-  client.setQueryData(["packages", "maple", "settings"], { settings: { senderName: "Maple Strata", replyTo: "", mailingAddress: "100 Main St", contactLine: "", privacyUrl: null, pausedAt: null, pausedReason: null, saved: true, suggested: { senderName: "Maple Strata", mailingAddress: "" } } });
+  client.setQueryData(["packages", "maple", "settings"], { settings: { ...complete, ...options.settings } });
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.startsWith("/api/receptionists/choices")) return Response.json({ receptionists: [] });
+    if (options.refusal && init?.method === options.refusal.method) return Response.json({ error: "Refused.", code: options.refusal.code }, { status: options.refusal.status });
+    if (url.startsWith("/api/package-settings")) return Response.json({ settings: { ...complete, ...options.settings, ...options.settingsLater } });
+    if (url.startsWith("/api/packages/p1?") && !init?.method) return Response.json({ package: found });
     if (init?.method === "PATCH") {
       await options.patched;
       const patch = JSON.parse(String(init.body)) as Partial<PackageDetail>;
@@ -224,5 +239,123 @@ describe("a package's email in other languages", () => {
     expect((within(french).getByLabelText("Subject in French") as HTMLInputElement).disabled).toBe(true);
     expect(within(french).queryByRole("button", { name: "Remove French" })).toBeNull();
     expect(screen.queryByRole("button", { name: en.editor.addLanguage })).toBeNull();
+  });
+});
+
+describe("what keeps a package from being sent", () => {
+  const described = (element: Element) => document.getElementById(element.getAttribute("aria-describedby") ?? "")?.textContent;
+
+  it("lists it in red at the top, in the order of the page, each item taking the cursor to its field, which is marked too", async () => {
+    await setup(saved({ status: "draft", emailSubject: "", items: [], audience: "selected", receptionistIds: [] }), { settings: { replyTo: "" } });
+    const alert = screen.getByTestId("package-issues");
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(within(alert).getByText(en.editor.issuesTitle)).toBeTruthy();
+    expect(within(alert).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      en.issues.no_items,
+      en.issues.no_subject,
+      en.issues.no_receptionists,
+      `Fill in these sending settings: Reply-to email. ${en.editor.openSettings}`,
+    ]);
+    // The settings are on the Info packages page: the link goes to their card there.
+    expect(within(alert).getByRole("link", { name: en.editor.openSettings }).getAttribute("href")).toBe("/agent/packages#sending-settings");
+
+    const subject = screen.getByLabelText(en.editor.subject);
+    expect(subject.getAttribute("aria-invalid")).toBe("true");
+    expect(described(subject)).toBe(en.issues.no_subject);
+    const upload = screen.getByRole("button", { name: en.editor.upload });
+    expect(described(upload)).toBe(en.issues.no_items);
+    expect(screen.getByText(en.editor.noItems).className).toContain("text-destructive");
+    const receptionists = document.querySelector("[aria-haspopup=listbox]")!;
+    expect(receptionists.getAttribute("aria-invalid")).toBe("true");
+    expect(described(receptionists)).toBe(en.issues.no_receptionists);
+
+    await userEvent.click(within(alert).getByRole("button", { name: en.issues.no_subject }));
+    expect(document.activeElement).toBe(subject);
+    await userEvent.click(within(alert).getByRole("button", { name: en.issues.no_items }));
+    expect(document.activeElement).toBe(upload);
+  });
+
+  it("takes a field's mark away as soon as it is filled in, and the list with it", async () => {
+    await setup(saved({ status: "draft", emailSubject: "" }));
+    const subject = screen.getByLabelText(en.editor.subject);
+    expect(subject.getAttribute("aria-invalid")).toBe("true");
+    await userEvent.type(subject, "Your move-in package");
+    expect(subject.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByTestId("package-issues")).toBeNull();
+  });
+
+  it("says the sending settings must be saved while they never were, whatever their fields suggest", async () => {
+    await setup(saved({}), { settings: { saved: false, senderName: "", replyTo: "", mailingAddress: "" } });
+    expect(within(screen.getByTestId("package-issues")).getByText(en.issues.settings_unsaved)).toBeTruthy();
+  });
+
+  it("sends no test while the settings lack something, and says to fix what the list names", async () => {
+    const { sent } = await setup(saved({}), { settings: { mailingAddress: "" } });
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.sendTest })[0]!);
+    expect(toast.error).toHaveBeenCalledWith(en.errors.fixToSend);
+    expect(sent("POST")).toHaveLength(0);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("package-issues")));
+  });
+
+  it("asks again when the server knows of something missing that the page doesn't, and shows it", async () => {
+    const { sent } = await setup(saved({}), { refusal: { method: "POST", status: 409, code: "info_package_not_ready" }, settingsLater: { replyTo: "" } });
+    expect(screen.queryByTestId("package-issues")).toBeNull();
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.sendTest })[0]!);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(en.errors.fixToSend));
+    // Not the old words, which asked to switch on a package a test doesn't need switched on.
+    expect(toast.error).not.toHaveBeenCalledWith(en.errors.notReady);
+    expect(sent("POST")).toHaveLength(1);
+    expect(await screen.findByText("Fill in these sending settings: Reply-to email.", { exact: false })).toBeTruthy();
+  });
+
+  it("checks a save first: a field the server would refuse is marked and gets the cursor, and nothing is sent", async () => {
+    const { sent } = await setup(saved({}));
+    await userEvent.clear(nameField());
+    expect(nameField().getAttribute("aria-invalid")).toBe("true");
+    expect(described(nameField())).toBe(en.fields.nameMissing);
+    const days = screen.getByLabelText(en.editor.linkDays);
+    await userEvent.clear(days);
+    await userEvent.type(days, "120");
+    expect(described(days)).toBe("Enter a whole number of days from 1 to 90.");
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    expect(toast.error).toHaveBeenCalledWith(en.errors.fixToSave);
+    // The first one on the page.
+    expect(document.activeElement).toBe(nameField());
+    expect(sent("PATCH")).toHaveLength(0);
+  });
+
+  it("marks a language's text without a subject, and a variable the email doesn't know", async () => {
+    await setup(saved({}));
+    await userEvent.click(screen.getByRole("button", { name: en.editor.addLanguage }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Spanish" }));
+    const spanish = screen.getByRole("group", { name: "Spanish" });
+    await userEvent.type(within(spanish).getByLabelText("Text in Spanish"), "Hola, aquí está.");
+    const spanishSubject = within(spanish).getByLabelText("Subject in Spanish");
+    expect(spanishSubject.getAttribute("aria-invalid")).toBe("true");
+    expect(described(spanishSubject)).toBe(en.errors.translations);
+    const subject = screen.getByLabelText(en.editor.subject);
+    await userEvent.type(subject, " {{{{name}}");
+    expect(described(subject)).toBe("Use only {{first_name}}, {{business_name}} and {{package_name}} in the subject and text.");
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    expect(document.activeElement).toBe(subject);
+  });
+
+  it("marks the field a refused save names, with the server's words, until it changes", async () => {
+    await setup(saved({}), { refusal: { method: "PATCH", status: 409, code: "info_package_name_taken" } });
+    await userEvent.type(nameField(), " 2");
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    await waitFor(() => expect(nameField().getAttribute("aria-invalid")).toBe("true"));
+    expect(described(nameField())).toBe(en.errors.nameTaken);
+    expect(toast.error).toHaveBeenCalledWith(en.errors.nameTaken);
+    await waitFor(() => expect(document.activeElement).toBe(nameField()));
+    await userEvent.type(nameField(), "b");
+    expect(nameField().getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("says why a package that is on can't be saved without what it needs", async () => {
+    await setup(saved({}), { refusal: { method: "PATCH", status: 409, code: "info_package_incomplete" } });
+    await userEvent.type(nameField(), " 2");
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(en.errors.fixToSaveOn));
   });
 });

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Pause, Play, Send } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -13,11 +13,12 @@ import { PageSurface } from "@/components/page-surface";
 import { SegmentedChoice } from "@/components/receptionists/audience-field";
 import { useReceptionistChoices } from "@/components/receptionists/receptionist-choices";
 import { ReceptionistMultiSelect } from "@/components/receptionists/receptionist-multi-select";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,8 +26,10 @@ import { useActiveBusiness } from "@/hooks/use-active-business";
 import { requestJson } from "@/lib/request-json";
 import { PackageItemsField, type DraftItem } from "./package-items-field";
 import { packageErrorMessage, TEXT_VARIABLES } from "./package-errors";
+import { blocksTest, isNotReady, ISSUE_FIELDS, missingSettings, PACKAGE_FIELDS, packageFieldOfError, SENDING_SETTINGS_ANCHOR, type PackageField, type PackageIssue, type PackageMarks, type RequiredSetting } from "./package-issues";
 import { fetchPackage, fetchPackageSettings, packageListsQueryKey, packageQueryKey, packageSettingsQueryKey, packageUrl, PACKAGES_PATH, type PackageDetail } from "./package-queries";
 import { languageName, PackageTranslationsField, type DraftTranslation } from "./package-translations-field";
+import { usePackageMarks } from "./use-package-marks";
 
 // A package's editor, /agent/packages/<id>: its name and when the
 // receptionist offers it, its files and links, the email's subject and text
@@ -34,7 +37,10 @@ import { languageName, PackageTranslationsField, type DraftTranslation } from ".
 // work, whether files are attached too, and which receptionists offer it
 // (docs/features/info-packages.md). As a long
 // form it repeats its buttons at the bottom. Owners and admins change it;
-// the rest of the team reads it.
+// the rest of the team reads it. What keeps the package from being sent is
+// listed in red at the top and marked in red on each field, from the draft as
+// it is typed (use-package-marks.ts), and a refused save marks the field it
+// names.
 
 type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; items: DraftItem[] };
 
@@ -63,6 +69,9 @@ function draftOf(found: PackageDetail): Draft {
     items: found.items.map((item) => ({ key: item.id, id: item.id, kind: item.kind, displayName: item.displayName, ...(item.url ? { url: item.url } : {}), ...(item.file ? { fileName: item.file.fileName, sizeBytes: item.file.sizeBytes } : {}) })),
   };
 }
+
+/** The field a change to each part of the draft is made in, so a refused save's mark goes once that field changes. */
+const FIELD_OF_KEY: Record<keyof Draft, PackageField | null> = { name: "name", offerWhen: null, audience: "receptionists", receptionistIds: "receptionists", emailSubject: "subject", emailBody: "body", translations: "translations", linkDays: "linkDays", attachFiles: null, items: "items" };
 
 /** The draft being edited, and the copy of the package it was made from. */
 type Editing = { base: PackageDetail; draft: Draft };
@@ -129,6 +138,16 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
   const [previewLocale, setPreviewLocale] = useState<InterfaceLocale>(() => normalizeInterfaceLocale(i18n.resolvedLanguage ?? i18n.language) ?? "en");
   const saved = query.data?.package;
   useEffect(() => { if (saved) setEditing((current) => rebaseDraft(current, saved)); }, [saved]);
+  const settingsNow = settings.data?.settings;
+  const { issues, problems, marks, fieldId, focusField, issuesRef, showIssues, refuse, clearRefused, touch } = usePackageMarks(editing?.draft, saved, settingsNow);
+  /** The server knew of something missing that the page didn't, as settings saved in another tab: ask again, then show it. */
+  const recheck = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: packageQueryKey(businessId, packageId) }),
+      queryClient.invalidateQueries({ queryKey: packageSettingsQueryKey(businessId) }),
+    ]);
+    showIssues();
+  };
   const dirty = useMemo(() => Boolean(editing && !sameContent(editing.draft, draftOf(editing.base))), [editing]);
 
   const refresh = async (next: PackageDetail) => {
@@ -140,18 +159,31 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
   // that finished uploading meanwhile kept for the next save.
   const save = useMutation({
     mutationFn: async (from: Editing) => (await requestJson<{ package: PackageDetail }>(packageUrl(businessId!, packageId), { method: "PATCH", body: JSON.stringify(patchOf(from.draft, from.base.revision)) })).package,
-    onSuccess: async (next, from) => { setEditing((current) => afterSave(current, from, next)); await refresh(next); toast.success(t("toast.saved", { name: next.name })); },
-    onError: (error) => { toast.error(packageErrorMessage(error, t)); },
+    onSuccess: async (next, from) => { clearRefused(); setEditing((current) => afterSave(current, from, next)); await refresh(next); toast.success(t("toast.saved", { name: next.name })); },
+    onError: (error) => {
+      // A package that is on can't be saved without what it needs to be sent, which the list at the top names.
+      if (isNotReady(error)) { void recheck(); toast.error(t("errors.fixToSaveOn")); return; }
+      const message = packageErrorMessage(error, t);
+      const field = packageFieldOfError(error);
+      if (field) refuse(field, message);
+      toast.error(message);
+    },
   });
   const act = useMutation({
     mutationFn: async (action: "activate" | "pause") => (await requestJson<{ package: PackageDetail }>(packageUrl(businessId!, packageId), { method: "POST", body: JSON.stringify({ action }) })).package,
     onSuccess: async (next, action) => { await refresh(next); toast.success(t(`toast.${action}`, { name: next.name })); },
-    onError: (error) => { toast.error(packageErrorMessage(error, t)); },
+    onError: (error) => {
+      if (isNotReady(error)) { void recheck(); toast.error(t("errors.fixToSend")); return; }
+      toast.error(packageErrorMessage(error, t));
+    },
   });
   const test = useMutation({
     mutationFn: async (locale: InterfaceLocale | null) => await requestJson<{ sentTo: string }>(`/api/packages/${encodeURIComponent(packageId)}/test?${new URLSearchParams({ businessId: businessId! }).toString()}`, { method: "POST", body: JSON.stringify(locale ? { locale } : {}) }),
     onSuccess: ({ sentTo }) => { toast.success(t("toast.testSent", { email: sentTo })); },
-    onError: (error) => { toast.error(packageErrorMessage(error, t)); },
+    onError: (error) => {
+      if (isNotReady(error)) { void recheck(); toast.error(t("errors.fixToSend")); return; }
+      toast.error(packageErrorMessage(error, t));
+    },
   });
 
   const title = t("agent:sections.packages.title");
@@ -163,21 +195,38 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
   const editable = canManage && saved.status !== "archived";
   const fieldsLocked = !editable || save.isPending;
   const busy = save.isPending || act.isPending || test.isPending;
+  // The buttons check first what the page already knows, so a save or a send that can't go marks what to fix without asking the server.
   const actions = (
     <EditorActions
       busy={busy}
       canManage={editable}
       dirty={dirty}
-      onAct={(action) => act.mutate(action)}
-      onSave={() => save.mutate(editing)}
-      onTest={() => test.mutate(draft.translations.length ? previewLocale : null)}
+      onAct={(action) => {
+        if (action === "activate" && issues.length) { showIssues(); toast.error(t("errors.fixToSend")); return; }
+        act.mutate(action);
+      }}
+      onSave={() => {
+        const first = PACKAGE_FIELDS.find((field) => problems[field]);
+        if (first) { focusField(first); toast.error(t("errors.fixToSave")); return; }
+        save.mutate(editing);
+      }}
+      onTest={() => {
+        if (issues.some(blocksTest)) { showIssues(); toast.error(t("errors.fixToSend")); return; }
+        test.mutate(draft.translations.length ? previewLocale : null);
+      }}
       status={saved.status}
     />
   );
   // Always on the draft as it is now: an upload that finishes later adds its file to the edits made meanwhile.
-  const set = (next: Partial<Draft>) => setEditing((current) => (current ? { ...current, draft: { ...current.draft, ...next } } : current));
-  const setItems = (update: (items: DraftItem[]) => DraftItem[]) => setEditing((current) => (current ? { ...current, draft: { ...current.draft, items: update(current.draft.items) } } : current));
-  const senderName = settings.data?.settings.senderName || settings.data?.settings.suggested.senderName || "";
+  const set = (next: Partial<Draft>) => {
+    touch(Object.keys(next).flatMap((key) => FIELD_OF_KEY[key as keyof Draft] ?? []));
+    setEditing((current) => (current ? { ...current, draft: { ...current.draft, ...next } } : current));
+  };
+  const setItems = (update: (items: DraftItem[]) => DraftItem[]) => {
+    touch(["items"]);
+    setEditing((current) => (current ? { ...current, draft: { ...current.draft, items: update(current.draft.items) } } : current));
+  };
+  const senderName = settingsNow?.senderName || settingsNow?.suggested.senderName || "";
 
   return (
     <PageSurface title={saved.name}>
@@ -187,13 +236,16 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
           <Badge variant={saved.status === "active" ? "default" : "outline"}>{t(`status.${saved.status}`)}</Badge>
         </div>
         {actions}
-        {saved.issues.length && saved.status !== "archived" ? <IssuesNote issues={saved.issues} /> : null}
-        <DetailsCard disabled={fieldsLocked} draft={draft} onChange={set} />
+        {issues.length ? <IssuesAlert issues={issues} missing={settingsNow ? missingSettings(settingsNow) : null} onGo={focusField} ref={issuesRef} unsaved={settingsNow ? !settingsNow.saved : false} /> : null}
+        <DetailsCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} />
         <EditorCard description={t("editor.filesDescription")} title={t("editor.files")}>
-          <PackageItemsField businessId={businessId} disabled={fieldsLocked} items={draft.items} onChange={setItems} />
+          <div className="flex flex-col gap-2" id={fieldId("items")}>
+            <PackageItemsField businessId={businessId} describedBy={marks.items ? `${fieldId("items")}-error` : undefined} disabled={fieldsLocked} invalid={Boolean(marks.items)} items={draft.items} onChange={setItems} />
+            {marks.items ? <FieldError id={`${fieldId("items")}-error`}>{marks.items}</FieldError> : null}
+          </div>
         </EditorCard>
-        <EmailCard disabled={fieldsLocked} draft={draft} onChange={set} onPreviewLocale={setPreviewLocale} previewLocale={previewLocale} senderName={senderName} />
-        <AudienceCard businessId={businessId} disabled={fieldsLocked} draft={draft} onChange={set} />
+        <EmailCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} onPreviewLocale={setPreviewLocale} previewLocale={previewLocale} senderName={senderName} />
+        <AudienceCard businessId={businessId} disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} />
         {actions}
       </div>
     </PageSurface>
@@ -218,13 +270,40 @@ function EditorActions({ status, canManage, dirty, busy, onSave, onAct, onTest }
   );
 }
 
-function IssuesNote({ issues }: { issues: PackageDetail["issues"] }) {
-  const { t } = useTranslation("packages");
+type IssuesAlertProps = { issues: PackageIssue[]; missing: RequiredSetting[] | null; unsaved: boolean; onGo: (field: PackageField) => void; ref: Ref<HTMLDivElement> };
+
+/**
+ * What keeps the package from being sent, in red at the top: each item takes
+ * the cursor to its field, and the sending settings, on the Info packages
+ * page, are named and linked.
+ */
+function IssuesAlert({ issues, missing, unsaved, onGo, ref }: IssuesAlertProps) {
+  const { i18n, t } = useTranslation("packages");
+  const list = new Intl.ListFormat(intlLocale(i18n.resolvedLanguage ?? i18n.language), { type: "conjunction" });
+  const settingsWords = () => {
+    if (unsaved) return t("issues.settings_unsaved");
+    if (missing?.length) return t("issues.settings_missing", { fields: list.format(missing.map((name) => t(`settings.${name}`))) });
+    return t("issues.settings_incomplete");
+  };
   return (
-    <div className="rounded-lg border border-dashed p-4 text-sm" data-testid="package-issues">
-      <p className="font-medium">{t("editor.issuesTitle")}</p>
-      <ul className="mt-1 list-disc pl-5 text-muted-foreground">{issues.map((issue) => <li key={issue}>{t(`issues.${issue}`)}</li>)}</ul>
-    </div>
+    <Alert data-testid="package-issues" ref={ref} tabIndex={-1} variant="destructive">
+      <AlertTitle>{t("editor.issuesTitle")}</AlertTitle>
+      <AlertDescription>
+        <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
+          {issues.map((issue) => {
+            const field = ISSUE_FIELDS[issue];
+            if (issue === "settings_incomplete") {
+              return <li key={issue}>{settingsWords()} <Link className="font-medium underline underline-offset-4" href={`${PACKAGES_PATH}#${SENDING_SETTINGS_ANCHOR}`}>{t("editor.openSettings")}</Link></li>;
+            }
+            return (
+              <li key={issue}>
+                {field ? <button className="text-left underline underline-offset-4" onClick={() => onGo(field)} type="button">{t(`issues.${issue}`)}</button> : t(`issues.${issue}`, { defaultValue: issue })}
+              </li>
+            );
+          })}
+        </ul>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -240,16 +319,27 @@ function EditorCard({ title, description, children }: { title: string; descripti
   );
 }
 
-type SectionProps = { draft: Draft; onChange: (next: Partial<Draft>) => void; disabled: boolean };
+type SectionProps = { draft: Draft; onChange: (next: Partial<Draft>) => void; disabled: boolean; fieldId: (field: PackageField) => string; marks: PackageMarks };
 
-function DetailsCard({ draft, onChange, disabled }: SectionProps) {
+/** A field's red mark under it, named by its input so a screen reader reads it with the field. */
+function Mark({ field, fieldId, marks }: Pick<SectionProps, "fieldId" | "marks"> & { field: PackageField }) {
+  return marks[field] ? <FieldError id={`${fieldId(field)}-error`}>{marks[field]}</FieldError> : null;
+}
+
+/** The input's attributes that mark it red and point at its message. */
+function markProps(field: PackageField, fieldId: SectionProps["fieldId"], marks: SectionProps["marks"]) {
+  return marks[field] ? { "aria-invalid": true as const, "aria-describedby": `${fieldId(field)}-error` } : {};
+}
+
+function DetailsCard({ draft, onChange, disabled, fieldId, marks }: SectionProps) {
   const { t } = useTranslation("packages");
   const id = useId();
   return (
     <EditorCard description={t("editor.detailsDescription")} title={t("editor.details")}>
-      <Field>
-        <FieldLabel htmlFor={`${id}-name`}>{t("editor.name")}</FieldLabel>
-        <Input disabled={disabled} id={`${id}-name`} maxLength={INFO_PACKAGE_NAME_MAX_LENGTH} onChange={(event) => onChange({ name: event.target.value })} value={draft.name} />
+      <Field data-invalid={Boolean(marks.name) || undefined}>
+        <FieldLabel htmlFor={fieldId("name")}>{t("editor.name")}</FieldLabel>
+        <Input disabled={disabled} id={fieldId("name")} maxLength={INFO_PACKAGE_NAME_MAX_LENGTH} onChange={(event) => onChange({ name: event.target.value })} value={draft.name} {...markProps("name", fieldId, marks)} />
+        <Mark field="name" fieldId={fieldId} marks={marks} />
       </Field>
       <Field>
         <FieldContent>
@@ -265,7 +355,7 @@ function DetailsCard({ draft, onChange, disabled }: SectionProps) {
 
 type EmailProps = SectionProps & { senderName: string; previewLocale: InterfaceLocale; onPreviewLocale: (locale: InterfaceLocale) => void };
 
-function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPreviewLocale }: EmailProps) {
+function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPreviewLocale, fieldId, marks }: EmailProps) {
   const { i18n, t } = useTranslation("packages");
   const id = useId();
   const dashboardLocale = i18n.resolvedLanguage ?? i18n.language;
@@ -276,18 +366,23 @@ function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPre
   const ownText = languages && Boolean(translations[previewLocale]?.subject.trim());
   return (
     <EditorCard description={t("editor.emailDescription")} title={t("editor.email")}>
-      <Field>
-        <FieldLabel htmlFor={`${id}-subject`}>{t("editor.subject")}</FieldLabel>
-        <Input disabled={disabled} id={`${id}-subject`} maxLength={INFO_PACKAGE_SUBJECT_MAX_LENGTH} onChange={(event) => onChange({ emailSubject: event.target.value })} value={draft.emailSubject} />
+      <Field data-invalid={Boolean(marks.subject) || undefined}>
+        <FieldLabel htmlFor={fieldId("subject")}>{t("editor.subject")}</FieldLabel>
+        <Input disabled={disabled} id={fieldId("subject")} maxLength={INFO_PACKAGE_SUBJECT_MAX_LENGTH} onChange={(event) => onChange({ emailSubject: event.target.value })} value={draft.emailSubject} {...markProps("subject", fieldId, marks)} />
+        <Mark field="subject" fieldId={fieldId} marks={marks} />
       </Field>
-      <Field>
+      <Field data-invalid={Boolean(marks.body) || undefined}>
         <FieldContent>
-          <FieldLabel htmlFor={`${id}-body`}>{t("editor.body")}</FieldLabel>
+          <FieldLabel htmlFor={fieldId("body")}>{t("editor.body")}</FieldLabel>
           <FieldDescription>{t("editor.bodyHint", TEXT_VARIABLES)}</FieldDescription>
         </FieldContent>
-        <Textarea disabled={disabled} id={`${id}-body`} maxLength={INFO_PACKAGE_BODY_MAX_LENGTH} onChange={(event) => onChange({ emailBody: event.target.value })} rows={6} value={draft.emailBody} />
+        <Textarea disabled={disabled} id={fieldId("body")} maxLength={INFO_PACKAGE_BODY_MAX_LENGTH} onChange={(event) => onChange({ emailBody: event.target.value })} rows={6} value={draft.emailBody} {...markProps("body", fieldId, marks)} />
+        <Mark field="body" fieldId={fieldId} marks={marks} />
       </Field>
-      <PackageTranslationsField disabled={disabled} onChange={(next) => onChange({ translations: next })} translations={draft.translations} />
+      <div className="flex flex-col gap-2" id={fieldId("translations")}>
+        <PackageTranslationsField describedBy={marks.translations ? `${fieldId("translations")}-error` : undefined} disabled={disabled} onChange={(next) => onChange({ translations: next })} translations={draft.translations} />
+        <Mark field="translations" fieldId={fieldId} marks={marks} />
+      </div>
       <div className="rounded-lg bg-muted/50 p-4" data-testid="package-preview">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-medium uppercase text-muted-foreground">{t("editor.preview")}</p>
@@ -305,12 +400,13 @@ function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPre
         {languages ? <p className="mt-1 text-xs text-muted-foreground">{t(ownText ? "editor.previewOwnText" : "editor.previewMainText", { language: languageName(previewLocale, dashboardLocale) })}</p> : null}
       </div>
       <div className="grid gap-5 md:grid-cols-2">
-        <Field>
+        <Field data-invalid={Boolean(marks.linkDays) || undefined}>
           <FieldContent>
-            <FieldLabel htmlFor={`${id}-days`}>{t("editor.linkDays")}</FieldLabel>
+            <FieldLabel htmlFor={fieldId("linkDays")}>{t("editor.linkDays")}</FieldLabel>
             <FieldDescription>{t("editor.linkDaysHint", { max: INFO_PACKAGE_LINK_DAYS_MAX })}</FieldDescription>
           </FieldContent>
-          <Input className="w-28" disabled={disabled} id={`${id}-days`} inputMode="numeric" max={INFO_PACKAGE_LINK_DAYS_MAX} min={1} onChange={(event) => onChange({ linkDays: event.target.value })} type="number" value={draft.linkDays} />
+          <Input className="w-28" disabled={disabled} id={fieldId("linkDays")} inputMode="numeric" max={INFO_PACKAGE_LINK_DAYS_MAX} min={1} onChange={(event) => onChange({ linkDays: event.target.value })} type="number" value={draft.linkDays} {...markProps("linkDays", fieldId, marks)} />
+          <Mark field="linkDays" fieldId={fieldId} marks={marks} />
         </Field>
         <Field orientation="horizontal">
           <Checkbox checked={draft.attachFiles} disabled={disabled} id={`${id}-attach`} onCheckedChange={(checked) => onChange({ attachFiles: checked === true })} />
@@ -324,7 +420,7 @@ function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPre
   );
 }
 
-function AudienceCard({ draft, onChange, disabled, businessId }: SectionProps & { businessId: string }) {
+function AudienceCard({ draft, onChange, disabled, businessId, fieldId, marks }: SectionProps & { businessId: string }) {
   const { t } = useTranslation("packages");
   const choices = useReceptionistChoices(businessId);
   return (
@@ -337,8 +433,13 @@ function AudienceCard({ draft, onChange, disabled, businessId }: SectionProps & 
         options={[{ value: "all", label: t("editor.audienceAll") }, { value: "selected", label: t("editor.audienceSelected") }]}
         value={draft.audience}
       />
-      {draft.audience === "selected" ? (
-        <ReceptionistMultiSelect className="w-full" disabled={disabled} hideLabel label={t("editor.receptionists")} onChange={(receptionistIds) => onChange({ receptionistIds })} receptionists={choices.receptionists} value={draft.receptionistIds} />
+      {draft.audience === "selected" || marks.receptionists ? (
+        <div className="flex flex-col gap-2" id={fieldId("receptionists")}>
+          {draft.audience === "selected" ? (
+            <ReceptionistMultiSelect alwaysShow className="w-full" describedBy={marks.receptionists ? `${fieldId("receptionists")}-error` : undefined} disabled={disabled} hideLabel invalid={Boolean(marks.receptionists)} label={t("editor.receptionists")} onChange={(receptionistIds) => onChange({ receptionistIds })} receptionists={choices.receptionists} value={draft.receptionistIds} />
+          ) : null}
+          <Mark field="receptionists" fieldId={fieldId} marks={marks} />
+        </div>
       ) : null}
     </EditorCard>
   );

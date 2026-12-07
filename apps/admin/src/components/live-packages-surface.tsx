@@ -14,12 +14,14 @@ import { requestJson } from "@/lib/request-json";
 import { TableCardSkeleton } from "./loading-skeletons";
 import { NewPackageDialog } from "./packages/new-package-dialog";
 import { packageErrorMessage } from "./packages/package-errors";
+import { missingSettings, SENDING_SETTINGS_ANCHOR } from "./packages/package-issues";
 import { PackagesNav } from "./packages/packages-nav";
-import { fetchPackages, formatBytes, packageEditorPath, packageListQueryKey, packagesQueryKey, packageUrl, type PackageAction, type PackageListView, type PackageRow, type PackageUsage } from "./packages/package-queries";
+import { fetchPackages, fetchPackageSettings, formatBytes, packageEditorPath, packageListQueryKey, packageSettingsQueryKey, packagesQueryKey, packageUrl, type PackageAction, type PackageListView, type PackageRow, type PackageUsage } from "./packages/package-queries";
 import { PackageSettingsCard } from "./packages/package-settings-card";
 import { PageSurface } from "./page-surface";
 import { useReceptionistChoices, type ReceptionistOption } from "./receptionists/receptionist-choices";
 import { ReceptionistNames } from "./receptionists/receptionist-names";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -31,7 +33,9 @@ import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRo
 // what its plan allows, and the sending settings every package email goes out
 // under (docs/features/info-packages.md). Everyone on the team reads it;
 // owners and admins add, switch on, pause, archive, restore and delete
-// packages, and change the settings.
+// packages, and change the settings. While the settings lack what every
+// package email needs, it says so in red at the top, since their card is at
+// the bottom.
 
 type RowAction = PackageAction | "delete";
 
@@ -48,6 +52,7 @@ export function LivePackagesSurface() {
   const [adding, setAdding] = useState(false);
   const [confirming, setConfirming] = useState<{ row: PackageRow; what: "archive" | "delete"; open: boolean } | null>(null);
   const list = useQuery({ queryKey: packageListQueryKey(businessId, view), queryFn: () => fetchPackages(businessId!, view), enabled: Boolean(businessId) });
+  const settings = useQuery({ queryKey: packageSettingsQueryKey(businessId), queryFn: () => fetchPackageSettings(businessId!), enabled: Boolean(businessId) });
   const choices = useReceptionistChoices(businessId);
 
   const act = useMutation({
@@ -69,6 +74,7 @@ export function LivePackagesSurface() {
   if (!business) return <PageSurface title={title}><p className="text-sm text-muted-foreground">{t("agent:empty.description")}</p></PageSurface>;
   if (list.isError) return <PageSurface title={title}><p className="text-sm text-destructive">{t("page.unavailable")}</p></PageSurface>;
   const notIncluded = list.data?.usage.limits.packages === 0;
+  const settingsNeeded = Boolean(list.data && !notIncluded && settings.data && missingSettings(settings.data.settings).length);
 
   return (
     <PageSurface title={title}>
@@ -76,6 +82,7 @@ export function LivePackagesSurface() {
         <PackagesNav current="library" />
         <p className="max-w-3xl text-sm text-muted-foreground">{t("page.intro")}</p>
         {list.data ? <UsageLine usage={list.data.usage} /> : null}
+        {settingsNeeded ? <SettingsNeeded /> : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <label className="text-sm text-muted-foreground" htmlFor={viewId}>{t("page.view")}</label>
@@ -114,6 +121,19 @@ export function LivePackagesSurface() {
         />
       </div>
     </PageSurface>
+  );
+}
+
+/** Said at the top while the sending settings lack what every package email needs, with a link down to their card. */
+function SettingsNeeded() {
+  const { t } = useTranslation("packages");
+  return (
+    <Alert data-testid="packages-settings-needed" variant="destructive">
+      <AlertTitle>{t("settings.neededTitle")}</AlertTitle>
+      <AlertDescription>
+        <p>{t("page.settingsNeeded")} <a className="font-medium underline underline-offset-4" href={`#${SENDING_SETTINGS_ANCHOR}`}>{t("editor.openSettings")}</a></p>
+      </AlertDescription>
+    </Alert>
   );
 }
 

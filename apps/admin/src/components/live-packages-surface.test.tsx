@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
@@ -26,7 +26,7 @@ const row = (values: Partial<PackageRow>): PackageRow => ({
   createdAt: "2026-12-06T18:30:00.000Z", updatedAt: "2026-12-06T18:30:00.000Z", archivedAt: null, ...values,
 });
 
-async function setup(rows: PackageRow[]) {
+async function setup(rows: PackageRow[], replyTo = "office@maple.example") {
   const i18n = createInstance();
   await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -35,7 +35,7 @@ async function setup(rows: PackageRow[]) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST" || init?.method === "DELETE") return Response.json({});
     if (url.startsWith("/api/receptionists/choices")) return Response.json({ receptionists: [] });
-    if (url.startsWith("/api/package-settings")) return Response.json({ settings: { senderName: "Maple Strata", replyTo: "", mailingAddress: "100 Main St", contactLine: "", privacyUrl: null, pausedAt: null, pausedReason: null, saved: true, suggested: { senderName: "Maple Strata", mailingAddress: "" } } });
+    if (url.startsWith("/api/package-settings")) return Response.json({ settings: { senderName: "Maple Strata", replyTo, mailingAddress: "100 Main St", contactLine: "", privacyUrl: null, pausedAt: null, pausedReason: null, saved: true, suggested: { senderName: "Maple Strata", mailingAddress: "" } } });
     return Response.json({ packages: rows, usage: { limits: { plan: "pro", packages: 10, storageBytes: 1_000_000_000, emailsPerMonth: 500, retentionDays: 365 }, packages: rows.length, storageBytes: 0, emailsThisMonth: 0 } });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -68,5 +68,19 @@ describe("the Info packages list", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: en.actions.pause }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(client.getQueryState(["packages", "maple", "package", "p1"])?.isInvalidated).toBe(true);
+  });
+
+  // The settings' card is at the bottom of the page, under the packages.
+  it("says at the top, in red, that no package can go out while the sending settings lack something, with a link down to them", async () => {
+    await setup([row({})], "");
+    const needed = await screen.findByTestId("packages-settings-needed");
+    expect(needed.getAttribute("role")).toBe("alert");
+    expect(needed.textContent).toContain(en.page.settingsNeeded);
+    expect(within(needed).getByRole("link", { name: en.editor.openSettings }).getAttribute("href")).toBe("#sending-settings");
+    expect(document.getElementById("sending-settings")).toBeTruthy();
+    cleanup();
+    await setup([row({})]);
+    await screen.findByTestId("package-settings");
+    expect(screen.queryByTestId("packages-settings-needed")).toBeNull();
   });
 });

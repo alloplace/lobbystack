@@ -15,7 +15,8 @@
     },
     "waiting_one": "{{count}} demande attend l'équipe",
     "waiting_many": "{{count}} demandes attendent l'équipe",
-    "waiting_other": "{{count}} demandes attendent l'équipe"
+    "waiting_other": "{{count}} demandes attendent l'équipe",
+    "settingsNeeded": "Aucun lot ne peut être activé ni envoyé tant que les paramètres d'envoi, en bas de cette page, ne sont pas remplis et enregistrés."
   },
   "usage": {
     "notIncluded": "Votre forfait n'inclut pas les lots d'information. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
@@ -111,7 +112,10 @@
     "privacyUrl": "Lien vers la politique de confidentialité",
     "privacyUrlHint": "Une adresse https://. Facultatif, mais recommandé.",
     "save": "Enregistrer les paramètres",
-    "incomplete": "Remplissez le nom de l'expéditeur, le courriel de réponse et l'adresse postale avant d'activer un lot.",
+    "required": "Les courriels de lot ne peuvent pas partir sans ce champ.",
+    "neededTitle": "Les courriels de lot ne peuvent pas encore partir",
+    "neededUnsaved": "Ces paramètres ne sont pas encore enregistrés : les champs ne montrent que des suggestions. Vérifiez-les, remplissez ce qui est marqué en rouge et enregistrez.",
+    "neededMissing": "Aucun lot ne peut être activé ni envoyé tant que ces champs ne sont pas remplis et enregistrés : {{fields}}.",
     "pausedTitle": "Les courriels de lot sont en pause",
     "paused": "Rien n'est envoyé tant que vous ne reprenez pas : {{reason}}",
     "pausedReasons": {
@@ -172,7 +176,8 @@
     "audienceAll": "Toutes les réceptionnistes",
     "audienceSelected": "Réceptionnistes choisies",
     "receptionists": "Réceptionnistes qui le proposent",
-    "issuesTitle": "Avant de l'activer :",
+    "issuesTitle": "Corrigez ces points avant que ce lot puisse être envoyé :",
+    "openSettings": "Ouvrir les paramètres d'envoi",
     "unsaved": "Modifications non enregistrées",
     "saveFirst": "Enregistrez d'abord vos modifications."
   },
@@ -180,7 +185,14 @@
     "no_subject": "Écrivez l'objet du courriel.",
     "no_items": "Ajoutez au moins un fichier ou un lien.",
     "no_receptionists": "Choisissez au moins une réceptionniste.",
-    "settings_incomplete": "Remplissez les paramètres d'envoi sur la page Lots d'information."
+    "settings_incomplete": "Remplissez les paramètres d'envoi sur la page Lots d'information.",
+    "settings_unsaved": "Enregistrez les paramètres d'envoi. Tant qu'ils ne sont pas enregistrés, ils ne montrent que des suggestions.",
+    "settings_missing": "Remplissez ces paramètres d'envoi : {{fields}}."
+  },
+  "fields": {
+    "nameMissing": "Donnez un nom au lot.",
+    "itemName": "Donnez un nom à chaque fichier et à chaque lien.",
+    "linkDays": "Saisissez un nombre entier de jours, de 1 à {{max}}."
   },
   "sent": {
     "intro": "Chaque courriel de lot : qui a reçu quel lot, depuis quel appel ou chat, et s'il est arrivé. Un lot qu'un appelant a demandé sans le recevoir attend ici l'équipe. Les envois sont conservés {{days}} jours.",
@@ -296,6 +308,9 @@
     "planLimit": "Votre forfait ne permet pas plus de lots. Archivez-en un, ou passez à un forfait supérieur.",
     "storageLimit": "L'espace de votre forfait pour les fichiers de lots est plein. Retirez un fichier, ou passez à un forfait supérieur.",
     "incomplete": "Le lot n'est pas encore complet. Voyez ce qui manque en haut de l'éditeur.",
+    "fixToSend": "Ce lot ne peut pas encore être envoyé. Corrigez ce qu'indique l'encadré rouge en haut.",
+    "fixToSave": "Ce lot ne peut pas encore être enregistré. Corrigez les champs marqués en rouge.",
+    "fixToSaveOn": "Ce lot est activé : il ne peut pas être enregistré sans ce qu'indique l'encadré rouge en haut. Corrigez ces points, ou mettez-le d'abord en pause.",
     "status": "Le lot ne peut pas être modifié ainsi pour l'instant. Rechargez la page.",
     "sent": "Ce lot a été envoyé, il est donc conservé pour son historique. Archivez-le plutôt.",
     "sendingPaused": "Les courriels de lot sont en pause pour cette entreprise. Reprenez les envois dans les paramètres d'envoi.",
