@@ -4,6 +4,7 @@ import { createUIMessageStream, createUIMessageStreamResponse, type StepResult, 
 import { NextResponse } from "next/server";
 
 import { createReceptionistAgent, receptionistInstructions, toAiTraceSteps, type ReceptionistStreamOptions } from "@lobbystack/agent-core/agent";
+import type { InfoPackageHooks } from "@lobbystack/agent-core/infoPackages";
 import { describeAgentFailure, EmptyReplyError } from "@lobbystack/agent-core/failure";
 import { createAgentModel, describeAgentUsage } from "@lobbystack/agent-core/model";
 import { announceLateWidgetReply, appendMessage, getOrCreateWidgetConversation, loadWidgetChatHistory, recordAiGenerationEvent, recordAiTrace, reserveWidgetChatUsageInTransaction, returnQuietTeamChat, snapshotForReceptionist, type AiTraceInput, type DomainContext } from "@lobbystack/domain";
@@ -19,7 +20,8 @@ import { openChatSurvey } from "@/lib/survey-response";
 import { resolveWidgetSessionAccess, type WidgetSession } from "@/lib/widget-access";
 import { widgetChallengeRequired } from "@/lib/widget-challenge";
 import { requestIpHash } from "@/lib/widget-keys";
-import { allowInfoPackageRequest, enforceWidgetRateLimits, widgetChatDailyPercent } from "@/lib/widget-policy";
+import { packageLinkLines, packageLinkUrl, withoutPackageLinks, type ChatPackageLink } from "@/lib/widget-package-links";
+import { allowInfoPackageLinkRequest, allowInfoPackageRequest, enforceWidgetRateLimits, widgetChatDailyPercent } from "@/lib/widget-policy";
 import { loadWidgetReceptionist } from "@/lib/widget-receptionist";
 
 export const runtime = "nodejs";
@@ -77,6 +79,34 @@ async function alertDailyChatLimit(context: DomainContext, businessId: string, d
   } catch (error) {
     runAfterResponse(() => reportServerError(error, { operation: "widget.chat_limit_alert", route: ROUTE }));
   }
+}
+
+/**
+ * Where a package's download page is: the dashboard's public address, which
+ * also serves the widget and the emails' links, or this request's origin
+ * where none is set, as in development (appOrigin in public-api/http.ts).
+ */
+function downloadOrigin(request: Request): string {
+  try {
+    return new URL(process.env.APP_BASE_URL ?? "").origin;
+  } catch {
+    return new URL(request.url).origin;
+  }
+}
+
+/**
+ * What the receptionist's package tools need from the chat: the visitor's
+ * hourly limits on package emails (3, and 10 from one IP address) and on
+ * links shown in the chat (10, and 30), and where a shared link goes, to be
+ * put under the reply. The model never sees a link.
+ */
+function chatPackageHooks(request: Request, visitor: { businessId: string; visitorId: string }, sharedLinks: ChatPackageLink[]): InfoPackageHooks {
+  const counted = { ...visitor, ipHash: requestIpHash(request) };
+  return {
+    gate: () => allowInfoPackageRequest(counted),
+    linkGate: () => allowInfoPackageLinkRequest(counted),
+    onLinkShared: (link) => { sharedLinks.push({ packageName: link.packageName, url: packageLinkUrl(downloadOrigin(request), link.token) }); },
+  };
 }
 
 function toolNames(steps: ReadonlyArray<StepResult<ToolSet>>): string[] {
@@ -173,6 +203,8 @@ async function answerChat(request: Request) {
     const generationStartedAt = performance.now();
     // Set when the receptionist asks the team to join: the chat then waits for them.
     let teamRequested = false;
+    // The download links the receptionist shared, for under its reply (docs/features/info-packages.md#share-a-link-in-a-chat).
+    const sharedLinks: ChatPackageLink[] = [];
     // What this reply's AI debug trace keeps (ADR 0009), filled in as the reply is built.
     let trace: Omit<AiTraceInput, "kind" | "channel" | "businessId"> | undefined;
     const replyMetadata = () => teamRequested ? { automationState: "human_handoff", waitingForTeam: true } : { automationState: "ai_active" };
@@ -208,8 +240,7 @@ async function answerChat(request: Request) {
               // With live chat on, a visitor who asks for a person can get someone from the team here.
               ...(session.config.liveChat?.enabled ? { liveChat: { locale, onTeamRequested: () => { teamRequested = true; } } } : {}),
               ...(surveyChat ? { surveyChat } : {}),
-              // A visitor asks for 3 package emails an hour at most, and an IP address for 10.
-              infoPackages: { gate: () => allowInfoPackageRequest({ businessId: session.businessId, visitorId: body.visitorId, ipHash: requestIpHash(request) }) },
+              infoPackages: chatPackageHooks(request, { businessId: session.businessId, visitorId: body.visitorId }, sharedLinks),
             },
             // The chat starts in the widget's language and then follows the
             // visitor's, as a call follows the caller's. Documents and tool
@@ -217,7 +248,8 @@ async function answerChat(request: Request) {
             extraInstructions: `Reply in ${REPLY_LANGUAGES[locale]} until the visitor writes in another language or asks for one. Then reply in the visitor's language and keep using it for the rest of the chat, even when a document or tool result is in another language. Switch again only when the visitor does.`,
           };
           const agent = createReceptionistAgent(agentInput);
-          const chatHistory = history.slice(-20);
+          // The model reads a note where an earlier reply showed a package's link, never the link.
+          const chatHistory = history.slice(-20).map((row) => row.direction === "inbound" ? row : { ...row, body: withoutPackageLinks(row.body) });
           trace = {
             conversationId,
             snapshot: activeSnapshot,
@@ -246,7 +278,10 @@ async function answerChat(request: Request) {
             writer.write({ type: "text-delta", id: assistantMessageId, delta: part });
           }
           if (streamError !== undefined) throw streamError;
-          const reply = text.join("");
+          // The links the receptionist shared go under its words, each once, as the widget shows them.
+          const links = packageLinkLines(text.join(""), sharedLinks);
+          if (links) writer.write({ type: "text-delta", id: assistantMessageId, delta: links });
+          const reply = text.join("") + links;
           if (!reply.trim()) throw new EmptyReplyError(await Promise.resolve(generation.finishReason).catch(() => undefined));
           const [rawUsage, finishReason] = await Promise.all([generation.totalUsage, generation.finishReason]);
           const usage = describeAgentUsage(rawUsage, performance.now() - generationStartedAt);

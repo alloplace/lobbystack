@@ -27,10 +27,12 @@ import { SendPackageDialog } from "./send-package-dialog";
 // The Sent log, /agent/packages/sent (docs/features/info-packages.md#the-sent-log):
 // every package email of the business, newest first, with who got which
 // package from which call or chat, whether it arrived and how often its
-// documents were downloaded, and the requests from calls that wait for the
-// team (docs/features/info-packages.md#requests-that-werent-sent). Everyone on
+// documents were downloaded, the requests from calls that wait for the
+// team (docs/features/info-packages.md#requests-that-werent-sent), and the
+// download links website chats showed, with no address
+// (docs/features/info-packages.md#share-a-link-in-a-chat). Everyone on
 // the team reads it; everyone but viewers sends a package again, turns an
-// email's link off or dismisses a request, each after a question, and sends a
+// email's or a chat's link off or dismisses a request, each after a question, and sends a
 // request from its own dialog, since these reach someone outside the business.
 // Export CSV saves the rows under the filter shown, for everyone who reads it.
 
@@ -60,8 +62,8 @@ export function LivePackageSentSurface() {
     mutationFn: async ({ delivery, action }: { delivery: PackageDelivery; action: PackageDeliveryAction }) => {
       await requestJson(packageDeliveryUrl(businessId!, delivery.id), { method: "POST", body: JSON.stringify({ action }) });
     },
-    onSuccess: async (_result, { action }) => {
-      toast.success(t(action === "resend" ? "toast.resent" : action === "dismiss" ? "toast.dismissed" : "toast.linkOff"));
+    onSuccess: async (_result, { action, delivery }) => {
+      toast.success(t(action === "resend" ? "toast.resent" : action === "dismiss" ? "toast.dismissed" : delivery.status === "shared" ? "toast.linkOffChat" : "toast.linkOff"));
       setAsking((current) => (current ? { ...current, open: false } : null));
       await queryClient.invalidateQueries({ queryKey: packageDeliveriesQueryKey(businessId) });
       // A send again counts in the library's "sent this month".
@@ -78,6 +80,8 @@ export function LivePackageSentSurface() {
   const retentionDays = log.data?.pages[0]?.retentionDays;
   const waiting = log.data?.pages[0]?.waiting ?? 0;
   const dialogKey = asking?.action === "turnLinkOff" ? "linkOffDialog" : asking?.action === "dismiss" ? "dismissDialog" : "resendDialog";
+  // A chat's link went to no address, so its question names the chat instead.
+  const dialogDescription = asking?.action === "turnLinkOff" && asking.delivery.status === "shared" ? "descriptionChat" : "description";
 
   return (
     <PageSurface title={title}>
@@ -89,6 +93,7 @@ export function LivePackageSentSurface() {
           <NativeSelect className="w-60" id={filterId} onChange={(event) => setFilter(event.target.value as PackageSentFilter)} value={filter}>
             <NativeSelectOption value="all">{t("sent.filter.all")}</NativeSelectOption>
             <NativeSelectOption value="requested">{t("sent.filter.requested", { count: waiting })}</NativeSelectOption>
+            <NativeSelectOption value="shared">{t("sent.filter.shared")}</NativeSelectOption>
           </NativeSelect>
           <PackageSentExportButton businessId={business.businessId} className="ml-auto" disabled={log.isPending || rows.length === 0} filter={filter} timeZone={business.timezone} />
         </div>
@@ -96,7 +101,7 @@ export function LivePackageSentSurface() {
           <SentTable
             busyId={act.isPending ? act.variables?.delivery.id ?? null : null}
             canAct={canAct}
-            empty={t(filter === "requested" ? "sent.emptyRequests" : "sent.empty")}
+            empty={t(filter === "requested" ? "sent.emptyRequests" : filter === "shared" ? "sent.emptyLinks" : "sent.empty")}
             onAction={(delivery, action) => {
               if (action === "send") setSending({ request: delivery, open: true });
               else setAsking({ delivery, action, open: true });
@@ -112,7 +117,7 @@ export function LivePackageSentSurface() {
           cancelLabel={t("actions.cancel")}
           confirmLabel={t(`sent.${dialogKey}.confirm`)}
           confirmVariant={asking?.action === "resend" ? "default" : "destructive"}
-          description={t(`sent.${dialogKey}.description`, { recipient: asking?.delivery.recipientEmail ?? "", packageName: asking?.delivery.packageName ?? "" })}
+          description={t(`sent.${dialogKey}.${dialogDescription}`, { recipient: asking?.delivery.recipientEmail ?? "", packageName: asking?.delivery.packageName ?? "" })}
           onConfirm={async () => { if (asking) await act.mutateAsync({ delivery: asking.delivery, action: asking.action }); }}
           onOpenChange={(open) => { if (!open) setAsking((current) => (current ? { ...current, open: false } : null)); }}
           open={asking?.open ?? false}
@@ -176,7 +181,7 @@ function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TablePro
               </TableCell>
               <TableCell className="max-w-0">
                 <div className="flex min-w-0 flex-col">
-                  {row.recipientEmail ? <span className="ph-mask truncate text-sm" title={row.recipientEmail}>{row.recipientEmail}</span> : <span className="truncate text-sm text-muted-foreground">{t("sent.noAddress")}</span>}
+                  {row.recipientEmail ? <span className="ph-mask truncate text-sm" title={row.recipientEmail}>{row.recipientEmail}</span> : <span className="truncate text-sm text-muted-foreground">{t(row.status === "shared" ? "sent.linkInChat" : "sent.noAddress")}</span>}
                   {row.firstName ? <span className="ph-mask truncate text-sm text-muted-foreground">{row.firstName}</span> : null}
                   {row.status === "requested" && row.recipientEmail ? <span className="truncate text-xs text-muted-foreground">{t("sent.heardOnCall")}</span> : null}
                 </div>
@@ -211,15 +216,17 @@ function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TablePro
 /**
  * A request: send it, after checking the address, or dismiss it. An email:
  * send the package again, except a test, which goes again from the editor;
- * turn the link off while it still works.
+ * turn the link off while it still works. A chat's link: turn it off, as it
+ * went to no address to send again.
  */
 function SentRowMenu({ row, busy, onAction }: { row: PackageDelivery; busy: boolean; onAction: (action: RowAction) => void }) {
   const { t } = useTranslation("packages");
   const requested = row.status === "requested";
-  const canResend = !requested && row.request !== "test";
+  const chatLink = row.status === "shared";
+  const canResend = !requested && !chatLink && row.request !== "test";
   const canTurnOff = !requested && row.linkState === "on";
   if (!requested && !canResend && !canTurnOff) return null;
-  const label = requested ? t("sent.requestOptions", { packageName: row.packageName }) : t("sent.moreOptions", { recipient: row.recipientEmail ?? "" });
+  const label = requested ? t("sent.requestOptions", { packageName: row.packageName }) : chatLink ? t("sent.linkOptions", { packageName: row.packageName }) : t("sent.moreOptions", { recipient: row.recipientEmail ?? "" });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button aria-label={label} disabled={busy} size="icon-sm" variant="ghost"><MoreHorizontal /></Button>} />

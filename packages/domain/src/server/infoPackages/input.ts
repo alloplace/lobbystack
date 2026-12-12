@@ -47,6 +47,8 @@ export type InfoPackagePatch = {
   emailTranslations?: InfoPackageTranslations;
   linkDays?: number;
   attachFiles?: boolean;
+  /** Whether a website chat may show the package's download link instead of emailing it (migration 0173). */
+  chatLink?: boolean;
   items?: InfoPackageItemInput[];
 };
 
@@ -158,6 +160,10 @@ export function readInfoPackagePatch(body: unknown): InfoPackagePatch {
   if (body.attachFiles !== undefined) {
     if (typeof body.attachFiles !== "boolean") throw failure("attachFiles must be true or false.", 400, "invalid_attachFiles");
     patch.attachFiles = body.attachFiles;
+  }
+  if (body.chatLink !== undefined) {
+    if (typeof body.chatLink !== "boolean") throw failure("chatLink must be true or false.", 400, "invalid_chatLink");
+    patch.chatLink = body.chatLink;
   }
   if (body.items !== undefined) patch.items = readItems(body.items);
   return patch;

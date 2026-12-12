@@ -40,7 +40,10 @@
     "voiceLive": "Live",
     "visitorId": "Your ID: {{id}}",
     "leaveDetails": "Leave your details",
-    "leadFormSubmitted": "Thanks! We'll reach out soon."
+    "leadFormSubmitted": "Thanks! We'll reach out soon.",
+    "packageLinks": "Documents to download",
+    "packageLinkOpen": "Open the documents",
+    "opensInNewTab": "opens in a new tab"
   },
   "lead": {
     "heading": "Leave your details",

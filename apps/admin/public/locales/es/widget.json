@@ -40,7 +40,10 @@
     "voiceLive": "En vivo",
     "visitorId": "Su identificador: {{id}}",
     "leaveDetails": "Déjenos sus datos",
-    "leadFormSubmitted": "¡Gracias! Nos pondremos en contacto pronto."
+    "leadFormSubmitted": "¡Gracias! Nos pondremos en contacto pronto.",
+    "packageLinks": "Documentos para descargar",
+    "packageLinkOpen": "Abrir los documentos",
+    "opensInNewTab": "se abre en una pestaña nueva"
   },
   "lead": {
     "heading": "Déjenos sus datos",

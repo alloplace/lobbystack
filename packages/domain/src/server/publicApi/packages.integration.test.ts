@@ -67,6 +67,7 @@ describe.skipIf(!client)("info packages in the v1 API", () => {
         email_translations: [{ language: "fr", subject: "Votre trousse", body: "Bonjour {{first_name}}" }],
         link_days: 30,
         attach_files: false,
+        chat_link: true,
         ever_sent: false,
         issues: [],
         items: [

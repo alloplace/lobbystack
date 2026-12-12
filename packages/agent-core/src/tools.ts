@@ -105,7 +105,11 @@ export type AgentToolContext = {
    * the two tools that save an answer and end the survey (surveyChat.ts).
    */
   surveyChat?: SurveyChat;
-  /** A website chat's limits on the package emails a visitor asks for, which sendInfoPackage checks first (infoPackages.ts). */
+  /**
+   * A website chat's limits on the package emails and links a visitor asks
+   * for, which sendInfoPackage and shareInfoPackageLink check first, and where
+   * a shared link goes to be shown under the reply (infoPackages.ts).
+   */
   infoPackages?: InfoPackageHooks;
 };
 

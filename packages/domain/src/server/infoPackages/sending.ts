@@ -29,7 +29,8 @@ import { infoPackageAddressHash } from "./tokens";
 // suppression lists and six limits, then saved as a delivery with a
 // `package.send` job in the same transaction, which the worker sends. A
 // refusal saves nothing and says why, so the receptionist can tell the person
-// in words.
+// in words. A download link a website chat showed (chatLinks.ts) is no email:
+// no limit here counts one.
 
 export type InfoPackageSendRequest = {
   businessId: string;
@@ -100,8 +101,9 @@ async function businessRefusal(tx: DatabaseTransaction, input: InfoPackageSendRe
     return tests >= INFO_PACKAGE_SEND_LIMITS.testsPerDay ? "test_limit" : null;
   }
   if (input.conversationId && input.channel !== "dashboard") {
+    // The chat's links are no emails: a visitor who had the link may still ask for the email.
     const inConversation = await tx.select({ packageId: infoPackageDeliveries.packageId }).from(infoPackageDeliveries)
-      .where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.conversationId, input.conversationId), ne(infoPackageDeliveries.channel, "dashboard")));
+      .where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.conversationId, input.conversationId), ne(infoPackageDeliveries.channel, "dashboard"), ne(infoPackageDeliveries.status, "shared")));
     if (inConversation.some((row) => row.packageId === input.packageId)) return "already_sent";
     if (inConversation.length >= INFO_PACKAGE_SEND_LIMITS.perConversation) return "conversation_limit";
   }
@@ -126,9 +128,15 @@ async function deploymentRefusal(tx: DatabaseTransaction, input: InfoPackageSend
   return row.deployment_hour >= (input.deploymentPerHour ?? packageEmailsPerHour()) ? "deployment_limit" : null;
 }
 
-/** The package as a request may send it: on, or for a test anything but archived, with a subject, at least one item and, for a receptionist, offered by it. */
-async function packageRefusal(tx: DatabaseTransaction, input: InfoPackageSendRequest): Promise<{ refusal: InfoPackageSendRefusal } | { name: string; revision: number; linkDays: number }> {
-  const [found] = await tx.select({ name: infoPackages.name, status: infoPackages.status, audience: infoPackages.audience, subject: infoPackages.emailSubject, revision: infoPackages.revision, linkDays: infoPackages.linkDays })
+/** What a request reads of the package it may send, or share the link of in a chat. */
+export type SendableInfoPackage = { name: string; revision: number; linkDays: number; chatLink: boolean };
+
+/**
+ * The package as a request may send it, or share its link in a chat (chatLinks.ts): on, or for a test anything
+ * but archived, with a subject, at least one item and, for a receptionist, offered by it.
+ */
+export async function sendableInfoPackageInTransaction(tx: DatabaseTransaction, input: Pick<InfoPackageSendRequest, "businessId" | "packageId" | "channel" | "request" | "receptionistId">): Promise<{ refusal: "package_unavailable" | "not_ready" } | SendableInfoPackage> {
+  const [found] = await tx.select({ name: infoPackages.name, status: infoPackages.status, audience: infoPackages.audience, subject: infoPackages.emailSubject, revision: infoPackages.revision, linkDays: infoPackages.linkDays, chatLink: infoPackages.chatLink })
     .from(infoPackages).where(and(eq(infoPackages.businessId, input.businessId), eq(infoPackages.id, input.packageId))).limit(1);
   if (!found || found.status === "archived" || (input.request !== "test" && found.status !== "active")) return { refusal: "package_unavailable" };
   if (input.receptionistId && input.channel !== "dashboard" && found.audience === "selected") {
@@ -138,7 +146,7 @@ async function packageRefusal(tx: DatabaseTransaction, input: InfoPackageSendReq
   }
   const [items] = await tx.select({ total: count() }).from(infoPackageItems).where(and(eq(infoPackageItems.businessId, input.businessId), eq(infoPackageItems.packageId, input.packageId)));
   if (!found.subject.trim() || !items?.total) return { refusal: "not_ready" };
-  return { name: found.name, revision: found.revision, linkDays: found.linkDays };
+  return { name: found.name, revision: found.revision, linkDays: found.linkDays, chatLink: found.chatLink };
 }
 
 /**
@@ -150,7 +158,7 @@ export async function requestInfoPackageSendInTransaction(tx: DatabaseTransactio
   const email = normalizeEmailAddress(input.email);
   if (!email) return refused("invalid_email");
   await lockSends(tx, input.businessId);
-  const found = await packageRefusal(tx, input);
+  const found = await sendableInfoPackageInTransaction(tx, input);
   if ("refusal" in found) return refused(found.refusal);
   const settings = await loadInfoPackageSettingsInTransaction(tx, { businessId: input.businessId });
   if (settings.pausedAt) return refused("sending_paused");

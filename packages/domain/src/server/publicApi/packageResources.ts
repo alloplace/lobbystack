@@ -1,5 +1,5 @@
 import type { DatabaseTransaction } from "@lobbystack/db";
-import { interfaceLocales, normalizeInterfaceLocale, type ApiInfoPackage, type ApiInfoPackageDetail, type ApiInfoPackageEmail } from "@lobbystack/shared";
+import { interfaceLocales, normalizeInterfaceLocale, type ApiInfoPackage, type ApiInfoPackageDetail, type ApiInfoPackageEmail, type InfoPackageEmailStatus } from "@lobbystack/shared";
 
 import { getInfoPackageDeliveryInTransaction, type InfoPackageDeliveryView } from "../infoPackages/deliveries";
 import type { InfoPackageDetail, InfoPackageSummary } from "../infoPackages/library";
@@ -7,7 +7,8 @@ import type { InfoPackageDetail, InfoPackageSummary } from "../infoPackages/libr
 // Info packages and their emails as the v1 API and the info_package.sent
 // webhook event write them out (docs/features/info-packages.md#the-api),
 // from what the dashboard's own functions read. Every field the contract
-// names is present, null where it doesn't apply.
+// names is present, null where it doesn't apply. The links a website chat
+// showed are no emails, so the API reads its deliveries with emailsOnly.
 
 const iso = (value: Date) => value.toISOString();
 
@@ -39,6 +40,7 @@ export function serializeInfoPackageDetail(found: InfoPackageDetail): ApiInfoPac
     }),
     link_days: found.linkDays,
     attach_files: found.attachFiles,
+    chat_link: found.chatLink,
     revision: found.revision,
     items: found.items.map((item) => ({
       id: item.id,
@@ -60,7 +62,8 @@ export function serializeInfoPackageEmail(delivery: InfoPackageDeliveryView): Ap
     package_name: delivery.packageName,
     email: delivery.recipientEmail,
     first_name: delivery.firstName,
-    status: delivery.status,
+    // Read with emailsOnly, so never a chat's link.
+    status: delivery.status as InfoPackageEmailStatus,
     status_reason: delivery.statusReason,
     channel: delivery.channel,
     request: delivery.request,
@@ -79,6 +82,6 @@ export function serializeInfoPackageEmail(delivery: InfoPackageDeliveryView): Ap
 
 /** One package email in the API's shape, or null for one the business doesn't have: GET /package-emails/{email_id} and the info_package.sent event. */
 export async function loadInfoPackageEmailResource(tx: DatabaseTransaction, businessId: string, deliveryId: string): Promise<ApiInfoPackageEmail | null> {
-  const delivery = await getInfoPackageDeliveryInTransaction(tx, { businessId, deliveryId });
+  const delivery = await getInfoPackageDeliveryInTransaction(tx, { businessId, deliveryId, emailsOnly: true });
   return delivery ? serializeInfoPackageEmail(delivery) : null;
 }

@@ -3,8 +3,9 @@ import { envFlag } from "./env";
 import { normalizeInterfaceLocale, type InterfaceLocale } from "./locales";
 
 // Info packages: files and links a receptionist emails to a caller or website
-// visitor who asks for them (docs/features/info-packages.md). The limits the
-// dashboard, the API, the receptionist's tool and the database agree on.
+// visitor who asks for them, or shows a download link for in a website chat
+// (docs/features/info-packages.md). The limits the dashboard, the API, the
+// receptionist's tools and the database agree on.
 
 export const INFO_PACKAGE_STATUSES = ["draft", "active", "paused", "archived"] as const;
 export type InfoPackageStatus = (typeof INFO_PACKAGE_STATUSES)[number];
@@ -141,12 +142,16 @@ export function infoPackageRetentionDays(plan: string): number {
   return plan === "free_cloud" ? 30 : 365;
 }
 
-/** `requested`: asked for on a call and not sent, waiting for the team (docs/features/info-packages.md#requests-that-werent-sent). */
-export const INFO_PACKAGE_DELIVERY_STATUSES = ["requested", "queued", "sent", "delivered", "bounced", "complained", "suppressed", "failed"] as const;
+/** A package email's statuses, which the v1 API lists. `requested`: asked for on a call and not sent, waiting for the team (docs/features/info-packages.md#requests-that-werent-sent). */
+export const INFO_PACKAGE_EMAIL_STATUSES = ["requested", "queued", "sent", "delivered", "bounced", "complained", "suppressed", "failed"] as const;
+export type InfoPackageEmailStatus = (typeof INFO_PACKAGE_EMAIL_STATUSES)[number];
+
+/** Every delivery's status: an email's, or `shared`, a download link a website chat showed, with no email (docs/features/info-packages.md#share-a-link-in-a-chat). */
+export const INFO_PACKAGE_DELIVERY_STATUSES = [...INFO_PACKAGE_EMAIL_STATUSES, "shared"] as const;
 export type InfoPackageDeliveryStatus = (typeof INFO_PACKAGE_DELIVERY_STATUSES)[number];
 
-/** Deliveries that never went out: no limit and no plan allowance counts them. */
-export const INFO_PACKAGE_UNSENT_STATUSES = ["requested", "suppressed", "failed"] as const satisfies readonly InfoPackageDeliveryStatus[];
+/** Deliveries that sent no email: no limit and no plan allowance counts them. A link shared in a chat is one. */
+export const INFO_PACKAGE_UNSENT_STATUSES = ["requested", "shared", "suppressed", "failed"] as const satisfies readonly InfoPackageDeliveryStatus[];
 
 /** Where a package email was asked for: a call, a website chat, or the dashboard (a test, or the team sending it again). */
 export const INFO_PACKAGE_DELIVERY_CHANNELS = ["call", "chat", "dashboard"] as const;
@@ -211,6 +216,20 @@ export function infoPackagePauseReason(counts: { sent: number; hardBounces: numb
   return null;
 }
 
+/**
+ * The website visitor's limits on the download links a chat shares
+ * (docs/features/info-packages.md#share-a-link-in-a-chat), which the chat
+ * counts in Redis before it asks. A chat shares each package's link once, and
+ * gives the same link again when the visitor asks again, so these only stop
+ * a script that opens chat after chat.
+ */
+export const INFO_PACKAGE_LINK_LIMITS = {
+  /** Links one website visitor asks for in an hour. */
+  perVisitorPerHour: 10,
+  /** Links asked for from one IP address in an hour. */
+  perIpPerHour: 30,
+} as const;
+
 /** Package emails the whole deployment sends in an hour, unless PACKAGE_EMAILS_PER_HOUR says otherwise. */
 export const INFO_PACKAGE_EMAILS_PER_HOUR_DEFAULT = 500;
 
@@ -240,6 +259,15 @@ export const INFO_PACKAGE_SEND_REFUSALS = [
   "deployment_limit",
 ] as const;
 export type InfoPackageSendRefusal = (typeof INFO_PACKAGE_SEND_REFUSALS)[number];
+
+/**
+ * Why a website chat didn't share a package's download link: the reasons an
+ * email has that aren't about an address or a count, and two of its own.
+ * `email_only`: the package goes by email only. `link_off`: the team turned
+ * off the link this chat already shared for the package.
+ */
+export const INFO_PACKAGE_LINK_REFUSALS = ["packages_off", "package_unavailable", "not_ready", "sending_paused", "blocked", "email_only", "link_off"] as const;
+export type InfoPackageLinkRefusal = (typeof INFO_PACKAGE_LINK_REFUSALS)[number];
 
 /** The address in an address or in "Name <address>", or null. */
 function bareEmailAddress(value: string | undefined): string | null {
@@ -279,7 +307,14 @@ export type SnapshotInfoPackage = {
   offerWhen: string;
   /** What it holds: its files' and links' names, in order. */
   contents: string[];
+  /** False when a website chat may only email it, never show its download link. A snapshot from before migration 0173 has none, which means it may. */
+  chatLink?: boolean;
 };
+
+/** Whether a website chat may show the package's download link (docs/features/info-packages.md#share-a-link-in-a-chat). */
+export function infoPackageSharesChatLink(entry: Pick<SnapshotInfoPackage, "chatLink">): boolean {
+  return entry.chatLink !== false;
+}
 
 /** What an item of a package is, as the email and the download page name it. */
 export type InfoPackageItemKind = "pdf" | "word" | "image" | "file" | "link";

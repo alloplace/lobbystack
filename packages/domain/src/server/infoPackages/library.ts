@@ -45,6 +45,8 @@ export type InfoPackageDetail = InfoPackageSummary & {
   emailTranslations: InfoPackageTranslations;
   linkDays: number;
   attachFiles: boolean;
+  /** Whether a website chat may show its download link instead of emailing it (migration 0173). */
+  chatLink: boolean;
   revision: number;
   items: InfoPackageItemView[];
   issues: InfoPackageIssue[];
@@ -153,7 +155,7 @@ function packageIssues(input: { emailSubject: string; audience: InfoPackageAudie
 export async function getInfoPackageInTransaction(tx: DatabaseTransaction, input: { businessId: string; packageId: string }): Promise<InfoPackageDetail | null> {
   // An address's id that isn't a UUID names no package, rather than failing the query.
   if (!isUuid(input.packageId)) return null;
-  const [row] = await tx.select({ ...summaryColumns, emailSubject: infoPackages.emailSubject, emailBody: infoPackages.emailBody, emailTranslations: infoPackages.emailTranslations, linkDays: infoPackages.linkDays, attachFiles: infoPackages.attachFiles, revision: infoPackages.revision })
+  const [row] = await tx.select({ ...summaryColumns, emailSubject: infoPackages.emailSubject, emailBody: infoPackages.emailBody, emailTranslations: infoPackages.emailTranslations, linkDays: infoPackages.linkDays, attachFiles: infoPackages.attachFiles, chatLink: infoPackages.chatLink, revision: infoPackages.revision })
     .from(infoPackages).where(own(input.businessId, input.packageId)).limit(1);
   if (!row) return null;
   const items = await loadItems(tx, input.businessId, row.id);
@@ -258,7 +260,7 @@ export async function updateInfoPackageInTransaction(tx: DatabaseTransaction, in
   if (patch.name !== undefined && patch.name.toLowerCase() !== current.name.toLowerCase()) await requireNameFree(tx, input.businessId, patch.name, current.id);
   // Said here, before the table's own check (info_packages_active_has_subject) refuses the save with no words.
   if (current.status === "active" && patch.emailSubject !== undefined && !patch.emailSubject.trim()) throw failure(`A package that is on needs ${issueWords(["no_subject"])}. Pause it first to save it without.`, 409, "info_package_incomplete");
-  const fields = { name: patch.name, offerWhen: patch.offerWhen, audience: patch.audience, emailSubject: patch.emailSubject, emailBody: patch.emailBody, emailTranslations: patch.emailTranslations, linkDays: patch.linkDays, attachFiles: patch.attachFiles };
+  const fields = { name: patch.name, offerWhen: patch.offerWhen, audience: patch.audience, emailSubject: patch.emailSubject, emailBody: patch.emailBody, emailTranslations: patch.emailTranslations, linkDays: patch.linkDays, attachFiles: patch.attachFiles, chatLink: patch.chatLink };
   const changed = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
   try {
     await tx.update(infoPackages).set({ ...changed, revision: current.revision + 1, updatedAt: new Date() }).where(own(input.businessId, current.id));

@@ -19021,7 +19021,7 @@
       "get": {
         "operationId": "listPackageEmails",
         "summary": "List package emails",
-        "description": "Every package email, newest first, as the Sent log shows them: those the receptionist sent, the team's, tests, and the requests that wait for the team. An email leaves the list once the business's plan stops keeping it.",
+        "description": "Every package email, newest first, as the Sent log shows them: those the receptionist sent, the team's, tests, and the requests that wait for the team. The download links a website chat showed in place of an email aren't emails, so they aren't listed. An email leaves the list once the business's plan stops keeping it.",
         "tags": [
           "Info packages"
         ],
@@ -36579,6 +36579,10 @@
             "type": "boolean",
             "description": "true attaches the files as well as linking them, when they add up to 10 MB or less."
           },
+          "chat_link": {
+            "type": "boolean",
+            "description": "true lets a website chat show the package's download link right in the chat when a visitor asks for it, with no email. false: the package only goes by email."
+          },
           "revision": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -36705,6 +36709,7 @@
           "email_translations",
           "link_days",
           "attach_files",
+          "chat_link",
           "revision",
           "items",
           "ever_sent",

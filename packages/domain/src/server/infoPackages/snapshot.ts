@@ -9,7 +9,9 @@ import { infoPackageSettingsComplete, loadInfoPackageSettingsInTransaction } fro
 // The packages each receptionist offers, for the business's snapshot
 // (docs/features/info-packages.md#offer-a-package-on-a-call-or-in-a-chat).
 // Receptionists read them from there, so a call or chat asks nothing more of
-// the database until a person accepts one.
+// the database until a person accepts one. A package that goes by email only
+// carries chatLink false, so a website chat doesn't show its link
+// (docs/features/info-packages.md#share-a-link-in-a-chat).
 
 export type SnapshotInfoPackages = {
   /** Every package some receptionist offers, each once. */
@@ -31,7 +33,7 @@ export async function loadSnapshotInfoPackages(tx: DatabaseTransaction, input: {
   const settings = await loadInfoPackageSettingsInTransaction(tx, { businessId: input.businessId });
   if (settings.pausedAt || !infoPackageSettingsComplete(settings)) return none();
   if ((await loadInfoPackageLimits(tx, input.businessId)).emailsPerMonth === 0) return none();
-  const rows = await tx.select({ id: infoPackages.id, name: infoPackages.name, offerWhen: infoPackages.offerWhen, audience: infoPackages.audience, subject: infoPackages.emailSubject })
+  const rows = await tx.select({ id: infoPackages.id, name: infoPackages.name, offerWhen: infoPackages.offerWhen, audience: infoPackages.audience, subject: infoPackages.emailSubject, chatLink: infoPackages.chatLink })
     .from(infoPackages).where(and(eq(infoPackages.businessId, input.businessId), eq(infoPackages.status, "active")))
     .orderBy(asc(sql`lower(${infoPackages.name})`), asc(infoPackages.id));
   const candidates = rows.filter((row) => row.subject.trim());
@@ -61,7 +63,8 @@ export async function loadSnapshotInfoPackages(tx: DatabaseTransaction, input: {
   }
   const used = new Set([...byReceptionist.values()].flat());
   return {
-    packages: usable.filter((row) => used.has(row.id)).map((row) => ({ id: row.id, name: row.name, offerWhen: row.offerWhen, contents: contents.get(row.id) ?? [] })),
+    // Only an email-only package says so: a missing chatLink means the chat may show the link.
+    packages: usable.filter((row) => used.has(row.id)).map((row) => ({ id: row.id, name: row.name, offerWhen: row.offerWhen, contents: contents.get(row.id) ?? [], ...(row.chatLink ? {} : { chatLink: false }) })),
     byReceptionist,
   };
 }

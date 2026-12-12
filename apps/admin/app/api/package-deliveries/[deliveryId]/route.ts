@@ -10,8 +10,10 @@ export const dynamic = "force-dynamic";
 // The team's actions on one package email of the Sent log
 // (docs/features/info-packages.md#the-sent-log). POST with action "resend"
 // sends the package to the same person again, under every limit but the one
-// that stops a second send the same day; "turnLinkOff" stops its links from
-// opening the documents, for good; "dismiss" removes a request that wasn't
+// that stops a second send the same day, and never for a link a website chat
+// showed, which went to no address (409 info_package_chat_link);
+// "turnLinkOff" stops an email's or a chat's link from opening the
+// documents, for good; "dismiss" removes a request that wasn't
 // sent (docs/features/info-packages.md#requests-that-werent-sent). Everyone
 // on the team but viewers. 404 while PACKAGES_ENABLED is off.
 

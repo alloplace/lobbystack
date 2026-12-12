@@ -298,7 +298,7 @@ describe.skipIf(!client)("the download page", () => {
       const deliveryId = queued(await send(tx, maple, asked(maple, packageId, await chat(tx, maple))));
       const token = { businessId: maple.businessId, deliveryId, linkVersion: 1 };
       const page = await asWorker(tx, maple.businessId, (scoped) => openInfoPackageLinkInTransaction(scoped, token));
-      expect(page).toMatchObject({ state: "open", packageName: "Move-in package", senderName: "Maple Strata", locale: "en" });
+      expect(page).toMatchObject({ state: "open", packageName: "Move-in package", senderName: "Maple Strata", locale: "en", via: "email" });
       if (page.state !== "open") throw new Error("Expected an open page.");
       expect(page.items.map((item) => [item.name, item.kind, item.contentType, item.sizeBytes])).toEqual([["Bylaws", "file", "application/pdf", 1000], ["Elevator booking", "link", null, null]]);
 
@@ -314,7 +314,7 @@ describe.skipIf(!client)("the download page", () => {
       expect(counted?.last).not.toBeNull();
 
       const later = new Date(Date.now() + 31 * DAY_MS);
-      expect(await asWorker(tx, maple.businessId, (scoped) => openInfoPackageLinkInTransaction(scoped, token, later))).toEqual({ state: "expired", senderName: "Maple Strata", locale: "en" });
+      expect(await asWorker(tx, maple.businessId, (scoped) => openInfoPackageLinkInTransaction(scoped, token, later))).toEqual({ state: "expired", senderName: "Maple Strata", locale: "en", via: "email" });
       expect(await asWorker(tx, maple.businessId, (scoped) => recordInfoPackageDownloadInTransaction(scoped, { ...token, itemId: file!.id }, later))).toBeNull();
 
       const other = await seedBusiness(tx, "pro", "Other Strata");
@@ -322,7 +322,7 @@ describe.skipIf(!client)("the download page", () => {
 
       await owner(tx, maple, (actor) => turnOffInfoPackageLinkInTransaction(tx, { ...actor, deliveryId }));
       for (const linkVersion of [1, 2]) {
-        expect(await asWorker(tx, maple.businessId, (scoped) => openInfoPackageLinkInTransaction(scoped, { ...token, linkVersion }))).toEqual({ state: "off", senderName: "Maple Strata", locale: "en" });
+        expect(await asWorker(tx, maple.businessId, (scoped) => openInfoPackageLinkInTransaction(scoped, { ...token, linkVersion }))).toEqual({ state: "off", senderName: "Maple Strata", locale: "en", via: "email" });
       }
       expect(await asWorker(tx, maple.businessId, (scoped) => recordInfoPackageDownloadInTransaction(scoped, { ...token, linkVersion: 2, itemId: file!.id }))).toBeNull();
     });

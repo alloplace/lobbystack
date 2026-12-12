@@ -25,7 +25,7 @@ afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); client
 const owner: Business = { businessId: "maple", name: "Maple Strata", slug: "maple", role: "business_owner", active: true, timezone: "America/Vancouver" };
 const saved = (values: Partial<PackageDetail>): PackageDetail => ({
   id: "p1", name: "Move-in package", offerWhen: "When someone asks about move-in day", status: "active", audience: "all", receptionistIds: [], itemCount: 1, sentCount: 0, createdAt: "2026-12-06T18:30:00.000Z", updatedAt: "2026-12-06T18:30:00.000Z", archivedAt: null,
-  emailSubject: "Your move-in package", emailBody: "Hi {{first_name}}, here it is.", emailTranslations: {}, linkDays: 30, attachFiles: false, revision: 3,
+  emailSubject: "Your move-in package", emailBody: "Hi {{first_name}}, here it is.", emailTranslations: {}, linkDays: 30, attachFiles: false, chatLink: true, revision: 3,
   items: [{ id: "i1", position: 0, displayName: "Building rules", kind: "link", url: "https://maple.example/rules", file: null }], everSent: false, issues: [], ...values,
 } as PackageDetail);
 
@@ -129,6 +129,21 @@ describe("the draft in the editor", () => {
       name: "Move-in package 2027",
       items: [{ id: "i1", displayName: "Building rules" }, { url: "https://maple.example/elevator", displayName: "https://maple.example/elevator" }, { storageObjectId: "o1", displayName: "Bylaws" }],
     });
+  });
+
+  it("shares the package's link in website chats until that's turned off, and saves the choice", async () => {
+    const { sent } = await setup(saved({}));
+    const chatLink = screen.getByRole("checkbox", { name: en.editor.chatLink });
+    expect(chatLink.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText(en.editor.chatLinkHint)).toBeTruthy();
+    await userEvent.click(chatLink);
+    expect(chatLink.getAttribute("aria-checked")).toBe("false");
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+    expect(sent("PATCH")[0]!.body).toMatchObject({ revision: 3, chatLink: false });
+    cleanup();
+    await setup(saved({ chatLink: false }));
+    expect(screen.getByRole("checkbox", { name: en.editor.chatLink }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("locks the fields while it saves, then shows what was saved", async () => {

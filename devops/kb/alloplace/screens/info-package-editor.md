@@ -1,6 +1,6 @@
 # The Info package editor screen in the AlloPlace app
 
-Change a package's name and when it is offered, its files and links, its email and the same email in other languages, how long its link works and which receptionists offer it, switch it on or pause it, and send yourself a test.
+Change a package's name, when it is offered, its files and links, its email in each language, how long its link works, which receptionists offer it and whether a website chat shows its link, switch it on or pause it, and send a test.
 
 - Where to find it: Sidebar > Agent > Autoresponders > a package's name
 - Who can use it: Everyone on the team can open a package to read it. Only owners and admins can change it, switch it on or pause it, and send a test.
@@ -21,7 +21,7 @@ Receptionists don't read a package's files to answer questions. To have them ans
 ## What you see on the Info package editor screen (continued)
 
 - **Fields marked in red**: Nothing is red when a package opens. When you select **Save**, **Switch on** or **Send a test to me**, each field to fix is marked in red, with what to fix under it: something the package needs before it can be sent, or a value that keeps it from being saved, such as an empty name, a language's text without a subject or link days outside 1 to 90. A value that keeps the package from being saved stops the save. What it needs before it can be sent doesn't, so a draft can be saved and finished later, and its marks stay until it has it. A mark goes as soon as its field is fixed. When a save is refused, the field it was refused for is marked with the reason.
-- **Package**: The package's **Name** and its **When to offer** line.
+- **Package**: The package's **Name**, its **When to offer** line, and whether a website chat shows its download link.
 - **Files and links**: What the person receives, in order. **Upload a file** adds a PDF, Word, PNG or JPEG file of up to 25 MB; **Add link** adds an address that starts with `https://`. Each item's name can be changed, and the arrows move it up or down. A package holds up to 10 items.
 - **Email**: The email's **Subject** and **Text**, the same in **other languages**, and a **Preview** with sample values. Once the email has another language, **Preview in** shows what someone in each language gets. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link.
 
@@ -33,6 +33,7 @@ Receptionists don't read a package's files to answer questions. To have them ans
 
 - **Name** (Required): What callers and visitors hear and read. Up to 80 characters.
 - **When to offer** (Optional): One line the receptionist goes by, such as "when someone asks about move-in day, the elevator or building rules". When two packages fit, it asks which one.
+- **Share a download link in website chats**: On unless you turn it off. When a visitor asks for the package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask for an email. Off, the package goes by email only. Calls always email it.
 
 ## Email, on the Info package editor screen
 
