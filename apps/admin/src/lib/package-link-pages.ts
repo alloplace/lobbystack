@@ -1,14 +1,17 @@
 import { infoPackageItemKind, intlLocale, normalizeInterfaceLocale, type InterfaceLocale } from "@lobbystack/shared";
-import type { InfoPackageLinkItem } from "@lobbystack/domain";
+import type { InfoPackageLinkItem, InfoPackageLinkSource } from "@lobbystack/domain";
 
 import { localeTag } from "./locale";
 import { serverTranslator } from "./server-translation";
 
 // The pages a package email's links open (docs/features/info-packages.md#links-and-unsubscribing):
 // /d/<token>, the documents, and /u/<token>, unsubscribing. Strangers open
-// them from an email, so they are plain HTML written on the server, in the
-// email's language, with no script, no cookie and nothing for search engines.
-// The words come from the packageLinks namespace.
+// them from an email, or from a website chat that showed the link
+// (docs/features/info-packages.md#share-a-link-in-a-chat), so they are plain
+// HTML written on the server, in the email's or the chat's language, with no
+// script, no cookie and nothing for search engines. The words come from the
+// packageLinks namespace; where they'd say to reply to the email, a chat's
+// link says to ask in the chat instead (`via`).
 
 export type PackageLinkMessage = "off" | "expired" | "missing" | "unavailable";
 
@@ -62,6 +65,8 @@ export function packageDownloadPage(input: {
   expiresAt: Date;
   timeZone: string;
   items: InfoPackageLinkItem[];
+  /** Where the link was given; an email's when left out. */
+  via?: InfoPackageLinkSource | undefined;
 }): string {
   const t = translator(input.locale, input.appName);
   const rows = input.items.map((item, index) => {
@@ -78,14 +83,15 @@ export function packageDownloadPage(input: {
     + (input.items.length
       ? paragraph(t("download.intro")) + `<ul style="list-style:none;margin:8px 0 0;padding:0;border-bottom:1px solid #E5E5E5">${rows}</ul>`
         + paragraph(t("download.expires", { date: formatDate(input.expiresAt, input.locale, input.timeZone) }), "#6B6B6B")
-      : paragraph(t("download.empty")));
+      : paragraph(t(input.via === "chat" ? "download.emptyChat" : "download.empty")));
   return page(input.locale, input.packageName, main, t("footer", { senderName: input.senderName }));
 }
 
-/** Why a link opens no documents: turned off, expired, unknown, or the page failing. */
-export function packageLinkMessagePage(input: { locale: InterfaceLocale; appName: string; message: PackageLinkMessage }): string {
+/** Why a link opens no documents: turned off, expired, unknown, or the page failing. A chat's link that is off or expired says to ask in the chat. */
+export function packageLinkMessagePage(input: { locale: InterfaceLocale; appName: string; message: PackageLinkMessage; via?: InfoPackageLinkSource | undefined }): string {
   const t = translator(input.locale, input.appName);
-  return page(input.locale, t(`${input.message}.title`), heading(t(`${input.message}.title`)) + paragraph(t(`${input.message}.body`)));
+  const chat = input.via === "chat" && (input.message === "off" || input.message === "expired");
+  return page(input.locale, t(`${input.message}.title`), heading(t(`${input.message}.title`)) + paragraph(t(`${input.message}.${chat ? "bodyChat" : "body"}`)));
 }
 
 /** The unsubscribe page: a button that asks before it stops anything, or the word that it has. */

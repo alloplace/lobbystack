@@ -44,7 +44,7 @@ import { usePackageMarks } from "./use-package-marks";
 // and marks each field to fix, and the marks then follow the draft as it is
 // typed (use-package-marks.ts). A refused save marks the field it names.
 
-type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; items: DraftItem[] };
+type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; chatLink: boolean; items: DraftItem[] };
 
 /** The languages' texts as the server keeps them, in the interface's order, so the order they were added in doesn't count as a change. */
 function translationsOf(entries: DraftTranslation[]): InfoPackageTranslations {
@@ -68,12 +68,13 @@ function draftOf(found: PackageDetail): Draft {
     }),
     linkDays: String(found.linkDays),
     attachFiles: found.attachFiles,
+    chatLink: found.chatLink,
     items: found.items.map((item) => ({ key: item.id, id: item.id, kind: item.kind, displayName: item.displayName, ...(item.url ? { url: item.url } : {}), ...(item.file ? { fileName: item.file.fileName, sizeBytes: item.file.sizeBytes } : {}) })),
   };
 }
 
 /** The field a change to each part of the draft is made in, so a refused save's mark goes once that field changes. */
-const FIELD_OF_KEY: Record<keyof Draft, PackageField | null> = { name: "name", offerWhen: null, audience: "receptionists", receptionistIds: "receptionists", emailSubject: "subject", emailBody: "body", translations: "translations", linkDays: "linkDays", attachFiles: null, items: "items" };
+const FIELD_OF_KEY: Record<keyof Draft, PackageField | null> = { name: "name", offerWhen: null, audience: "receptionists", receptionistIds: "receptionists", emailSubject: "subject", emailBody: "body", translations: "translations", linkDays: "linkDays", attachFiles: null, chatLink: null, items: "items" };
 
 /** The draft being edited, and the copy of the package it was made from. */
 type Editing = { base: PackageDetail; draft: Draft };
@@ -124,6 +125,7 @@ function patchOf(draft: Draft, revision: number) {
     emailTranslations: translationsOf(draft.translations),
     linkDays: Number(draft.linkDays),
     attachFiles: draft.attachFiles,
+    chatLink: draft.chatLink,
     items: draft.items.map((item) => ({ ...(item.id ? { id: item.id } : item.storageObjectId ? { storageObjectId: item.storageObjectId } : { url: item.url }), displayName: item.displayName })),
   };
 }
@@ -353,6 +355,13 @@ function DetailsCard({ draft, onChange, disabled, fieldId, marks }: SectionProps
           <FieldDescription>{t("editor.offerWhenHint")}</FieldDescription>
         </FieldContent>
         <Textarea disabled={disabled} id={`${id}-offer`} maxLength={INFO_PACKAGE_OFFER_WHEN_MAX_LENGTH} onChange={(event) => onChange({ offerWhen: event.target.value })} rows={2} value={draft.offerWhen} />
+      </Field>
+      <Field orientation="horizontal">
+        <Checkbox checked={draft.chatLink} disabled={disabled} id={`${id}-chat-link`} onCheckedChange={(checked) => onChange({ chatLink: checked === true })} />
+        <FieldContent>
+          <FieldLabel htmlFor={`${id}-chat-link`}>{t("editor.chatLink")}</FieldLabel>
+          <FieldDescription>{t("editor.chatLinkHint")}</FieldDescription>
+        </FieldContent>
       </Field>
       <p className="text-xs text-muted-foreground">{t("editor.notRead")}</p>
     </EditorCard>

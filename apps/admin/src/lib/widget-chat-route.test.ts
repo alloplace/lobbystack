@@ -1,6 +1,7 @@
 import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { InfoPackageHooks } from "@lobbystack/agent-core/infoPackages";
 import { emptySurveyDefinition, type BusinessContextSnapshot } from "@lobbystack/shared";
 
 const mocks = vi.hoisted(() => ({
@@ -517,6 +518,53 @@ describe("POST /api/widget/chat", () => {
       output: "Richard Anderson.",
       usage: { inputTokens: 5, outputTokens: 3 },
     })));
+  });
+
+  it("puts the download link the receptionist shared under its reply, and gives the model a note in place of an earlier one", async () => {
+    vi.stubEnv("AI_CHAT_API_KEY", "test-api-key");
+    vi.stubEnv("APP_BASE_URL", "https://app.example.test/");
+    mocks.getCachedBusinessSnapshot.mockResolvedValue({ businessId } as BusinessContextSnapshot);
+    const earlier = `[Price list](https://app.example.test/d/${"B".repeat(71)})`;
+    mocks.loadWidgetChatHistory.mockResolvedValue([
+      { direction: "inbound", body: "Can I get the price list?" },
+      { direction: "outbound", body: `It's below.\n\n${earlier}` },
+      { direction: "inbound", body: "And the move-in package?" },
+    ]);
+    const token = "A".repeat(71);
+    const stream = vi.fn();
+    mocks.createReceptionistAgent.mockImplementation((input: { context: { infoPackages: InfoPackageHooks } }) => ({
+      stream: stream.mockImplementation(async () => ({
+        textStream: (async function* () {
+          // The tool runs mid-reply, before the words that say where the link is; a second call gives the same link.
+          input.context.infoPackages.onLinkShared!({ packageName: "Move-in [2027]", token, expiresAt: new Date() });
+          input.context.infoPackages.onLinkShared!({ packageName: "Move-in [2027]", token, expiresAt: new Date() });
+          yield "The link is below.";
+        })(),
+        totalUsage: Promise.resolve({ inputTokens: 1, outputTokens: 1, totalTokens: 2 }),
+        finishReason: Promise.resolve("stop"),
+        steps: Promise.resolve([]),
+      })),
+    }));
+
+    const body = await readSse(await POST(widgetRequest({ content: "And the move-in package?" })));
+
+    const reply = `The link is below.\n\n[Move-in (2027)](https://app.example.test/d/${token})`;
+    expect(streamParts(body).filter((part) => part.type === "text-delta").map((part) => part.delta).join("")).toBe(reply);
+    expect(savedReplies().at(-1)?.body).toBe(reply);
+    expect((stream.mock.calls[0]![0] as { messages: unknown[] }).messages).toEqual([
+      { role: "user", content: "Can I get the price list?" },
+      { role: "assistant", content: "It's below.\n\n(The chat showed the download link for Price list here.)" },
+      { role: "user", content: "And the move-in package?" },
+    ]);
+    await vi.waitFor(() => expect(mocks.recordAiTrace).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ input: expect.not.stringContaining("/d/"), output: reply })));
+  });
+
+  it("adds nothing under a reply that shared no link", async () => {
+    vi.stubEnv("AI_CHAT_API_KEY", "test-api-key");
+    mocks.getCachedBusinessSnapshot.mockResolvedValue({ businessId } as BusinessContextSnapshot);
+    mocks.loadWidgetChatHistory.mockResolvedValue([{ direction: "inbound", body: "Hi" }]);
+    await readSse(await POST(widgetRequest()));
+    expect(savedReplies().at(-1)?.body).toBe("Thanks");
   });
 
   it("lets a visitor ask for someone from the team when the widget has live chat on, and tells the widget the chat waits for them", async () => {

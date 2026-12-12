@@ -1,6 +1,6 @@
 import { boolean, char, index, integer, jsonb, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migrations 0167 and 0168 add for info packages, as 0169 and 0170 changed them
+// The tables migrations 0167 and 0168 add for info packages, as 0169, 0170, 0171 and 0173 changed them
 // (docs/features/info-packages.md). index.ts imports this module, through
 // featureTables.ts, before it defines its own tables, so nothing here may read
 // one of them while this module loads: only the references' callbacks, which
@@ -11,7 +11,7 @@ type InfoPackageStatus = "draft" | "active" | "paused" | "archived";
 type InfoPackageAudience = "all" | "selected";
 type InfoPackageDeliveryChannel = "call" | "chat" | "dashboard";
 type InfoPackageDeliveryRequest = "asked" | "accepted_offer" | "team" | "test";
-type InfoPackageDeliveryStatus = "requested" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
+type InfoPackageDeliveryStatus = "requested" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed" | "shared";
 /** The email's subject and text in other languages, by interface language (info_packages_email_translations_check). */
 type InfoPackageEmailTranslations = Partial<Record<"en" | "fr" | "es" | "sr", { subject: string; body: string }>>;
 
@@ -38,6 +38,8 @@ export const infoPackages = pgTable(
     emailTranslations: jsonb("email_translations").$type<InfoPackageEmailTranslations>().default({}).notNull(),
     linkDays: integer("link_days").default(30).notNull(),
     attachFiles: boolean("attach_files").default(false).notNull(),
+    /** Since 0173: a website chat may share the package's download link instead of emailing it. Off: email only. */
+    chatLink: boolean("chat_link").default(true).notNull(),
     revision: integer("revision").default(1).notNull(),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -104,7 +106,9 @@ export const infoPackageSettings = pgTable("info_package_settings", {
  * One package email: who asked for it, from which call or chat, where it went
  * and what became of it. Its link carries its own proof, an HMAC of the id and
  * link_version, so no token is kept; a call or a chat sends each package once
- * (info_package_deliveries_conversation_unique).
+ * (info_package_deliveries_conversation_unique). Since 0173 a row with the
+ * status shared is a download link a website chat showed, with no email and no
+ * address, one of each package a chat (info_package_deliveries_conversation_link_unique).
  */
 export const infoPackageDeliveries = pgTable(
   "info_package_deliveries",
@@ -124,9 +128,9 @@ export const infoPackageDeliveries = pgTable(
     channel: varchar("channel", { length: 16 }).$type<InfoPackageDeliveryChannel>().notNull(),
     request: varchar("request", { length: 16 }).$type<InfoPackageDeliveryRequest>().notNull(),
     requestEvidence: varchar("request_evidence", { length: 500 }).default("").notNull(),
-    /** Null for a request that wasn't sent and has no address yet, or an erased email (info_package_deliveries_recipient_unless_requested). */
+    /** Null for a request that wasn't sent and has no address yet, a link shared in a chat, or an erased email (info_package_deliveries_recipient_unless_requested). */
     recipientEmail: varchar("recipient_email", { length: 320 }),
-    /** HMAC-SHA256 of the lower-cased address, keyed from ENCRYPTION_KEY; null only while the status is requested. */
+    /** HMAC-SHA256 of the lower-cased address, keyed from ENCRYPTION_KEY; null while the status is requested, and for a link shared in a chat. */
     recipientHash: char("recipient_hash", { length: 64 }),
     firstName: varchar("first_name", { length: 40 }),
     locale: varchar("locale", { length: 8 }).default("en").notNull(),

@@ -12,12 +12,12 @@ import { normalizeInterfaceLocale, type InterfaceLocale, type RuntimeLocale } fr
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { renderSafeMarkdown } from "@/lib/widget-markdown";
 import { useWebVoiceCall, type WebVoiceErrorKey, type WebVoiceTranscriptTurn } from "@lobbystack/web-voice";
 
 import { useWidgetChallenge } from "./widget-challenge";
 import { WidgetChatClose } from "./widget-chat-close";
 import { WidgetChatStart } from "./widget-chat-start";
+import { WidgetMessageBody } from "./widget-message-body";
 import { captionTurns, readableOn } from "./widget-voice";
 
 type WidgetConfigPayload = {
@@ -114,12 +114,6 @@ function chatError(error: unknown): SubmitError {
 /** Between half and all of `ms`, at random, so chats that failed together don't all come back together. */
 function jittered(ms: number): number {
   return Math.round(ms / 2 + Math.random() * (ms / 2));
-}
-
-
-// The base styles make links look like the text around them, so they get an underline back.
-function MessageContent({ content, pending }: { content: string; pending?: boolean }) {
-  return <span className="widget-message-content [&_a]:underline [&_a]:underline-offset-2" dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(content || (pending ? "…" : "")) }} />;
 }
 
 const DEFAULT_COLOR = "#0f766e";
@@ -684,7 +678,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
               {showName ? <span className="px-1 text-xs font-medium text-zinc-500">{teamMemberName ?? t("chat.teamLabel")}</span> : null}
               {/* A long web address wraps instead of pushing the thread sideways. */}
               <div className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm wrap-anywhere", message.role === "user" ? "rounded-br-sm" : "rounded-bl-sm bg-zinc-100")} style={message.role === "user" ? { backgroundColor: color, color: onColor } : undefined}>
-                <p><MessageContent content={messageText(message)} pending={streamingMessageId === message.id} /></p>
+                <WidgetMessageBody content={messageText(message)} pending={streamingMessageId === message.id} reply={message.role === "assistant"} />
               </div>
             </div>
           </Fragment>

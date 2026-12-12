@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -1090,6 +1090,33 @@ describe("links in chat replies", () => {
     const content = screen.getByText("our booking page").closest(".widget-message-content")!;
     expect(content.className).toContain("[&_a]:underline");
     expect(content.closest("div")?.className).toContain("wrap-anywhere");
+    client.clear();
+  });
+
+  it("shows the download links that end the receptionist's reply as cards, and every other link as a link", async () => {
+    const own = `${window.location.origin}/d/${"A".repeat(71)}`;
+    const elsewhere = `https://elsewhere.example/d/${"B".repeat(71)}`;
+    const client = openChat((url) => url.includes("/api/widget/history")
+      ? Response.json({ automationState: "ai_active", messages: [
+        { id: "m1", role: "user", content: `[Pasted](${own})` },
+        { id: "m2", role: "assistant", content: `The link is below. It works until 2027-01-11.\n\n[Move-in package](${own})` },
+        { id: "m3", role: "assistant", content: `[Other site](${elsewhere})` },
+      ] })
+      : undefined);
+
+    const cards = await screen.findByRole("list", { name: "chat.packageLinks" });
+    const card = within(cards).getByRole("link");
+    expect(card.getAttribute("href")).toBe(own);
+    expect(card.getAttribute("target")).toBe("_blank");
+    expect(card.getAttribute("rel")).toBe("noreferrer noopener");
+    expect(card.textContent).toBe("Move-in packagechat.packageLinkOpen (chat.opensInNewTab)");
+    // The reply's words stay above the card, without the link line.
+    expect(shownLinks("The link is below.")).toEqual([]);
+    expect(screen.getByText("The link is below. It works until 2027-01-11.")).toBeTruthy();
+    // The visitor's own message, and a link to another site, are never cards.
+    expect(screen.getAllByRole("list", { name: "chat.packageLinks" })).toHaveLength(1);
+    expect(shownLinks("Pasted")).toEqual([{ text: "Pasted", href: own, target: "_blank", rel: "noreferrer noopener" }]);
+    expect(shownLinks("Other site")).toEqual([{ text: "Other site", href: elsewhere, target: "_blank", rel: "noreferrer noopener" }]);
     client.clear();
   });
 });

@@ -1,5 +1,5 @@
-import { countKnowledgeTokens, requestInfoPackageForConversation, type DomainContext, type InfoPackageConversationRequest, type InfoPackageSendOutcome } from "@lobbystack/domain";
-import { infoPackagesEnabled, normalizeEmailAddress, type BusinessContextSnapshot, type InfoPackageSendRefusal, type SnapshotInfoPackage } from "@lobbystack/shared";
+import { countKnowledgeTokens, requestInfoPackageForConversation, shareInfoPackageLinkForConversation, type DomainContext, type InfoPackageChatLinkOutcome, type InfoPackageChatLinkRequest, type InfoPackageConversationRequest, type InfoPackageSendOutcome } from "@lobbystack/domain";
+import { infoPackagesEnabled, infoPackageSharesChatLink, normalizeEmailAddress, type BusinessContextSnapshot, type InfoPackageLinkRefusal, type InfoPackageSendRefusal, type SnapshotInfoPackage } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
@@ -17,9 +17,23 @@ import type { AgentChannel, AgentToolContext } from "./tools";
 // A visitor types their address, so the chat repeats it and asks whether it's
 // right. A caller spells theirs: GPT-Live reads it back, the part before the @
 // letter by letter, and hands the send to the backend only after a yes.
+//
+// A website chat shows a package's download link right in the chat instead
+// (docs/features/info-packages.md#share-a-link-in-a-chat): shareInfoPackageLink
+// takes the package by name, the domain saves the link, and the chat route
+// hears it through onLinkShared and puts it under the reply. The model never
+// sees the link, so it can't change a letter of it, and it never writes one.
+// The visitor gets the email instead when they ask for it, or when the
+// package goes by email only.
 
 /** Asks for a package email, as the domain does; the voice eval passes one that records the request instead. */
 export type InfoPackageSender = (request: InfoPackageConversationRequest) => Promise<InfoPackageSendOutcome>;
+
+/** Shares a package's download link in a website chat, as the domain does; a test passes one that records the request instead. */
+export type InfoPackageLinkSharer = (request: InfoPackageChatLinkRequest) => Promise<InfoPackageChatLinkOutcome>;
+
+/** A link a website chat shows under the receptionist's reply: the download page's token, which the model never sees, and until when it works. */
+export type SharedInfoPackageLink = { packageName: string; token: string; expiresAt: Date };
 
 /** What a conversation's info packages depend on, besides its receptionist's view of the snapshot. */
 export type InfoPackageHooks = {
@@ -27,9 +41,16 @@ export type InfoPackageHooks = {
   gate?: () => Promise<boolean>;
   /** Sends in place of the domain. */
   send?: InfoPackageSender;
+  /** Where a website chat's links go, to be shown under the reply. Without it the chat shares no link, and only emails packages. */
+  onLinkShared?: (link: SharedInfoPackageLink) => void;
+  /** A website chat counts a link request against the visitor's and the IP address's hourly limits for links, and says whether it may go (widget-policy.ts). */
+  linkGate?: () => Promise<boolean>;
+  /** Shares in place of the domain. */
+  share?: InfoPackageLinkSharer;
 };
 
 type Offer = { snapshot: BusinessContextSnapshot; intakeOnly?: boolean | undefined; surveyChat?: unknown };
+type ChatOffer = Offer & { channel: AgentChannel; conversationId?: string | undefined; infoPackages?: InfoPackageHooks | undefined };
 
 /**
  * The packages this conversation's receptionist offers: those its view of the
@@ -42,25 +63,36 @@ export function offeredInfoPackages(offer: Offer, env: Readonly<Record<string, s
   return offer.snapshot.packagesOffered ?? [];
 }
 
+/**
+ * The offered packages whose download link this conversation may show: only
+ * a saved website chat's, with somewhere to show it (onLinkShared), and only
+ * the packages that don't go by email only.
+ */
+export function linkableInfoPackages(offer: ChatOffer, env: Readonly<Record<string, string | undefined>> = process.env): SnapshotInfoPackage[] {
+  if (offer.channel !== "web_chat" || !offer.conversationId || !offer.infoPackages?.onLinkShared) return [];
+  return offeredInfoPackages(offer, env).filter(infoPackageSharesChatLink);
+}
+
 // The list GPT-Live and the chat read, inside their instructions' budget:
 // about 20 to 40 tokens a package, so 10 fit. A package whose line doesn't fit
 // is left out of the list, not the ones after it; the tool still takes it.
 const PACKAGE_LIST_TOKENS = 800;
 const LISTED_CONTENTS = 5;
 
-function packageLine(entry: SnapshotInfoPackage): string {
+function packageLine(entry: SnapshotInfoPackage, markEmailOnly: boolean): string {
   const flat = (value: string) => value.trim().replace(/\s+/g, " ").replace(/[.;:,]+$/, "");
   const shown = entry.contents.slice(0, LISTED_CONTENTS).map(flat).join(", ");
   const more = entry.contents.length > LISTED_CONTENTS ? ` and ${entry.contents.length - LISTED_CONTENTS} more` : "";
-  return `- ${flat(entry.name)}${entry.offerWhen.trim() ? `: ${flat(entry.offerWhen)}` : ""}${shown ? `. Holds ${shown}${more}` : ""}.`;
+  const emailOnly = markEmailOnly && !infoPackageSharesChatLink(entry) ? " (by email only)" : "";
+  return `- ${flat(entry.name)}${emailOnly}${entry.offerWhen.trim() ? `: ${flat(entry.offerWhen)}` : ""}${shown ? `. Holds ${shown}${more}` : ""}.`;
 }
 
-/** The packages as one list, each with when to offer it and what it holds. */
-export function infoPackageList(packages: SnapshotInfoPackage[], indent = ""): string[] {
+/** The packages as one list, each with when to offer it and what it holds; `markEmailOnly` names the ones a chat only emails. */
+export function infoPackageList(packages: SnapshotInfoPackage[], indent = "", markEmailOnly = false): string[] {
   const lines: string[] = [];
   let budget = PACKAGE_LIST_TOKENS;
   for (const entry of packages) {
-    const line = `${indent}${packageLine(entry)}`;
+    const line = `${indent}${packageLine(entry, markEmailOnly)}`;
     const cost = countKnowledgeTokens(`${line}\n`);
     if (cost > budget) continue;
     lines.push(line);
@@ -73,22 +105,35 @@ const LIST_HEADING = "The packages, with when to offer each and what it holds (r
 const CHOOSING = "Offer only a package whose line matches what they asked about. When two could match, ask which one they want. When none does, don't offer one or promise to email anything, and when they don't want it, carry on without it.";
 const NEVER_EARLY = "Never say a package was emailed or is on its way until sendInfoPackage says so.";
 
+const CONFIRM_ADDRESS = "Before sending, repeat the address back and ask whether it's right, such as: \"I'll send it to jane@example.com. Is that right?\" Send only after they say yes, with addressConfirmed set to true.";
+
 /**
- * What the agent is told about info packages: on a website chat, the packages
- * and how to take and confirm a typed address; behind GPT-Live, when a send
- * may go, since GPT-Live takes the address. Empty when it offers none.
+ * What the agent is told about info packages: on a website chat, the packages,
+ * how it shows a package's link in the chat, and how to take and confirm a
+ * typed address for an email; behind GPT-Live, when a send may go, since
+ * GPT-Live takes the address. Empty when it offers none.
  */
-export function infoPackageGuidance(offer: Offer & { channel: AgentChannel }): string {
+export function infoPackageGuidance(offer: ChatOffer): string {
   const packages = offeredInfoPackages(offer);
   if (!packages.length) return "";
   if (offer.channel !== "web_chat") {
     return "You can email the caller an info package with sendInfoPackage. The voice model takes the address: it has the caller spell it and reads it back. Set addressConfirmed to true only when the request says the caller confirmed the address after it was read back to them. When it doesn't say so, don't send: answer that the address has to be read back to the caller and confirmed first. Set request to asked when the caller asked for the information, and to accepted_offer when they said yes to the offer.";
   }
+  if (linkableInfoPackages(offer).length) {
+    return [
+      `You can give the visitor one of the business's info packages in two ways: shareInfoPackageLink shows its download link right here in the chat, and sendInfoPackage emails it. ${LIST_HEADING}`,
+      ...infoPackageList(packages, "", true),
+      `When the visitor asks about something a package covers, offer it. When they ask for a package or say yes to it, share its link in the chat with shareInfoPackageLink: no email address is needed. ${CHOOSING}`,
+      "Email it with sendInfoPackage instead when they ask for it by email, or for both, or when the package is marked by email only. Then ask for their email address, saying you'll only use it to send this package.",
+      CONFIRM_ADDRESS,
+      `Never write a package's link or web address yourself: the chat shows the link under your reply once shareInfoPackageLink says it's shared. Tell the visitor it's there and until when it works. ${NEVER_EARLY} When it can't be shared or sent, tell them why in a few words and offer to take a message so the team can follow up.`,
+    ].join("\n");
+  }
   return [
     `You can email the visitor one of the business's info packages with sendInfoPackage. ${LIST_HEADING}`,
     ...infoPackageList(packages),
     `When the visitor asks about something a package covers, offer to email it and ask for their email address, saying you'll only use it to send this package. ${CHOOSING}`,
-    "Before sending, repeat the address back and ask whether it's right, such as: \"I'll send it to jane@example.com. Is that right?\" Send only after they say yes, with addressConfirmed set to true.",
+    CONFIRM_ADDRESS,
     `${NEVER_EARLY} When it can't be sent, tell them why in a few words and offer to take a message so the team can follow up.`,
   ].join("\n");
 }
@@ -149,6 +194,34 @@ const REFUSED: Record<InfoPackageSendRefusal | "visitor_limit", string> = {
 
 const NOT_CONFIRMED = "The address hasn't been confirmed. Repeat it back to the person and ask whether it's right, then send it once they say yes.";
 
+const LINK_NOT_NOW = `That package's link can't be shared right now. ${TAKE_MESSAGE}`;
+
+/** Why a chat's link wasn't shared, as facts with the next step, the way REFUSED words an email's. */
+const LINK_REFUSED: Record<InfoPackageLinkRefusal | "visitor_limit", string> = {
+  packages_off: LINK_NOT_NOW,
+  package_unavailable: LINK_NOT_NOW,
+  not_ready: LINK_NOT_NOW,
+  sending_paused: LINK_NOT_NOW,
+  blocked: "Packages can't be shared in this conversation.",
+  email_only: "That package only goes by email. Offer to email it: ask for their email address, saying you'll only use it to send this package.",
+  link_off: `The team turned off the link this chat already had for that package, so it isn't shown again. ${TAKE_MESSAGE}`,
+  visitor_limit: `Links can't be shared in this conversation right now. ${TAKE_MESSAGE}`,
+};
+
+/** The day a link stops working, as YYYY-MM-DD at the business, or in UTC when its time zone isn't one this runtime knows. */
+function dayAt(moment: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(moment);
+  } catch {
+    return moment.toISOString().slice(0, 10);
+  }
+}
+
+/** The result a shared link gets: where the visitor finds it and until when it works, and that the model doesn't write it. */
+export function infoPackageLinkSharedText(packageName: string, worksUntil: string): string {
+  return `The download link for the ${packageName} now shows in the chat, under your reply. It works until ${worksUntil}. Tell the visitor in a few words that the link is below and until when it works, without writing the link. If they would like it by email too, offer to send it.`;
+}
+
 /**
  * The result a queued email gets, which GPT-Live hears as it is
  * (live/directAnswer.ts). `to` is the masked address, as j•••@example.com. A
@@ -162,9 +235,11 @@ export function infoPackageQueuedText(packageName: string, to: string, spoken = 
 }
 
 /**
- * sendInfoPackage, when the conversation's receptionist offers a package.
- * Each request logs info_package.requested with how it went, never with the
- * address or the person's name.
+ * sendInfoPackage, when the conversation's receptionist offers a package, and
+ * on a website chat that can show links, shareInfoPackageLink. Each email
+ * request logs info_package.requested with how it went, never with the
+ * address or the person's name, and each link request
+ * info_package.link_requested.
  */
 export function createInfoPackageTools(context: Pick<AgentToolContext, "domain" | "snapshot" | "channel" | "callId" | "conversationId" | "intakeOnly" | "surveyChat" | "infoPackages">): ToolSet {
   const packages = offeredInfoPackages(context);
@@ -183,7 +258,7 @@ export function createInfoPackageTools(context: Pick<AgentToolContext, "domain" 
     request,
     outcome,
   });
-  return {
+  const tools: ToolSet = {
     sendInfoPackage: tool({
       description: "Email the person one of the business's info packages: an email from the business with links to the package's documents. Only after they asked for it or said yes when you offered it, and confirmed the address after hearing or reading it repeated back. It says whether the email is on its way, or why it can't be sent.",
       inputSchema: z.object({
@@ -225,4 +300,43 @@ export function createInfoPackageTools(context: Pick<AgentToolContext, "domain" 
       },
     }),
   };
+  const linkable = linkableInfoPackages(context);
+  const [firstLink, ...restLinks] = linkable.map((entry) => entry.name);
+  const showLink = context.infoPackages?.onLinkShared;
+  const conversationId = context.conversationId;
+  if (firstLink === undefined || !showLink || !conversationId) return tools;
+  const share: InfoPackageLinkSharer = context.infoPackages?.share ?? (async (request) => await shareInfoPackageLinkForConversation(context.domain as DomainContext, request));
+  const logLink = (packageId: string, request: string, outcome: string) => logEvent("info", "info_package.link_requested", { businessId, conversationId, packageId, request, outcome });
+  tools.shareInfoPackageLink = tool({
+    description: "Show the visitor the download link of one of the business's info packages right here in the chat, with no email address needed. Only after they asked for the package or said yes when you offered it. It says whether the link shows under your reply and until when it works, or why it can't be shared. Never write the link yourself.",
+    inputSchema: z.object({
+      packageName: z.enum([firstLink, ...restLinks]).describe("The package's name."),
+      request: z.enum(["asked", "accepted_offer"]).describe("asked: the visitor asked for this information. accepted_offer: they said yes when you offered the package."),
+      language: z.string().optional().describe("The language of the conversation as a two-letter code, such as en, fr or es, for the download page's own words."),
+      evidence: z.string().optional().describe("What the visitor wrote when they asked for it or accepted it, in their words, in one short sentence."),
+    }),
+    execute: async (input) => {
+      const chosen = linkable.find((entry) => entry.name === input.packageName)!;
+      if (context.infoPackages?.linkGate && !(await context.infoPackages.linkGate())) {
+        logLink(chosen.id, input.request, "visitor_limit");
+        return { ok: false, reason: LINK_REFUSED.visitor_limit };
+      }
+      const outcome = await share({
+        businessId,
+        packageId: chosen.id,
+        conversationId,
+        request: input.request,
+        evidence: input.evidence,
+        locale: input.language ?? snapshot.defaultLocale,
+        receptionistId: snapshot.receptionist?.id,
+      });
+      logLink(chosen.id, input.request, outcome.status === "shared" ? (outcome.again ? "shared_again" : "shared") : outcome.reason);
+      if (outcome.status !== "shared") return { ok: false, reason: LINK_REFUSED[outcome.reason] };
+      // The link itself goes to the chat, never to the model.
+      showLink({ packageName: outcome.packageName, token: outcome.token, expiresAt: outcome.expiresAt });
+      const worksUntil = dayAt(outcome.expiresAt, snapshot.timezone);
+      return { ok: true, packageName: outcome.packageName, worksUntil, status: infoPackageLinkSharedText(outcome.packageName, worksUntil) };
+    },
+  });
+  return tools;
 }

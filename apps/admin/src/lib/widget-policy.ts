@@ -1,5 +1,5 @@
-import { infoPackageRequestLimits } from "@lobbystack/jobs";
-import { INFO_PACKAGE_SEND_LIMITS } from "@lobbystack/shared";
+import { infoPackageLinkLimits, infoPackageRequestLimits } from "@lobbystack/jobs";
+import { INFO_PACKAGE_LINK_LIMITS, INFO_PACKAGE_SEND_LIMITS } from "@lobbystack/shared";
 
 import { enforceFixedWindow, fixedWindowLimit, type FixedWindowLimit } from "./fixed-window-limit";
 
@@ -54,6 +54,11 @@ export async function enforceWidgetRateLimits(input: Parameters<typeof buildWidg
 export async function allowInfoPackageRequest(input: { businessId: string; visitorId: string; ipHash?: string | undefined }): Promise<boolean> {
   // The worker counts a website call's requests on the same counters (its infoPackageGate.ts).
   return (await enforceFixedWindow(infoPackageRequestLimits(input, INFO_PACKAGE_SEND_LIMITS))).allowed;
+}
+
+/** Whether a website visitor may have another package's download link shown in the chat: 10 an hour, and 30 from one IP address. */
+export async function allowInfoPackageLinkRequest(input: { businessId: string; visitorId: string; ipHash?: string | undefined }): Promise<boolean> {
+  return (await enforceFixedWindow(infoPackageLinkLimits(input, INFO_PACKAGE_LINK_LIMITS))).allowed;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;

@@ -1,4 +1,4 @@
-import { INFO_PACKAGE_DELIVERY_STATUSES, isUuid, type ApiInfoPackage, type ApiInfoPackageDetail, type ApiInfoPackageEmail, type ApiInfoPackageSend, type InfoPackageDeliveryStatus, type InfoPackageSendRefusal } from "@lobbystack/shared";
+import { INFO_PACKAGE_EMAIL_STATUSES, isUuid, type ApiInfoPackage, type ApiInfoPackageDetail, type ApiInfoPackageEmail, type ApiInfoPackageSend, type InfoPackageEmailStatus, type InfoPackageSendRefusal } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
 import { listInfoPackageDeliveriesInTransaction } from "../infoPackages/deliveries";
@@ -13,7 +13,8 @@ import { pageSize, type Page, type PageRequest } from "./resources";
 
 // Info packages in the v1 API (docs/features/info-packages.md#the-api): a
 // business's packages, its package emails as the Sent log lists them, and
-// sending a package as the team does from a contact's or a call's page.
+// sending a package as the team does from a contact's or a call's page. The
+// download links a website chat showed are no emails: the API leaves them out.
 // Every read and the send go through the dashboard's own functions, so the
 // API sees what the team sees and is refused where the team is. Whether the
 // deployment has packages on at all is the admin's to say, before any of
@@ -34,7 +35,7 @@ export function readInfoPackagesApiQuery(query: URLSearchParams): { archived: bo
   return { archived: value === "true" };
 }
 
-export type InfoPackageEmailsApiFilter = { packageId?: string; callId?: string; contactId?: string; status?: InfoPackageDeliveryStatus };
+export type InfoPackageEmailsApiFilter = { packageId?: string; callId?: string; contactId?: string; status?: InfoPackageEmailStatus };
 
 /** Reads GET /package-emails' filters, the Sent log's: `package_id`, `call_id`, `contact_id` and `status`. A 400 for the first that is wrong. */
 export function readInfoPackageEmailsApiFilter(query: URLSearchParams): InfoPackageEmailsApiFilter {
@@ -42,12 +43,12 @@ export function readInfoPackageEmailsApiFilter(query: URLSearchParams): InfoPack
   const callId = idOf(query, "call_id");
   const contactId = idOf(query, "contact_id");
   const status = given(query, "status");
-  if (status !== undefined && !(INFO_PACKAGE_DELIVERY_STATUSES as readonly string[]).includes(status)) throw invalidRequest(`status must be one of: ${INFO_PACKAGE_DELIVERY_STATUSES.join(", ")}.`, [{ path: "status", message: `Must be one of: ${INFO_PACKAGE_DELIVERY_STATUSES.join(", ")}.` }]);
+  if (status !== undefined && !(INFO_PACKAGE_EMAIL_STATUSES as readonly string[]).includes(status)) throw invalidRequest(`status must be one of: ${INFO_PACKAGE_EMAIL_STATUSES.join(", ")}.`, [{ path: "status", message: `Must be one of: ${INFO_PACKAGE_EMAIL_STATUSES.join(", ")}.` }]);
   return {
     ...(packageId ? { packageId } : {}),
     ...(callId ? { callId } : {}),
     ...(contactId ? { contactId } : {}),
-    ...(status ? { status: status as InfoPackageDeliveryStatus } : {}),
+    ...(status ? { status: status as InfoPackageEmailStatus } : {}),
   };
 }
 
@@ -69,7 +70,7 @@ export async function getInfoPackageForApi(context: DomainContext, caller: ApiCa
 export async function listInfoPackageEmailsForApi(context: DomainContext, caller: ApiCaller, request: PageRequest & { filter?: InfoPackageEmailsApiFilter | undefined } = {}): Promise<Page<ApiInfoPackageEmail>> {
   const limit = pageSize(request.limit);
   return await inBusiness(context, caller, async (tx) => {
-    const page = await listInfoPackageDeliveriesInTransaction(tx, { businessId: caller.businessId, cursor: request.cursor, limit, ...request.filter }).catch((error: unknown) => {
+    const page = await listInfoPackageDeliveriesInTransaction(tx, { businessId: caller.businessId, cursor: request.cursor, limit, ...request.filter, emailsOnly: true }).catch((error: unknown) => {
       throw (error as { code?: unknown } | null)?.code === "invalid_cursor" ? invalidRequest("cursor is invalid. Pass the next_cursor value from the previous page.") : error;
     });
     return { data: page.deliveries.map(serializeInfoPackageEmail), next_cursor: page.nextCursor, has_more: page.nextCursor !== null };

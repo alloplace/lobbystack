@@ -73,6 +73,21 @@ describe("a package email's download page", () => {
     expect(await missing.text()).toContain("Ovaj link ništa ne otvara");
   });
 
+  it("sends a website chat's link back to the chat, not to an email", async () => {
+    mocks.open.mockResolvedValue({ state: "off", senderName: "Maple Strata", locale: "en", via: "chat" });
+    const off = await (await GET(...open())).text();
+    expect(off).toContain("Ask in their website chat if you still need the documents.");
+    expect(off).not.toContain("email");
+    mocks.open.mockResolvedValue({ state: "expired", senderName: "Maple Strata", locale: "fr", via: "chat" });
+    expect(await (await GET(...open())).text()).toContain("Redemandez-les dans le chat du site.");
+    mocks.open.mockResolvedValue({ ...page, locale: "en", items: [], via: "chat" });
+    const empty = await (await GET(...open())).text();
+    expect(empty).toContain("Ask for the documents again in the website chat.");
+    expect(empty).not.toContain("Reply to the email");
+    mocks.open.mockResolvedValue({ ...page, locale: "en", items: [], via: "email" });
+    expect(await (await GET(...open())).text()).toContain("Reply to the email to ask for the documents again.");
+  });
+
   it("asks the visitor to try again, and reports why, when the link can't be read", async () => {
     const failure = new Error("connection refused");
     mocks.open.mockRejectedValue(failure);

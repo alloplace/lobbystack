@@ -4,9 +4,10 @@ import { infoPackageDeliveries, type DatabaseTransaction } from "@lobbystack/db"
 import { INFO_PACKAGE_UNSENT_STATUSES } from "@lobbystack/shared";
 
 // Counts of a business's package emails (migration 0168). Test emails never
-// count, and neither do the ones that weren't sent, except that a package that
-// has any delivery but a test or a request keeps its history: it is archived,
-// never deleted. A request that waits for the team (0169) goes with its package.
+// count, and neither do the ones that weren't sent or the links a website chat
+// showed (0173), except that a package that has any delivery but a test or a
+// request keeps its history: it is archived, never deleted. A request that
+// waits for the team (0169) goes with its package.
 
 /** The first moment of the calendar month (UTC) that `now` is in. */
 export function startOfUtcMonth(now: Date = new Date()): Date {

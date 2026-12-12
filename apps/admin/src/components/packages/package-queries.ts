@@ -34,6 +34,8 @@ export type PackageDetail = PackageRow & {
   emailTranslations: InfoPackageTranslations;
   linkDays: number;
   attachFiles: boolean;
+  /** Whether a website chat may show its download link instead of emailing it; off, it goes by email only. */
+  chatLink: boolean;
   revision: number;
   items: PackageItem[];
   issues: PackageIssue[];
@@ -58,19 +60,19 @@ export type PackageSettings = {
   suggested: { senderName: string; mailingAddress: string };
 };
 
-/** A package email as the Sent log lists it (GET /api/package-deliveries), or a request that wasn't sent (status requested). */
+/** A package email as the Sent log lists it (GET /api/package-deliveries), a request that wasn't sent (status requested), or a download link a website chat showed (status shared). */
 export type PackageDelivery = {
   id: string;
   createdAt: string;
   sentAt: string | null;
   packageId: string;
   packageName: string;
-  /** Null only for a request without an address; a request's address was heard on the call and never checked. */
+  /** Null for a request without an address and for a chat's link; a request's address was heard on the call and never checked. */
   recipientEmail: string | null;
   firstName: string | null;
   channel: "call" | "chat" | "dashboard";
   request: "asked" | "accepted_offer" | "team" | "test";
-  status: "requested" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
+  status: "requested" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed" | "shared";
   statusReason: string | null;
   callId: string | null;
   conversationId: string | null;
@@ -82,8 +84,8 @@ export type PackageDelivery = {
 /** `waiting`: how many requests wait for the team, whatever the page holds. */
 export type PackageDeliveryPage = { deliveries: PackageDelivery[]; nextCursor: string | null; retentionDays: number; waiting: number };
 
-/** What the Sent log shows: every row, or only the requests that wait for the team. */
-export type PackageSentFilter = "all" | "requested";
+/** What the Sent log shows: every row, only the requests that wait for the team, or only the links shown in website chats. */
+export type PackageSentFilter = "all" | "requested" | "shared";
 
 /** How each status of a package email shows, in the Sent log and on a call's page. */
 export const deliveryStatusVariants: Record<PackageDelivery["status"], "default" | "secondary" | "outline" | "destructive"> = {
@@ -95,6 +97,7 @@ export const deliveryStatusVariants: Record<PackageDelivery["status"], "default"
   complained: "destructive",
   suppressed: "outline",
   failed: "destructive",
+  shared: "secondary",
 };
 
 /** The words for an email's status: one the email service held back, as the address bounced before, reads apart from an unsubscribe; a request reads "Waiting for the team". */
@@ -128,7 +131,7 @@ export const packagesUrl = (businessId: string, view?: PackageListView) => withB
 export const packageUrl = (businessId: string, packageId: string) => withBusiness(`/api/packages/${encodeURIComponent(packageId)}`, businessId);
 export const packageSettingsUrl = (businessId: string) => withBusiness("/api/package-settings", businessId);
 /** The Sent log's address: a page after `cursor`, under the tab's filter, of `limit` rows (the route's own 50 when left out). */
-export const packageDeliveriesUrl = (businessId: string, cursor?: string, filter: PackageSentFilter = "all", limit?: number) => withBusiness("/api/package-deliveries", businessId, { ...(cursor ? { cursor } : {}), ...(filter === "requested" ? { status: "requested" } : {}), ...(limit ? { limit: String(limit) } : {}) });
+export const packageDeliveriesUrl = (businessId: string, cursor?: string, filter: PackageSentFilter = "all", limit?: number) => withBusiness("/api/package-deliveries", businessId, { ...(cursor ? { cursor } : {}), ...(filter === "all" ? {} : { status: filter }), ...(limit ? { limit: String(limit) } : {}) });
 /** Where the team's Send a package posts. */
 export const sendPackageUrl = (businessId: string) => withBusiness("/api/package-deliveries", businessId);
 export const callPackageDeliveriesUrl = (businessId: string, callId: string) => withBusiness("/api/package-deliveries", businessId, { callId });

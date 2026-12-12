@@ -76,3 +76,20 @@ export function infoPackageRequestLimits(
   if (input.ipHash) limits.push(fixedWindowLimit("widget", "package-ip-hour", `${input.businessId}:${input.ipHash}`, maximum.perIpPerHour, HOUR_SECONDS, "rate_limit_package_ip"));
   return limits;
 }
+
+/**
+ * A website visitor's limits on the download links a chat shows at one
+ * business (docs/features/info-packages.md#share-a-link-in-a-chat), counted
+ * apart from their package emails: one counter for the visitor and one for
+ * their IP address's digest, each an hour long. The maximums are shared's
+ * INFO_PACKAGE_LINK_LIMITS, which callers pass in.
+ */
+export function infoPackageLinkLimits(
+  input: { businessId: string; visitorId?: string | undefined; ipHash?: string | undefined },
+  maximum: { perVisitorPerHour: number; perIpPerHour: number },
+): FixedWindowLimit[] {
+  const limits: FixedWindowLimit[] = [];
+  if (input.visitorId) limits.push(fixedWindowLimit("widget", "package-link-visitor-hour", `${input.businessId}:${input.visitorId}`, maximum.perVisitorPerHour, HOUR_SECONDS, "rate_limit_package_link_visitor"));
+  if (input.ipHash) limits.push(fixedWindowLimit("widget", "package-link-ip-hour", `${input.businessId}:${input.ipHash}`, maximum.perIpPerHour, HOUR_SECONDS, "rate_limit_package_link_ip"));
+  return limits;
+}

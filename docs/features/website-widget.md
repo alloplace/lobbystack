@@ -125,6 +125,7 @@ The v1 API's widget key fields don't include the receptionist yet ([receptionist
 - The keypad PIN and text-message codes are phone-only, so website callers who want to change an appointment get a message taken for the team.
 - Chat replies stay short and on topic, and are capped in length (fork PR #8).
 - Web addresses in chat become links (fork PR #21). Every bubble goes through `renderSafeMarkdown` (`apps/admin/src/lib/widget-markdown.ts`), which escapes all HTML first, then formats code, bold and `http(s)` links. HTML links, `mailto:`, `tel:` and addresses without a scheme stay text on purpose.
+- On `develop/autoresponder`, with info packages on, a visitor who asks for a package gets its download link in the chat: the chat route puts it under the receptionist's reply, and the widget shows the lines that end a reply with a link to its own `/d/` page as download cards that open in a new tab (`WidgetMessageBody` in `apps/admin/src/components/widget/widget-message-body.tsx`). A link anywhere else stays a plain link ([info packages](info-packages.md#share-a-link-in-a-chat)).
 
 ## Know which language the chat uses
 

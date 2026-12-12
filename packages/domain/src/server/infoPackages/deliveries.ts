@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { auditLogs, businesses, emailSuppressions, infoPackageDeliveries, infoPackageItems, infoPackageSettings, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
 import { isUuid, type InfoPackageDeliveryChannel, type InfoPackageDeliveryRequest, type InfoPackageDeliveryStatus, type InfoPackageLinkState } from "@lobbystack/shared";
@@ -13,7 +13,10 @@ import type { InfoPackageLinkToken, InfoPackageUnsubscribeToken } from "./tokens
 // strangers open, run as the worker in the business their token names, after
 // its MAC was checked (tokens.ts). An email whose call, chat or contact was
 // deleted (erased_at, migration 0171) only counts toward the limits: nothing
-// here shows it, acts on it or opens its link.
+// here shows it, acts on it or opens its link. A download link a website chat
+// showed (status shared, chatLinks.ts) lists beside the emails, with no
+// address; its link turns off as an email's does, and it has no email to send
+// again.
 
 export type InfoPackageDeliveryView = {
   id: string;
@@ -21,7 +24,7 @@ export type InfoPackageDeliveryView = {
   sentAt: Date | null;
   packageId: string;
   packageName: string;
-  /** Null only for a request that wasn't sent and has no address yet; a request's address was heard on the call, never confirmed. */
+  /** Null for a request that wasn't sent and has no address yet, and for a link shared in a chat; a request's address was heard on the call, never confirmed. */
   recipientEmail: string | null;
   firstName: string | null;
   channel: InfoPackageDeliveryChannel;
@@ -92,8 +95,13 @@ function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string
   throw failure("That cursor isn't one this list gave.", 400, "invalid_cursor");
 }
 
-/** The business's package emails, newest first, 50 at a time; `cursor` is the page before's nextCursor. `status` keeps one status, such as the requests waiting for the team. */
-export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; cursor?: string | undefined; limit?: number | undefined; packageId?: string | undefined; callId?: string | undefined; contactId?: string | undefined; status?: InfoPackageDeliveryStatus | undefined }, now: Date = new Date()): Promise<InfoPackageDeliveryPage> {
+/**
+ * The business's package emails and chat links, newest first, 50 at a time;
+ * `cursor` is the page before's nextCursor. `status` keeps one status, such
+ * as the requests waiting for the team; `emailsOnly` leaves the links shared
+ * in chats out, as the v1 API does.
+ */
+export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; cursor?: string | undefined; limit?: number | undefined; packageId?: string | undefined; callId?: string | undefined; contactId?: string | undefined; status?: InfoPackageDeliveryStatus | undefined; emailsOnly?: boolean | undefined }, now: Date = new Date()): Promise<InfoPackageDeliveryPage> {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
   const after = decodeCursor(input.cursor);
   const where = and(
@@ -103,6 +111,7 @@ export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransac
     input.callId ? eq(infoPackageDeliveries.callId, input.callId) : undefined,
     input.contactId ? eq(infoPackageDeliveries.contactId, input.contactId) : undefined,
     input.status ? eq(infoPackageDeliveries.status, input.status) : undefined,
+    input.emailsOnly ? ne(infoPackageDeliveries.status, "shared") : undefined,
     after ? or(lt(infoPackageDeliveries.createdAt, after.createdAt), and(eq(infoPackageDeliveries.createdAt, after.createdAt), lt(infoPackageDeliveries.id, after.id))) : undefined,
   );
   const rows = await selectRows(tx, where, limit + 1);
@@ -111,9 +120,9 @@ export async function listInfoPackageDeliveriesInTransaction(tx: DatabaseTransac
   return { deliveries: page.map((row) => view(row, now)), nextCursor: rows.length > limit && last ? encodeCursor(last) : null };
 }
 
-/** One package email as the Sent log shows it, or null for one the business doesn't have. */
-export async function getInfoPackageDeliveryInTransaction(tx: DatabaseTransaction, input: { businessId: string; deliveryId: string }, now: Date = new Date()): Promise<InfoPackageDeliveryView | null> {
-  const [row] = await selectRows(tx, and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId), isNull(infoPackageDeliveries.erasedAt)), 1);
+/** One package email or chat link as the Sent log shows it, or null for one the business doesn't have; `emailsOnly` takes no link shared in a chat. */
+export async function getInfoPackageDeliveryInTransaction(tx: DatabaseTransaction, input: { businessId: string; deliveryId: string; emailsOnly?: boolean | undefined }, now: Date = new Date()): Promise<InfoPackageDeliveryView | null> {
+  const [row] = await selectRows(tx, and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId), isNull(infoPackageDeliveries.erasedAt), input.emailsOnly ? ne(infoPackageDeliveries.status, "shared") : undefined), 1);
   return row ? view(row, now) : null;
 }
 
@@ -125,11 +134,14 @@ async function requireDelivery(tx: DatabaseTransaction, businessId: string, deli
 
 /** A request that wasn't sent has no email or link yet: the team sends it with its own Send. */
 const notSentYet = () => failure("This request wasn't sent yet. Send it from its own Send button.", 409, "info_package_request_not_sent");
+/** A link shared in a chat went to no address, so there is nobody to email it to again. */
+const linkOnly = () => failure("This link was shown in a website chat, with no email address, so it can't be sent again. Send the package from the contact's page with the address the person gives you.", 409, "info_package_chat_link");
 
 /** Sends a package email's package to the same person again, as the team: the same checks as any send, but the same day is allowed. */
 export async function resendInfoPackageDeliveryInTransaction(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string; deliveryId: string }): Promise<InfoPackageSendOutcome> {
   const original = await requireDelivery(tx, input.businessId, input.deliveryId);
   if (original.request === "test") throw failure("A test can't be sent again from here. Send a new test from the package.", 409, "info_package_delivery_test");
+  if (original.status === "shared") throw linkOnly();
   if (original.status === "requested" || !original.recipientEmail) throw notSentYet();
   return await requestInfoPackageSendInTransaction(tx, {
     businessId: input.businessId,
@@ -148,7 +160,7 @@ export async function resendInfoPackageDeliveryInTransaction(tx: DatabaseTransac
   });
 }
 
-/** Turns a package email's link off for good: every link made for it stops opening the files. */
+/** Turns a package email's link, or a link shared in a chat, off for good: every link made for it stops opening the files. */
 export async function turnOffInfoPackageLinkInTransaction(tx: DatabaseTransaction, input: { businessId: string; actorUserId: string; deliveryId: string }, now: Date = new Date()): Promise<InfoPackageDeliveryView> {
   const current = await requireDelivery(tx, input.businessId, input.deliveryId);
   if (current.status === "requested") throw notSentYet();
@@ -163,9 +175,12 @@ export async function turnOffInfoPackageLinkInTransaction(tx: DatabaseTransactio
 
 export type InfoPackageLinkItem = { id: string; name: string; kind: "file" | "link"; contentType: string | null; sizeBytes: number | null };
 
+/** Where the link was given: in an email, or in a website chat, where the page's words point instead of to an email. */
+export type InfoPackageLinkSource = "email" | "chat";
+
 export type InfoPackageLinkPage =
-  | { state: "open"; packageName: string; senderName: string; locale: string; expiresAt: Date; timeZone: string; items: InfoPackageLinkItem[] }
-  | { state: "off" | "expired"; senderName: string; locale: string }
+  | { state: "open"; packageName: string; senderName: string; locale: string; expiresAt: Date; timeZone: string; items: InfoPackageLinkItem[]; via: InfoPackageLinkSource }
+  | { state: "off" | "expired"; senderName: string; locale: string; via: InfoPackageLinkSource }
   | { state: "missing" };
 
 /** The business's sender name, its name until the settings are saved, and its time zone for dates. */
@@ -191,8 +206,9 @@ export async function openInfoPackageLinkInTransaction(tx: DatabaseTransaction, 
   const delivery = await linkDelivery(tx, token);
   if (!delivery) return { state: "missing" };
   const sender = await senderOf(tx, token.businessId);
-  if (delivery.linkDisabledAt || delivery.linkVersion !== token.linkVersion) return { state: "off", senderName: sender.name, locale: delivery.locale };
-  if (delivery.linkExpiresAt.getTime() <= now.getTime()) return { state: "expired", senderName: sender.name, locale: delivery.locale };
+  const via: InfoPackageLinkSource = delivery.status === "shared" ? "chat" : "email";
+  if (delivery.linkDisabledAt || delivery.linkVersion !== token.linkVersion) return { state: "off", senderName: sender.name, locale: delivery.locale, via };
+  if (delivery.linkExpiresAt.getTime() <= now.getTime()) return { state: "expired", senderName: sender.name, locale: delivery.locale, via };
   const rows = await tx.select({ id: infoPackageItems.id, name: infoPackageItems.displayName, url: infoPackageItems.url, objectId: storageObjects.id, contentType: storageObjects.contentType, sizeBytes: storageObjects.contentLength })
     .from(infoPackageItems)
     .leftJoin(storageObjects, and(eq(storageObjects.id, infoPackageItems.storageObjectId), eq(storageObjects.businessId, infoPackageItems.businessId), eq(storageObjects.status, "ready"), or(isNull(storageObjects.retentionUntil), gte(storageObjects.retentionUntil, now))))
@@ -200,7 +216,7 @@ export async function openInfoPackageLinkInTransaction(tx: DatabaseTransaction, 
     .orderBy(asc(infoPackageItems.position), asc(infoPackageItems.createdAt));
   const items = rows.flatMap((row): InfoPackageLinkItem[] => row.url ? [{ id: row.id, name: row.name, kind: "link", contentType: null, sizeBytes: null }]
     : row.objectId ? [{ id: row.id, name: row.name, kind: "file", contentType: row.contentType, sizeBytes: row.sizeBytes }] : []);
-  return { state: "open", packageName: delivery.packageName, senderName: sender.name, locale: delivery.locale, expiresAt: delivery.linkExpiresAt, timeZone: sender.timeZone, items };
+  return { state: "open", packageName: delivery.packageName, senderName: sender.name, locale: delivery.locale, expiresAt: delivery.linkExpiresAt, timeZone: sender.timeZone, items, via };
 }
 
 export type InfoPackageDownloadTarget = { kind: "file"; objectKey: string } | { kind: "link"; url: string };

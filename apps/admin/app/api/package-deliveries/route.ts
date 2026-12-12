@@ -8,11 +8,13 @@ import { requirePackagesEnabled } from "@/lib/packages-setting";
 export const dynamic = "force-dynamic";
 
 // The Sent log of the Autoresponders page (docs/features/info-packages.md#the-sent-log):
-// the business's package emails, and the requests that wait for the team,
-// newest first, 50 at a time. ?cursor= is the page before's nextCursor,
-// ?packageId= keeps one package's, ?callId= one call's, which the call's page
-// lists, ?contactId= one contact's, ?status= one status (requested: the
-// requests), and ?limit= takes 1 to 100 rows. `waiting` counts the requests.
+// the business's package emails, the download links website chats showed
+// (docs/features/info-packages.md#share-a-link-in-a-chat), and the requests
+// that wait for the team, newest first, 50 at a time. ?cursor= is the page
+// before's nextCursor, ?packageId= keeps one package's, ?callId= one call's,
+// which the call's page lists, ?contactId= one contact's, ?status= one status
+// (requested: the requests; shared: the chats' links), and ?limit= takes 1 to
+// 100 rows. `waiting` counts the requests.
 // Everyone on the team reads it. POST is the team's Send a package
 // (docs/features/info-packages.md#sending-by-hand), for everyone but viewers.
 // Both answer 404 while PACKAGES_ENABLED is off.
@@ -31,7 +33,7 @@ export async function GET(request: Request) {
     const callId = readId(query, "callId", "a call's");
     const contactId = readId(query, "contactId", "a contact's");
     const status = query.get("status") ?? undefined;
-    if (status !== undefined && !(INFO_PACKAGE_DELIVERY_STATUSES as readonly string[]).includes(status)) throw jsonError("status must be a package email's status.", 400, "invalid_status");
+    if (status !== undefined && !(INFO_PACKAGE_DELIVERY_STATUSES as readonly string[]).includes(status)) throw jsonError("status must be one of the Sent log's statuses.", 400, "invalid_status");
     const limit = query.get("limit") === null ? undefined : Number(query.get("limit"));
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 100)) throw jsonError("limit must be 1 to 100.", 400, "invalid_limit");
     const cursor = query.get("cursor") ?? undefined;

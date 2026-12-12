@@ -1,11 +1,11 @@
 import { demoSnapshot, type BusinessContextSnapshot, type SnapshotInfoPackage } from "@lobbystack/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOriginal<typeof import("@lobbystack/domain")>(), requestInfoPackageForConversation: vi.fn() }));
+vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOriginal<typeof import("@lobbystack/domain")>(), requestInfoPackageForConversation: vi.fn(), shareInfoPackageLinkForConversation: vi.fn() }));
 
-import { requestInfoPackageForConversation } from "@lobbystack/domain";
+import { requestInfoPackageForConversation, shareInfoPackageLinkForConversation } from "@lobbystack/domain";
 import { receptionistInstructions } from "./agent";
-import { infoPackageList, infoPackageQueuedText, offeredInfoPackages } from "./infoPackages";
+import { infoPackageList, infoPackageQueuedText, linkableInfoPackages, offeredInfoPackages, type InfoPackageHooks } from "./infoPackages";
 import { buildLiveInstructions } from "./instructions";
 import { directToolAnswer } from "./live/directAnswer";
 import { buildBrowserSessionConfig } from "./live/session";
@@ -24,14 +24,31 @@ function sendInfoPackage(context: AgentToolContext, input: object = ask) {
   return (createReceptionistTools(context).sendInfoPackage!.execute! as Execute)(input, { toolCallId: "1", messages: [] });
 }
 
-function loggedRequests(info: { mock: { calls: unknown[][] } }) {
-  return info.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>).filter((line) => line.message === "info_package.requested");
+function loggedRequests(info: { mock: { calls: unknown[][] } }, message = "info_package.requested") {
+  return info.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>).filter((line) => line.message === message);
+}
+
+// A website chat that can show links: the chat route passes onLinkShared, and the link gate.
+const emailOnly: SnapshotInfoPackage = { id: "00000000-0000-4000-8000-0000000000a3", name: "Floor plans", offerWhen: "when someone asks about the floor plans", contents: ["Plans"], chatLink: false };
+const linkSnapshot: BusinessContextSnapshot = { ...snapshot, packagesOffered: [moveIn, prices, emailOnly] };
+const expiresAt = new Date("2026-12-20T03:00:00.000Z");
+const token = "tok_".concat("x".repeat(60));
+
+function linkChat(hooks: InfoPackageHooks = {}) {
+  const shown: unknown[] = [];
+  const context: AgentToolContext = { ...chat, snapshot: linkSnapshot, infoPackages: { onLinkShared: (link) => shown.push(link), ...hooks } };
+  return { context, shown };
+}
+
+function shareInfoPackageLink(context: AgentToolContext, input: object = { packageName: "Move-in package", request: "asked", evidence: "Can I get the bylaws?" }) {
+  return (createReceptionistTools(context).shareInfoPackageLink!.execute! as Execute)(input, { toolCallId: "1", messages: [] });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("PACKAGES_ENABLED", "true");
   vi.mocked(requestInfoPackageForConversation).mockResolvedValue({ status: "queued", deliveryId: "00000000-0000-4000-8000-0000000000d1", packageName: "Move-in package", to: "s•••@example.com" });
+  vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValue({ status: "shared", deliveryId: "00000000-0000-4000-8000-0000000000d2", packageName: "Move-in package", token, expiresAt, again: false });
 });
 
 afterEach(() => {
@@ -58,6 +75,23 @@ describe("which conversations offer info packages", () => {
     vi.stubEnv("PACKAGES_ENABLED", "false");
     expect(createReceptionistTools(chat).sendInfoPackage).toBeUndefined();
     expect(createReceptionistTools({ ...chat, snapshot: demoSnapshot }).sendInfoPackage).toBeUndefined();
+  });
+
+  it("shows links only in a saved website chat that can show them, and never a package that goes by email only", () => {
+    const { context } = linkChat();
+    expect(linkableInfoPackages(context).map((entry) => entry.name)).toEqual(["Move-in package", "Price list"]);
+    const tools = createReceptionistTools(context);
+    expect(JSON.stringify(tools.shareInfoPackageLink!.inputSchema)).not.toContain("Floor plans");
+    expect(JSON.stringify(tools.sendInfoPackage!.inputSchema)).toContain("Floor plans");
+
+    expect(createReceptionistTools({ ...chat, snapshot: linkSnapshot }).shareInfoPackageLink).toBeUndefined();
+    const { conversationId: _unsaved, ...withoutChat } = context;
+    expect(createReceptionistTools(withoutChat).shareInfoPackageLink).toBeUndefined();
+    for (const channel of ["voice", "web_voice"] as const) expect(createReceptionistTools({ ...context, channel }).shareInfoPackageLink).toBeUndefined();
+    expect(createReceptionistTools({ ...context, snapshot: { ...linkSnapshot, packagesOffered: [emailOnly] } }).shareInfoPackageLink).toBeUndefined();
+    expect(createReceptionistTools({ ...context, intakeOnly: true }).shareInfoPackageLink).toBeUndefined();
+    vi.stubEnv("PACKAGES_ENABLED", "false");
+    expect(createReceptionistTools(context).shareInfoPackageLink).toBeUndefined();
   });
 });
 
@@ -150,6 +184,88 @@ describe("sendInfoPackage", () => {
   });
 });
 
+describe("shareInfoPackageLink", () => {
+  it("shares the link through the domain, hands it to the chat, and never shows it to the model", async () => {
+    const { context, shown } = linkChat();
+    const result = await shareInfoPackageLink(context, { packageName: "Move-in package", request: "asked", evidence: "Can I get the bylaws?", language: "es" });
+
+    expect(shareInfoPackageLinkForConversation).toHaveBeenCalledWith(context.domain, {
+      businessId: snapshot.businessId,
+      packageId: moveIn.id,
+      conversationId: chat.conversationId,
+      request: "asked",
+      evidence: "Can I get the bylaws?",
+      locale: "es",
+      receptionistId: snapshot.receptionist!.id,
+    });
+    expect(shown).toEqual([{ packageName: "Move-in package", token, expiresAt }]);
+    // 03:00 UTC on the 20th is still the 19th in Toronto, the business's time zone.
+    expect(result).toEqual({ ok: true, packageName: "Move-in package", worksUntil: "2026-12-19", status: "The download link for the Move-in package now shows in the chat, under your reply. It works until 2026-12-19. Tell the visitor in a few words that the link is below and until when it works, without writing the link. If they would like it by email too, offer to send it." });
+    expect(JSON.stringify(result)).not.toContain(token);
+    expect(requestInfoPackageForConversation).not.toHaveBeenCalled();
+  });
+
+  it("names an accepted offer and falls back to the business's language", async () => {
+    await shareInfoPackageLink(linkChat().context, { packageName: "Price list", request: "accepted_offer" });
+    expect(vi.mocked(shareInfoPackageLinkForConversation).mock.lastCall?.[1]).toMatchObject({ packageId: prices.id, request: "accepted_offer", locale: "fr", evidence: undefined });
+  });
+
+  it("stops at the visitor's link limits before asking, apart from the email limits", async () => {
+    const gate = vi.fn().mockResolvedValue(true);
+    const linkGate = vi.fn().mockResolvedValue(false);
+    const { context, shown } = linkChat({ gate, linkGate });
+    expect(await shareInfoPackageLink(context)).toEqual({ ok: false, reason: "Links can't be shared in this conversation right now. Offer to take a message so the team can follow up." });
+    expect(linkGate).toHaveBeenCalledTimes(1);
+    expect(gate).not.toHaveBeenCalled();
+    expect(shareInfoPackageLinkForConversation).not.toHaveBeenCalled();
+    expect(shown).toEqual([]);
+  });
+
+  it("says why a link wasn't shared, and shows nothing", async () => {
+    const { context, shown } = linkChat();
+    vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValueOnce({ status: "refused", reason: "email_only" });
+    const onlyEmail = await shareInfoPackageLink(context);
+    vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValueOnce({ status: "refused", reason: "link_off" });
+    const off = await shareInfoPackageLink(context);
+    vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValueOnce({ status: "refused", reason: "sending_paused" });
+    const paused = await shareInfoPackageLink(context);
+
+    expect(onlyEmail).toEqual({ ok: false, reason: expect.stringContaining("only goes by email. Offer to email it") });
+    expect(off).toEqual({ ok: false, reason: expect.stringContaining("The team turned off the link this chat already had") });
+    expect(paused).toEqual({ ok: false, reason: "That package's link can't be shared right now. Offer to take a message so the team can follow up." });
+    expect(shown).toEqual([]);
+  });
+
+  it("shares through the hook in place of the domain", async () => {
+    const share = vi.fn().mockResolvedValue({ status: "shared", deliveryId: "test", packageName: "Price list", token, expiresAt, again: true });
+    const { context, shown } = linkChat({ share });
+    expect((await shareInfoPackageLink(context, { packageName: "Price list", request: "asked" })).ok).toBe(true);
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ packageId: prices.id, conversationId: chat.conversationId }));
+    expect(shareInfoPackageLinkForConversation).not.toHaveBeenCalled();
+    expect(shown).toHaveLength(1);
+  });
+
+  it("logs info_package.link_requested with how each request went, never the link", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    await shareInfoPackageLink(linkChat().context);
+    vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValueOnce({ status: "shared", deliveryId: "d", packageName: "Move-in package", token, expiresAt, again: true });
+    await shareInfoPackageLink(linkChat().context, { packageName: "Move-in package", request: "accepted_offer" });
+    vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValueOnce({ status: "refused", reason: "link_off" });
+    await shareInfoPackageLink(linkChat().context);
+    await shareInfoPackageLink(linkChat({ linkGate: async () => false }).context);
+
+    const lines = loggedRequests(info, "info_package.link_requested");
+    expect(lines).toEqual([
+      expect.objectContaining({ level: "info", businessId: snapshot.businessId, conversationId: chat.conversationId, packageId: moveIn.id, request: "asked", outcome: "shared" }),
+      expect.objectContaining({ request: "accepted_offer", outcome: "shared_again" }),
+      expect.objectContaining({ outcome: "link_off" }),
+      expect.objectContaining({ outcome: "visitor_limit" }),
+    ]);
+    expect(JSON.stringify(info.mock.calls)).not.toContain(token);
+    expect(JSON.stringify(info.mock.calls)).not.toMatch(/bylaws/i);
+  });
+});
+
 describe("what the receptionist is told about info packages", () => {
   it("tells the chat the packages and to repeat a typed address back before sending", () => {
     const instructions = receptionistInstructions({ context: chat });
@@ -157,6 +273,19 @@ describe("what the receptionist is told about info packages", () => {
     expect(instructions).toContain("\"I'll send it to jane@example.com. Is that right?\"");
     expect(instructions).toContain("saying you'll only use it to send this package");
     expect(receptionistInstructions({ context: { ...chat, intakeOnly: true } })).not.toContain("sendInfoPackage");
+    expect(receptionistInstructions({ context: chat })).not.toContain("shareInfoPackageLink");
+  });
+
+  it("tells a chat that can show links to share the link first, email on request, and never write a link", () => {
+    const instructions = receptionistInstructions({ context: linkChat().context });
+    expect(instructions).toContain("shareInfoPackageLink shows its download link right here in the chat, and sendInfoPackage emails it.");
+    expect(instructions).toContain("- Floor plans (by email only): when someone asks about the floor plans. Holds Plans.");
+    expect(instructions).toContain("- Price list. Holds Prices 2027.");
+    expect(instructions).toContain("share its link in the chat with shareInfoPackageLink: no email address is needed.");
+    expect(instructions).toContain("Email it with sendInfoPackage instead when they ask for it by email, or for both, or when the package is marked by email only.");
+    expect(instructions).toContain("\"I'll send it to jane@example.com. Is that right?\"");
+    expect(instructions).toContain("Never write a package's link or web address yourself");
+    expect(receptionistInstructions({ context: { ...linkChat().context, intakeOnly: true } })).not.toMatch(/info package/i);
   });
 
   it("tells the agent behind GPT-Live to send only an address the caller confirmed after the read-back", () => {

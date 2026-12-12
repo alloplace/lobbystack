@@ -5,7 +5,7 @@ import { requestJson } from "@/lib/request-json";
 import { deliveryBounceKey, deliveryStatusKey, packageDeliveriesUrl, type PackageDelivery, type PackageDeliveryPage, type PackageSentFilter } from "./package-queries";
 
 // The Sent log as the rows of a spreadsheet (docs/features/info-packages.md#the-sent-log):
-// one row to a package email or a request, newest first, under the filter the
+// one row to a package email, a request or a chat's link, newest first, under the filter the
 // tab shows. The log is read to its end, a page at a time, and the rows are
 // built in the browser in the dashboard's language, so the file holds what
 // the team member can open on the tab and nothing more.
@@ -103,5 +103,6 @@ export function packageExportToday(timeZone: string | undefined, now: Date = new
 
 /** The export's file name: what it holds, and the day at the business. */
 export function packageSentExportFileName(filter: PackageSentFilter, today: string): string {
-  return `${filter === "requested" ? "package-requests" : "package-emails"}-${today}.csv`;
+  const holds: Record<PackageSentFilter, string> = { all: "package-emails", requested: "package-requests", shared: "package-chat-links" };
+  return `${holds[filter]}-${today}.csv`;
 }

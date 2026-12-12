@@ -40,7 +40,10 @@
     "voiceLive": "Uživo",
     "visitorId": "Vaš ID: {{id}}",
     "leaveDetails": "Ostavite svoje podatke",
-    "leadFormSubmitted": "Hvala! Uskoro ćemo Vam se javiti."
+    "leadFormSubmitted": "Hvala! Uskoro ćemo Vam se javiti.",
+    "packageLinks": "Dokumenti za preuzimanje",
+    "packageLinkOpen": "Otvori dokumente",
+    "opensInNewTab": "otvara se u novoj kartici"
   },
   "lead": {
     "heading": "Ostavite svoje podatke",

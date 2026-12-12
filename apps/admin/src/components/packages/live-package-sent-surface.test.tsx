@@ -110,6 +110,29 @@ describe("the Sent log", () => {
     expect(screen.queryByRole("button", { name: /More options/ })).toBeNull();
   });
 
+  it("shows a link a website chat shared, with no address, offers to turn it off and never to send it again, and filters the links", async () => {
+    const link = delivery({ id: "l1", status: "shared", sentAt: null, channel: "chat", callId: null, conversationId: "v2", recipientEmail: null, firstName: null, downloads: 1 });
+    const { posts, fetchMock } = await setup({ pages: [{ deliveries: [link, delivery({})], nextCursor: null }] });
+    const row = within(document.querySelector('[data-delivery="l1"]') as HTMLElement);
+    expect(row.getByText(en.sent.status.shared)).toBeTruthy();
+    expect(row.getByText(en.sent.linkInChat)).toBeTruthy();
+    expect(row.getByText("1 download")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "More options for the Move-in package link" }));
+    expect(screen.queryByRole("menuitem", { name: en.sent.resend })).toBeNull();
+    await userEvent.click(await screen.findByRole("menuitem", { name: en.sent.turnLinkOff }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(en.sent.linkOffDialog.descriptionChat)).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole("button", { name: en.sent.linkOffDialog.confirm }));
+    expect(posts()[0]![0]).toBe("/api/package-deliveries/l1?businessId=maple");
+    expect(JSON.parse(String(posts()[0]![1]!.body))).toEqual({ action: "turnLinkOff" });
+    expect(toast.success).toHaveBeenCalledWith(en.toast.linkOffChat);
+
+    await userEvent.selectOptions(screen.getByLabelText(en.page.view), "shared");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => new URL(String(url), "http://localhost").searchParams.get("status") === "shared")).toBe(true));
+  });
+
   it("loads the next page on Show more", async () => {
     const { fetchMock } = await setup({ pages: [{ deliveries: [delivery({})], nextCursor: "page2" }, { deliveries: [delivery({ id: "d0", recipientEmail: "sam@example.com" })], nextCursor: null }] });
     await userEvent.click(screen.getByRole("button", { name: en.sent.more }));

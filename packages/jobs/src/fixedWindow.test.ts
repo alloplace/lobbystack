@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { countFixedWindow, fixedWindowLimit, infoPackageRequestLimits, type FixedWindowStore } from "./fixedWindow";
+import { countFixedWindow, fixedWindowLimit, infoPackageLinkLimits, infoPackageRequestLimits, type FixedWindowStore } from "./fixedWindow";
 
 // Mirrors the Lua script: check every counter, then INCR all and EXPIRE on the first increment.
 function memoryStore() {
@@ -70,5 +70,16 @@ describe("fixed-window counters", () => {
     expect(limits[0]!.key).toContain(":widget:package-visitor-hour:b1:v1:");
     expect(limits[1]!.key).toContain(`:widget:package-ip-hour:b1:${"f".repeat(64)}:`);
     expect(infoPackageRequestLimits({ businessId: "b1" }, { perVisitorPerHour: 3, perIpPerHour: 10 })).toEqual([]);
+  });
+
+  it("counts a visitor's chat links apart from their package emails", () => {
+    const links = infoPackageLinkLimits({ businessId: "b1", visitorId: "v1", ipHash: "f".repeat(64) }, { perVisitorPerHour: 10, perIpPerHour: 30 });
+    expect(links.map(({ name, limit, windowSeconds, reason }) => ({ name, limit, windowSeconds, reason }))).toEqual([
+      { name: "package-link-visitor-hour", limit: 10, windowSeconds: 3_600, reason: "rate_limit_package_link_visitor" },
+      { name: "package-link-ip-hour", limit: 30, windowSeconds: 3_600, reason: "rate_limit_package_link_ip" },
+    ]);
+    const emails = infoPackageRequestLimits({ businessId: "b1", visitorId: "v1", ipHash: "f".repeat(64) }, { perVisitorPerHour: 3, perIpPerHour: 10 });
+    expect(links.map((limit) => limit.key).filter((key) => emails.some((email) => email.key === key))).toEqual([]);
+    expect(infoPackageLinkLimits({ businessId: "b1" }, { perVisitorPerHour: 10, perIpPerHour: 30 })).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 {
   "page": {
-    "intro": "Paquetes de archivos y enlaces que tu recepcionista envía por correo a quien llama o visita tu sitio y los pide. La recepcionista ofrece un paquete cuando la conversación coincide con su línea «Cuándo ofrecerlo», confirma la dirección de correo de la persona y el paquete llega en minutos con un enlace para descargar los archivos.",
+    "intro": "Paquetes de archivos y enlaces que tu recepcionista entrega a quien llama o visita tu sitio y los pide. La recepcionista ofrece un paquete cuando la conversación coincide con su línea «Cuándo ofrecerlo». En el chat del sitio muestra el enlace de descarga del paquete en el mismo chat; en una llamada, o cuando el visitante pide un correo, confirma la dirección de correo de la persona y el paquete llega en minutos con un enlace para descargar los archivos.",
     "unavailable": "No se pudieron cargar los paquetes de información. Vuelve a cargar la página para intentarlo de nuevo.",
     "view": "Mostrar",
     "views": {
@@ -79,6 +79,7 @@
     "testSent": "Una prueba va en camino a {{email}}.",
     "resent": "El paquete va en camino otra vez.",
     "linkOff": "El enlace está desactivado. Nadie puede descargar los archivos desde ese correo.",
+    "linkOffChat": "El enlace está desactivado. Nadie puede descargar los archivos desde el enlace de ese chat.",
     "dismissed": "La solicitud se descartó. No se envió nada."
   },
   "archive": {
@@ -132,6 +133,8 @@
     "offerWhen": "Cuándo ofrecerlo",
     "offerWhenHint": "Una línea, por ejemplo: cuando alguien pregunta por el día de mudanza, el ascensor o las normas del edificio.",
     "notRead": "Las recepcionistas no leen los archivos para responder preguntas. Para que respondan con un archivo, agrégalo también a Conocimiento.",
+    "chatLink": "Compartir un enlace de descarga en el chat del sitio",
+    "chatLinkHint": "Cuando un visitante pide este paquete en el chat del sitio, la recepcionista muestra su enlace de descarga en el mismo chat, y solo lo envía por correo si lo pide. Desactívalo para enviarlo solo por correo.",
     "files": "Archivos y enlaces",
     "filesDescription": "Lo que recibe la persona, en este orden. Agrega solo material que le darías a cualquiera que lo pida.",
     "filesHint": "Archivos PDF, Word, PNG o JPEG de hasta 25 MB cada uno, o enlaces https. Hasta {{count}} elementos.",
@@ -195,9 +198,9 @@
     "requiredNote": "Los campos marcados con * son obligatorios."
   },
   "sent": {
-    "intro": "Cada correo de paquete: quién recibió qué paquete, desde qué llamada o chat, y si llegó. Un paquete que alguien pidió en una llamada y no recibió espera aquí al equipo. Los envíos se guardan {{days}} días.",
+    "intro": "Cada correo de paquete, y cada enlace de descarga que mostró un chat del sitio: quién recibió qué paquete, desde qué llamada o chat, y si llegó. Un paquete que alguien pidió en una llamada y no recibió espera aquí al equipo. Los envíos se guardan {{days}} días.",
     "unavailable": "No se pudo cargar el registro de enviados. Vuelve a cargar la página para intentarlo de nuevo.",
-    "empty": "Aún no hay correos de paquetes.",
+    "empty": "Aún no hay correos ni enlaces de paquetes.",
     "more": "Mostrar más",
     "table": {
       "date": "Enviado",
@@ -228,7 +231,8 @@
       "suppressed": "No enviado: se dio de baja",
       "failed": "Falló",
       "providerSuppressed": "No enviado: ya rebotó antes",
-      "requested": "Esperando al equipo"
+      "requested": "Esperando al equipo",
+      "shared": "Enlace compartido"
     },
     "bounce": {
       "permanent": "La dirección no recibe correo, así que no se le enviará ningún paquete más.",
@@ -244,6 +248,7 @@
     "resend": "Enviar de nuevo",
     "turnLinkOff": "Desactivar el enlace",
     "moreOptions": "Más opciones para el correo a {{recipient}}",
+    "linkOptions": "Más opciones para el enlace de {{packageName}}",
     "resendDialog": {
       "title": "¿Enviar {{packageName}} de nuevo?",
       "description": "{{recipient}} recibe un correo nuevo con el paquete y un enlace nuevo.",
@@ -252,15 +257,19 @@
     "linkOffDialog": {
       "title": "¿Desactivar el enlace?",
       "description": "Nadie podrá abrir los documentos del correo enviado a {{recipient}}. Un enlace desactivado no se puede volver a activar.",
+      "descriptionChat": "Nadie podrá abrir los documentos desde el enlace compartido en el chat del sitio. Un enlace desactivado no se puede volver a activar.",
       "confirm": "Desactivar el enlace"
     },
     "filter": {
-      "all": "Todos los correos y solicitudes",
-      "requested": "Esperando al equipo ({{count}})"
+      "all": "Todos los correos, enlaces y solicitudes",
+      "requested": "Esperando al equipo ({{count}})",
+      "shared": "Enlaces compartidos en chats"
     },
     "emptyRequests": "Ninguna solicitud espera al equipo.",
+    "emptyLinks": "Ningún chat del sitio ha compartido un enlace todavía.",
     "noAddress": "Aún sin dirección",
     "heardOnCall": "Oída en la llamada, sin verificar",
+    "linkInChat": "Mostrado en el chat",
     "sendRequest": "Enviar",
     "dismiss": "Descartar",
     "requestOptions": "Opciones de la solicitud de {{packageName}}",

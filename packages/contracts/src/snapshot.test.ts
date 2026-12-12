@@ -119,6 +119,14 @@ describe("info packages in the snapshot contract", () => {
     expect(snapshotSchema.parse(view)).toEqual(view);
   });
 
+  // A website chat shows a package's download link unless the package goes by email only (migration 0173).
+  it("keeps whether a chat may show a package's link, and takes a snapshot from before that has none", () => {
+    const emailOnly = { ...brochure, chatLink: false };
+    expect(snapshotSchema.parse({ ...snapshot, packagesOffered: [emailOnly] }).packagesOffered).toEqual([emailOnly]);
+    expect(snapshotSchema.parse({ ...snapshot, packagesOffered: [brochure] }).packagesOffered?.[0]).not.toHaveProperty("chatLink");
+    expect(snapshotSchema.safeParse({ ...snapshot, packagesOffered: [{ ...brochure, chatLink: "yes" }] }).success).toBe(false);
+  });
+
   it("refuses more than 10 packages for one receptionist, an id that isn't a UUID, and a name past 80 characters", () => {
     const eleven = Array.from({ length: 11 }, (_, index) => ({ ...brochure, id: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}` }));
     expect(snapshotSchema.safeParse({ ...snapshot, packagesOffered: eleven }).success).toBe(false);

@@ -5,7 +5,7 @@ type EvalCall = (script: string, numKeys: number, ...rest: string[]) => Promise<
 const mocks = vi.hoisted(() => ({ redis: undefined as { eval: EvalCall } | undefined }));
 vi.mock("./redis", () => ({ readyRedis: async () => mocks.redis, closeRedis: vi.fn() }));
 
-import { allowInfoPackageRequest, buildWidgetRateLimits, widgetChatDailyPercent } from "./widget-policy";
+import { allowInfoPackageLinkRequest, allowInfoPackageRequest, buildWidgetRateLimits, widgetChatDailyPercent } from "./widget-policy";
 
 afterEach(() => {
   mocks.redis = undefined;
@@ -83,5 +83,17 @@ describe("the package emails a website visitor asks for", () => {
   it("says no in production when it can't count", async () => {
     vi.stubEnv("NODE_ENV", "production");
     expect(await allowInfoPackageRequest({ businessId: "business", visitorId: "v1" })).toBe(false);
+    expect(await allowInfoPackageLinkRequest({ businessId: "business", visitorId: "v1" })).toBe(false);
+  });
+
+  it("lets a visitor have 10 chat links an hour and an IP address 30, apart from their package emails", async () => {
+    mocks.redis = memoryRedis();
+    const link = (visitorId: string) => allowInfoPackageLinkRequest({ businessId: "business", visitorId, ipHash: "ip" });
+    for (let index = 0; index < 10; index += 1) expect(await link("v1")).toBe(true);
+    expect(await link("v1")).toBe(false);
+    // The visitor's package emails have counters of their own.
+    expect(await allowInfoPackageRequest({ businessId: "business", visitorId: "v1", ipHash: "ip" })).toBe(true);
+    for (let index = 0; index < 20; index += 1) expect(await link(`other-${index}`)).toBe(true);
+    expect(await link("one-more")).toBe(false);
   });
 });

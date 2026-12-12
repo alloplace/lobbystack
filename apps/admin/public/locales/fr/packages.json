@@ -1,6 +1,6 @@
 {
   "page": {
-    "intro": "Des lots de fichiers et de liens que votre réceptionniste envoie par courriel à l'appelant ou au visiteur du site qui les demande. La réceptionniste propose un lot quand la conversation correspond à sa ligne « Quand le proposer », confirme l'adresse courriel de la personne, et le lot arrive en quelques minutes avec un lien pour télécharger les fichiers.",
+    "intro": "Des lots de fichiers et de liens que votre réceptionniste remet à l'appelant ou au visiteur du site qui les demande. La réceptionniste propose un lot quand la conversation correspond à sa ligne « Quand le proposer ». Dans le chat du site, elle affiche le lien de téléchargement du lot directement dans le chat; au téléphone, ou quand le visiteur demande un courriel, elle confirme l'adresse courriel de la personne, et le lot arrive en quelques minutes avec un lien pour télécharger les fichiers.",
     "unavailable": "Impossible de charger les lots d'information. Rechargez la page pour réessayer.",
     "view": "Afficher",
     "views": {
@@ -79,6 +79,7 @@
     "testSent": "Un test est en route vers {{email}}.",
     "resent": "Le lot est de nouveau en route.",
     "linkOff": "Le lien est désactivé. Personne ne peut plus télécharger les fichiers depuis ce courriel.",
+    "linkOffChat": "Le lien est désactivé. Personne ne peut plus télécharger les fichiers depuis le lien de ce chat.",
     "dismissed": "La demande est écartée. Rien n'a été envoyé."
   },
   "archive": {
@@ -132,6 +133,8 @@
     "offerWhen": "Quand le proposer",
     "offerWhenHint": "Une ligne, par exemple : quand quelqu'un pose une question sur le jour du déménagement, l'ascenseur ou le règlement de l'immeuble.",
     "notRead": "Les réceptionnistes ne lisent pas les fichiers pour répondre aux questions. Pour qu'elles répondent à partir d'un fichier, ajoutez-le aussi aux Connaissances.",
+    "chatLink": "Partager un lien de téléchargement dans le chat du site",
+    "chatLinkHint": "Quand un visiteur demande ce lot dans le chat du site, la réceptionniste affiche son lien de téléchargement directement dans le chat, et ne l'envoie par courriel que s'il le demande. Désactivez cette option pour l'envoyer par courriel seulement.",
     "files": "Fichiers et liens",
     "filesDescription": "Ce que la personne reçoit, dans cet ordre. N'ajoutez que des documents que vous remettriez à quiconque les demande.",
     "filesHint": "Fichiers PDF, Word, PNG ou JPEG de 25 Mo au plus chacun, ou liens https. Jusqu'à {{count}} éléments.",
@@ -195,9 +198,9 @@
     "requiredNote": "Les champs marqués d'un * sont obligatoires."
   },
   "sent": {
-    "intro": "Chaque courriel de lot : qui a reçu quel lot, depuis quel appel ou chat, et s'il est arrivé. Un lot qu'un appelant a demandé sans le recevoir attend ici l'équipe. Les envois sont conservés {{days}} jours.",
+    "intro": "Chaque courriel de lot, et chaque lien de téléchargement affiché dans un chat du site : qui a reçu quel lot, depuis quel appel ou chat, et s'il est arrivé. Un lot qu'un appelant a demandé sans le recevoir attend ici l'équipe. Les envois sont conservés {{days}} jours.",
     "unavailable": "Impossible de charger le journal des envois. Rechargez la page pour réessayer.",
-    "empty": "Aucun courriel de lot pour l'instant.",
+    "empty": "Aucun courriel ni lien de lot pour l'instant.",
     "more": "Afficher plus",
     "table": {
       "date": "Envoyé",
@@ -228,7 +231,8 @@
       "suppressed": "Non envoyé : désabonné",
       "failed": "Échec",
       "providerSuppressed": "Non envoyé : a déjà rebondi",
-      "requested": "En attente de l'équipe"
+      "requested": "En attente de l'équipe",
+      "shared": "Lien partagé"
     },
     "bounce": {
       "permanent": "L'adresse ne reçoit pas de courriel, alors aucun lot n'y sera plus envoyé.",
@@ -244,6 +248,7 @@
     "resend": "Renvoyer",
     "turnLinkOff": "Désactiver le lien",
     "moreOptions": "Plus d'options pour le courriel à {{recipient}}",
+    "linkOptions": "Plus d'options pour le lien de {{packageName}}",
     "resendDialog": {
       "title": "Renvoyer {{packageName}} ?",
       "description": "{{recipient}} recevra un nouveau courriel avec le lot et un nouveau lien.",
@@ -252,15 +257,19 @@
     "linkOffDialog": {
       "title": "Désactiver le lien ?",
       "description": "Plus personne ne pourra ouvrir les documents du courriel envoyé à {{recipient}}. Un lien désactivé ne peut pas être réactivé.",
+      "descriptionChat": "Plus personne ne pourra ouvrir les documents depuis le lien partagé dans le chat du site. Un lien désactivé ne peut pas être réactivé.",
       "confirm": "Désactiver le lien"
     },
     "filter": {
-      "all": "Tous les courriels et demandes",
-      "requested": "En attente de l'équipe ({{count}})"
+      "all": "Tous les courriels, liens et demandes",
+      "requested": "En attente de l'équipe ({{count}})",
+      "shared": "Liens partagés dans les chats"
     },
     "emptyRequests": "Aucune demande n'attend l'équipe.",
+    "emptyLinks": "Aucun chat du site n'a encore partagé de lien.",
     "noAddress": "Pas encore d'adresse",
     "heardOnCall": "Entendue pendant l'appel, non vérifiée",
+    "linkInChat": "Affiché dans le chat",
     "sendRequest": "Envoyer",
     "dismiss": "Écarter",
     "requestOptions": "Options pour la demande de {{packageName}}",

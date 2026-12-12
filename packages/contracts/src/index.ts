@@ -155,6 +155,8 @@ const snapshotInfoPackageSchema = z.object({
   name: z.string().min(1).max(80),
   offerWhen: z.string().max(300),
   contents: z.array(z.string().max(120)).max(10),
+  /** False: a website chat only emails it. Missing, from a snapshot before migration 0173: it may show the link. */
+  chatLink: z.boolean().optional(),
 });
 
 export const snapshotSchema = z.object({
