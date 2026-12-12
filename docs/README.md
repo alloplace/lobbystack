@@ -90,6 +90,7 @@ This folder is the project's source of truth: what the fork is and how it got he
 
 - [Reviews](reviews/README.md): the phone call path, the website widget and how far it scales, the whole codebase, what limits scale, billing, running two or more copies, the code's technical quality, the survey feature's code, the info packages code after a merge, and the calendar integrations' code, each with what has happened since.
 - [Research](research/README.md): voice platforms, an Azure port, Cloudflare, Railway automation, observability, sign-in with Google and Microsoft, forms filled from calls, a cloned voice, each business's own provider keys and protecting a test deployment's address, plus the voice agent market, a QR place guide and the brand name.
+- [Conversation privacy and encryption at rest](../devops/conversation-encryption-at-rest.md): what protects conversations today, what is stored and for how long, who can read it, and how to encrypt transcripts and recordings so that nobody querying the database can read them, researched on `develop/r3` on 2026-12-08.
 - [Future features](roadmap/README.md): what the reviews and research proposed and isn't built, kept current where the studies keep their dates.
 
 ## Read the original project's records
