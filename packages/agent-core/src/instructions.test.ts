@@ -360,6 +360,18 @@ describe("instant booking without opening hours", () => {
     expect(buildLiveInstructions(demoSnapshot, callStart)).toContain("- Appointments: check open times and book appointments.");
   });
 
+  it("keeps the services that book in a scheduler bookable, and only those", () => {
+    const [first, ...rest] = demoSnapshot.services;
+    const services = [{ ...first!, bookedIn: "calcom" as const }, ...rest];
+    const instructions = buildAgentInstructions({ ...noHours, services }, "voice", { callerPhone: "+14165550100" });
+    expect(instructions).toContain(`only these services can be booked, in the scheduler they book in: ${first!.name}.`);
+    expect(instructions).toContain("For any other service, don't offer times or say a time is taken");
+    expect(instructions).not.toContain("so you can't book appointments");
+    const live = buildLiveInstructions({ ...noHours, services }, callStart);
+    expect(live).toContain("- Appointments: check open times and book appointments.");
+    expect(live).not.toContain("the backend can't book");
+  });
+
   it("leaves request mode and demos alone", () => {
     expect(buildAgentInstructions({ ...noHours, bookingMode: "request" }, "voice")).not.toContain("hasn't set its opening hours");
     expect(buildAgentInstructions(noHours, "voice", { intakeOnly: true })).not.toContain("hasn't set its opening hours");

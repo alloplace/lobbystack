@@ -33,6 +33,7 @@ vi.mock("@/lib/api-helpers", () => ({
 }));
 vi.mock("@/lib/domain-context", () => ({ createDomainContext: () => ({}), createWorkerDomainContext: () => ({}) }));
 vi.mock("@/lib/google-calendar-provider", () => ({ googleCalendarProvider: () => ({ refreshAccessToken: vi.fn(), listCalendars: vi.fn() }) }));
+vi.mock("@/lib/microsoft-calendar-provider", () => ({ microsoftCalendarProvider: () => ({ refreshAccessToken: vi.fn(), listCalendars: vi.fn() }) }));
 
 import { DELETE, GET, PATCH, POST } from "./route";
 
@@ -99,5 +100,57 @@ describe("a calendar connected before the Google variables went away", () => {
     expect(mocks.select).toHaveBeenCalledWith({}, { userId: "user-1", businessId: "business-1", connectionId: "connection-1", calendarId: "calendar-1" });
     expect((await POST(send("POST", { connectionId: "connection-1" }))).status).toBe(200);
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("an Outlook calendar", () => {
+  const outlook = { ...connection, id: "connection-2", provider: "microsoft", selectedCalendarId: "outlook-calendar" };
+  const setOutlook = (configured: boolean) => {
+    vi.stubEnv("MICROSOFT_CLIENT_ID", configured ? "client" : "");
+    vi.stubEnv("MICROSOFT_CLIENT_SECRET", configured ? "secret" : "");
+    vi.stubEnv("MICROSOFT_REDIRECT_URI", "https://app.example.test/api/calendar/microsoft/callback");
+  };
+  beforeEach(() => {
+    setGoogle(true);
+    mocks.list.mockResolvedValue([connection, outlook]);
+    mocks.discover.mockImplementation(async (_context: unknown, input: { connectionId: string }) => input.connectionId === "connection-2"
+      ? [{ id: "outlook-calendar", summary: "Calendar", primary: true, accessRole: "writer", selected: true }]
+      : [{ id: "calendar-1", summary: "Bookings", primary: true, accessRole: "owner", selected: true }]);
+  });
+
+  it("lists each connection's own calendars, and keeps Google's at the top as before", async () => {
+    setOutlook(true);
+    const body = await (await GET(new Request(url))).json() as { calendarConnections: Array<{ id: string; calendarOptions: Array<{ id: string }>; selectedCalendarSummary: string | null }>; calendarOptions: Array<{ id: string }> };
+    expect(mocks.discover).toHaveBeenCalledTimes(2);
+    expect(body.calendarConnections.map((row) => [row.id, row.calendarOptions.map((option) => option.id), row.selectedCalendarSummary])).toEqual([
+      ["connection-1", ["calendar-1"], "Bookings"],
+      ["connection-2", ["outlook-calendar"], "Calendar"],
+    ]);
+    expect(body.calendarOptions.map((option) => option.id)).toEqual(["calendar-1"]);
+  });
+
+  it("isn't asked for its calendars without the Microsoft variables, and can't pick one or sync", async () => {
+    setOutlook(false);
+    const body = await (await GET(new Request(url))).json() as { calendarConnections: Array<{ id: string; discoveryError: string | null }> };
+    expect(mocks.discover).toHaveBeenCalledTimes(1);
+    expect(body.calendarConnections[1]).toMatchObject({ id: "connection-2", discoveryError: null });
+    const picked = await PATCH(send("PATCH", { connectionId: "connection-2", calendarId: "outlook-calendar" }));
+    expect(picked.status).toBe(403);
+    await expect(picked.json()).resolves.toEqual({ error: "Outlook Calendar isn't available on this deployment.", code: "outlook_calendar_unavailable" });
+    expect((await POST(send("POST", { connectionId: "connection-2" }))).status).toBe(403);
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    // Google's still work.
+    expect((await POST(send("POST", { connectionId: "connection-1" }))).status).toBe(200);
+  });
+
+  it("picks a calendar it can write to", async () => {
+    setOutlook(true);
+    expect((await PATCH(send("PATCH", { connectionId: "connection-2", calendarId: "outlook-calendar" }))).status).toBe(200);
+    expect(mocks.select).toHaveBeenCalledWith({}, { userId: "user-1", businessId: "business-1", connectionId: "connection-2", calendarId: "outlook-calendar" });
+  });
+
+  it("answers 404 for a connection the business doesn't have", async () => {
+    setOutlook(true);
+    expect((await POST(send("POST", { connectionId: "missing" }))).status).toBe(404);
   });
 });

@@ -268,6 +268,7 @@ On a server, the admin and the worker read the same line, so they match. On Rail
 | `TWILIO_STATUS_CALLBACK_URL` | The delivery status of texts never updates |
 | The admin's `TWILIO_SMS_WEBHOOK_URL` | It must be the worker's `APP_BASE_URL` followed by `/api/webhooks/twilio/sms`, or every incoming text is refused |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Calendars stop syncing, so the receptionist takes messages instead of booking, and owners and admins may get the email "Calendar connection needs attention". Without them on the admin, **Integrations** shows no Google Calendar card, and a business connected before sees **Unavailable** with only **Disconnect** ([8.9](part-8-troubleshooting.md#89-google-calendar)) |
+| `MICROSOFT_*`, `CALCOM_*`, `CALENDLY_*` | Outlook calendars stop syncing, and services linked to Cal.com or Calendly take requests instead of booking. Without all three of one on the admin, its card is gone, and a business connected before sees **Unavailable** with only **Disconnect** ([calendar integrations](../../features/calendar-integrations.md#know-what-the-symptoms-mean)) |
 | `BRAND_PRESET` | Emails and texts name another app than the dashboard |
 | `CONTENT_RETENTION_ENABLED`, `CONTENT_RETENTION_POLICY_JSON` | Content is kept for two different periods ([7.9](#79-data-retention-and-deletion-requests)) |
 | `REDIS_URL`, `REDIS_PREFIX` | The dashboard stops updating by itself |

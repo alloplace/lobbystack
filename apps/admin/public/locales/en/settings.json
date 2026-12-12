@@ -1106,6 +1106,75 @@
       "unavailableBookings": "Until it is, the receptionist can't check this calendar, so it takes each caller's details and preferred time for your team to book. Disconnect it to have the receptionist book from your opening hours again.",
       "unavailableConnect": "Google Calendar isn't set up for {{appName}}, so it can't be connected."
     },
+    "outlook": {
+      "sheetTitle": "Outlook Calendar",
+      "sheetDescription": "Connect an Outlook or Microsoft 365 calendar and choose which calendar receives bookings.",
+      "connect": "Connect Microsoft",
+      "reconnect": "Reconnect Microsoft",
+      "disconnect": "Disconnect",
+      "connectedSuccess": "Outlook Calendar connected successfully.",
+      "connectFailed": "Unable to complete the Outlook Calendar connection.",
+      "disconnectedSuccess": "Outlook Calendar disconnected.",
+      "calendarSaved": "Saved Outlook calendar selection.",
+      "calendarLabel": "Outlook calendar",
+      "selectCalendar": "Choose a calendar",
+      "refreshCalendars": "Refresh",
+      "primaryCalendarLabel": "{{summary}} (Default)",
+      "syncNeedsAttention": "Needs attention",
+      "discoveryFailed": "Calendar access or synchronization could not be verified. Retry synchronization or reconnect your Microsoft account.",
+      "unavailable": "Unavailable",
+      "unavailableDescription": "Outlook Calendar isn't set up for {{appName}}, so this connection can't sync.",
+      "unavailableBookings": "Until it is, the receptionist can't check this calendar, so it takes each caller's details and preferred time for your team to book. Disconnect it to have the receptionist book from your opening hours again.",
+      "unavailableConnect": "Outlook Calendar isn't set up for {{appName}}, so it can't be connected."
+    },
+    "calcom": {
+      "connectedSuccess": "Cal.com connected. Now choose which services book there.",
+      "connectFailed": "Unable to complete the Cal.com connection.",
+      "unavailableConnect": "Cal.com isn't set up for {{appName}}, so it can't be connected."
+    },
+    "calendly": {
+      "connectedSuccess": "Calendly connected. Now choose which services book there.",
+      "connectFailed": "Unable to complete the Calendly connection.",
+      "unavailableConnect": "Calendly isn't set up for {{appName}}, so it can't be connected."
+    },
+    "scheduler": {
+      "connect": "Connect {{name}}",
+      "reconnect": "Reconnect {{name}}",
+      "disconnect": "Disconnect",
+      "disconnectedSuccess": "{{name}} disconnected. Its services book in {{appName}} again.",
+      "unavailable": "Unavailable",
+      "unavailableDescription": "{{name}} isn't set up for {{appName}}, so its services take requests instead of booking. Disconnect it to have them book from your opening hours again.",
+      "sheetDescription": "Link services to your {{name}} event types. {{name}} then picks the host, applies its own rules and emails the confirmation and reminders. Other services keep booking in {{appName}}.",
+      "account": "Connected as {{account}}.",
+      "needsAttention": "{{name}} needs attention",
+      "reconnectRequired": "{{name}} refused {{appName}}'s access, so the receptionist takes requests for its services instead of booking them. Reconnect it to book there again.",
+      "noWebhook": "{{name}} isn't sending its changes to {{appName}} yet, so a booking cancelled or moved there shows here within six hours.",
+      "linkedNone": "Connected. Open it to choose the services that book there.",
+      "linkedCount_one": "{{count}} service books in {{name}}.",
+      "linkedCount_other": "{{count}} services book in {{name}}.",
+      "servicesTitle": "Services",
+      "servicesHint": "A service linked to an event type books there, for that event type's length.",
+      "noEventTypes": "{{name}} has no active event types to link yet.",
+      "noServices": "Add services first, then link them here.",
+      "bookInApp": "Books in {{appName}}",
+      "booksIn": "Books in {{name}}",
+      "inactive": "{{service}} (inactive)",
+      "eventTypeOption": "{{eventType}}, {{minutes}} min",
+      "eventTypeUnsupported": "{{eventType}}: can't be booked here ({{reason}})",
+      "unsupported": {
+        "paid": "takes a payment",
+        "seats": "several people share each time",
+        "recurring": "books a series",
+        "confirmation": "the host confirms each booking",
+        "questions": "asks a required question",
+        "location": "the person picks the place",
+        "poll": "a meeting poll"
+      },
+      "loadFailed": "Couldn't load your {{name}} event types",
+      "retry": "Try again",
+      "save": "Save",
+      "saved": "Saved. Linked services now book in {{name}}."
+    },
     "zapier": {
       "title": "Connect Zapier",
       "description": "Zaps can start when a call ends, an appointment is booked, moved or cancelled, a message is taken or a contact is added. They can also add and update contacts, book, move and cancel appointments, and add knowledge for your agent.",
@@ -1134,6 +1203,18 @@
       "google": {
         "title": "Google Calendar",
         "description": "Sync bookings with a Google Calendar."
+      },
+      "outlook": {
+        "title": "Outlook Calendar",
+        "description": "Sync bookings with an Outlook or Microsoft 365 calendar."
+      },
+      "calcom": {
+        "title": "Cal.com",
+        "description": "Book chosen services in your Cal.com event types, with their hosts, rules and reminders."
+      },
+      "calendly": {
+        "title": "Calendly",
+        "description": "Book chosen services in your Calendly event types, with their hosts, rules and reminders."
       },
       "webhooks": {
         "title": "Webhooks",

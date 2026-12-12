@@ -98,6 +98,8 @@ export type ServiceSummary = {
   localizedNames?: Partial<Record<ServiceNameLocale, string>>;
   durationMinutes: number;
   description?: string;
+  /** The scheduler the service books in instead of LobbyStack, when it's linked to one. */
+  bookedIn?: "calcom" | "calendly";
 };
 
 export type TransferPolicy = {

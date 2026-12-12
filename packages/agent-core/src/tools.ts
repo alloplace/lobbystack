@@ -127,6 +127,7 @@ export const UNAVAILABLE_TOOL_MESSAGES: Record<NoOpeningsReason, string> = {
   closure: "The business is closed then for a planned closure. Offer another day.",
   no_staff: `No staff member takes bookings for this service, so it can't be booked automatically. ${TAKE_REQUEST}`,
   calendar_not_synced: `The business's calendar hasn't synced recently, so times can't be confirmed right now. Don't say the time is taken. ${TAKE_REQUEST}`,
+  scheduler_unavailable: `The scheduler this service books in isn't answering right now, so it can't be booked automatically. Don't say the time is taken. ${TAKE_REQUEST}`,
   taken: "That time is already booked. Offer another opening.",
   no_times_left: "No start times are left that day. Offer another day.",
 };
@@ -138,6 +139,22 @@ const DAY_UNAVAILABLE: Partial<Record<NoOpeningsReason, string>> = {
 };
 
 const isReason = (value: unknown): value is NoOpeningsReason => typeof value === "string" && value in UNAVAILABLE_TOOL_MESSAGES;
+
+/**
+ * A day's openings for a service that books in a scheduler (bookedIn): it
+ * confirms by email, so no answer about texts goes with them, and when it
+ * needs the caller's email address the agent asks for it before booking.
+ */
+function withSchedulerNotes<T extends { ok: boolean }>(result: T): T {
+  const found = result as T & { smsConsentOnFile?: unknown; bookedIn?: string; needsEmail?: true };
+  if (!found.ok || !found.bookedIn) return result;
+  const { smsConsentOnFile: _smsConsentOnFile, needsEmail, ...rest } = found;
+  return {
+    ...rest,
+    textConfirmation: `${found.bookedIn} confirms and reminds by email. Don't ask about texts or promise one for this service.`,
+    ...(needsEmail ? { email: `${found.bookedIn} needs the caller's email address to book. Ask for it, spell it back to confirm it, and pass it as contactEmail.` } : {}),
+  } as unknown as T;
+}
 
 const OFFERINGS_QUERY = "What does the business do and offer: services, products and prices";
 
@@ -319,7 +336,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           // The caller's answer on file, so the agent asks about texts only once.
           callerPhone ? getSmsConsentOnFile(domain, { businessId, phone: callerPhone }).catch(() => undefined) : undefined,
         ]);
-        const answer = result.ok && smsConsentOnFile ? { ...result, smsConsentOnFile } : result;
+        const answer = withSchedulerNotes(result.ok && smsConsentOnFile ? { ...result, smsConsentOnFile } : result);
         // An empty day says why, so the agent doesn't call it fully booked when it isn't.
         if (!answer.ok || answer.openings.length || !isReason(answer.reason)) return answer;
         return { ...answer, reason: DAY_UNAVAILABLE[answer.reason] ?? UNAVAILABLE_TOOL_MESSAGES[answer.reason] };
@@ -332,6 +349,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         startsAt: z.string().describe("A startsAt value from findAvailability, or the accepted time as YYYY-MM-DDTHH:mm in the business's timezone."),
         contactName: z.string().optional().describe("The caller's name. Required to book."),
         contactPhone: phone.optional().describe("Required when the caller's number isn't already known."),
+        contactEmail: z.string().optional().describe("The caller's email address, spelled back to them. Only when findAvailability says the service needs it."),
       }),
       execute: async (input) => {
         const contactPhone = input.contactPhone?.trim() || context.callerPhone;
@@ -360,6 +378,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           contactPhone,
           channel,
           ...(input.contactName ? { contactName: input.contactName } : {}),
+          ...(input.contactEmail?.trim() ? { contactEmail: input.contactEmail.trim() } : {}),
           ...(context.callId ? { callId: context.callId } : {}),
         });
         // Another booking can take the time between the check and the booking.

@@ -259,3 +259,12 @@ export async function handleApiRequest<Id extends ApiOperationId>(request: Reque
 export function data(body: unknown): { data: unknown } {
   return { data: body };
 }
+
+/** The dashboard's public address, or this request's origin without one. The widget's script, the calendar links and profile pages are served there. */
+export function appOrigin(request: Request): string {
+  try {
+    return new URL(process.env.APP_BASE_URL ?? "").origin;
+  } catch {
+    return new URL(request.url).origin;
+  }
+}

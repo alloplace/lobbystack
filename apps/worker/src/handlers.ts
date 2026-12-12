@@ -30,7 +30,7 @@ import type OpenAI from "openai";
 import { ExtractionLimitError, extractDocumentTextInChildProcess, type OcrRecorder } from "./documentExtraction";
 import { keepOpeningsRecorded, type GreetingRecordings } from "./greetingRecordings";
 import { isLivePrototypeEnabled, type LiveRecoveryOutcome } from "./liveCalls";
-import { reconcileBusinessCalendar, syncAppointmentCalendar, type CalendarOperations } from "./calendarJobs";
+import { reconcileBusinessCalendar, syncAppointmentCalendar, type CalendarProviders } from "./calendarJobs";
 import { translateCallForSummary } from "./conversationTranslations";
 import { generateCallSummary, saveCallSummaryFindings } from "./callSummary";
 import { jobModules, type JobModuleDependencies } from "./jobModules";
@@ -81,7 +81,7 @@ export type WorkerDependencies = {
   billingCatalog?: { provider: "polar"; readSnapshot(options: { webhooks: false }): Promise<PolarSnapshot> } | { provider: "stripe"; readSnapshot(options: { webhooks: false }): Promise<StripeSnapshot> };
   embeddings?: { fingerprint?: string; embed(values: string[], onUsage?: (usage: DurableAiUsage) => Promise<void> | void): Promise<number[][]> };
   crawler?: { crawl(input: { url: string; limit?: number }): Promise<Array<{ url: string; title?: string; markdown?: string }>> };
-  calendar?: CalendarOperations;
+  calendar?: CalendarProviders;
   productAnalytics?: { capture(events: Array<{ event: string; distinctId: string; properties: Record<string, unknown>; timestamp: string }>): Promise<void> };
   realtime?: Redis;
   /** Downloads OpenAI's stored recording of a GPT-Live session. */
@@ -509,7 +509,7 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
       return { status: reembedded > 0 ? "completed" : "skipped", entityId: `${businessId}:${reembedded}` };
     }
     case "calendar.syncAppointment":
-      return await syncAppointmentCalendar(dependencies, { businessId: businessIdOrThrow(job), appointmentId: String(job.payload.appointmentId ?? "") });
+      return await syncAppointmentCalendar(dependencies, { businessId: businessIdOrThrow(job), appointmentId: String(job.payload.appointmentId ?? ""), payload: job.payload });
     case "calendar.reconcileBusiness":
       return await reconcileBusinessCalendar(dependencies, businessIdOrThrow(job));
     case "email.send":

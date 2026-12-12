@@ -413,6 +413,7 @@ When the receptionist can't book, it's told why, and tells the caller in its own
 - Reconnecting with the same Google account keeps the chosen calendar *(not confirmed)*. Another account needs one chosen again.
 - **Disconnect** acts at once, without asking. The receptionist then books without the calendar.
 - While the calendar isn't in sync, the receptionist books nothing and takes messages instead ([8.8](#88-booking)).
+- Outlook, Cal.com and Calendly have their own table of symptoms, on [their page](../../features/calendar-integrations.md#know-what-the-symptoms-mean).
 
 ## 8.10 Language
 

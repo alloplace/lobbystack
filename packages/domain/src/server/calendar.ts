@@ -1,13 +1,20 @@
-import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
 import { assertCertificationCalendar } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
-import { appointments, auditLogs, calendarBusyBlocks, calendarConnections, enqueueOutbox, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, auditLogs, calendarBusyBlocks, calendarConnections, enqueueOutbox, schedulerBookings, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import type { DomainContext } from "./context";
 import { queueOperatorAlertInTransaction } from "./notifications";
 import { recordProductEventBestEffort } from "./productEvents";
+
+const CALENDAR_PROVIDER_LABELS: Record<string, string> = { google: "Google Calendar", microsoft: "Outlook Calendar" };
+
+/** How messages name a connection's provider: Google Calendar or Outlook Calendar. */
+export function calendarProviderLabel(provider: string): string {
+  return CALENDAR_PROVIDER_LABELS[provider] ?? "The calendar";
+}
 
 export async function resolveCalendarAccessToken(context: DomainContext, input: {
   businessId: string;
@@ -24,9 +31,10 @@ export async function resolveCalendarAccessToken(context: DomainContext, input: 
     if (!connection || connection.businessId !== input.businessId || connection.status === "disconnected") throw new Error("Calendar connection is unavailable.");
     const now = input.now ?? new Date();
     if (!input.forceRefresh && connection.encryptedAccessToken && connection.tokenExpiresAt && connection.tokenExpiresAt.getTime() > now.getTime() + 60_000) return input.decryptToken(connection.encryptedAccessToken);
-    if (!connection.encryptedRefreshToken) throw new Error("Google Calendar authorization requires reconnection.");
+    const label = calendarProviderLabel(connection.provider);
+    if (!connection.encryptedRefreshToken) throw Object.assign(new Error(`${label} authorization requires reconnection.`), { reconnectRequired: true });
     const refreshed = await input.refreshAccessToken({ refreshToken: input.decryptToken(connection.encryptedRefreshToken) });
-    if (!refreshed.accessToken || !Number.isFinite(refreshed.expiresIn) || refreshed.expiresIn <= 0) throw new Error("Google Calendar returned an invalid refreshed token.");
+    if (!refreshed.accessToken || !Number.isFinite(refreshed.expiresIn) || refreshed.expiresIn <= 0) throw new Error(`${label} returned an invalid refreshed token.`);
     await tx.update(calendarConnections).set({
       encryptedAccessToken: input.encryptToken(refreshed.accessToken),
       ...(refreshed.refreshToken ? { encryptedRefreshToken: input.encryptToken(refreshed.refreshToken) } : {}),
@@ -68,8 +76,8 @@ export async function connectCalendar(
     if (!connection) {
       throw new Error("Calendar connection could not be created.");
     }
-    // Reconnecting with another Google account inserts a new row; retire the old business-wide one
-    // so its dead token cannot block every booking.
+    // Reconnecting with another account of the same provider inserts a new row; retire the old
+    // business-wide one so its dead token cannot block every booking.
     if (!connection.staffId) {
       const replaced = await tx.update(calendarConnections).set({ status: "disconnected", encryptedAccessToken: null, encryptedRefreshToken: null, updatedAt: new Date() }).where(and(eq(calendarConnections.businessId, input.businessId), eq(calendarConnections.provider, input.provider), isNull(calendarConnections.staffId), ne(calendarConnections.id, connection.id), ne(calendarConnections.status, "disconnected"))).returning({ id: calendarConnections.id });
       if (replaced.length) {
@@ -142,6 +150,8 @@ export async function queueUnsyncedAppointmentSyncs(
       isNull(appointments.calendarExternalId),
       gt(appointments.endsAt, input.now ?? new Date()),
       ...(connection.staffId ? [eq(appointments.staffId, connection.staffId)] : []),
+      // A copy of a Cal.com or Calendly booking is in the host's calendar already, written by the scheduler.
+      notExists(tx.select({ id: schedulerBookings.appointmentId }).from(schedulerBookings).where(and(eq(schedulerBookings.appointmentId, appointments.id), eq(schedulerBookings.businessId, appointments.businessId)))),
     ));
     for (const appointment of pending) {
       await enqueueOutbox(tx, {

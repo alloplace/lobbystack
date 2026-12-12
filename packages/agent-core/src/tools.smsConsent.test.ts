@@ -18,8 +18,8 @@ vi.mock("@lobbystack/domain", async () => ({
   recordTextConsentForCaller: vi.fn(async () => "subscribed"),
 }));
 
-import { cancelForCaller, getSmsConsentOnFile, recordTextConsentForCaller, verifyCallerChangeCode, verifyCallerForChange } from "@lobbystack/domain";
-import { createReceptionistTools, type AgentChannel } from "./tools";
+import { bookForCaller, cancelForCaller, checkOpening, findOpenings, getSmsConsentOnFile, recordTextConsentForCaller, verifyCallerChangeCode, verifyCallerForChange } from "@lobbystack/domain";
+import { createReceptionistTools, UNAVAILABLE_TOOL_MESSAGES, type AgentChannel } from "./tools";
 
 type Execute = (input: object, options: object) => Promise<Record<string, unknown>>;
 
@@ -94,6 +94,40 @@ describe("findAvailability", () => {
     const result = await tools().run("findAvailability", { serviceName: "General Checkup", date: "2026-10-06" });
     expect(result).toMatchObject({ ok: true, openings: [expect.objectContaining({ startsAt: "2026-10-06T14:00:00.000Z" })] });
     expect(result).not.toHaveProperty("smsConsentOnFile");
+  });
+});
+
+// A service linked to a Cal.com or Calendly event type books there, and the scheduler emails the caller.
+describe("a service that books in a scheduler", () => {
+  const openings = { ok: true, serviceName: "General Checkup", date: "2026-10-06", timezone: "America/Toronto", openings: [{ startsAt: "2026-10-06T14:00:00.000Z", displayTime: "Tuesday Oct 6, 10:00 AM" }] };
+  const booking = { serviceName: "General Checkup", startsAt: "2026-10-06T10:00", contactName: "Milan" };
+
+  it("asks nothing about texts, since the scheduler confirms and reminds by email", async () => {
+    vi.mocked(findOpenings).mockResolvedValueOnce({ ...openings, bookedIn: "Cal.com" } as never);
+    const result = await tools().run("findAvailability", { serviceName: "General Checkup", date: "2026-10-06" });
+    expect(result).toMatchObject({ ok: true, bookedIn: "Cal.com", textConfirmation: "Cal.com confirms and reminds by email. Don't ask about texts or promise one for this service." });
+    // The answer on file stays out of it, so the agent doesn't ask.
+    expect(result).not.toHaveProperty("smsConsentOnFile");
+    expect(result).not.toHaveProperty("email");
+  });
+
+  it("has the agent ask for an email address when the event type needs one, and books with it", async () => {
+    vi.mocked(findOpenings).mockResolvedValueOnce({ ...openings, bookedIn: "Calendly", needsEmail: true } as never);
+    const result = await tools().run("findAvailability", { serviceName: "General Checkup", date: "2026-10-06" });
+    expect(result).toMatchObject({ email: "Calendly needs the caller's email address to book. Ask for it, spell it back to confirm it, and pass it as contactEmail." });
+    expect(result).not.toHaveProperty("needsEmail");
+    await tools().run("bookAppointment", { ...booking, contactEmail: "  milan@example.invalid " });
+    expect(bookForCaller).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ contactEmail: "milan@example.invalid" }));
+    vi.mocked(bookForCaller).mockClear();
+    await tools().run("bookAppointment", { ...booking, contactEmail: " " });
+    expect(vi.mocked(bookForCaller).mock.calls[0]![1]).not.toHaveProperty("contactEmail");
+  });
+
+  it("takes a request instead of calling the time taken when the scheduler doesn't answer", async () => {
+    vi.mocked(checkOpening).mockResolvedValueOnce({ ok: true, serviceName: "General Checkup", available: false, reason: "scheduler_unavailable" } as never);
+    await expect(tools().run("bookAppointment", booking)).resolves.toEqual({ ok: false, reason: UNAVAILABLE_TOOL_MESSAGES.scheduler_unavailable });
+    expect(UNAVAILABLE_TOOL_MESSAGES.scheduler_unavailable).toContain("Don't say the time is taken.");
+    expect(bookForCaller).not.toHaveBeenCalled();
   });
 });
 

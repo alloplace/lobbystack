@@ -120,6 +120,7 @@ Los errores siempre tienen la misma forma:
 | 429 | `rate_limited` | La clave hizo demasiadas solicitudes. Espere los segundos indicados en `Retry-After`. |
 | 503 | `rate_limit_unavailable` | LobbyStack no puede comprobar el límite de frecuencia en este momento. Vuelva a intentarlo en unos momentos. |
 | 503 | `phone_numbers_unavailable` | La implementación no tiene proveedor de telefonía, así que no puede buscar ni comprar números. |
+| 503 | `scheduler_unavailable` | El servicio se reserva en el Cal.com o el Calendly del negocio, que no respondió o ya no deja entrar a LobbyStack. Vuelva a intentarlo más tarde. |
 | 500 | `internal_error` | Algo falló del lado de LobbyStack. El mensaje incluye una referencia para compartir con soporte. |
 
 ## Reservas a través de la API
@@ -127,10 +128,11 @@ Los errores siempre tienen la misma forma:
 La API sigue las mismas reglas que la recepcionista con IA:
 
 - `POST /appointments` y `POST /appointments/{appointment_id}/reschedule` solo funcionan cuando el `booking_mode` del negocio es `instant`. Consúltelo con `GET /business`.
-- La hora solicitada debe estar dentro del horario de atención, evitar los cierres y otras citas, y estar libre en un Google Calendar conectado. Cuando LobbyStack no puede confirmar que el calendario esté al día, considera la hora como ocupada.
+- La hora solicitada debe estar dentro del horario de atención, evitar los cierres y otras citas, y estar libre en un Google Calendar o un calendario de Outlook conectado. Cuando LobbyStack no puede confirmar que el calendario esté al día, considera la hora como ocupada.
 - Un día puede tener varias franjas de atención, como de 09:00 a 12:00 y de 13:00 a 17:00. Envíe cada una como una entrada propia en `hours`. Un negocio sin horario de atención no tiene horas disponibles para reservar.
 - Las nuevas reservas se sincronizan con el calendario conectado y ponen en cola los SMS habituales de confirmación y recordatorio. LobbyStack solo los envía a los contactos que aceptaron recibir SMS. Cuando el negocio envía SMS desde su propio número, envíe `"sms_consent": true` si el cliente aceptó al reservar. Un negocio de LobbyStack Cloud sin número propio envía sus SMS desde el número compartido de LobbyStack, y solo la recepcionista puede obtener ese consentimiento, durante una llamada, así que `sms_consent` no tiene efecto en ese caso.
 - Para reservar con una persona concreta, envíe `staff_id`. Sin él, LobbyStack elige a un miembro del personal disponible que ofrezca el servicio.
+- Un servicio que el negocio vinculó a un tipo de evento de Cal.com o Calendly se reserva allí. `GET /availability` muestra las horas libres de esa herramienta de reservas, y `POST /appointments` reserva en ella. La herramienta elige al anfitrión, así que `staff_id` devuelve `400` `invalid_request`, y envía la confirmación y los recordatorios por correo, así que LobbyStack no envía SMS. Envíe `contact_email` cuando la herramienta pida una dirección de correo, como Calendly hace siempre; sin ella, la reserva devuelve `400` `invalid_request`. Cuando la herramienta no responde, estas llamadas devuelven `503` `scheduler_unavailable`. Mover o cancelar una cita así también la cambia en la herramienta.
 - La cancelación funciona en cualquier modo de reserva. Cancelar una cita que ya está cancelada la devuelve sin cambios. Cuando cancela una cita futura y el cliente aceptó recibir SMS, LobbyStack le envía un SMS para avisarle.
 
 Las claves de API actúan en nombre del negocio, así que la API omite la verificación de la persona que llama que la recepcionista usa por teléfono.

@@ -1134,6 +1134,76 @@
       "unavailableBookings": "D'ici là, la réceptionniste ne peut pas consulter ce calendrier, alors elle note les coordonnées et l'heure souhaitée de chaque appelant pour que votre équipe fixe le rendez-vous. Déconnectez-le pour qu'elle réserve de nouveau selon vos heures d'ouverture.",
       "unavailableConnect": "Google Calendar n'est pas configuré pour {{appName}}, alors il ne peut pas être connecté."
     },
+    "outlook": {
+      "sheetTitle": "Calendrier Outlook",
+      "sheetDescription": "Connectez un calendrier Outlook ou Microsoft 365 et choisissez celui qui reçoit les réservations.",
+      "connect": "Connecter Microsoft",
+      "reconnect": "Reconnecter Microsoft",
+      "disconnect": "Déconnecter",
+      "connectedSuccess": "Le calendrier Outlook a bien été connecté.",
+      "connectFailed": "Impossible de terminer la connexion du calendrier Outlook.",
+      "disconnectedSuccess": "Le calendrier Outlook a bien été déconnecté.",
+      "calendarSaved": "Le calendrier Outlook sélectionné a été enregistré.",
+      "calendarLabel": "Calendrier Outlook",
+      "selectCalendar": "Choisir un calendrier",
+      "refreshCalendars": "Actualiser",
+      "primaryCalendarLabel": "{{summary}} (Par défaut)",
+      "syncNeedsAttention": "Attention requise",
+      "discoveryFailed": "L’accès au calendrier ou sa synchronisation n’a pas pu être vérifié. Réessayez la synchronisation ou reconnectez votre compte Microsoft.",
+      "unavailable": "Indisponible",
+      "unavailableDescription": "Le calendrier Outlook n'est pas configuré pour {{appName}}, alors cette connexion ne peut pas se synchroniser.",
+      "unavailableBookings": "D'ici là, la réceptionniste ne peut pas consulter ce calendrier, alors elle note les coordonnées et l'heure souhaitée de chaque appelant pour que votre équipe fixe le rendez-vous. Déconnectez-le pour qu'elle réserve de nouveau selon vos heures d'ouverture.",
+      "unavailableConnect": "Le calendrier Outlook n'est pas configuré pour {{appName}}, alors il ne peut pas être connecté."
+    },
+    "calcom": {
+      "connectedSuccess": "Cal.com est connecté. Choisissez maintenant les services qui s'y réservent.",
+      "connectFailed": "Impossible de terminer la connexion à Cal.com.",
+      "unavailableConnect": "Cal.com n'est pas configuré pour {{appName}}, il ne peut donc pas être connecté."
+    },
+    "calendly": {
+      "connectedSuccess": "Calendly est connecté. Choisissez maintenant les services qui s'y réservent.",
+      "connectFailed": "Impossible de terminer la connexion à Calendly.",
+      "unavailableConnect": "Calendly n'est pas configuré pour {{appName}}, il ne peut donc pas être connecté."
+    },
+    "scheduler": {
+      "connect": "Connecter {{name}}",
+      "reconnect": "Reconnecter {{name}}",
+      "disconnect": "Déconnecter",
+      "disconnectedSuccess": "{{name}} est déconnecté. Ses services se réservent de nouveau dans {{appName}}.",
+      "unavailable": "Indisponible",
+      "unavailableDescription": "{{name}} n'est pas configuré pour {{appName}}, donc ses services prennent des demandes au lieu de réserver. Déconnectez-le pour qu'ils se réservent de nouveau selon vos heures d'ouverture.",
+      "sheetDescription": "Liez des services à vos types d'événements {{name}}. {{name}} choisit alors l'hôte, applique ses propres règles et envoie la confirmation et les rappels par e-mail. Les autres services continuent de se réserver dans {{appName}}.",
+      "account": "Connecté en tant que {{account}}.",
+      "needsAttention": "{{name}} demande votre attention",
+      "reconnectRequired": "{{name}} a refusé l'accès à {{appName}}, donc la réceptionniste prend des demandes pour ses services au lieu de les réserver. Reconnectez-le pour y réserver de nouveau.",
+      "noWebhook": "{{name}} n'envoie pas encore ses modifications à {{appName}} : une réservation annulée ou déplacée là-bas apparaît ici dans les six heures.",
+      "linkedNone": "Connecté. Ouvrez-le pour choisir les services qui s'y réservent.",
+      "linkedCount_one": "{{count}} service se réserve dans {{name}}.",
+      "linkedCount_many": "{{count}} services se réservent dans {{name}}.",
+      "linkedCount_other": "{{count}} services se réservent dans {{name}}.",
+      "servicesTitle": "Services",
+      "servicesHint": "Un service lié à un type d'événement s'y réserve, pour la durée de ce type d'événement.",
+      "noEventTypes": "{{name}} n'a pas encore de type d'événement actif à lier.",
+      "noServices": "Ajoutez d'abord des services, puis liez-les ici.",
+      "bookInApp": "Se réserve dans {{appName}}",
+      "booksIn": "Se réserve dans {{name}}",
+      "inactive": "{{service}} (inactif)",
+      "eventTypeOption": "{{eventType}}, {{minutes}} min",
+      "eventTypeUnsupported": "{{eventType}} : impossible à réserver ici ({{reason}})",
+      "unsupported": {
+        "paid": "paiement requis",
+        "seats": "plusieurs personnes partagent chaque créneau",
+        "recurring": "réserve une série",
+        "confirmation": "l'hôte confirme chaque réservation",
+        "questions": "pose une question obligatoire",
+        "location": "la personne choisit le lieu",
+        "poll": "un sondage de réunion"
+      },
+      "loadFailed": "Impossible de charger vos types d'événements {{name}}",
+      "retry": "Réessayer",
+      "save": "Enregistrer",
+      "saved": "Enregistré. Les services liés se réservent maintenant dans {{name}}."
+    },
     "zapier": {
       "title": "Connecter Zapier",
       "description": "Les Zaps peuvent démarrer à la fin d'un appel, quand un rendez-vous est réservé, déplacé ou annulé, quand un message est pris ou quand un contact est ajouté. Ils peuvent aussi ajouter et modifier des contacts, réserver, déplacer et annuler des rendez-vous, et ajouter des connaissances pour votre agent.",
@@ -1162,6 +1232,18 @@
       "google": {
         "title": "Google Calendar",
         "description": "Synchronisez les réservations avec un Google Calendar."
+      },
+      "outlook": {
+        "title": "Calendrier Outlook",
+        "description": "Synchronisez les réservations avec un calendrier Outlook ou Microsoft 365."
+      },
+      "calcom": {
+        "title": "Cal.com",
+        "description": "Réservez les services choisis dans vos types d'événements Cal.com, avec leurs hôtes, leurs règles et leurs rappels."
+      },
+      "calendly": {
+        "title": "Calendly",
+        "description": "Réservez les services choisis dans vos types d'événements Calendly, avec leurs hôtes, leurs règles et leurs rappels."
       },
       "webhooks": {
         "title": "Webhooks",

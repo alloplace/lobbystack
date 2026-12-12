@@ -5,6 +5,7 @@ import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { BookingUnavailableError, computeAvailability, scheduleUnavailableReason, type UnavailableReason } from "../availability";
 import { requireBusinessMembership } from "../authz";
+import { changeAudit, type ApiAudit, type AppointmentChangeSource } from "./appointmentChangeAudit";
 import type { DomainContext } from "./context";
 import { recordCallOutcomeInTransaction } from "./callOutcome";
 import { consumeAppointmentChangeVerificationInTransaction } from "./appointmentChanges";
@@ -13,6 +14,9 @@ import { recordSmsConsentAnswerInTransaction, smsConsentOnFile, type SmsConsentA
 import { recordProductEventBestEffort } from "./productEvents";
 import { CANCELLATION_CONFIRMATION, heldForCall, rescheduleAppointmentReminderInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
+import { notSchedulerStandIn, schedulerBookingOfAppointmentInTransaction, schedulerRouteInTransaction } from "./schedulers/access";
+import { bookInScheduler, checkSchedulerTime, isSchedulerBookingInTransaction } from "./schedulers/booking";
+import { rescheduleSchedulerCopy } from "./schedulers/reschedule";
 import { CANCELLATION_REQUEST } from "./voice";
 
 type BookingInput = {
@@ -24,6 +28,8 @@ type BookingInput = {
   timezone: string;
   contactPhone: string;
   contactName?: string;
+  /** The person's email address, which a service that books in a scheduler may need. */
+  contactEmail?: string;
   sourceChannel: string;
   preferredStaffId?: string;
   /** The caller's answer to a confirmation and reminder text. Omitted means not asked. */
@@ -32,8 +38,7 @@ type BookingInput = {
   apiAudit?: ApiAudit;
 };
 
-/** Who made an API change: the audit row's actor user (OAuth grants act for a user) and payload (actor and credential id). */
-export type ApiAudit = { actorUserId: string | null; payload: Record<string, unknown> };
+export type { ApiAudit, AppointmentChangeSource } from "./appointmentChangeAudit";
 async function lockStaff(tx: DatabaseTransaction, staffId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${staffId}, 0))`);
 }
@@ -67,7 +72,7 @@ async function loadAvailabilityReference(tx: DatabaseTransaction, input: { busin
   const startsAt = new Date(input.startsAt);
   if (!Number.isFinite(startsAt.getTime()) || !Number.isSafeInteger(service.durationMinutes) || service.durationMinutes <= 0) throw new Error("A valid appointment time and duration are required.");
   const endsAt = new Date(startsAt.getTime() + service.durationMinutes * 60_000);
-  const activeStaff = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, input.businessId), eq(staff.active, true))).orderBy(asc(staff.id));
+  const activeStaff = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, input.businessId), eq(staff.active, true), notSchedulerStandIn())).orderBy(asc(staff.id));
   const activeStaffIds = activeStaff.map((row) => row.id);
   const assignments = await tx.select({ staffId: staffServiceAssignments.staffId }).from(staffServiceAssignments).where(and(eq(staffServiceAssignments.businessId, input.businessId), eq(staffServiceAssignments.serviceId, input.serviceId)));
   const connections = activeStaffIds.length
@@ -169,12 +174,15 @@ export async function checkAvailability(
   context: DomainContext,
   input: { userId?: string; businessId: string; serviceId: string; startsAt: string; timezone: string; staffIds?: string[] },
 ): Promise<AvailabilityCheck> {
-  return await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
+  const checked = await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
     if (input.userId) {
       await requireBusinessMembership(tx, { userId: input.userId, businessId: input.businessId });
     }
-    return await availabilityInTransaction(tx, input);
+    const route = await schedulerRouteInTransaction(tx, input);
+    return route ? { route } : await availabilityInTransaction(tx, input);
   });
+  // A service that books in a scheduler asks it, outside the transaction.
+  return "route" in checked ? await checkSchedulerTime(context, checked.route, input) : checked;
 }
 
 export async function findAvailability(
@@ -184,14 +192,20 @@ export async function findAvailability(
   return (await checkAvailability(context, input)).slots;
 }
 
+/**
+ * Books a service at a time. A service linked to a scheduler books there
+ * (bookedIn names it); any other books with a free staff member here.
+ */
 export async function bookAppointment(
   context: DomainContext,
   input: BookingInput,
-): Promise<{ appointmentId: string; contactId: string; staffId: string }> {
-  return await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
+): Promise<{ appointmentId: string; contactId: string; staffId: string; bookedIn?: "calcom" | "calendly" }> {
+  const booked = await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
     if (input.userId) {
       await requireBusinessMembership(tx, { userId: input.userId, businessId: input.businessId, minimumRole: "scheduler" });
     }
+    const route = await schedulerRouteInTransaction(tx, { businessId: input.businessId, serviceId: input.serviceId });
+    if (route) return { route };
     // The first read discovers a stable, sorted lock set. Reference data is
     // reloaded after each candidate lock because it may change while we wait.
     const initialReference = await loadAvailabilityReference(tx, { businessId: input.businessId, serviceId: input.serviceId, startsAt: input.startsAt });
@@ -298,6 +312,8 @@ export async function bookAppointment(
     await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "appointment.booked", resourceId: appointment.id });
     return { appointmentId: appointment.id, contactId, staffId: selectedStaff.id };
   });
+  // A service that books in a scheduler books there, outside the transaction.
+  return "route" in booked ? await bookInScheduler(context, booked.route, input) : booked;
 }
 
 async function recordAppointmentChange(
@@ -312,13 +328,6 @@ async function recordAppointmentChange(
   });
 }
 
-type AppointmentChangeSource = { source: "operator"; userId: string } | { source: "caller"; callId?: string } | { source: "api"; audit: ApiAudit };
-
-function changeAudit(change: AppointmentChangeSource): { actorUserId: string | null; payload: Record<string, unknown> } {
-  if (change.source === "operator") return { actorUserId: change.userId, payload: { source: "operator" } };
-  if (change.source === "api") return { actorUserId: change.audit.actorUserId, payload: { source: "api", ...change.audit.payload } };
-  return { actorUserId: null, payload: { source: "caller" } };
-}
 
 /**
  * Cancels inside the caller's transaction: skips pending reminders, queues the
@@ -357,8 +366,8 @@ export async function cancelAppointmentInTransaction(
     ));
   // The customer's cancellation text. Delivery sends it only to a contact who
   // agreed to texts. An appointment that already started gets none: clearing
-  // up a past one shouldn't text the customer.
-  if (appointment.startsAt > new Date()) {
+  // up a past one shouldn't text the customer. A scheduler emails its own.
+  if (appointment.startsAt > new Date() && !await isSchedulerBookingInTransaction(tx, input)) {
     const [cancellation] = await tx.insert(notifications).values({ businessId: input.businessId, channel: "sms", kind: CANCELLATION_CONFIRMATION, relatedId: appointment.id, scheduledFor: new Date(), status: "pending" }).onConflictDoNothing().returning({ id: notifications.id });
     if (cancellation) await enqueueOutbox(tx, { topic: "notification.dispatch", businessId: input.businessId, aggregateType: "appointment", aggregateId: appointment.id, dedupeKey: `notification:${cancellation.id}:dispatch`, ...heldForCall(input.change.source === "caller" ? input.change.callId : undefined, { notificationId: cancellation.id }) });
   }
@@ -438,7 +447,9 @@ export async function rescheduleAppointmentForCaller(
   context: DomainContext,
   input: { businessId: string; appointmentId: string; callerPhone: string; startsAt: string; verificationId: string },
 ): Promise<{ appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date } | null> {
-  const result = await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await rescheduleAppointmentInTransaction(tx, {
+  // A copy of a scheduler's booking moves there first.
+  const scheduled = await rescheduleSchedulerCopy(context, { businessId: input.businessId, appointmentId: input.appointmentId, startsAt: input.startsAt, callerPhone: input.callerPhone, change: { source: "caller" }, verificationId: input.verificationId });
+  const result = scheduled !== undefined ? scheduled : await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await rescheduleAppointmentInTransaction(tx, {
     businessId: input.businessId,
     appointmentId: input.appointmentId,
     startsAt: input.startsAt,
@@ -459,14 +470,16 @@ export async function rescheduleAppointmentForCaller(
 export async function cancelAppointmentForCaller(
   context: DomainContext,
   input: { businessId: string; appointmentId: string; callerPhone: string; verificationId: string; callId?: string },
-): Promise<{ appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date; smsConsentOnFile: SmsConsentOnFile } | null> {
+): Promise<{ appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date; smsConsentOnFile?: SmsConsentOnFile; bookedIn?: string } | null> {
   const result = await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const row = (await tx.select({ id: appointments.id, serviceId: appointments.serviceId, startsAt: appointments.startsAt, endsAt: appointments.endsAt, contactId: contacts.id, smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt }).from(appointments).innerJoin(contacts, and(eq(appointments.contactId, contacts.id), eq(contacts.businessId, input.businessId))).where(and(eq(appointments.id, input.appointmentId), eq(appointments.businessId, input.businessId), eq(contacts.phone, input.callerPhone), ne(appointments.status, "canceled"))).limit(1))[0];
     if (!row) return null;
     const consumed = await consumeAppointmentChangeVerificationInTransaction(tx, { businessId: input.businessId, verificationId: input.verificationId, appointmentId: input.appointmentId, callerPhone: input.callerPhone, action: "cancel" });
     if (!consumed) return null;
     if (await cancelAppointmentInTransaction(tx, { businessId: input.businessId, appointmentId: row.id, change: { source: "caller", ...(input.callId ? { callId: input.callId } : {}) } }) !== "cancelled") return null;
-    return { appointmentId: row.id, serviceId: row.serviceId, startsAt: row.startsAt, endsAt: row.endsAt, smsConsentOnFile: smsConsentOnFile(row) };
+    // A scheduler's booking gets the scheduler's email, not a text.
+    const bookedIn = (await schedulerBookingOfAppointmentInTransaction(tx, { businessId: input.businessId, appointmentId: row.id }))?.provider;
+    return { appointmentId: row.id, serviceId: row.serviceId, startsAt: row.startsAt, endsAt: row.endsAt, ...(bookedIn ? { bookedIn } : { smsConsentOnFile: smsConsentOnFile(row) }) };
   });
   if (result) {
     await recordAppointmentChange(context, { name: "appointment.cancelled", businessId: input.businessId, appointmentId: result.appointmentId, source: "caller" });

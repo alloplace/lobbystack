@@ -54,6 +54,7 @@ This folder is the project's source of truth: what the fork is and how it got he
 | [Website widget](features/website-widget.md) | Chat, browser calls and live chat on a business's website, or only a Talk button that calls the receptionist |
 | [Public page and QR code](features/public-profile-and-qr.md) | `/profile/<slug>` and the printable QR code |
 | [Time zones and calendars](features/timezone-and-calendar.md) | A business's time zone and Google Calendar, and what each symptom means |
+| [Outlook, Cal.com and Calendly](features/calendar-integrations.md) | Outlook as a second mirrored calendar, and services that book in Cal.com or Calendly event types: setup at each provider, what each does, and what each symptom means. On `develop/calendars`, and on `develop/autoresponder` since 2026-12-12 |
 | [Many businesses on one deployment](features/multitenancy.md) | What each business has to itself and what the deployment shares |
 | [See all your businesses on one page](features/all-businesses.md) | The **All businesses** page for an account with many businesses, up to 500, such as a company with a business for each building: every business with what waits for a person there, its calls, chats and minutes, a search, filters and a button that opens it, read with one statement from a daily count the worker keeps; on `develop/r3` |
 | [Set up a business in onboarding](features/onboarding.md) | The steps from sign-up to the dashboard, and the website step, which since fork PR #127 saves the address and reads nothing |
@@ -75,7 +76,7 @@ This folder is the project's source of truth: what the fork is and how it got he
 - [Platform architecture](architecture/overview.md), [the voice runtime](voice/runtime.md) and [knowledge](knowledge/architecture.md).
 - [Telemetry](telemetry/architecture.md): its [events](telemetry/event-taxonomy.md), [KPIs](telemetry/kpi-spec.md) and [data quality checks](telemetry/data-quality-checklist.md).
 - [Test a voice change](voice/testing.md) with `pnpm voice:eval` and `pnpm voice:call`.
-- The architecture decisions, [ADR 0001](adr/0001-monorepo.md) to [ADR 0011](adr/0011-prepaid-packs-ledger.md), listed in [decisions](project/decisions.md#read-the-architecture-decisions).
+- The architecture decisions, [ADR 0001](adr/0001-monorepo.md) to [ADR 0012](adr/0012-book-in-the-business-scheduler.md), listed in [decisions](project/decisions.md#read-the-architecture-decisions).
 
 ## Look things up
 
@@ -87,7 +88,7 @@ This folder is the project's source of truth: what the fork is and how it got he
 
 ## Read the reviews and research
 
-- [Reviews](reviews/README.md): the phone call path, the website widget and how far it scales, the whole codebase, what limits scale, billing, running two or more copies, the code's technical quality, the survey feature's code, and the info packages code after a merge, each with what has happened since.
+- [Reviews](reviews/README.md): the phone call path, the website widget and how far it scales, the whole codebase, what limits scale, billing, running two or more copies, the code's technical quality, the survey feature's code, the info packages code after a merge, and the calendar integrations' code, each with what has happened since.
 - [Research](research/README.md): voice platforms, an Azure port, Cloudflare, Railway automation, observability, sign-in with Google and Microsoft, forms filled from calls, a cloned voice, each business's own provider keys and protecting a test deployment's address, plus the voice agent market, a QR place guide and the brand name.
 - [Future features](roadmap/README.md): what the reviews and research proposed and isn't built, kept current where the studies keep their dates.
 

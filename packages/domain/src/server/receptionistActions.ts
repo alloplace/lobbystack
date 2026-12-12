@@ -15,6 +15,8 @@ import type { DomainContext } from "./context";
 import { appendMessage, getOrCreateConversation } from "./conversations";
 import { queueOperatorAlert } from "./notifications";
 import { recordProductEventBestEffort } from "./productEvents";
+import { schedulerLabel, schedulerRoute } from "./schedulers/access";
+import { SchedulerEmailRequiredError, schedulerDayOpenings } from "./schedulers/booking";
 import { CANCELLATION_REQUEST, createVoiceFollowUpTask, type FollowUpRequest } from "./voice";
 
 // Actions the receptionist agent takes on a business's behalf, whatever the
@@ -47,6 +49,7 @@ export const UNAVAILABLE_REASON_TEXT: Record<UnavailableReason, string> = {
   closure: "The business is closed then for a planned closure.",
   no_staff: "No staff member offers this service.",
   calendar_not_synced: "The business's calendar hasn't synced recently, so the time can't be confirmed.",
+  scheduler_unavailable: "The scheduler this service books in can't take bookings right now.",
   taken: "That time is no longer available.",
 };
 
@@ -54,6 +57,7 @@ export function bookingFailureReason(error: unknown): string {
   // Telemetry keeps its earlier names for taken and no-staff refusals.
   const unavailable = error instanceof BookingUnavailableError ? error.reason : undefined;
   if (unavailable) return unavailable === "taken" ? "slot_unavailable" : unavailable === "no_staff" ? "no_staff_available" : unavailable;
+  if (error instanceof SchedulerEmailRequiredError) return error.problem === "incomplete" ? "email_incomplete" : "email_required";
   const message = error instanceof Error ? error.message : "";
   if (message.includes("Service is not available")) return "service_unavailable";
   if (message.includes("No staff member is available")) return "no_staff_available";
@@ -90,37 +94,47 @@ export function candidateStartTimes(input: { date: string; timezone: string; hou
     .map((start) => start.toUTC().toISO()!);
 }
 
+/**
+ * A day's open times for a service, nearest the preferred time first. A
+ * service linked to a scheduler takes the scheduler's times, whatever
+ * LobbyStack's hours say, and says where it books (bookedIn) and whether its
+ * booking needs the caller's email address.
+ */
 export async function findOpenings(
   context: DomainContext,
   input: { businessId: string; serviceName: string; date: string; timezone: string; hours: HoursWindow[]; preferredHour24?: number; preferredMinute?: number; limit?: number; callId?: string },
 ) {
   const service = await resolveActiveService(context, input.businessId, input.serviceName);
   if (!service) return { ok: false as const, reason: "Service is not available." };
-  const candidates = candidateStartTimes({
-    date: input.date,
-    timezone: input.timezone,
-    hours: input.hours,
-    durationMinutes: service.durationMinutes,
-    ...(input.preferredHour24 !== undefined ? { preferredMinutes: input.preferredHour24 * 60 + (input.preferredMinute ?? 0) } : {}),
-  });
   const limit = input.limit ?? 3;
-  const openings: string[] = [];
-  // Scan the whole day, nearest first, and stop once there are enough openings.
-  for (let index = 0; index < candidates.length && openings.length < limit; index += OPENING_CHECK_BATCH) {
-    const batch = candidates.slice(index, index + OPENING_CHECK_BATCH);
-    const available = await Promise.all(batch.map(async (startsAt) => (await findAvailability(context, { businessId: input.businessId, serviceId: service.id, startsAt, timezone: input.timezone })).length > 0));
-    for (const [position, startsAt] of batch.entries()) if (available[position] && openings.length < limit) openings.push(startsAt);
-  }
-  const reason = openings.length ? undefined : await noOpeningsReason(context, { businessId: input.businessId, serviceId: service.id, date: input.date, timezone: input.timezone, hours: input.hours, firstCandidate: candidates[0] });
+  const preferred = input.preferredHour24 !== undefined ? { preferredMinutes: input.preferredHour24 * 60 + (input.preferredMinute ?? 0) } : {};
+  const route = await schedulerRoute(context, { businessId: input.businessId, serviceId: service.id });
+  const { openings, reason } = route
+    ? await schedulerDayOpenings(context, route, { businessId: input.businessId, date: input.date, timezone: input.timezone, limit, ...preferred })
+    : await lobbyStackOpenings(context, { ...input, serviceId: service.id, durationMinutes: service.durationMinutes, limit, ...preferred });
   if (input.callId) await recordCallSchedulingProgress(context, { businessId: input.businessId, callId: input.callId, serviceName: service.name });
   return {
     ok: true as const,
     serviceName: service.name,
     date: input.date,
     timezone: input.timezone,
-    openings: openings.sort().map((startsAt) => ({ startsAt, displayTime: DateTime.fromISO(startsAt).setZone(input.timezone).toFormat("cccc LLL d, h:mm a") })),
+    openings: [...openings].sort().map((startsAt) => ({ startsAt, displayTime: DateTime.fromISO(startsAt).setZone(input.timezone).toFormat("cccc LLL d, h:mm a") })),
     ...(reason ? { reason } : {}),
+    ...(route ? { bookedIn: schedulerLabel(route.provider), ...(route.needsEmail ? { needsEmail: true as const } : {}) } : {}),
   };
+}
+
+async function lobbyStackOpenings(context: DomainContext, input: { businessId: string; serviceId: string; durationMinutes: number; date: string; timezone: string; hours: HoursWindow[]; limit: number; preferredMinutes?: number }): Promise<{ openings: string[]; reason?: NoOpeningsReason }> {
+  const candidates = candidateStartTimes({ date: input.date, timezone: input.timezone, hours: input.hours, durationMinutes: input.durationMinutes, ...(input.preferredMinutes !== undefined ? { preferredMinutes: input.preferredMinutes } : {}) });
+  const openings: string[] = [];
+  // Scan the whole day, nearest first, and stop once there are enough openings.
+  for (let index = 0; index < candidates.length && openings.length < input.limit; index += OPENING_CHECK_BATCH) {
+    const batch = candidates.slice(index, index + OPENING_CHECK_BATCH);
+    const available = await Promise.all(batch.map(async (startsAt) => (await findAvailability(context, { businessId: input.businessId, serviceId: input.serviceId, startsAt, timezone: input.timezone })).length > 0));
+    for (const [position, startsAt] of batch.entries()) if (available[position] && openings.length < input.limit) openings.push(startsAt);
+  }
+  if (openings.length) return { openings };
+  return { openings, reason: await noOpeningsReason(context, { businessId: input.businessId, serviceId: input.serviceId, date: input.date, timezone: input.timezone, hours: input.hours, firstCandidate: candidates[0] }) };
 }
 
 /** Why a day has no openings. "no_times_left" means every start time that day has passed. */
@@ -193,7 +207,7 @@ export async function findCallBooking(context: DomainContext, input: { businessI
 
 export async function bookForCaller(
   context: DomainContext,
-  input: { businessId: string; serviceName: string; startsAt: string; timezone: string; contactPhone: string; contactName?: string; channel: ReceptionistChannel; callId?: string },
+  input: { businessId: string; serviceName: string; startsAt: string; timezone: string; contactPhone: string; contactName?: string; contactEmail?: string; channel: ReceptionistChannel; callId?: string },
 ) {
   const distinctId = getPostHogDistinctIdForBusinessSystem(input.businessId);
   // The call the booking was made on, so its events show with the call's.
@@ -213,12 +227,17 @@ export async function bookForCaller(
       sourceChannel: input.channel,
       ...(input.callId ? { callId: input.callId } : {}),
       ...(input.contactName ? { contactName: input.contactName } : {}),
+      ...(input.contactEmail ? { contactEmail: input.contactEmail } : {}),
     });
     await recordProductEventBestEffort(context, { name: "appointment.booked", businessId: input.businessId, distinctId, properties: { appointmentId: appointment.appointmentId, channel: input.channel, serviceId: service.id, sourceChannel: input.channel, ...call } });
-    return { ok: true as const, appointmentId: appointment.appointmentId, serviceName: service.name, startsAt: input.startsAt };
+    // The scheduler confirms and reminds by email; LobbyStack texts nothing for it.
+    const confirmation = appointment.bookedIn ? { confirmation: `${schedulerLabel(appointment.bookedIn)} emails the confirmation and reminders. Don't offer or promise texts for this booking.` } : {};
+    return { ok: true as const, appointmentId: appointment.appointmentId, serviceName: service.name, startsAt: input.startsAt, ...confirmation };
   } catch (error) {
     const reason = bookingFailureReason(error);
     await recordProductEventBestEffort(context, { name: "appointment.booking_failed", businessId: input.businessId, distinctId, properties: { reason, serviceId: service.id, requestedServiceName: input.serviceName, channel: input.channel, sourceChannel: input.channel, ...call } });
+    if (error instanceof SchedulerEmailRequiredError && error.problem === "incomplete") return { ok: false as const, reason: `That email address isn't complete, so ${schedulerLabel(error.provider)} can't book with it. Ask for it again, spell it back to confirm it, then book again with contactEmail.` };
+    if (error instanceof SchedulerEmailRequiredError) return { ok: false as const, reason: `${schedulerLabel(error.provider)} needs the caller's email address to book this service. Ask for it, spell it back to confirm it, then book again with contactEmail.` };
     const unavailable = unavailableReasonOf(error);
     return unavailable
       ? { ok: false as const, reason: UNAVAILABLE_REASON_TEXT[unavailable], unavailableReason: unavailable }
@@ -255,7 +274,7 @@ export async function verifyCallerForChange(
   if (verification.status === "passcode_locked") return { ok: false as const, verified: false, status: verification.status, reason: "The caller's keypad PIN is locked after too many wrong tries, so the change can't be verified on this call. Someone at the business can set a new PIN." };
   const verified = verification.status === "otp_verified" || verification.status === "facts_verified" || verification.status === "passcode_verified";
   const requiresPasscode = verification.status === "passcode_pending";
-  return { ok: true as const, verified, requiresOtp: !verified && !requiresPasscode, ...(requiresPasscode ? { requiresPasscode } : {}), verificationId: verification.verificationId, appointmentId: verification.appointmentId, status: verification.status, ...(verified && input.action === "cancel" ? { smsConsentOnFile: verification.smsConsent } : {}) };
+  return { ok: true as const, verified, requiresOtp: !verified && !requiresPasscode, ...(requiresPasscode ? { requiresPasscode } : {}), verificationId: verification.verificationId, appointmentId: verification.appointmentId, status: verification.status, ...(verified && input.action === "cancel" && verification.smsConsent ? { smsConsentOnFile: verification.smsConsent } : {}) };
 }
 
 /** Checks the one-time code the caller reads back. Once it matches for a cancellation, it says whether the caller gets texts, as verifyCallerForChange does. */
@@ -278,7 +297,9 @@ export async function cancelForCaller(
   if (!input.verificationId) return { ok: false as const, reason: "The appointment change verification is required." };
   const result = await cancelAppointmentForCaller(context, { businessId: input.businessId, appointmentId: input.appointmentId, callerPhone: input.callerPhone, verificationId: input.verificationId, ...(input.callId ? { callId: input.callId } : {}) });
   if (!result) return { ok: false as const, reason: "The appointment could not be verified." };
-  return { ok: true as const, appointmentId: input.appointmentId, startsAt: result.startsAt.toISOString(), status: "canceled", smsConsentOnFile: result.smsConsentOnFile };
+  // A scheduler's booking: the scheduler emails the cancellation, and no text goes.
+  if (result.bookedIn) return { ok: true as const, appointmentId: input.appointmentId, startsAt: result.startsAt.toISOString(), status: "canceled", confirmation: `${schedulerLabel(result.bookedIn)} emails the cancellation. Don't offer or promise a text for it.` };
+  return { ok: true as const, appointmentId: input.appointmentId, startsAt: result.startsAt.toISOString(), status: "canceled", ...(result.smsConsentOnFile ? { smsConsentOnFile: result.smsConsentOnFile } : {}) };
 }
 
 /**

@@ -7,15 +7,16 @@ import { SecretBox } from "@lobbystack/providers";
 import { billingProviderNames, billingProviderOf } from "@lobbystack/shared";
 import { asApiResponse, businessIdFromRequest, jsonError, readJson, requireApiSession, withOperatorTransaction } from "@/lib/api-helpers";
 import { createDomainContext, createWorkerDomainContext } from "@/lib/domain-context";
-import { GOOGLE_CALENDAR_UNAVAILABLE, googleCalendarConfigured } from "@/lib/google-calendar-config";
-import { googleCalendarProvider } from "@/lib/google-calendar-provider";
+import { isMirrorCalendarProvider, mirrorCalendarClient, mirrorCalendarConfigured, mirrorCalendarUnavailable } from "@/lib/calendar-mirror-providers";
 
 export const dynamic = "force-dynamic";
 
-async function calendarDiscovery(userId: string, businessId: string, connectionId: string) {
+type CalendarOption = { id: string; summary: string; primary: boolean; accessRole?: string; selected: boolean };
+
+async function calendarDiscovery(userId: string, businessId: string, connectionId: string, providerName: string) {
   const encryptionKey = process.env.ENCRYPTION_KEY;
-  if (!encryptionKey) throw new Error("Google Calendar discovery is not configured.");
-  const provider = googleCalendarProvider();
+  if (!encryptionKey) throw new Error("Calendar discovery is not configured.");
+  const provider = mirrorCalendarClient(providerName);
   const box = new SecretBox(encryptionKey);
   return await discoverCalendars(createDomainContext(), {
     userId, businessId, connectionId,
@@ -23,6 +24,12 @@ async function calendarDiscovery(userId: string, businessId: string, connectionI
     resolveAccessToken: (id) => resolveCalendarAccessToken(createWorkerDomainContext(), { businessId, connectionId: id, decryptToken: (value) => box.decrypt(value), encryptToken: (value) => box.encrypt(value), refreshAccessToken: (input) => provider.refreshAccessToken(input) }),
     listCalendars: (input) => provider.listCalendars(input),
   });
+}
+
+/** The provider of one of the business's connections, or null when it has none by that id. */
+async function connectionProvider(userId: string, businessId: string, connectionId: string): Promise<string | null> {
+  const connections = await listCalendarConnections(createDomainContext(), { userId, businessId });
+  return connections.find((connection) => connection.id === connectionId)?.provider ?? null;
 }
 
 export async function GET(request: Request) {
@@ -37,28 +44,35 @@ export async function GET(request: Request) {
         listCalendarConnections(createDomainContext(), { userId: session.user.id, businessId }),
         listCalendarStaff(createDomainContext(), { userId: session.user.id, businessId }),
       ]);
-      const googleConnection = calendar.find((connection) => connection.provider === "google");
-      let calendarOptions: Array<{ id: string; summary: string; primary: boolean; accessRole?: string; selected: boolean }> = [];
-      let discoveryError: string | null = null;
-      // Without the Google variables there is nothing to ask Google with: the page shows a connection made before
+      // Each mirrored calendar (Google Calendar, Outlook) lists its account's calendars, so its card can offer them.
+      // Without a provider's variables there is nothing to ask it with: the page shows a connection made before
       // as not set up, instead of a discovery failure.
-      if (googleConnection && googleCalendarConfigured()) {
+      const discovered = new Map<string, { options: CalendarOption[]; error: string | null }>();
+      await Promise.all(calendar.filter((connection) => isMirrorCalendarProvider(connection.provider) && mirrorCalendarConfigured(connection.provider)).map(async (connection) => {
         try {
-          calendarOptions = await calendarDiscovery(session.user.id, businessId, googleConnection.id);
+          discovered.set(connection.id, { options: await calendarDiscovery(session.user.id, businessId, connection.id, connection.provider), error: null });
         } catch (error) {
-          discoveryError = error instanceof Error ? error.message : "Calendar discovery failed.";
+          discovered.set(connection.id, { options: [], error: error instanceof Error ? error.message : "Calendar discovery failed." });
         }
-      }
+      }));
+      // calendarOptions and discoveryError stay Google's, as before Outlook came; each connection carries its own.
+      const googleConnection = calendar.find((connection) => connection.provider === "google");
+      const google = googleConnection ? discovered.get(googleConnection.id) : undefined;
       return NextResponse.json({
-        calendarConnections: calendar.map((connection) => ({
-          ...connection,
-          selectedCalendarSummary: calendarOptions.find((option) => option.id === connection.selectedCalendarId)?.summary ?? null,
-        })),
+        calendarConnections: calendar.map((connection) => {
+          const found = discovered.get(connection.id);
+          return {
+            ...connection,
+            calendarOptions: found?.options ?? [],
+            discoveryError: found?.error ?? null,
+            selectedCalendarSummary: found?.options.find((option) => option.id === connection.selectedCalendarId)?.summary ?? null,
+          };
+        }),
         staff: staffRows,
-        calendarOptions,
-        discoveryError,
+        calendarOptions: google?.options ?? [],
+        discoveryError: google?.error ?? null,
         integrations: [
-          ...(calendar[0] ? [{ name: calendar[0].provider === "google" ? "Google Calendar" : calendar[0].provider, account: calendar[0].externalAccountId, status: calendar[0].status, updatedAt: calendar[0].updatedAt, connectionId: calendar[0].id, staffId: calendar[0].staffId, selectedCalendarId: calendar[0].selectedCalendarId, lastSyncError: calendar[0].lastSyncError, calendarOptions, discoveryError }] : [{ name: "Google Calendar", account: "Not connected", status: "disconnected", updatedAt: null, connectionId: null, staffId: null, selectedCalendarId: null, lastSyncError: null, calendarOptions: [], discoveryError: null }]),
+          ...(calendar[0] ? [{ name: calendar[0].provider === "google" ? "Google Calendar" : calendar[0].provider === "microsoft" ? "Outlook Calendar" : calendar[0].provider, account: calendar[0].externalAccountId, status: calendar[0].status, updatedAt: calendar[0].updatedAt, connectionId: calendar[0].id, staffId: calendar[0].staffId, selectedCalendarId: calendar[0].selectedCalendarId, lastSyncError: calendar[0].lastSyncError, calendarOptions: discovered.get(calendar[0].id)?.options ?? [], discoveryError: discovered.get(calendar[0].id)?.error ?? null }] : [{ name: "Google Calendar", account: "Not connected", status: "disconnected", updatedAt: null, connectionId: null, staffId: null, selectedCalendarId: null, lastSyncError: null, calendarOptions: [], discoveryError: null }]),
           { name: "Twilio", account: `${Number(phones[0]?.count ?? 0)} active phone number${Number(phones[0]?.count ?? 0) === 1 ? "" : "s"}`, status: Number(phones[0]?.count ?? 0) > 0 ? "connected" : "disconnected", updatedAt: null },
           { name: `${billingProviderNames[billingProviderOf(process.env)]} billing`, account: billing[0]?.plan ?? "Not configured", status: billing[0]?.state ?? "disconnected", updatedAt: billing[0]?.updatedAt ?? null },
         ],
@@ -76,8 +90,10 @@ export async function PATCH(request: Request) {
     if (!businessId || !body.connectionId || (!body.calendarId && body.staffId === undefined)) return jsonError("businessId, connectionId, and calendarId or staffId are required.", 400);
     if (body.calendarId) {
       await withOperatorTransaction(request, async () => undefined, { minimumRole: "business_admin" });
-      if (!googleCalendarConfigured()) return jsonError(GOOGLE_CALENDAR_UNAVAILABLE, 403, "google_calendar_unavailable");
-      const options = await calendarDiscovery(session.user.id, businessId, body.connectionId);
+      const provider = await connectionProvider(session.user.id, businessId, body.connectionId);
+      if (!provider) return jsonError("Calendar connection not found.", 404);
+      if (!mirrorCalendarConfigured(provider)) return jsonError(mirrorCalendarUnavailable(provider).message, 403, mirrorCalendarUnavailable(provider).code);
+      const options = await calendarDiscovery(session.user.id, businessId, body.connectionId, provider);
       const selected = options.find((option) => option.id === body.calendarId?.trim());
       if (!selected || !["owner", "writer"].includes(selected.accessRole ?? "")) return jsonError("Select a calendar you can write to.", 400);
       await selectCalendar(createDomainContext(), { userId: session.user.id, businessId, connectionId: body.connectionId, calendarId: selected.id });
@@ -93,8 +109,10 @@ export async function POST(request: Request) {
     const businessId = businessIdFromRequest(request);
     const body = await readJson(request) as { connectionId?: string };
     if (!businessId || !body.connectionId) return jsonError("businessId and connectionId are required.", 400);
-    // A sync needs Google too; disconnecting (DELETE) doesn't, so it works either way.
-    if (!googleCalendarConfigured()) return jsonError(GOOGLE_CALENDAR_UNAVAILABLE, 403, "google_calendar_unavailable");
+    // A sync needs the provider's variables too; disconnecting (DELETE) doesn't, so it works either way.
+    const provider = await connectionProvider(session.user.id, businessId, body.connectionId);
+    if (!provider) return jsonError("Calendar connection not found.", 404);
+    if (!mirrorCalendarConfigured(provider)) return jsonError(mirrorCalendarUnavailable(provider).message, 403, mirrorCalendarUnavailable(provider).code);
     await refreshCalendar(createDomainContext(), { userId: session.user.id, businessId, connectionId: body.connectionId });
     return NextResponse.json({ ok: true });
   } catch (error) { return asApiResponse(error); }

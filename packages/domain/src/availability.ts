@@ -65,9 +65,10 @@ function overlaps(
  *   closure: a planned closure covers the time
  *   no_staff: no active staff member offers the service
  *   calendar_not_synced: a connected calendar hasn't synced recently, so its busy time is unknown
+ *   scheduler_unavailable: the service books in Cal.com or Calendly, which can't take the booking now
  *   taken: the time is already booked, or busy on the calendar
  */
-export type UnavailableReason = "no_hours" | "closed_day" | "outside_hours" | "closure" | "no_staff" | "calendar_not_synced" | "taken";
+export type UnavailableReason = "no_hours" | "closed_day" | "outside_hours" | "closure" | "no_staff" | "calendar_not_synced" | "scheduler_unavailable" | "taken";
 
 /**
  * A booking or reschedule refused because the time isn't bookable. The

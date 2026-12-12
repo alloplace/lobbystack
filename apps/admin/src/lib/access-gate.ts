@@ -34,7 +34,7 @@ const COOKIE_PATTERN = /^v1\.(\d{1,12})\.([A-Za-z0-9_-]{43})$/;
 // signed address or a token. A prefix keeps its closing slash so a route added
 // beside it stays closed: "/api/widget/" does not open /api/widget-keys.
 const OPEN_PREFIXES = [
-  "/api/webhooks/", // Twilio, the billing provider, the email provider and OpenAI, each checked by its signature
+  "/api/webhooks/", // Twilio, the billing provider, the email provider, OpenAI, Cal.com and Calendly, each checked by its signature
   "/embed/", // the website widget's chat, framed by a business's website
   "/api/widget/", // what that chat calls
   "/api/v1/", // the public API, by API key: the CLI, Zapier, Make and n8n

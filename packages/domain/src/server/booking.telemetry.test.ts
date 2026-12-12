@@ -12,6 +12,9 @@ vi.mock("@lobbystack/db", async (original) => ({
 
 vi.mock("./productEvents", () => ({ recordProductEvent: mocks.recordProductEvent, recordProductEventBestEffort: mocks.recordProductEvent }));
 
+// These services book in LobbyStack: none is linked to a scheduler.
+vi.mock("./schedulers/access", async (original) => ({ ...(await original<typeof import("./schedulers/access")>()), schedulerRouteInTransaction: vi.fn(async () => undefined) }));
+vi.mock("./schedulers/reschedule", () => ({ rescheduleSchedulerCopy: vi.fn(async () => undefined) }));
 import { cancelAppointment, cancelAppointmentForCaller, rescheduleAppointmentForCaller } from "./booking";
 
 const context = { db: {} as never };

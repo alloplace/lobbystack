@@ -9420,7 +9420,122 @@
       "post": {
         "operationId": "createCalendarConnectLink",
         "summary": "Get a link that connects Google Calendar",
-        "description": "Google asks the calendar's owner to agree in a browser, so the API can't connect a calendar by itself: send the link this returns to whoever owns the calendar. They sign in to the dashboard as an owner or admin of the business, agree on Google's page, and land on the dashboard's integrations page, where they can pick the calendar to use; PATCH /calendars/{connection_id} can pick it too. For a business nobody has claimed yet, hand it over with POST /team/claim-link first, unless the account the key acts as connects its own calendar. The link works until expires_at. Connecting another Google account replaces the business's calendar, the connection without a staff member, so to add a staff member's calendar, first move the current one to its staff member with PATCH /calendars/{connection_id}. A deployment without Google Calendar answers 403.",
+        "description": "Google asks the calendar's owner to agree in a browser, so the API can't connect a calendar by itself: send the link this returns to whoever owns the calendar. They sign in to the dashboard as an owner or admin of the business, agree on Google's page, and land on the dashboard's integrations page, where they can pick the calendar to use; PATCH /calendars/{connection_id} can pick it too. For a business nobody has claimed yet, hand it over with POST /team/claim-link first, unless the account the key acts as connects its own calendar. The link works until expires_at. Connecting another Google account replaces the business's Google calendar, the connection without a staff member, so to add a staff member's calendar, first move the current one to its staff member with PATCH /calendars/{connection_id}. For an Outlook or Microsoft 365 calendar use POST /calendars/microsoft/connect. A deployment without Google Calendar answers 403.",
+        "tags": [
+          "Calendars"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CalendarConnectLink"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calendars/microsoft/connect": {
+      "post": {
+        "operationId": "createOutlookCalendarConnectLink",
+        "summary": "Get a link that connects Outlook Calendar",
+        "description": "The same as POST /calendars/google/connect, for an Outlook.com or Microsoft 365 calendar: Microsoft asks the calendar's owner to agree in a browser, so send the link this returns to whoever owns the calendar. They sign in to the dashboard as an owner or admin of the business, agree on Microsoft's page, and land on the dashboard's integrations page, where they can pick the calendar to use; PATCH /calendars/{connection_id} can pick it too. The link works until expires_at. Connecting another Microsoft account replaces the business's Outlook calendar, the connection without a staff member. A business can have a Google calendar and an Outlook calendar at once: the receptionist avoids the busy times of both. A deployment without Outlook Calendar answers 403.",
         "tags": [
           "Calendars"
         ],
@@ -9655,7 +9770,7 @@
       "get": {
         "operationId": "listAccountCalendars",
         "summary": "List a connected account's calendars",
-        "description": "Asks Google for the account's calendars, all in one page. A connection Google no longer accepts is a 409: connect it again with POST /calendars/google/connect. A deployment without Google Calendar answers 403.",
+        "description": "Asks the connection's provider, Google or Microsoft, for the account's calendars, all in one page. A connection the provider no longer accepts is a 409: connect it again with POST /calendars/google/connect or POST /calendars/microsoft/connect. A deployment without that provider answers 403.",
         "tags": [
           "Calendars"
         ],
@@ -9785,7 +9900,7 @@
       "patch": {
         "operationId": "updateCalendarConnection",
         "summary": "Pick a calendar or a staff member",
-        "description": "calendar_id picks the calendar to use, one that GET /calendars/{connection_id}/calendars lists as writable. staff_id makes the connection a staff member's calendar, or with null the business's. Values the connection already has change nothing. A new calendar_id is checked with Google: a connection Google no longer accepts is a 409, and a deployment without Google Calendar answers 403.",
+        "description": "calendar_id picks the calendar to use, one that GET /calendars/{connection_id}/calendars lists as writable. staff_id makes the connection a staff member's calendar, or with null the business's. Values the connection already has change nothing. A new calendar_id is checked with the connection's provider: a connection it no longer accepts is a 409, and a deployment without that provider answers 403.",
         "tags": [
           "Calendars"
         ],
@@ -9918,7 +10033,7 @@
       "delete": {
         "operationId": "deleteCalendarConnection",
         "summary": "Disconnect a calendar",
-        "description": "Forgets the account's Google authorization and its busy times. Appointments already added to the calendar stay there.",
+        "description": "Forgets the account's authorization with Google or Microsoft and its busy times. Appointments already added to the calendar stay there.",
         "tags": [
           "Calendars"
         ],
@@ -20475,7 +20590,8 @@
                   "business_required",
                   "key_owner_inactive",
                   "plan_limit_reached",
-                  "phone_numbers_unavailable"
+                  "phone_numbers_unavailable",
+                  "scheduler_unavailable"
                 ]
               },
               "message": {
@@ -22692,8 +22808,14 @@
             "minLength": 1,
             "maxLength": 200
           },
+          "contact_email": {
+            "description": "The customer's email address. Required for a service that books in a connected scheduler that needs one, such as Calendly; that scheduler emails the confirmation.",
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          },
           "staff_id": {
-            "description": "Book with this active staff member. Without it, one who is free is picked.",
+            "description": "Book with this active staff member. Without it, one who is free is picked. Not for a service that books in a connected scheduler, which picks the host.",
             "type": "string",
             "format": "uuid"
           },
@@ -30354,11 +30476,11 @@
           },
           "provider": {
             "type": "string",
-            "description": "google: Google Calendar."
+            "description": "google: Google Calendar. microsoft: Outlook Calendar, an Outlook.com or Microsoft 365 account."
           },
           "account_id": {
             "type": "string",
-            "description": "Google's id for the connected account."
+            "description": "The provider's id for the connected account."
           },
           "calendar_id": {
             "description": "The calendar the receptionist reads busy times from and adds appointments to. null until one is picked with PATCH /calendars/{connection_id}; until then the connection changes nothing.",
@@ -30463,7 +30585,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Google's id for the calendar. Send it as calendar_id."
+            "description": "The provider's id for the calendar. Send it as calendar_id."
           },
           "name": {
             "type": "string"
@@ -30496,7 +30618,7 @@
         "properties": {
           "url": {
             "type": "string",
-            "description": "The link to open in a browser. Whoever opens it signs in to the dashboard as an owner or admin of the business, then agrees on Google's page."
+            "description": "The link to open in a browser. Whoever opens it signs in to the dashboard as an owner or admin of the business, then agrees on the provider's page."
           },
           "expires_at": {
             "type": "string",
@@ -30509,7 +30631,7 @@
           "expires_at"
         ],
         "additionalProperties": false,
-        "description": "A link that connects a Google Calendar to the business."
+        "description": "A link that connects a calendar to the business."
       },
       "Team": {
         "type": "object",

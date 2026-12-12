@@ -21,6 +21,7 @@ import { addWebsiteImportRulesInTransaction, applyWebsiteRulesInTransaction, set
 import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotReceptionistOf } from "./snapshotKnowledge";
 import { loadSnapshotSurveys } from "./surveys/surveySnapshot";
 import { loadSnapshotInfoPackages } from "./infoPackages/snapshot";
+import { schedulerServiceProvidersInTransaction } from "./schedulers/access";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 
 const ragMeter = getMeter("lobbystack-rag");
@@ -867,6 +868,7 @@ export async function refreshBusinessSnapshot(
     const hours = await tx.select().from(businessHours).where(eq(businessHours.businessId, input.businessId)).orderBy(asc(businessHours.dayOfWeek), asc(businessHours.openMinutes));
     const closureRows = await tx.select().from(closures).where(eq(closures.businessId, input.businessId)).orderBy(asc(closures.startsAt));
     const serviceRows = await tx.select().from(services).where(and(eq(services.businessId, input.businessId), eq(services.active, true))).orderBy(asc(services.name));
+    const bookedIn = await schedulerServiceProvidersInTransaction(tx, input.businessId);
     const ruleRows = await tx.select().from(agentRules).where(and(eq(agentRules.businessId, input.businessId), eq(agentRules.active, true))).orderBy(asc(agentRules.sortOrder), asc(agentRules.createdAt), asc(agentRules.id));
     const knowledge = await loadSnapshotKnowledge(tx, { businessId: input.businessId, receptionists: profiles.map(rankedReceptionistOf) });
     const numbers = await tx.select().from(phoneNumbers).where(and(eq(phoneNumbers.businessId, input.businessId), eq(phoneNumbers.status, "active"))).orderBy(desc(phoneNumbers.createdAt), asc(phoneNumbers.id));
@@ -909,6 +911,7 @@ export async function refreshBusinessSnapshot(
       services: serviceRows.map((row) => ({
         id: row.id, name: row.name, durationMinutes: row.durationMinutes,
         ...(row.description ? { description: row.description } : {}),
+        ...(bookedIn.has(row.id) ? { bookedIn: bookedIn.get(row.id)! } : {}),
         ...(row.localizedNames ? { localizedNames: {
           ...(typeof row.localizedNames.en === "string" ? { en: row.localizedNames.en } : {}),
           ...(typeof row.localizedNames.fr === "string" ? { fr: row.localizedNames.fr } : {}),

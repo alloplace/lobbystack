@@ -14,7 +14,6 @@ import {
   createBusinessForApi,
   createUserForApi,
   enqueueAccountSetupEmail,
-  createCalendarConnectLinkForApi,
   createBillingCodeForApi,
   changeBillingSubscriptionForApi,
   createCheckoutForApi,
@@ -39,7 +38,6 @@ import {
   createServiceForApi,
   createTeamInvitationForApi,
   createWidgetKeyForApi,
-  deleteCalendarConnectionForApi,
   deleteKnowledgeEntryForApi,
   deleteKnowledgeSourceForApi,
   deleteRuleForApi,
@@ -85,13 +83,11 @@ import {
   getPhoneNumberClaimForApi,
   getContactForApi,
   idempotencyRequestHash,
-  listAccountCalendarsForApi,
   listAppointmentsForApi,
   linkBillingCatalogForApi,
   listBillingCatalogRunsForApi,
   listBillingPlansForApi,
   listBusinessesForApi,
-  listCalendarConnectionsForApi,
   listCallsForApi,
   listContactsForApi,
   listKnowledgeEntriesForApi,
@@ -120,7 +116,6 @@ import {
   setManagedPlanForApi,
   updateBillingForApi,
   updateBusinessForApi,
-  updateCalendarConnectionForApi,
   updateContactForApi,
   updateOnboardingForApi,
   updatePublicProfileForApi,
@@ -134,10 +129,8 @@ import {
   updateServiceForApi,
   updateTeamMemberForApi,
   updateWidgetKeyForApi,
-  type CalendarAccess,
   type DomainContext,
 } from "@lobbystack/domain";
-import { SecretBox } from "@lobbystack/providers";
 import {
   billingProviderNames,
   billingProviderOf,
@@ -150,7 +143,6 @@ import {
   apiBillingUpdateSchema,
   apiBusinessCreateSchema,
   apiUserCreateSchema,
-  apiCalendarConnectionUpdateSchema,
   apiCheckoutCreateSchema,
   apiPackCheckoutCreateSchema,
   apiTopUpCheckoutCreateSchema,
@@ -206,15 +198,13 @@ import { getDatabase } from "../databases";
 import { reportServerError } from "../error-reporting";
 import { createDomainContext } from "../domain-context";
 import { enforceFixedWindow, fixedWindowLimit } from "../fixed-window-limit";
-import { calendarSigningConfigured, createCalendarConnectLink } from "../google-calendar-oauth";
-import { GOOGLE_CALENDAR_UNAVAILABLE, googleCalendarConfigured } from "../google-calendar-config";
-import { googleCalendarProvider } from "../google-calendar-provider";
 import { checkPhoneNumberSearchLimit } from "../phone-number-search-limit";
 import { checkPromoCodeLimit } from "../promo-code-limit";
 import { getStorageProvider } from "../storage";
 import { getNumberClaimTokenSecret, getTwilioProvider, twilioConfigured } from "../twilio-provider";
 import { hasVerifiedPhone } from "../verified-phone";
-import { data, handleApiRequest, pageQuery, queryParam, readApiBody, uuidParam, type ApiCredential, type RestApiCaller } from "./http";
+import { appOrigin, data, handleApiRequest, pageQuery, queryParam, readApiBody, uuidParam, type ApiCredential, type RestApiCaller } from "./http";
+import { calendarRoutes } from "./calendar-routes";
 import { packageRoutes } from "./package-routes";
 import { surveyRoutes } from "./survey-routes";
 import { webhookRoutes } from "./webhook-routes";
@@ -300,33 +290,9 @@ async function requireAccountCreationAllowed(platformKeyId: string): Promise<voi
   throw new PublicApiError(429, "rate_limited", `Too many new accounts. A platform key can create 20 accounts an hour. Retry in ${retryAfter} seconds.`, undefined, { "Retry-After": String(retryAfter) });
 }
 
-/** The dashboard's public address, or this request's origin without one. The widget's script, the calendar link and profile pages are served there. */
-function appOrigin(request: Request): string {
-  try {
-    return new URL(process.env.APP_BASE_URL ?? "").origin;
-  } catch {
-    return new URL(request.url).origin;
-  }
-}
-
 /** Industry starter knowledge is offered where STARTER_KNOWLEDGE_ENABLED is on (docs/features/starter-knowledge.md). */
 function requireStarterKnowledge(): void {
   if (!isStarterKnowledgeEnabled()) throw new PublicApiError(403, "forbidden", "Industry starter knowledge isn't available on this deployment.");
-}
-
-const googleCalendarUnavailable = () => new PublicApiError(403, "forbidden", GOOGLE_CALENDAR_UNAVAILABLE);
-
-/** Refuses where Google Calendar isn't set up: the OAuth client, and ENCRYPTION_KEY for the tokens the callback stores. Returns that key. */
-function requireGoogleCalendar(): string {
-  const encryptionKey = process.env.ENCRYPTION_KEY;
-  if (!encryptionKey || !googleCalendarConfigured()) throw googleCalendarUnavailable();
-  return encryptionKey;
-}
-
-function calendarAccess(): CalendarAccess {
-  const box = new SecretBox(requireGoogleCalendar());
-  const provider = googleCalendarProvider();
-  return { decryptToken: (value) => box.decrypt(value), encryptToken: (value) => box.encrypt(value), refreshAccessToken: (input) => provider.refreshAccessToken(input), listCalendars: (input) => provider.listCalendars(input) };
 }
 
 function dateParam(request: Request, name: string): Date | undefined {
@@ -606,26 +572,7 @@ export const v1 = {
   archiveReceptionist: (request: Request, { params }: Params<"receptionist_id">) => handleApiRequest(request, "archiveReceptionist", async ({ context, caller }) => ({ body: data(await changeReceptionistForApi(context, caller, uuidParam((await params).receptionist_id, "receptionist_id"), "archive")) })),
   restoreReceptionist: (request: Request, { params }: Params<"receptionist_id">) => handleApiRequest(request, "restoreReceptionist", async ({ context, caller }) => ({ body: data(await changeReceptionistForApi(context, caller, uuidParam((await params).receptionist_id, "receptionist_id"), "restore")) })),
   makeDefaultReceptionist: (request: Request, { params }: Params<"receptionist_id">) => handleApiRequest(request, "makeDefaultReceptionist", async ({ context, caller }) => ({ body: data(await changeReceptionistForApi(context, caller, uuidParam((await params).receptionist_id, "receptionist_id"), "make_default")) })),
-  createCalendarConnectLink: (request: Request) => handleApiRequest(request, "createCalendarConnectLink", async ({ context, caller }) => {
-    requireGoogleCalendar();
-    if (!calendarSigningConfigured()) throw googleCalendarUnavailable();
-    const origin = appOrigin(request);
-    return { body: data(await createCalendarConnectLinkForApi(context, caller, { link: ({ businessId }) => createCalendarConnectLink({ origin, businessId }) })) };
-  }),
-  listCalendarConnections: (request: Request) => handleApiRequest(request, "listCalendarConnections", async ({ context, caller }) => ({ body: { data: await listCalendarConnectionsForApi(context, caller), next_cursor: null, has_more: false } })),
-  listAccountCalendars: (request: Request, { params }: Params<"connection_id">) => handleApiRequest(request, "listAccountCalendars", async ({ context, caller }) => {
-    const connectionId = uuidParam((await params).connection_id, "connection_id");
-    return { body: { data: await listAccountCalendarsForApi(context, caller, connectionId, calendarAccess), next_cursor: null, has_more: false } };
-  }),
-  updateCalendarConnection: (request: Request, { params }: Params<"connection_id">) => handleApiRequest(request, "updateCalendarConnection", async ({ context, caller }) => {
-    const connectionId = uuidParam((await params).connection_id, "connection_id");
-    return { body: data(await updateCalendarConnectionForApi(context, caller, connectionId, await readApiBody(request, apiCalendarConnectionUpdateSchema), calendarAccess)) };
-  }),
-  deleteCalendarConnection: (request: Request, { params }: Params<"connection_id">) => handleApiRequest(request, "deleteCalendarConnection", async ({ context, caller }) => {
-    const connectionId = uuidParam((await params).connection_id, "connection_id");
-    await deleteCalendarConnectionForApi(context, caller, connectionId);
-    return { body: data({ id: connectionId, deleted: true }) };
-  }),
+  ...calendarRoutes,
   // Alerts belong to the account the key acts as, which RLS lets change only its own: they run with the dashboard's database role.
   getNotificationPreferences: (request: Request) => handleApiRequest(request, "getNotificationPreferences", async ({ context, caller }) => {
     const userId = await resolveActingUserId(context, caller);

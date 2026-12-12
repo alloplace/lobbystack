@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   enqueueOutbox: vi.fn(),
   resolveSmsSender: vi.fn(),
   loadSnapshotKnowledge: vi.fn(),
+  schedulerServiceProviders: vi.fn(),
 }));
 
 vi.mock("@lobbystack/db", async (importOriginal) => ({
@@ -17,6 +18,11 @@ vi.mock("@lobbystack/db", async (importOriginal) => ({
   enqueueOutbox: mocks.enqueueOutbox,
 }));
 vi.mock("./smsSender", () => ({ resolveSmsSender: mocks.resolveSmsSender }));
+// Which services book in Cal.com or Calendly: a join the database tests cover (schedulers.integration.test.ts).
+vi.mock("./schedulers/access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./schedulers/access")>()),
+  schedulerServiceProvidersInTransaction: mocks.schedulerServiceProviders,
+}));
 // Each receptionist's articles are ranked in SQL, which the database tests cover (knowledgeAudience.integration.test.ts).
 vi.mock("./snapshotKnowledge", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./snapshotKnowledge")>()),
@@ -109,6 +115,7 @@ beforeEach(() => {
   mocks.enqueueOutbox.mockResolvedValue(undefined);
   mocks.resolveSmsSender.mockResolvedValue(null);
   mocks.loadSnapshotKnowledge.mockResolvedValue(noKnowledge);
+  mocks.schedulerServiceProviders.mockResolvedValue(new Map());
 });
 
 afterEach(() => {
@@ -139,6 +146,21 @@ describe("refreshBusinessSnapshot write-through", () => {
     expect(await cache.get(businessId)).toMatchObject({ legalName: "Maple Clinic Inc.", businessType: "clinic", telemetryEnabled: false, contactChannels: { phoneNumber: "+14165550002", smsNumber: "+14165550003" }, services: [{ localizedNames: { fr: "Consultation française" } }] });
     expect(mocks.resolveSmsSender).toHaveBeenCalledWith(expect.anything(), businessId);
   });
+  it("names the scheduler a service books in, so calls and chats know it confirms by email", async () => {
+    mocks.schedulerServiceProviders.mockResolvedValue(new Map([["linked", "calendly"]]));
+    mocks.withBusinessTransaction.mockImplementation(async (_db, _ctx, callback) => callback(makeTx({
+      businesses: [businessRow],
+      receptionist_profiles: [profileRow],
+      services: [{ id: "linked", name: "Consultation", durationMinutes: 30 }, { id: "native", name: "Cleaning", durationMinutes: 30 }],
+    })));
+    const cache = memoryCache();
+    await refreshBusinessSnapshot({ db: {} as never, snapshotCache: cache }, { businessId });
+    const services = (await cache.get(businessId))!.services;
+    expect(services.find((service) => service.id === "linked")).toMatchObject({ bookedIn: "calendly" });
+    expect(services.find((service) => service.id === "native")).not.toHaveProperty("bookedIn");
+    expect(mocks.schedulerServiceProviders).toHaveBeenCalledWith(expect.anything(), businessId);
+  });
+
   it("keeps the language calls open in, and falls back to English for one they can't", async () => {
     for (const [stored, expected] of [["hi", "hi"], ["pt", "pt"], ["sr", "en"]] as const) {
       mocks.withBusinessTransaction.mockImplementation(async (_db, _ctx, callback) => callback(makeTx({ businesses: [{ ...businessRow, defaultLocale: stored }], receptionist_profiles: [profileRow] })));

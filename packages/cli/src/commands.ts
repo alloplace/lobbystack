@@ -603,8 +603,9 @@ export const groups: Record<string, Group> = Object.fromEntries([
     publish: { operation: "updatePublicProfile", summary: "Publish the page, so anyone can open it.", fixed: { published: true }, show: (data) => `Published. Anyone can open ${String(data.url)}.` },
     unpublish: { operation: "updatePublicProfile", summary: "Take the page down. Its address answers 404 until it's published again.", fixed: { published: false }, show: (data) => `Taken down. ${String(data.url)} answers 404 until the page is published again.` },
   }),
-  group("calendar", "Google Calendar connections.", {
+  group("calendar", "Google Calendar and Outlook Calendar connections.", {
     connect: { operation: "createCalendarConnectLink", show: (data) => `Send this link to whoever owns the Google Calendar. It works until ${String(data.expires_at)}:\n${String(data.url)}` },
+    "connect-outlook": { operation: "createOutlookCalendarConnectLink", show: (data) => `Send this link to whoever owns the Outlook calendar. It works until ${String(data.expires_at)}:\n${String(data.url)}` },
     list: { operation: "listCalendarConnections", columns: columns("id", "account_id", "calendar_id", "staff_id", "status", "last_synced_at") },
     calendars: { operation: "listAccountCalendars", columns: columns("id", "name", "primary", "writable", "selected") },
     set: { operation: "updateCalendarConnection" },

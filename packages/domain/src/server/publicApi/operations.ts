@@ -23,7 +23,6 @@ import {
   normalizeAppointmentChangePolicy,
   normalizeBookingMode,
   weekdays,
-  type ApiAccountCalendar,
   type ApiAppointment,
   type ApiAppointmentCreate,
   type ApiAvailabilitySlot,
@@ -33,9 +32,6 @@ import {
   type ApiBusinessCreate,
   type ApiBusinessSummary,
   type ApiBusinessUpdate,
-  type ApiCalendarConnection,
-  type ApiCalendarConnectionUpdate,
-  type ApiCalendarConnectLink,
   type ApiCall,
   type ApiCallDetail,
   type ApiAiTrace,
@@ -127,7 +123,7 @@ import { listBusinessPacks } from "../billingPacks";
 import { listBusinessTopUps, serializeBillingTopUp } from "../billingTopUps";
 import { billingSubscriptionChangeShown, createBillingSubscriptionRequestInTransaction, isBillingSubscriptionAction } from "../billingSubscription";
 import { bookAppointment, cancelAppointmentInTransaction, findAvailability, rescheduleAppointmentInTransaction, type ApiAudit } from "../booking";
-import { assignCalendarStaffInTransaction, disconnectCalendarInTransaction, listCalendarConnectionsInTransaction, resolveCalendarAccessToken, selectCalendarInTransaction } from "../calendar";
+import { rescheduleSchedulerCopy, SchedulerEmailRequiredError, schedulerOpenings, schedulerRoute, schedulerRouteInTransaction } from "../schedulers";
 import { deleteServiceInTransaction, insertServiceInTransaction, replaceBusinessHoursInTransaction, replaceServiceStaffInTransaction, updateServiceInTransaction } from "../catalog";
 import { NUMBER_BEING_REPLACED_MESSAGE, schedulePhoneNumberReleaseInTransaction } from "../compliance";
 import { hashContactPasscodes, removeContactPasscodesInTransaction, saveContactPasscodesInTransaction } from "../contactPasscodes";
@@ -193,7 +189,6 @@ import {
   loadPhoneNumberClaimResource,
   loadPhoneNumberResource,
   pageSize,
-  serializeCalendarConnection,
   serializeBillingPack,
   serializeContact,
   knowledgeEntryReceptionists,
@@ -1064,117 +1059,7 @@ export async function updatePublicProfileForApi(context: DomainContext, caller: 
   });
 }
 
-// Calendars. Google asks the calendar's owner to agree in a browser, so the
-// API hands out a link that starts that flow in the dashboard, then manages
-// the connections it creates as the integrations page does.
-
-/** What the API needs from Google for a connection: its tokens, kept encrypted, and its calendars. */
-export type CalendarAccess = {
-  decryptToken: (value: string) => string;
-  encryptToken: (value: string) => string;
-  refreshAccessToken: (input: { refreshToken: string }) => Promise<{ accessToken: string; expiresIn: number; refreshToken?: string }>;
-  listCalendars: (input: { accessToken: string }) => Promise<Array<{ id: string; summary: string; primary: boolean; accessRole?: string }>>;
-};
-
-type AccountCalendar = Awaited<ReturnType<CalendarAccess["listCalendars"]>>[number];
-
-/** Booking adds appointments to the calendar it reads, so it needs one it may write to, as in the dashboard. */
-function isWritableCalendar(calendar: AccountCalendar): boolean {
-  return calendar.accessRole === "owner" || calendar.accessRole === "writer";
-}
-
-// Google refused the stored authorization, or none is stored, so only connecting again helps.
-function needsReconnect(error: unknown): boolean {
-  return error instanceof Error && (error.message === "Google Calendar authorization requires reconnection." || (error as { reconnectRequired?: unknown }).reconnectRequired === true);
-}
-
-/** The status Google answered a failed calendar request with, which the provider's error carries. */
-function googleStatus(error: unknown): unknown {
-  return typeof error === "object" && error !== null ? (error as { responseStatus?: unknown }).responseStatus : undefined;
-}
-
-/** The account's calendars, with a token refreshed under the connection's lock when it's about to expire. */
-async function accountCalendars(context: DomainContext, caller: ApiCaller, connectionId: string, access: CalendarAccess): Promise<AccountCalendar[]> {
-  const list = async (forceRefresh: boolean) => await access.listCalendars({ accessToken: await resolveCalendarAccessToken(context, { businessId: caller.businessId, connectionId, decryptToken: access.decryptToken, encryptToken: access.encryptToken, refreshAccessToken: access.refreshAccessToken, forceRefresh }) });
-  try {
-    return await list(false).catch(async (error: unknown) => {
-      // A token revoked in the Google account still looks unexpired here.
-      // Refreshing it once either works or shows that the grant is gone.
-      if (googleStatus(error) === 401) return await list(true);
-      throw error;
-    });
-  } catch (error) {
-    if (needsReconnect(error) || googleStatus(error) === 401) throw conflict("Google no longer accepts this connection. Connect the calendar again with POST /calendars/google/connect.");
-    // Disconnected since it was read.
-    if (error instanceof Error && error.message === "Calendar connection is unavailable.") throw notFound("Calendar connection");
-    // Google's own errors never reach the caller: its 401 would read as the caller's key.
-    throw new Error("Google Calendar couldn't list the account's calendars.", { cause: error });
-  }
-}
-
-async function loadCalendarConnection(tx: DatabaseTransaction, businessId: string, connectionId: string) {
-  return (await listCalendarConnectionsInTransaction(tx, { businessId, connectionId }))[0] ?? null;
-}
-
-/** Records the link and returns it. `link` signs it in the admin app, which serves the page it opens. */
-export async function createCalendarConnectLinkForApi(context: DomainContext, caller: ApiCaller, options: { link: (input: { businessId: string }) => { url: string; expiresAt: Date } }): Promise<ApiCalendarConnectLink> {
-  return await inBusiness(context, caller, async (tx) => {
-    const { url, expiresAt } = options.link({ businessId: caller.businessId });
-    await audit(tx, caller, { eventType: "api.calendar.connect_link_created", entityType: "business", entityId: caller.businessId, payload: { provider: "google", expiresAt: expiresAt.toISOString() } });
-    return { url, expires_at: expiresAt.toISOString() };
-  });
-}
-
-export async function listCalendarConnectionsForApi(context: DomainContext, caller: ApiCaller): Promise<ApiCalendarConnection[]> {
-  return await inBusiness(context, caller, async (tx) => (await listCalendarConnectionsInTransaction(tx, { businessId: caller.businessId })).map(serializeCalendarConnection));
-}
-
-export async function listAccountCalendarsForApi(context: DomainContext, caller: ApiCaller, connectionId: string, access: () => CalendarAccess): Promise<ApiAccountCalendar[]> {
-  const connection = await inBusiness(context, caller, async (tx) => await loadCalendarConnection(tx, caller.businessId, connectionId));
-  if (!connection) throw notFound("Calendar connection");
-  return (await accountCalendars(context, caller, connectionId, access())).map((calendar) => ({ id: calendar.id, name: calendar.summary, primary: calendar.primary, writable: isWritableCalendar(calendar), selected: calendar.id === connection.selectedCalendarId }));
-}
-
-/** Picks the calendar or the staff member. `access` is called only when a new calendar has to be checked with Google. */
-export async function updateCalendarConnectionForApi(context: DomainContext, caller: ApiCaller, connectionId: string, input: ApiCalendarConnectionUpdate, access: () => CalendarAccess): Promise<ApiCalendarConnection> {
-  if (Object.keys(input).length === 0) throw invalidRequest("Send at least one field to update.");
-  const current = await inBusiness(context, caller, async (tx) => await loadCalendarConnection(tx, caller.businessId, connectionId));
-  if (!current) throw notFound("Calendar connection");
-  const calendarId = input.calendar_id !== undefined && input.calendar_id !== current.selectedCalendarId ? input.calendar_id : undefined;
-  if (calendarId !== undefined) {
-    const picked = (await accountCalendars(context, caller, connectionId, access())).find((calendar) => calendar.id === calendarId);
-    if (!picked) throw invalidRequest("The connected account has no calendar with this id.", [{ path: "calendar_id", message: "Use an id from GET /calendars/{connection_id}/calendars." }]);
-    if (!isWritableCalendar(picked)) throw invalidRequest("Appointments can't be added to this calendar. Pick one the account can change.", [{ path: "calendar_id", message: "Not writable." }]);
-  }
-  return await inBusiness(context, caller, async (tx) => {
-    // Held to the end, so a disconnect can't land between the checks and the changes.
-    const [locked] = await tx.select({ staffId: calendarConnections.staffId, selectedCalendarId: calendarConnections.selectedCalendarId }).from(calendarConnections).where(and(eq(calendarConnections.id, connectionId), eq(calendarConnections.businessId, caller.businessId), ne(calendarConnections.status, "disconnected"))).limit(1).for("no key update");
-    if (!locked) throw notFound("Calendar connection");
-    const fields: string[] = [];
-    // A calendar_id not checked with Google above was the connection's own calendar
-    // when the request began. If someone picked another since, it goes back, as any later write would.
-    if (input.calendar_id !== undefined && input.calendar_id !== locked.selectedCalendarId) {
-      if (!await selectCalendarInTransaction(tx, { businessId: caller.businessId, connectionId, calendarId: input.calendar_id })) throw notFound("Calendar connection");
-      fields.push("calendar_id");
-    }
-    if (input.staff_id !== undefined && input.staff_id !== locked.staffId) {
-      const outcome = await assignCalendarStaffInTransaction(tx, { businessId: caller.businessId, connectionId, staffId: input.staff_id });
-      if (outcome === "staff_not_found") throw invalidRequest("staff_id isn't an active staff member of the business.", [{ path: "staff_id", message: "Use an active staff member's id from GET /staff." }]);
-      if (outcome === "not_found") throw notFound("Calendar connection");
-      fields.push("staff_id");
-    }
-    if (fields.length) await audit(tx, caller, { eventType: "api.calendar_connection.updated", entityType: "calendar_connection", entityId: connectionId, payload: { fields } });
-    return serializeCalendarConnection((await loadCalendarConnection(tx, caller.businessId, connectionId))!);
-  });
-}
-
-export async function deleteCalendarConnectionForApi(context: DomainContext, caller: ApiCaller, connectionId: string): Promise<void> {
-  await inBusiness(context, caller, async (tx) => {
-    const disconnected = await disconnectCalendarInTransaction(tx, { businessId: caller.businessId, connectionId });
-    if (!disconnected) throw notFound("Calendar connection");
-    await audit(tx, caller, { eventType: "api.calendar_connection.disconnected", entityType: "calendar_connection", entityId: connectionId, payload: { provider: disconnected.provider } });
-  });
-}
+// Calendars live in calendarConnections.ts.
 
 // Alert settings. Each person on the team has their own, and RLS lets only
 // that person change them, so these run as the account the key acts as, with
@@ -1950,6 +1835,7 @@ async function assertBookableStaff(tx: DatabaseTransaction, businessId: string, 
   const member = (await listStaffResources(tx, businessId)).find((row) => row.id === staffId);
   if (!member || !member.active) throw invalidRequest(`${path} is not an active staff member of this business.`, [{ path, message: "Unknown or inactive staff member." }]);
   if (!member.service_ids.includes(serviceId)) throw invalidRequest(`${path} does not take this service.`, [{ path, message: "This staff member isn't assigned to the service." }]);
+  if (await schedulerRouteInTransaction(tx, { businessId, serviceId })) throw invalidRequest(`${path} can't be used for this service: it books in a connected scheduler, which picks the host.`, [{ path, message: "Leave it out for this service." }]);
 }
 
 // Calls
@@ -2173,6 +2059,9 @@ function bookingError(error: unknown): never {
   if (error instanceof PublicApiError) throw error;
   const reason = bookingFailureReason(error);
   if (unavailableReasonOf(error) === "no_hours") throw new PublicApiError(409, "slot_unavailable", "The business has no opening hours, so no time is available. Set hours with PATCH /business first.");
+  if (unavailableReasonOf(error) === "scheduler_unavailable") throw new PublicApiError(503, "scheduler_unavailable", "The scheduler this service books in can't take bookings right now. Try again later.");
+  if (error instanceof SchedulerEmailRequiredError && error.problem === "incomplete") throw invalidRequest("contact_email isn't a complete email address.", [{ path: "contact_email", message: "Not a complete email address." }]);
+  if (error instanceof SchedulerEmailRequiredError) throw invalidRequest("contact_email is required: this service books in a scheduler that needs the person's email address.", [{ path: "contact_email", message: "Required for this service." }]);
   if (unavailableReasonOf(error) || reason === "no_staff_available") throw new PublicApiError(409, "slot_unavailable", "That time is not available. Pick another time from GET /availability.");
   if (reason === "service_unavailable") throw invalidRequest("service_id is not an active service.", [{ path: "service_id", message: "Not an active service." }]);
   if (reason === "invalid_request") throw invalidRequest(error instanceof Error ? error.message : "The request is invalid.");
@@ -2195,6 +2084,9 @@ export async function getAvailabilityForApi(context: DomainContext, caller: ApiC
   const days = Math.round(end.diff(start, "days").days) + 1;
   if (days < 1) throw invalidRequest("end_date must be on or after start_date.");
   if (days > PUBLIC_API_AVAILABILITY_MAX_DAYS) throw invalidRequest(`The date range can span up to ${PUBLIC_API_AVAILABILITY_MAX_DAYS} days.`);
+  // A service that books in a scheduler lists the scheduler's times, as long as its event type.
+  const route = await schedulerRoute(context, { businessId: caller.businessId, serviceId: loaded.service.id });
+  if (route) return (await schedulerOpenings(context, route, { businessId: caller.businessId, timezone: loaded.timezone, startDate: input.startDate, days }).catch(bookingError)).map((startsAt) => ({ starts_at: startsAt, ends_at: new Date(Date.parse(startsAt) + route.durationMinutes * 60_000).toISOString() }));
   const candidates = Array.from({ length: days }, (_, index) => start.plus({ days: index }).toISODate()!).flatMap((date) => candidateStartTimes({ date, timezone: loaded.timezone, hours: loaded.hours, durationMinutes: loaded.service.durationMinutes })).sort();
   const open: string[] = [];
   // Same check the receptionist uses for each opening, a few at a time.
@@ -2239,6 +2131,7 @@ export async function createAppointmentForApi(context: DomainContext, caller: Ap
       sourceChannel: "api",
       apiAudit: callerAudit(caller),
       ...(input.contact_name ? { contactName: input.contact_name } : {}),
+      ...(input.contact_email ? { contactEmail: input.contact_email } : {}),
       ...(input.staff_id ? { preferredStaffId: input.staff_id } : {}),
       ...(input.sms_consent && prepared.consentCounts ? { smsConsent: "agreed" as const } : {}),
     }));
@@ -2262,6 +2155,9 @@ export async function rescheduleAppointmentForApi(context: DomainContext, caller
   const startsAt = new Date(input.starts_at);
   if (startsAt.getTime() <= Date.now()) throw invalidRequest("starts_at must be in the future.", [{ path: "starts_at", message: "Must be in the future." }]);
   try {
+    // A copy of a scheduler's booking moves there first; the scheduler picks the host.
+    const prepare = async (tx: DatabaseTransaction) => { assertInstantBooking((await bookingContext(tx, caller.businessId)).bookingMode); if (input.staff_id) throw invalidRequest("staff_id can't be used for this appointment: it's booked in a connected scheduler, which picks the host.", [{ path: "staff_id", message: "Leave it out for this appointment." }]); };
+    if (await rescheduleSchedulerCopy(context, { businessId: caller.businessId, appointmentId, startsAt: startsAt.toISOString(), change: apiChange(caller), prepare })) return await getAppointmentForApi(context, caller, appointmentId);
     return await inBusiness(context, caller, async (tx) => {
       const { bookingMode } = await bookingContext(tx, caller.businessId);
       assertInstantBooking(bookingMode);

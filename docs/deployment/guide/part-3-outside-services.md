@@ -412,6 +412,22 @@ The worker needs all three as well. Without them, a chosen calendar stays "Synch
 
 Skipping Google Calendar is fine: without all three on the admin, the dashboard's **Integrations** page shows no Google Calendar card, so nobody can start a connection that would fail, and the admin's log says `google_calendar.off` each time it starts, naming the missing ones.
 
+### Outlook, Cal.com and Calendly
+
+Each lets a business connect one more booking tool: Outlook as a second calendar that works like Google Calendar, and Cal.com or Calendly to book chosen services in their event types. Each is off until its three variables are set, so skipping them is fine: **Integrations** then shows no card for it, and the admin's log says `outlook_calendar.off`, `calcom.off` or `calendly.off` each time it starts. The steps at each provider are in [calendar integrations](../../features/calendar-integrations.md): an app registered in Microsoft Entra, an OAuth client Cal.com approves, which can take days, and an OAuth app on Calendly's developer pages, made for **Sandbox** or **Production**.
+
+| Value | Variable | Service |
+| --- | --- | --- |
+| Outlook's application (client) ID and secret | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | admin and worker |
+| `https://<your address>/api/calendar/microsoft/callback` | `MICROSOFT_REDIRECT_URI` | admin and worker |
+| Empty, or one organization's tenant | `MICROSOFT_TENANT_ID` | admin and worker |
+| Cal.com's client ID and secret | `CALCOM_CLIENT_ID`, `CALCOM_CLIENT_SECRET` | admin and worker |
+| `https://<your address>/api/calendar/calcom/callback` | `CALCOM_REDIRECT_URI` | admin and worker |
+| Calendly's client ID and secret | `CALENDLY_CLIENT_ID`, `CALENDLY_CLIENT_SECRET` | admin and worker |
+| `https://<your address>/api/calendar/calendly/callback` | `CALENDLY_REDIRECT_URI` | admin and worker |
+
+Cal.com and Calendly also send their changes to `https://<your address>/api/webhooks/...`, an address for each connection, so the worker needs `APP_BASE_URL` too.
+
 ### The map on public profile pages
 
 Without a key, a business's public profile page shows a simple drawn map that opens Google Maps. With a Google Maps Embed key, it shows Google's own map, free and with no usage limit.

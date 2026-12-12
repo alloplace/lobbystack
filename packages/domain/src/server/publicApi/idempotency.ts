@@ -65,7 +65,8 @@ function scopeName(scope: IdempotencyScope): string {
 /**
  * Runs `run` once per Idempotency-Key. `run` receives a context bound to the
  * transaction that also records the key, and must do all of its writes
- * through that context.
+ * through that context. Its `workerDb` is outside that transaction, for the
+ * scheduler tokens and connection marks that must outlast a rollback.
  */
 export async function runIdempotent(
   context: DomainContext,
@@ -86,7 +87,9 @@ export async function runIdempotent(
       if (stored.requestHash !== requestHash) throw new PublicApiError(422, "idempotency_key_reused", "This Idempotency-Key was used with a different request body.");
       return { replayed: true, response: { status: stored.status, body: stored.body } };
     }
-    const response = await run({ ...context, db: tx as unknown as Database });
+    // A scheduler's token renewed during the request commits on its own (workerDb): the
+    // scheduler has already replaced the old one, so a rollback here mustn't lose it.
+    const response = await run({ ...context, db: tx as unknown as Database, workerDb: context.workerDb ?? context.db });
     await tx.update(idempotencyKeys).set({ status: "completed", response: { requestHash, status: response.status, body: response.body }, updatedAt: new Date() }).where(eq(idempotencyKeys.id, inserted[0]!.id));
     return { replayed: false, response };
   });

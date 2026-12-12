@@ -18,7 +18,10 @@ vi.mock("./booking", () => ({ ...mocks, cancelAppointmentForCaller: vi.fn() }));
 vi.mock("./productEvents", () => ({ recordProductEvent: mocks.recordProductEvent, recordProductEventBestEffort: mocks.recordProductEvent }));
 vi.mock("./callOutcome", () => ({ recordCallSchedulingProgress: vi.fn() }));
 
+// These services book in LobbyStack: none is linked to a scheduler.
+vi.mock("./schedulers/access", async (original) => ({ ...(await original<typeof import("./schedulers/access")>()), schedulerRoute: vi.fn(async () => undefined) }));
 import { BookingUnavailableError } from "../availability";
+import { SchedulerEmailRequiredError } from "./schedulers/booking";
 import { bookForCaller, bookingFailureReason, checkOpening, findOpenings, rescheduleForCaller } from "./receptionistActions";
 
 const context = { db: {} as never };
@@ -78,6 +81,13 @@ describe("refused bookings and reschedules", () => {
     mocks.bookAppointment.mockRejectedValue(new BookingUnavailableError("no_hours"));
     await expect(bookForCaller(context, input)).resolves.toEqual({ ok: false, reason: "The business hasn't set its opening hours, so no time can be booked.", unavailableReason: "no_hours" });
     expect(mocks.recordProductEvent).toHaveBeenCalledWith(context, expect.objectContaining({ name: "appointment.booking_failed", properties: expect.objectContaining({ reason: "no_hours" }) }));
+  });
+
+  it("asks for the caller's email when the scheduler a service books in needs it, and records why", async () => {
+    mocks.bookAppointment.mockRejectedValue(new SchedulerEmailRequiredError("calendly"));
+    await expect(bookForCaller(context, input)).resolves.toEqual({ ok: false, reason: "Calendly needs the caller's email address to book this service. Ask for it, spell it back to confirm it, then book again with contactEmail." });
+    expect(mocks.recordProductEvent).toHaveBeenCalledWith(context, expect.objectContaining({ name: "appointment.booking_failed", properties: expect.objectContaining({ reason: "email_required" }) }));
+    expect(bookingFailureReason(new BookingUnavailableError("scheduler_unavailable"))).toBe("scheduler_unavailable");
   });
 
   it("keeps the earlier telemetry names for taken and no-staff refusals", () => {

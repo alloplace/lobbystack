@@ -1,6 +1,6 @@
 # Set the business timezone and connect Google Calendar
 
-The receptionist books appointments in the business's own timezone and, once Google Calendar is connected, checks free times there and writes each booking into it. This page covers both settings and what each symptom means when they go wrong. Checked against `main` at `da1f548`, and the Google Calendar parts against `develop/r3` at `3bf403f5` with fork PR #291.
+The receptionist books appointments in the business's own timezone and, once Google Calendar is connected, checks free times there and writes each booking into it. This page covers both settings and what each symptom means when they go wrong. Outlook, which works the same way, and Cal.com and Calendly, which take the bookings of the services linked to them, have [a page of their own](calendar-integrations.md). Checked against `main` at `da1f548`, and the Google Calendar parts against `develop/r3` at `3bf403f5` with fork PR #291.
 
 ## Set the business timezone
 

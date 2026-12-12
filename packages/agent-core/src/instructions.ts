@@ -37,12 +37,15 @@ const BOOKING_GUIDANCE: Record<BookingMode, string> = {
 // Instant booking only offers times inside the opening hours, so without them
 // nothing is bookable.
 const NO_HOURS_GUIDANCE = "The business hasn't set its opening hours yet, so you can't book appointments. Don't offer times or say a time is taken. When a caller wants an appointment, take a message with their name, number, the service and their preferred time so the team can book it.";
+// Services linked to a scheduler book there, with its own hours, so they stay bookable without LobbyStack's.
+const schedulerServiceNames = (snapshot: BusinessContextSnapshot) => snapshot.services.filter((service) => service.bookedIn).map((service) => service.name);
+const schedulerOnlyGuidance = (names: string[]) => `The business hasn't set its opening hours, so only these services can be booked, in the scheduler they book in: ${names.join(", ")}. For any other service, don't offer times or say a time is taken: take a message with the caller's name, number, the service and their preferred time so the team can book it. When a booking tool says a time isn't available, tell the caller the reason it gives.`;
 
 // The caller's answer on file about texts (smsConsentOnFile) decides whether
 // the agent asks. A caller answers once; after that the agent follows it. The
 // answer has its own tool because GPT-Live may ask only after the booking.
 const SAVE_TEXT_ANSWER = "Whenever the caller says whether they want texts, save their answer with recordTextPreference, even after the booking or cancellation is done. Their answer on this call replaces smsConsentOnFile: a no means no texts, even when it was subscribed. Only an answer about texts counts: a yes to a time or to booking isn't a yes to texts, and a no to texts isn't a no to the appointment. Once the caller answers, tell them whether they'll get texts only after recordTextPreference has saved it.";
-const BOOKING_TEXT_GUIDANCE = "On a phone call, findAvailability returns smsConsentOnFile, the caller's earlier answer about texts from this business. When it's not_asked, or missing, ask together with the time you offer, in the language of the call: \"Can I text this number with your appointment confirmation and reminder? Message and data rates may apply. Reply STOP to opt out or HELP for help.\" When it's subscribed, don't ask: tell the caller they'll get a confirmation text. When it's declined or opted_out, don't ask and don't mention texts.";
+const BOOKING_TEXT_GUIDANCE = "On a phone call, findAvailability returns smsConsentOnFile, the caller's earlier answer about texts from this business. When it's not_asked, or missing, ask together with the time you offer, in the language of the call: \"Can I text this number with your appointment confirmation and reminder? Message and data rates may apply. Reply STOP to opt out or HELP for help.\" When it's subscribed, don't ask: tell the caller they'll get a confirmation text. When it's declined or opted_out, don't ask and don't mention texts. When findAvailability returns textConfirmation instead, follow it: that service's scheduler confirms by email.";
 const CANCELLATION_TEXT_GUIDANCE = "Once verifyAppointmentForChange or verifyAppointmentChangeOtp verifies a cancellation, its result has smsConsentOnFile. When it's not_asked, ask once, together with the final confirmation and in the language of the call: \"Can I text this number to confirm the cancellation? Message and data rates may apply. Reply STOP to opt out or HELP for help.\" When it's subscribed, don't ask: tell the caller they'll get a text confirming the cancellation. When it's declined or opted_out, don't ask and don't mention texts.";
 // With a keypad PIN, the caller confirms right after the PIN, before the agent
 // knows their answer about texts, so the question follows the cancellation.
@@ -186,7 +189,7 @@ export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channe
     !options.intakeOnly && bookingMode === "instant"
       ? snapshot.hours.length
         ? "When a booking tool says a time isn't available, tell the caller the reason it gives. Say a time is taken only when the tool says it's already booked."
-        : NO_HOURS_GUIDANCE
+        : schedulerServiceNames(snapshot).length ? schedulerOnlyGuidance(schedulerServiceNames(snapshot)) : NO_HOURS_GUIDANCE
       : "",
     bookingMode === "instant" && !options.intakeOnly
       ? textable
@@ -313,9 +316,9 @@ function backendCapabilities(snapshot: BusinessContextSnapshot, channel: LiveCha
           : "- Appointment cancellations: the backend passes a cancellation request to the team. The appointment stays booked until the team cancels it.";
   return [
     "- Knowledge: business facts not listed below, such as prices, policies, parking and what to bring.",
-    bookingMode === "instant" && snapshot.hours.length ? "- Appointments: check open times and book appointments." : "",
-    // Without opening hours nothing is bookable, so the backend takes the request as a message.
-    bookingMode === "instant" && !snapshot.hours.length ? "- Appointment requests: the business hasn't set opening hours, so the backend can't book. It takes the caller's preferred time as a message for the team." : "",
+    bookingMode === "instant" && (snapshot.hours.length || schedulerServiceNames(snapshot).length) ? "- Appointments: check open times and book appointments." : "",
+    // Without opening hours nothing is bookable but a scheduler's services, so the backend takes the request as a message.
+    bookingMode === "instant" && !snapshot.hours.length && !schedulerServiceNames(snapshot).length ? "- Appointment requests: the business hasn't set opening hours, so the backend can't book. It takes the caller's preferred time as a message for the team." : "",
     bookingMode === "request" ? "- Appointment requests: pass a requested day and time to the team, who confirm it." : "",
     cancellations,
     phone ? "- Messages: take a message for the team." : "- Messages: take a message for the team, such as a request to be called back.",
