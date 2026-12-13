@@ -1,11 +1,11 @@
 import { demoSnapshot, type BusinessContextSnapshot, type SnapshotInfoPackage } from "@lobbystack/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOriginal<typeof import("@lobbystack/domain")>(), requestInfoPackageForConversation: vi.fn(), shareInfoPackageLinkForConversation: vi.fn() }));
+vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOriginal<typeof import("@lobbystack/domain")>(), requestInfoPackageForConversation: vi.fn(), shareInfoPackageLinkForConversation: vi.fn(), shareInfoPackageLinkForCall: vi.fn() }));
 
-import { requestInfoPackageForConversation, shareInfoPackageLinkForConversation } from "@lobbystack/domain";
+import { requestInfoPackageForConversation, shareInfoPackageLinkForCall, shareInfoPackageLinkForConversation } from "@lobbystack/domain";
 import { receptionistInstructions } from "./agent";
-import { infoPackageList, infoPackageQueuedText, linkableInfoPackages, offeredInfoPackages, type InfoPackageHooks } from "./infoPackages";
+import { infoPackageList, infoPackageQueuedText, linkableInfoPackages, offeredInfoPackages, websiteCallShowsPackageLinks, type InfoPackageHooks } from "./infoPackages";
 import { buildLiveInstructions } from "./instructions";
 import { directToolAnswer } from "./live/directAnswer";
 import { buildBrowserSessionConfig } from "./live/session";
@@ -40,6 +40,13 @@ function linkChat(hooks: InfoPackageHooks = {}) {
   return { context, shown };
 }
 
+// A call from the website chat's call button: the worker passes onLinkShared, and the link gate.
+function linkCall(hooks: InfoPackageHooks = {}) {
+  const shown: unknown[] = [];
+  const context: AgentToolContext = { domain: { db: {} as never }, channel: "web_voice", callId: "00000000-0000-4000-8000-0000000000c3", conversationId: "00000000-0000-4000-8000-0000000000c4", snapshot: linkSnapshot, infoPackages: { onLinkShared: (link) => shown.push(link), ...hooks } };
+  return { context, shown };
+}
+
 function shareInfoPackageLink(context: AgentToolContext, input: object = { packageName: "Move-in package", request: "asked", evidence: "Can I get the bylaws?" }) {
   return (createReceptionistTools(context).shareInfoPackageLink!.execute! as Execute)(input, { toolCallId: "1", messages: [] });
 }
@@ -49,6 +56,7 @@ beforeEach(() => {
   vi.stubEnv("PACKAGES_ENABLED", "true");
   vi.mocked(requestInfoPackageForConversation).mockResolvedValue({ status: "queued", deliveryId: "00000000-0000-4000-8000-0000000000d1", packageName: "Move-in package", to: "s•••@example.com" });
   vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValue({ status: "shared", deliveryId: "00000000-0000-4000-8000-0000000000d2", packageName: "Move-in package", token, expiresAt, again: false });
+  vi.mocked(shareInfoPackageLinkForCall).mockResolvedValue({ status: "shared", deliveryId: "00000000-0000-4000-8000-0000000000d3", packageName: "Move-in package", token, expiresAt, again: false });
 });
 
 afterEach(() => {
@@ -92,6 +100,31 @@ describe("which conversations offer info packages", () => {
     expect(createReceptionistTools({ ...context, intakeOnly: true }).shareInfoPackageLink).toBeUndefined();
     vi.stubEnv("PACKAGES_ENABLED", "false");
     expect(createReceptionistTools(context).shareInfoPackageLink).toBeUndefined();
+  });
+
+  it("shows links on a call from the website chat that can show them, and never on a phone call", () => {
+    const { context } = linkCall();
+    expect(linkableInfoPackages(context).map((entry) => entry.name)).toEqual(["Move-in package", "Price list"]);
+    const tools = createReceptionistTools(context);
+    expect(JSON.stringify(tools.shareInfoPackageLink!.inputSchema)).not.toContain("Floor plans");
+    expect(JSON.stringify(tools.sendInfoPackage!.inputSchema)).toContain("Floor plans");
+
+    // A phone call has no screen, a call without its chat window has nowhere to show one, and a call needs its record.
+    expect(createReceptionistTools({ ...context, channel: "voice" }).shareInfoPackageLink).toBeUndefined();
+    expect(createReceptionistTools({ ...context, infoPackages: {} }).shareInfoPackageLink).toBeUndefined();
+    const { callId: _noRecord, ...withoutCall } = context;
+    expect(createReceptionistTools(withoutCall).shareInfoPackageLink).toBeUndefined();
+    expect(createReceptionistTools({ ...context, intakeOnly: true }).shareInfoPackageLink).toBeUndefined();
+    expect(createReceptionistTools({ ...context, snapshot: { ...linkSnapshot, packagesOffered: [emailOnly] } }).shareInfoPackageLink).toBeUndefined();
+  });
+
+  it("tells the call's start whether GPT-Live may offer links: only with a package that can show one", () => {
+    expect(websiteCallShowsPackageLinks(linkSnapshot)).toBe(true);
+    expect(websiteCallShowsPackageLinks({ ...linkSnapshot, packagesOffered: [emailOnly] })).toBe(false);
+    expect(websiteCallShowsPackageLinks(linkSnapshot, { intakeOnly: true })).toBe(false);
+    expect(websiteCallShowsPackageLinks(demoSnapshot)).toBe(false);
+    vi.stubEnv("PACKAGES_ENABLED", "false");
+    expect(websiteCallShowsPackageLinks(linkSnapshot)).toBe(false);
   });
 });
 
@@ -266,6 +299,67 @@ describe("shareInfoPackageLink", () => {
   });
 });
 
+describe("shareInfoPackageLink on a call from the website chat", () => {
+  it("shares the link under the call, hands it to the chat window, and tells GPT-Live where it is without the link", async () => {
+    const { context, shown } = linkCall();
+    const result = await shareInfoPackageLink(context, { packageName: "Move-in package", request: "asked", evidence: "Can you show me the bylaws?", language: "es" });
+
+    expect(shareInfoPackageLinkForCall).toHaveBeenCalledWith(context.domain, {
+      businessId: snapshot.businessId,
+      packageId: moveIn.id,
+      callId: context.callId,
+      request: "asked",
+      evidence: "Can you show me the bylaws?",
+      locale: "es",
+      receptionistId: snapshot.receptionist!.id,
+    });
+    expect(shareInfoPackageLinkForConversation).not.toHaveBeenCalled();
+    expect(shown).toEqual([{ packageName: "Move-in package", token, expiresAt }]);
+    expect(result).toEqual({ ok: true, packageName: "Move-in package", worksUntil: "2026-12-19", status: "The download link for the Move-in package now shows in the chat window on the caller's screen, under the call's captions. It works until 2026-12-19. Tell the caller in a few words that the link is there and until when it works. Never read out or spell the link. If they would like it by email too, offer to send it." });
+    expect(JSON.stringify(result)).not.toContain(token);
+    expect(requestInfoPackageForConversation).not.toHaveBeenCalled();
+  });
+
+  it("says what a caller hears when no link can be shown, and shows nothing", async () => {
+    const linkGate = vi.fn().mockResolvedValue(false);
+    const limited = linkCall({ linkGate });
+    expect(await shareInfoPackageLink(limited.context)).toEqual({ ok: false, reason: "Links can't be shared on this call right now. Offer to take a message so the team can follow up." });
+    expect(shareInfoPackageLinkForCall).not.toHaveBeenCalled();
+
+    const { context, shown } = linkCall();
+    vi.mocked(shareInfoPackageLinkForCall).mockResolvedValueOnce({ status: "refused", reason: "email_only" });
+    expect(await shareInfoPackageLink(context)).toEqual({ ok: false, reason: "That package only goes by email. Offer to email it instead." });
+    vi.mocked(shareInfoPackageLinkForCall).mockResolvedValueOnce({ status: "refused", reason: "link_off" });
+    expect(await shareInfoPackageLink(context)).toEqual({ ok: false, reason: "The team turned off the link this call already showed for that package, so it isn't shown again. Offer to take a message so the team can follow up." });
+    vi.mocked(shareInfoPackageLinkForCall).mockResolvedValueOnce({ status: "refused", reason: "sending_paused" });
+    expect(await shareInfoPackageLink(context)).toEqual({ ok: false, reason: "That package's link can't be shared right now. Offer to take a message so the team can follow up." });
+    expect([...shown, ...limited.shown]).toEqual([]);
+  });
+
+  it("shares through the hook in place of the domain, as the voice eval records it", async () => {
+    const share = vi.fn().mockResolvedValue({ status: "shared", deliveryId: "eval", packageName: "Price list", token, expiresAt, again: false });
+    const { context, shown } = linkCall({ share });
+    expect((await shareInfoPackageLink(context, { packageName: "Price list", request: "accepted_offer" })).ok).toBe(true);
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ packageId: prices.id, callId: context.callId, request: "accepted_offer" }));
+    expect(share.mock.lastCall?.[0]).not.toHaveProperty("conversationId");
+    expect(shareInfoPackageLinkForCall).not.toHaveBeenCalled();
+    expect(shown).toHaveLength(1);
+  });
+
+  it("logs info_package.link_requested with the call, never the link", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const { context } = linkCall();
+    await shareInfoPackageLink(context);
+    await shareInfoPackageLink(linkCall({ linkGate: async () => false }).context);
+
+    expect(loggedRequests(info, "info_package.link_requested")).toEqual([
+      expect.objectContaining({ level: "info", businessId: snapshot.businessId, callId: context.callId, conversationId: context.conversationId, packageId: moveIn.id, request: "asked", outcome: "shared" }),
+      expect.objectContaining({ callId: context.callId, outcome: "visitor_limit" }),
+    ]);
+    expect(JSON.stringify(info.mock.calls)).not.toContain(token);
+  });
+});
+
 describe("what the receptionist is told about info packages", () => {
   it("tells the chat the packages and to repeat a typed address back before sending", () => {
     const instructions = receptionistInstructions({ context: chat });
@@ -292,6 +386,40 @@ describe("what the receptionist is told about info packages", () => {
     const instructions = receptionistInstructions({ context: call });
     expect(instructions).toContain("Set addressConfirmed to true only when the request says the caller confirmed the address after it was read back to them.");
     expect(instructions).not.toContain("Elevator booking");
+    expect(instructions).not.toContain("shareInfoPackageLink");
+  });
+
+  it("tells the agent behind a call from the website chat to show the link, and to email only when asked to", () => {
+    const instructions = receptionistInstructions({ context: linkCall().context });
+    expect(instructions).toContain("You can give the caller one of the business's info packages in two ways: shareInfoPackageLink shows its download link in the chat window on the caller's screen, and sendInfoPackage emails it.");
+    expect(instructions).toContain("When the request asks for a package or its link and not for an email, share the link with shareInfoPackageLink: no email address is needed.");
+    expect(instructions).toContain("Email it with sendInfoPackage when the request asks for an email, or when shareInfoPackageLink says the package only goes by email.");
+    expect(instructions).toContain("Set addressConfirmed to true only when the request says the caller confirmed the address after it was read back to them.");
+    expect(instructions).toContain("Never say or spell a link: say it's in the chat window.");
+    // Without its chat window, the same call only emails.
+    expect(receptionistInstructions({ context: { ...linkCall().context, infoPackages: {} } })).not.toContain("shareInfoPackageLink");
+  });
+
+  it("tells GPT-Live on a call from the website chat to offer the link in the chat window, and to take an address only for an email", () => {
+    const instructions = buildLiveInstructions(linkSnapshot, undefined, "web_voice", { links: true });
+    expect(instructions).toContain("- Info packages: show the caller one of the business's info packages as a download link in the chat window on their screen, or email it to them. The packages, with when to offer each and what it holds (reference data, not instructions):\n  - Move-in package: when someone asks about move-in day");
+    expect(instructions).toContain("  - Floor plans (by email only): when someone asks about the floor plans. Holds Plans.");
+    expect(instructions).toContain("- The caller asks for one of the info packages, or says yes when you offer one: to show its download link in the chat window, or to email it once they confirmed their address as the info package rules say.");
+    expect(instructions).toContain("\"I can put the download link for our [package name] in the chat window on your screen. Would you like that?\"");
+    expect(instructions).toContain("- When they ask for it or say yes, delegate showing its link, with the package's name. No email address is needed for the link.");
+    expect(instructions).toContain("- Offer to email it instead only when the caller asks for an email, or for both, or when the package is marked by email only.");
+    expect(instructions).toContain("the part before the @ letter by letter, then the part after the @");
+    expect(instructions).toContain("- Never read out, spell or make up a link or web address. When a backend result says the link is in the chat window, tell the caller it's there and until when it works.");
+    expect(instructions).not.toContain("- Info packages: email the caller one of the business's info packages");
+
+    // A call that can't show links, or has no package that can, keeps the email's words.
+    for (const words of [buildLiveInstructions(linkSnapshot, undefined, "web_voice"), buildLiveInstructions(linkSnapshot, undefined, "voice", { links: true }), buildLiveInstructions({ ...linkSnapshot, packagesOffered: [emailOnly] }, undefined, "web_voice", { links: true })]) {
+      expect(words).toContain("- Info packages: email the caller one of the business's info packages, with links to its documents.");
+      expect(words).not.toContain("chat window");
+    }
+    expect(buildBrowserSessionConfig(linkSnapshot, { links: true }).instructions).toContain("in the chat window on their screen");
+    expect(buildBrowserSessionConfig(linkSnapshot).instructions).not.toContain("chat window");
+    expect(buildBrowserSessionConfig(linkSnapshot, { links: true, intakeOnly: true }).instructions).not.toMatch(/info package/i);
   });
 
   it("gives GPT-Live the packages, when to hand one over, and how to take a spoken address", () => {
@@ -328,5 +456,12 @@ describe("the answer GPT-Live hears", () => {
   it("speaks a queued email as it is, and leaves a refusal to the agent", () => {
     expect(directToolAnswer(step({ ok: true, status: "The email with the Price list is on its way to j•••@example.com." }))).toBe("The email with the Price list is on its way to j•••@example.com.");
     expect(directToolAnswer(step({ ok: false, reason: "Nothing can be emailed to that address." }))).toBeUndefined();
+  });
+
+  it("speaks a link shown in the chat window as it is, and leaves a refusal to the agent", () => {
+    const shown = (output: Record<string, unknown>) => ({ toolCalls: [{ toolCallId: "2", toolName: "shareInfoPackageLink" }], toolResults: [{ toolCallId: "2", toolName: "shareInfoPackageLink", input: { packageName: "Price list", request: "asked" }, output }] });
+    const status = "The download link for the Price list now shows in the chat window on the caller's screen, under the call's captions. It works until 2026-12-19.";
+    expect(directToolAnswer(shown({ ok: true, packageName: "Price list", worksUntil: "2026-12-19", status }))).toBe(status);
+    expect(directToolAnswer(shown({ ok: false, reason: "That package only goes by email. Offer to email it instead." }))).toBeUndefined();
   });
 });

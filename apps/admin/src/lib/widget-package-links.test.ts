@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { packageLinkLines, packageLinkUrl, splitPackageLinks, withoutPackageLinks } from "./widget-package-links";
+import { packageLinkLines, packageLinkUrl, readCallPackageLinks, splitPackageLinks, withoutPackageLinks } from "./widget-package-links";
 
 const origin = "https://app.example.test";
 const token = "A".repeat(71);
@@ -79,5 +79,38 @@ describe("splitPackageLinks", () => {
   it("finds nothing without the widget's own address", () => {
     const text = `Below.\n\n[Move-in package](${url})`;
     expect(splitPackageLinks(text, "")).toEqual({ text, links: [] });
+  });
+});
+
+// docs/features/info-packages.md#show-a-link-during-a-website-call
+describe("readCallPackageLinks", () => {
+  it("keeps the links a call showed that lead to the deployment's own download page, each once", () => {
+    expect(readCallPackageLinks({ links: [{ packageName: "Move-in package", url }, { packageName: "Price list", url: other }, { packageName: "Move-in package", url }] }, origin))
+      .toEqual([{ packageName: "Move-in package", url }, { packageName: "Price list", url: other }]);
+    expect(readCallPackageLinks({ links: [] }, origin)).toEqual([]);
+  });
+
+  it("leaves out a link to anywhere else, and an entry that isn't a link", () => {
+    expect(readCallPackageLinks({ links: [
+      { packageName: "Elsewhere", url: `https://evil.example/d/${token}` },
+      { packageName: "Not a download page", url: `${origin}/dashboard` },
+      { packageName: "With more", url: `${url}?next=https://evil.example` },
+      { packageName: "Script", url: `javascript:alert(1)//${origin}/d/${token}` },
+      { packageName: 42, url },
+      { url },
+      null,
+      "text",
+      { packageName: "Price list", url: other },
+    ] }, origin)).toEqual([{ packageName: "Price list", url: other }]);
+  });
+
+  it("keeps a package's name on one line", () => {
+    expect(readCallPackageLinks({ links: [{ packageName: "Move-in\n package", url }] }, origin)).toEqual([{ packageName: "Move-in package", url }]);
+  });
+
+  it("reads nothing from an answer that isn't the route's", () => {
+    expect(readCallPackageLinks(null, origin)).toBeUndefined();
+    expect(readCallPackageLinks({ error: "Something went wrong." }, origin)).toBeUndefined();
+    expect(readCallPackageLinks({ links: "none" }, origin)).toBeUndefined();
   });
 });

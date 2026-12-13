@@ -3,6 +3,7 @@
 import { FileDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { cn } from "@/lib/utils";
 import { renderSafeMarkdown } from "@/lib/widget-markdown";
 import { splitPackageLinks, type ChatPackageLink } from "@/lib/widget-package-links";
 
@@ -11,11 +12,11 @@ function MessageContent({ content, pending }: { content: string; pending?: boole
   return <span className="widget-message-content [&_a]:underline [&_a]:underline-offset-2" dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(content || (pending ? "…" : "")) }} />;
 }
 
-/** The download page's cards, each opening the package's documents in a new tab. */
-function PackageLinkCards({ links }: { links: ChatPackageLink[] }) {
+/** The download page's cards, each opening the package's documents in a new tab: under a chat reply's words, or a call's captions. */
+export function PackageLinkCards({ links, className = "mt-2" }: { links: ChatPackageLink[]; className?: string }) {
   const { t } = useTranslation("widget");
   return (
-    <ul className="mt-2 flex flex-col gap-2" aria-label={t("chat.packageLinks")}>
+    <ul className={cn("flex flex-col gap-2", className)} aria-label={t("chat.packageLinks")}>
       {links.map((link) => (
         <li key={link.url}>
           <a className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-zinc-900 transition-colors hover:bg-zinc-50" href={link.url} rel="noreferrer noopener" target="_blank">

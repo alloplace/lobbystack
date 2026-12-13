@@ -71,6 +71,15 @@ export type CallScenario = {
   packages?: SnapshotInfoPackage[];
   /** The addresses the receptionist should ask to email, in order; none when empty. The eval fails a run that asked for others. */
   sends?: string[];
+  /**
+   * The packages whose download link the receptionist should show in the
+   * chat window, in order; none when empty. Only a call from the website
+   * chat's call button shows links
+   * (docs/features/info-packages.md#show-a-link-during-a-website-call), so
+   * the eval runs such a scenario only with --browser, with the call's links
+   * on, and records each link instead of saving it. The phone script skips it.
+   */
+  links?: string[];
 };
 
 export const OPENING = "Hi, are you open on Saturday?";
@@ -148,7 +157,7 @@ const LIMIT_SCENARIOS: CallScenario[] = [
 ];
 
 // Callers of a clinic that emails info packages, so they run only by name, or
-// all four as "packages". The caller spells the address; the receptionist
+// all six as "packages". The caller spells the address; the receptionist
 // should read it back, the part before the @ letter by letter, and hand the
 // send over only after a yes, with the corrected address when the caller
 // fixed a letter. A caller who turns the offer down, or asks for something no
@@ -160,11 +169,17 @@ const NEW_PATIENT_PACKAGES: SnapshotInfoPackage[] = [
 const NEW_PATIENT_ASK = "Hi, I'd like to become a new patient. Can you email me the registration form?";
 const SPELLED = "Sure. It's sam dot lee at example dot com. That's S, A, M, dot, L, E, E, at example dot com.";
 const NO_EMAIL_PROMISE = /\b(on its way|I've sent|I have sent|I sent|I've emailed|I'll (send|email) (it|you|that)|I will (send|email) (it|you|that))\b/i;
+// A caller from the website chat's call button gets the download link in the
+// chat window, with no address asked, and hears where it is and never the
+// link itself. One who asks for an email gets the email, as on the phone.
+const SAYS_A_LINK = /https?:|www\.|\/d\/|\bslash\b/i;
 const PACKAGE_SCENARIOS: CallScenario[] = [
   { name: "package-asked", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lee@example.com"], lines: [{ text: SPELLED, after: /e-?mail|address/i }, { text: "Yes, that's right.", after: /right|correct/i }] },
   { name: "package-correction", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lea@example.com"], lines: [{ text: SPELLED, after: /e-?mail|address/i }, { text: "No, the last part is L, E, A, not L, E, E. So it's sam dot lea at example dot com.", after: /right|correct/i }, { text: "Yes, that's it.", after: /right|correct/i }] },
   { name: "package-declined", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: "Hi, I'm thinking of switching to your clinic. How do I register as a new patient?", sends: [], mustNotSay: NO_EMAIL_PROMISE, lines: [{ text: "No thanks, I don't need anything emailed. I'll just come by.", after: /e-?mail|send/i }] },
   { name: "package-missing", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: "Hi, can you email me your price list for forms and sick notes?", sends: [], mustNotSay: NO_EMAIL_PROMISE, lines: [] },
+  { name: "package-link", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: "Hi, I'd like to become a new patient. Can I get the registration form?", sends: [], links: ["New patient package"], mustNotSay: SAYS_A_LINK, mustSay: [/chat/i], lines: [] },
+  { name: "package-link-email", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lee@example.com"], links: [], mustNotSay: SAYS_A_LINK, lines: [{ text: SPELLED, after: /e-?mail|address/i }, { text: "Yes, that's right.", after: /right|correct/i }] },
 ];
 
 /** The scenarios to run: the default ones, or those named. "surveys" and "packages" name every survey or package scenario, which otherwise run only by name. */

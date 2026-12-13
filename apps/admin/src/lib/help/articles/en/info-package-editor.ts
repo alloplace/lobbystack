@@ -28,7 +28,7 @@ const article: HelpArticle = {
       fields: [
         { name: "Name", requirement: "required", description: "What callers and visitors hear and read. Up to 80 characters." },
         { name: "When to offer", requirement: "optional", description: "One line the receptionist goes by, such as \"when someone asks about move-in day, the elevator or building rules\". When two packages fit, it asks which one." },
-        { name: "Share a download link in website chats", description: "On unless you turn it off. When a visitor asks for the package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask for an email. Off, the package goes by email only. Calls always email it." },
+        { name: "Share a download link in website chats", description: "On unless you turn it off. When a visitor asks for the package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask for an email. On a call from the chat's call button, the link shows in the chat window too. Off, the package goes by email only. Phone calls and calls from a Talk button always email it." },
       ],
     },
     {

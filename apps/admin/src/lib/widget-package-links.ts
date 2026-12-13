@@ -1,5 +1,7 @@
 // A package's download link in the website chat
-// (docs/features/info-packages.md#share-a-link-in-a-chat). The receptionist's
+// (docs/features/info-packages.md#share-a-link-in-a-chat), and on a call from
+// its call button (#show-a-link-during-a-website-call), whose chat window
+// reads the call's links from the server and shows them under its captions. The receptionist's
 // shareInfoPackageLink tool never sees the link: the chat route builds it from
 // the token the domain gives and puts it under the reply, one line each, as a
 // Markdown link to the deployment's own /d/<token> page. The widget shows such
@@ -65,6 +67,26 @@ export function splitPackageLinks(text: string, origin: string): { text: string;
   }
   if (!links.length) return { text, links };
   return { text: lines.slice(0, end).join("\n").trimEnd(), links };
+}
+
+/**
+ * The links a website call showed, from the call links route's answer, for
+ * the chat window to show as cards under the call's captions
+ * (docs/features/info-packages.md#show-a-link-during-a-website-call): each
+ * once, and only those that lead to this deployment's own download page
+ * (`origin`). Undefined when the answer isn't the route's.
+ */
+export function readCallPackageLinks(body: unknown, origin: string): ChatPackageLink[] | undefined {
+  const entries = body && typeof body === "object" ? (body as { links?: unknown }).links : undefined;
+  if (!Array.isArray(entries)) return undefined;
+  const links: ChatPackageLink[] = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    const { packageName, url } = entry as Record<string, unknown>;
+    if (typeof packageName !== "string" || typeof url !== "string" || !ownDownloadPage(url, origin) || links.some((link) => link.url === url)) continue;
+    links.push({ packageName: linkText(packageName), url });
+  }
+  return links;
 }
 
 function ownDownloadPage(url: string, origin: string): boolean {

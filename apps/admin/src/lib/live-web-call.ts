@@ -11,9 +11,9 @@ import { configuredAppOrigins } from "./app-origins";
 import { resolveWebVoiceAccess } from "./prospect-demo";
 import { isAllowedWidgetOrigin, isPublicProfileWidgetOrigin, normalizeOrigin, verifyWidgetSessionToken } from "./widget-keys";
 
-function endTokenSecret(): string {
+function callTokenSecret(): string {
   const secret = process.env.INTERNAL_SERVICE_SECRET;
-  if (!secret) throw new Error("INTERNAL_SERVICE_SECRET is required to sign browser call end tokens.");
+  if (!secret) throw new Error("INTERNAL_SERVICE_SECRET is required to sign a browser call's end and links tokens.");
   return secret;
 }
 
@@ -22,13 +22,37 @@ function endTokenSecret(): string {
  * Only the start response carries it, so knowing a session ID isn't enough.
  */
 export function liveSessionEndToken(sessionId: string): string {
-  return createHmac("sha256", endTokenSecret()).update(`live-session-end:${sessionId}`).digest("base64url");
+  return createHmac("sha256", callTokenSecret()).update(`live-session-end:${sessionId}`).digest("base64url");
 }
 
 export function verifyLiveSessionEndToken(sessionId: string, token: string): boolean {
   const expected = Buffer.from(liveSessionEndToken(sessionId));
   const presented = Buffer.from(token);
   return presented.length === expected.length && timingSafeEqual(presented, expected);
+}
+
+/**
+ * Lets the chat window that started a call read the package links the call
+ * shows (docs/features/info-packages.md#show-a-link-during-a-website-call).
+ * Only the start response carries it, and it names the business and the call,
+ * so reading the links needs no other lookup.
+ */
+export function callLinksToken({ businessId, callId }: { businessId: string; callId: string }): string {
+  return `${businessId}.${callId}.${callLinksSignature(businessId, callId)}`;
+}
+
+/** The call a links token names, or undefined when this deployment didn't sign it. */
+export function readCallLinksToken(token: string): { businessId: string; callId: string } | undefined {
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts.some((part) => !part)) return undefined;
+  const [businessId, callId, signature] = parts as [string, string, string];
+  const expected = Buffer.from(callLinksSignature(businessId, callId));
+  const presented = Buffer.from(signature);
+  return presented.length === expected.length && timingSafeEqual(presented, expected) ? { businessId, callId } : undefined;
+}
+
+function callLinksSignature(businessId: string, callId: string): string {
+  return createHmac("sha256", callTokenSecret()).update(`live-call-links:${businessId}:${callId}`).digest("base64url");
 }
 
 /** Everything a browser can send to start a GPT-Live call. */
@@ -41,6 +65,8 @@ export type LiveWebCallRequest = {
   prospectDemoToken?: string;
   /** Dashboard test calls only: the receptionist to test. Any other caller's comes from its widget or page. */
   receptionistId?: string;
+  /** The website chat's call button: the chat window can show the call's package links under its captions. */
+  links?: "chat";
 };
 
 /** Who is calling, and on whose behalf. Decides billing, limits and tools. */
@@ -60,6 +86,8 @@ export type LiveWebCallAccess = {
   receptionistId?: string;
   /** The QR link whose sign brought the caller to the page the call starts from, when the widget's session names one: a survey's response names it (docs/features/surveys.md). */
   entryLinkId?: string;
+  /** The call came with the website widget's session: only then may its chat window show the call's package links. */
+  widgetSession?: true;
 };
 
 export type LiveWebCallDenied = { status: number; code: string };
@@ -126,7 +154,7 @@ export async function resolveLiveWebCallAccess(request: Request, body: LiveWebCa
     if (!key || key.status !== "active" || !allowed) return { status: 403, code: "widget_origin_denied" };
     // The receptionist the page named when the chat's session started, else the key's: never one the request names.
     const receptionistId = token.receptionistId ?? key.receptionistId;
-    return { businessId: token.businessId, origin: token.origin, widgetId: WIDGET_VOICE_ID, visitorId: token.visitorId, dashboardTestCall: false, ...(receptionistId ? { receptionistId } : {}), ...(token.entryLinkId ? { entryLinkId: token.entryLinkId } : {}) };
+    return { businessId: token.businessId, origin: token.origin, widgetId: WIDGET_VOICE_ID, visitorId: token.visitorId, dashboardTestCall: false, widgetSession: true, ...(receptionistId ? { receptionistId } : {}), ...(token.entryLinkId ? { entryLinkId: token.entryLinkId } : {}) };
   }
 
   if (body.prospectDemoToken && body.businessSlug) {

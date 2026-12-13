@@ -58,6 +58,12 @@ type AttachRequest = {
   visitorId?: string;
   ipHash?: string;
   /**
+   * A call from the website chat, whose chat window shows a package's
+   * download link, so the receptionist may share one
+   * (docs/features/info-packages.md#show-a-link-during-a-website-call).
+   */
+  links?: boolean;
+  /**
    * A retried webhook delivery's re-attach: the call may be under way, so
    * turns are numbered after the saved ones and a call with a transcript gets
    * no greeting.
@@ -222,6 +228,7 @@ export function parseAttachRequest(raw: string): AttachRequest | undefined {
     ...(body.intakeOnly === true ? { intakeOnly: true } : {}),
     ...(typeof body.visitorId === "string" && body.visitorId && body.visitorId.length <= 128 ? { visitorId: body.visitorId } : {}),
     ...(typeof body.ipHash === "string" && /^[0-9a-f]{64}$/.test(body.ipHash) ? { ipHash: body.ipHash } : {}),
+    ...(body.links === true && body.channel === "web_voice" ? { links: true } : {}),
     ...(body.resume === true ? { resume: true } : {}),
     ...(typeof body.recordedGreeting?.text === "string" && body.recordedGreeting.text.trim() ? { recordedGreeting: { text: body.recordedGreeting.text.trim(), play: body.recordedGreeting.play === true } } : {}),
     ...(typeof body.receptionistId === "string" && isUuid(body.receptionistId) ? { receptionistId: body.receptionistId } : {}),

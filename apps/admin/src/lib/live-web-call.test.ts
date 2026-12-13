@@ -21,7 +21,7 @@ vi.mock("./widget-keys", async (original) => ({
   verifyWidgetSessionToken: mocks.verifyWidgetSessionToken,
 }));
 
-import { resolveLiveWebCallAccess } from "./live-web-call";
+import { callLinksToken, readCallLinksToken, resolveLiveWebCallAccess } from "./live-web-call";
 
 const app = "https://admin.lobbystack.test";
 function request(headers: Record<string, string> = {}) {
@@ -69,6 +69,19 @@ describe("resolveLiveWebCallAccess", () => {
     mocks.verifyWidgetSessionToken.mockReturnValue({ businessId: "biz_2", widgetKeyId: "key_1", visitorId: "visitor_1", origin: "https://client.example" });
     await expect(resolveLiveWebCallAccess(request({ authorization: "Bearer token", "x-widget-parent-origin": "https://client.example" }), { sdp: "v=0", widgetId: "lobbystack-widget", visitorId: "visitor_1" }))
       .resolves.toMatchObject({ businessId: "biz_2", origin: "https://client.example", widgetId: "lobbystack-widget", visitorId: "visitor_1", dashboardTestCall: false });
+  });
+
+  // Only the chat's own call button may show the call's package links in its window (docs/features/info-packages.md#show-a-link-during-a-website-call).
+  it("marks a call that came with the widget's session, and no other", async () => {
+    mocks.verifyWidgetSessionToken.mockReturnValue({ businessId: "biz_2", widgetKeyId: "key_1", visitorId: "visitor_1", origin: "https://client.example" });
+    await expect(resolveLiveWebCallAccess(request({ authorization: "Bearer token", "x-widget-parent-origin": "https://client.example" }), { sdp: "v=0", widgetId: "lobbystack-widget", visitorId: "visitor_1" })).resolves.toMatchObject({ widgetSession: true });
+    // The landing demo may name the widget's ID, but it has no widget session.
+    vi.stubEnv("WEB_CALL_PUBLIC_BUSINESS_SLUG", "lobbystack-demo");
+    vi.stubEnv("WEB_CALL_ALLOWED_ORIGINS", "https://lobbystack.com");
+    mocks.resolveWebVoiceAccess.mockResolvedValue({ allowed: true, businessId: "biz_4", mode: "normal" });
+    expect(await resolveLiveWebCallAccess(request({ origin: "https://lobbystack.com" }), { sdp: "v=0", widgetId: "lobbystack-widget", businessSlug: "lobbystack-demo" })).not.toHaveProperty("widgetSession");
+    mocks.withOperatorTransaction.mockResolvedValue("biz_1");
+    expect(await resolveLiveWebCallAccess(request({ origin: app }), { sdp: "v=0", widgetId: "lobbystack-dashboard-test-call" })).not.toHaveProperty("widgetSession");
   });
 
   it("rejects a widget token presented from a different page", async () => {
@@ -159,5 +172,28 @@ describe("resolveLiveWebCallAccess", () => {
     mocks.resolveWebVoiceAccess.mockResolvedValue({ allowed: true, businessId: "biz_4", mode: "normal" });
     await expect(resolveLiveWebCallAccess(request({ origin: "https://lobbystack.com" }), { sdp: "v=0", widgetId: "lobbystack-landing", businessSlug: "lobbystack-demo" })).resolves.toMatchObject({ businessId: "biz_4", origin: "https://lobbystack.com" });
     await expect(resolveLiveWebCallAccess(request({ origin: "https://evil.example" }), { sdp: "v=0", widgetId: "lobbystack-landing", businessSlug: "lobbystack-demo" })).resolves.toEqual({ status: 403, code: "web_voice_authorization_required" });
+  });
+});
+
+describe("a call's links token", () => {
+  const businessId = "00000000-0000-4000-8000-000000000001";
+  const callId = "00000000-0000-4000-8000-000000000002";
+  beforeEach(() => { vi.stubEnv("INTERNAL_SERVICE_SECRET", "a-secret-for-the-tests"); });
+
+  it("names the call it was signed for", () => {
+    expect(readCallLinksToken(callLinksToken({ businessId, callId }))).toEqual({ businessId, callId });
+  });
+
+  it("names no call when anything in it changed, or another secret signed it", () => {
+    const token = callLinksToken({ businessId, callId });
+    const signature = token.split(".")[2]!;
+    expect(readCallLinksToken(`${businessId}.00000000-0000-4000-8000-000000000003.${signature}`)).toBeUndefined();
+    expect(readCallLinksToken(`00000000-0000-4000-8000-000000000009.${callId}.${signature}`)).toBeUndefined();
+    expect(readCallLinksToken(`${token}A`)).toBeUndefined();
+    expect(readCallLinksToken(`${token}.more`)).toBeUndefined();
+    expect(readCallLinksToken("")).toBeUndefined();
+    expect(readCallLinksToken("..")).toBeUndefined();
+    vi.stubEnv("INTERNAL_SERVICE_SECRET", "another-secret");
+    expect(readCallLinksToken(token)).toBeUndefined();
   });
 });

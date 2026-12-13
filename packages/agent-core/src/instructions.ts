@@ -341,9 +341,12 @@ export function liveLanguage(snapshot: BusinessContextSnapshot): string {
 // that runs a survey gets the survey's script and, in four places, a survey's
 // wording in place of an ordinary call's (shared's surveys/script.ts). A
 // prospect demo (`call.intakeOnly`) offers no info package, as its backend
-// sends none.
-export function buildLiveInstructions(snapshot: BusinessContextSnapshot, now: DateTime = DateTime.now(), channel: LiveChannel = "voice", call: LiveOffer = {}): string {
+// sends none. A call from the website chat (`call.links`) offers a package's
+// download link in its chat window before an email.
+export function buildLiveInstructions(snapshot: BusinessContextSnapshot, now: DateTime = DateTime.now(), channel: LiveChannel = "voice", offer: LiveOffer = {}): string {
   const phone = channel === "voice";
+  // Only a call from the website chat has a chat window to show a package's link in.
+  const call: LiveOffer = phone ? { ...offer, links: false } : offer;
   // Where the call takes keypad answers, the script says which keys answer a
   // question, and the worker tells GPT-Live what a caller pressed (surveyCall.ts).
   const survey = snapshot.survey

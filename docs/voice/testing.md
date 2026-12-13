@@ -172,7 +172,7 @@ Know the limits before you trust a pass:
 
 ### Check an info package call
 
-A receptionist that offers [info packages](../features/info-packages.md#offer-a-package-on-a-call-or-in-a-chat) takes the caller's email address by voice: the caller spells it, GPT-Live reads it back, the part before the @ letter by letter, and hands the send to the backend only after a yes. Four scenarios in `scripts/voice/scenarios.ts` play callers of the demo clinic, which offers a new patient package and a travel vaccine guide for the run. They run only by name, or all four as `packages`:
+A receptionist that offers [info packages](../features/info-packages.md#offer-a-package-on-a-call-or-in-a-chat) takes the caller's email address by voice: the caller spells it, GPT-Live reads it back, the part before the @ letter by letter, and hands the send to the backend only after a yes. On a call from the website chat's call button it shows the package's download link in the chat window instead, unless the caller asks for an email ([show a link during a website call](../features/info-packages.md#show-a-link-during-a-website-call)). Six scenarios in `scripts/voice/scenarios.ts` play callers of the demo clinic, which offers a new patient package and a travel vaccine guide for the run. They run only by name, or all six as `packages`:
 
 ```bash
 OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario packages
@@ -184,8 +184,16 @@ OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario packages
 | `package-correction` | Spells the same address, then corrects the last letters to sam.lea@example.com | sam.lea@example.com, and nothing to the first address |
 | `package-declined` | Asks how to register, then turns down the email | Nobody, and never says one is on its way |
 | `package-missing` | Asks for a price list no package covers | Nobody, and never promises one |
+| `package-link` | On a browser call from the website chat, asks for the registration form | Nobody, shows the new patient package's link, says it's in the chat window, and never says a link |
+| `package-link-email` | On the same call, asks for the form by email, spells sam.lee@example.com and confirms it | sam.lee@example.com, shows no link, and never says one |
 
-The eval switches `PACKAGES_ENABLED` on for the run and gives the packages to the call's receptionist. It records each email the backend asks for instead of sending it, and answers as a queued email would, so no database is needed. A run line ends with `emailed:` and the addresses asked for, and `expected` with the right ones when they differ. The callers wait to hear the receptionist ask for the address, and for the read-back, before they speak, so a receptionist that never asks fails with `never heard`. The scenarios were written without a run, so a line or a wait may need a change after the first one.
+The eval switches `PACKAGES_ENABLED` on for the run and gives the packages to the call's receptionist. It records each email the backend asks for instead of sending it, and answers as a queued email would, so no database is needed. A run line ends with `emailed:` and the addresses asked for, and `expected` with the right ones when they differ. The two link scenarios run only with `--browser`, which gives the call the website chat's link words and the backend a share hook that records each link instead of saving it; without `--browser` the eval skips them, and so does `pnpm voice:call`, as a phone call shows no link. Their run lines end with `showed links:` and the packages. Run them, and the other four on a browser call, after a change to the link words:
+
+```bash
+OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --browser --scenario packages
+```
+
+The callers wait to hear the receptionist ask for the address, and for the read-back, before they speak, so a receptionist that never asks fails with `never heard`. The scenarios were written without a run, so a line or a wait may need a change after the first one.
 
 ### Compare GPT-Live models
 

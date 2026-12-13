@@ -12,12 +12,14 @@ import { normalizeInterfaceLocale, type InterfaceLocale, type RuntimeLocale } fr
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import type { ChatPackageLink } from "@/lib/widget-package-links";
 import { useWebVoiceCall, type WebVoiceErrorKey, type WebVoiceTranscriptTurn } from "@lobbystack/web-voice";
 
 import { useWidgetChallenge } from "./widget-challenge";
 import { WidgetChatClose } from "./widget-chat-close";
 import { WidgetChatStart } from "./widget-chat-start";
-import { WidgetMessageBody } from "./widget-message-body";
+import { useCallPackageLinks } from "./widget-call-links";
+import { PackageLinkCards, WidgetMessageBody } from "./widget-message-body";
 import { captionTurns, readableOn } from "./widget-voice";
 
 type WidgetConfigPayload = {
@@ -42,8 +44,8 @@ type WidgetConfigPayload = {
   survey?: SurveyChatCard;
 };
 
-/** What the voice button shares with the chat: whether a call is live, and its captions. */
-type VoiceCaptions = { live: boolean; turns: WebVoiceTranscriptTurn[] };
+/** What the voice button shares with the chat: whether a call is live, its captions, and the package links it showed. */
+type VoiceCaptions = { live: boolean; turns: WebVoiceTranscriptTurn[]; links: ChatPackageLink[] };
 
 type WidgetMessageMetadata = {
   automationState?: "ai_active" | "human_handoff";
@@ -222,7 +224,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
   const [leadSubmitting, setLeadSubmitting] = useState(false);
   const [handling, setHandling] = useState<ChatHandling>(RECEPTIONIST_HANDLING);
   const handoff = handling.handoff;
-  const [voiceCaptions, setVoiceCaptions] = useState<VoiceCaptions>({ live: false, turns: [] });
+  const [voiceCaptions, setVoiceCaptions] = useState<VoiceCaptions>({ live: false, turns: [], links: [] });
   // Whether the chat is on screen. The loader loads it when its panel first
   // opens, or in the page's own element, and says when the panel opens or closes.
   const [panelOpen, setPanelOpen] = useState(true);
@@ -766,10 +768,12 @@ function VoiceButton({ className, businessSlug, visitorId, sessionToken, parentO
   const { t } = useTranslation("widget");
   // The iframe runs on the app's own origin, so the call starts here with the
   // widget session token and the embedding page's origin as proof of access.
-  const { status, errorKey, remoteAudioRef, transcript, startCall, endCall } = useWebVoiceCall({
+  // The chat window can show the call's package links under its captions,
+  // which the Talk button, on the same widget, can't.
+  const { status, errorKey, remoteAudioRef, transcript, linksToken, backendAnswers, startCall, endCall } = useWebVoiceCall({
     businessSlug,
     widgetId: "lobbystack-widget",
-    getStartPayload: async () => ({ visitorId }),
+    getStartPayload: async () => ({ visitorId, links: "chat" }),
     getHeaders: () => ({ ...(sessionToken ? { authorization: `Bearer ${sessionToken}` } : {}), ...(parentOrigin ? { "x-widget-parent-origin": parentOrigin } : {}) }),
   });
 
@@ -778,9 +782,11 @@ function VoiceButton({ className, businessSlug, visitorId, sessionToken, parentO
     if (status === "error") onStatusChange(voiceErrorMessage(errorKey));
   }, [errorKey, onStatusChange, status]);
 
+  const links = useCallPackageLinks({ linksToken, live: status === "connected", backendAnswers });
+
   useEffect(() => {
-    onCaptions({ live: status === "connected", turns: transcript });
-  }, [onCaptions, status, transcript]);
+    onCaptions({ live: status === "connected", turns: transcript, links });
+  }, [links, onCaptions, status, transcript]);
 
   const active = status === "requesting_microphone" || status === "connecting" || status === "connected";
   // A labelled button the width of the chat, under the business name, so calling is as easy to find as typing.
@@ -796,8 +802,9 @@ function VoiceButton({ className, businessSlug, visitorId, sessionToken, parentO
   );
 }
 
-// Live captions of a widget voice call, in the chat thread. They stay after the
-// call ends, until the next call starts, and aren't kept on reload.
+// Live captions of a widget voice call, in the chat thread, with the package
+// links the call showed as cards under them. They stay after the call ends,
+// until the next call starts, and aren't kept on reload.
 function VoiceTranscript({ captions, color, onColor, t }: { captions: VoiceCaptions; color: string; onColor: string; t: (key: string) => string }) {
   const turns = captionTurns(captions.turns);
   return (
@@ -819,6 +826,13 @@ function VoiceTranscript({ captions, color, onColor, t }: { captions: VoiceCapti
           </p>
         </div>
       ))}
+      {captions.links.length ? (
+        <div className="flex justify-start">
+          <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-zinc-100 p-2 text-sm">
+            <PackageLinkCards links={captions.links} className="" />
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

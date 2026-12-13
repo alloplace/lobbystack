@@ -211,6 +211,13 @@ describe("createLiveCallHandler", () => {
     const context = (mocks.createReceptionistAgent.mock.lastCall![0] as { context: { infoPackages?: { gate: () => Promise<boolean> } } }).context;
     await expect(context.infoPackages!.gate()).resolves.toBe(true);
     expect(packageLimits.eval).toHaveBeenCalledWith(expect.any(String), 2, expect.stringContaining(":widget:package-visitor-hour:biz_1:visitor_1:"), expect.stringContaining(`:widget:package-ip-hour:biz_1:${"b".repeat(64)}:`), "3", "3601", "10", "3601");
+    // Only a call from the website chat, whose chat window shows links, shares them.
+    expect(context.infoPackages).not.toHaveProperty("onLinkShared");
+    await handler.handle(attachRequest({ sessionId: "live_chat_call", businessId: "biz_1", callId: "call_3", channel: "web_voice", visitorId: "visitor_1", ipHash: "b".repeat(64), links: true }), response());
+    await (mocks.controllers_.at(-1)!.options.setup as Promise<unknown>);
+    const linked = (mocks.createReceptionistAgent.mock.lastCall![0] as { context: { infoPackages?: { onLinkShared?: unknown; linkGate?: () => Promise<boolean> } } }).context;
+    expect(linked.infoPackages?.onLinkShared).toBeTypeOf("function");
+    await expect(linked.infoPackages!.linkGate!()).resolves.toBe(true);
     await handler.handle(attachRequest({ sessionId: "live_phone", businessId: "biz_1", callId: "call_2", channel: "voice", callerPhone: "+14165550100" }), response());
     await (mocks.controllers_.at(-1)!.options.setup as Promise<unknown>);
     expect((mocks.createReceptionistAgent.mock.lastCall![0] as { context: object }).context).not.toHaveProperty("infoPackages");
@@ -1434,6 +1441,13 @@ describe("parseAttachRequest", () => {
     expect(parseAttachRequest(JSON.stringify({ ...call, receptionistId: kitsilano }))).toEqual({ ...call, receptionistId: kitsilano });
     expect(parseAttachRequest(JSON.stringify({ ...call, receptionistId: "kitsilano" }))).toEqual(call);
     expect(parseAttachRequest(JSON.stringify({ ...call, receptionistId: 7 }))).toEqual(call);
+  });
+
+  it("keeps a website call's links only for a call from the website chat that asked for them", () => {
+    const call = { sessionId: "live_1", businessId: "biz_1", callId: "call_1", channel: "web_voice" };
+    expect(parseAttachRequest(JSON.stringify({ ...call, links: true }))).toEqual({ ...call, links: true });
+    expect(parseAttachRequest(JSON.stringify({ ...call, links: "yes" }))).toEqual(call);
+    expect(parseAttachRequest(JSON.stringify({ ...call, channel: "voice", links: true }))).toEqual({ ...call, channel: "voice" });
   });
 
   it("keeps the session's GPT-Live model only when it is one the worker knows", () => {
