@@ -63,6 +63,8 @@ A text can still be held back, or fail, and Messages shows why (`packages/shared
 
 A Twilio toll-free number can only text numbers in the US and Canada.
 
+**Messages** only replies: the team texts someone only from a conversation already there, one at a time, and nothing in **Messages** or **Contacts** texts a contact first, alone or in a list. Neither the v1 API nor the CLI sends a text. [Send texts to a list of contacts](../roadmap/sms-contact-lists.md) sketches how a business could, with the consent each kind of text needs.
+
 ## Know who a text comes from
 
 Since fork PR #55, `resolveSmsSender` (`packages/domain/src/server/smsSender.ts`) picks the sender for every text LobbyStack sends, alerts and appointment texts included:
