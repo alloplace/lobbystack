@@ -104,8 +104,17 @@ export function websiteCallShowsPackageLinks(snapshot: BusinessContextSnapshot, 
 const PACKAGE_LIST_TOKENS = 800;
 const LISTED_CONTENTS = 5;
 
+// A package's words on one line, without the punctuation that closes them,
+// which the list adds itself. A loop rather than /[.;:,]+$/, which backtracks
+// over a long run of commas that doesn't end the words.
+function flat(value: string): string {
+  const line = value.trim().replace(/\s+/g, " ");
+  let end = line.length;
+  while (end > 0 && ".;:,".includes(line[end - 1]!)) end -= 1;
+  return line.slice(0, end);
+}
+
 function packageLine(entry: SnapshotInfoPackage, markEmailOnly: boolean): string {
-  const flat = (value: string) => value.trim().replace(/\s+/g, " ").replace(/[.;:,]+$/, "");
   const shown = entry.contents.slice(0, LISTED_CONTENTS).map(flat).join(", ");
   const more = entry.contents.length > LISTED_CONTENTS ? ` and ${entry.contents.length - LISTED_CONTENTS} more` : "";
   const emailOnly = markEmailOnly && !infoPackageSharesChatLink(entry) ? " (by email only)" : "";

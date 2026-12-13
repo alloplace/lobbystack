@@ -448,6 +448,15 @@ describe("what the receptionist is told about info packages", () => {
     expect(lines.length).toBeLessThan(10);
     expect(lines[0]).toContain("Document 4 with a long descriptive name and 3 more.");
   });
+
+  it("drops a package's closing punctuation, in time that grows only with its length", () => {
+    expect(infoPackageList([{ id: "p", name: "  Move-in   package.;", offerWhen: "when someone asks about moving in,", contents: ["Move-in guide:", "Building rules"] }]))
+      .toEqual(["- Move-in package: when someone asks about moving in. Holds Move-in guide, Building rules."]);
+    // A long run of commas that doesn't end the words once took seconds (CodeQL js/polynomial-redos).
+    const started = performance.now();
+    infoPackageList([{ id: "p", name: "Move-in package", offerWhen: `when someone asks${",".repeat(100_000)}x`, contents: [] }]);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });
 
 describe("the answer GPT-Live hears", () => {
