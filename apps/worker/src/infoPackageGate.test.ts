@@ -44,6 +44,30 @@ describe("a website call's package gate", () => {
     expect(websiteCallInfoPackages(undefined, call)).toEqual({});
   });
 
+  it("lets a call from the website chat show 10 links an hour, on the counters a chat's links count, apart from its emails", async () => {
+    const store = memoryStore();
+    const packages = websiteCallInfoPackages(store, { ...call, links: true }).infoPackages!;
+    expect(packages.onLinkShared).toBeTypeOf("function");
+    const answers: boolean[] = [];
+    for (let link = 0; link < 11; link += 1) answers.push(await packages.linkGate!());
+    expect(answers.filter(Boolean)).toHaveLength(10);
+    expect(answers.at(-1)).toBe(false);
+    expect(store.eval).toHaveBeenLastCalledWith(expect.any(String), 2, expect.stringContaining(":widget:package-link-visitor-hour:biz_1:visitor_1:"), expect.stringContaining(`:widget:package-link-ip-hour:biz_1:${"c".repeat(64)}:`), "10", "3601", "30", "3601");
+    // The emails' own counters are untouched.
+    await expect(packages.gate!()).resolves.toBe(true);
+  });
+
+  it("shows no link on a call whose browser didn't ask for them, a phone call or without Redis", async () => {
+    expect(websiteCallInfoPackages(memoryStore(), call).infoPackages).not.toHaveProperty("onLinkShared");
+    expect(websiteCallInfoPackages(memoryStore(), call).infoPackages).not.toHaveProperty("linkGate");
+    expect(websiteCallInfoPackages(memoryStore(), { ...call, channel: "voice", links: true })).toEqual({});
+    expect(websiteCallInfoPackages(undefined, { ...call, links: true })).toEqual({});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const linkGate = websiteCallInfoPackages({ eval: vi.fn().mockRejectedValue(new Error("connection lost")) }, { ...call, links: true }).infoPackages!.linkGate!;
+    await expect(linkGate()).resolves.toBe(false);
+    expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)).toContainEqual(expect.objectContaining({ message: "info_package.gate_unavailable", businessId: "biz_1" }));
+  });
+
   it("says no and logs info_package.gate_unavailable when Redis fails", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const gate = websiteCallInfoPackages({ eval: vi.fn().mockRejectedValue(new Error("connection lost")) }, call).infoPackages!.gate!;

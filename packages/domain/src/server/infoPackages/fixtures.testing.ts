@@ -147,3 +147,19 @@ export async function phoneCall(tx: DatabaseTransaction, seeded: Seeded): Promis
   await tx.insert(calls).values({ id: callId, businessId: seeded.businessId, conversationId, contactId, providerCallId: `rtc_${callId}`, transport: "phone", status: "completed", startedAt: new Date(), endedAt: new Date(), disposition: "caller_finished" });
   return { contactId, conversationId, callId };
 }
+
+/**
+ * A call from the website chat's call button, as startLiveWebCall saves one:
+ * a contact with no number and the call's own conversation. Still under way
+ * unless `endedAt` says when it ended.
+ */
+export async function websiteCall(tx: DatabaseTransaction, seeded: Seeded, timing: { startedAt?: Date; endedAt?: Date } = {}): Promise<Conversation & { callId: string }> {
+  const contactId = randomUUID(), conversationId = randomUUID(), callId = randomUUID();
+  await tx.insert(contacts).values({ id: contactId, businessId: seeded.businessId });
+  await tx.insert(conversations).values({ id: conversationId, businessId: seeded.businessId, contactId, channel: "voice" });
+  await tx.insert(calls).values({
+    id: callId, businessId: seeded.businessId, conversationId, contactId, provider: "openai_live", providerCallId: `rtc_${callId}`, transport: "web_voice", widgetId: "lobbystack-widget",
+    status: timing.endedAt ? "completed" : "started", startedAt: timing.startedAt ?? new Date(), ...(timing.endedAt ? { endedAt: timing.endedAt, disposition: "caller_finished" } : {}),
+  });
+  return { contactId, conversationId, callId };
+}

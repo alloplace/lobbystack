@@ -635,6 +635,93 @@ describe("widget close button", () => {
   });
 });
 
+// docs/features/info-packages.md#show-a-link-during-a-website-call
+describe("package links on a call", () => {
+  const linkUrl = () => `${window.location.origin}/d/${"A".repeat(71)}`;
+
+  function openCall(call: Record<string, unknown>, links: () => unknown = () => ({ links: [{ packageName: "Move-in package", url: linkUrl() }] })) {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    Element.prototype.scrollTo = () => {};
+    const state = { status: "connected", errorKey: null, remoteAudioRef: { current: null }, transcript: [{ speaker: "assistant", text: "The link is in the chat window." }], linksToken: "biz.call.signature", backendAnswers: 0, startCall: vi.fn(), endCall: vi.fn(), ...call };
+    vi.mocked(useWebVoiceCall).mockImplementation(() => ({ ...state }) as unknown as ReturnType<typeof useWebVoiceCall>);
+    const reads: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: URL | string, init?: RequestInit) => {
+      if (String(url).endsWith("/api/voice/live/session/links")) {
+        reads.push(JSON.parse(String(init?.body)));
+        return Response.json(links());
+      }
+      return String(url).includes("/api/widget/history") ? Response.json({ messages: [] }) : Response.json({ ...config, businessSlug: "acme", voiceEnabled: true });
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const widget = () => <QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>;
+    const view = render(widget());
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: "https://business.test", data: { type: "session", token: "token", parentOrigin: "https://business.test", visitorId } }));
+    });
+    const update = (next: Record<string, unknown>) => act(() => {
+      Object.assign(state, next);
+      view.rerender(widget());
+    });
+    return { client, reads, update };
+  }
+
+  it("asks for links when the chat's own call button starts a call", async () => {
+    const { client } = openCall({ status: "idle", transcript: [], linksToken: null });
+    await screen.findByRole("button", { name: "chat.voiceStart" });
+    const options = vi.mocked(useWebVoiceCall).mock.lastCall![0];
+    await expect(options.getStartPayload!()).resolves.toEqual({ visitorId, links: "chat" });
+    client.clear();
+  });
+
+  it("shows the links the call showed as cards under its captions", async () => {
+    const { client, reads } = openCall({});
+    const card = await screen.findByRole("link", { name: /Move-in package/ });
+    expect(card.getAttribute("href")).toBe(linkUrl());
+    expect(card.getAttribute("target")).toBe("_blank");
+    const captions = screen.getByRole("region", { name: "chat.voiceTranscript" });
+    expect(within(captions).getByRole("list", { name: "chat.packageLinks" })).toBeTruthy();
+    // Under the captions.
+    expect(within(captions).getByText("The link is in the chat window.").compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(reads).toEqual([{ token: "biz.call.signature" }]);
+    client.clear();
+  });
+
+  it("reads the links again after each answer from the backend, every 10 seconds while the call is live, and once after it ends", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const { client, reads, update } = openCall({});
+    await vi.waitFor(() => expect(reads).toHaveLength(1));
+    update({ backendAnswers: 1 });
+    await vi.waitFor(() => expect(reads).toHaveLength(2));
+    await act(async () => { vi.advanceTimersByTime(10_000); });
+    await vi.waitFor(() => expect(reads).toHaveLength(3));
+    update({ status: "ended" });
+    await vi.waitFor(() => expect(reads).toHaveLength(4));
+    await act(async () => { vi.advanceTimersByTime(30_000); });
+    expect(reads).toHaveLength(4);
+    // The card stays with the call's captions.
+    expect(screen.getByRole("link", { name: /Move-in package/ })).toBeTruthy();
+    client.clear();
+  });
+
+  it("shows no card for a link to anywhere else", async () => {
+    const { client, reads } = openCall({}, () => ({ links: [{ packageName: "Elsewhere", url: `https://evil.example/d/${"A".repeat(71)}` }] }));
+    await vi.waitFor(() => expect(reads).toHaveLength(1));
+    await screen.findByText("The link is in the chat window.");
+    expect(screen.queryByRole("list", { name: "chat.packageLinks" })).toBeNull();
+    client.clear();
+  });
+
+  it("reads none on a call that shows no links, nor before the call connects", async () => {
+    const { client, reads, update } = openCall({ linksToken: null });
+    await screen.findByText("The link is in the chat window.");
+    update({ backendAnswers: 1 });
+    update({ status: "connecting", transcript: [], linksToken: "biz.call.signature", backendAnswers: 0 });
+    await act(async () => { await Promise.resolve(); });
+    expect(reads).toEqual([]);
+    client.clear();
+  });
+});
+
 describe("widget call button", () => {
   it("shows a full-width Say Allo! button under the business name", async () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });

@@ -1,6 +1,6 @@
 {
   "page": {
-    "intro": "Paketi fajlova i linkova koje recepcioner daje pozivaocu ili posetiocu sajta koji ih zatraži. Recepcioner ponudi paket kada razgovor odgovara njegovom redu „Kada ponuditi”. U četu na sajtu prikaže link za preuzimanje paketa odmah u četu; u pozivu, ili kada posetilac zatraži imejl, potvrdi imejl adresu osobe, a paket stiže za nekoliko minuta sa linkom za preuzimanje fajlova.",
+    "intro": "Paketi fajlova i linkova koje recepcioner daje pozivaocu ili posetiocu sajta koji ih zatraži. Recepcioner ponudi paket kada razgovor odgovara njegovom redu „Kada ponuditi”. U četu na sajtu, i u pozivu započetom dugmetom za poziv u četu, prikaže link za preuzimanje paketa odmah u prozoru četa; u telefonskom pozivu, ili kada osoba zatraži imejl, potvrdi imejl adresu osobe, a paket stiže za nekoliko minuta sa linkom za preuzimanje fajlova.",
     "unavailable": "Informativni paketi nisu mogli da se učitaju. Ponovo učitajte stranicu da pokušate opet.",
     "view": "Prikaži",
     "views": {
@@ -79,7 +79,7 @@
     "testSent": "Proba je na putu ka adresi {{email}}.",
     "resent": "Paket je ponovo na putu.",
     "linkOff": "Link je isključen. Niko ne može da preuzme fajlove iz tog imejla.",
-    "linkOffChat": "Link je isključen. Niko ne može da preuzme fajlove preko linka iz tog četa.",
+    "linkOffChat": "Link je isključen. Niko više ne može da preuzme fajlove preko tog linka.",
     "dismissed": "Zahtev je odbačen. Ništa nije poslato."
   },
   "archive": {
@@ -134,7 +134,7 @@
     "offerWhenHint": "Jedan red, na primer: kada neko pita za dan useljenja, lift ili kućni red.",
     "notRead": "Recepcioneri ne čitaju fajlove da bi odgovarali na pitanja. Da bi odgovarali iz fajla, dodajte ga i u Znanje.",
     "chatLink": "Podeli link za preuzimanje u četu na sajtu",
-    "chatLinkHint": "Kada posetilac zatraži ovaj paket u četu na sajtu, recepcioner prikaže njegov link za preuzimanje odmah u četu, a imejlom ga šalje samo ako posetilac to zatraži. Isključite ovo da bi se paket slao samo imejlom.",
+    "chatLinkHint": "Kada posetilac zatraži ovaj paket u četu na sajtu, ili u pozivu započetom dugmetom za poziv u četu, recepcioner prikaže njegov link za preuzimanje odmah u prozoru četa, a imejlom ga šalje samo ako posetilac to zatraži. Isključite ovo da bi se paket slao samo imejlom.",
     "files": "Fajlovi i linkovi",
     "filesDescription": "Ono što osoba dobija, ovim redom. Dodajte samo materijal koji biste dali svakome ko pita.",
     "filesHint": "PDF, Word, PNG ili JPEG fajlovi do 25 MB svaki, ili https linkovi. Najviše {{count}} stavki.",
@@ -198,7 +198,7 @@
     "requiredNote": "Polja označena sa * su obavezna."
   },
   "sent": {
-    "intro": "Svaki imejl sa paketom i svaki link za preuzimanje prikazan u četu na sajtu: ko je dobio koji paket, iz kog poziva ili četa, i da li je stigao. Paket koji je pozivalac tražio, a nije dobio, ovde čeka tim. Slanja se čuvaju {{days}} dana.",
+    "intro": "Svaki imejl sa paketom i svaki link za preuzimanje prikazan u četu ili pozivu na sajtu: ko je dobio koji paket, iz kog poziva ili četa, i da li je stigao. Paket koji je pozivalac tražio, a nije dobio, ovde čeka tim. Slanja se čuvaju {{days}} dana.",
     "unavailable": "Evidencija poslatog nije mogla da se učita. Ponovo učitajte stranicu da pokušate opet.",
     "empty": "Još nema imejlova ni linkova sa paketima.",
     "more": "Prikaži još",
@@ -263,10 +263,10 @@
     "filter": {
       "all": "Svi imejlovi, linkovi i zahtevi",
       "requested": "Čeka tim ({{count}})",
-      "shared": "Linkovi podeljeni u četu"
+      "shared": "Linkovi podeljeni u četu i pozivima"
     },
     "emptyRequests": "Nijedan zahtev ne čeka tim.",
-    "emptyLinks": "Nijedan čet na sajtu još nije podelio link.",
+    "emptyLinks": "Nijedan čet ni poziv na sajtu još nije podelio link.",
     "noAddress": "Još nema adrese",
     "heardOnCall": "Čuta u pozivu, nije proverena",
     "linkInChat": "Prikazano u četu",

@@ -57,7 +57,7 @@ CodeQL (`codeql.yml`) runs beside it on pull requests into `main`, a release bra
 
 ## Keep a module small enough to read
 
-A file here may be 800 lines and a function 150, and `scripts/module-size-budget.json` records a ceiling for each of the 16 files and 47 functions already past that. The technical audit (AUDIT-013) found billing, calls and the v1 API, where a mistake costs money or a call, living in the hardest files in the repository to read, and named the cause: nothing pushed back, so every new operation landed where related code already was.
+A file here may be 800 lines and a function 150, and `scripts/module-size-budget.json` records a ceiling for each of the 13 files and 47 functions already past that. The technical audit (AUDIT-013) found billing, calls and the v1 API, where a mistake costs money or a call, living in the hardest files in the repository to read, and named the cause: nothing pushed back, so every new operation landed where related code already was.
 
 `scripts/module-size.test.ts` fails when a file or function crosses a threshold for the first time, and when a listed one grows past its ceiling. The ceilings only come down: when something shrinks, the test says so and `pnpm module-size:update` writes the smaller number. That is all the update does. It refuses to raise a ceiling or to add an entry, and writes nothing when anything has grown, so a ceiling raised on purpose is a hand edit of the file that a reviewer sees. Ceilings are rounded up to the next 25 lines, so an ordinary one-line fix in a long file is never a failing build; a feature that adds real length to one is.
 

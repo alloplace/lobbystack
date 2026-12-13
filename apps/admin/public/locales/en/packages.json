@@ -1,6 +1,6 @@
 {
   "page": {
-    "intro": "Packages of files and links your receptionist gives to a caller or website visitor who asks for them. The receptionist offers a package when a conversation matches its \"When to offer\" line. In the website chat it shows the package's download link right in the chat; on a call, or when a visitor asks for an email, it confirms the person's email address, and the package arrives within minutes with a link to download the files.",
+    "intro": "Packages of files and links your receptionist gives to a caller or website visitor who asks for them. The receptionist offers a package when a conversation matches its \"When to offer\" line. In the website chat, and on a call from its call button, it shows the package's download link right in the chat window; on a phone call, or when someone asks for an email, it confirms the person's email address, and the package arrives within minutes with a link to download the files.",
     "unavailable": "Info packages couldn't be loaded. Reload the page to try again.",
     "view": "Show",
     "views": {
@@ -76,7 +76,7 @@
     "testSent": "A test is on its way to {{email}}.",
     "resent": "The package is on its way again.",
     "linkOff": "The link is off. Nobody can download the files from that email.",
-    "linkOffChat": "The link is off. Nobody can download the files from that chat's link.",
+    "linkOffChat": "The link is off. Nobody can download the files from it any more.",
     "dismissed": "The request is dismissed. Nothing was sent."
   },
   "archive": {
@@ -131,7 +131,7 @@
     "offerWhenHint": "One line, for example: when someone asks about move-in day, the elevator or building rules.",
     "notRead": "Receptionists don't read the files to answer questions. To have them answer from a file, add it to Knowledge too.",
     "chatLink": "Share a download link in website chats",
-    "chatLinkHint": "When a visitor asks for this package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask. Turn this off to send it by email only.",
+    "chatLinkHint": "When a visitor asks for this package in the website chat, or on a call from the chat's call button, the receptionist shows its download link right in the chat window, and emails it only if they ask. Turn this off to send it by email only.",
     "files": "Files and links",
     "filesDescription": "What the person receives, in this order. Add only material you would hand anyone who asks.",
     "filesHint": "PDF, Word, PNG or JPEG files up to 25 MB each, or https links. Up to {{count}} items.",
@@ -195,7 +195,7 @@
     "requiredNote": "Fields marked * are required."
   },
   "sent": {
-    "intro": "Every package email, and every download link a website chat showed: who got which package, from which call or chat, and whether it arrived. A package a caller asked for and didn't get waits here for the team. Sends are kept for {{days}} days.",
+    "intro": "Every package email, and every download link a website chat or call showed: who got which package, from which call or chat, and whether it arrived. A package a caller asked for and didn't get waits here for the team. Sends are kept for {{days}} days.",
     "unavailable": "The Sent log couldn't be loaded. Reload the page to try again.",
     "empty": "No package emails or links yet.",
     "more": "Show more",
@@ -259,10 +259,10 @@
     "filter": {
       "all": "Every email, link and request",
       "requested": "Waiting for the team ({{count}})",
-      "shared": "Links shared in chats"
+      "shared": "Links shared in chats and calls"
     },
     "emptyRequests": "No request waits for the team.",
-    "emptyLinks": "No website chat has shared a link yet.",
+    "emptyLinks": "No website chat or call has shared a link yet.",
     "noAddress": "No address yet",
     "heardOnCall": "Heard on the call, not checked",
     "linkInChat": "Shown in the chat",

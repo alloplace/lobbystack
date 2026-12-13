@@ -151,6 +151,8 @@ const FORMATTERS: Record<string, Formatter> = {
   searchKnowledge: (_input, output) => knowledgeAnswer(output),
   // The address is masked, so a misheard one is never spelled out (infoPackages.ts). A refusal says why and what's next, which the agent words.
   sendInfoPackage: (_input, output) => (output.ok === true ? text(output.status) : undefined),
+  // A link shown in the chat window of a call from the website chat: where it is and until when, never the link itself.
+  shareInfoPackageLink: (_input, output) => (output.ok === true ? text(output.status) : undefined),
 };
 
 /** Tools whose successful result GPT-Live can speak without the agent rephrasing it. */

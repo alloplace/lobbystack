@@ -54,6 +54,16 @@ describe("a call's package emails", () => {
     }
   });
 
+  // docs/features/info-packages.md#show-a-link-during-a-website-call
+  it("says a link the call showed was shown in the chat window, with no address", async () => {
+    const link: PackageDelivery = { ...delivery, id: "l1", packageName: "Price list", status: "shared", recipientEmail: null, firstName: null };
+    await setup(() => Response.json({ deliveries: [link], nextCursor: null, retentionDays: 365 }));
+    expect(await screen.findByText("Price list")).toBeTruthy();
+    expect(screen.getByText(en.sent.linkInChat)).toBeTruthy();
+    expect(screen.queryByText(en.sent.noAddress)).toBeNull();
+    expect(screen.getByText(en.sent.status.shared)).toBeTruthy();
+  });
+
   it("lists a package the caller asked for and didn't get, with Send for everyone but viewers", async () => {
     const request: PackageDelivery = { ...delivery, id: "r1", packageName: "Price list", status: "requested", sentAt: null, recipientEmail: null, firstName: null };
     const page = () => Response.json({ deliveries: [request, delivery], nextCursor: null, retentionDays: 365, waiting: 1 });

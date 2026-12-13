@@ -168,6 +168,7 @@
   "0171_info_package_kept_counts.sql": "f2a8e6a5bd25d44a57ffbd1b13cc42abf65066fe56b977f68a281f95ddf3e41e",
   "0172_scheduler_connections.sql": "a60e55d37429d5e5dd6a7d0f5977a02d4ac69709ef7ccf6290a795bf7f494d4c",
   "0173_info_package_chat_links.sql": "4b9acdb43c92455b485054b32c2a15f141b1694590172ce64b8c15ae2b5c9486",
+  "0174_info_package_call_links.sql": "d98f49f4556f52b885e81c4c4926138ee0d69d4fa83166b4ba55049c6c3b53b3",
   "generated/0000_noisy_weapon_omega.sql": "faf67061a09ff1ea18aa3f660e71d4e00e3ba6fb4ef97c91d5881b44df4a7af9",
   "generated/0001_wet_mauler.sql": "02548b98bde85f9358272d1a996b5523d708c5899468e50ba906e8dc7c1a3886"
 }
