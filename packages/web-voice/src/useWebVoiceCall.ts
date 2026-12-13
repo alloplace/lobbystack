@@ -229,6 +229,27 @@ function requestSessionEnd(endpoint: string, session: StartedSession): void {
   }).catch(() => undefined);
 }
 
+// What a refused start throws: the server's code, such as
+// web_voice_rate_limited, which getWebVoiceErrorKey reads, else its message.
+async function startRefused(response: Response): Promise<Error> {
+  const detail = await response
+    .json()
+    .then((body: unknown) => {
+      if (typeof body !== "object" || body === null) {
+        return null;
+      }
+      if ("code" in body && typeof body.code === "string") {
+        return body.code;
+      }
+      if ("error" in body && typeof body.error === "string") {
+        return body.error;
+      }
+      return null;
+    })
+    .catch(() => null);
+  return new Error(detail ?? "The AI receptionist is unavailable right now.");
+}
+
 async function fetchWithTimeout(
   input: RequestInfo | URL,
   init: RequestInit = {},
@@ -615,26 +636,7 @@ export function useWebVoiceCall({
         }),
       });
 
-      if (!response.ok) {
-        const detail = await response
-          .json()
-          .then((body: unknown) => {
-            if (typeof body !== "object" || body === null) {
-              return null;
-            }
-            if ("code" in body && typeof body.code === "string") {
-              return body.code;
-            }
-            if ("error" in body && typeof body.error === "string") {
-              return body.error;
-            }
-            return null;
-          })
-          .catch(() => null);
-        throw new Error(
-          detail ?? "The AI receptionist is unavailable right now.",
-        );
-      }
+      if (!response.ok) throw await startRefused(response);
 
       const payload = (await response.json()) as StartedSession & { sdp: string; greeting?: unknown; linksToken?: unknown };
       const session = { sessionId: payload.sessionId, endToken: payload.endToken };

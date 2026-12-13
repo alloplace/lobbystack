@@ -87,7 +87,8 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
 vi.mock("@lobbystack/jobs", async (original) => ({ ...(await original<typeof import("@lobbystack/jobs")>()), renewVoicePresenceGateway: vi.fn(async () => undefined), updateVoicePresence: vi.fn(async () => undefined) }));
 vi.mock("openai", () => ({ default: class { live = { sessions: { hangup: mocks.hangup } }; } }));
 
-import { createLiveCallHandler, liveDrainTimeoutMs, parseAttachRequest, providerSeconds, RELEASE_ATTACH_LOCK, RENEW_ATTACH_LOCK } from "./liveCalls";
+import { parseAttachRequest } from "./liveAttachRequest";
+import { createLiveCallHandler, liveDrainTimeoutMs, providerSeconds, RELEASE_ATTACH_LOCK, RENEW_ATTACH_LOCK } from "./liveCalls";
 
 /** The JSON lines a console spy received. */
 function logLines(spy: { mock: { calls: unknown[][] } }): Array<Record<string, unknown>> {

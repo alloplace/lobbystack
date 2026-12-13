@@ -1,8 +1,6 @@
 {
   "files": {
-    "apps/admin/src/components/widget/widget-chat-client.tsx": 875,
     "apps/worker/src/handlers.ts": 1350,
-    "apps/worker/src/liveCalls.ts": 825,
     "packages/agent-core/src/live/callController.ts": 1850,
     "packages/cli/src/onboard.ts": 975,
     "packages/db/src/schema/index.ts": 2675,
@@ -62,7 +60,7 @@
     "packages/providers/src/stripe/fake/catalog.ts#fakeCatalog": 225,
     "packages/web-voice/src/AuraVoiceOrb.tsx#(anonymous 1)": 225,
     "packages/web-voice/src/AuraVoiceOrb.tsx#AuraVoiceOrb": 350,
-    "packages/web-voice/src/useWebVoiceCall.ts#startCall": 275,
+    "packages/web-voice/src/useWebVoiceCall.ts#startCall": 250,
     "packages/web-voice/src/useWebVoiceCall.ts#useWebVoiceCall": 425
   }
 }

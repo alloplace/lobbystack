@@ -167,6 +167,47 @@ describe("useWebVoiceCall", () => {
   });
 });
 
+describe("a refused start", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // The server's code names what went wrong, such as the call limits; a body
+  // that isn't JSON leaves the call unavailable.
+  it.each([
+    [Response.json({ code: "web_voice_rate_limited", error: "Too many calls." }, { status: 429 }), "rateLimited"],
+    [Response.json({ error: "voice_unavailable" }, { status: 503 }), "unavailable"],
+    [new Response("Bad gateway", { status: 502 }), "unavailable"],
+    [Response.json({ code: 7 }, { status: 500 }), "unavailable"],
+  ] as const)("ends the call in an error the widget can name (%#)", async (response, errorKey) => {
+    const peerConnectionInstance = {
+      addTrack: vi.fn(),
+      close: vi.fn(),
+      connectionState: "new",
+      createDataChannel: vi.fn(() => ({ readyState: "connecting", send: vi.fn(), onmessage: null })),
+      createOffer: vi.fn(async () => ({ sdp: "offer-sdp" })),
+      iceGatheringState: "complete",
+      localDescription: { sdp: "offer-sdp" },
+      setLocalDescription: vi.fn(async () => undefined),
+      setRemoteDescription: vi.fn(async () => undefined),
+    } as unknown as RTCPeerConnection;
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    vi.stubGlobal("RTCPeerConnection", vi.fn(function () { return peerConnectionInstance; }));
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia: vi.fn(async () => createMockMediaStream(vi.fn())) } });
+
+    let controls: HookControls | null = null;
+    render(createElement(HookHarness, { endpoint: "https://app.example.com/api/voice/live/session", onReady: (next) => { controls = next; } }));
+    await waitFor(() => expect(controls).not.toBeNull());
+    await act(async () => {
+      await controls!.startCall();
+    });
+
+    expect(controls!.status).toBe("error");
+    expect(controls!.errorKey).toBe(errorKey);
+    expect(peerConnectionInstance.setRemoteDescription).not.toHaveBeenCalled();
+  });
+});
+
 describe("live captions", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
