@@ -19,8 +19,9 @@ import { createInfoPackageLinkToken } from "./tokens";
 // paused, the plan with package emails, the contact not blocked), and the
 // package must let chats show its link. A chat shares each package's link
 // once: asking again gives the same link, renewed when it expired, unless the
-// team turned it off. No email goes out, so no email limit and no plan
-// allowance counts it.
+// team turned it off. A renewed link is kept as long as one asked for then,
+// so the privacy sweep never deletes a link that still works. No email goes
+// out, so no email limit and no plan allowance counts it.
 
 export type InfoPackageChatLinkRequest = {
   businessId: string;
@@ -51,7 +52,7 @@ const refused = (reason: InfoPackageLinkRefusal): InfoPackageChatLinkOutcome => 
 type ChatLinkInput = InfoPackageChatLinkRequest & { contactId?: string | null | undefined };
 
 async function sharedLink(tx: DatabaseTransaction, input: Pick<ChatLinkInput, "businessId" | "packageId" | "conversationId">) {
-  const [row] = await tx.select({ id: infoPackageDeliveries.id, packageName: infoPackageDeliveries.packageName, linkVersion: infoPackageDeliveries.linkVersion, linkExpiresAt: infoPackageDeliveries.linkExpiresAt, linkDisabledAt: infoPackageDeliveries.linkDisabledAt })
+  const [row] = await tx.select({ id: infoPackageDeliveries.id, packageName: infoPackageDeliveries.packageName, linkVersion: infoPackageDeliveries.linkVersion, linkExpiresAt: infoPackageDeliveries.linkExpiresAt, linkDisabledAt: infoPackageDeliveries.linkDisabledAt, retentionUntil: infoPackageDeliveries.retentionUntil })
     .from(infoPackageDeliveries)
     .where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.conversationId, input.conversationId), eq(infoPackageDeliveries.packageId, input.packageId), eq(infoPackageDeliveries.status, "shared"), isNull(infoPackageDeliveries.erasedAt)))
     .limit(1);
@@ -78,14 +79,16 @@ export async function shareInfoPackageLinkInTransaction(tx: DatabaseTransaction,
     if (contact?.blockedAt) return refused("blocked");
   }
   const linkExpiresAt = new Date(now.getTime() + found.linkDays * DAY_MS);
+  const retentionUntil = new Date(now.getTime() + limits.retentionDays * DAY_MS);
   const token = (row: { id: string; linkVersion: number }) => createInfoPackageLinkToken({ businessId: input.businessId, deliveryId: row.id, linkVersion: row.linkVersion });
   const again = async (): Promise<InfoPackageChatLinkOutcome | null> => {
     const existing = await sharedLink(tx, input);
     if (!existing) return null;
     if (existing.linkDisabledAt) return refused("link_off");
-    // A link past its days opens again for as long as a new one would.
+    // A link past its days opens again for as long as a new one would, and is kept as long as one.
     if (existing.linkExpiresAt.getTime() <= now.getTime()) {
-      await tx.update(infoPackageDeliveries).set({ linkExpiresAt, updatedAt: now }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, existing.id)));
+      const keptUntil = existing.retentionUntil > retentionUntil ? existing.retentionUntil : retentionUntil;
+      await tx.update(infoPackageDeliveries).set({ linkExpiresAt, retentionUntil: keptUntil, updatedAt: now }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, existing.id)));
       return { status: "shared", deliveryId: existing.id, packageName: existing.packageName, token: token(existing), expiresAt: linkExpiresAt, again: true };
     }
     return { status: "shared", deliveryId: existing.id, packageName: existing.packageName, token: token(existing), expiresAt: existing.linkExpiresAt, again: true };
@@ -106,7 +109,7 @@ export async function shareInfoPackageLinkInTransaction(tx: DatabaseTransaction,
     locale: normalizeInterfaceLocale(input.locale) ?? "en",
     status: "shared",
     linkExpiresAt,
-    retentionUntil: new Date(now.getTime() + limits.retentionDays * DAY_MS),
+    retentionUntil,
     createdAt: now,
     updatedAt: now,
   }).onConflictDoNothing().returning({ id: infoPackageDeliveries.id, linkVersion: infoPackageDeliveries.linkVersion });

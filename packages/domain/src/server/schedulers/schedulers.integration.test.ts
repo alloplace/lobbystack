@@ -11,6 +11,7 @@ import { bookAppointment, cancelAppointment, checkAvailability } from "../bookin
 import { queueUnsyncedAppointmentSyncs } from "../calendar";
 import { assignStaffToService, replaceServiceStaffInTransaction } from "../catalog";
 import type { DomainContext } from "../context";
+import { runIdempotent } from "../publicApi/idempotency";
 import { bookForCaller, findOpenings } from "../receptionistActions";
 import { clearSchedulerOpenTimesCache } from "./booking";
 import { connectScheduler, disconnectScheduler, listSchedulerConnections, saveSchedulerLinks, schedulerLinkOptions } from "./connections";
@@ -58,6 +59,37 @@ function asRole(tx: DatabaseTransaction, role: "lobbystack_app" | "lobbystack_wo
       });
     },
   }) as unknown as Database;
+}
+
+/**
+ * The database as `db` sees it, refusing every change to `table` in the
+ * transactions the domain opens, as when a write fails on its way.
+ */
+function refusingUpdates(db: Database, table: unknown): Database {
+  return new Proxy(db, {
+    get(target, property, receiver) {
+      if (property !== "transaction") return Reflect.get(target, property, receiver);
+      const transaction = target.transaction.bind(target) as (...args: unknown[]) => Promise<unknown>;
+      return async (callback: (inner: DatabaseTransaction) => Promise<unknown>, ...rest: unknown[]) => await transaction(async (inner: DatabaseTransaction) => await callback(new Proxy(inner, {
+        get(innerTarget, innerProperty, innerReceiver) {
+          if (innerProperty !== "update") return Reflect.get(innerTarget, innerProperty, innerReceiver);
+          return (updated: unknown) => {
+            if (updated === table) throw new Error("The database refused the change.");
+            return innerTarget.update(updated as never);
+          };
+        },
+      })), ...rest);
+    },
+  }) as unknown as Database;
+}
+
+/** An API request with an Idempotency-Key that fails after `work`, so its transaction rolls back. */
+async function failedApiRequest(context: DomainContext, businessId: string, work: (transactional: DomainContext) => Promise<unknown>) {
+  const scope = { businessId, apiKeyId: "api-key", operation: "test", key: randomUUID() };
+  await expect(runIdempotent(context, scope, "hash", async (transactional) => {
+    await work(transactional);
+    throw new Error("The request failed after its work.");
+  })).rejects.toThrow("The request failed after its work.");
 }
 
 const timezone = "America/Toronto";
@@ -290,6 +322,84 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
     });
   });
 
+  it("cancels the scheduler's booking when the API request that made it doesn't commit, and keeps it when it does", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      await link(await connect());
+      const [startsAt, later] = [at(1, 9), at(1, 10)];
+      fake.state.open = [startsAt, later];
+      const booking = (time: string) => ({ businessId, serviceId, startsAt: time, timezone, contactPhone: "+14165550100", contactName: "Ana", sourceChannel: "api" });
+      await failedApiRequest(worker, businessId, async (transactional) => await bookAppointment(transactional, booking(startsAt)));
+      expect(fake.calls("book")).toEqual([expect.objectContaining({ startsAt })]);
+      expect(fake.calls("cancel")).toEqual([expect.objectContaining({ bookingId: "booking-1" })]);
+      expect(fake.bookings.get("booking-1")?.status).toBe("cancelled");
+      expect(await tx.select().from(appointments).where(eq(appointments.businessId, businessId))).toEqual([]);
+
+      const scope = { businessId, apiKeyId: "api-key", operation: "test", key: randomUUID() };
+      await runIdempotent(worker, scope, "hash", async (transactional) => ({ status: 201, body: await bookAppointment(transactional, booking(later)) }));
+      expect(fake.calls("cancel")).toHaveLength(1);
+      expect(fake.bookings.get("booking-2")?.status).toBe("confirmed");
+    });
+  });
+
+  it("cancels the new Calendly booking when the copy can't take the move, so the person keeps the old one", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect, link, book } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      await link(await connect());
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
+      const refusing: DomainContext = { ...worker, db: refusingUpdates(worker.db, appointments) };
+      await expect(rescheduleSchedulerCopy(refusing, { businessId, appointmentId, startsAt: later, change: { source: "caller" } })).rejects.toThrow("The database refused the change.");
+      expect(fake.calls("book").at(-1)).toMatchObject({ startsAt: later });
+      expect(fake.calls("cancel")).toEqual([expect.objectContaining({ bookingId: "booking-2" })]);
+      expect(fake.bookings.get("booking-1")?.status).toBe("confirmed");
+      const [copy] = await tx.select().from(appointments).where(eq(appointments.id, appointmentId));
+      expect(copy?.startsAt.toISOString()).toBe(startsAt);
+      expect((await outbox(tx, businessId, "calendar.syncAppointment")).filter((message) => (message.payload as { action?: string }).action === "cancelReplaced")).toEqual([]);
+    });
+  });
+
+  it("cancels Calendly's new booking when the API request that moved it doesn't commit, and leaves Cal.com's move for the copy to follow", async () => {
+    await rollbackTest(async (tx) => {
+      const calendly = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      await calendly.link(await calendly.connect());
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      calendly.fake.state.open = [startsAt, later];
+      const first = await calendly.book(startsAt, { contactEmail: "ana@example.invalid" });
+      await failedApiRequest(calendly.worker, calendly.businessId, async (transactional) => await rescheduleSchedulerCopy(transactional, { businessId: calendly.businessId, appointmentId: first.appointmentId, startsAt: later, change: { source: "caller" } }));
+      expect(calendly.fake.calls("cancel")).toEqual([expect.objectContaining({ bookingId: "booking-2" })]);
+      expect(calendly.fake.bookings.get("booking-1")?.status).toBe("confirmed");
+      const [kept] = await tx.select().from(appointments).where(eq(appointments.id, first.appointmentId));
+      expect(kept?.startsAt.toISOString()).toBe(startsAt);
+
+      // Cal.com moved the booking in place: undoing it would leave the person with none.
+      const calcom = await seed(tx);
+      await calcom.link(await calcom.connect());
+      calcom.fake.state.open = [startsAt, later];
+      const second = await calcom.book(startsAt);
+      await failedApiRequest(calcom.worker, calcom.businessId, async (transactional) => await rescheduleSchedulerCopy(transactional, { businessId: calcom.businessId, appointmentId: second.appointmentId, startsAt: later, change: { source: "caller" } }));
+      expect(calcom.fake.calls("cancel")).toEqual([]);
+      await syncSchedulerAppointment(calcom.worker, { businessId: calcom.businessId, appointmentId: second.appointmentId, payload: { appointmentId: second.appointmentId, action: "follow" } });
+      const [followed] = await tx.select().from(appointments).where(eq(appointments.id, second.appointmentId));
+      expect(followed?.startsAt.toISOString()).toBe(later);
+    });
+  });
+
+  it("refuses a move as the scheduler not answering, not as a time that's taken", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect, link, book } = await seed(tx);
+      await link(await connect());
+      const [startsAt, later] = [at(2, 9), at(2, 13)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt);
+      fake.scheduler.listOpenTimes = async () => { throw new SchedulerError("unavailable", "Cal.com didn't answer."); };
+      const refusal = await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: later, change: { source: "caller" } }).catch((error: unknown) => error);
+      expect(refusal).toMatchObject({ reason: "scheduler_unavailable" });
+      expect((refusal as Error).message).not.toMatch(/no longer available/);
+    });
+  });
+
   it("reads upcoming copies again every six hours, spaced out, and sets up a missing webhook", async () => {
     await rollbackTest(async (tx) => {
       const { businessId, fake, worker, connect, link, book } = await seed(tx);
@@ -472,6 +582,24 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(fake.calls("cancel")).toEqual([]);
       const [copy] = await tx.select().from(appointments).where(eq(appointments.id, appointmentId));
       expect(copy?.calendarSyncState).toBe("failed");
+    });
+  });
+
+  it("shows as failed a Calendly move whose old booking can't be cancelled once Calendly was disconnected", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, userId, fake, worker, dashboard, connect, link, book } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      const connectionId = await connect();
+      await link(connectionId);
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
+      await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: later, change: { source: "caller" } });
+      const replaced = (await outbox(tx, businessId, "calendar.syncAppointment")).map((message) => message.payload as Record<string, unknown>).find((payload) => payload.action === "cancelReplaced");
+      await disconnectScheduler(dashboard, { userId, businessId, connectionId });
+      await expect(syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced! })).resolves.toMatchObject({ status: "skipped" });
+      expect(fake.calls("cancel")).toEqual([]);
+      const [copy] = await tx.select().from(appointments).where(eq(appointments.id, appointmentId));
+      expect(copy).toMatchObject({ status: "confirmed", calendarSyncState: "failed" });
     });
   });
 

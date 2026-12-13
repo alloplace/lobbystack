@@ -108,9 +108,19 @@ export async function syncAppointmentCalendar(dependencies: Dependencies, input:
 }
 
 export async function reconcileBusinessCalendar(dependencies: Dependencies, businessId: string): Promise<JobResult> {
-  // Each connected scheduler's copies are read again here too, every six hours.
-  const repaired = await repairSchedulerConnections(dependencies.domain, { businessId });
-  if (!dependencies.calendar) return { status: repaired ? "completed" : "skipped", entityId: businessId };
+  // Each connected scheduler's copies are read again here too, every six hours. A repair that
+  // fails leaves the calendars' busy times to sync, and fails the job after them, to run again.
+  let repaired = 0;
+  let repairFailure: { error: unknown } | undefined;
+  try {
+    repaired = await repairSchedulerConnections(dependencies.domain, { businessId });
+  } catch (error) {
+    repairFailure = { error };
+  }
+  if (!dependencies.calendar) {
+    if (repairFailure) throw repairFailure.error;
+    return { status: repaired ? "completed" : "skipped", entityId: businessId };
+  }
   // The business's time zone places all-day events where a provider gives only their dates.
   const connections = await withBusinessTransaction(dependencies.domain.db, { businessId, actorType: "worker" }, async (tx) => tx.select({ id: calendarConnections.id, calendarId: calendarConnections.selectedCalendarId, staffId: calendarConnections.staffId, status: calendarConnections.status, provider: calendarConnections.provider, timezone: businesses.timezone }).from(calendarConnections).innerJoin(businesses, eq(businesses.id, calendarConnections.businessId)).where(and(eq(calendarConnections.businessId, businessId), ne(calendarConnections.status, "disconnected"))));
   let synced = 0;
@@ -134,6 +144,7 @@ export async function reconcileBusinessCalendar(dependencies: Dependencies, busi
       failures++;
     }
   }
+  if (repairFailure) throw repairFailure.error;
   if (failures) throw new Error(`Calendar synchronization failed for ${failures} connection(s).`);
   return { status: synced ? "completed" : "skipped", entityId: `${businessId}:${synced}` };
 }

@@ -6,7 +6,7 @@ import { billingAccounts, conversations, infoPackageDeliveries, infoPackageSetti
 
 import { getInfoPackageEmailForApi, listInfoPackageEmailsForApi, readInfoPackageEmailsApiFilter } from "../publicApi/packages";
 import { shareInfoPackageLinkForConversation, type InfoPackageChatLinkOutcome, type InfoPackageChatLinkRequest } from "./chatLinks";
-import { getInfoPackageDeliveryInTransaction, listInfoPackageDeliveriesInTransaction, openInfoPackageLinkInTransaction, resendInfoPackageDeliveryInTransaction, turnOffInfoPackageLinkInTransaction } from "./deliveries";
+import { deleteExpiredInfoPackageDeliveriesInTransaction, getInfoPackageDeliveryInTransaction, listInfoPackageDeliveriesInTransaction, openInfoPackageLinkInTransaction, resendInfoPackageDeliveryInTransaction, turnOffInfoPackageLinkInTransaction } from "./deliveries";
 import { activePackage, asWorker, chat, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, worker, type Conversation, type Seeded } from "./fixtures.testing";
 import { deleteInfoPackageInTransaction, getInfoPackageInTransaction, setInfoPackageStatusInTransaction, updateInfoPackageInTransaction } from "./library";
 import { infoPackageEmailsThisMonth } from "./sendCounts";
@@ -108,6 +108,29 @@ describe.skipIf(!client)("a package's link in a website chat", () => {
       // Another chat still gets its own link.
       const other = shared(await share(tx, maple, movein, await chat(tx, maple), now));
       expect(other.deliveryId).not.toBe(first.deliveryId);
+    });
+  });
+
+  it("keeps a link opened again for a year from then, so the privacy sweep never deletes one that still works", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const movein = await activePackage(tx, maple);
+      const where = await chat(tx, maple);
+      const now = new Date();
+      // Shared 340 days ago on a paid plan: kept 365 days, so 25 more, and expired long since.
+      const first = shared(await share(tx, maple, movein, where, new Date(now.getTime() - 340 * DAY_MS)));
+      const renewed = shared(await share(tx, maple, movein, where, now));
+      expect(renewed).toMatchObject({ deliveryId: first.deliveryId, expiresAt: new Date(now.getTime() + 30 * DAY_MS) });
+      const sweep = async (at: Date) => await asWorker(tx, maple.businessId, (scoped) => deleteExpiredInfoPackageDeliveriesInTransaction(scoped, { businessId: maple.businessId, now: at }));
+      const token = { businessId: maple.businessId, deliveryId: first.deliveryId, linkVersion: 1 };
+
+      const day29 = new Date(now.getTime() + 29 * DAY_MS);
+      expect(await sweep(day29)).toBe(0);
+      expect(await asWorker(tx, maple.businessId, (scoped) => openInfoPackageLinkInTransaction(scoped, token, day29))).toMatchObject({ state: "open", via: "chat" });
+      // Past its link's days, the Sent log still shows it, as a link asked for that day.
+      expect(await sweep(new Date(now.getTime() + 31 * DAY_MS))).toBe(0);
+      expect(await rows(tx, maple.businessId)).toHaveLength(1);
+      expect(await sweep(new Date(now.getTime() + 366 * DAY_MS))).toBe(1);
     });
   });
 
