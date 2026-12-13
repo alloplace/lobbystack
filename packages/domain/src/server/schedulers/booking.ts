@@ -211,7 +211,9 @@ export type SchedulerBookingInput = {
  * and the scheduler's ids. bookAppointment, which routes here, has checked
  * the user. The scheduler confirms and reminds by email, so the copy queues
  * no texts. A copy that can't be recorded cancels the scheduler's booking,
- * so nobody holds a time LobbyStack doesn't know about.
+ * so nobody holds a time LobbyStack doesn't know about, and so does a copy
+ * recorded on a transaction that then doesn't commit, as an API request's
+ * with an Idempotency-Key (`onRollback`).
  */
 export async function bookInScheduler(context: DomainContext, route: SchedulerRoute, input: SchedulerBookingInput): Promise<{ appointmentId: string; contactId: string; staffId: string; bookedIn: SchedulerRoute["provider"] }> {
   if (input.preferredStaffId) throw new BookingUnavailableError("no_staff", `${schedulerLabel(route.provider)} picks who takes this service, so it can't be booked with a staff member.`);
@@ -241,12 +243,20 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
     booking = found;
   }
   forgetSchedulerOpenTimes(route.connectionId);
+  const made = booking;
+  const cancelThere = async () => {
+    await withSchedulerToken(context, target(route, input.businessId), async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason: "The booking could not be completed." })).catch(() => undefined);
+    forgetSchedulerOpenTimes(route.connectionId);
+  };
+  let copy: Awaited<ReturnType<typeof recordSchedulerCopy>>;
   try {
-    return { ...await recordSchedulerCopy(context, route, input, booking, email), bookedIn: route.provider };
+    copy = await recordSchedulerCopy(context, route, input, booking, email);
   } catch (error) {
-    await withSchedulerToken(context, target(route, input.businessId), async (client, accessToken) => await client.cancel({ accessToken, bookingId: booking.id, reason: "The booking could not be completed." })).catch(() => undefined);
+    await cancelThere();
     throw error;
   }
+  context.onRollback?.(cancelThere);
+  return { ...copy, bookedIn: route.provider };
 }
 
 /**

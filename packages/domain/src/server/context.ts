@@ -21,4 +21,13 @@ export type DomainContext = {
    * outlasts a rollback. Without it, `db` is used, as in the worker and calls.
    */
   workerDb?: Database;
+  /**
+   * Set where `db` is a transaction that commits after the domain's work
+   * returns, as an API request with an Idempotency-Key's
+   * (publicApi/idempotency.ts): work done outside the database, such as a
+   * booking made in a scheduler, gives here how to undo it, and it is undone
+   * when that transaction doesn't commit. Elsewhere each transaction commits
+   * as it ends, and nothing is undone.
+   */
+  onRollback?: (undo: () => Promise<void>) => void;
 };

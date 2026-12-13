@@ -60,6 +60,17 @@ it("checks the business's schedulers on every reconcile, with or without mirrore
   await expect(reconcileBusinessCalendar({ domain: dependencies.domain }, "business")).resolves.toEqual({ status: "skipped", entityId: "business" });
 });
 
+it("syncs the calendars' busy times when the schedulers' repair fails, and fails the job after them", async () => {
+  batches = [[{ id: "first", calendarId: "one", staffId: null, status: "connected", provider: "google", timezone: "America/Toronto" }]];
+  mocks.repair.mockRejectedValueOnce(new Error("The scheduler repair failed."));
+  await expect(reconcileBusinessCalendar(dependencies, "business")).rejects.toThrow("The scheduler repair failed.");
+  expect(mocks.busy).toHaveBeenCalledWith(dependencies.domain, expect.objectContaining({ connectionId: "first", calendarId: "one", markSynced: true }));
+  expect(mocks.backfill).toHaveBeenCalledWith(dependencies.domain, { businessId: "business", connectionId: "first" });
+  // Without mirrored calendars, the repair's error is the job's.
+  mocks.repair.mockRejectedValueOnce(new Error("The scheduler repair failed."));
+  await expect(reconcileBusinessCalendar({ domain: dependencies.domain }, "business")).rejects.toThrow("The scheduler repair failed.");
+});
+
 it("rereads durable cancellation state and deletes instead of rewriting the event", async () => {
   batches = [[appointment], [{ ...appointment, status: "canceled" }]];
   await expect(syncAppointmentCalendar(dependencies, { businessId: "business", appointmentId: "appointment" })).resolves.toMatchObject({ status: "completed" });

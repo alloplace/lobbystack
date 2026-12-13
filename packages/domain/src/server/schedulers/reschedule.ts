@@ -33,7 +33,10 @@ async function oneMoveAtATime<T>(key: string, move: () => Promise<T>): Promise<T
  * Moves a copy of a scheduler's booking, in the scheduler first. Cal.com
  * moves it in place. Calendly has no move, so it books the new time for the
  * same person and then cancels the old booking: the person is never left
- * without one.
+ * without one. A copy that then can't take the move, or takes it on a
+ * transaction that doesn't commit (`onRollback`), cancels Calendly's new
+ * booking and keeps the old one; Cal.com's move stays, and the copy follows
+ * it from the webhook or the six-hourly repair (sync.ts).
  *
  * Undefined when the appointment isn't a live copy, so the caller moves it in
  * LobbyStack; null when the caller's number or verification doesn't match.
@@ -88,7 +91,7 @@ async function moveCopy(context: DomainContext, input: Parameters<typeof resched
   // The booking's own time counts as open, where the scheduler can say so, for a move that overlaps it.
   const when = { businessId, startsAt: startsAt.toISOString(), timezone: row.timezone, rescheduleBookingId: row.bookingId };
   const check = await checkSchedulerTime(context, route, { ...when, fresh: true });
-  if (!check.slots.length) throw new BookingUnavailableError(check.reason ?? "taken", "That appointment time is no longer available.");
+  if (!check.slots.length) throw new BookingUnavailableError(check.reason ?? "taken", check.reason === "scheduler_unavailable" ? `${label} can't move this booking now.` : "That appointment time is no longer available.");
   const target = { businessId, connectionId: row.connectionId, provider: row.provider };
   let booking: SchedulerBooking;
   let replaced = false;
@@ -105,20 +108,33 @@ async function moveCopy(context: DomainContext, input: Parameters<typeof resched
     throw await schedulerRefusal(context, route, when, error);
   }
   forgetSchedulerOpenTimes(row.connectionId);
-  const moved = await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => {
-    // The scheduler moved it: the copy follows whether or not the verification is still there to use.
-    await verified(tx, false);
-    const audit = changeAudit(input.change);
-    const updated = await moveSchedulerCopyInTransaction(tx, { businessId, appointmentId, booking, audit });
-    if (updated && replaced) {
-      await enqueueOutbox(tx, { topic: "calendar.syncAppointment", businessId, aggregateType: "appointment", aggregateId: appointmentId, dedupeKey: `appointment:${appointmentId}:scheduler:replaced:${idDigest(row.bookingId)}`, payload: { appointmentId, action: "cancelReplaced", bookingId: row.bookingId } });
-    }
-    return updated;
-  });
+  const made = booking;
+  const cancelNew = async (reason: string) => {
+    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason })).catch(() => undefined);
+    forgetSchedulerOpenTimes(row.connectionId);
+  };
+  let moved: { revision: number } | null;
+  try {
+    moved = await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => {
+      // The scheduler moved it: the copy follows whether or not the verification is still there to use.
+      await verified(tx, false);
+      const audit = changeAudit(input.change);
+      const updated = await moveSchedulerCopyInTransaction(tx, { businessId, appointmentId, booking: made, audit });
+      if (updated && replaced) {
+        await enqueueOutbox(tx, { topic: "calendar.syncAppointment", businessId, aggregateType: "appointment", aggregateId: appointmentId, dedupeKey: `appointment:${appointmentId}:scheduler:replaced:${idDigest(row.bookingId)}`, payload: { appointmentId, action: "cancelReplaced", bookingId: row.bookingId } });
+      }
+      return updated;
+    });
+  } catch (error) {
+    // The copy keeps the old booking, which nothing cancels now, so Calendly's new one goes.
+    if (replaced) await cancelNew("The move could not be completed.");
+    throw error;
+  }
   if (!moved) {
     // Cancelled here while the scheduler moved it: nothing holds the new booking, so it goes too.
-    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: booking.id, reason: "The appointment was cancelled." })).catch(() => undefined);
+    await cancelNew("The appointment was cancelled.");
     return null;
   }
-  return { appointmentId, serviceId: row.serviceId, startsAt: new Date(booking.startsAt), endsAt: new Date(booking.endsAt) };
+  if (replaced) context.onRollback?.(async () => await cancelNew("The move could not be completed."));
+  return { appointmentId, serviceId: row.serviceId, startsAt: new Date(made.startsAt), endsAt: new Date(made.endsAt) };
 }

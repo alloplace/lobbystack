@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { and, eq, lt } from "drizzle-orm";
 
-import { idempotencyKeys, withBusinessTransaction, type Database } from "@lobbystack/db";
+import { idempotencyKeys, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { PUBLIC_API_IDEMPOTENCY_TTL_HOURS } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
@@ -18,6 +18,12 @@ import { invalidRequest, PublicApiError } from "./errors";
 // commit rolls back both, so a retry runs again; after commit, a retry replays
 // the stored response. A concurrent retry waits on the uncommitted key row and
 // then replays. Error responses are not stored.
+//
+// Work the request does outside the database, such as a booking made in Cal.com
+// or Calendly, doesn't roll back with it: the domain hands over how to undo it
+// (`onRollback`), and it is undone when the transaction doesn't commit, or
+// before the transaction runs the request again after a deadlock, so a retry
+// never leaves a booking nobody holds.
 
 export type IdempotencyScope = { businessId: string; apiKeyId: string; operation: string; key: string };
 export type StoredResponse = { status: number; body: unknown };
@@ -66,7 +72,10 @@ function scopeName(scope: IdempotencyScope): string {
  * Runs `run` once per Idempotency-Key. `run` receives a context bound to the
  * transaction that also records the key, and must do all of its writes
  * through that context. Its `workerDb` is outside that transaction, for the
- * scheduler tokens and connection marks that must outlast a rollback.
+ * scheduler tokens and connection marks that must outlast a rollback, and its
+ * `onRollback` takes how to undo work done outside the database, which runs,
+ * last first, when the transaction doesn't commit. An undo that fails is let
+ * go: the request's own error is the one that counts.
  */
 export async function runIdempotent(
   context: DomainContext,
@@ -74,23 +83,45 @@ export async function runIdempotent(
   requestHash: string,
   run: (transactional: DomainContext) => Promise<StoredResponse>,
 ): Promise<{ replayed: boolean; response: StoredResponse }> {
-  return await withBusinessTransaction(context.db, { businessId: scope.businessId, actorType: "worker" }, async (tx) => {
-    const scopeValue = scopeName(scope);
-    const match = and(eq(idempotencyKeys.scope, scopeValue), eq(idempotencyKeys.key, scope.key), eq(idempotencyKeys.businessId, scope.businessId));
-    await tx.delete(idempotencyKeys).where(and(match, lt(idempotencyKeys.createdAt, new Date(Date.now() - PUBLIC_API_IDEMPOTENCY_TTL_HOURS * 3_600_000))));
-    // Blocks while another transaction holds the same key, then does nothing if that one committed.
-    const inserted = await tx.insert(idempotencyKeys).values({ scope: scopeValue, key: scope.key, businessId: scope.businessId, status: "processing", response: { requestHash } }).onConflictDoNothing().returning({ id: idempotencyKeys.id });
-    if (!inserted.length) {
-      const [existing] = await tx.select().from(idempotencyKeys).where(match).limit(1);
-      const stored = existing?.response as { requestHash?: string; status?: number; body?: unknown } | null | undefined;
-      if (!existing || existing.status !== "completed" || typeof stored?.status !== "number") throw new PublicApiError(409, "idempotency_request_in_progress", "A request with this Idempotency-Key is still running. Retry shortly.");
-      if (stored.requestHash !== requestHash) throw new PublicApiError(422, "idempotency_key_reused", "This Idempotency-Key was used with a different request body.");
-      return { replayed: true, response: { status: stored.status, body: stored.body } };
-    }
-    // A scheduler's token renewed during the request commits on its own (workerDb): the
-    // scheduler has already replaced the old one, so a rollback here mustn't lose it.
-    const response = await run({ ...context, db: tx as unknown as Database, workerDb: context.workerDb ?? context.db });
-    await tx.update(idempotencyKeys).set({ status: "completed", response: { requestHash, status: response.status, body: response.body }, updatedAt: new Date() }).where(eq(idempotencyKeys.id, inserted[0]!.id));
-    return { replayed: false, response };
-  });
+  const undo: Array<() => Promise<void>> = [];
+  const undoAll = async () => {
+    for (const step of undo.splice(0).reverse()) await step().catch(() => undefined);
+  };
+  try {
+    return await withBusinessTransaction(context.db, { businessId: scope.businessId, actorType: "worker" }, async (tx) => {
+      // A deadlock runs this again: what the attempt before did outside the database goes first.
+      await undoAll();
+      return await runOnce(context, tx, scope, requestHash, run, (step) => { undo.push(step); });
+    });
+  } catch (error) {
+    await undoAll();
+    throw error;
+  }
+}
+
+async function runOnce(
+  context: DomainContext,
+  tx: DatabaseTransaction,
+  scope: IdempotencyScope,
+  requestHash: string,
+  run: (transactional: DomainContext) => Promise<StoredResponse>,
+  onRollback: NonNullable<DomainContext["onRollback"]>,
+): Promise<{ replayed: boolean; response: StoredResponse }> {
+  const scopeValue = scopeName(scope);
+  const match = and(eq(idempotencyKeys.scope, scopeValue), eq(idempotencyKeys.key, scope.key), eq(idempotencyKeys.businessId, scope.businessId));
+  await tx.delete(idempotencyKeys).where(and(match, lt(idempotencyKeys.createdAt, new Date(Date.now() - PUBLIC_API_IDEMPOTENCY_TTL_HOURS * 3_600_000))));
+  // Blocks while another transaction holds the same key, then does nothing if that one committed.
+  const inserted = await tx.insert(idempotencyKeys).values({ scope: scopeValue, key: scope.key, businessId: scope.businessId, status: "processing", response: { requestHash } }).onConflictDoNothing().returning({ id: idempotencyKeys.id });
+  if (!inserted.length) {
+    const [existing] = await tx.select().from(idempotencyKeys).where(match).limit(1);
+    const stored = existing?.response as { requestHash?: string; status?: number; body?: unknown } | null | undefined;
+    if (!existing || existing.status !== "completed" || typeof stored?.status !== "number") throw new PublicApiError(409, "idempotency_request_in_progress", "A request with this Idempotency-Key is still running. Retry shortly.");
+    if (stored.requestHash !== requestHash) throw new PublicApiError(422, "idempotency_key_reused", "This Idempotency-Key was used with a different request body.");
+    return { replayed: true, response: { status: stored.status, body: stored.body } };
+  }
+  // A scheduler's token renewed during the request commits on its own (workerDb): the
+  // scheduler has already replaced the old one, so a rollback here mustn't lose it.
+  const response = await run({ ...context, db: tx as unknown as Database, workerDb: context.workerDb ?? context.db, onRollback });
+  await tx.update(idempotencyKeys).set({ status: "completed", response: { requestHash, status: response.status, body: response.body }, updatedAt: new Date() }).where(eq(idempotencyKeys.id, inserted[0]!.id));
+  return { replayed: false, response };
 }

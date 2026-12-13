@@ -72,10 +72,14 @@ export async function syncSchedulerAppointment(context: DomainContext, input: { 
   const copy = await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await loadCopy(tx, input));
   if (!copy) return undefined;
   // A disconnected or replaced scheduler can't be reached: the copy stays as it was, and a
-  // cancellation LobbyStack can't pass on shows as failed, so the team cancels it there.
+  // cancellation LobbyStack can't pass on shows as failed, so the team cancels it there. That
+  // includes the old booking of a Calendly move, which still holds its time.
   if (copy.connectionStatus === "disconnected") {
-    if (copy.status === "canceled" && !copy.cancelledAt && copy.calendarSyncState !== "failed") {
-      await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId: input.businessId, appointmentId: copy.appointmentId, state: "failed", error: `${schedulerLabel(copy.provider)} is no longer connected, so cancel this booking there.` }));
+    const owed = input.payload?.action === "cancelReplaced"
+      ? `${schedulerLabel(copy.provider)} is no longer connected, so cancel there the booking this appointment was moved from.`
+      : copy.status === "canceled" && !copy.cancelledAt ? `${schedulerLabel(copy.provider)} is no longer connected, so cancel this booking there.` : undefined;
+    if (owed && copy.calendarSyncState !== "failed") {
+      await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId: input.businessId, appointmentId: copy.appointmentId, state: "failed", error: owed }));
     }
     return skipped(input.appointmentId);
   }
