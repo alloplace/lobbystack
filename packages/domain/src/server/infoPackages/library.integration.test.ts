@@ -5,7 +5,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { auditLogs, infoPackageItems, infoPackages, outboxMessages, storageObjects } from "@lobbystack/db";
 
 import { completeUploadInTransaction } from "../storage";
-import { as, asOwner, failure, infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, settings, upload } from "./fixtures.testing";
+import { activePackage, as, asOwner, failure, infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, settings, upload } from "./fixtures.testing";
+import { readInfoPackagePatch } from "./input";
 import {
   createInfoPackageInTransaction,
   deleteInfoPackageInTransaction,
@@ -79,6 +80,34 @@ describe.skipIf(!client)("the info package library", () => {
       expect(refreshes).toHaveLength(1);
       const emptied = await owner(tx, maple, (actor) => failure(tx, () => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: on.revision, items: [] } })));
       expect(emptied?.code).toBe("info_package_incomplete");
+    });
+  });
+
+  it("saves the editor's form for a package that is on with its files and links, each sent by its id alone, as turning off the chat's link does", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const packageId = await activePackage(tx, maple);
+      const before = (await owner(tx, maple, (actor) => getInfoPackageInTransaction(tx, { businessId: actor.businessId, packageId })))!;
+      expect(before).toMatchObject({ status: "active", chatLink: true });
+      // What the editor sends on Save (patchOf in live-package-editor.tsx): every field, with each saved file and link by its id.
+      const body = {
+        revision: before.revision,
+        name: before.name,
+        offerWhen: before.offerWhen,
+        audience: before.audience,
+        receptionistIds: [],
+        emailSubject: before.emailSubject,
+        emailBody: before.emailBody,
+        emailTranslations: before.emailTranslations,
+        linkDays: before.linkDays,
+        attachFiles: before.attachFiles,
+        chatLink: false,
+        items: before.items.map((item) => ({ id: item.id, displayName: item.displayName })),
+      };
+      const saved = await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId, patch: readInfoPackagePatch(body) }));
+      expect(saved).toMatchObject({ status: "active", chatLink: false, revision: before.revision + 1, issues: [] });
+      expect(saved.items.map((item) => [item.id, item.kind, item.displayName])).toEqual(before.items.map((item) => [item.id, item.kind, item.displayName]));
+      expect(saved.items.map((item) => item.kind)).toEqual(["file", "link"]);
     });
   });
 

@@ -122,7 +122,9 @@ function readItems(value: unknown): InfoPackageItemInput[] {
     const storageObjectId = raw.storageObjectId === undefined || raw.storageObjectId === null ? undefined : String(raw.storageObjectId);
     const url = readHttpsUrl(raw.url, "url") ?? undefined;
     if (storageObjectId !== undefined && !isUuid(storageObjectId)) throw failure("A file's storageObjectId must be a UUID.", 400, "invalid_items");
-    if ((storageObjectId === undefined) === (url === undefined)) throw failure("Each item is a file or a link, not both.", 400, "invalid_items");
+    if (storageObjectId !== undefined && url !== undefined) throw failure("Each item is a file or a link, not both.", 400, "invalid_items");
+    // An item the package has keeps its file or link, so the editor sends it by its id alone (replaceItems in library.ts).
+    if (id === undefined && storageObjectId === undefined && url === undefined) throw failure("Each new item is a file or a link.", 400, "invalid_items");
     return { ...(id ? { id } : {}), ...(storageObjectId ? { storageObjectId } : {}), ...(url ? { url } : {}), displayName };
   });
 }

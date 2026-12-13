@@ -32,6 +32,17 @@ describe("reading package changes", () => {
     expect(refusal(() => readInfoPackagePatch({ revision: 1, items: Array.from({ length: 11 }, () => ({ url: "https://maple.example", displayName: "x" })) }))).toBe("invalid_items");
   });
 
+  it("takes a file or link the package already has by its id alone, as the editor sends it, and still wants a file or a link for a new one", () => {
+    const kept = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+    const file = "0b9f3c8e-2f1a-4d5b-9c7e-1a2b3c4d5e6f";
+    expect(readInfoPackagePatch({ revision: 2, items: [{ id: kept, displayName: " Bylaws " }, { storageObjectId: file, displayName: "Form" }] }).items).toEqual([
+      { id: kept, displayName: "Bylaws" },
+      { storageObjectId: file, displayName: "Form" },
+    ]);
+    expect(refusal(() => readInfoPackagePatch({ revision: 2, items: [{ displayName: "Neither" }] }))).toBe("invalid_items");
+    expect(refusal(() => readInfoPackagePatch({ revision: 2, items: [{ id: kept, storageObjectId: file, url: "https://maple.example", displayName: "Both" }] }))).toBe("invalid_items");
+  });
+
   it("reads the sending settings and refuses a reply-to that isn't an address", () => {
     expect(readInfoPackageSettingsInput({ senderName: "Maple", replyTo: "office@maple.example", mailingAddress: "100 Main St", privacyUrl: "" })).toEqual({ senderName: "Maple", replyTo: "office@maple.example", mailingAddress: "100 Main St", contactLine: "", privacyUrl: null });
     expect(refusal(() => readInfoPackageSettingsInput({ replyTo: "office at maple" }))).toBe("invalid_replyTo");
