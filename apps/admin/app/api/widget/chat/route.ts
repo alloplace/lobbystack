@@ -9,7 +9,7 @@ import { describeAgentFailure, EmptyReplyError } from "@lobbystack/agent-core/fa
 import { createAgentModel, describeAgentUsage } from "@lobbystack/agent-core/model";
 import { announceLateWidgetReply, appendMessage, getOrCreateWidgetConversation, loadWidgetChatHistory, recordAiGenerationEvent, recordAiTrace, reserveWidgetChatUsageInTransaction, returnQuietTeamChat, snapshotForReceptionist, type AiTraceInput, type DomainContext } from "@lobbystack/domain";
 import { withBusinessTransaction } from "@lobbystack/db";
-import { billingErrorCodes, normalizeInterfaceLocale, widgetChatRequestSchema, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
+import { billingErrorCodes, normalizeInterfaceLocale, WIDGET_CHAT_MESSAGE_MAX_LENGTH, widgetChatRequestSchema, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
 import { addToCallContext, logEvent, withCallContext } from "@lobbystack/telemetry/node";
 
 import { runAfterResponse } from "@/lib/after-response";
@@ -44,6 +44,21 @@ const REPLY_LANGUAGES: Record<InterfaceLocale, string> = {
 function refused(status: number, code: string, error: string, fields: Record<string, string | undefined> = {}): NextResponse {
   logEvent("warn", "widget.chat_refused", { status, code, ...fields });
   return NextResponse.json({ error, code }, { status });
+}
+
+/**
+ * The answer to a request the schema refuses. Only the names of the fields
+ * that failed are logged, never their values. The chat's box takes no more
+ * than a message holds, so a longer one comes from a chat window older than
+ * the limit, or from a script: nothing is saved, and the widget says how long
+ * a message can be.
+ */
+function refusedInput(issues: ReadonlyArray<{ code: string; path: ReadonlyArray<PropertyKey> }>): NextResponse {
+  const invalid = [...new Set(issues.map((issue) => issue.path.join(".") || "body"))].join(",");
+  if (issues.some((issue) => issue.code === "too_big" && issue.path.join(".") === "content")) {
+    return refused(400, "chat_message_too_long", `A chat message can be up to ${WIDGET_CHAT_MESSAGE_MAX_LENGTH} characters.`, { invalid });
+  }
+  return refused(400, "widget_chat_input_invalid", "The chat message is invalid.", { invalid });
 }
 
 /**
@@ -146,8 +161,7 @@ export async function POST(request: Request) {
 async function answerChat(request: Request) {
   try {
     const parsed = widgetChatRequestSchema.safeParse(await readJson(request));
-    // Only the names of the fields that failed are logged, never their values.
-    if (!parsed.success) return refused(400, "widget_chat_input_invalid", "The chat message is invalid.", { invalid: [...new Set(parsed.error.issues.map((issue) => issue.path.join(".") || "body"))].join(",") });
+    if (!parsed.success) return refusedInput(parsed.error.issues);
     const body = parsed.data;
     const access = await resolveWidgetSessionAccess(request);
     if (!access.ok) {

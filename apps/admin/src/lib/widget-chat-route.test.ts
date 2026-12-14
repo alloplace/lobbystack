@@ -716,14 +716,40 @@ describe("POST /api/widget/chat", () => {
   it("answers a message that fails the schema with 400, naming the field but not its value", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-    const response = await POST(widgetRequest({ content: "x".repeat(4_001) }));
+    const response = await POST(widgetRequest({ messageId: "message-xxxx" }));
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "widget_chat_input_invalid" });
-    expect(logLines(warn, "widget.chat_refused")).toEqual([expect.objectContaining({ status: 400, code: "widget_chat_input_invalid", invalid: "content" })]);
+    expect(logLines(warn, "widget.chat_refused")).toEqual([expect.objectContaining({ status: 400, code: "widget_chat_input_invalid", invalid: "messageId" })]);
     expect(JSON.stringify(warn.mock.calls)).not.toContain("xxxx");
     expect(mocks.appendMessage).not.toHaveBeenCalled();
     expect(mocks.reportServerError).not.toHaveBeenCalled();
+  });
+
+  // The chat's box takes no more (packages/shared/src/widget.ts), so only an older chat window or a script sends more.
+  it("answers a message longer than a thousand characters with 400 chat_message_too_long, before saving or counting anything", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const response = await POST(widgetRequest({ content: "x".repeat(1_001) }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ code: "chat_message_too_long", error: "A chat message can be up to 1000 characters." });
+    expect(logLines(warn, "widget.chat_refused")).toEqual([expect.objectContaining({ status: 400, code: "chat_message_too_long", invalid: "content" })]);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("xxxx");
+    expect(mocks.resolveWidgetSessionAccess).not.toHaveBeenCalled();
+    expect(mocks.enforceWidgetRateLimits).not.toHaveBeenCalled();
+    expect(mocks.appendMessage).not.toHaveBeenCalled();
+    expect(mocks.reportServerError).not.toHaveBeenCalled();
+  });
+
+  it("answers a message of exactly a thousand characters, and saves it whole", async () => {
+    const content = "x".repeat(1_000);
+
+    const response = await POST(widgetRequest({ content }));
+    await readSse(response);
+
+    expect(response.status).toBe(200);
+    expect(mocks.appendMessage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ direction: "inbound", body: content }));
   });
 
   it("reports a failure before the reply starts, and gives the widget its Error ID", async () => {
