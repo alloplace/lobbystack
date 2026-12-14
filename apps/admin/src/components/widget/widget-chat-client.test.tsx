@@ -589,6 +589,130 @@ describe("widget composer", () => {
     expect(screen.queryByText(visitorId)).toBeNull();
     client.clear();
   });
+
+  // packages/shared/src/widget.ts, as /api/widget/lead checks them.
+  const LEAD_LENGTHS = [160, 320, 32];
+
+  function openWithContactForm(leadForm: object, messages: object[]) {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    Element.prototype.scrollTo = () => {};
+    vi.stubGlobal("fetch", vi.fn(async (url: URL | string) => String(url).includes("/api/widget/history") ? Response.json({ messages }) : Response.json({ ...config, config: { leadForm } })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>);
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: "https://business.test", data: { type: "session", token: "token", parentOrigin: "https://business.test", visitorId } }));
+    });
+    return client;
+  }
+
+  it("stops each box of the contact form asked before the chat at what the server takes", async () => {
+    const client = openWithContactForm({ enabled: true, showBeforeChat: true }, []);
+
+    await screen.findByText("lead.beforeChatHeading");
+    expect(["lead.name", "lead.email", "lead.phone"].map((name) => (screen.getByPlaceholderText(name) as HTMLInputElement).maxLength)).toEqual(LEAD_LENGTHS);
+    client.clear();
+  });
+
+  it("stops each box of the contact form behind the details button at what the server takes", async () => {
+    const client = openWithContactForm({ enabled: true }, [visitorMessage, teamReply]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "chat.leaveDetails" }));
+    expect(["lead.name", "lead.email", "lead.phone"].map((name) => (screen.getByRole("textbox", { name }) as HTMLInputElement).maxLength)).toEqual(LEAD_LENGTHS);
+    client.clear();
+  });
+});
+
+describe("a message's length", () => {
+  /** The chat, open and ready to write in, with the chat requests it sends. */
+  async function openComposer() {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    Element.prototype.scrollTo = () => {};
+    const chatRequests: Array<{ content?: string }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: URL | string, init?: RequestInit) => {
+      const path = String(url);
+      if (path.includes("/api/widget/history")) return Response.json({ messages: [] });
+      if (path.includes("/api/widget/chat")) {
+        chatRequests.push(JSON.parse(String(init?.body)) as { content?: string });
+        return streamedReply("Thanks for the details.");
+      }
+      if (path.includes("/api/widget/stream")) return new Response(null, { status: 401 });
+      return Response.json(config);
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>);
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: "https://business.test", data: { type: "session", token: "token", parentOrigin: "https://business.test", visitorId } }));
+    });
+    const composer = await screen.findByRole("textbox", { name: "chat.composerPlaceholder" }) as HTMLInputElement;
+    await vi.waitFor(() => expect(composer.disabled).toBe(false));
+    return { client, composer, chatRequests };
+  }
+
+  /** The line under the box that the box names as its description, when it names one. */
+  function describedBy(composer: HTMLInputElement): HTMLElement | null {
+    const id = composer.getAttribute("aria-describedby");
+    return id ? document.getElementById(id) : null;
+  }
+
+  it("stops the box at a thousand characters, and shows no count before then", async () => {
+    const { client, composer } = await openComposer();
+
+    // The browser stops typing there and cuts a longer paste.
+    expect(composer.maxLength).toBe(1_000);
+    fireEvent.change(composer, { target: { value: "a".repeat(999) } });
+    expect(describedBy(composer)).toBeNull();
+    expect(screen.queryAllByText("chat.characterLimitReached")).toHaveLength(0);
+    expect(screen.getByText("chat.visitorId 5ef3b4ef")).toBeTruthy();
+    client.clear();
+  });
+
+  it("says under the box, in the visitor ID's place, when the message reaches the limit, and reads it out once", async () => {
+    const { client, composer } = await openComposer();
+    const spoken = document.querySelector("form [aria-live='polite']");
+    expect(spoken?.textContent).toBe("");
+
+    fireEvent.change(composer, { target: { value: "a".repeat(1_000) } });
+
+    const note = describedBy(composer);
+    expect(note?.textContent).toBe("chat.characterLimitReached");
+    expect(note?.className).toContain("text-red-600");
+    expect(screen.queryByText("chat.visitorId 5ef3b4ef")).toBeNull();
+    // Screen readers hear it from the live line, which was already on the page, and not again from the note.
+    expect(note?.getAttribute("aria-hidden")).toBe("true");
+    expect(spoken?.textContent).toBe("chat.characterLimitReached");
+
+    fireEvent.change(composer, { target: { value: "a".repeat(990) } });
+    expect(describedBy(composer)).toBeNull();
+    expect(spoken?.textContent).toBe("");
+    expect(screen.getByText("chat.visitorId 5ef3b4ef")).toBeTruthy();
+    client.clear();
+  });
+
+  it("keeps a longer value that a script sets to the limit, without half of an emoji at the cut", async () => {
+    const { client, composer } = await openComposer();
+
+    fireEvent.change(composer, { target: { value: "a".repeat(1_200) } });
+    expect(composer.value).toBe("a".repeat(1_000));
+
+    // An emoji takes two of a string's characters: one more than fits isn't split in half.
+    fireEvent.change(composer, { target: { value: `${"b".repeat(999)}${String.fromCodePoint(0x1f600)} and more` } });
+    expect(composer.value).toBe("b".repeat(999));
+    client.clear();
+  });
+
+  it("sends a message of exactly the limit, whole", async () => {
+    const { client, composer, chatRequests } = await openComposer();
+    const content = "c".repeat(1_000);
+
+    fireEvent.change(composer, { target: { value: content } });
+    await act(async () => { fireEvent.submit(composer.closest("form")!); });
+
+    expect(await screen.findByText("Thanks for the details.")).toBeTruthy();
+    expect(chatRequests).toEqual([expect.objectContaining({ content })]);
+    // The box is empty again, so the line under it is gone.
+    expect(describedBy(composer)).toBeNull();
+    client.clear();
+  });
 });
 
 describe("widget close button", () => {
@@ -1097,6 +1221,8 @@ describe("widget chat errors", () => {
     [429, "chat_daily_limit_reached", "chat.dailyLimitReached"],
     [429, "widget_rate_limited", "chat.rateLimited"],
     [403, "widget_challenge_required", "chat.challengeFailed"],
+    // Only from a chat window older than the limit, whose box took a longer message.
+    [400, "chat_message_too_long", "chat.messageTooLong"],
   ])("tells the visitor why a %s %s refusal stopped their message", async (status, code, key) => {
     const client = await sendTo(() => Response.json({ error: "Refused.", code }, { status }));
 

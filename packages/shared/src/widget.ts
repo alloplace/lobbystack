@@ -56,3 +56,16 @@ export type WidgetAppearance = { color?: string; position?: WidgetPosition; loca
 
 /** The global the keyed loader fills before its own code runs, one entry per widget key. */
 export const WIDGET_APPEARANCE_GLOBAL = "__lobbyStackWidgetAppearance";
+
+/**
+ * The most characters a visitor's chat message holds: the chat's box takes no
+ * more, and /api/widget/chat refuses a longer one. Both count as a JavaScript
+ * string's length does, so an emoji can count as two. A thousand is about 150
+ * to 200 words, room for a question and its details. Chatbots take about as
+ * much (Amazon Lex 1,024 characters), and messaging apps between people more
+ * (Messenger 2,000, WhatsApp 4,096).
+ */
+export const WIDGET_CHAT_MESSAGE_MAX_LENGTH = 1_000;
+
+/** The most characters each box of the chat's contact form takes, as /api/widget/lead checks them. */
+export const WIDGET_LEAD_MAX_LENGTHS = { name: 160, email: 320, phone: 32 } as const;
