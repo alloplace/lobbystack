@@ -5,6 +5,8 @@
     "welcome": "¡Hola! ¿En qué podemos ayudarle hoy?",
     "composerPlaceholder": "Escriba su mensaje...",
     "send": "Enviar",
+    "characterLimitReached": "Se alcanzó el límite de {{max}} caracteres",
+    "messageTooLong": "Su mensaje es demasiado largo. Los mensajes pueden tener hasta {{max}} caracteres.",
     "sendingFailed": "No se pudo enviar su mensaje. Inténtelo de nuevo.",
     "errorId": "ID del error: {{id}}",
     "loadingTranscript": "Cargando la conversación...",

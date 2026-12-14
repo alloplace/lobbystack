@@ -9,7 +9,7 @@ import { appointmentChangeVerificationModes, bookingModes, transferModes } from 
 import type { KnowledgeAudience, ReceptionistKnowledgeScope, ReceptionistStatus } from "./receptionists";
 import type { SnapshotInfoPackage } from "./infoPackages";
 import type { SurveyDefinition } from "./surveys";
-import { widgetPositions, type WidgetPosition } from "./widget";
+import { WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
 export * from "./receptionists";
 export * from "./surveys";
@@ -369,7 +369,7 @@ export const demoSnapshot: BusinessContextSnapshot = {
 };
 
 // Website chat widget contracts.
-export { normalizeWidgetOrigin, WIDGET_APPEARANCE_GLOBAL, widgetEmbedSnippet, widgetPositions, widgetTalkSnippet, type WidgetAppearance, type WidgetPosition } from "./widget";
+export { normalizeWidgetOrigin, WIDGET_APPEARANCE_GLOBAL, WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetEmbedSnippet, widgetPositions, widgetTalkSnippet, type WidgetAppearance, type WidgetPosition } from "./widget";
 
 export type WidgetLeadFormConfig = {
   enabled: boolean;
@@ -458,7 +458,8 @@ export type WidgetSessionVerifyRequest = z.infer<typeof widgetSessionVerifyReque
 export const widgetChatRequestSchema = z.object({
   visitorId: z.guid(),
   messageId: z.guid(),
-  content: z.string().min(1).max(4_000),
+  /** What the visitor wrote, which the chat's box already keeps to the most a message holds. */
+  content: z.string().min(1).max(WIDGET_CHAT_MESSAGE_MAX_LENGTH),
   /** The widget's language, which the receptionist's replies start in. */
   locale: z.enum(interfaceLocales).optional(),
 });
@@ -467,9 +468,9 @@ export type WidgetChatRequest = z.infer<typeof widgetChatRequestSchema>;
 
 export const widgetLeadRequestSchema = z.object({
   visitorId: z.guid(),
-  name: z.string().max(160).optional(),
-  email: z.email().max(320).optional(),
-  phone: z.string().max(32).optional(),
+  name: z.string().max(WIDGET_LEAD_MAX_LENGTHS.name).optional(),
+  email: z.email().max(WIDGET_LEAD_MAX_LENGTHS.email).optional(),
+  phone: z.string().max(WIDGET_LEAD_MAX_LENGTHS.phone).optional(),
 });
 
 export type WidgetLeadRequest = z.infer<typeof widgetLeadRequestSchema>;

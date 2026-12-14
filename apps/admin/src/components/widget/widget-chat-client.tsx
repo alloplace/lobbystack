@@ -8,6 +8,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { useTranslation } from "react-i18next";
 import type { SurveyChatCard } from "@lobbystack/shared";
 import { normalizeInterfaceLocale, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared/locales";
+import { WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS } from "@lobbystack/shared/widget";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import { WidgetChatClose } from "./widget-chat-close";
 import { NO_VOICE_CAPTIONS, VoiceButton, VoiceTranscript, type VoiceCaptions } from "./widget-chat-call";
 import { WidgetChatStart } from "./widget-chat-start";
 import { WidgetMessageBody } from "./widget-message-body";
+import { MessageLimitAnnouncement, messageLimitLabel, MessageLimitNote, useMessageLimit, withinMessageLimit } from "./widget-message-limit";
 import { readableOn } from "./widget-voice";
 
 type WidgetConfigPayload = {
@@ -78,10 +80,12 @@ function messageText(message: WidgetMessage): string {
 type SubmitError = string | { key: string; errorId: string };
 
 // What the visitor reads for each refusal the server names. The two limits
-// come after the message was saved, so the team still has it.
+// come after the message was saved, so the team still has it. A message too
+// long comes only from a chat window older than the box's limit.
 const CHAT_ERROR_KEYS: Record<string, string> = {
   chat_ai_limit_reached: "chat.limitReached",
   chat_daily_limit_reached: "chat.dailyLimitReached",
+  chat_message_too_long: "chat.messageTooLong",
   widget_rate_limited: "chat.rateLimited",
   widget_challenge_required: "chat.challengeFailed",
 };
@@ -206,6 +210,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [parentOrigin, setParentOrigin] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const messageLimit = useMessageLimit(draft);
   const [leadOpen, setLeadOpen] = useState(false);
   const [leadDone, setLeadDone] = useState(false);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -682,7 +687,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
         )) : null}
         {sending && !handoff && messages.at(-1)?.role === "user" ? <div className="flex justify-start"><div className="rounded-2xl rounded-bl-sm bg-zinc-100 px-3 py-2 text-sm text-zinc-400">{t("chat.pendingLabel")}</div></div> : null}
         {voiceTranscriptShown ? <VoiceTranscript captions={voiceCaptions} color={color} onColor={onColor} t={t} /> : null}
-        {submitErrorKey ? <p className="text-center text-xs text-red-600">{t(submitErrorKey)}{submitErrorId ? <span className="block select-all text-zinc-400 tabular-nums">{t("chat.errorId", { id: submitErrorId })}</span> : null}</p> : null}
+        {submitErrorKey ? <p className="text-center text-xs text-red-600">{t(submitErrorKey, { max: messageLimitLabel(i18n.language) })}{submitErrorId ? <span className="block select-all text-zinc-400 tabular-nums">{t("chat.errorId", { id: submitErrorId })}</span> : null}</p> : null}
       </div>
 
       {showLeadBeforeChat ? (
@@ -703,17 +708,20 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
             className="min-h-11 min-w-0 flex-1"
             placeholder={t("chat.composerPlaceholder")}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            maxLength={WIDGET_CHAT_MESSAGE_MAX_LENGTH}
+            onChange={(event) => setDraft(withinMessageLimit(event.target.value))}
             disabled={!chatLoaded || sending || leadOpen}
             aria-label={t("chat.composerPlaceholder")}
+            aria-describedby={messageLimit.describedBy}
           />
           <Button aria-label={t("chat.send")} disabled={!draft.trim() || sending || checking || leadOpen} loading={sending || checking} size="icon-lg" type="submit" style={{ backgroundColor: color, color: onColor }}><SendHorizontal /></Button>
         </div>
-        {/* This row is always there, so the visitor ID arriving doesn't push the composer up. */}
+        {/* This row is always there, so the visitor ID arriving doesn't push the composer up. At a message's limit, the line that says so takes the ID's place. */}
         <div className="flex min-h-8 items-center gap-2">
           {showLeadButton ? <Button type="button" onClick={() => setLeadOpen(true)} variant="outline" size="sm" className="shrink-0 text-xs" disabled={leadOpen}>{t("chat.leaveDetails")}</Button> : null}
-          {shortVisitorId ? <p className="ml-auto truncate text-xs text-zinc-400 tabular-nums">{t("chat.visitorId", { id: shortVisitorId })}</p> : chatPending ? <div className="ml-auto h-3 w-24 animate-pulse rounded bg-zinc-100" aria-hidden="true" /> : null}
+          {messageLimit.reached ? <MessageLimitNote limit={messageLimit} /> : shortVisitorId ? <p className="ml-auto truncate text-xs text-zinc-400 tabular-nums">{t("chat.visitorId", { id: shortVisitorId })}</p> : chatPending ? <div className="ml-auto h-3 w-24 animate-pulse rounded bg-zinc-100" aria-hidden="true" /> : null}
         </div>
+        <MessageLimitAnnouncement limit={messageLimit} />
       </form>
 
       {leadOpen && !showLeadBeforeChat ? <LeadOverlay lead={lead} setLead={setLead} onSubmit={submitLead} submitting={leadSubmitting} onClose={() => setLeadOpen(false)} t={t} /> : null}
@@ -758,9 +766,9 @@ function LeadOverlay({ lead, setLead, onSubmit, submitting, onClose, t }: { lead
         <h2 className="text-sm font-semibold">{t("lead.heading")}</h2>
         <p className="mb-3 text-xs text-zinc-500">{t("lead.description")}</p>
         <div className="space-y-3">
-          <label className="block text-xs font-medium text-zinc-700">{t("lead.name")}<Input className="mt-1" value={lead.name} onChange={(event) => setLead({ ...lead, name: event.target.value })} /></label>
-          <label className="block text-xs font-medium text-zinc-700">{t("lead.email")}<Input className="mt-1" type="email" value={lead.email} onChange={(event) => setLead({ ...lead, email: event.target.value })} /></label>
-          <label className="block text-xs font-medium text-zinc-700">{t("lead.phone")}<Input className="mt-1" type="tel" value={lead.phone} onChange={(event) => setLead({ ...lead, phone: event.target.value })} /></label>
+          <label className="block text-xs font-medium text-zinc-700">{t("lead.name")}<Input className="mt-1" maxLength={WIDGET_LEAD_MAX_LENGTHS.name} value={lead.name} onChange={(event) => setLead({ ...lead, name: event.target.value })} /></label>
+          <label className="block text-xs font-medium text-zinc-700">{t("lead.email")}<Input className="mt-1" type="email" maxLength={WIDGET_LEAD_MAX_LENGTHS.email} value={lead.email} onChange={(event) => setLead({ ...lead, email: event.target.value })} /></label>
+          <label className="block text-xs font-medium text-zinc-700">{t("lead.phone")}<Input className="mt-1" type="tel" maxLength={WIDGET_LEAD_MAX_LENGTHS.phone} value={lead.phone} onChange={(event) => setLead({ ...lead, phone: event.target.value })} /></label>
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>{t("lead.skip")}</Button>
@@ -778,9 +786,9 @@ function LeadForm({ lead, setLead, onSubmit, submitting, onSkip, t, className }:
         <h2 className="text-sm font-semibold">{t("lead.beforeChatHeading")}</h2>
         <p className="text-xs text-zinc-500">{t("lead.description")}</p>
       </div>
-      <Input placeholder={t("lead.name")} value={lead.name} onChange={(event) => setLead({ ...lead, name: event.target.value })} />
-      <Input placeholder={t("lead.email")} type="email" value={lead.email} onChange={(event) => setLead({ ...lead, email: event.target.value })} />
-      <Input placeholder={t("lead.phone")} type="tel" value={lead.phone} onChange={(event) => setLead({ ...lead, phone: event.target.value })} />
+      <Input placeholder={t("lead.name")} maxLength={WIDGET_LEAD_MAX_LENGTHS.name} value={lead.name} onChange={(event) => setLead({ ...lead, name: event.target.value })} />
+      <Input placeholder={t("lead.email")} type="email" maxLength={WIDGET_LEAD_MAX_LENGTHS.email} value={lead.email} onChange={(event) => setLead({ ...lead, email: event.target.value })} />
+      <Input placeholder={t("lead.phone")} type="tel" maxLength={WIDGET_LEAD_MAX_LENGTHS.phone} value={lead.phone} onChange={(event) => setLead({ ...lead, phone: event.target.value })} />
       <div className="flex gap-2">
         <Button type="submit" className="flex-1" loading={submitting}>{t("lead.submit")}</Button>
         <Button type="button" variant="ghost" onClick={onSkip}>{t("lead.skip")}</Button>

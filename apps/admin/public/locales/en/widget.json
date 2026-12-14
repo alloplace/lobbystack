@@ -5,6 +5,8 @@
     "welcome": "Hi there! How can we help today?",
     "composerPlaceholder": "Type your message...",
     "send": "Send",
+    "characterLimitReached": "{{max}}-character limit reached",
+    "messageTooLong": "Your message is too long. Messages can be up to {{max}} characters.",
     "sendingFailed": "Your message couldn't be sent. Please try again.",
     "errorId": "Error ID: {{id}}",
     "loadingTranscript": "Loading conversation...",

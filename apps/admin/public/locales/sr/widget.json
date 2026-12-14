@@ -5,6 +5,8 @@
     "welcome": "Dobar dan! Kako možemo da Vam pomognemo?",
     "composerPlaceholder": "Unesite poruku...",
     "send": "Pošalji",
+    "characterLimitReached": "Dostignut je limit od {{max}} znakova",
+    "messageTooLong": "Vaša poruka je preduga. Poruka može imati najviše {{max}} znakova.",
     "sendingFailed": "Vaša poruka nije poslata. Pokušajte ponovo.",
     "errorId": "ID greške: {{id}}",
     "loadingTranscript": "Učitavanje razgovora...",
