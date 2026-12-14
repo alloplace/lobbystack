@@ -105,8 +105,10 @@ export const infoPackageSettings = pgTable("info_package_settings", {
 /**
  * One package email: who asked for it, from which call or chat, where it went
  * and what became of it. Its link carries its own proof, an HMAC of the id and
- * link_version, so no token is kept; a call or a chat sends each package once
- * (info_package_deliveries_conversation_unique). Since 0173 a row with the
+ * link_version, so no token is kept. Since 0175 a call or a chat may email a
+ * package again, to the address it went to (the domain's limits count them),
+ * and keeps one request that wasn't sent of each package
+ * (info_package_deliveries_conversation_request_unique). Since 0173 a row with the
  * status shared is a download link a website chat showed, with no email and no
  * address, one of each package a chat (info_package_deliveries_conversation_link_unique).
  */

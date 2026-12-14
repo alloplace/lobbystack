@@ -102,15 +102,20 @@ async function businessRefusal(tx: DatabaseTransaction, input: InfoPackageSendRe
   }
   if (input.conversationId && input.channel !== "dashboard") {
     // The chat's links are no emails: a visitor who had the link may still ask for the email.
-    const inConversation = await tx.select({ packageId: infoPackageDeliveries.packageId }).from(infoPackageDeliveries)
+    const inConversation = await tx.select({ packageId: infoPackageDeliveries.packageId, recipientHash: infoPackageDeliveries.recipientHash }).from(infoPackageDeliveries)
       .where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.conversationId, input.conversationId), ne(infoPackageDeliveries.channel, "dashboard"), ne(infoPackageDeliveries.status, "shared")));
-    if (inConversation.some((row) => row.packageId === input.packageId)) return "already_sent";
-    if (inConversation.length >= INFO_PACKAGE_SEND_LIMITS.perConversation) return "conversation_limit";
+    // A call or a chat emails a package again only to the address it went to, never to a second one.
+    if (inConversation.some((row) => row.packageId === input.packageId && row.recipientHash !== addressHash)) return "already_sent";
+    const packages = new Set(inConversation.map((row) => row.packageId));
+    if (!packages.has(input.packageId) && packages.size >= INFO_PACKAGE_SEND_LIMITS.perConversation) return "conversation_limit";
   }
-  const toRecipient = await tx.select({ packageId: infoPackageDeliveries.packageId }).from(infoPackageDeliveries)
+  const toRecipient = await tx.select({ packageId: infoPackageDeliveries.packageId, createdAt: infoPackageDeliveries.createdAt }).from(infoPackageDeliveries)
     .where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.recipientHash, addressHash), ne(infoPackageDeliveries.request, "test"), sent, gte(infoPackageDeliveries.createdAt, dayAgo)));
-  // The team may send a package again the same day: that is what Send again is for.
-  if (input.request !== "team" && toRecipient.some((row) => row.packageId === input.packageId)) return "already_sent";
+  // The person may have a package sent again, as when the email was deleted, went to spam or never came, but
+  // the receptionist's request waits a moment after the last, so one request never sends two emails. The
+  // team's Send again goes at once.
+  const waitedFrom = now.getTime() - INFO_PACKAGE_SEND_LIMITS.sameEmailWaitSeconds * 1000;
+  if (input.request !== "team" && toRecipient.some((row) => row.packageId === input.packageId && row.createdAt.getTime() > waitedFrom)) return "just_sent";
   if (toRecipient.length >= INFO_PACKAGE_SEND_LIMITS.perRecipientPerDay) return "recipient_limit";
   const { emailsPerMonth } = await loadInfoPackageLimits(tx, businessId);
   if (emailsPerMonth === null) return null;
@@ -198,9 +203,8 @@ export async function requestInfoPackageSendInTransaction(tx: DatabaseTransactio
     retentionUntil: new Date(now.getTime() + retentionDays * DAY_MS),
     createdAt: now,
     updatedAt: now,
-  }).onConflictDoNothing().returning({ id: infoPackageDeliveries.id });
-  // The only unique index a new delivery can meet is a call's or a chat's, for a package it already sent.
-  if (!delivery) return refused("already_sent");
+  }).returning({ id: infoPackageDeliveries.id });
+  if (!delivery) throw new Error("The package email could not be saved.");
   // An address given in a conversation fills the contact's empty email, and never replaces one, so a misheard address can't take a good one's place.
   if (input.contactId && contactEmail === "") await tx.update(contacts).set({ email, updatedAt: now }).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, input.contactId)));
   await enqueueOutbox(tx, { topic: "package.send", businessId: input.businessId, aggregateType: "info_package_delivery", aggregateId: delivery.id, dedupeKey: `package-send:${delivery.id}`, payload: { deliveryId: delivery.id } });
@@ -218,7 +222,8 @@ const REFUSAL_ERRORS: Record<InfoPackageSendRefusal, { status: number; code: str
   invalid_email: { status: 400, code: "invalid_email", message: "That isn't an email address." },
   unsubscribed: { status: 409, code: "info_package_unsubscribed", message: "This address unsubscribed, or its emails bounced, so nothing more is sent to it." },
   blocked: { status: 409, code: "info_package_blocked", message: "This contact is blocked." },
-  already_sent: { status: 429, code: "info_package_rate_limited", message: "This package already went to this address today." },
+  already_sent: { status: 429, code: "info_package_rate_limited", message: "This package already went to another address from this call or chat." },
+  just_sent: { status: 429, code: "info_package_rate_limited", message: "This package went to this address a few seconds ago. Wait a moment before sending it again." },
   conversation_limit: { status: 429, code: "info_package_rate_limited", message: "This conversation already had as many packages as it may." },
   recipient_limit: { status: 429, code: "info_package_rate_limited", message: "This address already got as many package emails as it may today." },
   daily_limit: { status: 429, code: "info_package_rate_limited", message: "The business already sent as many package emails as it may today." },

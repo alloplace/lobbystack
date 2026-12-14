@@ -84,8 +84,9 @@ describe.skipIf(!client)("package emails of a deleted call, chat or contact", ()
       const unused = await activePackage(tx, maple, "Pet policy");
       const listed = await owner(tx, maple, (actor) => listInfoPackagesInTransaction(tx, actor));
       expect(Object.fromEntries(listed.map((row) => [row.id, row.everSent]))).toEqual({ [movein]: true, [prices]: true, [parking]: true, [unused]: false });
+      // So asked for again a moment later, from another chat, it isn't sent a second time.
       const later = await chat(tx, maple);
-      expect(await worker(tx, (context) => requestInfoPackageForConversation(context, { businessId: maple.businessId, packageId: movein, email: "sam@example.com", request: "asked", channel: "chat", conversationId: later.conversationId }))).toEqual({ status: "refused", reason: "already_sent" });
+      expect(await worker(tx, (context) => requestInfoPackageForConversation(context, { businessId: maple.businessId, packageId: movein, email: "sam@example.com", request: "asked", channel: "chat", conversationId: later.conversationId }))).toEqual({ status: "refused", reason: "just_sent" });
 
       // Nothing shows them any more.
       expect(await owner(tx, maple, (actor) => listInfoPackageDeliveriesInTransaction(tx, actor))).toEqual({ deliveries: [], nextCursor: null });

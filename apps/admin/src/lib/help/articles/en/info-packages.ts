@@ -143,8 +143,8 @@ const article: HelpArticle = {
     "A package that was ever sent can't be deleted, only archived, so its sends stay in the Sent log. Deleting a package that was never sent takes its waiting requests with it.",
     "When a call, a chat or a contact is deleted, its package emails leave the Sent log together with the address they went to, and their links stop working. They still count toward the limits and your plan's package emails, and one that hadn't gone out yet isn't sent.",
     "Send a package by hand only to someone who asked for it: the email tells them it came at their request.",
-    "A request waiting for the team counts toward no limit and none of your plan's emails until someone sends it. A package the team sends, by hand or from a request, goes under the same limits as the receptionist's, except that the team may send the same package to the same address twice in a day, and its email counts in the month's package emails.",
-    "A call or chat gets each package once and two packages at most, and a website visitor can ask for three package emails an hour, in chats and website calls together. The same address gets at most three package emails a day from the business, and the same package once a day unless you send it again. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.",
+    "A request waiting for the team counts toward no limit and none of your plan's emails until someone sends it. A package the team sends, by hand or from a request, goes under the same limits as the receptionist's, except that it goes at once, where the receptionist waits 30 seconds after the last email of the same package to the same address, and its email counts in the month's package emails.",
+    "A call or chat emails two packages at most, and a website visitor can ask for five package emails an hour, in chats and website calls together. The same address gets at most four package emails a day from the business, so a person whose email was deleted, went to spam or never came can have the package sent again up to three more times. A call or chat sends a package again only to the address it first went to. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.",
     "Every package email names the business, shows the mailing address and has an unsubscribe link.",
     "In the website chat, a package's download link shows under the receptionist's reply as a card that opens the download page. It isn't an email, so it counts toward none of the limits on package emails and none of your plan's emails, and a visitor can have 10 links shown an hour. Asking again in the same chat shows the same link, which works again for the package's days if it had expired, unless someone turned it off. On a call from the chat's call button, the receptionist says the link is in the chat window, and it shows there as the same card under the call's words, counted toward the same 10 links an hour. A package whose **Share a download link in website chats** is off goes by email only, and phone calls and calls from a Talk button always email.",
     "The Sent log keeps each email for 30 days on the free plan and for a year on paid plans. After that the email leaves the log, but an address that unsubscribed, bounced or marked an email as spam stays blocked.",
@@ -182,12 +182,16 @@ const article: HelpArticle = {
       answer: "Viewers can't send packages, and the button shows only where the app offers info packages. To send from a request, use **Send** on the **Sent** tab or the call's page.",
     },
     {
+      question: "Can a person get a package again?",
+      answer: "Yes. When the email was deleted, went to spam or never came, the person can ask the receptionist for it again, in the same call or chat or a later one, and it goes to the same address once they confirm it, up to three more times a day. A request made again within 30 seconds is taken for the same one, so the receptionist says the email is on its way instead. You can also select **Send again** on the email's row.",
+    },
+    {
       question: "A package email says Not sent: unsubscribed. What happened?",
       answer: "The person used the unsubscribe link in an earlier package email from the business, so no more packages go to that address.",
     },
     {
       question: "Why did Send again fail?",
-      answer: "The message says why: the address unsubscribed, or its emails bounced; the person already got three package emails today; your plan's package emails for the month are used up; or package emails are paused for the business.",
+      answer: "The message says why: the address unsubscribed, or its emails bounced; the person already got four package emails today; your plan's package emails for the month are used up; or package emails are paused for the business.",
     },
     {
       question: "A package email says Bounced. What happened?",
