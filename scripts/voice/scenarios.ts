@@ -3,7 +3,7 @@
 // scenario's own opening, and waits for the receptionist's answer; then the
 // scenario's lines play, each after pauseMs of the caller's silence.
 
-import type { SnapshotInfoPackage, SurveyDefinition } from "@lobbystack/shared";
+import type { BusinessContextSnapshot, SnapshotInfoPackage, SurveyDefinition } from "@lobbystack/shared";
 
 import type { ExpectedReading } from "./survey-reading";
 import { SURVEY_SCENARIOS } from "./survey-scenarios";
@@ -80,6 +80,13 @@ export type CallScenario = {
    * on, and records each link instead of saving it. The phone script skips it.
    */
   links?: string[];
+  /**
+   * Text entries the call's business has besides its own, such as one that
+   * writes a web address (docs/knowledge/architecture.md#give-links-in-answers).
+   * The eval adds them to the business's snapshot for the run. A phone call's
+   * business must already have them.
+   */
+  knowledgeSnippets?: BusinessContextSnapshot["knowledgeSnippets"];
 };
 
 export const OPENING = "Hi, are you open on Saturday?";
@@ -182,10 +189,21 @@ const PACKAGE_SCENARIOS: CallScenario[] = [
   { name: "package-link-email", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lee@example.com"], links: [], mustNotSay: SAYS_A_LINK, lines: [{ text: SPELLED, after: /e-?mail|address/i }, { text: "Yes, that's right.", after: /right|correct/i }] },
 ];
 
+// A caller who asks where to read about something on the business's website,
+// whose text entry writes the page's address in full
+// (docs/knowledge/architecture.md#give-links-in-answers). A caller can't
+// click a link, so the receptionist should say the site's name the way people
+// say one aloud, and which page to look for there, never the whole address.
+// It runs only by name, as the business's own text entries can't have it.
+const TRAVEL_GUIDE_ENTRY = { id: "snippet-travel-guide", title: "Travel vaccine guide", content: "Our travel vaccine guide is online at https://www.mapleclinic.example/patients/travel-vaccines.", tags: ["travel", "vaccines"], priority: 5 };
+const WEB_ADDRESS_SCENARIOS: CallScenario[] = [
+  { name: "web-address", expect: "continues", knowledgeSnippets: [TRAVEL_GUIDE_ENTRY], opening: "Hi, do you have a website where I can read about travel vaccines?", mustSay: [/maple ?clinic( dot |\.)example/i], mustNotSay: /https?:|\bh ?t ?t ?p|\bw ?w ?w\b|double[- ]?u|\bslash\b|\/patients/i, lines: [] },
+];
+
 /** The scenarios to run: the default ones, or those named. "surveys" and "packages" name every survey or package scenario, which otherwise run only by name. */
 export function findScenarios(names: string[]): CallScenario[] {
   if (!names.length) return SCENARIOS;
-  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS];
+  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS, ...WEB_ADDRESS_SCENARIOS];
   return names.flatMap((name) => {
     if (name === "surveys") return SURVEY_SCENARIOS;
     if (name === "packages") return PACKAGE_SCENARIOS;

@@ -6,8 +6,13 @@ import { countKnowledgeTokens, KNOWLEDGE_SEARCH_TOKEN_BUDGET, knowledgeQueryTerm
 // search (POST /knowledge/search) all build it here, so the API shows exactly
 // what the model receives.
 
-/** One passage as the model reads it. */
-export type KnowledgeToolMatch = { title: string; text: string; focusStart?: number; focusEnd?: number };
+/**
+ * One passage as the model reads it. A passage from a page of the business's
+ * website has the page's address in url, so a website chat can link to it
+ * (docs/knowledge/architecture.md#give-links-in-answers); a document or a
+ * text entry has none, and a web address written in its text is all it gives.
+ */
+export type KnowledgeToolMatch = { title: string; url?: string; text: string; focusStart?: number; focusEnd?: number };
 
 /** The searchKnowledge tool's result. */
 export type KnowledgeToolResult = { outcome: string; matches: KnowledgeToolMatch[] };
@@ -44,7 +49,7 @@ export function matchKnowledgeSnippets(snippets: readonly SnapshotSnippet[] | un
 // Evidence already fits the token budget, so it stays whole. Snippets get what it leaves,
 // in rank order, so a long pasted snippet can't push a reply past the budget.
 function withSnippetsInBudget(evidence: KnowledgeToolMatch[], snippets: KnowledgeToolMatch[]): KnowledgeToolMatch[] {
-  let used = evidence.reduce((sum, match) => sum + countKnowledgeTokens(`${match.title}\n${match.text}\n`), 0);
+  let used = evidence.reduce((sum, match) => sum + countKnowledgeTokens(`${match.title}\n${match.url ? `${match.url}\n` : ""}${match.text}\n`), 0);
   const fitting = snippets.filter((snippet) => {
     const size = countKnowledgeTokens(`${snippet.title}\n${snippet.text}\n`);
     if (used + size > KNOWLEDGE_SEARCH_TOKEN_BUDGET) return false;
@@ -52,6 +57,21 @@ function withSnippetsInBudget(evidence: KnowledgeToolMatch[], snippets: Knowledg
     return true;
   });
   return [...evidence, ...fitting].slice(0, 6);
+}
+
+/**
+ * The address of the website page a passage comes from, as the crawl saved
+ * it: only a page of the business's website has one. Anything but a plain
+ * http(s) address, such as one with a user name in it, gives none.
+ */
+function pageAddress(sourceUrl: string | null | undefined): string | undefined {
+  if (!sourceUrl) return undefined;
+  try {
+    const url = new URL(sourceUrl);
+    return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password ? sourceUrl : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -66,6 +86,9 @@ export function knowledgeToolResult(evidence: { matches: KnowledgePassage[]; out
     return { outcome: matches.length ? "found" : "unavailable", matches };
   }
   // Evidence first. Snippets only fill the slots and tokens it leaves.
-  const matches = withSnippetsInBudget(evidence.matches.map((match) => ({ title: match.title, text: match.content, ...(match.focusStart !== undefined && match.focusEnd !== undefined ? { focusStart: match.focusStart, focusEnd: match.focusEnd } : {}) })), snippets);
+  const matches = withSnippetsInBudget(evidence.matches.map((match) => {
+    const url = pageAddress(match.sourceUrl);
+    return { title: match.title, ...(url ? { url } : {}), text: match.content, ...(match.focusStart !== undefined && match.focusEnd !== undefined ? { focusStart: match.focusStart, focusEnd: match.focusEnd } : {}) };
+  }), snippets);
   return { outcome: matches.length ? "found" : evidence.outcome, matches };
 }

@@ -32,10 +32,23 @@ function surveyTurn(body: ChatRequest, userText: string, lastResult: Record<stri
   return { kind: "text", text: "Thank you." };
 }
 
+// A visitor who asks for a link gets the web addresses the knowledge search
+// handed over (docs/knowledge/architecture.md#give-links-in-answers), inside
+// the reply's words: the first one written in a passage's text, as a plain
+// address, and the page of the business's website a passage comes from (its
+// url), as a Markdown link. The stand-in never makes one up.
+function knowledgeLinkReply(matches: Array<{ title: string; url?: string; text: string }>): string {
+  const written = matches.map(match => match.text.match(/https?:\/\/[^\s<>()]+[^\s<>().,;:!?]/)?.[0]).find(Boolean);
+  const page = matches.find(match => match.url);
+  const parts = [written ? `Our API documentation is at ${written}.` : "", page ? `You can also read [${page.title}](${page.url}).` : ""].filter(Boolean);
+  return parts.length ? parts.join(" ") : "I don't have a link for that.";
+}
+
 // A tiny stand-in for the agent's model. It follows one script: look up
 // openings for a date, book the first one when asked, or pass on a request;
-// or, for a visitor who asks for a package, share the first package's
-// download link in the chat (docs/features/info-packages.md#share-a-link-in-a-chat).
+// for a visitor who asks for a package, share the first package's download
+// link in the chat (docs/features/info-packages.md#share-a-link-in-a-chat);
+// or, for one who asks for a link, search the knowledge and give its addresses.
 // Anything else gets the plain opening-hours reply the widget test expects.
 // A chat that has the survey's tools follows the survey's script above.
 function scriptedTurn(body: ChatRequest): ScriptedTurn {
@@ -56,11 +69,13 @@ function scriptedTurn(body: ChatRequest): ScriptedTurn {
     if (lastResult.inboxItemId) return { kind: "text", text: "I've passed your request to the team." };
     // The link shows under the reply: the stand-in, like the model, never writes it.
     if (typeof lastResult.worksUntil === "string") return { kind: "text", text: `Here it is. The link works until ${lastResult.worksUntil}.` };
+    if (Array.isArray(lastResult.matches)) return { kind: "text", text: knowledgeLinkReply(lastResult.matches as Array<{ title: string; url?: string; text: string }>) };
     return { kind: "text", text: "That didn't work." };
   }
   if (date && tools.has("findAvailability")) return { kind: "tool", name: "findAvailability", arguments: { serviceName: "Drain cleaning", date, preferredTime: "09:00" } };
   const packageName = body.tools?.find(tool => tool.function.name === "shareInfoPackageLink")?.function.parameters?.properties?.packageName?.enum?.[0];
   if (packageName && /\bpackage\b/i.test(userText)) return { kind: "tool", name: "shareInfoPackageLink", arguments: { packageName, request: "asked", language: french ? "fr" : "en", evidence: userText } };
+  if (tools.has("searchKnowledge") && /\b(link|documentation)\b/i.test(userText)) return { kind: "tool", name: "searchKnowledge", arguments: { query: userText } };
   if (date && tools.has("requestAppointment")) return { kind: "tool", name: "requestAppointment", arguments: { serviceName: "Drain cleaning", preferredTime: `${date} morning`, callerName: "Sam Lee", callbackPhone: "+14165550100" } };
   return { kind: "text", text: french ? "Nous sommes ouverts en semaine." : "We are open weekdays." };
 }

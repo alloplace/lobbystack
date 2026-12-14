@@ -288,8 +288,9 @@ describe("v1 knowledge search", () => {
       rrf_score: 2 / 61, lexical_rank: 1, semantic_rank: 1, tokens: expect.any(Number),
       content: "Management parking", supporting_chunk_ids: ["chunk"], focus_start: 0, focus_end: 18,
     }]);
-    // The receptionist's tool result: the evidence first, then the matching text entry, whole.
-    expect(result.receptionist_result).toEqual({ outcome: "found", matches: [{ title: "BAA", text: "Management parking", focusStart: 0, focusEnd: 18 }, { title: "Parking", text: "Parking is free after 6 pm." }] });
+    // The receptionist's tool result: the evidence first, with its page's address
+    // (docs/knowledge/architecture.md#give-links-in-answers), then the matching text entry, whole.
+    expect(result.receptionist_result).toEqual({ outcome: "found", matches: [{ title: "BAA", url: "https://example.com/baa", text: "Management parking", focusStart: 0, focusEnd: 18 }, { title: "Parking", text: "Parking is free after 6 pm." }] });
     expect(callAnswer).toHaveBeenCalledWith("management parking", result.receptionist_result);
     expect(result.trace.candidates).toEqual([expect.objectContaining({ chunk_id: "chunk", rank: 1, content: "Management parking", fate: "evidence" })]);
     expect(result.trace).toMatchObject({ terms: ["management", "parking"], revision_check: "ok", lexical: { status: "ok", candidates: [{ rank: 1, chunk_id: "chunk" }] }, semantic: { status: "ok", embedding_dimensions: 2, candidates: [{ rank: 1, chunk_id: "chunk" }] } });

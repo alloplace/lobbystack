@@ -33119,6 +33119,10 @@
                     "title": {
                       "type": "string"
                     },
+                    "url": {
+                      "description": "The address of the business's website page the passage comes from, which a website chat can give as a link. Absent for a document and a text entry.",
+                      "type": "string"
+                    },
                     "text": {
                       "type": "string"
                     },

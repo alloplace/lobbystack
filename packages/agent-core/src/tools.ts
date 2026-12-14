@@ -284,7 +284,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
     }),
 
     searchKnowledge: tool({
-      description: "Look up any business-specific fact not in your instructions: prices, policies, parking, payment methods, what to bring, and so on. Never guess. Make the query self-contained.",
+      description: "Look up any business-specific fact not in your instructions: prices, policies, parking, payment methods, what to bring, the address of a web page such as the documentation, and so on. Never guess. Make the query self-contained.",
       inputSchema: z.object({ query: z.string() }),
       execute: async ({ query }) => await searchKnowledge(query),
     }),

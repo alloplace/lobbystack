@@ -94,6 +94,19 @@ describe("the scenarios to run", () => {
     expect(SCENARIOS.some((scenario) => scenario.packages)).toBe(false);
   });
 
+  // docs/knowledge/architecture.md#give-links-in-answers
+  it("have a web address scenario, by name only, whose text entry writes the address the receptionist may say only as the site's name", () => {
+    const [scenario] = findScenarios(["web-address"]);
+    const entry = scenario!.knowledgeSnippets?.[0];
+    expect(entry?.content).toContain("https://www.mapleclinic.example/patients/travel-vaccines");
+    // The demo business has no such entry of its own, so the eval adds it.
+    expect(demoSnapshot.knowledgeSnippets?.some((snippet) => snippet.content.includes("http"))).toBe(false);
+    expect(scenario!.mustSay?.some((pattern) => pattern.test("It's mapleclinic dot example, under Patients."))).toBe(true);
+    for (const spokenAddress of ["https://www.mapleclinic.example/patients/travel-vaccines", "w w w dot mapleclinic dot example", "mapleclinic dot example slash patients"]) expect(scenario!.mustNotSay?.test(spokenAddress), spokenAddress).toBe(true);
+    expect(scenario!.mustNotSay?.test("Look for the travel vaccine guide on mapleclinic dot example.")).toBe(false);
+    expect(SCENARIOS.some((item) => item.knowledgeSnippets)).toBe(false);
+  });
+
   it("have a name each, and steps for the test below", () => {
     const names = SURVEY_SCENARIOS.map((scenario) => scenario.name);
     expect(new Set(names).size).toBe(names.length);
