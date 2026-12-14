@@ -182,11 +182,16 @@ describe("sendInfoPackage", () => {
     vi.mocked(requestInfoPackageForConversation).mockResolvedValueOnce({ status: "refused", reason: "monthly_limit" });
     const limited = await sendInfoPackage(chat);
     vi.mocked(requestInfoPackageForConversation).mockResolvedValueOnce({ status: "refused", reason: "already_sent" });
-    const again = await sendInfoPackage(chat);
+    const elsewhere = await sendInfoPackage(chat);
+    vi.mocked(requestInfoPackageForConversation).mockResolvedValueOnce({ status: "refused", reason: "just_sent" });
+    const twice = await sendInfoPackage(chat);
 
     expect(unsubscribed).toEqual({ ok: false, reason: "Nothing can be emailed to that address. Ask whether they have another address, or offer to take a message." });
     expect(limited).toEqual({ ok: false, reason: "That package can't be emailed right now. Offer to take a message so the team can follow up." });
-    expect(again.reason).toContain("already emailed to this address today");
+    expect(elsewhere.reason).toContain("already emailed to another address in this conversation");
+    // A second request moments after the first: the person hears to wait and look in spam, and that it can go again.
+    expect(twice.reason).toContain("emailed to this address a few seconds ago");
+    expect(twice.reason).toContain("send it again");
     expect(JSON.stringify([unsubscribed, limited])).not.toMatch(/unsubscri|limit|month/i);
   });
 

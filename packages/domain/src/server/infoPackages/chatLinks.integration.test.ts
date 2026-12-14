@@ -204,8 +204,8 @@ describe.skipIf(!client)("a package's link in a website chat", () => {
       const link = shared(await share(tx, maple, movein, where));
       const email = queued(await asWorker(tx, maple.businessId, (scoped) => requestInfoPackageSendInTransaction(scoped, { businessId: maple.businessId, packageId: movein, email: "jane@example.com", firstName: "Jane", channel: "chat", request: "asked", conversationId: where.conversationId, contactId: where.contactId, receptionistId: maple.mainId, locale: "en" })));
       expect(email).not.toBe(link.deliveryId);
-      // Still one email of a package a chat.
-      expect(await asWorker(tx, maple.businessId, (scoped) => requestInfoPackageSendInTransaction(scoped, { businessId: maple.businessId, packageId: movein, email: "jane@example.com", channel: "chat", request: "asked", conversationId: where.conversationId, contactId: where.contactId }))).toEqual({ status: "refused", reason: "already_sent" });
+      // Asked for again at once, the email is the same request: one email, as before.
+      expect(await asWorker(tx, maple.businessId, (scoped) => requestInfoPackageSendInTransaction(scoped, { businessId: maple.businessId, packageId: movein, email: "jane@example.com", channel: "chat", request: "asked", conversationId: where.conversationId, contactId: where.contactId }))).toEqual({ status: "refused", reason: "just_sent" });
 
       expect(await worker(tx, async () => await infoPackageEmailsThisMonth(tx, maple.businessId))).toBe(1);
       // The deployment's hour counts emails across businesses, and no link.

@@ -1,4 +1,4 @@
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, ne, notInArray } from "drizzle-orm";
 
 import { auditLogs, businesses, calls, contacts, conversations, infoPackageDeliveries, infoPackages, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { cleanInfoPackageFirstName, normalizeEmailAddress, normalizeInterfaceLocale, type InterfaceLocale } from "@lobbystack/shared";
@@ -46,9 +46,9 @@ export function infoPackageEmailLocale(person: string | null | undefined, busine
 /**
  * Saves the packages a call's summary found the caller asked for and didn't
  * get, as requests waiting for the team, with the address heard on the call
- * when there was one. A package the call already sent, or already asked for,
- * is skipped (info_package_deliveries_conversation_unique), and so is one
- * that was archived since. Answers how many it saved.
+ * when there was one. A package the call already emailed is skipped, and so is
+ * one it already asked for (info_package_deliveries_conversation_request_unique)
+ * or that was archived since. Answers how many it saved.
  */
 export async function recordInfoPackageRequests(context: DomainContext, input: { businessId: string; callId: string; callerName?: string | null; requests: readonly InfoPackageCallRequest[] }, now: Date = new Date()): Promise<number> {
   if (!input.requests.length) return 0;
@@ -61,8 +61,12 @@ export async function recordInfoPackageRequests(context: DomainContext, input: {
     if (!call) return 0;
     const { retentionDays } = await loadInfoPackageLimits(tx, input.businessId);
     const firstName = cleanInfoPackageFirstName(input.callerName?.trim().split(/\s+/)[0]);
+    // A call may email a package more than once, so no unique index stops a request after an email: this does.
+    const emailed = new Set((await tx.select({ packageId: infoPackageDeliveries.packageId }).from(infoPackageDeliveries)
+      .where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.callId, input.callId), ne(infoPackageDeliveries.channel, "dashboard"), notInArray(infoPackageDeliveries.status, ["shared", "requested"])))).map((row) => row.packageId));
     let saved = 0;
     for (const request of input.requests) {
+      if (emailed.has(request.packageId)) continue;
       const [found] = await tx.select({ name: infoPackages.name, revision: infoPackages.revision, linkDays: infoPackages.linkDays, status: infoPackages.status })
         .from(infoPackages).where(and(eq(infoPackages.businessId, input.businessId), eq(infoPackages.id, request.packageId))).limit(1);
       if (!found || found.status === "archived") continue;

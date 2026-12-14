@@ -86,7 +86,7 @@ export async function getInfoPackageEmailForApi(context: DomainContext, caller: 
   });
 }
 
-const dailyLimit = new Set<InfoPackageSendRefusal>(["already_sent", "conversation_limit", "recipient_limit", "daily_limit", "deployment_limit", "test_limit"]);
+const dailyLimit = new Set<InfoPackageSendRefusal>(["already_sent", "just_sent", "conversation_limit", "recipient_limit", "daily_limit", "deployment_limit", "test_limit"]);
 
 /**
  * A refused send as the v1 API gives it. The reason goes in the details'

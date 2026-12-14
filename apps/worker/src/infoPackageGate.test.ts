@@ -24,10 +24,11 @@ afterEach(() => {
 });
 
 describe("a website call's package gate", () => {
-  it("lets a visitor ask for 3 package emails an hour, as a chat does", async () => {
+  it("lets a visitor ask for 5 package emails an hour, as a chat does", async () => {
     const gate = websiteCallInfoPackages(memoryStore(), call).infoPackages!.gate!;
-    const answers = [await gate(), await gate(), await gate(), await gate()];
-    expect(answers).toEqual([true, true, true, false]);
+    const answers: boolean[] = [];
+    for (let ask = 0; ask < 6; ask += 1) answers.push(await gate());
+    expect(answers).toEqual([true, true, true, true, true, false]);
   });
 
   it("counts an IP address's 10 an hour across its visitors", async () => {

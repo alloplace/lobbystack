@@ -168,22 +168,60 @@ describe.skipIf(!client)("asking for a package email", () => {
     });
   });
 
-  it("sends a package once in a conversation and two at most, and once a day to the same person", async () => {
+  it("emails a package again to the address it went to once 30 seconds have passed, and never to a second address from the same call", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const movingIn = await activePackage(tx, maple);
+      const where = await phoneCall(tx, maple);
+      const start = Date.now();
+      const at = (seconds: number) => new Date(start + seconds * 1000);
+      const first = queued(await send(tx, maple, asked(maple, movingIn, where), at(0)));
+      // Asked for again within 30 seconds, it is the same request: one request never sends two emails.
+      expect(await send(tx, maple, asked(maple, movingIn, where), at(29))).toEqual({ status: "refused", reason: "just_sent" });
+      // Asked for again later, as when the email was deleted, went to spam or never came, it goes again with a link of its own.
+      const again = queued(await send(tx, maple, asked(maple, movingIn, where, "JANE@example.com"), at(30)));
+      expect(again).not.toBe(first);
+      // Never to another address from the same call.
+      expect(await send(tx, maple, asked(maple, movingIn, where, "sam@example.com"), at(90))).toEqual({ status: "refused", reason: "already_sent" });
+      const sent = await tx.select({ id: infoPackageDeliveries.id, to: infoPackageDeliveries.recipientHash, callId: infoPackageDeliveries.callId }).from(infoPackageDeliveries).where(eq(infoPackageDeliveries.businessId, maple.businessId));
+      expect(sent.map((row) => ({ to: row.to, callId: row.callId }))).toEqual([{ to: infoPackageAddressHash("jane@example.com"), callId: where.callId }, { to: infoPackageAddressHash("jane@example.com"), callId: where.callId }]);
+      const jobs = await tx.select({ aggregateId: outboxMessages.aggregateId }).from(outboxMessages).where(and(eq(outboxMessages.businessId, maple.businessId), eq(outboxMessages.topic, "package.send")));
+      expect(jobs.map((job) => job.aggregateId).sort()).toEqual([first, again].sort());
+    });
+  });
+
+  it("emails two packages at most from a call or a chat, however often each goes again", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const [movingIn, prices, parking] = [await activePackage(tx, maple), await activePackage(tx, maple, "Price list"), await activePackage(tx, maple, "Parking")];
-      const where = await phoneCall(tx, maple);
-      queued(await send(tx, maple, asked(maple, movingIn!, where)));
-      expect(await send(tx, maple, asked(maple, movingIn!, where))).toEqual({ status: "refused", reason: "already_sent" });
-      queued(await send(tx, maple, asked(maple, prices!, where)));
-      expect(await send(tx, maple, asked(maple, parking!, where, "sam@example.com"))).toEqual({ status: "refused", reason: "conversation_limit" });
-      // The same person, the same package, another chat the same day.
-      expect(await send(tx, maple, asked(maple, movingIn!, await chat(tx, maple)))).toEqual({ status: "refused", reason: "already_sent" });
-      // The team may send it again: that is what Send again is for.
-      queued(await sendAsOwner(tx, maple, fromTeam(maple, movingIn!, "team", "jane@example.com")));
-      expect(await sendAsOwner(tx, maple, fromTeam(maple, movingIn!, "team", "jane@example.com"))).toEqual({ status: "refused", reason: "recipient_limit" });
+      const where = await chat(tx, maple);
+      const start = Date.now();
+      const at = (minutes: number) => new Date(start + minutes * 60_000);
+      queued(await send(tx, maple, asked(maple, movingIn!, where), at(0)));
+      queued(await send(tx, maple, asked(maple, movingIn!, where), at(1)));
+      queued(await send(tx, maple, asked(maple, prices!, where), at(2)));
+      expect(await send(tx, maple, asked(maple, parking!, where, "sam@example.com"), at(3))).toEqual({ status: "refused", reason: "conversation_limit" });
+      queued(await send(tx, maple, asked(maple, prices!, where), at(4)));
+    });
+  });
+
+  it("gives one address 4 package emails a day from the business, the team's too, so a package can go 3 more times", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const [movingIn, parking] = [await activePackage(tx, maple), await activePackage(tx, maple, "Parking")];
+      const start = Date.now();
+      const at = (minutes: number) => new Date(start + minutes * 60_000);
+      // The same person asks for the same package in a new chat each time.
+      for (const minutes of [0, 10, 20]) queued(await send(tx, maple, asked(maple, movingIn!, await chat(tx, maple)), at(minutes)));
+      // The team may send it again at once: that is what Send again is for. It is the address's fourth email of the day.
+      queued(await sendAsOwner(tx, maple, fromTeam(maple, movingIn!, "team", "jane@example.com"), at(20)));
+      expect(await send(tx, maple, asked(maple, movingIn!, await chat(tx, maple)), at(30))).toEqual({ status: "refused", reason: "recipient_limit" });
+      expect(await sendAsOwner(tx, maple, fromTeam(maple, movingIn!, "team", "jane@example.com"), at(30))).toEqual({ status: "refused", reason: "recipient_limit" });
       // A test doesn't count for the person it goes to.
-      queued(await sendAsOwner(tx, maple, fromTeam(maple, parking!, "test", "jane@example.com")));
+      queued(await sendAsOwner(tx, maple, fromTeam(maple, parking!, "test", "jane@example.com"), at(30)));
+      // A day after the first, one more may go.
+      queued(await send(tx, maple, asked(maple, movingIn!, await chat(tx, maple)), at(24 * 60 + 1)));
+      expect(await send(tx, maple, asked(maple, movingIn!, await chat(tx, maple)), at(24 * 60 + 2))).toEqual({ status: "refused", reason: "recipient_limit" });
     });
   });
 

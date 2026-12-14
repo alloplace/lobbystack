@@ -71,12 +71,14 @@ describe("the package emails a website visitor asks for", () => {
     } };
   }
 
-  it("lets a visitor ask for 3 an hour and an IP address for 10, at each business", async () => {
+  it("lets a visitor ask for 5 an hour and an IP address for 10, at each business", async () => {
     mocks.redis = memoryRedis();
     const visitor = (visitorId: string, businessId = "business") => allowInfoPackageRequest({ businessId, visitorId, ipHash: "ip" });
-    expect([await visitor("v1"), await visitor("v1"), await visitor("v1"), await visitor("v1")]).toEqual([true, true, true, false]);
-    for (const visitorId of ["v2", "v2", "v2", "v3", "v3", "v3", "v4"]) expect(await visitor(visitorId)).toBe(true);
-    expect(await visitor("v5")).toBe(false);
+    const answers: boolean[] = [];
+    for (let ask = 0; ask < 6; ask += 1) answers.push(await visitor("v1"));
+    expect(answers).toEqual([true, true, true, true, true, false]);
+    for (const visitorId of ["v2", "v2", "v2", "v2", "v3"]) expect(await visitor(visitorId)).toBe(true);
+    expect(await visitor("v4")).toBe(false);
     expect(await visitor("v1", "another business")).toBe(true);
   });
 

@@ -173,18 +173,24 @@ export const INFO_PACKAGE_REQUEST_EVIDENCE_MAX_LENGTH = 500;
  * counts in Redis before it asks.
  */
 export const INFO_PACKAGE_SEND_LIMITS = {
-  /** Packages one call or chat sends, each once. */
+  /** Packages one call or chat emails. Each may go again, to the address it went to, never to another. */
   perConversation: 2,
-  /** Emails to one address from one business in a day; the same package goes to it once a day. */
-  perRecipientPerDay: 3,
+  /**
+   * Emails to one address from one business in a day: room for a package and
+   * 3 more of it, for a person whose email was deleted, went to spam or never
+   * came.
+   */
+  perRecipientPerDay: 4,
   /** Emails to one address from every business on the deployment in a day. */
   perRecipientPerDayAcrossBusinesses: 5,
+  /** Seconds before the receptionist may email the same package to the same address again, so one request never sends two emails. */
+  sameEmailWaitSeconds: 30,
   /** Test emails one business sends in a day. */
   testsPerDay: 10,
   /** The share of the plan's monthly allowance one business sends in a day. */
   dailyShareOfMonth: 0.25,
-  /** Package emails one website visitor asks for in an hour. */
-  perVisitorPerHour: 3,
+  /** Package emails one website visitor asks for in an hour: a package and 3 more of it, with one to spare for one that can't go. */
+  perVisitorPerHour: 5,
   /** Package emails asked for from one IP address in an hour. */
   perIpPerHour: 10,
 } as const;
@@ -251,6 +257,7 @@ export const INFO_PACKAGE_SEND_REFUSALS = [
   "unsubscribed",
   "blocked",
   "already_sent",
+  "just_sent",
   "conversation_limit",
   "recipient_limit",
   "daily_limit",
