@@ -52,7 +52,7 @@ const article: HelpArticle = {
       description: "The form that opens from **Add Knowledge**, then **Text**, or when an owner or admin selects a text entry in the list.",
       fields: [
         { name: "Title", requirement: "required", description: "A short, descriptive name, such as \"Opening Hours\". The receptionist reads it with the content, so make it say what the entry is about." },
-        { name: "Content", requirement: "required", description: "The information itself, such as \"We are open Monday to Friday from 9am to 5pm.\" Write it the way the receptionist should give it, in full sentences." },
+        { name: "Content", requirement: "required", description: "The information itself, such as \"We are open Monday to Friday from 9am to 5pm.\" Write it the way the receptionist should give it, in full sentences. For a web page the receptionist should give, such as your documentation, write its full address, starting with `https://`." },
         { name: "Tags (optional)", requirement: "optional", description: "Comma-separated keywords to help categorize the entry." },
         { name: "Available to", description: "Shows when the business has several AI agents. A new entry starts with **Everyone**, and an entry you edit shows who uses it now. To keep the entry for some receptionists, choose **Chosen receptionists** and pick at least one." },
       ],
@@ -123,6 +123,14 @@ const article: HelpArticle = {
         "Select **Add Knowledge**, then **Text**.",
         "Enter a **Title** and, in **Content**, the information the receptionist should give.",
         "Select **Save**. The entry shows **Ready** right away.",
+      ],
+    },
+    {
+      title: "Let the receptionist give a link",
+      steps: [
+        "Select **Add Knowledge**, then **Text**, or select the text entry the link belongs with.",
+        "In **Content**, write the page's full address, starting with `https://`, and what the page is, such as \"Our API documentation is at https://docs.example.com/api.\"",
+        "Select **Save**, or **Save changes**. When a visitor asks for that page in the website chat, the receptionist gives the address as a link in its reply, which opens in a new tab.",
       ],
     },
     {
@@ -213,6 +221,7 @@ const article: HelpArticle = {
     "If only a sample of your website was read when the business was set up, the **Getting started** guide shows **Read the rest of your site**. Its **Read the rest** button reads the site again, up to 50 pages.",
     "Importing an address you already imported, or the address of a page an import already read, doesn't read it again, even though the screen says the import started, unless that import failed or was cancelled. Imported pages aren't read again on their own when your website changes.",
     "Documents and website pages can't be edited here. To change a document, upload the new version and delete the old one.",
+    "The receptionist gives a web address only when your knowledge has it: written out in full in a text entry or a document, or as the address of an imported website page. It never makes one up. In the website chat the address shows as a link in its reply that opens in a new tab. On a call it says only the site's name, such as \"example dot com\", and which page to look for there. A link that a Word or PDF file hides behind its words is lost when the file is read, so write the address out in the file or in a text entry.",
     "Each receptionist uses up to 50 text entries that are turned on. When there are more, it uses the entries added on this screen first, then the answers saved on the **Questions** screen and the text added during setup, the most recently changed first in each group. Keep each entry to one topic, put long material in a document, and turn off or delete entries you no longer need.",
     "Text pasted while the business was being set up is here as a text entry called **Onboarding notes**, which you can edit like any other.",
     "Starter knowledge is written for any business of its industry, so check it. Its answers about how to reach you, your hours, where you are and what you do are written from your business's details, and change by themselves when those details change, until you edit them. Starter guides count toward the plan's knowledge base like any document.",

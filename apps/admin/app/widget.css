@@ -14,6 +14,7 @@
 @source "../src/components/ui/button.tsx";
 @source "../src/components/ui/input.tsx";
 @source "../src/components/turnstile.tsx";
+@source "../src/lib/widget-markdown.ts";
 @source "../src/app/route-translations.tsx";
 @source "../src/app/widget-document.tsx";
 @source "./error.tsx";

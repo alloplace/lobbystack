@@ -1243,9 +1243,10 @@ describe("widget chat errors", () => {
 
 describe("links in chat replies", () => {
   const reply = "Book online at https://acme.example/book. You can also use [our booking page](https://acme.example/book).";
+  // A link's text ends with a note only screen readers read, as the package cards' does.
   const expectedLinks = [
-    { text: "https://acme.example/book", href: "https://acme.example/book", target: "_blank", rel: "noreferrer noopener" },
-    { text: "our booking page", href: "https://acme.example/book", target: "_blank", rel: "noreferrer noopener" },
+    { text: "https://acme.example/book (chat.opensInNewTab)", href: "https://acme.example/book", target: "_blank", rel: "noreferrer noopener" },
+    { text: "our booking page (chat.opensInNewTab)", href: "https://acme.example/book", target: "_blank", rel: "noreferrer noopener" },
   ];
 
   function openChat(respond: (url: string) => Response | undefined) {
@@ -1328,8 +1329,31 @@ describe("links in chat replies", () => {
     expect(screen.getByText("The link is below. It works until 2027-01-11.")).toBeTruthy();
     // The visitor's own message, and a link to another site, are never cards.
     expect(screen.getAllByRole("list", { name: "chat.packageLinks" })).toHaveLength(1);
-    expect(shownLinks("Pasted")).toEqual([{ text: "Pasted", href: own, target: "_blank", rel: "noreferrer noopener" }]);
-    expect(shownLinks("Other site")).toEqual([{ text: "Other site", href: elsewhere, target: "_blank", rel: "noreferrer noopener" }]);
+    expect(shownLinks("Pasted")).toEqual([{ text: "Pasted (chat.opensInNewTab)", href: own, target: "_blank", rel: "noreferrer noopener" }]);
+    expect(shownLinks("Other site")).toEqual([{ text: "Other site (chat.opensInNewTab)", href: elsewhere, target: "_blank", rel: "noreferrer noopener" }]);
+    client.clear();
+  });
+
+  // docs/knowledge/architecture.md#give-links-in-answers
+  it("shows a link from the knowledge inside the reply's words, even on a line of its own at the end, never as a card", async () => {
+    const client = openChat((url) => url.includes("/api/widget/history")
+      ? Response.json({ automationState: "ai_active", messages: [
+        { id: "m1", role: "user", content: "Where is your API documentation?" },
+        { id: "m2", role: "assistant", content: "Our API documentation is at <https://docs.acme.example/api/start>, and the [setup guide](https://docs.acme.example/setup) walks you through the first steps.\n\n[Documentation](https://docs.acme.example/)" },
+      ] })
+      : undefined);
+
+    await screen.findByText(/Our API documentation is at/);
+    expect(shownLinks("Our API documentation")).toEqual([
+      { text: "https://docs.acme.example/api/start (chat.opensInNewTab)", href: "https://docs.acme.example/api/start", target: "_blank", rel: "noreferrer noopener" },
+      { text: "setup guide (chat.opensInNewTab)", href: "https://docs.acme.example/setup", target: "_blank", rel: "noreferrer noopener" },
+      { text: "Documentation (chat.opensInNewTab)", href: "https://docs.acme.example/", target: "_blank", rel: "noreferrer noopener" },
+    ]);
+    const content = screen.getByText(/Our API documentation is at/).closest(".widget-message-content")!;
+    // The visitor reads the address itself, without its angle brackets or the note.
+    expect([...content.querySelectorAll("a")].map((anchor) => anchor.firstChild?.textContent)).toEqual(["https://docs.acme.example/api/start", "setup guide", "Documentation"]);
+    expect(content.textContent).not.toMatch(/[<>]/);
+    expect(screen.queryByRole("list", { name: "chat.packageLinks" })).toBeNull();
     client.clear();
   });
 });

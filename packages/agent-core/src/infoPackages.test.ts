@@ -400,7 +400,7 @@ describe("what the receptionist is told about info packages", () => {
     expect(instructions).toContain("When the request asks for a package or its link and not for an email, share the link with shareInfoPackageLink: no email address is needed.");
     expect(instructions).toContain("Email it with sendInfoPackage when the request asks for an email, or when shareInfoPackageLink says the package only goes by email.");
     expect(instructions).toContain("Set addressConfirmed to true only when the request says the caller confirmed the address after it was read back to them.");
-    expect(instructions).toContain("Never say or spell a link: say it's in the chat window.");
+    expect(instructions).toContain("Never say or spell a package's link: say it's in the chat window.");
     // Without its chat window, the same call only emails.
     expect(receptionistInstructions({ context: { ...linkCall().context, infoPackages: {} } })).not.toContain("shareInfoPackageLink");
   });
@@ -414,7 +414,7 @@ describe("what the receptionist is told about info packages", () => {
     expect(instructions).toContain("- When they ask for it or say yes, delegate showing its link, with the package's name. No email address is needed for the link.");
     expect(instructions).toContain("- Offer to email it instead only when the caller asks for an email, or for both, or when the package is marked by email only.");
     expect(instructions).toContain("the part before the @ letter by letter, then the part after the @");
-    expect(instructions).toContain("- Never read out, spell or make up a link or web address. When a backend result says the link is in the chat window, tell the caller it's there and until when it works.");
+    expect(instructions).toContain("- Never read out, spell or make up a package's link. When a backend result says the link is in the chat window, tell the caller it's there and until when it works.");
     expect(instructions).not.toContain("- Info packages: email the caller one of the business's info packages");
 
     // A call that can't show links, or has no package that can, keeps the email's words.

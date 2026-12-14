@@ -346,6 +346,26 @@ describe("searchKnowledge", () => {
     await expect(search("parking rules", snippets, new Error("search down"))).resolves.toEqual({ outcome: "found", titles: ["North lot", "South lot"] });
   });
 
+  // A website chat can link to the page (docs/knowledge/architecture.md#give-links-in-answers).
+  it("gives a passage from a website page the page's address, and a document's, a text entry's or an odd address's none", async () => {
+    vi.mocked(searchKnowledgeEvidence).mockResolvedValueOnce({ matches: [
+      { ...passage("Refund policy", "Refunds within 30 days."), sourceUrl: "https://example.com/refunds" },
+      passage("Price list", "Prices for 2026."),
+      { ...passage("Old file", "Something."), sourceUrl: "ftp://example.com/file" },
+      { ...passage("Members", "Members area."), sourceUrl: "https://user:secret@example.com/members" },
+    ], mode: "hybrid", outcome: "found", durationMs: 1 });
+    const tools = createReceptionistTools({ domain: { db: {} as never }, channel: "web_chat", snapshot: { ...demoSnapshot, knowledgeSnippets: [snippet("Refunds", "Read the refund policy at https://example.com/refunds.")] } });
+    const execute = tools.searchKnowledge!.execute! as (input: object, options: object) => Promise<{ outcome: string; matches: Array<Record<string, unknown>> }>;
+    await expect(execute({ query: "refund policy" }, { toolCallId: "1", messages: [] })).resolves.toEqual({ outcome: "found", matches: [
+      { title: "Refund policy", url: "https://example.com/refunds", text: "Refunds within 30 days." },
+      { title: "Price list", text: "Prices for 2026." },
+      { title: "Old file", text: "Something." },
+      { title: "Members", text: "Members area." },
+      // A text entry gives the address written in it, which the model copies.
+      { title: "Refunds", text: "Read the refund policy at https://example.com/refunds." },
+    ] });
+  });
+
   it("matches French, accented and Spanish queries to the right snippet", async () => {
     const snippets = [
       snippet("Stationnement", "Le stationnement est gratuit dans la cour arrière."),

@@ -157,8 +157,9 @@ function sessionConfig(view: BusinessContextSnapshot, greetingRecorded: boolean,
 type RunResult = { scenario: CallScenario; passed: boolean; sends?: string[]; links?: string[]; reading?: SurveyRunReading | { failed: string }; greetedAfterMs?: number; greetingCommands: number; recordingPlayed: boolean; afterRecording?: string; ended: boolean; endedAfterMs?: number; handOvers: string[]; checks: boolean[]; goodbyes: number; replies: string[]; forbidden?: string; unheard?: string; unsaid?: string; keys?: { answers: number; notices: number }; limitWarningMs?: number; wrapUp?: LiveCallSummary["wrapUp"]; error?: string };
 
 async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentModel: NonNullable<typeof model>): Promise<RunResult> {
-  // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey or packages.
-  const view = { ...scenarioSnapshot(snapshot, scenario), ...(scenario.packages ? { packagesOffered: scenario.packages } : {}) };
+  // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey, packages or text entries.
+  const base = scenarioSnapshot(snapshot, scenario);
+  const view = { ...base, ...(scenario.packages ? { packagesOffered: scenario.packages } : {}), ...(scenario.knowledgeSnippets ? { knowledgeSnippets: [...scenario.knowledgeSnippets, ...(base.knowledgeSnippets ?? [])] } : {}) };
   // The addresses the receptionist asked to email a package to, which the eval records instead of sending.
   const sends: string[] = [];
   // The packages whose download link it showed in the chat window, which the eval records instead of saving.

@@ -1553,6 +1553,7 @@ export const apiKnowledgeSearchResultSchema = z.object({
     outcome: z.string().describe("found when matches has any; otherwise the search's outcome."),
     matches: z.array(z.object({
       title: z.string(),
+      url: z.string().optional().describe("The address of the business's website page the passage comes from, which a website chat can give as a link. Absent for a document and a text entry."),
       text: z.string(),
       focusStart: z.number().int().optional(),
       focusEnd: z.number().int().optional(),

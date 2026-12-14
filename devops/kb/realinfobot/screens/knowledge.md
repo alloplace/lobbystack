@@ -60,7 +60,7 @@ Opens from **Add Knowledge**, then **Website**.
 The form that opens from **Add Knowledge**, then **Text**, or when an owner or admin selects a text entry in the list.
 
 - **Title** (Required): A short, descriptive name, such as "Opening Hours". The receptionist reads it with the content, so make it say what the entry is about.
-- **Content** (Required): The information itself, such as "We are open Monday to Friday from 9am to 5pm." Write it the way the receptionist should give it, in full sentences.
+- **Content** (Required): The information itself, such as "We are open Monday to Friday from 9am to 5pm." Write it the way the receptionist should give it, in full sentences. For a web page the receptionist should give, such as your documentation, write its full address, starting with `https://`.
 - **Tags (optional)** (Optional): Comma-separated keywords to help categorize the entry.
 - **Available to**: Shows when the business has several AI agents. A new entry starts with **Everyone**, and an entry you edit shows who uses it now. To keep the entry for some receptionists, choose **Chosen receptionists** and pick at least one.
 
@@ -116,6 +116,12 @@ The dialog that opens from **Website rules** above the list, or from **Page rule
 1. Select **Add Knowledge**, then **Text**.
 2. Enter a **Title** and, in **Content**, the information the receptionist should give.
 3. Select **Save**. The entry shows **Ready** right away.
+
+## How to let the receptionist give a link, on the Knowledge screen
+
+1. Select **Add Knowledge**, then **Text**, or select the text entry the link belongs with.
+2. In **Content**, write the page's full address, starting with `https://`, and what the page is, such as "Our API documentation is at https://docs.example.com/api."
+3. Select **Save**, or **Save changes**. When a visitor asks for that page in the website chat, the receptionist gives the address as a link in its reply, which opens in a new tab.
 
 ## How to edit a text entry, on the Knowledge screen
 
@@ -188,14 +194,15 @@ The dialog that opens from **Website rules** above the list, or from **Page rule
 
 ## Good to know about the Knowledge screen (continued)
 
+- The receptionist gives a web address only when your knowledge has it: written out in full in a text entry or a document, or as the address of an imported website page. It never makes one up. In the website chat the address shows as a link in its reply that opens in a new tab. On a call it says only the site's name, such as "example dot com", and which page to look for there. A link that a Word or PDF file hides behind its words is lost when the file is read, so write the address out in the file or in a text entry.
 - Each receptionist uses up to 50 text entries that are turned on. When there are more, it uses the entries added on this screen first, then the answers saved on the **Questions** screen and the text added during setup, the most recently changed first in each group. Keep each entry to one topic, put long material in a document, and turn off or delete entries you no longer need.
 - Text pasted while the business was being set up is here as a text entry called **Onboarding notes**, which you can edit like any other.
 - Starter knowledge is written for any business of its industry, so check it. Its answers about how to reach you, your hours, where you are and what you do are written from your business's details, and change by themselves when those details change, until you edit them. Starter guides count toward the plan's knowledge base like any document.
-- **Available to** chooses what is relevant to each receptionist. It doesn't keep anything private: a receptionist set to answer from **Every article** uses every entry, and the default receptionist answers for one that is paused or archived. Add only what the receptionist may tell callers and visitors.
-- A website rule gives the matching pages to its receptionist as soon as you add it, and again each time the site is read. Deleting a rule gives its pages back to everyone, unless another rule or your own choice also gives them to someone.
 
 ## Good to know about the Knowledge screen (continued)
 
+- **Available to** chooses what is relevant to each receptionist. It doesn't keep anything private: a receptionist set to answer from **Every article** uses every entry, and the default receptionist answers for one that is paused or archived. Add only what the receptionist may tell callers and visitors.
+- A website rule gives the matching pages to its receptionist as soon as you add it, and again each time the site is read. Deleting a rule gives its pages back to everyone, unless another rule or your own choice also gives them to someone.
 - The app also reads your knowledge to fill in the **Business summary** and **Opening hours** on the **AI settings** screen, unless you've set them yourself. Only entries available to everyone are read for them.
 - How much document and website text the business can keep depends on its plan, and **Knowledge base** on the **Usage** screen shows how much is used. Only the text read from each file counts, not the file's size, and documents that are turned off count too. Text entries don't count.
 

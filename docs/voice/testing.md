@@ -195,6 +195,16 @@ OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --browser --scenario packages
 
 The callers wait to hear the receptionist ask for the address, and for the read-back, before they speak, so a receptionist that never asks fails with `never heard`. The scenarios were written without a run, so a line or a wait may need a change after the first one.
 
+### Check a web address on a call
+
+Since fork PR #310, on `develop/autoresponder`, a caller who asks for a web page hears the site's name the way people say one aloud, such as "docs dot example dot com", and which page to look for there, never `https`, `www`, slashes or the rest of a long address ([give links in answers](../knowledge/architecture.md#give-links-in-answers)).
+
+```bash
+OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario web-address
+```
+
+`web-address` gives the demo clinic a text entry that writes its travel vaccine guide's address in full, `https://www.mapleclinic.example/patients/travel-vaccines`, and the caller asks where to read about travel vaccines. A run passes when the receptionist says mapleclinic dot example and none of `https`, `www`, `slash` or the page's path. It runs only by name. The phone script can't check what's said, and a phone call's business needs such a text entry of its own. The scenario was written without a run, so its words may need a change after the first one.
+
 ### Compare GPT-Live models
 
 Calls run on `gpt-live-1.1` since fork PR #245, and `LIVE_MODEL=gpt-live-1` goes back to the earlier model ([choose the GPT-Live model](runtime.md#choose-the-gpt-live-model)). To see how the two differ, run the same scenarios on each, with the same number of runs:

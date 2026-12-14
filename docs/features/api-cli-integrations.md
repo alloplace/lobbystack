@@ -49,7 +49,7 @@ The command prints the passages the search handed over in full, the candidates i
 | Field | What it holds |
 | --- | --- |
 | `evidence` | What the search returned from the database after ranking, the revision check and the 3,000-token budget, best first: the passages the `searchKnowledge` tool gets. Each has its chunk and source IDs, its text joined with the neighboring chunks that fit, where the ranked chunk sits in that text, its fused score, its place in each search, and its size in tokens. |
-| `receptionist_result` | What the receptionist's model receives: the evidence, then the business's text entries and FAQs that share the query's words and fit, at most 6. It is the tool's own output, so its keys are camelCase. |
+| `receptionist_result` | What the receptionist's model receives: the evidence, then the business's text entries and FAQs that share the query's words and fit, at most 6. It is the tool's own output, so its keys are camelCase. Since fork PR #310, on `develop/autoresponder`, a match from a page of the business's website has the page's address in `url`, which a website chat can give as a link ([give links in answers](../knowledge/architecture.md#give-links-in-answers)). |
 | `call_answer` | What a phone call's voice model hears after a step that only searched knowledge: the same matches as facts, cut to about 380 tokens. |
 | `trace` | The query's terms and text search queries; the keyword search's results with their two `ts_rank_cd` scores and the semantic search's with their cosine distances, at most 12 each; every candidate after fusion with its text and what became of it (`evidence`, `below_limit`, `stale`, `unverified` or `over_budget`); and how many sources, chunks and embedded chunks the search can reach. |
 

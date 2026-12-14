@@ -161,7 +161,7 @@ export function infoPackageGuidance(offer: ChatOffer): string {
       "When the request asks for a package or its link and not for an email, share the link with shareInfoPackageLink: no email address is needed.",
       "Email it with sendInfoPackage when the request asks for an email, or when shareInfoPackageLink says the package only goes by email.",
       CALL_ADDRESS,
-      "Never say or spell a link: say it's in the chat window.",
+      "Never say or spell a package's link: say it's in the chat window.",
     ].join(" ");
   }
   if (linkableInfoPackages(offer).length) {
@@ -233,7 +233,7 @@ export function infoPackageLiveRules(snapshot: BusinessContextSnapshot, call: Li
       SPELL_ADDRESS,
       DELEGATE_SEND,
       UNCLEAR_ADDRESS,
-      "- Never read out, spell or make up a link or web address. When a backend result says the link is in the chat window, tell the caller it's there and until when it works.",
+      "- Never read out, spell or make up a package's link. When a backend result says the link is in the chat window, tell the caller it's there and until when it works.",
       neverEarly,
     ].join("\n");
   }
