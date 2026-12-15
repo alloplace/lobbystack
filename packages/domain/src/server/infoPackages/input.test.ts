@@ -19,6 +19,15 @@ describe("reading package changes", () => {
     expect(refusal(() => readInfoPackagePatch({ revision: 1, emailSubject: "Hi {{name}}" }))).toBe("invalid_emailSubject");
     expect(refusal(() => readInfoPackagePatch({ revision: 1, linkDays: 91 }))).toBe("invalid_linkDays");
     expect(readInfoPackagePatch({ revision: 1, emailBody: "Hi {{first_name}},\r\n\r\nHere it is.  " }).emailBody).toBe("Hi {{first_name}},\n\nHere it is.");
+    expect(readInfoPackagePatch({ revision: 1, emailBody: "a \t\r\nb\t  \n c" }).emailBody).toBe("a\nb\t  \n c");
+  });
+
+  it("reads a long text in one pass before anything checks who sent it, so no request holds the server up", () => {
+    // The route reads the body before the session: a run of tabs once took seconds here, more with each character.
+    const started = performance.now();
+    expect(readInfoPackagePatch({ revision: 1, emailBody: `${"\t".repeat(40_000)}x` }).emailBody).toBe("x");
+    expect(refusal(() => readInfoPackagePatch({ revision: 1, emailBody: `x${" \t".repeat(40_000)}x` }))).toBe("invalid_emailBody");
+    expect(performance.now() - started).toBeLessThan(250);
   });
 
   it("takes each item as a file or an https link, never both", () => {

@@ -25,6 +25,37 @@ describe("info package words", () => {
   it("leaves a variable it doesn't know as written, and names it", () => {
     expect(fillInfoPackageText("Dear {{name}}", values)).toBe("Dear {{name}}");
     expect(unknownInfoPackageVariables("{{first_name}} {{name}} {{ price }}")).toEqual(["name", "price"]);
+    expect(unknownInfoPackageVariables("{{\tprice\n}} {{}} {{a}b}} {{{x}} {{y")).toEqual(["price", "", "{x"]);
+  });
+
+  it("reads any text in one pass, so no text holds the server or the editor up", () => {
+    // Patterns that went back over a long run of spaces took seconds here, more with each character.
+    const took = (run: () => unknown) => { const started = performance.now(); run(); return performance.now() - started; };
+    expect(took(() => unknownInfoPackageVariables(`{{${"\n".repeat(2_000)}x`))).toBeLessThan(250);
+    expect(took(() => fillInfoPackageText(`${"\t".repeat(50_000)}x {{first_name}}`, values))).toBeLessThan(250);
+  });
+
+  it("fills and names variables just as the patterns it had did, whatever the braces and spaces", () => {
+    // The patterns this code had, kept here to compare on every short text made of the characters that matter.
+    const before = {
+      fill: (template: string, given: Record<string, string>) => template.replace(/([ \t]*)\{\{\s*([a-z_]+)\s*\}\}/g, (whole: string, space: string, name: string, offset: number, text: string) => {
+        if (!Object.hasOwn(given, name)) return whole;
+        const value = given[name];
+        if (value) return space + value;
+        return /[\p{L}\p{N}]/u.test(text.charAt(offset + whole.length)) ? space : "";
+      }),
+      unknown: (template: string) => [...new Set([...template.matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((match) => match[1] ?? "").filter((name) => !["first_name", "business_name", "package_name"].includes(name)))],
+    };
+    const alphabet = ["{", "}", " ", "\t", "\n", "a", "_", "!", "first_name", "{{", "}}"];
+    let seed = 7;
+    const next = () => { seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648; return seed; };
+    const emptyName = { ...values, first_name: "" };
+    for (let round = 0; round < 3_000; round += 1) {
+      const text = Array.from({ length: next() % 12 }, () => alphabet[next() % alphabet.length]).join("");
+      expect(unknownInfoPackageVariables(text), JSON.stringify(text)).toEqual(before.unknown(text));
+      expect(fillInfoPackageText(text, values), JSON.stringify(text)).toBe(before.fill(text, values));
+      expect(fillInfoPackageText(text, emptyName), JSON.stringify(text)).toBe(before.fill(text, emptyName));
+    }
   });
 
   it("takes a first name of letters only, so nothing a stranger types reaches an email as a link or a sentence", () => {

@@ -111,7 +111,7 @@ function downloadOrigin(request: Request): string {
 
 /**
  * What the receptionist's package tools need from the chat: the visitor's
- * hourly limits on package emails (3, and 10 from one IP address) and on
+ * hourly limits on package emails (5, and 10 from one IP address) and on
  * links shown in the chat (10, and 30), and where a shared link goes, to be
  * put under the reply. The model never sees a link.
  */

@@ -205,6 +205,25 @@ describe.skipIf(!client)("asking for a package email", () => {
     });
   });
 
+  it("counts no email that never went toward a call's or a chat's packages, so one to a misheard address can go to the right one", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const [movingIn, prices, parking] = [await activePackage(tx, maple), await activePackage(tx, maple, "Price list"), await activePackage(tx, maple, "Parking")];
+      const where = await chat(tx, maple);
+      const start = Date.now();
+      const at = (minutes: number) => new Date(start + minutes * 60_000);
+      const misheard = queued(await send(tx, maple, asked(maple, movingIn!, where, "jane@exmaple.com"), at(0)));
+      const held = queued(await send(tx, maple, asked(maple, prices!, where, "jane@exmaple.com"), at(1)));
+      // Neither went: the provider refused one and its suppression list held the other.
+      await tx.update(infoPackageDeliveries).set({ status: "failed", statusReason: "provider_failed" }).where(eq(infoPackageDeliveries.id, misheard));
+      await tx.update(infoPackageDeliveries).set({ status: "suppressed", statusReason: "provider_suppressed" }).where(eq(infoPackageDeliveries.id, held));
+      queued(await send(tx, maple, asked(maple, movingIn!, where), at(2)));
+      queued(await send(tx, maple, asked(maple, parking!, where), at(3)));
+      // The two that went are the chat's two packages.
+      expect(await send(tx, maple, asked(maple, prices!, where), at(4))).toEqual({ status: "refused", reason: "conversation_limit" });
+    });
+  });
+
   it("gives one address 4 package emails a day from the business, the team's too, so a package can go 3 more times", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);

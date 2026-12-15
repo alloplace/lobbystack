@@ -46,7 +46,7 @@ export async function enforceWidgetRateLimits(input: Parameters<typeof buildWidg
 
 /**
  * Whether a website visitor may ask the receptionist for another package
- * email: 3 an hour for the visitor and 10 for their IP address, at each
+ * email: 5 an hour for the visitor and 10 for their IP address, at each
  * business, counted before the domain's own limits
  * (docs/features/info-packages.md#limits). Only a request that is otherwise
  * ready to send counts. Redis missing or failing in production says no.
