@@ -13,7 +13,7 @@ export type PackageGateCall = { businessId: string; channel: string; visitorId?:
 /**
  * A website call's info packages count against the visitor's and the IP
  * address's hourly package-email limits, on the counters a website chat counts
- * (apps/admin/src/lib/widget-policy.ts), so a visitor gets 3 an hour from chats
+ * (apps/admin/src/lib/widget-policy.ts), so a visitor gets 5 an hour from chats
  * and calls together (docs/features/info-packages.md#limits). A call from the
  * website chat that shows links counts them on the chat's link counters too,
  * 10 an hour for the visitor and 30 for the IP address. The admin names the

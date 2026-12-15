@@ -101,9 +101,10 @@ async function businessRefusal(tx: DatabaseTransaction, input: InfoPackageSendRe
     return tests >= INFO_PACKAGE_SEND_LIMITS.testsPerDay ? "test_limit" : null;
   }
   if (input.conversationId && input.channel !== "dashboard") {
-    // The chat's links are no emails: a visitor who had the link may still ask for the email.
+    // Only emails that went count: a visitor who had the chat's link may still ask for the email, and one
+    // the provider refused or held, as for a misheard address, may still go to the right one.
     const inConversation = await tx.select({ packageId: infoPackageDeliveries.packageId, recipientHash: infoPackageDeliveries.recipientHash }).from(infoPackageDeliveries)
-      .where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.conversationId, input.conversationId), ne(infoPackageDeliveries.channel, "dashboard"), ne(infoPackageDeliveries.status, "shared")));
+      .where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.conversationId, input.conversationId), ne(infoPackageDeliveries.channel, "dashboard"), sent));
     // A call or a chat emails a package again only to the address it went to, never to a second one.
     if (inConversation.some((row) => row.packageId === input.packageId && row.recipientHash !== addressHash)) return "already_sent";
     const packages = new Set(inConversation.map((row) => row.packageId));

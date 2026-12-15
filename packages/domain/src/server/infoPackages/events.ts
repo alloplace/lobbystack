@@ -29,9 +29,13 @@ export type InfoPackageEmailEventChange = {
 /** Resend's bounce types; an email.bounced event without one is a bounce for good, as Resend describes the event. */
 const BOUNCE_KINDS: Record<string, "permanent" | "transient" | "undetermined"> = { permanent: "permanent", transient: "transient", temporary: "transient", undetermined: "undetermined" };
 
-/** Resend's failure reason as a short code, such as reached_daily_quota. */
+/**
+ * Resend's failure reason as a short code, such as reached_daily_quota: its
+ * words of letters and digits joined by underscores. Split, not trimmed with
+ * /^_+|_+$/, a pattern that goes back over a long run of underscores.
+ */
 function failureReason(value: string | undefined): string {
-  const code = value?.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64);
+  const code = (value ?? "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("_").slice(0, 64);
   return code || "provider_failed";
 }
 

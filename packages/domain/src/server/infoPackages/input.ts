@@ -63,9 +63,23 @@ export type InfoPackageHandSendInput = { email: string; firstName?: string | nul
 
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
+/**
+ * Lines as the business wrote them, without the spaces and tabs at their
+ * ends. A loop, not /[ \t]+$/gm: that pattern goes back over every long run
+ * of spaces, and the dashboard reads a package's text before it knows who
+ * sent it and before its length is checked.
+ */
+function linesWithoutEndSpaces(value: string): string {
+  return value.replace(/\r\n?/g, "\n").split("\n").map((line) => {
+    let end = line.length;
+    while (end > 0 && (line[end - 1] === " " || line[end - 1] === "\t")) end -= 1;
+    return line.slice(0, end);
+  }).join("\n");
+}
+
 function readText(value: unknown, field: string, max: number, options: { required?: string; multiline?: boolean } = {}): string {
   if (typeof value !== "string") throw failure(`${field} must be text.`, 400, `invalid_${field}`);
-  const text = options.multiline ? value.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").trim() : oneLine(value);
+  const text = options.multiline ? linesWithoutEndSpaces(value).trim() : oneLine(value);
   if (!text && options.required) throw failure(options.required, 400, `invalid_${field}`);
   if (text.length > max) throw failure(`${field} can be up to ${max} characters.`, 400, `invalid_${field}`);
   return text;

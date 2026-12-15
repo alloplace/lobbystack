@@ -66,12 +66,31 @@ export function cleanInfoPackageFirstName(value: unknown): string | null {
  * "Bonjour !". The rest of the text stays as the business wrote it.
  */
 export function fillInfoPackageText(template: string, values: Record<InfoPackageTextVariable, string>): string {
-  return template.replace(/([ \t]*)\{\{\s*([a-z_]+)\s*\}\}/g, (whole: string, space: string, name: string, offset: number, text: string) => {
-    if (!Object.hasOwn(values, name)) return whole;
+  // The spaces before a variable are dropped by hand, not matched: a pattern
+  // that starts with them goes back over every long run of spaces, and the
+  // worker and the editor's preview fill every text a business saves.
+  let filled = "";
+  let from = 0;
+  for (const match of template.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)) {
+    const name = match[1] ?? "";
+    const before = template.slice(from, match.index);
+    from = match.index + match[0].length;
+    if (!Object.hasOwn(values, name)) {
+      filled += before + match[0];
+      continue;
+    }
     const value = values[name as InfoPackageTextVariable];
-    if (value) return space + value;
-    return /[\p{L}\p{N}]/u.test(text.charAt(offset + whole.length)) ? space : "";
-  });
+    const keepSpace = Boolean(value) || /[\p{L}\p{N}]/u.test(template.charAt(from));
+    filled += (keepSpace ? before : withoutEndSpaces(before)) + value;
+  }
+  return filled + template.slice(from);
+}
+
+/** A text without the spaces and tabs at its end, found by a loop: a pattern for them goes back over each long run. */
+function withoutEndSpaces(text: string): string {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === " " || text[end - 1] === "\t")) end -= 1;
+  return text.slice(0, end);
 }
 
 /** A package email's own words in one language: its subject and its text, with their variables unfilled. */
@@ -92,10 +111,31 @@ export function infoPackageTextFor(main: InfoPackageText, translations: InfoPack
   return own?.subject.trim() ? own : main;
 }
 
-/** The variables a subject or text uses that aren't one of INFO_PACKAGE_TEXT_VARIABLES. */
+/**
+ * The variables a subject or text uses that aren't one of
+ * INFO_PACKAGE_TEXT_VARIABLES: what stands between a {{ and the first }
+ * after it, when that } starts a }}, trimmed. Found with indexOf, in one pass:
+ * the pattern /\{\{\s*([^}]*?)\s*\}\}/ took seconds on a {{ before a few
+ * thousand line breaks, and the dashboard reads the text before it knows who
+ * sent it.
+ */
 export function unknownInfoPackageVariables(template: string): string[] {
   const known = new Set<string>(INFO_PACKAGE_TEXT_VARIABLES);
-  return [...new Set([...template.matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((match) => match[1] ?? "").filter((name) => !known.has(name)))];
+  const unknown = new Set<string>();
+  let open = template.indexOf("{{");
+  while (open !== -1) {
+    const close = template.indexOf("}", open + 2);
+    if (close === -1) break;
+    if (template[close + 1] === "}") {
+      const name = template.slice(open + 2, close).trim();
+      if (!known.has(name)) unknown.add(name);
+      open = template.indexOf("{{", close + 2);
+    } else {
+      // No variable starts before this }, as no name holds one.
+      open = template.indexOf("{{", close + 1);
+    }
+  }
+  return [...unknown];
 }
 
 /** An address as the receptionist reads it back in a result: the first letter, dots, and the domain, so a misheard address is never spelled out to the wrong person. */
