@@ -700,6 +700,9 @@
       "paygTitle": "Plaćanje po potrošnji",
       "paygDescription": "Dodatna potrošnja koja se naplaćuje u ovom periodu. Resetuje se {{resetAt}}.",
       "knowledgeTitle": "Baza znanja",
+      "packageEmailsTitle": "Imejlovi sa informativnim paketima",
+      "packageEmailsBlocked": "Ovog meseca nije preostao nijedan. AI recepcioner nudi da primi poruku umesto da pošalje paket.",
+      "packageEmailsResets": "Broje se po kalendarskom mesecu. Resetuju se {{resetAt}}.",
       "voiceTitle": "Minuti razgovora",
       "voiceValue": "Iskorišćeno minuta: {{minutes}}",
       "voiceRemaining": "Preostalo minuta: {{minutes}}",
@@ -732,7 +735,8 @@
         "voice": "min",
         "outboundAttempts": "pokušaja",
         "segments": "segmenata",
-        "storage": "MB"
+        "storage": "MB",
+        "emails": "imejlova"
       },
       "unavailable": "Podaci o potrošnji nisu dostupni.",
       "customAllowance": "Iskorišćeno: {{used}} {{unit}} · Prilagođeni iznos"
@@ -1130,6 +1134,76 @@
       "unavailableBookings": "Dok se to ne podesi, recepcioner ne može da proveri ovaj kalendar, pa za svakog pozivaoca beleži podatke i željeno vreme kako bi vaš tim zakazao termin. Prekinite vezu da bi recepcioner ponovo zakazivao prema vašem radnom vremenu.",
       "unavailableConnect": "Google Calendar nije podešen za {{appName}}, pa ne može da se poveže."
     },
+    "outlook": {
+      "sheetTitle": "Outlook kalendar",
+      "sheetDescription": "Povežite Outlook ili Microsoft 365 kalendar i izaberite kalendar u koji stižu zakazivanja.",
+      "connect": "Poveži Microsoft",
+      "reconnect": "Ponovo poveži Microsoft",
+      "disconnect": "Prekini vezu",
+      "connectedSuccess": "Outlook kalendar je uspešno povezan.",
+      "connectFailed": "Nije moguće dovršiti povezivanje sa Outlook kalendarom.",
+      "disconnectedSuccess": "Veza sa Outlook kalendarom je prekinuta.",
+      "calendarSaved": "Izbor Outlook kalendara je sačuvan.",
+      "calendarLabel": "Outlook kalendar",
+      "selectCalendar": "Izaberite kalendar",
+      "refreshCalendars": "Osveži",
+      "primaryCalendarLabel": "{{summary}} (podrazumevani)",
+      "syncNeedsAttention": "Potrebna je pažnja",
+      "discoveryFailed": "Nije bilo moguće proveriti pristup kalendaru ili sinhronizaciju. Pokušajte ponovo da sinhronizujete ili ponovo povežite Microsoft nalog.",
+      "unavailable": "Nedostupno",
+      "unavailableDescription": "Outlook kalendar nije podešen za {{appName}}, pa ova veza ne može da se sinhronizuje.",
+      "unavailableBookings": "Dok se to ne podesi, recepcioner ne može da proveri ovaj kalendar, pa za svakog pozivaoca beleži podatke i željeno vreme kako bi vaš tim zakazao termin. Prekinite vezu da bi recepcioner ponovo zakazivao prema vašem radnom vremenu.",
+      "unavailableConnect": "Outlook kalendar nije podešen za {{appName}}, pa ne može da se poveže."
+    },
+    "calcom": {
+      "connectedSuccess": "Cal.com je povezan. Sada izaberite koje se usluge tamo zakazuju.",
+      "connectFailed": "Nije moguće dovršiti povezivanje sa Cal.com.",
+      "unavailableConnect": "Cal.com nije podešen za {{appName}}, pa ne može da se poveže."
+    },
+    "calendly": {
+      "connectedSuccess": "Calendly je povezan. Sada izaberite koje se usluge tamo zakazuju.",
+      "connectFailed": "Nije moguće dovršiti povezivanje sa Calendly.",
+      "unavailableConnect": "Calendly nije podešen za {{appName}}, pa ne može da se poveže."
+    },
+    "scheduler": {
+      "connect": "Poveži {{name}}",
+      "reconnect": "Ponovo poveži {{name}}",
+      "disconnect": "Prekini vezu",
+      "disconnectedSuccess": "Veza sa {{name}} je prekinuta. Njegove usluge se ponovo zakazuju u {{appName}}.",
+      "unavailable": "Nedostupno",
+      "unavailableDescription": "{{name}} nije podešen za {{appName}}, pa njegove usluge primaju zahteve umesto da se zakazuju. Prekinite vezu da bi se ponovo zakazivale prema vašem radnom vremenu.",
+      "sheetDescription": "Povežite usluge sa svojim {{name}} tipovima događaja. {{name}} tada bira domaćina, primenjuje svoja pravila i šalje potvrdu i podsetnike e-poštom. Ostale usluge se i dalje zakazuju u {{appName}}.",
+      "account": "Povezano kao {{account}}.",
+      "needsAttention": "{{name}} zahteva pažnju",
+      "reconnectRequired": "{{name}} je odbio pristup za {{appName}}, pa recepcioner prima zahteve za njegove usluge umesto da ih zakazuje. Ponovo ga povežite da biste tamo opet zakazivali.",
+      "noWebhook": "{{name}} još ne šalje svoje izmene u {{appName}}, pa se zakazivanje otkazano ili pomereno tamo ovde prikazuje u roku od šest sati.",
+      "linkedNone": "Povezano. Otvorite ga da izaberete usluge koje se tamo zakazuju.",
+      "linkedCount_one": "{{count}} usluga se zakazuje u {{name}}.",
+      "linkedCount_few": "{{count}} usluge se zakazuju u {{name}}.",
+      "linkedCount_other": "{{count}} usluga se zakazuje u {{name}}.",
+      "servicesTitle": "Usluge",
+      "servicesHint": "Usluga povezana sa tipom događaja zakazuje se tamo, u trajanju tog tipa događaja.",
+      "noEventTypes": "{{name}} još nema aktivne tipove događaja za povezivanje.",
+      "noServices": "Prvo dodajte usluge, pa ih ovde povežite.",
+      "bookInApp": "Zakazuje se u {{appName}}",
+      "booksIn": "Zakazuje se u {{name}}",
+      "inactive": "{{service}} (neaktivna)",
+      "eventTypeOption": "{{eventType}}, {{minutes}} min",
+      "eventTypeUnsupported": "{{eventType}}: ne može da se zakaže ovde ({{reason}})",
+      "unsupported": {
+        "paid": "zahteva plaćanje",
+        "seats": "više osoba deli svaki termin",
+        "recurring": "zakazuje niz termina",
+        "confirmation": "domaćin potvrđuje svako zakazivanje",
+        "questions": "postavlja obavezno pitanje",
+        "location": "osoba bira mesto",
+        "poll": "anketa za sastanak"
+      },
+      "loadFailed": "Učitavanje vaših {{name}} tipova događaja nije uspelo",
+      "retry": "Pokušaj ponovo",
+      "save": "Sačuvaj",
+      "saved": "Sačuvano. Povezane usluge se sada zakazuju u {{name}}."
+    },
     "zapier": {
       "title": "Povežite Zapier",
       "description": "Zapovi mogu da se pokrenu kada se poziv završi, kada se termin zakaže, pomeri ili otkaže, kada se primi poruka ili kada se doda kontakt. Mogu i da dodaju i menjaju kontakte, da zakazuju, pomeraju i otkazuju termine i da dodaju znanje vašem agentu.",
@@ -1158,6 +1232,18 @@
       "google": {
         "title": "Google Calendar",
         "description": "Sinhronizujte zakazivanja sa Google kalendarom."
+      },
+      "outlook": {
+        "title": "Outlook kalendar",
+        "description": "Sinhronizujte zakazivanja sa Outlook ili Microsoft 365 kalendarom."
+      },
+      "calcom": {
+        "title": "Cal.com",
+        "description": "Zakazujte izabrane usluge u svojim Cal.com tipovima događaja, sa njihovim domaćinima, pravilima i podsetnicima."
+      },
+      "calendly": {
+        "title": "Calendly",
+        "description": "Zakazujte izabrane usluge u svojim Calendly tipovima događaja, sa njihovim domaćinima, pravilima i podsetnicima."
       },
       "webhooks": {
         "title": "Webhooks",
@@ -1562,6 +1648,10 @@
         "title": "Webhook endpoint je isključen",
         "description": "Kada {{appName}} prestane da šalje događaje na webhook endpoint jer nijedna isporuka nije uspela oko jedan dan."
       },
+      "infoPackages": {
+        "title": "Imejlovi sa paketima su pauzirani ili na limitu",
+        "description": "Kada se imejlovi sa paketima pauziraju jer je previše njih vraćeno ili označeno kao nepoželjna pošta, i jednom dnevno kada limit Vašeg plana spreči AI recepcionera da pošalje paket."
+      },
       "callTranscript": {
         "summary": {
           "title": "Rezime poziva",
@@ -1714,6 +1804,8 @@
       "knowledge_write": "Dodavanje, izmena i brisanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "surveys_read": "Čitanje anketa, njihovih pitanja i dobijenih odgovora",
       "surveys_write": "Dodavanje, izmena, objavljivanje, pauziranje, arhiviranje i brisanje anketa, i izbor njihovih recepcionera",
+      "packages_read": "Čitanje informativnih paketa i evidencije poslatog",
+      "packages_write": "Slanje informativnog paketa imejlom nekoj osobi",
       "billing_manage": "Pregled plana, podešavanje limita potrošnje i pokretanje plaćanja",
       "phone_numbers_manage": "Pretraga, kupovina, zamena i oslobađanje brojeva telefona",
       "team_manage": "Pozivanje i uklanjanje članova tima, promena uloga i predaja firme",
@@ -1753,7 +1845,8 @@
       "message_taken": "Recepcioner je primio poruku za Vaš tim",
       "contact_created": "Dodat je novi kontakt",
       "survey_response_completed": "Odgovor na anketu je završen i spreman za čitanje",
-      "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu"
+      "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu",
+      "info_package_sent": "Informativni paket je poslat imejlom"
     },
     "create": {
       "action": "Dodaj endpoint",

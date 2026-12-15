@@ -23,6 +23,7 @@ const article: HelpArticle = {
     { name: "Buy a top-up", description: "A button beside **Included usage**, shown to owners and admins on the free plan or on prepaid packs where top-ups are on sale. It opens **Buy a top-up** on the **Plan** tab, where a top-up adds minutes on top of your plan for a one-time payment." },
     { name: "Top-ups", description: "A line under **Voice minutes**, **Transfer attempts** or **SMS alerts**, such as **Top-ups: 45 of 60 min left**, shows what the business's top-ups still hold of that kind, out of what they gave. It shows from the day a top-up of that kind starts until the day it ends, even once it's used up, but not on a plan with custom pricing. The numbers above it leave out what a top-up covered." },
     { name: "Knowledge base", description: "The space the text of your documents and website pages takes, in MB, out of the storage your plan includes. This line never shows a limit message, but a full bar means new documents and website pages can't be added." },
+    { name: "Info package emails", description: "Shown where the app offers info packages and your plan includes package emails: the package emails the business sent this month, out of the emails your plan includes. Test emails and emails that weren't sent don't count. When none are left, its bar turns red and the message under it says the receptionist offers to take a message instead of emailing a package. On prepaid packs, the line under it says that package emails still count by calendar month, and when they start again." },
     { name: "Limit reached", description: "When a line is used up and can't go further, because your plan stops at its allowance or the **Monthly spending cap** stops it, its bar turns red and the message under it starts with **Limit reached** and says usage is paused until the next period. On prepaid packs, the message says **No minutes left** for voice minutes, or **None left** for transfers and texts, and asks you to buy another pack. While a top-up still holds some of that kind, the line carries on from the top-up, so it doesn't show this message even with a full bar." },
   ],
   tasks: [
@@ -67,6 +68,7 @@ const article: HelpArticle = {
     "With prepaid packs, each use draws on the pack that ends first. What a pack still holds when it ends is lost, even while another pack is running.",
     "A line that shows what was used followed by **Custom allowance** follows the terms of your custom plan rather than a fixed number, so it has no bar.",
     "Website chats also count toward an allowance on some plans, but this screen doesn't list them. Website chats a top-up gives show only on the **Plan** screen, under **Top-ups**.",
+    "Info package emails count by calendar month on every plan, prepaid packs included. They're never billed, top-ups don't add any, and the **Monthly spending cap** doesn't cover them. A plan that includes none doesn't show the line.",
     "A top-up is used only once the plan's own allowance of that kind runs out, or on prepaid packs once the packs hold none of it, and the top-up that ends first is used first. What a top-up covers isn't billed and doesn't count toward the **Monthly spending cap**, and what it still holds when it ends is lost.",
     "The screen shows the current month only. After a change of plan, the new allowances show at once, and usage already recorded this month counts against them. After a switch between prepaid packs and a subscription, the new allowances count from the moment of the switch.",
     "Each business has its own plan and usage. If you belong to several businesses, the screen shows the one chosen in the business menu at the top of the sidebar.",
@@ -117,8 +119,8 @@ const article: HelpArticle = {
       answer: "Usage limits and billing don't apply to your workspace, so there is nothing to measure and the screen says so.",
     },
   ],
-  related: ["plan", "knowledge", "calls", "notifications", "phone-number", "ai-settings"],
-  keywords: ["usage", "minutes used", "minutes left", "out of minutes", "allowance", "quota", "limit reached", "busy signal", "voice minutes", "transfer attempts", "SMS alerts", "text segments", "knowledge storage", "reset date", "billing period", "prepaid pack balance", "top-up", "top-up left", "extra minutes"],
+  related: ["plan", "knowledge", "calls", "notifications", "phone-number", "ai-settings", "info-packages"],
+  keywords: ["usage", "minutes used", "minutes left", "out of minutes", "allowance", "quota", "limit reached", "busy signal", "voice minutes", "transfer attempts", "SMS alerts", "text segments", "knowledge storage", "reset date", "billing period", "prepaid pack balance", "top-up", "top-up left", "extra minutes", "package emails", "info package emails"],
 };
 
 export default article;

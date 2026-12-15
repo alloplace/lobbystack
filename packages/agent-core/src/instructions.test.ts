@@ -102,8 +102,20 @@ describe("buildLiveInstructions", () => {
   // A 2026-10-19 demo call invented council members and a manager's email.
   it("forbids inventing names and contact details as well as prices", () => {
     const instructions = buildLiveInstructions(demoSnapshot, callStart);
-    expect(instructions).toContain("Never make up availability, prices, policies, names, phone numbers, email addresses, dates, or any other fact about the business.");
+    expect(instructions).toContain("Never make up availability, prices, policies, names, phone numbers, email addresses, web addresses, dates, or any other fact about the business.");
     expect(instructions).toContain("If neither has the detail asked for, say you don't have it and offer to take a message.");
+  });
+
+  // A caller can't click, so a web address from the knowledge is said the way people say one.
+  it("has GPT-Live say a web address aloud as the site's name and the page to look for, on phone and browser calls alike", () => {
+    const line = "When the caller asks for a web address that the business facts or a backend result give, say the site's name the way people say one aloud, such as \"docs dot example dot com\", and the name of the page to look for there. Never read out https, www, slashes or the rest of a long address, and spell the site's name only when the caller asks.";
+    for (const channel of ["voice", "web_voice"] as const) {
+      const instructions = buildLiveInstructions(demoSnapshot, callStart, channel);
+      expect(instructions).toContain(line);
+      // Among the speaking rules, before the business's own rules and the delegation policy.
+      expect(instructions.indexOf(line)).toBeGreaterThan(instructions.indexOf("If an important name, date, or number is unclear"));
+      expect(instructions.indexOf(line)).toBeLessThan(instructions.indexOf("Delegation policy:"));
+    }
   });
 
   it("keeps later rules when an earlier one is too long for the budget", () => {
@@ -213,6 +225,27 @@ describe("buildAgentInstructions", () => {
   it("tells the agent not to ask for a number the call already carries", () => {
     expect(buildAgentInstructions(demoSnapshot, "voice", { callerPhone: "+14165550134" })).toContain("You already have the caller's phone number from the call. Don't ask for it");
     expect(buildAgentInstructions(demoSnapshot, "web_voice")).not.toContain("You already have the caller's phone number");
+  });
+
+  // A website chat shows a web address as a link that opens in a new tab (widget-markdown.ts).
+  it("has a website chat give a web address from its knowledge or facts, copied in full, and never one of its own", () => {
+    const chat = buildAgentInstructions(demoSnapshot, "web_chat");
+    expect(chat).toContain("When the visitor asks for a link or a web page, such as the documentation, a form or a policy, or a page would help them more than a few sentences, give its web address.");
+    expect(chat).toContain("Use only an address a knowledge passage or the business facts below give: one written in a passage's text, or a passage's url, the page of the business's website it comes from.");
+    expect(chat).toContain("Copy it exactly and in full, starting with https:// or http://, on its own or as a Markdown link such as [Documentation](https://example.com/docs).");
+    expect(chat).toContain("Never make up a web address, change one or guess one from the business's name: when you have none, say so.");
+    expect(chat).not.toContain("The caller can't click a link.");
+    // A demo's chat answers from its knowledge too.
+    expect(buildAgentInstructions(demoSnapshot, "web_chat", { intakeOnly: true })).toContain("give its web address.");
+  });
+
+  it("has the call backend give a web address as the site's name and the page to look for, never the whole address", () => {
+    for (const channel of ["voice", "web_voice"] as const) {
+      const instructions = buildAgentInstructions(demoSnapshot, channel);
+      expect(instructions).toContain("in a few short plain sentences with no markdown or lists.");
+      expect(instructions).toContain("The caller can't click a link. When they ask for a web address, or a page would help them, give only the site's name from the address, without https:// or www., such as docs.example.com, and say which page to look for there by its name or what it's about, never the rest of the address. Use only a site a knowledge passage or the business facts give, and never make one up.");
+      expect(instructions).not.toContain("Markdown link");
+    }
   });
 
   it("offers a text confirmation only when the business can text the caller", () => {
@@ -358,6 +391,18 @@ describe("instant booking without opening hours", () => {
     expect(instructions).toContain("the business hasn't set opening hours, so the backend can't book");
     expect(instructions).not.toContain("- Appointments: check open times and book appointments.");
     expect(buildLiveInstructions(demoSnapshot, callStart)).toContain("- Appointments: check open times and book appointments.");
+  });
+
+  it("keeps the services that book in a scheduler bookable, and only those", () => {
+    const [first, ...rest] = demoSnapshot.services;
+    const services = [{ ...first!, bookedIn: "calcom" as const }, ...rest];
+    const instructions = buildAgentInstructions({ ...noHours, services }, "voice", { callerPhone: "+14165550100" });
+    expect(instructions).toContain(`only these services can be booked, in the scheduler they book in: ${first!.name}.`);
+    expect(instructions).toContain("For any other service, don't offer times or say a time is taken");
+    expect(instructions).not.toContain("so you can't book appointments");
+    const live = buildLiveInstructions({ ...noHours, services }, callStart);
+    expect(live).toContain("- Appointments: check open times and book appointments.");
+    expect(live).not.toContain("the backend can't book");
   });
 
   it("leaves request mode and demos alone", () => {

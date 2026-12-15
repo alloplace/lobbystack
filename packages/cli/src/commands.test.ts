@@ -745,3 +745,61 @@ describe("surveys", () => {
     expect(kept.err).toBe("A published survey is archived, not deleted, so its responses are kept.");
   });
 });
+
+describe("packages", () => {
+  const packageId = "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f";
+  const emailId = "3d4e5f6a-7b8c-4d9e-8f0a-2b3c4d5e6f7a";
+  const callId = "4e5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b";
+  const pack = { id: packageId, name: "Move-in package", offer_when: "Someone asks about moving in", status: "on", audience: "all", receptionist_ids: [], item_count: 2, emails_this_month: 4, created_at: "2026-12-01T17:00:00.000Z", updated_at: "2026-12-02T17:00:00.000Z", archived_at: null };
+  const email = { id: emailId, package_id: packageId, package_name: "Move-in package", email: "sam@example.com", first_name: "Sam", status: "queued", status_reason: null, channel: "dashboard", request: "team", language: "en", call_id: callId, conversation_id: null, contact_id: null, receptionist_id: null, downloads: 0, link: "on", link_expires_at: null, created_at: "2026-12-07T17:00:00.000Z", sent_at: null };
+
+  it("lists the packages, the archived ones with --archived, and gets one by its id", async () => {
+    const api = fakeApi({
+      "GET /api/v1/packages": { body: { data: [pack], next_cursor: null, has_more: false } },
+      [`GET /api/v1/packages/${packageId}`]: { body: { data: { ...pack, email_subject: "Your move-in package", revision: 3 } } },
+    });
+    const list = await runCli(["packages", "list"], { fetch: api.fetch });
+    expect(list.code).toBe(exitCodes.ok);
+    expect(list.out).toMatch(/Move-in package\s+on\s+all\s+2\s+4/);
+    await runCli(["packages", "list", "--archived"], { fetch: api.fetch });
+    expect(api.sent[1]!.query).toEqual({ archived: "true" });
+    expect((await runCli(["packages", "get", packageId], { fetch: api.fetch })).out).toMatch(/Email subject:\s+Your move-in package/);
+    expect(api.sent[2]).toMatchObject({ method: "GET", path: `/api/v1/packages/${packageId}` });
+  });
+
+  it("lists the package emails with the Sent log's filters, and gets one by its id", async () => {
+    const api = fakeApi({
+      "GET /api/v1/package-emails": { body: { data: [email], next_cursor: null, has_more: false } },
+      [`GET /api/v1/package-emails/${emailId}`]: { body: { data: { ...email, status: "delivered" } } },
+    });
+    const list = await runCli(["packages", "emails", "--package-id", packageId, "--call-id", callId, "--status", "requested", "--limit", "20"], { fetch: api.fetch });
+    expect(list.code).toBe(exitCodes.ok);
+    expect(list.out).toMatch(/Move-in package\s+sam@example\.com\s+queued\s+dashboard/);
+    expect(api.sent[0]!.query).toEqual({ package_id: packageId, call_id: callId, status: "requested", limit: "20" });
+    const one = await runCli(["packages", "email", emailId, "--json"], { fetch: api.fetch });
+    expect(JSON.parse(one.out)).toMatchObject({ id: emailId, status: "delivered" });
+  });
+
+  it("sends a package to an address, made safe to retry, and shows the API's refusal as it is said", async () => {
+    const api = fakeApi({
+      [`POST /api/v1/packages/${packageId}/send`]: [
+        { status: 202, body: { data: email } },
+        { status: 429, body: { error: { code: "rate_limited", message: "This package already went to this address today.", details: [{ path: "package_id", message: "This package already went to this address today.", code: "already_sent" }] } } },
+      ],
+    });
+    const sent = await runCli(["packages", "send", packageId, "sam@example.com", "--first-name", "Sam", "--call-id", callId], { fetch: api.fetch });
+    expect(sent.code).toBe(exitCodes.ok);
+    expect(sent.out).toBe(`Queued Move-in package for sam@example.com. See whether it arrived with lobbystack packages email ${emailId}.`);
+    expect(api.sent[0]).toMatchObject({ method: "POST", path: `/api/v1/packages/${packageId}/send`, body: { email: "sam@example.com", first_name: "Sam", call_id: callId } });
+    // Sending twice would email the person twice, so a retry is made safe.
+    expect(api.sent[0]!.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
+
+    const refused = await runCli(["packages", "send", packageId, "sam@example.com"], { fetch: api.fetch });
+    expect(refused.code).not.toBe(exitCodes.ok);
+    expect(refused.err).toMatch(/^This package already went to this address today\.\n/);
+    expect(refused.err).toContain("\n  package_id: This package already went to this address today.");
+    // A package and an address are both needed before anything is sent.
+    expect((await runCli(["packages", "send", packageId], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+    expect(api.sent).toHaveLength(2);
+  });
+});

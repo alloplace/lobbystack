@@ -42,7 +42,7 @@ async function main(): Promise<void> {
     upsertEvent: async (input) => { const id = input.eventId ?? input.clientEventId; assert.ok(id); events.set(id, { startsAt: input.startsAt, endsAt: input.endsAt }); return { externalEventId: id }; },
     deleteEvent: async (input) => { deletes++; events.delete(input.eventId); },
   };
-  const dependencies = { domain: context, calendar };
+  const dependencies = { domain: context, calendar: { google: calendar } };
   const oldKey = process.env.ENCRYPTION_KEY;
   process.env.ENCRYPTION_KEY = "calendar-certification-fixture-key";
   const box = new SecretBox(process.env.ENCRYPTION_KEY);

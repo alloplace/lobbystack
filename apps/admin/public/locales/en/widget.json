@@ -5,6 +5,8 @@
     "welcome": "Hi there! How can we help today?",
     "composerPlaceholder": "Type your message...",
     "send": "Send",
+    "characterLimitReached": "{{max}}-character limit reached",
+    "messageTooLong": "Your message is too long. Messages can be up to {{max}} characters.",
     "sendingFailed": "Your message couldn't be sent. Please try again.",
     "errorId": "Error ID: {{id}}",
     "loadingTranscript": "Loading conversation...",
@@ -40,7 +42,10 @@
     "voiceLive": "Live",
     "visitorId": "Your ID: {{id}}",
     "leaveDetails": "Leave your details",
-    "leadFormSubmitted": "Thanks! We'll reach out soon."
+    "leadFormSubmitted": "Thanks! We'll reach out soon.",
+    "packageLinks": "Documents to download",
+    "packageLinkOpen": "Open the documents",
+    "opensInNewTab": "opens in a new tab"
   },
   "lead": {
     "heading": "Leave your details",

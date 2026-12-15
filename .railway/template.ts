@@ -129,6 +129,10 @@ export default defineRailway((ctx) => {
       SURVEY_ENABLED: "false",
       // The Surveys page's template library; off until the templates' wording is reviewed.
       SURVEY_TEMPLATES_ENABLED: "false",
+      // Info packages: the sidebar link, its pages and the receptionist's offer; off until set. The worker takes the same value.
+      PACKAGES_ENABLED: "false",
+      // The most package emails the deployment sends in an hour; empty means 500. The worker takes the admin's.
+      PACKAGE_EMAILS_PER_HOUR: preserve(),
       // GPT-Live answers browser and phone calls; the worker runs each call.
       LIVE_PROTOTYPE_ENABLED: "true",
       WORKER_INTERNAL_URL: "http://${{worker.RAILWAY_PRIVATE_DOMAIN}}:3002",
@@ -142,6 +146,20 @@ export default defineRailway((ctx) => {
       GOOGLE_CLIENT_ID: preserve(),
       GOOGLE_CLIENT_SECRET: preserve(),
       GOOGLE_REDIRECT_URI: "${{APP_BASE_URL}}/api/calendar/google/callback",
+      // Optional user input for the other calendars, each offered only with all of its own variables
+      // (docs/features/calendar-integrations.md): an app registered in Microsoft Entra for Outlook,
+      // an OAuth client Cal.com approved, and an OAuth app on Calendly's developer portal. Each
+      // one's redirect URI is filled in here; the worker references them all.
+      MICROSOFT_CLIENT_ID: preserve(),
+      MICROSOFT_CLIENT_SECRET: preserve(),
+      MICROSOFT_REDIRECT_URI: "${{APP_BASE_URL}}/api/calendar/microsoft/callback",
+      MICROSOFT_TENANT_ID: preserve(),
+      CALCOM_CLIENT_ID: preserve(),
+      CALCOM_CLIENT_SECRET: preserve(),
+      CALCOM_REDIRECT_URI: "${{APP_BASE_URL}}/api/calendar/calcom/callback",
+      CALENDLY_CLIENT_ID: preserve(),
+      CALENDLY_CLIENT_SECRET: preserve(),
+      CALENDLY_REDIRECT_URI: "${{APP_BASE_URL}}/api/calendar/calendly/callback",
       // Other role URLs are built from DATABASE_URL and the role passwords (packages/db roleDatabaseUrl).
       DATABASE_URL: roleUrl("lobbystack_app", "LOBBYSTACK_APP_PASSWORD"),
       LOBBYSTACK_AUTH_PASSWORD: "${{Postgres.LOBBYSTACK_AUTH_PASSWORD}}",
@@ -173,6 +191,9 @@ export default defineRailway((ctx) => {
       ...providers,
       PORT: "3002",
       LIVE_PROTOTYPE_ENABLED: "true",
+      // Info packages: the worker sends package emails and offers packages on calls only when the admin's switch is on.
+      PACKAGES_ENABLED: "${{admin.PACKAGES_ENABLED}}",
+      PACKAGE_EMAILS_PER_HOUR: "${{admin.PACKAGE_EMAILS_PER_HOUR}}",
       // Optional user input for phone calls: the Twilio Elastic SIP trunk that
       // sends calls to OpenAI. New numbers can't be provisioned without it.
       // See docs/voice/runtime.md.
@@ -188,12 +209,27 @@ export default defineRailway((ctx) => {
       SMTP_PASSWORD: preserve(),
       EMAIL_FROM: preserve(),
       EMAIL_REPLY_TO: preserve(),
+      // Optional user input for info packages' emails: Resend's API key, which reports each
+      // email's delivery, bounce or complaint, and their sender address. Without the key they go
+      // through SMTP; without the address, from EMAIL_FROM.
+      RESEND_API_KEY: preserve(),
+      PACKAGE_EMAIL_FROM: preserve(),
       // Optional user input for website import. Without it, crawling a website fails.
       FIRECRAWL_API_KEY: preserve(),
       // Google Calendar sync and token refresh use the same OAuth client as admin.
       GOOGLE_CLIENT_ID: "${{admin.GOOGLE_CLIENT_ID}}",
       GOOGLE_CLIENT_SECRET: "${{admin.GOOGLE_CLIENT_SECRET}}",
       GOOGLE_REDIRECT_URI: "${{admin.GOOGLE_REDIRECT_URI}}",
+      MICROSOFT_CLIENT_ID: "${{admin.MICROSOFT_CLIENT_ID}}",
+      MICROSOFT_CLIENT_SECRET: "${{admin.MICROSOFT_CLIENT_SECRET}}",
+      MICROSOFT_REDIRECT_URI: "${{admin.MICROSOFT_REDIRECT_URI}}",
+      MICROSOFT_TENANT_ID: "${{admin.MICROSOFT_TENANT_ID}}",
+      CALCOM_CLIENT_ID: "${{admin.CALCOM_CLIENT_ID}}",
+      CALCOM_CLIENT_SECRET: "${{admin.CALCOM_CLIENT_SECRET}}",
+      CALCOM_REDIRECT_URI: "${{admin.CALCOM_REDIRECT_URI}}",
+      CALENDLY_CLIENT_ID: "${{admin.CALENDLY_CLIENT_ID}}",
+      CALENDLY_CLIENT_SECRET: "${{admin.CALENDLY_CLIENT_SECRET}}",
+      CALENDLY_REDIRECT_URI: "${{admin.CALENDLY_REDIRECT_URI}}",
       DATABASE_URL: roleUrl("lobbystack_worker", "LOBBYSTACK_WORKER_PASSWORD"),
       LOBBYSTACK_DISPATCHER_PASSWORD: "${{Postgres.LOBBYSTACK_DISPATCHER_PASSWORD}}",
       ENCRYPTION_KEY: "${{admin.ENCRYPTION_KEY}}",

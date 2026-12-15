@@ -1,3 +1,6 @@
+import { infoPackageLinkLimits, infoPackageRequestLimits } from "@lobbystack/jobs";
+import { INFO_PACKAGE_LINK_LIMITS, INFO_PACKAGE_SEND_LIMITS } from "@lobbystack/shared";
+
 import { enforceFixedWindow, fixedWindowLimit, type FixedWindowLimit } from "./fixed-window-limit";
 
 const minute = 60;
@@ -39,6 +42,23 @@ export async function enforceWidgetRateLimits(input: Parameters<typeof buildWidg
   const result = await enforceFixedWindow(buildWidgetRateLimits(input));
   if (result.allowed) return result;
   return { ...result, code: result.status === 429 ? "widget_rate_limited" : "widget_rate_limit_unavailable" };
+}
+
+/**
+ * Whether a website visitor may ask the receptionist for another package
+ * email: 3 an hour for the visitor and 10 for their IP address, at each
+ * business, counted before the domain's own limits
+ * (docs/features/info-packages.md#limits). Only a request that is otherwise
+ * ready to send counts. Redis missing or failing in production says no.
+ */
+export async function allowInfoPackageRequest(input: { businessId: string; visitorId: string; ipHash?: string | undefined }): Promise<boolean> {
+  // The worker counts a website call's requests on the same counters (its infoPackageGate.ts).
+  return (await enforceFixedWindow(infoPackageRequestLimits(input, INFO_PACKAGE_SEND_LIMITS))).allowed;
+}
+
+/** Whether a website visitor may have another package's download link shown in the chat: 10 an hour, and 30 from one IP address. */
+export async function allowInfoPackageLinkRequest(input: { businessId: string; visitorId: string; ipHash?: string | undefined }): Promise<boolean> {
+  return (await enforceFixedWindow(infoPackageLinkLimits(input, INFO_PACKAGE_LINK_LIMITS))).allowed;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;

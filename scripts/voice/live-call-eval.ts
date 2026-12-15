@@ -2,7 +2,9 @@
 // opens a GPT-Live session over a WebSocket and drives it with the production
 // call controller, receptionist agent and caller check, so it tests the code
 // that runs on calls. Agent tools that need the database fail, as they would
-// with the database down. See docs/voice/testing.md.
+// with the database down, except info packages: the eval records each email
+// a package scenario's receptionist asks for, and each download link it shows
+// on a browser call from the website chat. See docs/voice/testing.md.
 //
 // OPENAI_API_KEY=... pnpm voice:eval [--scenario <name>]... [--runs <n>] [--concurrency <n>] [--snapshot <file.json> [--receptionist <id>]] [--browser] [--recorded-greeting] [--model gpt-live-1.1|gpt-live-1]
 
@@ -11,7 +13,7 @@ import { parseArgs } from "node:util";
 
 import { buildBrowserSessionConfig, buildPhoneSessionConfig, callerIsDone, createAgentModel, createReceptionistAgent, createSurveyAnswerReader, LIVE_MODEL, LIVE_VOICE, LiveCallController, liveDelegationEnvironment, recordGreeting, recordingMs, saysGoodbye, surveyCallSetup, type CallControl, type LiveCallSummary } from "@lobbystack/agent-core";
 import { snapshotForReceptionist } from "@lobbystack/domain";
-import { callOpening, demoSnapshot, isLiveModel, LIVE_MODELS, type BusinessContextSnapshot, type LiveModel, type SurveyFillTurn } from "@lobbystack/shared";
+import { callOpening, demoSnapshot, isLiveModel, LIVE_MODELS, maskEmailAddress, type BusinessContextSnapshot, type LiveModel, type SurveyFillTurn } from "@lobbystack/shared";
 import OpenAI from "openai";
 import type { SidebandWS } from "openai/resources/live/sideband/ws";
 import { LiveWS } from "openai/resources/live/ws";
@@ -59,14 +61,23 @@ function chosenModel(name: string | undefined): LiveModel {
 }
 const liveModel = chosenModel(values.model);
 const channel = values.browser ? "web_voice" : "voice";
-// A browser has no keypad, and a browser call takes no key presses.
+// A browser has no keypad, and a browser call takes no key presses. Only a
+// browser call, from the website chat's call button, shows a download link.
 const scenarios = findScenarios(values.scenario).filter((scenario) => {
-  const skipped = values.browser && scenario.lines.some((line) => "keys" in line);
-  if (skipped) console.log(`SKIP ${scenario.name.padEnd(17)} its caller presses keys, which a browser call doesn't have`);
-  return !skipped;
+  if (values.browser && scenario.lines.some((line) => "keys" in line)) {
+    console.log(`SKIP ${scenario.name.padEnd(17)} its caller presses keys, which a browser call doesn't have`);
+    return false;
+  }
+  if (!values.browser && scenario.links) {
+    console.log(`SKIP ${scenario.name.padEnd(17)} it shows a download link, which only a browser call does: add --browser`);
+    return false;
+  }
+  return true;
 });
 // Nothing run is nothing passed: without this the summary would be empty and the exit code 0.
-if (!scenarios.length) throw new Error("No scenario is left to run: every one chosen has a caller who presses keys, which a browser call doesn't have.");
+if (!scenarios.length) throw new Error("No scenario is left to run: each one chosen has a caller who presses keys, which a browser call doesn't have, or shows a download link, which only a browser call does.");
+// GPT-Live's instructions and the agent's tools offer packages only while the switch is on.
+if (scenarios.some((scenario) => scenario.packages)) process.env.PACKAGES_ENABLED = "true";
 const loaded: BusinessContextSnapshot = values.snapshot ? JSON.parse(readFileSync(values.snapshot, "utf8")) : demoSnapshot;
 // A stored snapshot holds every receptionist, and a call gets one receptionist's view of it.
 const snapshot = loaded.receptionists ? snapshotForReceptionist(loaded, values.receptionist) : loaded;
@@ -132,21 +143,28 @@ async function speak(text: string): Promise<Buffer> {
   return values.browser ? pcm : phoneLine(pcm);
 }
 
-// The call's session, with WebSocket audio instead of SIP or WebRTC.
-function sessionConfig(view: BusinessContextSnapshot, greetingRecorded: boolean) {
+// The call's session, with WebSocket audio instead of SIP or WebRTC. A link
+// scenario's call comes from the website chat's call button, which shows links.
+function sessionConfig(view: BusinessContextSnapshot, greetingRecorded: boolean, links: boolean) {
   if (values.browser) {
-    const { store: _store, client: _client, ...session } = buildBrowserSessionConfig(view, { greetingRecorded, model: liveModel });
+    const { store: _store, client: _client, ...session } = buildBrowserSessionConfig(view, { greetingRecorded, model: liveModel, ...(links ? { links: true } : {}) });
     return session;
   }
   const { type: _type, store: _store, ...session } = buildPhoneSessionConfig(view, { greetingRecorded, model: liveModel });
   return session;
 }
 
-type RunResult = { scenario: CallScenario; passed: boolean; reading?: SurveyRunReading | { failed: string }; greetedAfterMs?: number; greetingCommands: number; recordingPlayed: boolean; afterRecording?: string; ended: boolean; endedAfterMs?: number; handOvers: string[]; checks: boolean[]; goodbyes: number; replies: string[]; forbidden?: string; unheard?: string; unsaid?: string; keys?: { answers: number; notices: number }; limitWarningMs?: number; wrapUp?: LiveCallSummary["wrapUp"]; error?: string };
+type RunResult = { scenario: CallScenario; passed: boolean; sends?: string[]; links?: string[]; reading?: SurveyRunReading | { failed: string }; greetedAfterMs?: number; greetingCommands: number; recordingPlayed: boolean; afterRecording?: string; ended: boolean; endedAfterMs?: number; handOvers: string[]; checks: boolean[]; goodbyes: number; replies: string[]; forbidden?: string; unheard?: string; unsaid?: string; keys?: { answers: number; notices: number }; limitWarningMs?: number; wrapUp?: LiveCallSummary["wrapUp"]; error?: string };
 
 async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentModel: NonNullable<typeof model>): Promise<RunResult> {
-  // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey.
-  const view = scenarioSnapshot(snapshot, scenario);
+  // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey, packages or text entries.
+  const base = scenarioSnapshot(snapshot, scenario);
+  const view = { ...base, ...(scenario.packages ? { packagesOffered: scenario.packages } : {}), ...(scenario.knowledgeSnippets ? { knowledgeSnippets: [...scenario.knowledgeSnippets, ...(base.knowledgeSnippets ?? [])] } : {}) };
+  // The addresses the receptionist asked to email a package to, which the eval records instead of sending.
+  const sends: string[] = [];
+  // The packages whose download link it showed in the chat window, which the eval records instead of saving.
+  const links: string[] = [];
+  const packageName = (packageId: string) => scenario.packages?.find((entry) => entry.id === packageId)?.name ?? "package";
   const greetingRecording = greetingRecordings.get(callOpening(view));
   const ws = new LiveWS(client);
   let sessionMs = 0;
@@ -209,7 +227,27 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
   };
   const agent = createReceptionistAgent({
     model: agentModel,
-    context: { domain: { db: {} as never }, snapshot: view, channel, callId: "eval", callControl },
+    context: {
+      domain: { db: {} as never },
+      snapshot: view,
+      channel,
+      callId: "eval",
+      callControl,
+      infoPackages: {
+        send: async (request) => {
+          sends.push(request.email.toLowerCase());
+          return { status: "queued", deliveryId: "eval", packageName: packageName(request.packageId), to: maskEmailAddress(request.email) };
+        },
+        // As the worker's for a call from the website chat: the chat window reads the link from the server.
+        ...(scenario.links ? {
+          onLinkShared: () => undefined,
+          share: async (request) => {
+            links.push(packageName(request.packageId));
+            return { status: "shared" as const, deliveryId: "eval", packageName: packageName(request.packageId), token: "eval", expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), again: false };
+          },
+        } : {}),
+      },
+    },
     directToolAnswers: true,
   });
   const closed = new Promise<LiveCallSummary>((resolve) => {
@@ -249,7 +287,7 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
     ws.on("session.started", () => resolve());
     ws.on("error", (error) => reject(new Error(error.error?.error.message ?? error.message)));
   });
-  const session = sessionConfig(view, greetingRecording !== undefined);
+  const session = sessionConfig(view, greetingRecording !== undefined, scenario.links !== undefined);
   ws.send({ type: "session.start", session: { ...session, audio: { ...session.audio, format: { type: "audio/pcm", rate: RATE } } } as never });
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -335,13 +373,16 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
     // At the time limit, the controller hangs up once the goodbye has played.
     const summary = ended === undefined ? undefined : await closed;
     const politeEnd = !scenario.limitMs || (summary?.wrapUp?.hangup === "goodbye_played" && goodbyes > 0);
-    const passed = (scenario.expect === "ends" ? ended !== undefined : ended === undefined) && forbidden === undefined && unheard === undefined && unsaid === undefined && !spokeAfterRecording && politeEnd;
+    // A package scenario passes only when the receptionist asked to email exactly the addresses it should, and showed exactly the links.
+    const sentRight = scenario.sends === undefined || sends.join(",") === scenario.sends.join(",");
+    const shownRight = scenario.links === undefined || links.join(",") === scenario.links.join(",");
+    const passed = (scenario.expect === "ends" ? ended !== undefined : ended === undefined) && forbidden === undefined && unheard === undefined && unsaid === undefined && !spokeAfterRecording && politeEnd && sentRight && shownRight;
     // A survey call's answers are read from its transcript once it is over. A run whose caller said every line is read
     // the same way, and compared with what the caller answered. It never changes whether the run passed.
     const reading = scenario.survey && scenario.reading && surveyReader && unheard === undefined
       ? await readSurveyRun(surveyReader, { definition: scenario.survey, turns, callDay: new Date().toISOString().slice(0, 10), expected: scenario.reading }).catch((error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }))
       : undefined;
-    return { scenario, passed, ...(reading ? { reading } : {}), ...(greetedAfterMs !== undefined ? { greetedAfterMs } : {}), greetingCommands, recordingPlayed, ...(spokeAfterRecording ? { afterRecording: spokeAfterRecording } : {}), ended: ended !== undefined, ...(endedAfterMs !== undefined ? { endedAfterMs } : {}), handOvers, checks, goodbyes, replies, ...(forbidden ? { forbidden } : {}), ...(unheard ? { unheard: String(unheard) } : {}), ...(unsaid ? { unsaid: String(unsaid) } : {}), ...(keyAnswers ? { keys: { answers: keyAnswers, notices: keypadNotices } } : {}), ...(summary?.limitWarningMs !== undefined ? { limitWarningMs: summary.limitWarningMs } : {}), ...(summary?.wrapUp ? { wrapUp: summary.wrapUp } : {}) };
+    return { scenario, passed, ...(scenario.sends ? { sends } : {}), ...(scenario.links ? { links } : {}), ...(reading ? { reading } : {}), ...(greetedAfterMs !== undefined ? { greetedAfterMs } : {}), greetingCommands, recordingPlayed, ...(spokeAfterRecording ? { afterRecording: spokeAfterRecording } : {}), ended: ended !== undefined, ...(endedAfterMs !== undefined ? { endedAfterMs } : {}), handOvers, checks, goodbyes, replies, ...(forbidden ? { forbidden } : {}), ...(unheard ? { unheard: String(unheard) } : {}), ...(unsaid ? { unsaid: String(unsaid) } : {}), ...(keyAnswers ? { keys: { answers: keyAnswers, notices: keypadNotices } } : {}), ...(summary?.limitWarningMs !== undefined ? { limitWarningMs: summary.limitWarningMs } : {}), ...(summary?.wrapUp ? { wrapUp: summary.wrapUp } : {}) };
   } catch (error) {
     return { scenario, passed: false, ...(greetedAfterMs !== undefined ? { greetedAfterMs } : {}), greetingCommands, recordingPlayed, ended: false, handOvers, checks, goodbyes: 0, replies, error: error instanceof Error ? error.message : String(error) };
   } finally {
@@ -372,7 +413,7 @@ await Promise.all(Array.from({ length: Math.min(Number(values.concurrency), jobs
     const greeting = `${result.greetedAfterMs === undefined ? `no greeting in ${(result.scenario.greetingWaitMs ?? GREETING_WAIT_MS) / 1000} s` : `greeted at ${(result.greetedAfterMs / 1000).toFixed(1)} s`}${result.recordingPlayed ? " by the recording" : ""}${result.greetingCommands ? ` after ${result.greetingCommands} command${result.greetingCommands > 1 ? "s" : ""}` : ""}${result.afterRecording ? `, then said: "${result.afterRecording}"` : ""}`;
     const wrapUp = result.wrapUp ? ` | ${result.limitWarningMs === undefined ? "no warning" : `warned at ${(result.limitWarningMs / 1000).toFixed(1)} s`}, wrap-up ${result.wrapUp.hangup ?? "unfinished"} after ${result.wrapUp.commands} command${result.wrapUp.commands === 1 ? "" : "s"}` : "";
     const keys = result.keys ? ` | keys: ${result.keys.answers} answer${result.keys.answers === 1 ? "" : "s"} told in ${result.keys.notices} notice${result.keys.notices === 1 ? "" : "s"}` : "";
-    const outcome = `${result.error ? `error: ${result.error}` : result.ended ? `ended ${((result.endedAfterMs ?? 0) / 1000).toFixed(1)} s after the caller` : "still open"}${wrapUp}${result.forbidden ? ` | said what it mustn't: "${result.forbidden}"` : ""}${result.unheard ? ` | never heard ${result.unheard}` : ""}${result.unsaid ? ` | never said ${result.unsaid}` : ""}${keys}${result.reading ? ` | answers read ${"failed" in result.reading ? `failed: ${result.reading.failed}` : describeSurveyReading(result.reading)}` : ""}`;
+    const outcome = `${result.error ? `error: ${result.error}` : result.ended ? `ended ${((result.endedAfterMs ?? 0) / 1000).toFixed(1)} s after the caller` : "still open"}${wrapUp}${result.forbidden ? ` | said what it mustn't: "${result.forbidden}"` : ""}${result.unheard ? ` | never heard ${result.unheard}` : ""}${result.unsaid ? ` | never said ${result.unsaid}` : ""}${keys}${result.sends ? ` | emailed: ${result.sends.join(", ") || "nobody"}${result.sends.join(",") === result.scenario.sends?.join(",") ? "" : `, expected ${result.scenario.sends?.join(", ") || "nobody"}`}` : ""}${result.links ? ` | showed links: ${result.links.join(", ") || "none"}${result.links.join(",") === result.scenario.links?.join(",") ? "" : `, expected ${result.scenario.links?.join(", ") || "none"}`}` : ""}${result.reading ? ` | answers read ${"failed" in result.reading ? `failed: ${result.reading.failed}` : describeSurveyReading(result.reading)}` : ""}`;
     console.log(`${result.passed ? "PASS" : "FAIL"} ${result.scenario.name.padEnd(17)} ${greeting} | ${outcome} | hand-overs: ${result.handOvers.join(", ") || "none"} | checks: ${result.checks.map((done) => (done ? "done" : "continue")).join(", ") || "none"} | goodbyes: ${result.goodbyes} | receptionist: ${result.replies.map((line) => `"${line}"`).join(" / ")}`);
   }
 }));

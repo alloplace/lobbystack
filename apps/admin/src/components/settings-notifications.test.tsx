@@ -15,7 +15,7 @@ afterEach(async () => {
   clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals();
 });
 type CallTranscriptState = { available: boolean; unavailableReason: "turned_off" | "owners_and_admins_only" | null; recipients: "nobody" | "owners_and_admins" | "team"; content: "summary" | "transcript"; canEdit: boolean };
-function setup(reason: "phone_unverified" | "sender_missing" | null = null, widgetOnly = false, smsConsent = false, callTranscript?: CallTranscriptState) {
+function setup(reason: "phone_unverified" | "sender_missing" | null = null, widgetOnly = false, smsConsent = false, callTranscript?: CallTranscriptState, packages = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business-1", active: true }] });
   let preferences = { emailEnabled: true, smsEnabled: false, smsConsent, canUseSms: reason === null, smsUnavailableReason: reason, eventPreferences: { ...Object.fromEntries(["voiceMessage", "pausedSms", "surveyCohort", "surveyBurst", "widgetChat", "widgetChatLimit", "liveChatRequest", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"].map(key => [key, { email: true, sms: false }])), callTranscript: { email: false, sms: false } }, dailySummaryEnabled: false, dailySummarySendTime: null, ...(callTranscript ? { callTranscript } : {}) };
@@ -30,7 +30,7 @@ function setup(reason: "phone_unverified" | "sender_missing" | null = null, widg
     return Response.json(preferences);
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<QueryClientProvider client={client}><LiveNotificationSettingsSurface widgetOnly={widgetOnly} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LiveNotificationSettingsSurface packages={packages} widgetOnly={widgetOnly} /></QueryClientProvider>);
   return fetchMock;
 }
 describe("original notification controls", () => {
@@ -50,6 +50,15 @@ describe("original notification controls", () => {
     // The day the receptionist stops starting new chats, which an owner wants to hear about even with each chat's alert off.
     expect(screen.getByText("notifications.events.widgetChatLimit.title")).toBeTruthy();
     expect(screen.queryByText("notifications.events.voiceMessage.title")).toBeNull();
+  });
+  it("lists the info package emails alert among system issues only where info packages are on", async () => {
+    setup();
+    expect(await screen.findByText("notifications.events.webhookDisabled.title")).toBeTruthy();
+    expect(screen.queryByText("notifications.events.infoPackages.title")).toBeNull();
+    cleanup();
+    setup(null, false, false, undefined, true);
+    expect(await screen.findByText("notifications.events.infoPackages.title")).toBeTruthy();
+    expect(screen.getByText("notifications.events.infoPackages.description")).toBeTruthy();
   });
   it("disables SMS when the workspace has no alert sender", async () => {
     const fetchMock = setup("sender_missing");

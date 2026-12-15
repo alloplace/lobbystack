@@ -44,6 +44,11 @@ for (const scenario of findScenarios(values.scenario)) {
     console.log(`SKIP ${scenario.name.padEnd(17)} only pnpm voice:eval can set the call's time limit`);
     continue;
   }
+  // A phone call shows no download link: only a call from the website chat's call button does.
+  if (scenario.links) {
+    console.log(`SKIP ${scenario.name.padEnd(17)} it shows a download link, which only pnpm voice:eval --browser can try`);
+    continue;
+  }
   // The script can't give a number a survey, so its receptionist must already run one with the scenario's questions.
   if (scenario.survey) console.log(`NOTE ${scenario.name.padEnd(17)} needs a receptionist that runs a survey with the scenario's questions: see docs/voice/testing.md`);
   const voice = VOICES[scenario.language ?? "en"];

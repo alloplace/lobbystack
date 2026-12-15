@@ -14,6 +14,20 @@ export async function uploadKnowledgeDocument(input: { businessId: string; file:
   await requestJson("/api/uploads", { method: "PUT", body: JSON.stringify({ businessId, objectId: created.objectId, length: file.size, contentType, checksum: digest, title, tags, ...(audience?.audience === "chosen" ? { audience: "chosen", receptionistIds: audience.receptionistIds } : {}) }) });
 }
 
+/**
+ * Uploads an info package file: reserves the object, sends the file to
+ * storage, then finalizes it, and gives the object's id for the package's
+ * editor to save as an item (docs/features/info-packages.md).
+ */
+export async function uploadPackageFile(input: { businessId: string; file: File; contentType: string }, failedMessage: string): Promise<string> {
+  const { businessId, file, contentType } = input;
+  const digest = await checksum(file);
+  const created = await requestJson<{ objectId: string; url: string; headers?: Record<string, string> }>("/api/uploads", { method: "POST", body: JSON.stringify({ businessId, purpose: "package", fileName: file.name, contentType, length: file.size, checksum: digest }) });
+  await uploadToStorage(created, file, failedMessage);
+  await requestJson("/api/uploads", { method: "PUT", body: JSON.stringify({ businessId, objectId: created.objectId, length: file.size, contentType, checksum: digest }) });
+  return created.objectId;
+}
+
 /** Shows the server's own upload limits as they are and anything else as `fallbackMessage`. */
 export function uploadErrorMessage(error: unknown, fallbackMessage: string): string {
   if (!(error instanceof Error) || !error.message) return fallbackMessage;

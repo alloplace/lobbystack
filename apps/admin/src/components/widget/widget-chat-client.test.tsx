@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -589,6 +589,130 @@ describe("widget composer", () => {
     expect(screen.queryByText(visitorId)).toBeNull();
     client.clear();
   });
+
+  // packages/shared/src/widget.ts, as /api/widget/lead checks them.
+  const LEAD_LENGTHS = [160, 320, 32];
+
+  function openWithContactForm(leadForm: object, messages: object[]) {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    Element.prototype.scrollTo = () => {};
+    vi.stubGlobal("fetch", vi.fn(async (url: URL | string) => String(url).includes("/api/widget/history") ? Response.json({ messages }) : Response.json({ ...config, config: { leadForm } })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>);
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: "https://business.test", data: { type: "session", token: "token", parentOrigin: "https://business.test", visitorId } }));
+    });
+    return client;
+  }
+
+  it("stops each box of the contact form asked before the chat at what the server takes", async () => {
+    const client = openWithContactForm({ enabled: true, showBeforeChat: true }, []);
+
+    await screen.findByText("lead.beforeChatHeading");
+    expect(["lead.name", "lead.email", "lead.phone"].map((name) => (screen.getByPlaceholderText(name) as HTMLInputElement).maxLength)).toEqual(LEAD_LENGTHS);
+    client.clear();
+  });
+
+  it("stops each box of the contact form behind the details button at what the server takes", async () => {
+    const client = openWithContactForm({ enabled: true }, [visitorMessage, teamReply]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "chat.leaveDetails" }));
+    expect(["lead.name", "lead.email", "lead.phone"].map((name) => (screen.getByRole("textbox", { name }) as HTMLInputElement).maxLength)).toEqual(LEAD_LENGTHS);
+    client.clear();
+  });
+});
+
+describe("a message's length", () => {
+  /** The chat, open and ready to write in, with the chat requests it sends. */
+  async function openComposer() {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    Element.prototype.scrollTo = () => {};
+    const chatRequests: Array<{ content?: string }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: URL | string, init?: RequestInit) => {
+      const path = String(url);
+      if (path.includes("/api/widget/history")) return Response.json({ messages: [] });
+      if (path.includes("/api/widget/chat")) {
+        chatRequests.push(JSON.parse(String(init?.body)) as { content?: string });
+        return streamedReply("Thanks for the details.");
+      }
+      if (path.includes("/api/widget/stream")) return new Response(null, { status: 401 });
+      return Response.json(config);
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>);
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: "https://business.test", data: { type: "session", token: "token", parentOrigin: "https://business.test", visitorId } }));
+    });
+    const composer = await screen.findByRole("textbox", { name: "chat.composerPlaceholder" }) as HTMLInputElement;
+    await vi.waitFor(() => expect(composer.disabled).toBe(false));
+    return { client, composer, chatRequests };
+  }
+
+  /** The line under the box that the box names as its description, when it names one. */
+  function describedBy(composer: HTMLInputElement): HTMLElement | null {
+    const id = composer.getAttribute("aria-describedby");
+    return id ? document.getElementById(id) : null;
+  }
+
+  it("stops the box at a thousand characters, and shows no count before then", async () => {
+    const { client, composer } = await openComposer();
+
+    // The browser stops typing there and cuts a longer paste.
+    expect(composer.maxLength).toBe(1_000);
+    fireEvent.change(composer, { target: { value: "a".repeat(999) } });
+    expect(describedBy(composer)).toBeNull();
+    expect(screen.queryAllByText("chat.characterLimitReached")).toHaveLength(0);
+    expect(screen.getByText("chat.visitorId 5ef3b4ef")).toBeTruthy();
+    client.clear();
+  });
+
+  it("says under the box, in the visitor ID's place, when the message reaches the limit, and reads it out once", async () => {
+    const { client, composer } = await openComposer();
+    const spoken = document.querySelector("form [aria-live='polite']");
+    expect(spoken?.textContent).toBe("");
+
+    fireEvent.change(composer, { target: { value: "a".repeat(1_000) } });
+
+    const note = describedBy(composer);
+    expect(note?.textContent).toBe("chat.characterLimitReached");
+    expect(note?.className).toContain("text-red-600");
+    expect(screen.queryByText("chat.visitorId 5ef3b4ef")).toBeNull();
+    // Screen readers hear it from the live line, which was already on the page, and not again from the note.
+    expect(note?.getAttribute("aria-hidden")).toBe("true");
+    expect(spoken?.textContent).toBe("chat.characterLimitReached");
+
+    fireEvent.change(composer, { target: { value: "a".repeat(990) } });
+    expect(describedBy(composer)).toBeNull();
+    expect(spoken?.textContent).toBe("");
+    expect(screen.getByText("chat.visitorId 5ef3b4ef")).toBeTruthy();
+    client.clear();
+  });
+
+  it("keeps a longer value that a script sets to the limit, without half of an emoji at the cut", async () => {
+    const { client, composer } = await openComposer();
+
+    fireEvent.change(composer, { target: { value: "a".repeat(1_200) } });
+    expect(composer.value).toBe("a".repeat(1_000));
+
+    // An emoji takes two of a string's characters: one more than fits isn't split in half.
+    fireEvent.change(composer, { target: { value: `${"b".repeat(999)}${String.fromCodePoint(0x1f600)} and more` } });
+    expect(composer.value).toBe("b".repeat(999));
+    client.clear();
+  });
+
+  it("sends a message of exactly the limit, whole", async () => {
+    const { client, composer, chatRequests } = await openComposer();
+    const content = "c".repeat(1_000);
+
+    fireEvent.change(composer, { target: { value: content } });
+    await act(async () => { fireEvent.submit(composer.closest("form")!); });
+
+    expect(await screen.findByText("Thanks for the details.")).toBeTruthy();
+    expect(chatRequests).toEqual([expect.objectContaining({ content })]);
+    // The box is empty again, so the line under it is gone.
+    expect(describedBy(composer)).toBeNull();
+    client.clear();
+  });
 });
 
 describe("widget close button", () => {
@@ -631,6 +755,93 @@ describe("widget close button", () => {
     expect(screen.queryByRole("button", { name: "chat.close" })).toBeNull();
     fireEvent.keyDown(screen.getByRole("textbox", { name: "chat.composerPlaceholder" }), { key: "Escape" });
     expect(toLoader).not.toHaveBeenCalledWith({ type: "close" }, "*");
+    client.clear();
+  });
+});
+
+// docs/features/info-packages.md#show-a-link-during-a-website-call
+describe("package links on a call", () => {
+  const linkUrl = () => `${window.location.origin}/d/${"A".repeat(71)}`;
+
+  function openCall(call: Record<string, unknown>, links: () => unknown = () => ({ links: [{ packageName: "Move-in package", url: linkUrl() }] })) {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    Element.prototype.scrollTo = () => {};
+    const state = { status: "connected", errorKey: null, remoteAudioRef: { current: null }, transcript: [{ speaker: "assistant", text: "The link is in the chat window." }], linksToken: "biz.call.signature", backendAnswers: 0, startCall: vi.fn(), endCall: vi.fn(), ...call };
+    vi.mocked(useWebVoiceCall).mockImplementation(() => ({ ...state }) as unknown as ReturnType<typeof useWebVoiceCall>);
+    const reads: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: URL | string, init?: RequestInit) => {
+      if (String(url).endsWith("/api/voice/live/session/links")) {
+        reads.push(JSON.parse(String(init?.body)));
+        return Response.json(links());
+      }
+      return String(url).includes("/api/widget/history") ? Response.json({ messages: [] }) : Response.json({ ...config, businessSlug: "acme", voiceEnabled: true });
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const widget = () => <QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>;
+    const view = render(widget());
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: "https://business.test", data: { type: "session", token: "token", parentOrigin: "https://business.test", visitorId } }));
+    });
+    const update = (next: Record<string, unknown>) => act(() => {
+      Object.assign(state, next);
+      view.rerender(widget());
+    });
+    return { client, reads, update };
+  }
+
+  it("asks for links when the chat's own call button starts a call", async () => {
+    const { client } = openCall({ status: "idle", transcript: [], linksToken: null });
+    await screen.findByRole("button", { name: "chat.voiceStart" });
+    const options = vi.mocked(useWebVoiceCall).mock.lastCall![0];
+    await expect(options.getStartPayload!()).resolves.toEqual({ visitorId, links: "chat" });
+    client.clear();
+  });
+
+  it("shows the links the call showed as cards under its captions", async () => {
+    const { client, reads } = openCall({});
+    const card = await screen.findByRole("link", { name: /Move-in package/ });
+    expect(card.getAttribute("href")).toBe(linkUrl());
+    expect(card.getAttribute("target")).toBe("_blank");
+    const captions = screen.getByRole("region", { name: "chat.voiceTranscript" });
+    expect(within(captions).getByRole("list", { name: "chat.packageLinks" })).toBeTruthy();
+    // Under the captions.
+    expect(within(captions).getByText("The link is in the chat window.").compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(reads).toEqual([{ token: "biz.call.signature" }]);
+    client.clear();
+  });
+
+  it("reads the links again after each answer from the backend, every 10 seconds while the call is live, and once after it ends", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const { client, reads, update } = openCall({});
+    await vi.waitFor(() => expect(reads).toHaveLength(1));
+    update({ backendAnswers: 1 });
+    await vi.waitFor(() => expect(reads).toHaveLength(2));
+    await act(async () => { vi.advanceTimersByTime(10_000); });
+    await vi.waitFor(() => expect(reads).toHaveLength(3));
+    update({ status: "ended" });
+    await vi.waitFor(() => expect(reads).toHaveLength(4));
+    await act(async () => { vi.advanceTimersByTime(30_000); });
+    expect(reads).toHaveLength(4);
+    // The card stays with the call's captions.
+    expect(screen.getByRole("link", { name: /Move-in package/ })).toBeTruthy();
+    client.clear();
+  });
+
+  it("shows no card for a link to anywhere else", async () => {
+    const { client, reads } = openCall({}, () => ({ links: [{ packageName: "Elsewhere", url: `https://evil.example/d/${"A".repeat(71)}` }] }));
+    await vi.waitFor(() => expect(reads).toHaveLength(1));
+    await screen.findByText("The link is in the chat window.");
+    expect(screen.queryByRole("list", { name: "chat.packageLinks" })).toBeNull();
+    client.clear();
+  });
+
+  it("reads none on a call that shows no links, nor before the call connects", async () => {
+    const { client, reads, update } = openCall({ linksToken: null });
+    await screen.findByText("The link is in the chat window.");
+    update({ backendAnswers: 1 });
+    update({ status: "connecting", transcript: [], linksToken: "biz.call.signature", backendAnswers: 0 });
+    await act(async () => { await Promise.resolve(); });
+    expect(reads).toEqual([]);
     client.clear();
   });
 });
@@ -1010,6 +1221,8 @@ describe("widget chat errors", () => {
     [429, "chat_daily_limit_reached", "chat.dailyLimitReached"],
     [429, "widget_rate_limited", "chat.rateLimited"],
     [403, "widget_challenge_required", "chat.challengeFailed"],
+    // Only from a chat window older than the limit, whose box took a longer message.
+    [400, "chat_message_too_long", "chat.messageTooLong"],
   ])("tells the visitor why a %s %s refusal stopped their message", async (status, code, key) => {
     const client = await sendTo(() => Response.json({ error: "Refused.", code }, { status }));
 
@@ -1030,9 +1243,10 @@ describe("widget chat errors", () => {
 
 describe("links in chat replies", () => {
   const reply = "Book online at https://acme.example/book. You can also use [our booking page](https://acme.example/book).";
+  // A link's text ends with a note only screen readers read, as the package cards' does.
   const expectedLinks = [
-    { text: "https://acme.example/book", href: "https://acme.example/book", target: "_blank", rel: "noreferrer noopener" },
-    { text: "our booking page", href: "https://acme.example/book", target: "_blank", rel: "noreferrer noopener" },
+    { text: "https://acme.example/book (chat.opensInNewTab)", href: "https://acme.example/book", target: "_blank", rel: "noreferrer noopener" },
+    { text: "our booking page (chat.opensInNewTab)", href: "https://acme.example/book", target: "_blank", rel: "noreferrer noopener" },
   ];
 
   function openChat(respond: (url: string) => Response | undefined) {
@@ -1090,6 +1304,56 @@ describe("links in chat replies", () => {
     const content = screen.getByText("our booking page").closest(".widget-message-content")!;
     expect(content.className).toContain("[&_a]:underline");
     expect(content.closest("div")?.className).toContain("wrap-anywhere");
+    client.clear();
+  });
+
+  it("shows the download links that end the receptionist's reply as cards, and every other link as a link", async () => {
+    const own = `${window.location.origin}/d/${"A".repeat(71)}`;
+    const elsewhere = `https://elsewhere.example/d/${"B".repeat(71)}`;
+    const client = openChat((url) => url.includes("/api/widget/history")
+      ? Response.json({ automationState: "ai_active", messages: [
+        { id: "m1", role: "user", content: `[Pasted](${own})` },
+        { id: "m2", role: "assistant", content: `The link is below. It works until 2027-01-11.\n\n[Move-in package](${own})` },
+        { id: "m3", role: "assistant", content: `[Other site](${elsewhere})` },
+      ] })
+      : undefined);
+
+    const cards = await screen.findByRole("list", { name: "chat.packageLinks" });
+    const card = within(cards).getByRole("link");
+    expect(card.getAttribute("href")).toBe(own);
+    expect(card.getAttribute("target")).toBe("_blank");
+    expect(card.getAttribute("rel")).toBe("noreferrer noopener");
+    expect(card.textContent).toBe("Move-in packagechat.packageLinkOpen (chat.opensInNewTab)");
+    // The reply's words stay above the card, without the link line.
+    expect(shownLinks("The link is below.")).toEqual([]);
+    expect(screen.getByText("The link is below. It works until 2027-01-11.")).toBeTruthy();
+    // The visitor's own message, and a link to another site, are never cards.
+    expect(screen.getAllByRole("list", { name: "chat.packageLinks" })).toHaveLength(1);
+    expect(shownLinks("Pasted")).toEqual([{ text: "Pasted (chat.opensInNewTab)", href: own, target: "_blank", rel: "noreferrer noopener" }]);
+    expect(shownLinks("Other site")).toEqual([{ text: "Other site (chat.opensInNewTab)", href: elsewhere, target: "_blank", rel: "noreferrer noopener" }]);
+    client.clear();
+  });
+
+  // docs/knowledge/architecture.md#give-links-in-answers
+  it("shows a link from the knowledge inside the reply's words, even on a line of its own at the end, never as a card", async () => {
+    const client = openChat((url) => url.includes("/api/widget/history")
+      ? Response.json({ automationState: "ai_active", messages: [
+        { id: "m1", role: "user", content: "Where is your API documentation?" },
+        { id: "m2", role: "assistant", content: "Our API documentation is at <https://docs.acme.example/api/start>, and the [setup guide](https://docs.acme.example/setup) walks you through the first steps.\n\n[Documentation](https://docs.acme.example/)" },
+      ] })
+      : undefined);
+
+    await screen.findByText(/Our API documentation is at/);
+    expect(shownLinks("Our API documentation")).toEqual([
+      { text: "https://docs.acme.example/api/start (chat.opensInNewTab)", href: "https://docs.acme.example/api/start", target: "_blank", rel: "noreferrer noopener" },
+      { text: "setup guide (chat.opensInNewTab)", href: "https://docs.acme.example/setup", target: "_blank", rel: "noreferrer noopener" },
+      { text: "Documentation (chat.opensInNewTab)", href: "https://docs.acme.example/", target: "_blank", rel: "noreferrer noopener" },
+    ]);
+    const content = screen.getByText(/Our API documentation is at/).closest(".widget-message-content")!;
+    // The visitor reads the address itself, without its angle brackets or the note.
+    expect([...content.querySelectorAll("a")].map((anchor) => anchor.firstChild?.textContent)).toEqual(["https://docs.acme.example/api/start", "setup guide", "Documentation"]);
+    expect(content.textContent).not.toMatch(/[<>]/);
+    expect(screen.queryByRole("list", { name: "chat.packageLinks" })).toBeNull();
     client.clear();
   });
 });

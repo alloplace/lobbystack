@@ -32,6 +32,7 @@ import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
+import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
 
 /** Where the conversation happens. Phone calls know the caller's number. */
@@ -104,6 +105,12 @@ export type AgentToolContext = {
    * the two tools that save an answer and end the survey (surveyChat.ts).
    */
   surveyChat?: SurveyChat;
+  /**
+   * A website chat's limits on the package emails and links a visitor asks
+   * for, which sendInfoPackage and shareInfoPackageLink check first, and where
+   * a shared link goes to be shown under the reply (infoPackages.ts).
+   */
+  infoPackages?: InfoPackageHooks;
 };
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");
@@ -124,6 +131,7 @@ export const UNAVAILABLE_TOOL_MESSAGES: Record<NoOpeningsReason, string> = {
   closure: "The business is closed then for a planned closure. Offer another day.",
   no_staff: `No staff member takes bookings for this service, so it can't be booked automatically. ${TAKE_REQUEST}`,
   calendar_not_synced: `The business's calendar hasn't synced recently, so times can't be confirmed right now. Don't say the time is taken. ${TAKE_REQUEST}`,
+  scheduler_unavailable: `The scheduler this service books in isn't answering right now, so it can't be booked automatically. Don't say the time is taken. ${TAKE_REQUEST}`,
   taken: "That time is already booked. Offer another opening.",
   no_times_left: "No start times are left that day. Offer another day.",
 };
@@ -135,6 +143,22 @@ const DAY_UNAVAILABLE: Partial<Record<NoOpeningsReason, string>> = {
 };
 
 const isReason = (value: unknown): value is NoOpeningsReason => typeof value === "string" && value in UNAVAILABLE_TOOL_MESSAGES;
+
+/**
+ * A day's openings for a service that books in a scheduler (bookedIn): it
+ * confirms by email, so no answer about texts goes with them, and when it
+ * needs the caller's email address the agent asks for it before booking.
+ */
+function withSchedulerNotes<T extends { ok: boolean }>(result: T): T {
+  const found = result as T & { smsConsentOnFile?: unknown; bookedIn?: string; needsEmail?: true };
+  if (!found.ok || !found.bookedIn) return result;
+  const { smsConsentOnFile: _smsConsentOnFile, needsEmail, ...rest } = found;
+  return {
+    ...rest,
+    textConfirmation: `${found.bookedIn} confirms and reminds by email. Don't ask about texts or promise one for this service.`,
+    ...(needsEmail ? { email: `${found.bookedIn} needs the caller's email address to book. Ask for it, spell it back to confirm it, and pass it as contactEmail.` } : {}),
+  } as unknown as T;
+}
 
 const OFFERINGS_QUERY = "What does the business do and offer: services, products and prices";
 
@@ -260,7 +284,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
     }),
 
     searchKnowledge: tool({
-      description: "Look up any business-specific fact not in your instructions: prices, policies, parking, payment methods, what to bring, and so on. Never guess. Make the query self-contained.",
+      description: "Look up any business-specific fact not in your instructions: prices, policies, parking, payment methods, what to bring, the address of a web page such as the documentation, and so on. Never guess. Make the query self-contained.",
       inputSchema: z.object({ query: z.string() }),
       execute: async ({ query }) => await searchKnowledge(query),
     }),
@@ -316,7 +340,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           // The caller's answer on file, so the agent asks about texts only once.
           callerPhone ? getSmsConsentOnFile(domain, { businessId, phone: callerPhone }).catch(() => undefined) : undefined,
         ]);
-        const answer = result.ok && smsConsentOnFile ? { ...result, smsConsentOnFile } : result;
+        const answer = withSchedulerNotes(result.ok && smsConsentOnFile ? { ...result, smsConsentOnFile } : result);
         // An empty day says why, so the agent doesn't call it fully booked when it isn't.
         if (!answer.ok || answer.openings.length || !isReason(answer.reason)) return answer;
         return { ...answer, reason: DAY_UNAVAILABLE[answer.reason] ?? UNAVAILABLE_TOOL_MESSAGES[answer.reason] };
@@ -329,6 +353,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         startsAt: z.string().describe("A startsAt value from findAvailability, or the accepted time as YYYY-MM-DDTHH:mm in the business's timezone."),
         contactName: z.string().optional().describe("The caller's name. Required to book."),
         contactPhone: phone.optional().describe("Required when the caller's number isn't already known."),
+        contactEmail: z.string().optional().describe("The caller's email address, spelled back to them. Only when findAvailability says the service needs it."),
       }),
       execute: async (input) => {
         const contactPhone = input.contactPhone?.trim() || context.callerPhone;
@@ -357,6 +382,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           contactPhone,
           channel,
           ...(input.contactName ? { contactName: input.contactName } : {}),
+          ...(input.contactEmail?.trim() ? { contactEmail: input.contactEmail.trim() } : {}),
           ...(context.callId ? { callId: context.callId } : {}),
         });
         // Another booking can take the time between the check and the booking.
@@ -575,6 +601,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
 
   // A website chat that runs a survey saves each answer as the visitor gives it.
   if (channel === "web_chat" && context.surveyChat) Object.assign(tools, createSurveyChatTools({ domain, businessId, conversationId, chat: context.surveyChat }));
+  Object.assign(tools, createInfoPackageTools(context));
 
   const callControl = context.callControl;
   const transfer = context.intakeOnly ? undefined : callControl?.transfer?.bind(callControl);

@@ -3,12 +3,12 @@ import Redis from "ioredis";
 import { UnrecoverableError } from "bullmq";
 import { and, eq, inArray, isNull, lte, ne, or } from "drizzle-orm";
 
-import { hasSummarizableTranscript, type BusinessHoursExtractor, type BusinessSummarizer, type CallSummarizer, type ConversationTranslator } from "@lobbystack/agent-core";
+import { type BusinessHoursExtractor, type BusinessSummarizer, type CallSummarizer, type ConversationTranslator } from "@lobbystack/agent-core";
 import { realtimeEventSchema, type JobEnvelope } from "@lobbystack/contracts";
 import { normalizeInterfaceLocale, permanentSmsErrorCode, smsErrorCode } from "@lobbystack/shared";
 import { appointments, calls, contacts, enqueueOutbox, knowledgeChunks, knowledgeDocuments, messages, notifications, phoneNumbers, storageObjects, websiteIngestionJobs, withBusinessTransaction, type Database } from "@lobbystack/db";
 import { enqueueKnowledgeDerivedRefresh, loadBusinessHoursInput, loadBusinessSummaryInput, markBusinessHoursChecked, resetGeneratedBusinessSummary, saveGeneratedBusinessHours, saveGeneratedBusinessSummary } from "@lobbystack/domain";
-import { claimAppointmentChangeOtp, claimNotificationDelivery, claimSmsDelivery, countPublishableOutboxMessages, deleteCallRecording, deleteCallRecordingForRetention, deleteExpiredObjectsForBusiness, deleteSentProductEventsBefore, enqueueBillingUsageSync, expireProspectDemos, finalizeConversationSession, loadCallSummaryInput, generateAffiliatePayoutRun, indexCrawledWebsitePage, indexDocumentText, loadAppointmentChangeOtpTarget, loadPendingProductEvents, loadSmsDeliveryTarget, markAppointmentChangeOtpSent, markCalendarConnectionSync, markKnowledgeDocumentFailed, markNotificationSent, cancelRetiredPhoneVerificationSend, markProductEventsSent, reconcileResendProviderEvent, recordAiGenerationEvent, recordCallProviderPricing, loadLiveCallForPricing, recordProductEvent, recordSmsProviderPricing, refreshBusinessSnapshot, releaseAppointmentChangeOtp, releaseSmsDelivery, markSmsFailed, resolveNotificationDelivery, runPrivacyRetentionSweep, setTransferState, transitionProcessingNotification, updateAppointmentSyncState, updateNotificationDeliveryStatus, updateOperatorNotificationDeliveryStatus, upsertBusyBlocks, markSmsSent, chunkText, upsertWebsiteDocument, queueOnboardingFollowupEmail, type DurableAiUsage, type GeneratedCallSummary, type OnboardingFollowupSender } from "@lobbystack/domain";
+import { claimAppointmentChangeOtp, claimNotificationDelivery, claimSmsDelivery, countPublishableOutboxMessages, deleteCallRecording, deleteCallRecordingForRetention, deleteExpiredObjectsForBusiness, deleteSentProductEventsBefore, enqueueBillingUsageSync, expireProspectDemos, finalizeConversationSession, generateAffiliatePayoutRun, indexCrawledWebsitePage, indexDocumentText, loadAppointmentChangeOtpTarget, loadPendingProductEvents, loadSmsDeliveryTarget, markAppointmentChangeOtpSent, markCalendarConnectionSync, markKnowledgeDocumentFailed, markNotificationSent, cancelRetiredPhoneVerificationSend, markProductEventsSent, reconcileResendProviderEvent, recordAiGenerationEvent, recordCallProviderPricing, loadLiveCallForPricing, recordProductEvent, recordSmsProviderPricing, refreshBusinessSnapshot, releaseAppointmentChangeOtp, releaseSmsDelivery, markSmsFailed, resolveNotificationDelivery, runPrivacyRetentionSweep, setTransferState, transitionProcessingNotification, updateAppointmentSyncState, updateNotificationDeliveryStatus, updateOperatorNotificationDeliveryStatus, upsertBusyBlocks, markSmsSent, chunkText, upsertWebsiteDocument, queueOnboardingFollowupEmail, type DurableAiUsage, type OnboardingFollowupSender } from "@lobbystack/domain";
 import { claimOperatorNotificationDelivery, notificationLeaseEndsAt, operatorNotificationLeaseEndsAt, smsDeliveryLeaseEndsAt, correctAlertSmsUsage, estimateSmsSegments, loadOperatorNotificationDelivery, markFeedbackEmailFailed, markFeedbackEmailSent, markOperatorNotificationFailed, markOperatorNotificationSent, markOperatorNotificationSkipped, queueDailyOperatorSummaries, releaseOperatorNotificationDelivery, reserveAlertSmsUsage } from "@lobbystack/domain";
 import { CALL_TRANSCRIPT_EVENT, loadCallTranscriptEmail } from "@lobbystack/domain";
 import { claimNumberProvisioning, completeNumberProvisioning, failNumberProvisioning, numberProvisioningLeaseEndsAt } from "@lobbystack/domain";
@@ -17,7 +17,6 @@ import { deploymentAppName, issueOperatorPhoneVerificationCode, markOperatorPhon
 import { createWebhookSender, processWebhookDelivery, pruneApiHistory, type WebhookSender } from "@lobbystack/domain";
 import { LIVE_RECORDING_ATTEMPTS, listBusinessesWithOpenLiveCalls, listOpenLiveCalls, liveCallHasRecording, persistCallRecording, retryLiveCallRecording, type OpenLiveCall } from "@lobbystack/domain";
 import { expireTeamRequest } from "@lobbystack/domain";
-import { recordUnansweredQuestion, type UnansweredQuestionChannel } from "@lobbystack/domain";
 import { isBusinessDeleted } from "@lobbystack/domain";
 import { PROVIDER_PRICE_RECHECKS, recheckProviderPrice } from "@lobbystack/domain";
 import type { DomainContext } from "@lobbystack/domain";
@@ -31,8 +30,9 @@ import type OpenAI from "openai";
 import { ExtractionLimitError, extractDocumentTextInChildProcess, type OcrRecorder } from "./documentExtraction";
 import { keepOpeningsRecorded, type GreetingRecordings } from "./greetingRecordings";
 import { isLivePrototypeEnabled, type LiveRecoveryOutcome } from "./liveCalls";
-import { reconcileBusinessCalendar, syncAppointmentCalendar, type CalendarOperations } from "./calendarJobs";
+import { reconcileBusinessCalendar, syncAppointmentCalendar, type CalendarProviders } from "./calendarJobs";
 import { translateCallForSummary } from "./conversationTranslations";
+import { generateCallSummary, saveCallSummaryFindings } from "./callSummary";
 import { jobModules, type JobModuleDependencies } from "./jobModules";
 import { getMeter, logEvent, reportError, reportWarning, withCallContext } from "@lobbystack/telemetry/node";
 import { bucketOutboxBacklog, getPostHogDistinctIdForBusinessSystem, redactTelemetryProperties, type TelemetryProperties } from "@lobbystack/telemetry";
@@ -81,7 +81,7 @@ export type WorkerDependencies = {
   billingCatalog?: { provider: "polar"; readSnapshot(options: { webhooks: false }): Promise<PolarSnapshot> } | { provider: "stripe"; readSnapshot(options: { webhooks: false }): Promise<StripeSnapshot> };
   embeddings?: { fingerprint?: string; embed(values: string[], onUsage?: (usage: DurableAiUsage) => Promise<void> | void): Promise<number[][]> };
   crawler?: { crawl(input: { url: string; limit?: number }): Promise<Array<{ url: string; title?: string; markdown?: string }>> };
-  calendar?: CalendarOperations;
+  calendar?: CalendarProviders;
   productAnalytics?: { capture(events: Array<{ event: string; distinctId: string; properties: Record<string, unknown>; timestamp: string }>): Promise<void> };
   realtime?: Redis;
   /** Downloads OpenAI's stored recording of a GPT-Live session. */
@@ -509,7 +509,7 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
       return { status: reembedded > 0 ? "completed" : "skipped", entityId: `${businessId}:${reembedded}` };
     }
     case "calendar.syncAppointment":
-      return await syncAppointmentCalendar(dependencies, { businessId: businessIdOrThrow(job), appointmentId: String(job.payload.appointmentId ?? "") });
+      return await syncAppointmentCalendar(dependencies, { businessId: businessIdOrThrow(job), appointmentId: String(job.payload.appointmentId ?? ""), payload: job.payload });
     case "calendar.reconcileBusiness":
       return await reconcileBusinessCalendar(dependencies, businessIdOrThrow(job));
     case "email.send":
@@ -878,11 +878,11 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
       const [summarized, translated] = await Promise.all([generateCallSummary(dependencies, { businessId, callId }), translateCallForSummary(dependencies, { businessId, callId })]);
       const result = await finalizeConversationSession(dependencies.domain, { businessId, callId, ...(summarized?.generated ? { generated: summarized.generated } : {}), ...translated });
       // Only the run that finalizes the call saves them, so a retried job doesn't count them twice.
-      if (result.finalized && summarized?.unanswered) await saveCallUnansweredQuestions(dependencies, { businessId, callId, ...summarized.unanswered });
+      if (result.finalized && summarized) await saveCallSummaryFindings(dependencies, { businessId, callId, findings: summarized });
       return { status: result.finalized ? "completed" : "skipped", entityId: result.sessionId ?? callId };
     }
-    case "conversation.translate": case "survey.fill": case "survey.sortCohorts":
-      return await jobModules[job.type](dependencies, job);
+    case "conversation.translate": case "survey.fill": case "survey.sortCohorts": case "package.send":
+      return await jobModules[job.type](dependencies, job, execution);
     case "conversation.expireTeamRequest": {
       // A website visitor asked for a person: hand the chat back to the receptionist if nobody joined.
       const conversationId = String(job.payload.conversationId ?? "");
@@ -1120,79 +1120,6 @@ async function loadKnowledgeSource(db: Database, input: { businessId: string; do
       .limit(1))[0];
     return row ?? null;
   });
-}
-
-type CallUnansweredQuestions = { channel: UnansweredQuestionChannel; conversationId: string; questions: string[] };
-
-/**
- * Ask the text model for a one-line summary, the caller's name and the
- * questions the receptionist couldn't answer before the call is finalized. Any
- * failure returns undefined and finalization falls back to the transcript
- * heuristic, so a model outage never blocks the call log.
- */
-async function generateCallSummary(
-  dependencies: WorkerDependencies,
-  input: { businessId: string; callId: string },
-): Promise<{ generated: GeneratedCallSummary; unanswered?: CallUnansweredQuestions } | undefined> {
-  if (!dependencies.callSummarizer) return undefined;
-  const summaryInput = await loadCallSummaryInput(dependencies.domain, input);
-  if (!summaryInput || !hasSummarizableTranscript(summaryInput.transcript)) return undefined;
-  const startedAt = performance.now();
-  try {
-    const result = await dependencies.callSummarizer.summarize({
-      transcript: summaryInput.transcript,
-      locale: summaryInput.locale,
-      disposition: summaryInput.disposition,
-    });
-    await recordAiGenerationEvent(dependencies.domain, {
-      ...result.usage,
-      businessId: input.businessId,
-      operation: "call.summary",
-      callId: input.callId,
-      conversationId: summaryInput.conversationId,
-    }).catch(() => undefined);
-    return {
-      generated: {
-        ...(summaryInput.needsSummary ? { summary: result.summary } : {}),
-        ...(summaryInput.needsCallerName ? { callerName: result.callerName } : {}),
-      },
-      ...(summaryInput.needsUnansweredQuestions && result.unansweredQuestions.length
-        ? { unanswered: { channel: summaryInput.channel, conversationId: summaryInput.conversationId, questions: result.unansweredQuestions } }
-        : {}),
-    };
-  } catch (error) {
-    // Only a stable category is recorded: provider errors can echo transcript text.
-    const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-    const category = timedOut ? "generation_timeout" : "generation_failed";
-    // The log says why a call has no summary and saved no unanswered questions.
-    logEvent("warn", "call.summary_failed", { businessId: input.businessId, callId: input.callId, error: category });
-    await recordAiGenerationEvent(dependencies.domain, {
-      ...dependencies.callSummarizer.modelId,
-      businessId: input.businessId,
-      operation: "call.summary",
-      callId: input.callId,
-      conversationId: summaryInput.conversationId,
-      latencyMs: performance.now() - startedAt,
-      isError: true,
-      error: category,
-    }).catch(() => undefined);
-    return undefined;
-  }
-}
-
-/**
- * Puts what the receptionist couldn't answer on the business's unanswered
- * questions, for the team to answer on the Knowledge page. A failed save only
- * logs: the call is already finalized.
- */
-async function saveCallUnansweredQuestions(
-  dependencies: WorkerDependencies,
-  input: { businessId: string; callId: string } & CallUnansweredQuestions,
-): Promise<void> {
-  for (const question of input.questions) {
-    await recordUnansweredQuestion(dependencies.domain, { businessId: input.businessId, question, channel: input.channel, callId: input.callId, conversationId: input.conversationId })
-      .catch((error: unknown) => logEvent("warn", "knowledge.unanswered_question_failed", { businessId: input.businessId, callId: input.callId, error }));
-  }
 }
 
 /**

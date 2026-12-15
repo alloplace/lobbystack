@@ -8,6 +8,8 @@ import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
 import type { DomainContext } from "./context";
 import { candidateStartTimes } from "./receptionistActions";
+import { schedulerRoute } from "./schedulers/access";
+import { schedulerOpenings } from "./schedulers/booking";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 
 // A business's public page at /profile/<slug>, and its receptionists' pages
@@ -367,6 +369,9 @@ export async function findNextOpening(context: DomainContext, input: { businessI
   const now = input.now ?? new Date();
   const today = DateTime.fromJSDate(now, { zone: input.timezone });
   if (!today.isValid) return null;
+  // A service that books in a scheduler shows the scheduler's first open time.
+  const route = await schedulerRoute(context, { businessId: input.businessId, serviceId: input.serviceId });
+  if (route) return (await schedulerOpenings(context, route, { businessId: input.businessId, timezone: input.timezone, startDate: today.toISODate()!, days: NEXT_OPENING_DAYS, first: true }))[0] ?? null;
   for (let day = 0; day < NEXT_OPENING_DAYS; day += 1) {
     const date = today.plus({ days: day }).toISODate()!;
     const candidates = candidateStartTimes({ date, timezone: input.timezone, hours: input.hours, durationMinutes: input.durationMinutes, now });
@@ -377,7 +382,7 @@ export async function findNextOpening(context: DomainContext, input: { businessI
       if (open >= 0) return new Date(batch[open]!).toISOString();
       // No staff member can take the service, or the calendar isn't synced:
       // later starts won't be any different.
-      if (checks.some((check) => check.reason === "no_staff" || check.reason === "calendar_not_synced")) return null;
+      if (checks.some((check) => check.reason === "no_staff" || check.reason === "calendar_not_synced" || check.reason === "scheduler_unavailable")) return null;
     }
   }
   return null;

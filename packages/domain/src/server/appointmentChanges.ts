@@ -8,6 +8,7 @@ import { canTextNumber, normalizeAppointmentChangePolicy, type AppointmentChange
 import { appointmentTimesMatch, serviceNamesMatch, substantiveServiceNameFactMatches } from "./appointmentFacts";
 import { checkContactPasscodeInTransaction, contactPasscodeUsableInTransaction } from "./contactPasscodes";
 import { smsConsentOnFile, type SmsConsentOnFile } from "./contactSmsConsent";
+import { isSchedulerBookingInTransaction } from "./schedulers/booking";
 import { resolveSmsSender } from "./smsSender";
 
 import type { DomainContext } from "./context";
@@ -35,13 +36,22 @@ async function auditAppointmentChange(tx: DatabaseTransaction, input: { business
 }
 
 /**
+ * The caller's answer on file about texts, which a cancellation's text
+ * follows. A scheduler's booking gets the scheduler's own email instead, so
+ * it has none.
+ */
+async function cancellationConsentInTransaction(tx: DatabaseTransaction, businessId: string, appointmentId: string, contact: Parameters<typeof smsConsentOnFile>[0]): Promise<{ smsConsent?: SmsConsentOnFile }> {
+  return await isSchedulerBookingInTransaction(tx, { businessId, appointmentId }) ? {} : { smsConsent: smsConsentOnFile(contact) };
+}
+
+/**
  * Starts verifying a caller's change to one appointment. `callId` is the call
  * asking: a keypad PIN accepted on a call counts again only on that call.
  */
 export async function createAppointmentChangeVerification(
   context: DomainContext,
   input: { businessId: string; appointmentId?: string; callerPhone: string; action: "cancel" | "reschedule"; appointmentStartsAt?: string; serviceName?: string; callId?: string },
-): Promise<{ verificationId: string; appointmentId: string; contactId: string; status: string; expiresAt: string; smsConsent: SmsConsentOnFile } | null> {
+): Promise<{ verificationId: string; appointmentId: string; contactId: string; status: string; expiresAt: string; smsConsent?: SmsConsentOnFile } | null> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     // The rules are the business's, shared by every receptionist.
     const business = (await tx.select({ policy: businesses.appointmentChangePolicy }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1))[0];
@@ -62,6 +72,7 @@ export async function createAppointmentChangeVerification(
     });
     if (matches.length !== 1) return null;
     const appointment = matches[0]!;
+    const consent = await cancellationConsentInTransaction(tx, input.businessId, appointment.id, appointment);
     const now = new Date();
     let status = policy.verificationMode === "otp_required" ? "otp_pending" : "facts_verified";
     let expiresAt = new Date(now.getTime() + OTP_TTL_MS);
@@ -71,7 +82,7 @@ export async function createAppointmentChangeVerification(
       // ask for it twice. Another call, even from the same number, may not be
       // the caller's, so it asks again.
       const accepted = input.callId ? (await tx.select({ id: appointmentChangeVerifications.id, action: appointmentChangeVerifications.action, expiresAt: appointmentChangeVerifications.expiresAt }).from(appointmentChangeVerifications).where(and(eq(appointmentChangeVerifications.businessId, input.businessId), eq(appointmentChangeVerifications.appointmentId, appointment.id), eq(appointmentChangeVerifications.callerPhone, input.callerPhone), eq(appointmentChangeVerifications.callId, input.callId), eq(appointmentChangeVerifications.status, "passcode_verified"), gt(appointmentChangeVerifications.expiresAt, now))).orderBy(desc(appointmentChangeVerifications.createdAt)).limit(1))[0] : undefined;
-      if (accepted?.action === input.action) return { verificationId: accepted.id, appointmentId: appointment.id, contactId: appointment.contactId, status: "passcode_verified", expiresAt: accepted.expiresAt.toISOString(), smsConsent: smsConsentOnFile(appointment) };
+      if (accepted?.action === input.action) return { verificationId: accepted.id, appointmentId: appointment.id, contactId: appointment.contactId, status: "passcode_verified", expiresAt: accepted.expiresAt.toISOString(), ...consent };
       if (accepted) {
         status = "passcode_verified";
         expiresAt = accepted.expiresAt;
@@ -85,7 +96,7 @@ export async function createAppointmentChangeVerification(
     const [verification] = await tx.insert(appointmentChangeVerifications).values({ businessId: input.businessId, appointmentId: appointment.id, contactId: appointment.contactId, callerPhone: input.callerPhone, action: input.action, status, expiresAt, attemptCount: 0, ...(input.callId ? { callId: input.callId } : {}) }).returning({ id: appointmentChangeVerifications.id });
     if (!verification) throw new Error("Appointment change verification could not be created.");
     await auditAppointmentChange(tx, { businessId: input.businessId, appointmentId: appointment.id, verificationId: verification.id, eventType: "appointment_change.verification_created", payload: { action: input.action, ...(status.startsWith("passcode_") ? { status } : {}) } });
-    return { verificationId: verification.id, appointmentId: appointment.id, contactId: appointment.contactId, status, expiresAt: expiresAt.toISOString(), smsConsent: smsConsentOnFile(appointment) };
+    return { verificationId: verification.id, appointmentId: appointment.id, contactId: appointment.contactId, status, expiresAt: expiresAt.toISOString(), ...consent };
   });
 }
 
@@ -196,7 +207,7 @@ export async function verifyAppointmentChangeOtp(
     if (current.action !== "cancel") return { ok: true, status: "otp_verified", verificationId: current.id };
     // Verified now, so the agent may learn whether the caller gets a cancellation text.
     const contact = (await tx.select({ smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt }).from(contacts).where(and(eq(contacts.id, current.contactId), eq(contacts.businessId, input.businessId))).limit(1))[0];
-    return { ok: true, status: "otp_verified", verificationId: current.id, smsConsent: smsConsentOnFile(contact) };
+    return { ok: true, status: "otp_verified", verificationId: current.id, ...await cancellationConsentInTransaction(tx, input.businessId, current.appointmentId, contact) };
   });
 }
 
@@ -251,7 +262,7 @@ export async function verifyAppointmentChangePasscode(
     if (current.action !== "cancel") return { ok: true, status: "passcode_verified", ...change };
     // Verified now, so the agent may learn whether the caller gets a cancellation text.
     const contact = (await tx.select({ smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt }).from(contacts).where(and(eq(contacts.id, current.contactId), eq(contacts.businessId, input.businessId))).limit(1))[0];
-    return { ok: true, status: "passcode_verified", ...change, smsConsent: smsConsentOnFile(contact) };
+    return { ok: true, status: "passcode_verified", ...change, ...await cancellationConsentInTransaction(tx, input.businessId, current.appointmentId, contact) };
   });
 }
 
@@ -264,15 +275,22 @@ const VERIFIED_STATUSES: Record<AppointmentChangeVerificationMode, string[]> = {
   operator_only: [],
 };
 
+/**
+ * Uses up a verified change, once. With `peek`, only says whether it would:
+ * a move in a scheduler checks first and uses it once the scheduler moved
+ * the booking, so a refused time keeps it for another try.
+ */
 export async function consumeAppointmentChangeVerificationInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; verificationId: string; appointmentId: string; callerPhone: string; action: "cancel" | "reschedule" },
+  input: { businessId: string; verificationId: string; appointmentId: string; callerPhone: string; action: "cancel" | "reschedule"; peek?: boolean },
 ): Promise<boolean> {
   // A change to the rules waits for this transaction, which holds them.
   const business = (await tx.select({ policy: businesses.appointmentChangePolicy }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1).for("share"))[0];
   const policy = normalizeAppointmentChangePolicy(business?.policy);
   if (!policy.enabled || policy.verificationMode === "operator_only" || (input.action === "cancel" ? !policy.allowCancel : !policy.allowReschedule)) return false;
-  const rows = await tx.update(appointmentChangeVerifications).set({ status: "used", updatedAt: new Date() }).where(and(eq(appointmentChangeVerifications.id, input.verificationId), eq(appointmentChangeVerifications.businessId, input.businessId), eq(appointmentChangeVerifications.appointmentId, input.appointmentId), eq(appointmentChangeVerifications.callerPhone, input.callerPhone), eq(appointmentChangeVerifications.action, input.action), inArray(appointmentChangeVerifications.status, VERIFIED_STATUSES[policy.verificationMode]), gt(appointmentChangeVerifications.expiresAt, new Date()))).returning({ id: appointmentChangeVerifications.id });
+  const usable = and(eq(appointmentChangeVerifications.id, input.verificationId), eq(appointmentChangeVerifications.businessId, input.businessId), eq(appointmentChangeVerifications.appointmentId, input.appointmentId), eq(appointmentChangeVerifications.callerPhone, input.callerPhone), eq(appointmentChangeVerifications.action, input.action), inArray(appointmentChangeVerifications.status, VERIFIED_STATUSES[policy.verificationMode]), gt(appointmentChangeVerifications.expiresAt, new Date()));
+  if (input.peek) return (await tx.select({ id: appointmentChangeVerifications.id }).from(appointmentChangeVerifications).where(usable).limit(1)).length > 0;
+  const rows = await tx.update(appointmentChangeVerifications).set({ status: "used", updatedAt: new Date() }).where(usable).returning({ id: appointmentChangeVerifications.id });
   if (rows.length > 0) await auditAppointmentChange(tx, { businessId: input.businessId, appointmentId: input.appointmentId, verificationId: input.verificationId, eventType: "appointment_change.verification_consumed", payload: { action: input.action } });
   return rows.length > 0;
 }

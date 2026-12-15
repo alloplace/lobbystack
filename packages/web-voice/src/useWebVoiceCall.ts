@@ -158,6 +158,21 @@ export function readSessionClosedReason(data: unknown): string | undefined {
 }
 
 /**
+ * Whether a data channel message is GPT-Live's event for an answer the
+ * backend added to the call, such as one that showed a package's download
+ * link: the website chat then reads the call's links again. Only the event's
+ * type is read, never the answer.
+ */
+export function isBackendAnswer(data: unknown): boolean {
+  if (typeof data !== "string" || !data.includes("session.commentary.appended")) return false;
+  try {
+    return (JSON.parse(data) as { type?: unknown } | null)?.type === "session.commentary.appended";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * One speaker's stretch of a browser call, as the live captions show it.
  * `recorded` marks the greeting's recording, whose words come from the start
  * response, since GPT-Live writes no transcript for it.
@@ -214,6 +229,27 @@ function requestSessionEnd(endpoint: string, session: StartedSession): void {
   }).catch(() => undefined);
 }
 
+// What a refused start throws: the server's code, such as
+// web_voice_rate_limited, which getWebVoiceErrorKey reads, else its message.
+async function startRefused(response: Response): Promise<Error> {
+  const detail = await response
+    .json()
+    .then((body: unknown) => {
+      if (typeof body !== "object" || body === null) {
+        return null;
+      }
+      if ("code" in body && typeof body.code === "string") {
+        return body.code;
+      }
+      if ("error" in body && typeof body.error === "string") {
+        return body.error;
+      }
+      return null;
+    })
+    .catch(() => null);
+  return new Error(detail ?? "The AI receptionist is unavailable right now.");
+}
+
 async function fetchWithTimeout(
   input: RequestInfo | URL,
   init: RequestInit = {},
@@ -255,6 +291,12 @@ export function useWebVoiceCall({
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   // Captions for the current or last call; a new call starts them over.
   const [transcript, setTranscript] = useState<WebVoiceTranscriptTurn[]>([]);
+  // A call from the website chat's call button can show package download
+  // links in the chat window (docs/features/info-packages.md#show-a-link-during-a-website-call):
+  // the start response's token reads them, and each answer the backend adds
+  // to the call may be a new one. Kept, like the captions, until the next call.
+  const [linksToken, setLinksToken] = useState<string | null>(null);
+  const [backendAnswers, setBackendAnswers] = useState(0);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const eventsChannelRef = useRef<RTCDataChannel | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -416,6 +458,8 @@ export function useWebVoiceCall({
 
     setErrorKey(null);
     setTranscript([]);
+    setLinksToken(null);
+    setBackendAnswers(0);
     setStatus("requesting_microphone");
     emit("started");
 
@@ -456,6 +500,8 @@ export function useWebVoiceCall({
       eventsChannelRef.current = eventsChannel;
       // Ignore events from a call this hook has already torn down.
       const isCurrentCall = () => peerConnectionRef.current === connection;
+      // Set from the start response when the call's chat window shows its package links.
+      let callLinksToken: string | undefined;
 
       const dropCall = (properties: Record<string, unknown>) => {
         // Losing the connection while the caller hangs up just finishes the close.
@@ -489,6 +535,10 @@ export function useWebVoiceCall({
         const caption = captions ? readTranscriptDelta(event.data) : undefined;
         if (caption) {
           setTranscript((turns) => appendTranscriptDelta(turns, caption));
+          return;
+        }
+        if (callLinksToken && isBackendAnswer(event.data)) {
+          setBackendAnswers((count) => count + 1);
           return;
         }
         const reason = readSessionClosedReason(event.data);
@@ -586,30 +636,13 @@ export function useWebVoiceCall({
         }),
       });
 
-      if (!response.ok) {
-        const detail = await response
-          .json()
-          .then((body: unknown) => {
-            if (typeof body !== "object" || body === null) {
-              return null;
-            }
-            if ("code" in body && typeof body.code === "string") {
-              return body.code;
-            }
-            if ("error" in body && typeof body.error === "string") {
-              return body.error;
-            }
-            return null;
-          })
-          .catch(() => null);
-        throw new Error(
-          detail ?? "The AI receptionist is unavailable right now.",
-        );
-      }
+      if (!response.ok) throw await startRefused(response);
 
-      const payload = (await response.json()) as StartedSession & { sdp: string; greeting?: unknown };
+      const payload = (await response.json()) as StartedSession & { sdp: string; greeting?: unknown; linksToken?: unknown };
       const session = { sessionId: payload.sessionId, endToken: payload.endToken };
       if (captions && typeof payload.greeting === "string" && payload.greeting.trim()) recordedGreeting = payload.greeting.trim();
+      // The links show under the captions, so a call without captions has nowhere to show one.
+      if (captions && typeof payload.linksToken === "string" && payload.linksToken) callLinksToken = payload.linksToken;
       if (attemptId !== startCallAttemptRef.current) {
         stopAttemptResources();
         // The caller gave up while connecting, but the server already started
@@ -618,6 +651,7 @@ export function useWebVoiceCall({
         return;
       }
       sessionRef.current = session;
+      if (callLinksToken) setLinksToken(callLinksToken);
       await connection.setRemoteDescription({
         type: "answer",
         sdp: payload.sdp,
@@ -650,6 +684,8 @@ export function useWebVoiceCall({
     remoteAudioRef,
     remoteStream,
     transcript,
+    linksToken,
+    backendAnswers,
     startCall,
     endCall,
     forceEndCall,

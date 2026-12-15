@@ -287,9 +287,11 @@ export class LocalStorageProvider {
     });
   }
 
-  async createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string }): Promise<string> {
+  /** A link to download the object. Signed as of `signedAt` when given, the same link each time for the same key and time, valid until `expiresInSeconds` after it. */
+  async createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string; signedAt?: Date }): Promise<string> {
     validatedSegments(input.key);
-    return this.signedUrl({ operation: "download", key: input.key, expiresAt: Math.floor(Date.now() / 1000) + Math.min(86_400, Math.max(1, input.expiresInSeconds)), ...(input.range ? { range: input.range } : {}) });
+    const from = Math.floor((input.signedAt?.getTime() ?? Date.now()) / 1000);
+    return this.signedUrl({ operation: "download", key: input.key, expiresAt: from + Math.min(86_400, Math.max(1, input.expiresInSeconds)), ...(input.range ? { range: input.range } : {}) });
   }
 
   async deleteObject(input: { key: string }): Promise<void> {

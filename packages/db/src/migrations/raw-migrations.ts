@@ -170,6 +170,15 @@ export const SCHEMA_MIGRATIONS = [
   "0164_survey_cohorts.sql",
   "0165_survey_repeat_window.sql",
   "0166_public_profile_widget_mode.sql",
+  "0167_info_packages.sql",
+  "0168_info_package_deliveries.sql",
+  "0169_info_package_requests.sql",
+  "0170_info_package_texts.sql",
+  "0171_info_package_kept_counts.sql",
+  "0172_scheduler_connections.sql",
+  "0173_info_package_chat_links.sql",
+  "0174_info_package_call_links.sql",
+  "0175_info_package_send_again.sql",
 ] as const;
 
 const CONCURRENT_INDEX_DIRECTIVE = /^-- lobbystack:concurrent-index ([a-z][a-z0-9_]*)$/m;

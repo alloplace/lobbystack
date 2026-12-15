@@ -48,6 +48,8 @@ const uploadContentTypes = {
   attachment: new Set(["text/plain", "application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif", "audio/mpeg", "audio/ogg", "audio/wav", "audio/webm"]),
   recording: new Set(["audio/mpeg", "audio/ogg", "audio/wav", "audio/webm"]),
   export: new Set(["application/json", "text/csv", "application/zip"]),
+  // Info package files, which people download from an emailed link: PDF, Word, PNG and JPEG.
+  package: new Set(["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png"]),
 } as const;
 
 export type UploadPurpose = keyof typeof uploadContentTypes;
@@ -60,8 +62,8 @@ export function isAllowedUploadContentType(purpose: string, contentType: string)
 
 export const uploadCreateRequestSchema = z.object({
   businessId: z.guid(),
-  // Browsers only upload knowledge documents; other purposes are written server side.
-  purpose: z.enum(["knowledge"]),
+  // Browsers upload knowledge documents and info package files; other purposes are written server side.
+  purpose: z.enum(["knowledge", "package"]),
   fileName: z.string().min(1).max(255),
   contentType: z.string().min(1).max(255),
   length: z.number().int().positive().max(500_000_000),
@@ -147,6 +149,16 @@ const snapshotSurveySchema = z.object({
   definition: z.record(z.string(), z.unknown()),
 });
 
+// An info package a receptionist can email (SnapshotInfoPackage in @lobbystack/shared).
+const snapshotInfoPackageSchema = z.object({
+  id: z.guid(),
+  name: z.string().min(1).max(80),
+  offerWhen: z.string().max(300),
+  contents: z.array(z.string().max(120)).max(10),
+  /** False: a website chat only emails it. Missing, from a snapshot before migration 0173: it may show the link. */
+  chatLink: z.boolean().optional(),
+});
+
 export const snapshotSchema = z.object({
   businessId: z.guid(),
   version: z.string().min(1),
@@ -197,6 +209,7 @@ export const snapshotSchema = z.object({
     localizedNames: z.object({ en: z.string().optional(), fr: z.string().optional() }).optional(),
     durationMinutes: z.number().int().positive(),
     description: z.string().optional(),
+    bookedIn: z.enum(["calcom", "calendly"]).optional(),
   })),
   contactChannels: z.object({
     phoneNumber: z.string().optional(),
@@ -226,6 +239,7 @@ export const snapshotSchema = z.object({
     transferPolicy: transferPolicySchema,
     snippetIds: z.array(z.string()),
     surveyId: z.guid().optional(),
+    infoPackageIds: z.array(z.guid()).max(10).optional(),
   })).optional(),
   extraKnowledgeSnippets: z.array(knowledgeSnippetSchema).optional(),
   knowledgeDocuments: z.array(z.object({
@@ -242,6 +256,9 @@ export const snapshotSchema = z.object({
   // Surveys: a stored snapshot carries each running survey once, and a cut view the one its receptionist runs.
   surveys: z.array(snapshotSurveySchema).optional(),
   survey: snapshotSurveySchema.optional(),
+  // Info packages: a stored snapshot carries each offered package once, and a cut view the ones its receptionist offers.
+  infoPackages: z.array(snapshotInfoPackageSchema).optional(),
+  packagesOffered: z.array(snapshotInfoPackageSchema).max(10).optional(),
 });
 
 export const outboxMessageSchema = z.object({
@@ -302,6 +319,7 @@ export const queueForJobType = {
   "conversation.expireTeamRequest": "default",
   "survey.fill": "default",
   "survey.sortCohorts": "default",
+  "package.send": "default",
   "privacy.scrubMessage": "maintenance",
   "privacy.deleteRecording": "maintenance",
   "privacy.cleanupPendingUpload": "maintenance",

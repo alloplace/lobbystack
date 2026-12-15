@@ -60,7 +60,8 @@ describe("the website widget's stylesheet", () => {
   // doesn't read would show up unstyled.
   it("reads every file the widget's frames draw with", () => {
     const sources = stylesheetSources();
-    const drawing = reachedFiles().filter((file) => /className\s*[=:]|cva\(/.test(readFileSync(file, "utf8")));
+    // A class in HTML the code writes, such as a link's screen reader note (widget-markdown.ts), counts too.
+    const drawing = reachedFiles().filter((file) => /className\s*[=:]|class="|cva\(/.test(readFileSync(file, "utf8")));
     expect(drawing.length).toBeGreaterThan(5);
     const unread = drawing.filter((file) => !sources.some((source) => file === source || file.startsWith(`${source}${path.sep}`)));
     expect(unread.map((file) => path.relative(repository, file))).toEqual([]);

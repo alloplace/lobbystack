@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 import { entryLinkPath, publicProfilePath, receptionistPagePath } from "@lobbystack/shared";
 
-import { brandLogoSecurityHeaders, CSP_REPORT_ONLY_HEADER, cspScriptNonceState, EMBED_PATH_PREFIXES, embeddableSecurityHeaders, entryLinkSecurityHeaders, isEmbeddablePath, isEntryLinkPath, isPublicProfilePath, publicProfileSecurityHeaders, securityHeaders, toNextHeaderList } from "./security-headers";
+import { brandLogoSecurityHeaders, CSP_REPORT_ONLY_HEADER, cspScriptNonceState, EMBED_PATH_PREFIXES, embeddableSecurityHeaders, entryLinkSecurityHeaders, isEmbeddablePath, isEntryLinkPath, isPackageLinkPath, isPublicProfilePath, publicProfileSecurityHeaders, securityHeaders, toNextHeaderList } from "./security-headers";
 
 const env = { NODE_ENV: "production" } as Record<string, string | undefined>;
 
@@ -59,6 +59,11 @@ it("sends a QR link's redirect with no referrer, and every other header as on th
   expect(rest).toEqual(others);
   expect(isEntryLinkPath(entryLinkPath("k7m2pq"))).toBe(true);
   for (const path of ["/q", "/q/", "/q/k7m2pq/more", "/qr/k7m2pq", "/settings/qrcode"]) expect(isEntryLinkPath(path), path).toBe(false);
+});
+
+it("gives a package email's download and unsubscribe pages the QR link's headers, since their address carries a token", () => {
+  for (const path of ["/d/AQIDBA", "/d/AQIDBA/0b6c3c4e-2f43-4a51-9d0e-6a3b8e0f7d21", "/u/AgIDBA", "/u/AgIDBA/one-click"]) expect(isPackageLinkPath(path), path).toBe(true);
+  for (const path of ["/d", "/d/", "/u", "/d/a/b/c", "/dashboard", "/users/x", "/en/d/AQIDBA"]) expect(isPackageLinkPath(path), path).toBe(false);
 });
 
 // AUDIT-008: `script-src 'self' 'unsafe-inline'` would not stop an injected

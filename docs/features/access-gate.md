@@ -76,6 +76,7 @@ These answer without the cookie, because the caller is a provider's server, a vi
 | `/api/v1/` | The command line, the bootstrap script, Zapier, Make and n8n | An API key |
 | `/api/mcp`, the four `/.well-known/oauth-…` addresses, and `/api/auth/oauth2/token`, `register`, `revoke` and `introspect` | AI assistants' servers | An OAuth token or an API key |
 | `/api/storage/local` | An upload or download on a deployment that keeps files on its disk | A signed token in the address |
+| `/d/`, `/u/` | People who got an info package email, and their mail apps: the package's download page and its documents, the unsubscribe page, and one-click unsubscribing (on `develop/autoresponder`, [info packages](info-packages.md#links-and-unsubscribing)) | A signed token in the address, made for that email or that address |
 | `/api/internal/finance/export` | The finance export, off unless `FINANCE_EXPORT_ENABLED=true` | `FINANCE_EXPORT_TOKEN` |
 | `/api/internal/fleet` | An uptime check and `devops/scale.mjs`, which ask it whether every copy of the admin and the worker runs; off unless `FLEET_STATUS_TOKEN` is set (fork PR #185, [watch every copy](observability.md#watch-every-copy)) | `FLEET_STATUS_TOKEN` |
 

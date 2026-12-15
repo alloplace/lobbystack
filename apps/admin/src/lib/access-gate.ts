@@ -34,10 +34,12 @@ const COOKIE_PATTERN = /^v1\.(\d{1,12})\.([A-Za-z0-9_-]{43})$/;
 // signed address or a token. A prefix keeps its closing slash so a route added
 // beside it stays closed: "/api/widget/" does not open /api/widget-keys.
 const OPEN_PREFIXES = [
-  "/api/webhooks/", // Twilio, the billing provider, the email provider and OpenAI, each checked by its signature
+  "/api/webhooks/", // Twilio, the billing provider, the email provider, OpenAI, Cal.com and Calendly, each checked by its signature
   "/embed/", // the website widget's chat, framed by a business's website
   "/api/widget/", // what that chat calls
   "/api/v1/", // the public API, by API key: the CLI, Zapier, Make and n8n
+  "/d/", // a package email's download page and its documents, by the signed token in the address
+  "/u/", // a package email's unsubscribe page and mail apps' one-click unsubscribing, by the same kind of token
 ];
 const OPEN_PATHS = new Set([
   "/api/health/live", // the host's probes
@@ -45,6 +47,7 @@ const OPEN_PATHS = new Set([
   "/embed.js", // the website widget's loader
   "/api/voice/live/session", // a call from the website widget
   "/api/voice/live/session/end",
+  "/api/voice/live/session/links", // the package links a call from the widget's chat showed, by the call's links token
   "/api/mcp", // MCP clients, by OAuth token or API key
   "/.well-known/oauth-authorization-server", // what an MCP client reads and calls before and after its user signs in
   "/.well-known/oauth-authorization-server/api/auth",

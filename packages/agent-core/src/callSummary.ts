@@ -1,4 +1,4 @@
-import { runtimeLocaleNames, type AiUsage, type RuntimeLocale } from "@lobbystack/shared";
+import { normalizeEmailAddress, runtimeLocaleNames, type AiUsage, type RuntimeLocale } from "@lobbystack/shared";
 import type { LanguageModel } from "ai";
 import { z } from "zod";
 
@@ -13,13 +13,19 @@ export type CallSummaryResult = {
   callerName: string | null;
   /** Questions about the business the receptionist said it couldn't answer, at most MAX_CALL_UNANSWERED_QUESTIONS. */
   unansweredQuestions: string[];
+  /** Info packages the caller asked for that the receptionist didn't email, named as in the list the summary was given; none without a list. */
+  packageRequests: CallSummaryPackageRequest[];
   usage: AiUsage;
 };
+
+/** A package the caller asked for and didn't get, with the address they gave when there was one: never confirmed, so the team checks it. */
+export type CallSummaryPackageRequest = { package: string; email: string | null };
 
 export type CallSummarizer = {
   /** The provider and model summaries run on, for error events that have no usage. */
   modelId: { provider: string; model: string };
-  summarize(input: { transcript: CallSummaryTurn[]; locale: RuntimeLocale; disposition?: string | null; abortSignal?: AbortSignal }): Promise<CallSummaryResult>;
+  /** `packages`: the names of the info packages the call's receptionist offered, which the summary may find asked for and not sent. */
+  summarize(input: { transcript: CallSummaryTurn[]; locale: RuntimeLocale; disposition?: string | null; abortSignal?: AbortSignal; packages?: readonly string[] }): Promise<CallSummaryResult>;
 };
 
 /** Transcript characters sent to the model: the opening and the ending of a long call. */
@@ -38,6 +44,14 @@ export const callSummarySchema = z.object({
   unansweredQuestions: z.array(z.string()).describe("Each question about the business the receptionist said it couldn't answer, as a short self-contained question. Empty when there are none."),
 });
 
+/** The summary of a call whose receptionist offered info packages (docs/features/info-packages.md#requests-that-werent-sent). */
+export const callSummaryWithPackagesSchema = callSummarySchema.extend({
+  packageRequests: z.array(z.object({
+    package: z.string().describe("The package's name, copied exactly from the list of info packages."),
+    email: z.string().nullable().describe("The email address the caller gave for it, written as an address, or null when they gave none or it stayed unclear."),
+  })).describe("Each info package from the list that the caller asked for, or said yes to, and that the receptionist didn't email during the call. Empty when there are none."),
+});
+
 const instructions = (language: string) => [
   "You write the one-line summary shown next to a phone call in a business's call log, and list the questions the receptionist couldn't answer.",
   "The user message contains a JSON array of transcript turns between a caller and the business's AI receptionist, followed by the call's end reason.",
@@ -47,6 +61,13 @@ const instructions = (language: string) => [
   // The business's team answers these on the Knowledge page, and each answer becomes knowledge the receptionist uses.
   `List in "unansweredQuestions" each question about the business that the receptionist said it didn't have the information for or couldn't answer. Write each in ${language} as one short, self-contained question, for example "What is your support phone number?". Leave out questions the receptionist answered, requests it handled such as bookings, messages or transfers, and anything not about the business. Use an empty list when there are none.`,
 ].join("\n");
+
+/** The line that asks for the packages a caller asked for and didn't get: the team sends them from the Sent tab. */
+function packageInstructions(packages: readonly string[]): string {
+  // Escaping "<" keeps a package's name from closing a data block.
+  const names = JSON.stringify(packages).replace(/</g, "\\u003c");
+  return `The receptionist can email these info packages, named by the business: ${names}. List in "packageRequests" each of them that the caller asked for, or said yes to when the receptionist offered it, and that the receptionist didn't say it had emailed, for example because the address stayed unclear or the call ended first. Copy the package's name exactly from the list. Set "email" to the address the caller gave for it, written as an address such as jane.doe@example.com, or null when they gave none or it stayed unclear. Leave out packages the receptionist said it sent, offers the caller turned down, and anything not on the list. Use an empty list when there are none.`;
+}
 
 function speakerLabel(speaker: string): "caller" | "receptionist" {
   return speaker === "caller" || speaker === "user" ? "caller" : "receptionist";
@@ -108,18 +129,39 @@ export async function summarizeCall(input: {
   abortSignal?: AbortSignal;
   timeoutMs?: number;
   environment?: Environment;
+  /** The names of the info packages the call's receptionist offered; without any, the summary asks nothing about packages. */
+  packages?: readonly string[];
 }): Promise<CallSummaryResult> {
-  const { output, usage } = await generateSummaryObject({
+  const packages = input.packages ?? [];
+  const common = {
     model: input.model,
     name: "call_summary",
-    schema: callSummarySchema,
-    instructions: instructions(runtimeLocaleNames[input.locale] ?? "English"),
     prompt: buildCallSummaryPrompt(input),
     timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     abortSignal: input.abortSignal,
     environment: input.environment,
-  });
-  return { summary: output.summary, callerName: output.callerName, unansweredQuestions: cleanUnansweredQuestions(output.unansweredQuestions), usage };
+  };
+  const language = runtimeLocaleNames[input.locale] ?? "English";
+  if (!packages.length) {
+    const { output, usage } = await generateSummaryObject({ ...common, schema: callSummarySchema, instructions: instructions(language) });
+    return { summary: output.summary, callerName: output.callerName, unansweredQuestions: cleanUnansweredQuestions(output.unansweredQuestions), packageRequests: [], usage };
+  }
+  const { output, usage } = await generateSummaryObject({ ...common, schema: callSummaryWithPackagesSchema, instructions: `${instructions(language)}\n${packageInstructions(packages)}` });
+  return { summary: output.summary, callerName: output.callerName, unansweredQuestions: cleanUnansweredQuestions(output.unansweredQuestions), packageRequests: cleanPackageRequests(output.packageRequests, packages), usage };
+}
+
+/** The requests that name a package on the list, as the list names it, once each, with an address only when it is one. */
+export function cleanPackageRequests(requests: ReadonlyArray<{ package: string; email: string | null }> | undefined, packages: readonly string[]): CallSummaryPackageRequest[] {
+  const byName = new Map(packages.map((name) => [name.replace(/\s+/g, " ").trim().toLocaleLowerCase(), name]));
+  const seen = new Set<string>();
+  const cleaned: CallSummaryPackageRequest[] = [];
+  for (const request of requests ?? []) {
+    const name = byName.get(request.package.replace(/\s+/g, " ").trim().toLocaleLowerCase());
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    cleaned.push({ package: name, email: request.email ? normalizeEmailAddress(request.email.replace(/\s+/g, "")) : null });
+  }
+  return cleaned;
 }
 
 /** Trimmed, without blanks or repeats (ignoring case), and at most MAX_CALL_UNANSWERED_QUESTIONS. */

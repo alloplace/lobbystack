@@ -409,7 +409,7 @@ export async function saveNotificationPreferencesInTransaction(tx: DatabaseTrans
 }
 
 /** The alerts: each tells the team something happened, and the daily summary counts them. */
-export const operatorAlertEventKeys = ["voiceMessage", "pausedSms", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "widgetChat", "widgetChatLimit", "liveChatRequest", "surveyCohort", "surveyBurst", "webhookDisabled"] as const;
+export const operatorAlertEventKeys = ["voiceMessage", "pausedSms", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "widgetChat", "widgetChatLimit", "liveChatRequest", "surveyCohort", "surveyBurst", "webhookDisabled", "infoPackages"] as const;
 export type OperatorAlertEventKey = (typeof operatorAlertEventKeys)[number];
 /** Everything a person turns on or off for themselves: the alerts, and the email after each call (callTranscripts.ts). */
 export const operatorNotificationEventKeys = [...operatorAlertEventKeys, "callTranscript"] as const;
@@ -447,6 +447,8 @@ const dailySummaryLabels: Record<OperatorAlertEventKey, string> = {
   // One alert for a sign and a survey on a day (surveys/surveyBursts.ts).
   surveyBurst: "QR signs with many survey responses",
   webhookDisabled: "Webhook endpoints turned off",
+  // Package emails paused on bounces or complaints, or stopped by the plan's limit (infoPackages/pausing.ts).
+  infoPackages: "Info package email alerts",
 };
 
 function assertDailySummaryTime(value: string | null | undefined): void {

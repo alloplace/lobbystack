@@ -79,6 +79,12 @@ export async function register(): Promise<void> {
   const { googleCalendarStartupNotice } = await import("./src/lib/google-calendar-config");
   const calendarOff = googleCalendarStartupNotice(process.env);
   if (calendarOff) logEvent("info", "google_calendar.off", calendarOff);
+  // The same for Outlook, Cal.com and Calendly, each off without all its variables.
+  const { calendarIntegrationStartupNotice } = await import("./src/lib/calendar-integration-config");
+  for (const [integration, event] of [["microsoft", "outlook_calendar.off"], ["calcom", "calcom.off"], ["calendly", "calendly.off"]] as const) {
+    const off = calendarIntegrationStartupNotice(integration, process.env);
+    if (off) logEvent("info", event, off);
+  }
   const { fleetStatusTokenProblem } = await import("./src/lib/fleet-status");
   const fleetTokenProblem = fleetStatusTokenProblem(process.env);
   if (fleetTokenProblem && process.env.NEXT_PHASE !== "phase-production-build") logEvent("warn", "fleet.status_token_too_short", { detail: fleetTokenProblem });

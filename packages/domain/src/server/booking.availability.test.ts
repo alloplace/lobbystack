@@ -13,6 +13,9 @@ vi.mock("@lobbystack/db", async (original) => ({
   enqueueOutbox: mocks.enqueueOutbox,
 }));
 
+// These services book in LobbyStack: none is linked to a scheduler.
+vi.mock("./schedulers/access", async (original) => ({ ...(await original<typeof import("./schedulers/access")>()), schedulerRouteInTransaction: vi.fn(async () => undefined) }));
+vi.mock("./schedulers/reschedule", () => ({ rescheduleSchedulerCopy: vi.fn(async () => undefined) }));
 import { bookAppointment } from "./booking";
 
 type TransactionConfig = {

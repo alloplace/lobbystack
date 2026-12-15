@@ -349,6 +349,7 @@ it("leaves the routes other services call open, with their answers as they were"
     ["OPTIONS", "/api/widget/chat"],
     ["POST", "/api/voice/live/session"],
     ["POST", "/api/voice/live/session/end"],
+    ["POST", "/api/voice/live/session/links"],
     ["GET", "/api/v1/businesses"],
     ["POST", "/api/mcp"],
     ["GET", "/.well-known/oauth-protected-resource/api/mcp"],

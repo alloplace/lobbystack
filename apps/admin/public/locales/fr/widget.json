@@ -5,6 +5,8 @@
     "welcome": "Bonjour ! Comment pouvons-nous vous aider ?",
     "composerPlaceholder": "Écrivez votre message...",
     "send": "Envoyer",
+    "characterLimitReached": "Limite de {{max}} caractères atteinte",
+    "messageTooLong": "Votre message est trop long. Un message peut compter jusqu'à {{max}} caractères.",
     "sendingFailed": "Votre message n'a pas pu être envoyé. Veuillez réessayer.",
     "errorId": "ID de l'erreur : {{id}}",
     "loadingTranscript": "Chargement de la conversation...",
@@ -40,7 +42,10 @@
     "voiceLive": "En direct",
     "visitorId": "Votre identifiant : {{id}}",
     "leaveDetails": "Laissez vos coordonnées",
-    "leadFormSubmitted": "Merci ! Nous vous contacterons bientôt."
+    "leadFormSubmitted": "Merci ! Nous vous contacterons bientôt.",
+    "packageLinks": "Documents à télécharger",
+    "packageLinkOpen": "Ouvrir les documents",
+    "opensInNewTab": "s'ouvre dans un nouvel onglet"
   },
   "lead": {
     "heading": "Laissez vos coordonnées",

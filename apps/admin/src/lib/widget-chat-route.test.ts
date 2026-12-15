@@ -1,6 +1,7 @@
 import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { InfoPackageHooks } from "@lobbystack/agent-core/infoPackages";
 import { emptySurveyDefinition, type BusinessContextSnapshot } from "@lobbystack/shared";
 
 const mocks = vi.hoisted(() => ({
@@ -519,6 +520,53 @@ describe("POST /api/widget/chat", () => {
     })));
   });
 
+  it("puts the download link the receptionist shared under its reply, and gives the model a note in place of an earlier one", async () => {
+    vi.stubEnv("AI_CHAT_API_KEY", "test-api-key");
+    vi.stubEnv("APP_BASE_URL", "https://app.example.test/");
+    mocks.getCachedBusinessSnapshot.mockResolvedValue({ businessId } as BusinessContextSnapshot);
+    const earlier = `[Price list](https://app.example.test/d/${"B".repeat(71)})`;
+    mocks.loadWidgetChatHistory.mockResolvedValue([
+      { direction: "inbound", body: "Can I get the price list?" },
+      { direction: "outbound", body: `It's below.\n\n${earlier}` },
+      { direction: "inbound", body: "And the move-in package?" },
+    ]);
+    const token = "A".repeat(71);
+    const stream = vi.fn();
+    mocks.createReceptionistAgent.mockImplementation((input: { context: { infoPackages: InfoPackageHooks } }) => ({
+      stream: stream.mockImplementation(async () => ({
+        textStream: (async function* () {
+          // The tool runs mid-reply, before the words that say where the link is; a second call gives the same link.
+          input.context.infoPackages.onLinkShared!({ packageName: "Move-in [2027]", token, expiresAt: new Date() });
+          input.context.infoPackages.onLinkShared!({ packageName: "Move-in [2027]", token, expiresAt: new Date() });
+          yield "The link is below.";
+        })(),
+        totalUsage: Promise.resolve({ inputTokens: 1, outputTokens: 1, totalTokens: 2 }),
+        finishReason: Promise.resolve("stop"),
+        steps: Promise.resolve([]),
+      })),
+    }));
+
+    const body = await readSse(await POST(widgetRequest({ content: "And the move-in package?" })));
+
+    const reply = `The link is below.\n\n[Move-in (2027)](https://app.example.test/d/${token})`;
+    expect(streamParts(body).filter((part) => part.type === "text-delta").map((part) => part.delta).join("")).toBe(reply);
+    expect(savedReplies().at(-1)?.body).toBe(reply);
+    expect((stream.mock.calls[0]![0] as { messages: unknown[] }).messages).toEqual([
+      { role: "user", content: "Can I get the price list?" },
+      { role: "assistant", content: "It's below.\n\n(The chat showed the download link for Price list here.)" },
+      { role: "user", content: "And the move-in package?" },
+    ]);
+    await vi.waitFor(() => expect(mocks.recordAiTrace).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ input: expect.not.stringContaining("/d/"), output: reply })));
+  });
+
+  it("adds nothing under a reply that shared no link", async () => {
+    vi.stubEnv("AI_CHAT_API_KEY", "test-api-key");
+    mocks.getCachedBusinessSnapshot.mockResolvedValue({ businessId } as BusinessContextSnapshot);
+    mocks.loadWidgetChatHistory.mockResolvedValue([{ direction: "inbound", body: "Hi" }]);
+    await readSse(await POST(widgetRequest()));
+    expect(savedReplies().at(-1)?.body).toBe("Thanks");
+  });
+
   it("lets a visitor ask for someone from the team when the widget has live chat on, and tells the widget the chat waits for them", async () => {
     mocks.resolveWidgetSessionAccess.mockResolvedValue({ ok: true, session: { ...session, config: { liveChat: { enabled: true } } } });
     mocks.getCachedBusinessSnapshot.mockResolvedValue({ businessId } as BusinessContextSnapshot);
@@ -668,14 +716,40 @@ describe("POST /api/widget/chat", () => {
   it("answers a message that fails the schema with 400, naming the field but not its value", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-    const response = await POST(widgetRequest({ content: "x".repeat(4_001) }));
+    const response = await POST(widgetRequest({ messageId: "message-xxxx" }));
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "widget_chat_input_invalid" });
-    expect(logLines(warn, "widget.chat_refused")).toEqual([expect.objectContaining({ status: 400, code: "widget_chat_input_invalid", invalid: "content" })]);
+    expect(logLines(warn, "widget.chat_refused")).toEqual([expect.objectContaining({ status: 400, code: "widget_chat_input_invalid", invalid: "messageId" })]);
     expect(JSON.stringify(warn.mock.calls)).not.toContain("xxxx");
     expect(mocks.appendMessage).not.toHaveBeenCalled();
     expect(mocks.reportServerError).not.toHaveBeenCalled();
+  });
+
+  // The chat's box takes no more (packages/shared/src/widget.ts), so only an older chat window or a script sends more.
+  it("answers a message longer than a thousand characters with 400 chat_message_too_long, before saving or counting anything", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const response = await POST(widgetRequest({ content: "x".repeat(1_001) }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ code: "chat_message_too_long", error: "A chat message can be up to 1000 characters." });
+    expect(logLines(warn, "widget.chat_refused")).toEqual([expect.objectContaining({ status: 400, code: "chat_message_too_long", invalid: "content" })]);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("xxxx");
+    expect(mocks.resolveWidgetSessionAccess).not.toHaveBeenCalled();
+    expect(mocks.enforceWidgetRateLimits).not.toHaveBeenCalled();
+    expect(mocks.appendMessage).not.toHaveBeenCalled();
+    expect(mocks.reportServerError).not.toHaveBeenCalled();
+  });
+
+  it("answers a message of exactly a thousand characters, and saves it whole", async () => {
+    const content = "x".repeat(1_000);
+
+    const response = await POST(widgetRequest({ content }));
+    await readSse(response);
+
+    expect(response.status).toBe(200);
+    expect(mocks.appendMessage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ direction: "inbound", body: content }));
   });
 
   it("reports a failure before the reply starts, and gives the widget its Error ID", async () => {

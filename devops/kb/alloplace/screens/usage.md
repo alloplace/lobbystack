@@ -6,7 +6,7 @@ See how much of your plan's voice minutes, transfer attempts, SMS alerts and kno
 - Who can use it: Everyone on the team can open this screen. It only shows figures, so there is nothing to change here. Owners and admins change the plan on the **Plan** screen.
 - Address: https://ca.alloplace.com/settings/usage
 
-Also known as: usage, minutes used, minutes left, out of minutes, allowance, quota, limit reached, busy signal, voice minutes, transfer attempts, SMS alerts, text segments, knowledge storage, reset date, billing period, prepaid pack balance, top-up, top-up left, extra minutes.
+Also known as: usage, minutes used, minutes left, out of minutes, allowance, quota, limit reached, busy signal, voice minutes, transfer attempts, SMS alerts, text segments, knowledge storage, reset date, billing period, prepaid pack balance, top-up, top-up left, extra minutes, package emails, info package emails.
 
 ## What the Usage screen is for
 
@@ -31,6 +31,10 @@ The figures are for the whole business. When the business has several AI agents,
 
 - **Top-ups**: A line under **Voice minutes**, **Transfer attempts** or **SMS alerts**, such as **Top-ups: 45 of 60 min left**, shows what the business's top-ups still hold of that kind, out of what they gave. It shows from the day a top-up of that kind starts until the day it ends, even once it's used up, but not on a plan with custom pricing. The numbers above it leave out what a top-up covered.
 - **Knowledge base**: The space the text of your documents and website pages takes, in MB, out of the storage your plan includes. This line never shows a limit message, but a full bar means new documents and website pages can't be added.
+- **Info package emails**: Shown where the app offers info packages and your plan includes package emails: the package emails the business sent this month, out of the emails your plan includes. Test emails and emails that weren't sent don't count. When none are left, its bar turns red and the message under it says the receptionist offers to take a message instead of emailing a package. On prepaid packs, the line under it says that package emails still count by calendar month, and when they start again.
+
+## What you see on the Usage screen (continued)
+
 - **Limit reached**: When a line is used up and can't go further, because your plan stops at its allowance or the **Monthly spending cap** stops it, its bar turns red and the message under it starts with **Limit reached** and says usage is paused until the next period. On prepaid packs, the message says **No minutes left** for voice minutes, or **None left** for transfers and texts, and asks you to buy another pack. While a top-up still holds some of that kind, the line carries on from the top-up, so it doesn't show this message even with a full bar.
 
 ## How to check how much is left this month, on the Usage screen
@@ -71,6 +75,7 @@ The figures are for the whole business. When the business has several AI agents,
 - With prepaid packs, each use draws on the pack that ends first. What a pack still holds when it ends is lost, even while another pack is running.
 - A line that shows what was used followed by **Custom allowance** follows the terms of your custom plan rather than a fixed number, so it has no bar.
 - Website chats also count toward an allowance on some plans, but this screen doesn't list them. Website chats a top-up gives show only on the **Plan** screen, under **Top-ups**.
+- Info package emails count by calendar month on every plan, prepaid packs included. They're never billed, top-ups don't add any, and the **Monthly spending cap** doesn't cover them. A plan that includes none doesn't show the line.
 
 ## Good to know about the Usage screen (continued)
 

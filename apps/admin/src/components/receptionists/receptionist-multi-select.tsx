@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { RECEPTIONIST_PICKER_SEARCH_FROM } from "@lobbystack/shared";
 
+import { RequiredMark } from "@/components/required-mark";
 import { cn } from "@/lib/utils";
 import { ReceptionistAvatar } from "./receptionist-avatar";
 import { receptionistMatches, type ReceptionistOption } from "./receptionist-choices";
@@ -34,11 +35,13 @@ export type ReceptionistMultiSelectProps = {
   invalid?: boolean;
   /** The id of a message about the field, such as why it can't be empty. */
   describedBy?: string | undefined;
+  /** At least one has to be chosen: a red asterisk after the label, and the box says so to a screen reader. */
+  required?: boolean;
   alwaysShow?: boolean;
   className?: string | undefined;
 };
 
-export function ReceptionistMultiSelect({ label, hideLabel = false, receptionists, value, onChange, summary, disabled = false, invalid = false, describedBy, alwaysShow = false, className }: ReceptionistMultiSelectProps) {
+export function ReceptionistMultiSelect({ label, hideLabel = false, receptionists, value, onChange, summary, disabled = false, invalid = false, describedBy, required = false, alwaysShow = false, className }: ReceptionistMultiSelectProps) {
   const { t } = useTranslation("receptionists");
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -180,7 +183,7 @@ export function ReceptionistMultiSelect({ label, hideLabel = false, receptionist
       onBlur={(event) => { if (open && !root.current?.contains(event.relatedTarget as Node | null)) { setOpen(false); setQuery(""); } }}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <span id={labelId} className={hideLabel ? "sr-only" : "text-sm font-medium"}>{label}</span>
+        <span id={labelId} className={hideLabel ? "sr-only" : "text-sm font-medium"}>{label}{required ? <RequiredMark className="ml-1" /> : null}</span>
         <span id={summaryId} className="text-xs text-muted-foreground">{summaryText}</span>
       </div>
       <div className={cn("flex min-h-10 flex-wrap items-center gap-1.5 rounded-xl border bg-background p-1.5", invalid ? "border-destructive" : "border-border", disabled && "opacity-50")}>
@@ -214,6 +217,7 @@ export function ReceptionistMultiSelect({ label, hideLabel = false, receptionist
           aria-labelledby={`${labelId} ${summaryId}`}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
+          aria-required={required || undefined}
           aria-activedescendant={searchable ? undefined : activeId}
           disabled={disabled}
           onClick={() => (open ? close() : show())}

@@ -308,6 +308,8 @@ One sending domain can serve both environments, with a key for each.
 - `EMAIL_FROM` must be an address on your verified domain. When a brand file applies ([3.6](#36-your-brand)), LobbyStack puts the brand's name in front of it, so people see "AlloPlace" as the sender. In a copy of the code with no brand of its own, write the name yourself: `Your Business <no-reply@notifications.example.com>`.
 - If `EMAIL_FROM` is empty, the worker sends from `no-reply@localhost`, which Resend refuses because it isn't on your verified domain.
 
+**Info packages, only on `develop/autoresponder`:** their emails go through Resend's HTTP API when the worker has `RESEND_API_KEY`, and a Resend webhook, signed with the admin's `RESEND_WEBHOOK_SECRET`, tells the dashboard what became of each. [Resend's page](../../providers/resend.md#send-info-package-emails-through-resends-api) sets both up, step by step, with a check.
+
 **Other email services**
 
 | Service | Server and port | Catch |
@@ -409,6 +411,22 @@ When an owner connects a calendar, Google warns that the app isn't verified, and
 The worker needs all three as well. Without them, a chosen calendar stays "Synchronizing" and never syncs, so the receptionist books nothing and takes messages instead ([8.9](part-8-troubleshooting.md#89-google-calendar)).
 
 Skipping Google Calendar is fine: without all three on the admin, the dashboard's **Integrations** page shows no Google Calendar card, so nobody can start a connection that would fail, and the admin's log says `google_calendar.off` each time it starts, naming the missing ones.
+
+### Outlook, Cal.com and Calendly
+
+Each lets a business connect one more booking tool: Outlook as a second calendar that works like Google Calendar, and Cal.com or Calendly to book chosen services in their event types. Each is off until its three variables are set, so skipping them is fine: **Integrations** then shows no card for it, and the admin's log says `outlook_calendar.off`, `calcom.off` or `calendly.off` each time it starts. The steps at each provider are in [calendar integrations](../../features/calendar-integrations.md): an app registered in Microsoft Entra, an OAuth client Cal.com approves, which can take days, and an OAuth app on Calendly's developer pages, made for **Sandbox** or **Production**.
+
+| Value | Variable | Service |
+| --- | --- | --- |
+| Outlook's application (client) ID and secret | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | admin and worker |
+| `https://<your address>/api/calendar/microsoft/callback` | `MICROSOFT_REDIRECT_URI` | admin and worker |
+| Empty, or one organization's tenant | `MICROSOFT_TENANT_ID` | admin and worker |
+| Cal.com's client ID and secret | `CALCOM_CLIENT_ID`, `CALCOM_CLIENT_SECRET` | admin and worker |
+| `https://<your address>/api/calendar/calcom/callback` | `CALCOM_REDIRECT_URI` | admin and worker |
+| Calendly's client ID and secret | `CALENDLY_CLIENT_ID`, `CALENDLY_CLIENT_SECRET` | admin and worker |
+| `https://<your address>/api/calendar/calendly/callback` | `CALENDLY_REDIRECT_URI` | admin and worker |
+
+Cal.com and Calendly also send their changes to `https://<your address>/api/webhooks/...`, an address for each connection, so the worker needs `APP_BASE_URL` too.
 
 ### The map on public profile pages
 

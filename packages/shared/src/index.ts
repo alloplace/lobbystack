@@ -7,11 +7,13 @@ export type { InterfaceLocale, RuntimeLocale } from "./locales";
 import { interfaceLocales, type InterfaceLocale, type RuntimeLocale } from "./locales";
 import { appointmentChangeVerificationModes, bookingModes, transferModes } from "./receptionist";
 import type { KnowledgeAudience, ReceptionistKnowledgeScope, ReceptionistStatus } from "./receptionists";
+import type { SnapshotInfoPackage } from "./infoPackages";
 import type { SurveyDefinition } from "./surveys";
-import { widgetPositions, type WidgetPosition } from "./widget";
+import { WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
 export * from "./receptionists";
 export * from "./surveys";
+export * from "./infoPackages";
 export { csvCell, csvDocument, type CsvCell } from "./csv";
 export * from "./branding";
 export * from "./brandLinks";
@@ -96,6 +98,8 @@ export type ServiceSummary = {
   localizedNames?: Partial<Record<ServiceNameLocale, string>>;
   durationMinutes: number;
   description?: string;
+  /** The scheduler the service books in instead of LobbyStack, when it's linked to one. */
+  bookedIn?: "calcom" | "calendly";
 };
 
 export type TransferPolicy = {
@@ -178,6 +182,8 @@ export type SnapshotReceptionist = {
   snippetIds: Array<string>;
   /** The survey its conversations run, when one is running: an id from the snapshot's surveys. Never set on the default receptionist. */
   surveyId?: string;
+  /** The info packages it offers, 10 at most: ids from the snapshot's infoPackages. */
+  infoPackageIds?: Array<string>;
 };
 
 /**
@@ -272,6 +278,10 @@ export type BusinessContextSnapshot = {
   moreReceptionists?: number;
   /** In a cut view: the survey this receptionist's conversations run. Such a view always says the recording notice. */
   survey?: SnapshotSurvey;
+  /** In a stored snapshot: the info packages receptionists offer, each once. Absent when none is offered. */
+  infoPackages?: Array<SnapshotInfoPackage>;
+  /** In a cut view: the info packages this receptionist offers, 10 at most. */
+  packagesOffered?: Array<SnapshotInfoPackage>;
 };
 
 export type AvailabilitySlot = {
@@ -359,7 +369,7 @@ export const demoSnapshot: BusinessContextSnapshot = {
 };
 
 // Website chat widget contracts.
-export { normalizeWidgetOrigin, WIDGET_APPEARANCE_GLOBAL, widgetEmbedSnippet, widgetPositions, widgetTalkSnippet, type WidgetAppearance, type WidgetPosition } from "./widget";
+export { normalizeWidgetOrigin, WIDGET_APPEARANCE_GLOBAL, WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetEmbedSnippet, widgetPositions, widgetTalkSnippet, type WidgetAppearance, type WidgetPosition } from "./widget";
 
 export type WidgetLeadFormConfig = {
   enabled: boolean;
@@ -448,7 +458,8 @@ export type WidgetSessionVerifyRequest = z.infer<typeof widgetSessionVerifyReque
 export const widgetChatRequestSchema = z.object({
   visitorId: z.guid(),
   messageId: z.guid(),
-  content: z.string().min(1).max(4_000),
+  /** What the visitor wrote, which the chat's box already keeps to the most a message holds. */
+  content: z.string().min(1).max(WIDGET_CHAT_MESSAGE_MAX_LENGTH),
   /** The widget's language, which the receptionist's replies start in. */
   locale: z.enum(interfaceLocales).optional(),
 });
@@ -457,9 +468,9 @@ export type WidgetChatRequest = z.infer<typeof widgetChatRequestSchema>;
 
 export const widgetLeadRequestSchema = z.object({
   visitorId: z.guid(),
-  name: z.string().max(160).optional(),
-  email: z.email().max(320).optional(),
-  phone: z.string().max(32).optional(),
+  name: z.string().max(WIDGET_LEAD_MAX_LENGTHS.name).optional(),
+  email: z.email().max(WIDGET_LEAD_MAX_LENGTHS.email).optional(),
+  phone: z.string().max(WIDGET_LEAD_MAX_LENGTHS.phone).optional(),
 });
 
 export type WidgetLeadRequest = z.infer<typeof widgetLeadRequestSchema>;

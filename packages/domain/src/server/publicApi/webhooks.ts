@@ -25,6 +25,7 @@ import type { DomainContext } from "../context";
 import { queueOperatorAlertInTransaction } from "../notifications";
 import { conflict, invalidRequest, notFound } from "./errors";
 import { loadAppointmentResource, loadCallResource, loadContactResource, loadMessageResource, serializeWebhookEndpoint } from "./resources";
+import { loadInfoPackageEmailResource } from "./packageResources";
 import { loadSurveyResponseEventData } from "./surveyResources";
 import { assertWebhookUrlAllowed } from "./webhookNetwork";
 import { decryptWebhookSecret, encryptWebhookSecret, generateWebhookSecret, type WebhookSender } from "./webhookTransport";
@@ -174,6 +175,7 @@ async function loadEventData(tx: DatabaseTransaction, businessId: string, input:
     case "message": return await loadMessageResource(tx, businessId, resourceId);
     case "contact": return await loadContactResource(tx, businessId, resourceId);
     case "survey_response": return await loadSurveyResponseEventData(tx, businessId, { type, responseId: resourceId, cohortId: input.cohortId });
+    case "package_email": return await loadInfoPackageEmailResource(tx, businessId, resourceId);
   }
 }
 

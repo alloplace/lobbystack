@@ -120,6 +120,7 @@ Errors use one shape:
 | 429 | `rate_limited` | The key made too many requests. Wait for `Retry-After` seconds. |
 | 503 | `rate_limit_unavailable` | LobbyStack can't check the rate limit right now. Retry shortly. |
 | 503 | `phone_numbers_unavailable` | The deployment has no phone provider, so it can't search for or buy numbers. |
+| 503 | `scheduler_unavailable` | The service books in the business's Cal.com or Calendly, which didn't answer or no longer lets LobbyStack in. Retry later. |
 | 500 | `internal_error` | Something failed on LobbyStack's side. The message includes a reference to share with support. |
 
 ## Booking through the API
@@ -127,10 +128,11 @@ Errors use one shape:
 The API follows the same rules as the AI receptionist:
 
 - `POST /appointments` and `POST /appointments/{appointment_id}/reschedule` work only when the business's `booking_mode` is `instant`. Read it from `GET /business`.
-- The requested time must fall within opening hours, avoid closures and other appointments, and be free on a connected Google Calendar. When LobbyStack can't confirm the calendar is up to date, it treats the time as busy.
+- The requested time must fall within opening hours, avoid closures and other appointments, and be free on a connected Google Calendar or Outlook calendar. When LobbyStack can't confirm the calendar is up to date, it treats the time as busy.
 - A day can have several opening windows, such as 09:00 to 12:00 and 13:00 to 17:00. Send each one as its own entry in `hours`. A business with no opening hours has no bookable time.
 - New bookings sync to the connected calendar and queue the usual confirmation and reminder texts. LobbyStack sends them only to contacts who agreed to texts. When the business texts from its own number, pass `"sms_consent": true` if the customer agreed while booking. A LobbyStack Cloud business without its own number texts from LobbyStack's shared number, and only the receptionist can collect that consent, on a call, so `sms_consent` has no effect there.
 - To book with a specific person, pass `staff_id`. Without it, LobbyStack picks a free staff member who takes the service.
+- A service the business linked to a Cal.com or Calendly event type books there instead. `GET /availability` lists that scheduler's open times, and `POST /appointments` books in it. The scheduler picks the host, so `staff_id` returns `400` `invalid_request`, and it emails the confirmation and reminders, so LobbyStack sends no texts. Pass `contact_email` when the scheduler needs an email address, as Calendly always does; without it the booking returns `400` `invalid_request`. When the scheduler doesn't answer, these calls return `503` `scheduler_unavailable`. Moving or cancelling such an appointment changes it in the scheduler too.
 - Cancelling works in any booking mode. Cancelling an appointment that is already cancelled returns it unchanged. When you cancel an upcoming appointment and the customer agreed to texts, LobbyStack texts them that it's cancelled.
 
 API keys act for the business, so the API skips the caller verification the receptionist uses on the phone.

@@ -103,3 +103,40 @@ it("keeps quotes in an address with parentheses inert", () => {
 it("doesn't link addresses with other schemes or without one", () => {
   expect(links("javascript:alert(1) data:text/html,hi mailto:hello@acme.example www.acme.example ftp://acme.example").links).toEqual([]);
 });
+
+// A web address the receptionist gives from the business's knowledge
+// (docs/knowledge/architecture.md#give-links-in-answers) is a link in the
+// reply's own text, never a card, and opens in a new tab.
+it("makes a web address in a reply a link in its text that opens in a new tab, with a note only a screen reader hears", () => {
+  const element = document.createElement("div");
+  element.innerHTML = renderSafeMarkdown("Our API documentation is at https://docs.acme.example/api/start. See also [the changelog](https://docs.acme.example/changes).", { newTabNote: "opens in a new tab" });
+  const anchors = [...element.querySelectorAll("a")];
+  expect(anchors.map((anchor) => ({ href: anchor.getAttribute("href"), target: anchor.getAttribute("target"), rel: anchor.getAttribute("rel"), note: anchor.querySelector(".sr-only")?.textContent }))).toEqual([
+    { href: "https://docs.acme.example/api/start", target: "_blank", rel: "noreferrer noopener", note: " (opens in a new tab)" },
+    { href: "https://docs.acme.example/changes", target: "_blank", rel: "noreferrer noopener", note: " (opens in a new tab)" },
+  ]);
+  // What everyone sees is the reply's words, with the addresses where it put them.
+  element.querySelectorAll(".sr-only").forEach((note) => note.remove());
+  expect(element.textContent).toBe("Our API documentation is at https://docs.acme.example/api/start. See also the changelog.");
+});
+
+it("keeps the screen reader note's own words inert", () => {
+  const element = document.createElement("div");
+  element.innerHTML = renderSafeMarkdown("https://acme.example/a", { newTabNote: '<img src=x onerror="alert(1)"> "new" tab' });
+  expect(element.querySelector("img, [onerror]")).toBeNull();
+  expect(element.querySelector("a .sr-only")?.textContent).toBe(' (<img src=x onerror="alert(1)"> "new" tab)');
+});
+
+it("links an address in angle brackets without its brackets, and keeps a bracket that isn't closed", () => {
+  const rendered = links("See <https://acme.example/docs>, <https://acme.example/book?service=cut&day=mon> or <https://acme.example/menu and <b>.");
+  expect(rendered.links.map((link) => link.href)).toEqual(["https://acme.example/docs", "https://acme.example/book?service=cut&day=mon", "https://acme.example/menu"]);
+  expect(rendered.links.every((link) => link.text === link.href && link.target === "_blank")).toBe(true);
+  expect(rendered.text).toBe("See https://acme.example/docs, https://acme.example/book?service=cut&day=mon or <https://acme.example/menu and <b>.");
+});
+
+it("keeps an address in angle brackets that holds a quote or a tag inert", () => {
+  const element = document.createElement("div");
+  element.innerHTML = renderSafeMarkdown('<https://acme.example/"onmouseover="alert(1)> <https://acme.example/<script>alert(1)</script>>');
+  expect(element.querySelector("[onmouseover], script")).toBeNull();
+  expect([...element.querySelectorAll("a")].map((anchor) => anchor.getAttribute("href"))).toEqual(["https://acme.example/", "https://acme.example/"]);
+});

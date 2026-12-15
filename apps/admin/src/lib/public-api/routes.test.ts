@@ -1458,6 +1458,40 @@ describe("calendars", () => {
     expect(access()).toEqual({ decryptToken: expect.any(Function), encryptToken: expect.any(Function), refreshAccessToken: expect.any(Function), listCalendars: expect.any(Function) });
   });
 
+  it("hands out an Outlook link only where the Microsoft variables are set, and its token passes only at Outlook's page", async () => {
+    const outlook = { MICROSOFT_CLIENT_ID: "client", MICROSOFT_CLIENT_SECRET: "secret", MICROSOFT_REDIRECT_URI: "https://app.lobbystack.example/api/calendar/microsoft/callback", ENCRYPTION_KEY: "calendar-test-key" };
+    const connectOutlook = () => v1.createOutlookCalendarConnectLink(call("/calendars/microsoft/connect", { method: "POST" }));
+    setGoogle(true);
+    expect(await (await connectOutlook()).json()).toMatchObject({ error: { code: "forbidden", message: "Outlook Calendar isn't available on this deployment." } });
+    expect(domain.createCalendarConnectLinkForApi).not.toHaveBeenCalled();
+    for (const [name, value] of Object.entries(outlook)) vi.stubEnv(name, value);
+    vi.stubEnv("APP_BASE_URL", "https://app.lobbystack.example");
+    vi.stubEnv("BETTER_AUTH_SECRET", "link-test-secret");
+    domain.createCalendarConnectLinkForApi.mockImplementation(async (_context: unknown, _caller: unknown, options: { link: (input: { businessId: string }) => { url: string; expiresAt: Date } }) => {
+      const { url, expiresAt } = options.link({ businessId });
+      return { url, expires_at: expiresAt.toISOString() };
+    });
+    const response = await connectOutlook();
+    expect(response.status).toBe(201);
+    expect(domain.createCalendarConnectLinkForApi).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ provider: "microsoft" }));
+    const url = new URL(((await response.json()) as { data: { url: string } }).data.url);
+    expect(`${url.origin}${url.pathname}`).toBe("https://app.lobbystack.example/api/calendar/microsoft/connect");
+    expect(verifyCalendarConnectLinkToken(url.searchParams.get("token")!, "microsoft")).toMatchObject({ businessId });
+    expect(verifyCalendarConnectLinkToken(url.searchParams.get("token")!)).toBeNull();
+  });
+
+  it("asks an Outlook connection's calendars of Microsoft, only where it is set up", async () => {
+    await v1.listAccountCalendars(call(`/calendars/${connectionId}/calendars`), params());
+    const access = domain.listAccountCalendarsForApi.mock.calls[0]![3] as (provider?: string) => unknown;
+    setGoogle(true);
+    const refused = (() => { try { access("microsoft"); } catch (error) { return error; } })();
+    expect(refused).toMatchObject({ status: 403, code: "forbidden", message: "Outlook Calendar isn't available on this deployment." });
+    vi.stubEnv("MICROSOFT_CLIENT_ID", "client");
+    vi.stubEnv("MICROSOFT_CLIENT_SECRET", "secret");
+    vi.stubEnv("MICROSOFT_REDIRECT_URI", "https://app.lobbystack.example/api/calendar/microsoft/callback");
+    expect(access("microsoft")).toEqual({ decryptToken: expect.any(Function), encryptToken: expect.any(Function), refreshAccessToken: expect.any(Function), listCalendars: expect.any(Function) });
+  });
+
   it("reads with business:read and changes with business:write", async () => {
     domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId: "0b7c1d2e-3f40-4a51-8b62-7c83d94ea5b6", scopes: ["business:read"] });
     expect((await v1.listCalendarConnections(call("/calendars"))).status).toBe(200);

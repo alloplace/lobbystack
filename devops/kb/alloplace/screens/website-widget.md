@@ -188,20 +188,24 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 - On a phone, the open chat covers the whole screen, and the **X** at its top closes it. On a computer, it opens above the chat button, with the same **X**. The chat and the Talk button keep their light colors when a visitor's phone is in dark mode.
 - Changes reach your website without new code. Color and position take up to about two minutes, and the other settings apply the next time a page with the chat loads.
 - Website chats show on the **Messages** screen, where your team can read them, reply and take over. A chat closes when the visitor writes again after a day without messages.
-- Chatting with your team works during the opening hours set on the **AI settings** screen, or at any time when no hours are set. The visitor sees the first name of the person who joins. If your team goes quiet for 10 minutes, the receptionist answers the visitor's next message.
 
 ## Good to know about the Website widget screen (continued)
 
+- A visitor's message can be up to 1,000 characters, about 150 to 200 words. The message box takes no more: typing stops there, a longer text pasted in is cut, and a red line under the box says the limit is reached. In the contact form, a name can be up to 160 characters, an email address up to 320 and a phone number up to 32.
+- Chatting with your team works during the opening hours set on the **AI settings** screen, or at any time when no hours are set. The visitor sees the first name of the person who joins. If your team goes quiet for 10 minutes, the receptionist answers the visitor's next message.
 - When a visitor's contact details include an email address or phone number, the chat is added to a contact on the **Contacts** screen: a new one, or the contact that already has that email or phone number. An existing contact isn't changed by what the visitor typed. A name alone doesn't make a contact.
 - The chat offers a call from the browser when calls from the browser are available for your account and the business has voice minutes left. The business doesn't need a phone number for it. These calls use voice minutes like phone calls do. A line under the call button says calls are answered by an AI assistant and are recorded and transcribed, unless **Tell callers about AI and recording** is turned off on the **AI settings** screen.
-- When the business has used all the website chats its plan or packs include, chats the receptionist already answers keep getting replies, but it doesn't answer new ones, and those visitors are told your team will reply. Their messages still reach **Messages** and still send alerts.
-- In one day, the receptionist starts at most a quarter of the website chats your plan or packs include, and never fewer than 10, so a program sending messages through your widget can't use them all at once. Past that, new visitors are told your team will reply, their messages still reach **Messages**, and chats the receptionist already answers keep getting replies. It starts again at midnight UTC.
 
 ## Good to know about the Website widget screen (continued)
 
+- When the business has used all the website chats its plan or packs include, chats the receptionist already answers keep getting replies, but it doesn't answer new ones, and those visitors are told your team will reply. Their messages still reach **Messages** and still send alerts.
+- In one day, the receptionist starts at most a quarter of the website chats your plan or packs include, and never fewer than 10, so a program sending messages through your widget can't use them all at once. Past that, new visitors are told your team will reply, their messages still reach **Messages**, and chats the receptionist already answers keep getting replies. It starts again at midnight UTC.
 - The Talk button uses the same widget as the chat: its color, position and language, its **Allowed websites** and its **Receptionist**. Its calls use voice minutes like the chat's calls do, and the business doesn't need a phone number for them.
 - A Talk button call shows its card in the button's place, with the receptionist's aura and **Hang up**, but none of the call's words: the Talk button is only for talking. The call's whole transcript is on the **Calls** screen, as for any call. When the call ends, the button comes back.
 - Before the receptionist answers, the chat quietly checks that the visitor is a person and not a program. Most visitors never notice it. Now and then it asks them to tick a box above the message field.
+
+## Good to know about the Website widget screen (continued)
+
 - With several AI agents, the widget's receptionist answers chats on your website. Your business page is answered by the default receptionist, and choosing another one under **You're talking to** opens that receptionist's own page, where it answers. A widget's **Greeting** shows only when the widget's own receptionist answers.
 - This screen is also the **Website widget** tab in **Settings**.
 

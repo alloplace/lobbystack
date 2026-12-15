@@ -1,0 +1,45 @@
+{
+  "download": {
+    "title": "{{packageName}}",
+    "from": "Enviado por {{senderName}}",
+    "intro": "Aquí están los documentos que pidió. Cada uno se abre o se descarga en su navegador.",
+    "open": "Abrir",
+    "download": "Descargar",
+    "kinds": {
+      "pdf": "PDF",
+      "word": "Documento de Word",
+      "image": "Imagen",
+      "file": "Archivo",
+      "link": "Enlace"
+    },
+    "expires": "Estos enlaces funcionan hasta el {{date}}.",
+    "empty": "Por ahora no hay nada para descargar. Responda al correo para volver a pedir los documentos.",
+    "emptyChat": "Por ahora no hay nada para descargar. Vuelva a pedir los documentos en el chat del sitio."
+  },
+  "off": {
+    "title": "Este enlace está desactivado",
+    "body": "El remitente desactivó este enlace. Responda a su correo si aún necesita los documentos.",
+    "bodyChat": "El remitente desactivó este enlace. Pregunte en el chat de su sitio si aún necesita los documentos."
+  },
+  "expired": {
+    "title": "Este enlace venció",
+    "body": "Los enlaces a documentos funcionan por un tiempo limitado. Responda al correo para volver a pedirlos.",
+    "bodyChat": "Los enlaces a documentos funcionan por un tiempo limitado. Vuelva a pedirlos en el chat del sitio."
+  },
+  "missing": {
+    "title": "Este enlace no abre nada",
+    "body": "Compruebe que abrió el enlace completo. Si aún no funciona, vuelva a pedir los documentos al remitente."
+  },
+  "unavailable": {
+    "title": "No se pudo abrir esta página",
+    "body": "Algo salió mal de nuestro lado. Inténtelo de nuevo en un momento."
+  },
+  "unsubscribe": {
+    "title": "Cancelar la suscripción",
+    "body": "Si cancela la suscripción, {{senderName}} no le enviará más correos con documentos a esta dirección.",
+    "button": "Cancelar la suscripción",
+    "doneTitle": "Suscripción cancelada",
+    "doneBody": "{{senderName}} no le enviará más correos con documentos a esta dirección."
+  },
+  "footer": "Compartido por {{senderName}} con {{appName}}."
+}

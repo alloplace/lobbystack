@@ -22,13 +22,13 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", vi.fn(query => ({ get matches() { return query === "(max-width: 767px)" && window.innerWidth < 768; }, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
 });
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
-function setup(role = "business_owner", billing: Record<string, unknown> = {}, { surveys = false }: { surveys?: boolean } = {}) {
+function setup(role = "business_owner", billing: Record<string, unknown> = {}, { surveys = false, packages = false }: { surveys?: boolean; packages?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Tenant name", active: true, role }] });
   client.setQueryData(["billing", "business"], { plans: builtInBillingPlanList(), account: null, permissions: { hasCheckoutAccess: false }, availableCheckoutPlans: [], availableCheckoutIntervals: { starter: [], pro: [] }, ...billing });
   client.setQueryData(["phone-numbers", "business"], { phoneNumbers: [] });
   client.setQueryData(["setup", "business"], { steps: [] });
-  const content = () => <QueryClientProvider client={client}><DashboardShell surveys={surveys} user={{ email: "operator@example.invalid", name: "Operator" }}><p>Page content</p></DashboardShell></QueryClientProvider>;
+  const content = () => <QueryClientProvider client={client}><DashboardShell packages={packages} surveys={surveys} user={{ email: "operator@example.invalid", name: "Operator" }}><p>Page content</p></DashboardShell></QueryClientProvider>;
   const view = render(content());
   return { ...view, navigate(pathname: string) { route.pathname = pathname; view.rerender(content()); } };
 }
@@ -50,6 +50,20 @@ describe("original shared navigation", () => {
     view.navigate("/agent/surveys");
     expect(screen.getByRole("link", { name: "agent:sections.surveys.title" }).hasAttribute("data-active")).toBe(true);
     expect(screen.getByRole("link", { name: "agent:sections.rules.title" }).hasAttribute("data-active")).toBe(false);
+  });
+  it("lists Autoresponders last in the Agent group only where PACKAGES_ENABLED is on: right below Surveys, or below Rules without them", () => {
+    setup();
+    expect(screen.queryByRole("link", { name: "agent:sections.packages.title" })).toBeNull();
+    cleanup();
+    setup("viewer", {}, { packages: true, surveys: true });
+    const hrefs = screen.getAllByRole("link").map(link => link.getAttribute("href"));
+    expect(hrefs.slice(hrefs.indexOf("/agent/rules"), hrefs.indexOf("/analytics"))).toEqual(["/agent/rules", "/agent/surveys", "/agent/packages"]);
+    cleanup();
+    const view = setup("viewer", {}, { packages: true });
+    const withoutSurveys = screen.getAllByRole("link").map(link => link.getAttribute("href"));
+    expect(withoutSurveys.slice(withoutSurveys.indexOf("/agent/questions"), withoutSurveys.indexOf("/analytics"))).toEqual(["/agent/questions", "/agent/services", "/agent/rules", "/agent/packages"]);
+    view.navigate("/agent/packages");
+    expect(screen.getByRole("link", { name: "agent:sections.packages.title" }).hasAttribute("data-active")).toBe(true);
   });
   it("links the website widget and messages from every page", () => {
     setup();

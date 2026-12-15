@@ -55,6 +55,9 @@ export type CalendarConnectionViewModel = {
   selectedCalendarSummary?: string | null;
   lastSyncedAt?: string | null;
   lastSyncError: string | null;
+  /** A mirrored calendar's account's calendars, and why they couldn't be listed. Older answers carried only Google's, at the top. */
+  calendarOptions?: CalendarOptionViewModel[];
+  discoveryError?: string | null;
 };
 
 export type IntegrationsViewModel = {
@@ -62,6 +65,33 @@ export type IntegrationsViewModel = {
   staff: Array<{ id: string; name: string }>;
   calendarOptions: CalendarOptionViewModel[];
   discoveryError: string | null;
+};
+
+/** A service linked to one of a scheduler's event types: it books there. */
+export type SchedulerLinkViewModel = { serviceId: string; serviceName: string; eventTypeId: string; eventTypeName: string; durationMinutes: number; needsEmail: boolean; bookingUrl: string | null };
+
+/** A connected Cal.com or Calendly account. `webhook` false: changes made there reach the copies only with the six-hourly check. */
+export type SchedulerConnectionViewModel = {
+  id: string;
+  provider: "calcom" | "calendly";
+  accountName: string | null;
+  accountEmail: string | null;
+  status: "connected" | "error";
+  lastError: string | null;
+  webhook: boolean;
+  createdAt: string;
+  links: SchedulerLinkViewModel[];
+};
+
+export type SchedulersViewModel = { connections: SchedulerConnectionViewModel[] };
+
+/** Why LobbyStack can't book an event type, shown beside it. */
+export type SchedulerUnsupportedReason = "paid" | "seats" | "recurring" | "confirmation" | "questions" | "location" | "poll";
+
+/** What the link dialog offers: the account's event types and the business's services, with the link each has. */
+export type SchedulerLinkOptionsViewModel = {
+  eventTypes: Array<{ id: string; name: string; durationMinutes: number; bookingUrl?: string; needsEmail: boolean; unsupported?: SchedulerUnsupportedReason }>;
+  services: Array<{ id: string; name: string; durationMinutes: number; active: boolean; link: { connectionId: string; eventTypeId: string } | null }>;
 };
 
 export type TeamMemberViewModel = {

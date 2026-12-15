@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { agentModelId, callerIsDone, closeLiveSession, createAgentModel, createReceptionistAgent, LIVE_MODEL, LiveCallController, liveDelegationEnvironment, receptionistInstructions, recordedGreetingEnabled, surveyCallSetup, WRAP_UP_MAX_MS, type AgentChannel, type CallControl, type KeypadPasscodeCheck, type LiveCallSetup, type LiveCallSummary, type LiveCallWrapUp } from "@lobbystack/agent-core";
+import { agentModelId, callerIsDone, closeLiveSession, createAgentModel, createReceptionistAgent, LIVE_MODEL, LiveCallController, liveDelegationEnvironment, receptionistInstructions, recordedGreetingEnabled, surveyCallSetup, WRAP_UP_MAX_MS, type CallControl, type KeypadPasscodeCheck, type LiveCallSetup, type LiveCallSummary, type LiveCallWrapUp } from "@lobbystack/agent-core";
 import {
   blockLiveCaller,
   extendLiveCallReservation,
@@ -19,12 +19,14 @@ import {
   type LiveCallEnd,
   type OpenLiveCall,
 } from "@lobbystack/domain";
-import { renewVoicePresenceGateway, updateVoicePresence } from "@lobbystack/jobs";
-import { callOpening, envFlag, isLiveModel, isUuid, MAX_PHONE_CALL_MS, normalizeAppointmentChangePolicy, type BusinessContextSnapshot, type LiveModel } from "@lobbystack/shared";
+import { renewVoicePresenceGateway, updateVoicePresence, type FixedWindowStore } from "@lobbystack/jobs";
+import { callOpening, envFlag, isUuid, MAX_PHONE_CALL_MS, normalizeAppointmentChangePolicy, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { logEvent, recordException, reportError, setSpanAttributes, withCallContext, withOpenSpan, type CallContext, type Span } from "@lobbystack/telemetry/node";
 import OpenAI from "openai";
 
 import { createGreetingRecordings, startOpeningRecording, type GreetingRecordingStore } from "./greetingRecordings";
+import { websiteCallInfoPackages } from "./infoPackageGate";
+import { parseAttachRequest, type AttachRequest, type LiveChannel } from "./liveAttachRequest";
 import { recordLiveCallLatency, recordLiveDelegation, recordLiveDelegationGeneration } from "./liveCallTelemetry";
 
 export const LIVE_ATTACH_PATH = "/internal/live/attach";
@@ -33,55 +35,6 @@ export const LIVE_END_PATH = "/internal/live/end";
 /** Starts recording a receptionist's opening, for the dashboard's test call (POST /api/test-call/greeting). */
 export const LIVE_GREETING_PATH = "/internal/live/greeting";
 const MAX_BODY_BYTES = 16 * 1024;
-
-/** Where the call came from: a phone number (SIP) or a browser (WebRTC). */
-type LiveChannel = Extract<AgentChannel, "voice" | "web_voice">;
-
-type AttachRequest = {
-  sessionId: string;
-  businessId: string;
-  callId: string;
-  channel: LiveChannel;
-  /** The call's own conversation, where messages taken on the call are filed. */
-  conversationId?: string;
-  callerPhone?: string;
-  /**
-   * The minutes the call reserved so far, absent on an unlimited plan. The
-   * call ends by then unless a phone call's top-up grows them, and never runs
-   * past MAX_PHONE_CALL_MS.
-   */
-  maxDurationMs?: number;
-  /** Prospect demos only answer questions and take messages. */
-  intakeOnly?: boolean;
-  /**
-   * A retried webhook delivery's re-attach: the call may be under way, so
-   * turns are numbered after the saved ones and a call with a transcript gets
-   * no greeting.
-   */
-  resume?: boolean;
-  /**
-   * The greeting a call opened with, unless LIVE_RECORDED_GREETING is false
-   * (or, for a phone call, LIVE_RECORDED_GREETING_PHONE). `play`: the
-   * session's starting history has it as already said, and the worker plays
-   * its recording as the call connects. Otherwise the call opened as before,
-   * and the worker records it for the next one.
-   */
-  recordedGreeting?: { text: string; play: boolean };
-  /**
-   * The receptionist answering, whose view of the business's snapshot the
-   * agent uses (snapshotForReceptionist): the default one when it is absent,
-   * paused or archived.
-   */
-  receptionistId?: string;
-  /**
-   * The GPT-Live model the admin started the session on: LIVE_MODEL's, or
-   * gpt-live-1 when OpenAI refused that one. It goes on the call's cost record
-   * and in its logs. Without it, as for a recovered call, LIVE_MODEL stands in.
-   */
-  model?: LiveModel;
-  /** Set when this worker took the call over after its owner died. Never parsed from HTTP. */
-  recovery?: OpenLiveCall;
-};
 
 /**
  * What recovering an open call did: re-attached to it, finished it, left it
@@ -203,26 +156,6 @@ async function readBody(request: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-export function parseAttachRequest(raw: string): AttachRequest | undefined {
-  const body = JSON.parse(raw) as Partial<AttachRequest>;
-  if (typeof body.sessionId !== "string" || typeof body.businessId !== "string" || typeof body.callId !== "string") return undefined;
-  if (body.channel !== "voice" && body.channel !== "web_voice") return undefined;
-  return {
-    sessionId: body.sessionId,
-    businessId: body.businessId,
-    callId: body.callId,
-    channel: body.channel,
-    ...(typeof body.conversationId === "string" ? { conversationId: body.conversationId } : {}),
-    ...(typeof body.callerPhone === "string" ? { callerPhone: body.callerPhone } : {}),
-    ...(typeof body.maxDurationMs === "number" && body.maxDurationMs > 0 ? { maxDurationMs: body.maxDurationMs } : {}),
-    ...(body.intakeOnly === true ? { intakeOnly: true } : {}),
-    ...(body.resume === true ? { resume: true } : {}),
-    ...(typeof body.recordedGreeting?.text === "string" && body.recordedGreeting.text.trim() ? { recordedGreeting: { text: body.recordedGreeting.text.trim(), play: body.recordedGreeting.play === true } } : {}),
-    ...(typeof body.receptionistId === "string" && isUuid(body.receptionistId) ? { receptionistId: body.receptionistId } : {}),
-    ...(isLiveModel(body.model) ? { model: body.model } : {}),
-  };
-}
-
 function reply(response: ServerResponse, status: number, body: Record<string, unknown>, headers: Record<string, string> = {}): void {
   response.writeHead(status, { "content-type": "application/json", ...headers });
   response.end(JSON.stringify(body));
@@ -268,7 +201,7 @@ function inCallContext<T extends object>(inCall: InCall, options: T): T {
  * and creates or accepts the OpenAI session, then calls this endpoint so the
  * worker holds the sideband for the rest of the call.
  */
-export function createLiveCallHandler(input: { domain: DomainContext; attachLock?: AttachLock; greetingRecordings?: GreetingRecordingStore }) {
+export function createLiveCallHandler(input: { domain: DomainContext; attachLock?: AttachLock; greetingRecordings?: GreetingRecordingStore; packageLimits?: FixedWindowStore }) {
   // `inCall` runs code from outside a call, such as a shutdown's wrap-up, in
   // the call's context, so the timers and callbacks it starts keep its IDs.
   const active = new Map<string, { request: AttachRequest; controller: LiveCallController; wrapUp: (reason: LiveCallWrapUp) => Promise<void>; inCall: InCall }>();
@@ -562,6 +495,7 @@ export function createLiveCallHandler(input: { domain: DomainContext; attachLock
         callControl,
         ...(request.callerPhone ? { callerPhone: request.callerPhone } : {}),
         ...(request.intakeOnly ? { intakeOnly: true } : {}),
+        ...websiteCallInfoPackages(input.packageLimits, request),
       };
       const agent = createReceptionistAgent({ model, context: agentContext, directToolAnswers: true });
       traceContext = { snapshot, instructions: receptionistInstructions({ context: agentContext }) };

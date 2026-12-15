@@ -1,6 +1,8 @@
 import { assertCertificationCalendar, fetchWithTimeout } from "@lobbystack/shared";
 import { DateTime } from "luxon";
 
+import type { CalendarProvider } from "../calendars/types";
+
 export class GoogleOAuthRefreshError extends Error {
   constructor(readonly reconnectRequired: boolean) {
     super(reconnectRequired ? "Google Calendar authorization requires reconnection." : "Google Calendar token refresh is temporarily unavailable.");
@@ -15,7 +17,7 @@ export type GoogleCalendarConfig = {
 };
 
 /** Every call to Google gets fetchWithTimeout's 15 seconds, so a stalled Google ends a request or a job instead of holding it. */
-export class GoogleCalendarProvider {
+export class GoogleCalendarProvider implements CalendarProvider {
   constructor(private readonly config: GoogleCalendarConfig) {}
 
   buildAuthorizationUrl(input: { state: string; scopes?: string[] }): string {

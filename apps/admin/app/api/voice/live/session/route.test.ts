@@ -1,5 +1,5 @@
 import { APIError } from "openai";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   access: vi.fn(),
@@ -45,6 +45,8 @@ vi.mock("@/lib/live-prototype", () => ({
 vi.mock("@lobbystack/agent-core/live/session", () => ({ buildBrowserSessionConfig: mocks.sessionConfig }));
 vi.mock("@/lib/live-greeting", () => ({ recordedGreetingFor: mocks.recordedGreeting }));
 
+import { readCallLinksToken } from "@/lib/live-web-call";
+
 import { POST } from "./route";
 
 const snapshot = { businessId: "biz_1", greeting: "Hi", contactChannels: { phoneNumber: "+15815020392" } };
@@ -80,6 +82,27 @@ describe("POST /api/voice/live/session", () => {
     expect(mocks.startLiveWebCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sessionId: "live_1", billable: false, sessionPurpose: "prospect_demo", prospectDemoId: "demo_1" }));
     expect(mocks.recordProspectDemoCallStarted).toHaveBeenCalledWith(expect.anything(), { businessId: "biz_1", prospectDemoId: "demo_1", callId: "call_1", channel: "web_voice", provider: "openai_live" });
     expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "live_1", callId: "call_1", channel: "web_voice", intakeOnly: true, maxDurationMs: 120_000, model: "gpt-live-1.1" }));
+    // Its receptionist offers no info package, so GPT-Live isn't told of any.
+    expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ intakeOnly: true }));
+  });
+
+  // The worker counts a website call's package emails on the counters a chat counts.
+  it("names a website call's visitor and IP address digest to the worker, and a test call's or demo's neither", async () => {
+    vi.stubEnv("TRUSTED_CLIENT_IP_HEADER", "x-real-ip");
+    const call = (widgetId: string, extra: Record<string, string> = {}) => POST(new Request("https://admin.lobbystack.test/api/voice/live/session", { method: "POST", headers: { "content-type": "application/json", "x-real-ip": "203.0.113.10" }, body: JSON.stringify({ sdp: "v=0\r\n", widgetId, ...extra }) }));
+    mocks.access.mockResolvedValue({ ...widget, visitorId: "visitor_1" });
+    expect((await call("lobbystack-widget")).status).toBe(201);
+    expect(mocks.attach).toHaveBeenLastCalledWith(expect.objectContaining({ visitorId: "visitor_1", ipHash: expect.stringMatching(/^[0-9a-f]{64}$/) }));
+    expect(mocks.sessionConfig.mock.lastCall![1]).not.toHaveProperty("intakeOnly");
+    mocks.access.mockResolvedValue({ businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-dashboard-test-call", dashboardTestCall: true, visitorId: "visitor_1" });
+    expect((await call("lobbystack-dashboard-test-call")).status).toBe(201);
+    expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("visitorId");
+    expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("ipHash");
+    mocks.access.mockResolvedValue({ businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-prospect-demo", prospectDemoId: "demo_1", dashboardTestCall: false, visitorId: "visitor_1" });
+    expect((await call("lobbystack-prospect-demo", { businessSlug: "acme", prospectDemoToken: "secret" })).status).toBe(201);
+    expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("visitorId");
+    expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("ipHash");
+    vi.unstubAllEnvs();
   });
 
   it("stops before creating a session when the plan is out of minutes", async () => {
@@ -369,6 +392,85 @@ describe("POST /api/voice/live/session", () => {
       expect(mocks.access).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ receptionistId: "kitsilano" }));
       expect(response.status).toBe(400);
       expect(mocks.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // docs/features/info-packages.md#show-a-link-during-a-website-call
+  describe("a call from the website chat's call button", () => {
+    const brochure = { id: "00000000-0000-4000-8000-0000000000b1", name: "Brochure", offerWhen: "Someone asks about prices", contents: ["Price list"] };
+    // The stored snapshot keeps the packages; the receptionist names the ones it offers.
+    const frontDesk = {
+      id: "00000000-0000-4000-8000-0000000000a1", name: "Front desk", description: "", isDefault: true, status: "active", listed: true, order: 0, knowledgeScope: "all",
+      greeting: "Hi", voiceInstructions: "", smsInstructions: "", chatInstructions: "", bookingPolicy: "", bookingMode: "direct", transferPolicy: { mode: "never" }, snippetIds: [], infoPackageIds: [brochure.id],
+    };
+    const withPackages = (entry: Record<string, unknown> = brochure) => ({ ...snapshot, knowledgeSnippets: [], infoPackages: [entry], receptionists: [frontDesk] });
+    const chatWidget = { ...widget, visitorId: "visitor_1", widgetSession: true };
+
+    beforeEach(() => {
+      vi.stubEnv("PACKAGES_ENABLED", "true");
+      vi.stubEnv("INTERNAL_SERVICE_SECRET", "a-secret-for-the-tests");
+      mocks.snapshot.mockResolvedValue(withPackages());
+      mocks.startLiveWebCall.mockResolvedValue({ callId: "call_1", conversationId: "conversation_1", maxDurationMs: 120_000 });
+    });
+    afterEach(() => { vi.unstubAllEnvs(); });
+
+    it("tells GPT-Live and the worker the call can show links, and gives the chat window the call's links token", async () => {
+      mocks.access.mockResolvedValue(chatWidget);
+      const response = await start("lobbystack-widget", { links: "chat" });
+      expect(response.status).toBe(201);
+      expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.objectContaining({ packagesOffered: [brochure] }), { greetingRecorded: false, links: true });
+      expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ callId: "call_1", channel: "web_voice", visitorId: "visitor_1", links: true }));
+      const body = await response.json() as { linksToken?: string };
+      expect(readCallLinksToken(body.linksToken ?? "")).toEqual({ businessId: "biz_1", callId: "call_1" });
+    });
+
+    function expectNoLinks(response: Response, body: Record<string, unknown>) {
+      expect(response.status).toBe(201);
+      expect(mocks.sessionConfig.mock.lastCall![1]).not.toHaveProperty("links");
+      expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("links");
+      expect(body).not.toHaveProperty("linksToken");
+    }
+
+    it("shows none on a call from the Talk button, which has no chat window", async () => {
+      mocks.access.mockResolvedValue(chatWidget);
+      const response = await start("lobbystack-widget");
+      expectNoLinks(response, await response.json() as Record<string, unknown>);
+    });
+
+    it("shows none on a call that didn't come with the widget's session, a test call or a demo", async () => {
+      for (const access of [
+        { ...widget, visitorId: "visitor_1" },
+        { businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-dashboard-test-call", dashboardTestCall: true, visitorId: "visitor_1" },
+        { businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-prospect-demo", prospectDemoId: "demo_1", dashboardTestCall: false, visitorId: "visitor_1" },
+      ]) {
+        mocks.access.mockResolvedValue(access);
+        const response = await start(access.widgetId, { links: "chat", businessSlug: "acme", prospectDemoToken: "secret" });
+        expectNoLinks(response, await response.json() as Record<string, unknown>);
+      }
+    });
+
+    it("shows none when every package goes by email only, or packages are switched off", async () => {
+      mocks.access.mockResolvedValue(chatWidget);
+      mocks.snapshot.mockResolvedValue(withPackages({ ...brochure, chatLink: false }));
+      let response = await start("lobbystack-widget", { links: "chat" });
+      expectNoLinks(response, await response.json() as Record<string, unknown>);
+      mocks.snapshot.mockResolvedValue(withPackages());
+      vi.stubEnv("PACKAGES_ENABLED", "false");
+      response = await start("lobbystack-widget", { links: "chat" });
+      expectNoLinks(response, await response.json() as Record<string, unknown>);
+    });
+
+    // The worker counts a call's links per visitor and IP address, so a call it can't count shows none.
+    it("shows none on a call with neither a visitor nor an IP address to count its links", async () => {
+      mocks.access.mockResolvedValue({ ...widget, widgetSession: true });
+      const response = await start("lobbystack-widget", { links: "chat" });
+      expectNoLinks(response, await response.json() as Record<string, unknown>);
+    });
+
+    it("refuses a request whose links name anything but the chat", async () => {
+      mocks.access.mockResolvedValue(chatWidget);
+      const response = await start("lobbystack-widget", { links: "everywhere" });
+      expectNoLinks(response, await response.json() as Record<string, unknown>);
     });
   });
 

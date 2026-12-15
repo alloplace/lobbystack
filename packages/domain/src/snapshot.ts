@@ -7,6 +7,7 @@ import type {
   ServiceSummary,
   SnapshotKnowledgeDocument,
   SnapshotReceptionist,
+  SnapshotInfoPackage,
   SnapshotSurvey,
   TransferPolicy,
   AppointmentChangePolicy,
@@ -54,6 +55,8 @@ type SnapshotBuilderInput = {
   knowledgeDocuments?: Array<SnapshotKnowledgeDocument>;
   /** The running surveys the receptionists' surveyId names, each once. */
   surveys?: Array<SnapshotSurvey>;
+  /** The info packages the receptionists' infoPackageIds name, each once. */
+  infoPackages?: Array<SnapshotInfoPackage>;
   publicPageUrl?: string;
 };
 
@@ -139,6 +142,7 @@ export function buildBusinessContextSnapshot(
     ...(input.extraSnippets?.length ? { extraKnowledgeSnippets: input.extraSnippets } : {}),
     ...(input.knowledgeDocuments ? { knowledgeDocuments: input.knowledgeDocuments } : {}),
     ...(input.surveys?.length ? { surveys: input.surveys } : {}),
+    ...(input.infoPackages?.length ? { infoPackages: input.infoPackages } : {}),
     ...(input.publicPageUrl ? { publicPageUrl: input.publicPageUrl } : {}),
   };
 }
@@ -152,7 +156,8 @@ export function buildBusinessContextSnapshot(
  * page's order). A receptionist that is paused, archived or unknown gets the
  * default's view, as its entry points answer as the default; so does null. A
  * snapshot built before receptionists is already the default's view. Nothing
- * about other receptionists' settings, entries or surveys is left in the view.
+ * about other receptionists' settings, entries, surveys or info packages is
+ * left in the view: a receptionist's packages are `packagesOffered`.
  *
  * A receptionist that runs a survey gets it as `survey`, and its view always
  * says the recording notice: a survey tells every respondent that it is an AI
@@ -160,7 +165,7 @@ export function buildBusinessContextSnapshot(
  * other calls. The default receptionist never runs one.
  */
 export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, receptionistId?: string | null): BusinessContextSnapshot {
-  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, ...base } = snapshot;
+  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
   const fallback = receptionists?.find((entry) => entry.isDefault) ?? receptionists?.[0];
   if (!receptionists || !fallback) return base;
   const named = receptionistId ? receptionists.find((entry) => entry.id === receptionistId) : undefined;
@@ -177,6 +182,7 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
   const otherReceptionists = listedOthers.slice(0, MAX_OTHER_RECEPTIONISTS_IN_PROMPT)
     .map((entry) => ({ name: entry.name, description: entry.description, ...(entry.pageUrl ? { pageUrl: entry.pageUrl } : {}) }));
   const survey = chosen.isDefault || !chosen.surveyId ? undefined : surveys?.find((entry) => entry.id === chosen.surveyId);
+  const packagesOffered = (chosen.infoPackageIds ?? []).flatMap((id) => infoPackages?.filter((entry) => entry.id === id) ?? []);
   return {
     ...base,
     defaultLocale: chosen.locale ?? base.defaultLocale,
@@ -193,5 +199,6 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
     ...(otherReceptionists.length ? { otherReceptionists } : {}),
     ...(listedOthers.length > otherReceptionists.length ? { moreReceptionists: listedOthers.length - otherReceptionists.length } : {}),
     ...(survey ? { survey, recordingNotice: true } : {}),
+    ...(packagesOffered.length ? { packagesOffered } : {}),
   };
 }

@@ -2,9 +2,15 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { enqueueOutbox, notifications, operatorNotificationDeliveries, providerEvents, withBusinessTransaction } from "@lobbystack/db";
 import type { DomainContext } from "./context";
+import { applyInfoPackageEmailEventInTransaction } from "./infoPackages/events";
 
 function emailIdFromPayload(payload: Record<string, unknown>): string | undefined {
   const value = payload.emailId ?? payload.email_id;
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function textField(payload: Record<string, unknown>, key: string): string | undefined {
+  const value = payload[key];
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
@@ -21,6 +27,8 @@ export async function reconcileResendProviderEvent(context: DomainContext, input
       await tx.update(notifications).set({ providerMessageId: emailId, status: failed ? "failed" : "sent", updatedAt: new Date() }).where(and(eq(notifications.businessId, input.businessId), eq(notifications.providerMessageId, emailId), inArray(notifications.status, targetStatuses)));
       await tx.update(operatorNotificationDeliveries).set({ providerMessageId: emailId, status: failed ? "failed" : "sent", ...(failed ? { lastError: "Resend reported email delivery failure." } : { sentAt: new Date(), lastError: null }), updatedAt: new Date() }).where(and(eq(operatorNotificationDeliveries.businessId, input.businessId), eq(operatorNotificationDeliveries.providerMessageId, emailId), inArray(operatorNotificationDeliveries.status, targetStatuses)));
     }
+    // A package email's own statuses, the suppression lists and pausing (infoPackages/events.ts).
+    if (emailId) await applyInfoPackageEmailEventInTransaction(tx, { businessId: input.businessId, emailId, eventType: event.eventType, bounceType: textField(event.payload, "bounceType"), failedReason: textField(event.payload, "failedReason") });
     await tx.update(providerEvents).set({ status: "processed", updatedAt: new Date() }).where(eq(providerEvents.id, event.id));
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "resend_provider_event", aggregateId: event.id, dedupeKey: `resend-event:${event.id}:processed`, payload: { type: "billing.updated", entityId: event.id } });
     return true;

@@ -8,6 +8,7 @@ import { getSession } from "@/lib/auth";
 import { getAppDatabase } from "@/lib/api-helpers";
 import { localizePublicPath } from "@/lib/locale-path";
 import { localeFromRequestHeaders } from "@/lib/locale-request";
+import { packagesEnabled } from "@/lib/packages-setting";
 import { DASHBOARD_NAMESPACES } from "@/lib/route-namespaces";
 import { surveysEnabled } from "@/lib/surveys-setting";
 import "../globals.css";
@@ -25,6 +26,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <RootDocument locale={locale} localeSource={source} namespaces={DASHBOARD_NAMESPACES}>
       <DashboardShell
+        packages={packagesEnabled()}
         surveys={surveysEnabled()}
         user={{
           email: session.user.email ?? "",

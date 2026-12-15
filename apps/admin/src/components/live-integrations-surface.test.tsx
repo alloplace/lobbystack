@@ -15,7 +15,7 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en
 const clients: QueryClient[] = [];
 beforeEach(() => { route.search = new URLSearchParams(); telemetryRef.current = createRecordedBrowserTelemetry(); });
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
-function setup(role: string, data: Partial<IntegrationsViewModel> = {}, props: { googleCalendar?: boolean } = {}) {
+function setup(role: string, data: Partial<IntegrationsViewModel> = {}, props: { googleCalendar?: boolean; outlookCalendar?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true, role }] });
   const fetchMock = vi.fn(async () => Response.json({ calendarConnections: [], calendarOptions: [], staff: [], discoveryError: null, ...data })); vi.stubGlobal("fetch", fetchMock);
@@ -126,5 +126,50 @@ describe("Google Calendar without its variables on the admin", () => {
     setup("business_admin", {}, unset);
     await waitFor(() => expect(notify.error).toHaveBeenCalledWith("integrations.google.unavailableConnect"));
     telemetryRef.current!.expectEvent("web.integration.calendar_connect_failed", { businessId: "business", provider: "google" });
+  });
+});
+describe("Outlook Calendar", () => {
+  const outlook = { id: "outlook-connection", provider: "microsoft", externalAccountId: "account", status: "connected", staffId: null, selectedCalendarId: "outlook-calendar", lastSyncError: null, calendarOptions: [{ id: "outlook-calendar", summary: "Calendar", primary: true, accessRole: "writer", selected: true }], discoveryError: null };
+  it("shows no Outlook card, and so no way to connect it, without the Microsoft variables", async () => {
+    const fetchMock = setup("business_admin", {}, { outlookCalendar: false });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(await screen.findByText("integrations.cards.webhooks.title")).toBeTruthy();
+    expect(screen.queryByText("integrations.cards.outlook.title")).toBeNull();
+    expect(screen.queryByRole("button", { name: "integrations.outlook.connect" })).toBeNull();
+  });
+  it("offers Connect beside Google's when the deployment has them, and starts the Microsoft sign-in", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    const fetchMock = setup("business_admin", {}, { outlookCalendar: true });
+    expect(await screen.findByText("integrations.cards.outlook.title")).toBeTruthy();
+    expect(screen.getByText("integrations.cards.google.title")).toBeTruthy();
+    fetchMock.mockImplementationOnce(async () => Response.json({ url: "https://login.microsoftonline.test/authorize" }));
+    const outlookCard = screen.getByText("integrations.cards.outlook.title").closest("li")!;
+    const button = await waitFor(() => { const found = outlookCard.querySelector("button"); expect(found?.textContent).toBe("integrations.actions.connect"); return found!; });
+    fireEvent.click(button);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/calendar/microsoft/start?businessId=business"), expect.anything()));
+    telemetryRef.current!.expectEvent("web.integration.calendar_connect_started", { businessId: "business", provider: "microsoft" });
+  });
+  it("lists the Outlook account's own calendars in its dialog, and disconnects that connection", async () => {
+    const fetchMock = setup("business_admin", { calendarConnections: [outlook] }, { googleCalendar: false, outlookCalendar: true });
+    fireEvent.click(await screen.findByRole("button", { name: "integrations.actions.connected" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("integrations.outlook.sheetTitle");
+    expect(screen.getByRole("button", { name: "integrations.outlook.reconnect" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "integrations.outlook.disconnect" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/integrations?businessId=business&connectionId=outlook-connection"), expect.objectContaining({ method: "DELETE" })));
+    await waitFor(() => telemetryRef.current!.expectEvent("web.integration.calendar_disconnect_completed", { businessId: "business", provider: "microsoft", scope: "business" }));
+  });
+  it("shows an Outlook connection made before the variables went away as not set up", async () => {
+    setup("business_admin", { calendarConnections: [outlook] }, { outlookCalendar: false });
+    fireEvent.click(await screen.findByRole("button", { name: "integrations.outlook.unavailable" }));
+    expect((await screen.findByRole("dialog")).textContent).toContain("integrations.outlook.unavailableBookings");
+    expect(screen.queryByRole("button", { name: "integrations.outlook.reconnect" })).toBeNull();
+  });
+  it("answers the Microsoft sign-in's return in Outlook's words", async () => {
+    route.search = new URLSearchParams("calendar=microsoft&status=success");
+    setup("business_admin", {}, { outlookCalendar: true });
+    await waitFor(() => expect(notify.success).toHaveBeenCalledWith("integrations.outlook.connectedSuccess"));
+    telemetryRef.current!.expectEvent("web.integration.calendar_connect_completed", { businessId: "business", provider: "microsoft" });
   });
 });

@@ -71,6 +71,17 @@ describe("the receptionists multiselect", () => {
     expect(screen.getByRole("combobox", { name: "Who it's for Available to 1 of 5 receptionists" })).toBeTruthy();
   });
 
+  it("marks a required choice with a red asterisk after its label, which a screen reader hears as required rather than read out", () => {
+    const { unmount } = render(<Harness initial={[GASTOWN.id]} required />);
+    expect(combobox().getAttribute("aria-required")).toBe("true");
+    expect(screen.getByText("Available to").textContent).toBe("Available to*");
+    expect(screen.getByRole("combobox", { name: "Available to 1 of 5 receptionists" })).toBeTruthy();
+    unmount();
+    render(<Harness initial={[GASTOWN.id]} />);
+    expect(combobox().getAttribute("aria-required")).toBeNull();
+    expect(screen.getByText("Available to").textContent).toBe("Available to");
+  });
+
   it("shows up to 3 chosen as removable tokens, and past 3 shows 2 and how many more", async () => {
     const { unmount } = render(<Harness initial={[GASTOWN.id, KITSILANO.id, YALETOWN.id]} />);
     expect(screen.getAllByRole("button", { name: /^Remove / }).map((button) => button.getAttribute("aria-label"))).toEqual(["Remove Gastown store", "Remove Kitsilano store", "Remove Yaletown store"]);

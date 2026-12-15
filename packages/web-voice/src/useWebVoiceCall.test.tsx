@@ -4,7 +4,7 @@ import { createElement, useEffect } from "react";
 import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { appendTranscriptDelta, readSessionClosedReason, readTranscriptDelta, useWebVoiceCall } from "./useWebVoiceCall";
+import { appendTranscriptDelta, isBackendAnswer, readSessionClosedReason, readTranscriptDelta, useWebVoiceCall } from "./useWebVoiceCall";
 
 type HookControls = ReturnType<typeof useWebVoiceCall>;
 
@@ -167,6 +167,47 @@ describe("useWebVoiceCall", () => {
   });
 });
 
+describe("a refused start", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // The server's code names what went wrong, such as the call limits; a body
+  // that isn't JSON leaves the call unavailable.
+  it.each([
+    [Response.json({ code: "web_voice_rate_limited", error: "Too many calls." }, { status: 429 }), "rateLimited"],
+    [Response.json({ error: "voice_unavailable" }, { status: 503 }), "unavailable"],
+    [new Response("Bad gateway", { status: 502 }), "unavailable"],
+    [Response.json({ code: 7 }, { status: 500 }), "unavailable"],
+  ] as const)("ends the call in an error the widget can name (%#)", async (response, errorKey) => {
+    const peerConnectionInstance = {
+      addTrack: vi.fn(),
+      close: vi.fn(),
+      connectionState: "new",
+      createDataChannel: vi.fn(() => ({ readyState: "connecting", send: vi.fn(), onmessage: null })),
+      createOffer: vi.fn(async () => ({ sdp: "offer-sdp" })),
+      iceGatheringState: "complete",
+      localDescription: { sdp: "offer-sdp" },
+      setLocalDescription: vi.fn(async () => undefined),
+      setRemoteDescription: vi.fn(async () => undefined),
+    } as unknown as RTCPeerConnection;
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    vi.stubGlobal("RTCPeerConnection", vi.fn(function () { return peerConnectionInstance; }));
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia: vi.fn(async () => createMockMediaStream(vi.fn())) } });
+
+    let controls: HookControls | null = null;
+    render(createElement(HookHarness, { endpoint: "https://app.example.com/api/voice/live/session", onReady: (next) => { controls = next; } }));
+    await waitFor(() => expect(controls).not.toBeNull());
+    await act(async () => {
+      await controls!.startCall();
+    });
+
+    expect(controls!.status).toBe("error");
+    expect(controls!.errorKey).toBe(errorKey);
+    expect(peerConnectionInstance.setRemoteDescription).not.toHaveBeenCalled();
+  });
+});
+
 describe("live captions", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -326,6 +367,103 @@ describe("live captions", () => {
     expect(turns).toEqual([{ speaker: "assistant", text: "We open" }]);
     expect(appendTranscriptDelta(turns, { speaker: "assistant", delta: " at nine." })).toEqual([{ speaker: "assistant", text: "We open at nine." }]);
     expect(appendTranscriptDelta(turns, { speaker: "caller", delta: "Thanks" })).toEqual([{ speaker: "assistant", text: "We open" }, { speaker: "caller", text: "Thanks" }]);
+  });
+});
+
+// docs/features/info-packages.md#show-a-link-during-a-website-call
+describe("package links", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubCall(response: Record<string, unknown>) {
+    const channel = { readyState: "open", send: vi.fn(), onmessage: null as ((event: MessageEvent) => void) | null };
+    const peerConnectionInstance = {
+      addTrack: vi.fn(),
+      close: vi.fn(),
+      connectionState: "new",
+      createDataChannel: vi.fn(() => channel),
+      createOffer: vi.fn(async () => ({ sdp: "offer-sdp" })),
+      iceGatheringState: "complete",
+      localDescription: { sdp: "offer-sdp" },
+      onconnectionstatechange: null as (() => void) | null,
+      ontrack: null,
+      setLocalDescription: vi.fn(async () => undefined),
+      setRemoteDescription: vi.fn(async () => undefined),
+    };
+    const fetchMock = vi.fn(async () => Response.json(response));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("RTCPeerConnection", vi.fn(function () { return peerConnectionInstance; }));
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia: vi.fn(async () => createMockMediaStream(vi.fn())) } });
+    const deliver = (event: Record<string, unknown>) => act(() => channel.onmessage!(new MessageEvent("message", { data: JSON.stringify(event) })));
+    return { deliver, fetchMock };
+  }
+
+  it("gives the chat window the call's links token, and counts the backend's answers it reads them by", async () => {
+    const { deliver, fetchMock } = stubCall({ sessionId: "session-123", endToken: "end", sdp: "answer-sdp", linksToken: "biz.call.signature" });
+    let controls: HookControls | null = null;
+    render(createElement(HookHarness, { endpoint: "https://app.example.com/api/voice/live/session", onReady: (next) => { controls = next; } }));
+    await waitFor(() => expect(controls).not.toBeNull());
+    expect(controls!.linksToken).toBeNull();
+    await act(async () => {
+      await controls!.startCall();
+    });
+    expect(controls!.linksToken).toBe("biz.call.signature");
+    expect(controls!.backendAnswers).toBe(0);
+
+    deliver({ type: "session.delegation.created" });
+    deliver({ type: "session.output_transcript.delta", delta: "One moment." });
+    expect(controls!.backendAnswers).toBe(0);
+    deliver({ type: "session.commentary.appended" });
+    deliver({ type: "session.commentary.appended" });
+    expect(controls!.backendAnswers).toBe(2);
+    expect(controls!.transcript).toEqual([{ speaker: "assistant", text: "One moment." }]);
+
+    // The next call starts with its own token, or none.
+    deliver({ type: "session.closed", reason: "agent_ended" });
+    fetchMock.mockResolvedValueOnce(Response.json({ sessionId: "session-456", endToken: "end", sdp: "answer-sdp" }));
+    await act(async () => {
+      await controls!.startCall();
+    });
+    expect(controls!.linksToken).toBeNull();
+    expect(controls!.backendAnswers).toBe(0);
+  });
+
+  it("counts no answers on a call without a links token", async () => {
+    const { deliver } = stubCall({ sessionId: "session-123", endToken: "end", sdp: "answer-sdp" });
+    let controls: HookControls | null = null;
+    let renders = 0;
+    render(createElement(HookHarness, { endpoint: "https://app.example.com/api/voice/live/session", onReady: (next) => { controls = next; renders += 1; } }));
+    await waitFor(() => expect(controls).not.toBeNull());
+    await act(async () => {
+      await controls!.startCall();
+    });
+    const before = renders;
+    deliver({ type: "session.commentary.appended" });
+    expect(controls!.backendAnswers).toBe(0);
+    expect(renders).toBe(before);
+  });
+
+  // The Talk button shows no captions, so it has nowhere to show a link.
+  it("keeps no links token on a call that shows no captions", async () => {
+    stubCall({ sessionId: "session-123", endToken: "end", sdp: "answer-sdp", linksToken: "biz.call.signature" });
+    let controls: HookControls | null = null;
+    render(createElement(HookHarness, { endpoint: "https://app.example.com/api/voice/live/session", captions: false, onReady: (next) => { controls = next; } }));
+    await waitFor(() => expect(controls).not.toBeNull());
+    await act(async () => {
+      await controls!.startCall();
+    });
+    expect(controls!.linksToken).toBeNull();
+  });
+});
+
+describe("isBackendAnswer", () => {
+  it("reads only GPT-Live's event for an answer the backend added", () => {
+    expect(isBackendAnswer(JSON.stringify({ type: "session.commentary.appended", item: { text: "secret" } }))).toBe(true);
+    expect(isBackendAnswer(JSON.stringify({ type: "session.delegation.created" }))).toBe(false);
+    expect(isBackendAnswer(JSON.stringify({ type: "session.output_transcript.delta", delta: "session.commentary.appended" }))).toBe(false);
+    expect(isBackendAnswer("not json session.commentary.appended")).toBe(false);
+    expect(isBackendAnswer(undefined)).toBe(false);
   });
 });
 

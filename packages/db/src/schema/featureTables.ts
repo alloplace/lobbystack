@@ -2,10 +2,14 @@
 // at its size limit, takes a new feature's tables without growing: add the
 // module here.
 import { businessActivityTables } from "./businessActivity";
+import { infoPackageTables } from "./infoPackages";
+import { schedulerTables } from "./schedulers";
 import { surveyTables } from "./surveys";
 
 export * from "./businessActivity";
+export * from "./infoPackages";
+export * from "./schedulers";
 export * from "./surveys";
 
 /** Every table of those modules, for index.ts's schema object. */
-export const featureTables = { ...businessActivityTables, ...surveyTables };
+export const featureTables = { ...businessActivityTables, ...infoPackageTables, ...schedulerTables, ...surveyTables };

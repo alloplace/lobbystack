@@ -15,6 +15,7 @@ import type { DomainContext } from "./context";
 import { queueOperatorAlertInTransaction, type OperatorAlertEventKey } from "./notifications";
 import { recordProductEventBestEffort } from "./productEvents";
 import { recordReceptionistJoin } from "./receptionistRecords";
+import { infoPackagesForCallSummaryInTransaction, type InfoPackageForSummary } from "./infoPackages/requests";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { loadSmsReachInTransaction, smsHoldError } from "./sms";
 
@@ -43,6 +44,8 @@ export type CallSummaryInput = {
   needsUnansweredQuestions: boolean;
   /** Where the call came in, for the unanswered questions it leaves. */
   channel: "voice" | "web_voice";
+  /** The info packages the call's receptionist offered, which the summary may find asked for and not sent; none for a prospect demo. */
+  packages: InfoPackageForSummary[];
 };
 
 /**
@@ -68,6 +71,7 @@ export async function loadCallSummaryInput(
       widgetId: calls.widgetId,
       sessionPurpose: calls.sessionPurpose,
       prospectDemoId: calls.prospectDemoId,
+      receptionistId: calls.receptionistId,
     }).from(calls)
       .innerJoin(businesses, eq(businesses.id, calls.businessId))
       .leftJoin(conversations, and(eq(conversations.id, calls.conversationId), eq(conversations.businessId, calls.businessId)))
@@ -91,6 +95,7 @@ export async function loadCallSummaryInput(
       needsCallerName,
       needsUnansweredQuestions,
       channel: row.transport === "web_voice" ? "web_voice" : "voice",
+      packages: needsUnansweredQuestions ? await infoPackagesForCallSummaryInTransaction(tx, { businessId: input.businessId, receptionistId: row.receptionistId }) : [],
     };
   });
 }

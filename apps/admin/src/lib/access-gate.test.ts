@@ -52,6 +52,7 @@ describe("the routes that stay open", () => {
     "/api/widget/lead",
     "/api/voice/live/session",
     "/api/voice/live/session/end",
+    "/api/voice/live/session/links",
     "/api/v1/businesses",
     "/api/v1/openapi.json",
     "/api/mcp",
@@ -66,6 +67,10 @@ describe("the routes that stay open", () => {
     "/api/storage/local",
     "/api/internal/finance/export",
     "/api/internal/fleet",
+    "/d/AQIDBAUGBwgJCgsMDQ4PEA",
+    "/d/AQIDBAUGBwgJCgsMDQ4PEA/0b6c3c4e-2f43-4a51-9d0e-6a3b8e0f7d21",
+    "/u/AgIDBAUGBwgJCgsMDQ4PEA",
+    "/u/AgIDBAUGBwgJCgsMDQ4PEA/one-click",
   ])("leaves %s open", (pathname) => {
     expect(isOpenRoute(pathname)).toBe(true);
   });
@@ -117,6 +122,9 @@ describe("the routes that stay open", () => {
     "/api/internal/fleet/copies",
     "/api/internal/fleets",
     "/api/branding/logo",
+    "/d",
+    "/u",
+    "/dashboard/d/token",
     // Routes match by case, so another case is another address.
     "/API/WEBHOOKS/twilio/sms",
     "/Embed.js",

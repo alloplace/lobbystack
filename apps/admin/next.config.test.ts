@@ -115,7 +115,12 @@ describe("admin security headers", () => {
     expect(link.get("referrer-policy")).toBe("no-referrer");
     expect(link.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(link.get("x-content-type-options")).toBe("nosniff");
-    for (const path of ["/settings/qrcode", "/q", "/qr", "/"]) {
+    for (const path of ["/d/AQIDBA", "/d/AQIDBA/0b6c3c4e-2f43-4a51-9d0e-6a3b8e0f7d21", "/u/AgIDBA", "/u/AgIDBA/one-click"]) {
+      const page = await headersOf(path);
+      expect(page.get("referrer-policy"), path).toBe("no-referrer");
+      expect(page.get("content-security-policy"), path).toContain("frame-ancestors 'none'");
+    }
+    for (const path of ["/settings/qrcode", "/q", "/qr", "/", "/dashboard", "/users"]) {
       expect((await headersOf(path)).get("referrer-policy"), path).toBe("strict-origin-when-cross-origin");
     }
   });

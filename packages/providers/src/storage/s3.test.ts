@@ -92,6 +92,15 @@ describe("S3StorageProvider browser uploads", () => {
 });
 
 describe("S3StorageProvider headObject", () => {
+  it("signs a download as of a given time, the same link each time, valid from then", async () => {
+    stubSend();
+    const signedAt = new Date("2026-12-06T20:00:00Z");
+    const first = await storage().createDownloadUrl({ key: upload.key, expiresInSeconds: 86_400, signedAt });
+    expect(await storage().createDownloadUrl({ key: upload.key, expiresInSeconds: 86_400, signedAt })).toBe(first);
+    expect(new URL(first).searchParams.get("X-Amz-Date")).toBe("20261206T200000Z");
+    expect(new URL(first).searchParams.get("X-Amz-Expires")).toBe("86400");
+  });
+
   it("asks for the stored checksum, which S3 and MinIO only return on request", async () => {
     vi.spyOn(S3Client.prototype, "send").mockImplementation(async (command) => {
       if (command instanceof HeadObjectCommand) return (command.input.ChecksumMode === "ENABLED" ? { ContentLength: 4, ContentType: "application/pdf", ChecksumSHA256: "abc=" } : { ContentLength: 4, ContentType: "application/pdf" }) as never;

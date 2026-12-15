@@ -603,8 +603,9 @@ export const groups: Record<string, Group> = Object.fromEntries([
     publish: { operation: "updatePublicProfile", summary: "Publish the page, so anyone can open it.", fixed: { published: true }, show: (data) => `Published. Anyone can open ${String(data.url)}.` },
     unpublish: { operation: "updatePublicProfile", summary: "Take the page down. Its address answers 404 until it's published again.", fixed: { published: false }, show: (data) => `Taken down. ${String(data.url)} answers 404 until the page is published again.` },
   }),
-  group("calendar", "Google Calendar connections.", {
+  group("calendar", "Google Calendar and Outlook Calendar connections.", {
     connect: { operation: "createCalendarConnectLink", show: (data) => `Send this link to whoever owns the Google Calendar. It works until ${String(data.expires_at)}:\n${String(data.url)}` },
+    "connect-outlook": { operation: "createOutlookCalendarConnectLink", show: (data) => `Send this link to whoever owns the Outlook calendar. It works until ${String(data.expires_at)}:\n${String(data.url)}` },
     list: { operation: "listCalendarConnections", columns: columns("id", "account_id", "calendar_id", "staff_id", "status", "last_synced_at") },
     calendars: { operation: "listAccountCalendars", columns: columns("id", "name", "primary", "writable", "selected") },
     set: { operation: "updateCalendarConnection" },
@@ -661,5 +662,12 @@ export const groups: Record<string, Group> = Object.fromEntries([
     remove: { operation: "deleteSurvey" },
     responses: { operation: "listSurveyResponses", columns: columns("id", "started_at", "status", "channel", "language", "test") },
     response: { operation: "getSurveyResponse" },
+  }),
+  group("packages", "Info packages the receptionist emails to people who ask for them, their emails, and sending one as the team does.", {
+    list: { operation: "listPackages", columns: columns("id", "name", "status", "audience", "item_count", "emails_this_month") },
+    get: { operation: "getPackage" },
+    send: { operation: "sendPackage", args: ["email"], show: (data) => `Queued ${String(data.package_name)} for ${String(data.email)}. See whether it arrived with lobbystack packages email ${String(data.id)}.` },
+    emails: { operation: "listPackageEmails", columns: columns("id", "created_at", "package_name", "email", "status", "channel") },
+    email: { operation: "getPackageEmail" },
   }),
 ]);

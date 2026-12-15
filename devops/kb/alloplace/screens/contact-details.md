@@ -3,7 +3,7 @@
 See one contact's calls, messages and appointments in one place, check whether they can get texts, and set the keypad PIN they use to change appointments by phone.
 
 - Where to find it: Sidebar > General > Contacts > Select a contact
-- Who can use it: Everyone on the team can open a contact's page. Only owners and admins can block, unblock or delete the contact, and set or remove its keypad PIN.
+- Who can use it: Everyone on the team can open a contact's page. Everyone but viewers can send the contact an info package. Only owners and admins can block, unblock or delete the contact, and set or remove its keypad PIN.
 - Address: `/contacts/{contactId}`
 
 Also known as: contact page, customer profile, customer history, caller history, keypad PIN, passcode, PIN locked, SMS consent, opt out, texts not received, unblock contact, customer details.
@@ -20,6 +20,7 @@ When **AI settings** ask callers for a keypad PIN before they cancel or move an 
 
 - **Contacts**: The link at the top goes back to the list of contacts.
 - **Header**: The contact's name, or their phone number or email, or **Phone caller**, **Web caller**, **Website visitor** or **Unknown contact** when nothing else is known. Icons below show each way they have reached you. A blocked contact shows **Blocked** and when it was blocked.
+- **Send a package**: Beside **More options**, for everyone but viewers where the app offers info packages: opens a form to email the contact a package that is on. It starts with the contact's email, which you check with them before sending.
 - **More options**: The menu at the top right: **Block contact**, or **Unblock contact** for a blocked contact, and **Delete contact**. Only owners and admins can use them.
 - **Phone, Email and First seen**: The contact's phone number with a button to copy it, their email, and the date the contact was added. A dash means nothing is saved.
 - **Totals**: **Calls**, **Messages**, **Appointments** and **Conversations** count everything on record for the contact. Each call, text thread and website chat counts as one conversation.
