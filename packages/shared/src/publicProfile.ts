@@ -51,8 +51,12 @@ const INVISIBLE = /[\u00AD\u200B\u2060-\u2064\uFEFF]/g;
 // Each field cleans up its text before checking it, and keeps an empty value
 // as null. They stay plain strings to zod, so the API documents them as text.
 
-/** One line of text: whitespace runs become one space; empty becomes null. */
-function singleLine(max: number) {
+/**
+ * One line of plain text: whitespace runs become one space; empty becomes null.
+ * Other fields that keep what a person typed, such as the owner's name the first
+ * onboarding step asks for, check their text the same way.
+ */
+export function plainTextLine(max: number) {
   return z.string()
     .overwrite((value) => value.replace(INVISIBLE, "").replace(/\s+/g, " ").trim())
     .max(max)
@@ -98,15 +102,15 @@ const publicEmail = z.string()
 
 /** The page's text fields, checked the same way by the dashboard and the API. */
 export const publicProfileTextFields = {
-  category: singleLine(PUBLIC_PROFILE_LIMITS.category),
+  category: plainTextLine(PUBLIC_PROFILE_LIMITS.category),
   description,
   publicEmail,
   address: {
-    line1: singleLine(PUBLIC_PROFILE_LIMITS.addressLine),
-    line2: singleLine(PUBLIC_PROFILE_LIMITS.addressLine),
-    city: singleLine(PUBLIC_PROFILE_LIMITS.city),
-    region: singleLine(PUBLIC_PROFILE_LIMITS.region),
-    postalCode: singleLine(PUBLIC_PROFILE_LIMITS.postalCode),
+    line1: plainTextLine(PUBLIC_PROFILE_LIMITS.addressLine),
+    line2: plainTextLine(PUBLIC_PROFILE_LIMITS.addressLine),
+    city: plainTextLine(PUBLIC_PROFILE_LIMITS.city),
+    region: plainTextLine(PUBLIC_PROFILE_LIMITS.region),
+    postalCode: plainTextLine(PUBLIC_PROFILE_LIMITS.postalCode),
     countryCode,
   },
 } as const;

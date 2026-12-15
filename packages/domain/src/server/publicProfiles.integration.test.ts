@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { auditLogs, businessHours, businessMemberships, businessPublicProfiles, businesses, closures, createDatabaseClient, outboxMessages, phoneNumbers, receptionistProfiles, services, staff, users, widgetKeys, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import type { PublicProfileSettings } from "@lobbystack/shared";
 
-import { getBusinessPublicProfileSettings, getPublicBusinessProfile, resolvePublicProfileBusiness, savePublicProfileInTransaction, updateBusinessPublicProfile } from "./publicProfiles";
+import { getBusinessPublicProfileSettings, getPublicBusinessProfile, resolvePublicProfileBusiness, saveOnboardingAddressInTransaction, savePublicProfileInTransaction, updateBusinessPublicProfile } from "./publicProfiles";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
 const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
@@ -306,6 +306,38 @@ describe.skipIf(!client)("public profile pages", () => {
       expect(view).toMatchObject({ saved: false, slug: fixture.slug, businessName: "Acme Dental", publishedAt: null });
       expect(view.settings).toMatchObject({ published: false, description: "A family dental clinic.", widgetKeyId: fixture.widget.id, widgetMode: "chat", showPhone: true, showMap: true });
       expect(view.widgetKeys.map((key) => key.id)[0]).toBe(fixture.widget.id);
+    });
+  });
+
+  it("keeps the first onboarding step's address without saving the page, which keeps its defaults until someone does", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      /** Keeps the address as the first step does, as the app role, for the business's owner. */
+      const keepAddress = async (address: { line1: string | null; postalCode: string | null; countryCode: string | null }) => {
+        await fixture.as("lobbystack_app");
+        await withBusinessTransaction(fixture.db, { businessId: fixture.businessId, userId: fixture.ownerId, actorType: "operator" }, async (inner) => await saveOnboardingAddressInTransaction(inner, { businessId: fixture.businessId, address }));
+        await fixture.as(null);
+      };
+      const row = async () => (await tx.select().from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, fixture.businessId)))[0];
+
+      await keepAddress({ line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" });
+      expect(await row()).toMatchObject({ published: false, publishedAt: null, settingsSaved: false, addressLine1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA", city: null, description: null, widgetKeyId: null });
+      // The settings offer the defaults of a page never saved, with the address in them.
+      const view = await getBusinessPublicProfileSettings(tx, { businessId: fixture.businessId });
+      expect(view).toMatchObject({ saved: false, updatedAt: null, publishedAt: null });
+      expect(view.settings).toMatchObject({ published: false, description: "A family dental clinic.", widgetKeyId: fixture.widget.id, showMap: true, address: { line1: "418 Larkspur Street", line2: null, city: null, region: null, postalCode: "V5T 1A1", countryCode: "CA" } });
+      // Nobody outside sees it, and members preview it as they did, with the address.
+      expect(await fixture.resolve()).toBeNull();
+      expect(await fixture.page()).toBeNull();
+      expect(await fixture.page({ previewUserId: fixture.schedulerId })).toMatchObject({ published: false, description: "A family dental clinic.", widgetKey: fixture.widget.keyValue, address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" } });
+      expect((await tx.select({ id: auditLogs.id }).from(auditLogs).where(and(eq(auditLogs.businessId, fixture.businessId), sql`${auditLogs.eventType} like 'public_profile.%'`)))).toEqual([]);
+
+      // Saving the settings makes them the page's, and the step changes only its three parts after that.
+      await fixture.save(fixture.ownerId, fixture.settings({ description: "Family dental clinic.", address: { line1: "418 Larkspur Street", line2: "Suite 200", city: "Vancouver", region: "BC", postalCode: "V5T 1A1", countryCode: "CA" } }));
+      expect(await row()).toMatchObject({ settingsSaved: true, published: true });
+      await keepAddress({ line1: "500 Main Street", postalCode: null, countryCode: "CA" });
+      expect(await row()).toMatchObject({ settingsSaved: true, published: true, description: "Family dental clinic.", addressLine1: "500 Main Street", addressLine2: "Suite 200", city: "Vancouver", region: "BC", postalCode: null, countryCode: "CA" });
+      expect((await getBusinessPublicProfileSettings(tx, { businessId: fixture.businessId })).saved).toBe(true);
     });
   });
 

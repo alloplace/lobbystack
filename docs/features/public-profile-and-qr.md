@@ -18,11 +18,13 @@ The business's name heads the page at 40 px on a phone and, from 1,024 px wide, 
 
 Unpublished pages answer 404. **Publish page** in **Settings > Public profile** saves the form and publishes the page at once, and then reads **Unpublish page**, which saves the form too. Publishing or unpublishing writes an audit log entry and refreshes the business's snapshot, whose links chats give only while the page is public. The page has its own root layout (`apps/admin/app/(profile)`) and allows Google's map frame in its content security policy.
 
+Since fork PR #311, on `develop/autoresponder`, the first onboarding step asks for the street, the postal code and the country, and keeps them as the page's address while the page stays unpublished ([name the business](onboarding.md#name-the-business)). The row that makes has `settings_saved` false, so until an owner or the API saves the page's settings, the settings tab, its preview and the API offer the defaults of a page never saved, the receptionist's summary as the description and the most recently used widget, with that address. Saving them sets it true, and the step then changes only those three fields.
+
 With several receptionists, the default one answers the business page, and a **You're talking to** dropdown under the business's name lets visitors pick one of the others the business listed in the **Receptionists on your page** card, in **Settings > Public profile**. Each receptionist also has its own page, `/profile/<slug>/<handle>`, answered by it whether it's listed or not; its chat and browser call go to that receptionist through a signed token ([what visitors see](receptionists.md#know-what-visitors-see)). Both pages show the same business; what differs is who answers, which the dropdown and the page's title name, and the phone number: a receptionist's own, or the business's main line, the default receptionist's, when it has none.
 
 | Piece | Where |
 | --- | --- |
-| Table | `business_public_profiles` (migration `0100`, and `0166` for `widget_mode`), opt-in, with forced row-level security; `app.resolve_public_profile` finds a published page by slug. |
+| Table | `business_public_profiles` (migration `0100`, `0166` for `widget_mode`, and `0176` for `settings_saved`), opt-in, with forced row-level security; `app.resolve_public_profile` finds a published page by slug. |
 | Logic | `packages/domain/src/server/publicProfiles.ts`. `getPublicProfilePage` reads a page, and with a handle a receptionist's page. |
 | Pages | `apps/admin/app/(profile)/profile/[slug]/page.tsx` and, since fork PR #129, `[slug]/[handle]/page.tsx`, both rendered by `apps/admin/src/components/public-profile/profile-route.tsx`, with the dropdown in `receptionist-picker.tsx`. |
 | Dashboard API | `GET` and `PUT /api/business-profile`, and since fork PR #129 `PUT /api/receptionists/listed` for the receptionists the page lists and their order. |

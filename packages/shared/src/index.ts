@@ -515,6 +515,7 @@ export { assertProductionSecrets } from "./productionSecrets";
 export { isBusinessOpen, isTransferPermitted, normalizeTransferMode } from "./transferPolicy";
 export { openStatus, type OpenStatus } from "./openStatus";
 export * from "./publicProfile";
+export * from "./businessDetails";
 
 export { OPERATOR_SMS_ACCEPTED_DISCLOSURE_VERSIONS, OPERATOR_SMS_DISCLOSURE_TEMPLATE, OPERATOR_SMS_DISCLOSURE_VERSION, operatorSmsDisclosureText } from "./operatorSmsConsent";
 export { canTextNumber, failedSmsProviderStatus, permanentSmsErrorCode, smsErrorCode, smsFailureReason, type SmsFailure, type SmsFailureReason, type SmsHoldReason } from "./smsReach";
