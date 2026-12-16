@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkReceptionistLocation,
   isEmptyLocation,
+  listingAddressIssue,
   LOCATION_COUNTRY_CODES,
   locationAddress,
   locationPlace,
@@ -95,6 +96,7 @@ describe("checking a location", () => {
     expect(receptionistLocationIssueFromCode("location_region")).toEqual({ field: "stateOrProvince", code: "region" });
     expect(receptionistLocationIssueFromCode("location_postal_code")).toEqual({ field: "postalCode", code: "postal_code" });
     expect(receptionistLocationIssueFromCode("location_country")).toEqual({ field: "countryCode", code: "country" });
+    expect(receptionistLocationIssueFromCode("location_listing_address")).toEqual({ field: "streetName", code: "listing_address" });
     for (const code of ["invalid_location", "location_", "location_toString", "handle_taken", undefined, null, 7]) expect(receptionistLocationIssueFromCode(code)).toBeNull();
   });
 
@@ -135,5 +137,21 @@ describe("a location as an address", () => {
   it("calls a location of only a country empty", () => {
     expect(isEmptyLocation(blank)).toBe(true);
     expect(isEmptyLocation({ ...blank, summary: "Corner unit." })).toBe(false);
+  });
+});
+
+describe("a listing's address", () => {
+  it("is required: none, or only a country, asks for the street, city or postal code", () => {
+    for (const location of [null, blank]) {
+      expect(listingAddressIssue(location)).toEqual({ field: "streetName", code: "listing_address", message: "A listing needs its address: give its street, city or postal code." });
+    }
+  });
+
+  it("leaves a location with any part of an address, or only a summary, to the location's own check", () => {
+    expect(listingAddressIssue(listing)).toBeNull();
+    expect(listingAddressIssue({ ...blank, postalCode: "V6C 0A1" })).toBeNull();
+    // A summary alone is a location the location's own check refuses as ungrounded.
+    expect(listingAddressIssue({ ...blank, summary: "Corner unit." })).toBeNull();
+    expect(checkReceptionistLocation({ ...blank, summary: "Corner unit." }).issues.map((issue) => issue.code)).toEqual(["ungrounded"]);
   });
 });

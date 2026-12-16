@@ -109,7 +109,7 @@ export const receptionistLocationPatchSchema = z.strictObject({
 export type ReceptionistLocationPatch = z.output<typeof receptionistLocationPatchSchema>;
 
 /** Why a location can't be saved, for the field the dashboard marks. */
-export type ReceptionistLocationIssueCode = "country" | "ungrounded" | "street_parts" | "region" | "postal_code" | "summary_tokens";
+export type ReceptionistLocationIssueCode = "country" | "ungrounded" | "street_parts" | "region" | "postal_code" | "summary_tokens" | "listing_address";
 
 export type ReceptionistLocationIssue = { field: keyof ReceptionistLocationFields; code: ReceptionistLocationIssueCode; message: string };
 
@@ -121,6 +121,7 @@ const LOCATION_ISSUE_FIELDS: Record<ReceptionistLocationIssueCode, keyof Recepti
   region: "stateOrProvince",
   postal_code: "postalCode",
   summary_tokens: "summary",
+  listing_address: "streetName",
 };
 
 /** Reads a refusal's location_<issue> code back as the issue and the field it names, so the dashboard can mark that field; null for any other code. */
@@ -180,6 +181,17 @@ export function checkReceptionistLocation(fields: ReceptionistLocationFields): {
 /** Whether a location says nothing: no address part and no summary. The country alone is a default, not a place. */
 export function isEmptyLocation(fields: Omit<ReceptionistLocationFields, "countryCode">): boolean {
   return !fields.unitNumber && !fields.streetNumber && !fields.streetName && !fields.city && !fields.stateOrProvince && !fields.postalCode && !fields.summary;
+}
+
+/**
+ * Where receptionists are listings (receptionistsAreListings), each needs its
+ * address: an issue when it has no location, or one of only a country. Any
+ * other location is checkReceptionistLocation's to judge, which asks for a
+ * street, a city or a postal code where it has a summary alone.
+ */
+export function listingAddressIssue(location: ReceptionistLocationFields | null): ReceptionistLocationIssue | null {
+  if (location && !isEmptyLocation(location)) return null;
+  return { field: "streetName", code: "listing_address", message: "A listing needs its address: give its street, city or postal code." };
 }
 
 /**
