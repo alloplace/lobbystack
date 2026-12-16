@@ -31,6 +31,8 @@ beforeEach(() => {
       const query = dialect.sqlToQuery(statement);
       statements.push(query.sql);
       if (query.sql.startsWith("SET")) return { rows: [] };
+      // A snapshot without receptionist views (receptionistSnapshots), so a reader cuts the cached one.
+      if (query.sql.includes("receptionist_context_snapshots")) return { rows: [{ version: "1", receptionist_id: null, is_default: null, snapshot: null, chars: null }] };
       if (failAll) throw new Error("database unavailable");
       expect(query.params).toContain("tenant-a");
       expect(query.sql).toContain("d.active = true AND d.status = 'indexed'");
@@ -342,7 +344,7 @@ describe("v1 knowledge search", () => {
     expect(empty).toMatchObject({ outcome: "empty", evidence: [], call_answer: null, receptionist_result: { outcome: "found", matches: [{ title: "Parking" }] } });
     // No snapshot yet, and both searches fail.
     failAll = true;
-    const noSnapshot = vi.fn(async (_db: unknown, _actor: unknown, callback: (tx: unknown) => unknown) => callback({ select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }) }) }) }));
+    const noSnapshot = vi.fn(async (_db: unknown, _actor: unknown, callback: (tx: unknown) => unknown) => callback({ execute: async () => ({ rows: [] }) }));
     mocks.transaction.mockImplementationOnce(noSnapshot);
     const down = await searchKnowledgeForApi({ db: {} as never }, caller, { query: "hours" }, { callAnswer: () => undefined });
     expect(noSnapshot).toHaveBeenCalledTimes(1);

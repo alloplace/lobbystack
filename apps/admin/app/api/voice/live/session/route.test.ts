@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   rateLimit: vi.fn(),
   allowance: vi.fn(),
   snapshot: vi.fn(),
+  viewInput: vi.fn(),
   startLiveWebCall: vi.fn(),
   startSurveyResponse: vi.fn(),
   finishLiveCall: vi.fn(),
@@ -31,14 +32,22 @@ vi.mock("@lobbystack/domain", async () => ({
   recordProspectDemoCallError: mocks.recordProspectDemoCallError,
   recordProspectDemoCallStarted: mocks.recordProspectDemoCallStarted,
   recordVoiceSnapshotLoaded: mocks.recordVoiceSnapshotLoaded,
-  // The cut of the business's snapshot for one receptionist is the domain's own.
-  snapshotForReceptionist: (await import("../../../../../../../packages/domain/src/snapshot")).snapshotForReceptionist,
   startLiveWebCall: mocks.startLiveWebCall,
   startSurveyResponse: mocks.startSurveyResponse,
 }));
 vi.mock("@/lib/live-web-call", async (original) => ({ ...(await original<typeof import("@/lib/live-web-call")>()), resolveLiveWebCallAccess: mocks.access, liveSessionEndToken: (sessionId: string) => `token-for-${sessionId}` }));
 vi.mock("@/lib/web-voice-policy", () => ({ enforceWebVoiceRateLimits: mocks.rateLimit }));
-vi.mock("@/lib/business-snapshot", () => ({ loadValidBusinessSnapshot: mocks.snapshot }));
+// The receptionist's view, cut from the snapshot a test gives, as for a business without stored views.
+vi.mock("@/lib/business-snapshot", async () => {
+  const { snapshotForReceptionist } = await import("../../../../../../../packages/domain/src/snapshot");
+  return {
+    loadValidReceptionistSnapshot: async (businessId: string, input: { receptionistId?: string | null; cameFromReceptionistId?: string | null } = {}) => {
+      mocks.viewInput(businessId, input);
+      const stored = await mocks.snapshot(businessId);
+      return stored ? snapshotForReceptionist(stored as never, input.receptionistId, { cameFromReceptionistId: input.cameFromReceptionistId }) : null;
+    },
+  };
+});
 vi.mock("@/lib/domain-context", () => ({ createWorkerDomainContext: () => ({ db: {} }) }));
 vi.mock("@/lib/live-prototype", () => ({
   requireLivePrototype: vi.fn(),
@@ -304,6 +313,8 @@ describe("POST /api/voice/live/session", () => {
       const view = mocks.sessionConfig.mock.calls[0]![0] as Record<string, unknown>;
       expect(view).toMatchObject({ greeting: "Hi, Kitsilano store.", receptionist: { id: kitsilanoId, name: "Kitsilano", isDefault: false } });
       expect(view).not.toHaveProperty("receptionists");
+      // Only that receptionist's view is read, with the call's own receptionist as where it came from.
+      expect(mocks.viewInput).toHaveBeenCalledExactlyOnceWith("biz_1", { receptionistId: kitsilanoId, cameFromReceptionistId: kitsilanoId });
       expect(mocks.recordedGreeting).toHaveBeenCalledWith(view);
       expect(mocks.startLiveWebCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ receptionistId: kitsilanoId }));
       expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ callId: "call_1", receptionistId: kitsilanoId }));

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   recordGreeting: vi.fn(async (..._args: unknown[]) => ({ audio: "UklGRg==", tries: 1 })),
   getCachedBusinessSnapshot: vi.fn(async (..._args: unknown[]): Promise<Record<string, unknown> | null> => null),
+  receptionistReads: vi.fn(),
 }));
 
 vi.mock("@lobbystack/agent-core", () => ({
@@ -15,10 +16,19 @@ vi.mock("@lobbystack/agent-core", () => ({
   recordGreeting: mocks.recordGreeting,
 }));
 
-vi.mock("@lobbystack/domain", async () => ({
-  getCachedBusinessSnapshot: mocks.getCachedBusinessSnapshot,
-  snapshotForReceptionist: (await import("../../../packages/domain/src/snapshot")).snapshotForReceptionist,
-}));
+vi.mock("@lobbystack/domain", async () => {
+  const { snapshotForReceptionist } = await import("../../../packages/domain/src/snapshot");
+  return {
+    getCachedBusinessSnapshot: mocks.getCachedBusinessSnapshot,
+    // A receptionist's view, cut from the snapshot a test gives, as for a business without stored views.
+    getCachedReceptionistSnapshot: async (domain: unknown, input: { businessId: string; receptionistId?: string | null }) => {
+      mocks.receptionistReads(domain, input);
+      const snapshot = await mocks.getCachedBusinessSnapshot(domain, { businessId: input.businessId });
+      return snapshot ? snapshotForReceptionist(snapshot as never, input.receptionistId) : null;
+    },
+    snapshotForReceptionist,
+  };
+});
 
 import { createGreetingRecordings, keepOpeningsRecorded, startOpeningRecording } from "./greetingRecordings";
 
@@ -53,6 +63,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   mocks.recordGreeting.mockClear();
   mocks.getCachedBusinessSnapshot.mockReset();
+  mocks.receptionistReads.mockClear();
 });
 
 describe("greeting recordings", () => {
@@ -228,7 +239,8 @@ describe("greeting recordings", () => {
         const domain = { db: {} as never };
         mocks.getCachedBusinessSnapshot.mockResolvedValueOnce(chain);
         await expect(startOpeningRecording(recordings, domain, { businessId: "business_1", receptionistId: kitsilano })).resolves.toBe(true);
-        expect(mocks.getCachedBusinessSnapshot).toHaveBeenCalledWith(domain, { businessId: "business_1" });
+        // Only the receptionist's own view.
+        expect(mocks.receptionistReads).toHaveBeenCalledWith(domain, { businessId: "business_1", receptionistId: kitsilano });
         await vi.waitFor(() => expect(mocks.recordGreeting).toHaveBeenCalledTimes(1));
         expect(mocks.recordGreeting).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ greeting: "Thanks for calling Kitsilano.", snapshot: expect.objectContaining({ defaultLocale: "fr", receptionist: expect.objectContaining({ id: kitsilano }) }) }), expect.anything());
         // Marked as under way until it's done.

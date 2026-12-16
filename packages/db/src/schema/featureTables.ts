@@ -5,6 +5,7 @@ import { businessActivityTables } from "./businessActivity";
 import { infoPackageTables } from "./infoPackages";
 import { receptionistHourTables } from "./receptionistHours";
 import { receptionistLocationTables } from "./receptionistLocations";
+import { receptionistSnapshotTables } from "./receptionistSnapshots";
 import { schedulerTables } from "./schedulers";
 import { surveyTables } from "./surveys";
 
@@ -12,8 +13,9 @@ export * from "./businessActivity";
 export * from "./infoPackages";
 export * from "./receptionistHours";
 export * from "./receptionistLocations";
+export * from "./receptionistSnapshots";
 export * from "./schedulers";
 export * from "./surveys";
 
 /** Every table of those modules, for index.ts's schema object. */
-export const featureTables = { ...businessActivityTables, ...infoPackageTables, ...receptionistHourTables, ...receptionistLocationTables, ...schedulerTables, ...surveyTables };
+export const featureTables = { ...businessActivityTables, ...infoPackageTables, ...receptionistHourTables, ...receptionistLocationTables, ...receptionistSnapshotTables, ...schedulerTables, ...surveyTables };

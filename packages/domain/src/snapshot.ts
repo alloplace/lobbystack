@@ -211,7 +211,7 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
   const named = receptionistId ? receptionists.find((entry) => entry.id === receptionistId) : undefined;
   const chosen = named?.status === "active" ? named : fallback;
   // Only the default listing answers for another: an active listing a page or widget names answers for itself.
-  const inactiveListing = listings && chosen === fallback ? inactiveListingOf([receptionistId, options.cameFromReceptionistId], { chosen, receptionists, archived: archivedReceptionists }) : undefined;
+  const inactiveListing = listings && chosen === fallback ? inactiveListingFor([receptionistId, options.cameFromReceptionistId], { answeringId: chosen.id, candidates: inactiveListingCandidates(receptionists, archivedReceptionists) }) : undefined;
   const entries = new Map([...(base.knowledgeSnippets ?? []), ...(extraKnowledgeSnippets ?? [])].map((entry) => [entry.id, entry]));
   const knowledgeSnippets = chosen.snippetIds.flatMap((id) => {
     const entry = entries.get(id);
@@ -253,22 +253,34 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
   };
 }
 
+/** A paused or archived listing a default view can name, by its id: its name, and where it is when it had a location. */
+export type InactiveListingCandidate = InactiveListing & { id: string };
+
 /**
- * The first of the ids an entry point named that is a paused or archived
- * listing other than the one answering: by its name, and where it is when it
- * had a location. Undefined when none is, as for an active listing, which
- * answers for itself, or an id the snapshot doesn't know.
+ * The listings a stored snapshot's default view can name as inactive: its
+ * paused receptionists, then its archived ones, which the snapshot keeps
+ * only where receptionists are listings. The default's stored view keeps
+ * them (receptionistSnapshots), so it can name one without the snapshot.
  */
-function inactiveListingOf(ids: ReadonlyArray<string | null | undefined>, input: { chosen: SnapshotReceptionist; receptionists: SnapshotReceptionist[]; archived: ArchivedReceptionist[] | undefined }): InactiveListing | undefined {
+export function inactiveListingCandidates(receptionists: ReadonlyArray<SnapshotReceptionist>, archived: ReadonlyArray<ArchivedReceptionist> | undefined): InactiveListingCandidate[] {
+  const paused = receptionists.filter((entry) => entry.status !== "active").map((entry) => {
+    const place = entry.location ? locationPlace(entry.location.address) : null;
+    return { id: entry.id, name: entry.name, ...(place ? { place } : {}) };
+  });
+  return [...paused, ...(archived ?? []).map((entry) => ({ id: entry.id, name: entry.name, ...(entry.place ? { place: entry.place } : {}) }))];
+}
+
+/**
+ * The first of the ids an entry point named that is one of the candidates,
+ * other than the receptionist answering: by its name, and where it is.
+ * Undefined when none is, as for an active listing, which answers for
+ * itself, or an id the snapshot doesn't know.
+ */
+export function inactiveListingFor(ids: ReadonlyArray<string | null | undefined>, input: { answeringId: string; candidates: ReadonlyArray<InactiveListingCandidate> }): InactiveListing | undefined {
   for (const id of ids) {
-    if (!id || id === input.chosen.id) continue;
-    const paused = input.receptionists.find((entry) => entry.id === id && entry.status !== "active");
-    if (paused) {
-      const place = paused.location ? locationPlace(paused.location.address) : null;
-      return { name: paused.name, ...(place ? { place } : {}) };
-    }
-    const gone = input.archived?.find((entry) => entry.id === id);
-    if (gone) return { name: gone.name, ...(gone.place ? { place: gone.place } : {}) };
+    if (!id || id === input.answeringId) continue;
+    const found = input.candidates.find((entry) => entry.id === id);
+    if (found) return { name: found.name, ...(found.place ? { place: found.place } : {}) };
   }
   return undefined;
 }

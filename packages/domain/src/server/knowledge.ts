@@ -20,6 +20,7 @@ import { resolveSmsSender } from "./smsSender";
 import { addWebsiteImportRulesInTransaction, applyWebsiteRulesInTransaction, setKnowledgeArticleAudienceInTransaction, type KnowledgeAudienceChoice, type WebsiteImportRule } from "./knowledgeAudience";
 import { loadArchivedListings, loadReceptionistLocationsInTransaction } from "./receptionistLocations";
 import { loadReceptionistHoursInTransaction } from "./receptionistHours";
+import { storeReceptionistViews } from "./receptionistSnapshots";
 import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotBusinessAddress, snapshotReceptionistOf } from "./snapshotKnowledge";
 import { loadSnapshotSurveys } from "./surveys/surveySnapshot";
 import { loadSnapshotInfoPackages } from "./infoPackages/snapshot";
@@ -952,6 +953,7 @@ export async function refreshBusinessSnapshot(
     });
     return version;
   });
+  if (builtSnapshot) await storeReceptionistViews(context, { businessId: input.businessId, snapshot: builtSnapshot, listings });
   if (context.snapshotCache && builtSnapshot) {
     await context.snapshotCache.set(input.businessId, builtSnapshot).catch(() => undefined);
   }

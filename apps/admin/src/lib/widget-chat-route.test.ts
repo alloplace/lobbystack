@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   appendMessage: vi.fn(),
   queueOperatorAlert: vi.fn(),
   getCachedBusinessSnapshot: vi.fn(),
+  receptionistReads: vi.fn(),
   loadWidgetChatHistory: vi.fn(),
   openChatSurveyResponse: vi.fn(),
   recordAiGenerationEvent: vi.fn(),
@@ -33,7 +34,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@lobbystack/shared", async (importOriginal) => ({ ...(await importOriginal<typeof import("@lobbystack/shared")>()), receptionistsAreListings: () => mocks.listings.on }));
 
 vi.mock("@lobbystack/domain", async () => ({
-  // The real cut, without the rest of the domain package and its database.
+  // The real cut, without the rest of the domain package and its database:
+  // a receptionist's view of the snapshot a test gives, as for a business without stored views.
+  getCachedReceptionistSnapshot: async (context: unknown, input: { businessId: string; receptionistId?: string | null; cameFromReceptionistId?: string | null }) => {
+    mocks.receptionistReads(input);
+    const snapshot = await mocks.getCachedBusinessSnapshot(context, { businessId: input.businessId }) as BusinessContextSnapshot | null;
+    const { snapshotForReceptionist } = await import("../../../../packages/domain/src/snapshot");
+    return snapshot ? snapshotForReceptionist(snapshot, input.receptionistId, { cameFromReceptionistId: input.cameFromReceptionistId }) : null;
+  },
   snapshotForReceptionist: (await import("../../../../packages/domain/src/snapshot")).snapshotForReceptionist,
   surveyDayAt: (await import("../../../../packages/domain/src/server/surveys/surveyDay")).surveyDayAt,
   announceLateWidgetReply: mocks.announceLateWidgetReply,
@@ -522,6 +530,11 @@ describe("POST /api/widget/chat", () => {
     await readSse(await POST(widgetRequest()));
     const [{ context }] = mocks.createReceptionistAgent.mock.calls[0] as [{ context: { snapshot: BusinessContextSnapshot } }];
     expect(context.snapshot.receptionist).toMatchObject({ id: kitsilanoId });
+    // The page's view picks the chat; the chat's receptionist's own view answers in it.
+    expect(mocks.receptionistReads.mock.calls).toEqual([
+      [{ businessId, receptionistId: frontDeskId }],
+      [{ businessId, receptionistId: kitsilanoId, cameFromReceptionistId: frontDeskId }],
+    ]);
   });
 
   it("hands each reply's instructions, history, steps and text to the AI debug trace", async () => {
