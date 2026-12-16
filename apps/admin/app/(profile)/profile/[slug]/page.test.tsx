@@ -9,6 +9,8 @@ import { verifyReceptionistPageToken } from "@/lib/widget-keys";
 const mocks = vi.hoisted(() => ({
   requestHeaders: new Headers(),
   getPublicProfilePage: vi.fn(),
+  inactiveReceptionistByHandle: vi.fn(),
+  listings: vi.fn(() => false),
   getSession: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
@@ -20,7 +22,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/headers", () => ({ headers: async () => mocks.requestHeaders }));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: mocks.redirect }));
-vi.mock("@lobbystack/domain", () => ({ getPublicProfilePage: mocks.getPublicProfilePage }));
+vi.mock("@lobbystack/domain", () => ({ getPublicProfilePage: mocks.getPublicProfilePage, inactiveReceptionistByHandle: mocks.inactiveReceptionistByHandle }));
+vi.mock("@lobbystack/shared", async (original) => ({ ...await original<typeof import("@lobbystack/shared")>(), receptionistsAreListings: mocks.listings }));
 vi.mock("@/lib/auth", () => ({ getSession: mocks.getSession }));
 vi.mock("@/lib/domain-context", () => ({ createWorkerDomainContext: () => ({ db: {} }) }));
 vi.mock("@/lib/branding", () => ({ loadBranding: async () => ({ appName: "AlloPlace", logoUrl: "/brand/alloplace/logo.svg" }) }));
@@ -94,6 +97,7 @@ beforeEach(() => {
   mocks.requestHeaders = new Headers({ "x-lobbystack-locale": "en", "x-lobbystack-locale-source": "header" });
   mocks.getSession.mockResolvedValue(null);
   mocks.getPublicProfilePage.mockImplementation(async (_context, input: { previewUserId?: string }) => (input.previewUserId ? null : page()));
+  mocks.listings.mockReturnValue(false);
 });
 
 afterEach(() => {
@@ -201,6 +205,31 @@ describe("a published page", () => {
     expect(html).toContain('hrefLang="en"');
     expect(html).toContain(">English</a>");
     expect(html).not.toContain(">Français</a>");
+  });
+});
+
+// Where receptionists are listings, a paused or archived listing's old page sends the visitor here
+// with ?from=<handle>, and the chat then says that listing isn't taking questions.
+describe("the old address of a listing that's paused or archived", () => {
+  const GONE_ID = "44444444-4444-4444-8444-444444444444";
+  const renderFrom = async (from: string) => renderToStaticMarkup(await PublicProfileRoute({ ...params(), searchParams: Promise.resolve({ from }) }) as ReactElement);
+
+  it("names that listing in the chat's token where receptionists are listings", async () => {
+    mocks.listings.mockReturnValue(true);
+    mocks.inactiveReceptionistByHandle.mockResolvedValue(GONE_ID);
+    const token = pageToken(await renderFrom("22-other-road"));
+    expect(verifyReceptionistPageToken(token!)).toMatchObject({ receptionistId: FRONT_DESK_ID, cameFromReceptionistId: GONE_ID });
+    expect(mocks.inactiveReceptionistByHandle).toHaveBeenCalledWith(expect.anything(), { businessId: BUSINESS_ID, handle: "22-other-road" });
+  });
+
+  it("leaves it out on other brands, and when the listing can't be looked up, still giving the chat its token", async () => {
+    expect(verifyReceptionistPageToken(pageToken(await renderFrom("22-other-road"))!)).not.toHaveProperty("cameFromReceptionistId");
+    expect(mocks.inactiveReceptionistByHandle).not.toHaveBeenCalled();
+    mocks.listings.mockReturnValue(true);
+    mocks.inactiveReceptionistByHandle.mockRejectedValue(new Error("The database is unavailable."));
+    const token = pageToken(await renderFrom("22-other-road"));
+    expect(verifyReceptionistPageToken(token!)).toMatchObject({ receptionistId: FRONT_DESK_ID });
+    expect(verifyReceptionistPageToken(token!)).not.toHaveProperty("cameFromReceptionistId");
   });
 });
 
