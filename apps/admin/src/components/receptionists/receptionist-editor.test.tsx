@@ -524,6 +524,20 @@ describe("a listing's details", () => {
     expect(select("Area units").value).toBe("square_meters");
   });
 
+  // Browsers from before 2022, such as Safari 15.3, can't list currencies: the dialog failed to open.
+  it("offers the usual currencies, and the one saved, where the browser can't list them", () => {
+    const supported = Intl.supportedValuesOf;
+    Object.defineProperty(Intl, "supportedValuesOf", { value: undefined, configurable: true, writable: true });
+    try {
+      renderEditor({ listings: true, editing: { ...located, location: { ...sampleStreet, listPrice: 45_000_000, listPriceCurrency: "JPY" } } });
+      expect(select("Currency").value).toBe("JPY");
+      expect(screen.getByRole("option", { name: /^CAD · / })).toBeTruthy();
+      expect(screen.getByRole("option", { name: /^EUR · / })).toBeTruthy();
+    } finally {
+      Object.defineProperty(Intl, "supportedValuesOf", { value: supported, configurable: true, writable: true });
+    }
+  });
+
   it("sends no currency or units without a price or an area", async () => {
     const { save } = renderEditor({ listings: true, editing: located });
     await userEvent.type(field("Bedrooms"), "3");

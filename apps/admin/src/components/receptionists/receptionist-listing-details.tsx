@@ -130,9 +130,11 @@ type Props = {
 export function ListingDetailsGroup({ value, countryCode, onChange, issueMessage }: Props) {
   const { i18n, t } = useTranslation("receptionists");
   const locale = intlLocale(i18n.resolvedLanguage ?? i18n.language);
-  const currencies = useMemo(() => {
-    const names = new Intl.DisplayNames([locale], { type: "currency" });
-    return Intl.supportedValuesOf("currency").map((code) => ({ code, label: `${code} · ${names.of(code) ?? code}` }));
+  // Browsers from before 2022, such as Safari 15.3, can't list every currency: the usual ones then.
+  const currencyCodes = useMemo(() => (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : [...new Set(Object.values(COUNTRY_CURRENCIES))].sort()), []);
+  const currencyLabel = useMemo(() => {
+    const names = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([locale], { type: "currency" }) : null;
+    return (code: string) => `${code} · ${names?.of(code) ?? code}`;
   }, [locale]);
   const id = (field: keyof ListingDetailsForm) => `receptionist-listing-${field}`;
   const change = (field: keyof ListingDetailsForm, next: string) => onChange({ ...value, [field]: next });
@@ -159,6 +161,8 @@ export function ListingDetailsGroup({ value, countryCode, onChange, issueMessage
     </Field>
   );
   const currency = value.listPriceCurrency || defaultListingCurrency(countryCode) || "";
+  // The one saved stays a choice where the browser's list lacks it.
+  const codes = currency && !currencyCodes.includes(currency) ? [...currencyCodes, currency].sort() : currencyCodes;
 
   return (
     <FieldSet className="gap-3 sm:col-span-4">
@@ -172,7 +176,7 @@ export function ListingDetailsGroup({ value, countryCode, onChange, issueMessage
           {errorOf("listingId")}
         </Field>
         {numberField("listPrice", "sm:col-span-2", true)}
-        {select("listPriceCurrency", currency, [...(currency ? [] : [{ value: "", label: t("editor.location.listing.chooseCurrency") }]), ...currencies.map((entry) => ({ value: entry.code, label: entry.label }))], "sm:col-span-2")}
+        {select("listPriceCurrency", currency, [...(currency ? [] : [{ value: "", label: t("editor.location.listing.chooseCurrency") }]), ...codes.map((code) => ({ value: code, label: currencyLabel(code) }))], "sm:col-span-2")}
         {numberField("bedroomsTotal", "sm:col-span-1", false)}
         {numberField("bathroomsTotalInteger", "sm:col-span-1", false)}
         {numberField("yearBuilt", "sm:col-span-2", false)}
