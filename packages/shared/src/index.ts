@@ -8,6 +8,8 @@ import { interfaceLocales, type InterfaceLocale, type RuntimeLocale } from "./lo
 import { appointmentChangeVerificationModes, bookingModes, transferModes } from "./receptionist";
 import type { KnowledgeAudience, ReceptionistKnowledgeScope, ReceptionistStatus } from "./receptionists";
 import type { SnapshotInfoPackage } from "./infoPackages";
+import type { PublicProfileAddress } from "./publicProfile";
+import type { SnapshotLocation } from "./receptionistLocations";
 import type { SurveyDefinition } from "./surveys";
 import { WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
@@ -184,6 +186,8 @@ export type SnapshotReceptionist = {
   surveyId?: string;
   /** The info packages it offers, 10 at most: ids from the snapshot's infoPackages. */
   infoPackageIds?: Array<string>;
+  /** Its own location, when it has one: where its chats, calls and page say it is. */
+  location?: SnapshotLocation;
 };
 
 /**
@@ -198,8 +202,8 @@ export type SnapshotSurvey = {
   definition: SurveyDefinition;
 };
 
-/** Another listed receptionist the agent can send a visitor to. */
-export type OtherReceptionist = { name: string; description: string; pageUrl?: string };
+/** Another listed receptionist the agent can send a visitor to, with where it is when it has a location of its own. */
+export type OtherReceptionist = { name: string; description: string; pageUrl?: string; place?: string };
 
 export type AgentRuleSummary = {
   id: string;
@@ -270,6 +274,10 @@ export type BusinessContextSnapshot = {
   surveys?: Array<SnapshotSurvey>;
   /** The business page, /profile/<slug>, when it is published. */
   publicPageUrl?: string;
+  /** In a stored snapshot: the business page's address while the page is published, which receptionists without a location of their own give. */
+  businessAddress?: PublicProfileAddress;
+  /** In a cut view: where the receptionist is, its own location or the business page's address without a summary. Absent when it has neither. */
+  location?: SnapshotLocation;
   /** In a cut view: the receptionist it is for. */
   receptionist?: { id: string; name: string; description: string; isDefault: boolean };
   /** In a cut view: other listed receptionists, at most 12 in the Receptionists page's order. */
@@ -515,6 +523,7 @@ export { assertProductionSecrets } from "./productionSecrets";
 export { isBusinessOpen, isTransferPermitted, normalizeTransferMode } from "./transferPolicy";
 export { openStatus, type OpenStatus } from "./openStatus";
 export * from "./publicProfile";
+export * from "./receptionistLocations";
 
 export { OPERATOR_SMS_ACCEPTED_DISCLOSURE_VERSIONS, OPERATOR_SMS_DISCLOSURE_TEMPLATE, OPERATOR_SMS_DISCLOSURE_VERSION, operatorSmsDisclosureText } from "./operatorSmsConsent";
 export { canTextNumber, failedSmsProviderStatus, permanentSmsErrorCode, smsErrorCode, smsFailureReason, type SmsFailure, type SmsFailureReason, type SmsHoldReason } from "./smsReach";

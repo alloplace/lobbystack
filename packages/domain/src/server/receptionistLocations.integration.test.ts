@@ -1,0 +1,241 @@
+import { randomUUID } from "node:crypto";
+
+import { and, eq, sql } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  auditLogs,
+  billingAccounts,
+  businessPublicProfiles,
+  createDatabaseClient,
+  outboxMessages,
+  receptionistLocations,
+  receptionistProfiles,
+  rlsContextStatement,
+  users,
+  type Database,
+  type DatabaseTransaction,
+} from "@lobbystack/db";
+
+import {
+  deleteReceptionistLocationInTransaction,
+  loadReceptionistLocationInTransaction,
+  loadReceptionistLocationsInTransaction,
+  saveReceptionistLocationInTransaction,
+} from "./receptionistLocations";
+import { archiveReceptionistInTransaction, createReceptionistInTransaction, listReceptionistsInTransaction, updateReceptionistInTransaction } from "./receptionists";
+import { createBusiness } from "./tenancy";
+
+// Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
+const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
+if (testUrl) {
+  const url = new URL(testUrl);
+  if (process.env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname) || !/test/i.test(url.pathname)) {
+    throw new Error("Receptionist location integration tests require a dedicated local test database.");
+  }
+}
+const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
+afterAll(async () => { await client?.pool.end(); });
+
+async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
+  const rollback = new Error("rollback test fixture");
+  await expect(client!.db.transaction(async (tx) => {
+    await run(tx);
+    throw rollback;
+  })).rejects.toBe(rollback);
+}
+
+async function as(tx: DatabaseTransaction, role: "lobbystack_app" | null) {
+  await tx.execute(sql`reset role`);
+  if (role) await tx.execute(sql.raw(`set local role ${role}`));
+}
+
+/** Acts as the business's owner in the dashboard: the app role under the business's row level security. */
+async function asOwner(tx: DatabaseTransaction, input: { userId: string; businessId: string }) {
+  await as(tx, "lobbystack_app");
+  await tx.execute(rlsContextStatement({ userId: input.userId, businessId: input.businessId, actorType: "operator" }));
+}
+
+/** Runs a step that should fail in a savepoint, so the transaction goes on after it. */
+async function refusal(tx: DatabaseTransaction, run: (inner: DatabaseTransaction) => Promise<unknown>): Promise<unknown> {
+  return await tx.transaction(async (inner) => { await run(inner); }).then(() => null, (error: unknown) => error);
+}
+
+async function seedBusiness(tx: DatabaseTransaction, name = "Sample Realty") {
+  const userId = randomUUID();
+  await tx.insert(users).values({ id: userId, email: `${userId}@example.invalid`, normalizedEmail: `${userId}@example.invalid`, name: "Riley Owner" });
+  await as(tx, "lobbystack_app");
+  const { businessId } = await createBusiness({ db: tx as unknown as Database }, { userId, name, timezone: "America/Vancouver", businessType: "real_estate", deploymentMode: "cloud" });
+  await as(tx, null);
+  // Pro, so a test can add receptionists.
+  await tx.insert(billingAccounts).values({ businessId, billingKey: `business:${businessId}`, plan: "pro", subscriptionState: "active", source: "polar" });
+  const [frontDesk] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, businessId), eq(receptionistProfiles.isDefault, true)));
+  return { userId, businessId, frontDeskId: frontDesk!.id };
+}
+
+const address = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "bc", postalCode: "v6c0a1", countryCode: "CA" };
+
+async function auditRows(tx: DatabaseTransaction, businessId: string, eventType: string) {
+  await as(tx, null);
+  return await tx.select({ actorUserId: auditLogs.actorUserId, entityId: auditLogs.entityId, payload: auditLogs.payload }).from(auditLogs)
+    .where(and(eq(auditLogs.businessId, businessId), eq(auditLogs.eventType, eventType)));
+}
+
+async function snapshotRefreshes(tx: DatabaseTransaction, businessId: string) {
+  await as(tx, null);
+  return (await tx.select({ payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "snapshot.refresh"))))
+    .map((row) => (row.payload as { reason?: string }).reason);
+}
+
+describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS", () => {
+  it("saves a location in its stored spelling, then changes only the fields sent, and writes nothing for a save that changes nothing", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      const first = await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: address });
+      expect(first).toMatchObject({ created: true, location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null } });
+      expect([...first.fields].sort()).toEqual(["city", "countryCode", "postalCode", "stateOrProvince", "streetName", "streetNumber", "unitNumber"]);
+
+      // A summary alone leaves the address as it was, as a feed or Zapier would send it.
+      const second = await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: null, receptionistId: frontDeskId.toUpperCase(), patch: { summary: "For sale, asking $1,299,000." } });
+      expect(second).toMatchObject({ created: false, fields: ["summary"], location: { streetName: "Sample Street", postalCode: "V6C 0A1", summary: "For sale, asking $1,299,000." } });
+
+      // The same values again change nothing, and say so.
+      const third = await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { ...address, summary: "For sale, asking $1,299,000." } });
+      expect(third).toMatchObject({ created: false, fields: [] });
+      expect(third.location.updatedAt).toEqual(second.location.updatedAt);
+
+      expect(await auditRows(tx, businessId, "receptionist.location_saved")).toEqual([
+        { actorUserId: userId, entityId: frontDeskId, payload: { fields: ["city", "countryCode", "postalCode", "stateOrProvince", "streetName", "streetNumber", "unitNumber"], created: true } },
+        { actorUserId: null, entityId: frontDeskId, payload: { fields: ["summary"], created: false } },
+      ]);
+      expect(await snapshotRefreshes(tx, businessId)).toEqual(expect.arrayContaining(["receptionist_location_saved"]));
+      expect((await snapshotRefreshes(tx, businessId)).filter((reason) => reason === "receptionist_location_saved")).toHaveLength(2);
+
+      // null clears a field; clearing the street clears what hangs on it, or the save is refused.
+      await asOwner(tx, { userId, businessId });
+      const unitAlone = await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { streetName: null } }));
+      expect(unitAlone).toMatchObject({ status: 400, code: "location_street_parts" });
+      const cityOnly = await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { unitNumber: null, streetNumber: null, streetName: null } });
+      expect(cityOnly.location).toMatchObject({ unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", summary: "For sale, asking $1,299,000." });
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId })).toEqual(cityOnly.location);
+    });
+  });
+
+  it("gives a first location the business page's country, and refuses one with no country to take", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      const noCountry = await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { city: "Seattle" } }));
+      expect(noCountry).toMatchObject({ status: 400, code: "location_country" });
+
+      await as(tx, null);
+      await tx.insert(businessPublicProfiles).values({ businessId, countryCode: "US" });
+      await asOwner(tx, { userId, businessId });
+      const saved = await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { city: "Seattle", stateOrProvince: "wa", postalCode: "98101 1234" } });
+      expect(saved.location).toMatchObject({ city: "Seattle", stateOrProvince: "WA", postalCode: "98101-1234", countryCode: "US" });
+
+      // Its country is its own from then on.
+      await as(tx, null);
+      await tx.update(businessPublicProfiles).set({ countryCode: "CA" }).where(eq(businessPublicProfiles.businessId, businessId));
+      await asOwner(tx, { userId, businessId });
+      expect((await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { summary: "Downtown office." } })).location.countryCode).toBe("US");
+    });
+  });
+
+  it("refuses what the checks refuse, leaving the stored location, and the database holds the same shape", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: address });
+      for (const [patch, code] of [
+        [{ stateOrProvince: "British Columbia" }, "location_region"],
+        [{ postalCode: "98101" }, "location_postal_code"],
+        [{ countryCode: "UK" }, "location_country"],
+        [{ summary: "两".repeat(1_001) }, "location_summary_tokens"],
+      ] as const) {
+        expect(await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch }))).toMatchObject({ status: 400, code });
+      }
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId })).toMatchObject({ stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null });
+
+      // The table's own checks, for a writer that skips the code's.
+      await as(tx, null);
+      const insert = (values: Partial<typeof receptionistLocations.$inferInsert>) => refusal(tx, (inner) => inner.insert(receptionistLocations).values({ receptionistId: frontDeskId, businessId, countryCode: "CA", ...values })
+        .onConflictDoUpdate({ target: receptionistLocations.receptionistId, set: { countryCode: "CA", ...values } }));
+      for (const values of [{ city: null, streetName: null, postalCode: null }, { streetName: null, streetNumber: "100", city: "Vancouver" }, { city: "Vancouver", stateOrProvince: "bc" }, { city: " " }, { city: "Vancouver", summary: " " }, { city: "Vancouver", countryCode: "ca" }]) {
+        expect(await insert(values)).toMatchObject({ cause: expect.objectContaining({ code: "23514" }) });
+      }
+    });
+  });
+
+  it("removes a location, and refuses archived receptionists and other businesses' under row security", async () => {
+    await rollbackTest(async (tx) => {
+      const owner = await seedBusiness(tx);
+      const other = await seedBusiness(tx, "Other Realty");
+      const { userId, businessId, frontDeskId } = owner;
+      await asOwner(tx, { userId: other.userId, businessId: other.businessId });
+      await saveReceptionistLocationInTransaction(tx, { businessId: other.businessId, actorUserId: other.userId, receptionistId: other.frontDeskId, patch: { city: "Victoria", countryCode: "CA" } });
+
+      await asOwner(tx, { userId, businessId });
+      const showing = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "100 Sample Street", location: address } });
+      expect(await loadReceptionistLocationsInTransaction(tx, { businessId })).toEqual(new Map([[showing.id, expect.objectContaining({ streetName: "Sample Street" })]]));
+
+      // Another business's receptionist and location are out of reach, by id or in a list.
+      expect(await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: other.frontDeskId, patch: { city: "Vancouver" } }))).toMatchObject({ status: 404, code: "receptionist_not_found" });
+      expect(await refusal(tx, (inner) => deleteReceptionistLocationInTransaction(inner, { businessId: other.businessId, actorUserId: userId, receptionistId: other.frontDeskId }))).toMatchObject({ status: 404, code: "receptionist_not_found" });
+      expect(await loadReceptionistLocationsInTransaction(tx, { businessId: other.businessId })).toEqual(new Map());
+      expect(await tx.select({ receptionistId: receptionistLocations.receptionistId }).from(receptionistLocations)).toEqual([{ receptionistId: showing.id }]);
+      expect(await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: "not-an-id", patch: { city: "Vancouver" } }))).toMatchObject({ status: 404 });
+
+      expect(await deleteReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id })).toBe(true);
+      expect(await deleteReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id })).toBe(false);
+      expect(await auditRows(tx, businessId, "receptionist.location_removed")).toEqual([{ actorUserId: userId, entityId: showing.id, payload: {} }]);
+
+      // An archived receptionist keeps its location, and changes after it's restored.
+      await asOwner(tx, { userId, businessId });
+      await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: address });
+      await archiveReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id });
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: showing.id })).toMatchObject({ streetName: "Sample Street" });
+      expect(await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { summary: "Sold." } }))).toMatchObject({ status: 409, code: "receptionist_archived" });
+      expect(await refusal(tx, (inner) => deleteReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: showing.id }))).toMatchObject({ status: 409, code: "receptionist_archived" });
+    });
+  });
+
+  it("lists, adds and changes receptionists with their locations, in one change each", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { city: "Vancouver", countryCode: "CA", summary: "Head office." } });
+      // Copy settings from copies settings, never a location.
+      const showing = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "22 Other Road", copyFromId: frontDeskId } });
+      const listed = await listReceptionistsInTransaction(tx, { businessId });
+      expect(listed.receptionists.map((row) => [row.name, row.location?.summary ?? null])).toEqual([["Front desk", "Head office."], ["22 Other Road", null]]);
+
+      // A location alone is a change, with one snapshot refresh; the same location again is none.
+      const before = (await snapshotRefreshes(tx, businessId)).length;
+      await asOwner(tx, { userId, businessId });
+      const whole = { unitNumber: null, streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: "BC", postalCode: null, countryCode: "CA", summary: "Open house Saturday." };
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: whole } });
+      expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated"]);
+      await asOwner(tx, { userId, businessId });
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: whole } });
+      expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated"]);
+      expect(await auditRows(tx, businessId, "receptionist.updated")).toEqual([]);
+
+      // A name and a location in one save; then none.
+      await asOwner(tx, { userId, businessId });
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { name: "22 Other Road, upper", location: { ...whole, unitNumber: "2" } } });
+      await asOwner(tx, { userId, businessId });
+      expect((await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: showing.id }))?.unitNumber).toBe("2");
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: null } });
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: showing.id })).toBeNull();
+      expect((await auditRows(tx, businessId, "receptionist.updated")).map((row) => row.payload)).toEqual([{ fields: ["name"] }]);
+      expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated", "receptionist_updated", "receptionist_updated"]);
+
+      // A location the checks refuse undoes the whole add.
+      await asOwner(tx, { userId, businessId });
+      const refused = await refusal(tx, (inner) => createReceptionistInTransaction(inner, { businessId, actorUserId: userId, receptionist: { name: "Bad address", location: { streetNumber: "5", city: "Vancouver", countryCode: "CA" } } }));
+      expect(refused).toMatchObject({ status: 400, code: "location_street_parts" });
+      expect((await listReceptionistsInTransaction(tx, { businessId })).receptionists.map((row) => row.name)).not.toContain("Bad address");
+    });
+  });
+});

@@ -53,6 +53,16 @@ describe("receptionists in the snapshot contract", () => {
     expect(snapshotSchema.parse(view)).toEqual(view);
   });
 
+  // A web call parses the stored snapshot, so a location dropped here would never reach its prompt.
+  it("keeps each receptionist's location, the business page's address and a cut view's place through parsing", () => {
+    const address = { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+    const withLocations = { ...stored, receptionists: [receptionist, { ...store, location: { address, summary: "Corner unit." } }], businessAddress: { ...address, line2: null } };
+    expect(snapshotSchema.parse(withLocations)).toEqual(withLocations);
+    const view = { ...snapshot, location: { address }, otherReceptionists: [{ name: "Gastown", description: "", place: "100 Sample Street, Vancouver" }] };
+    expect(snapshotSchema.parse(view)).toEqual(view);
+    expect(snapshotSchema.safeParse({ ...view, location: { address, summary: "x".repeat(2_001) } }).success).toBe(false);
+  });
+
   it("refuses a receptionist with an unknown status, scope or language", () => {
     for (const change of [{ status: "archived" }, { knowledgeScope: "some" }, { locale: "sr" }]) {
       expect(snapshotSchema.safeParse({ ...stored, receptionists: [{ ...store, ...change }] }).success).toBe(false);

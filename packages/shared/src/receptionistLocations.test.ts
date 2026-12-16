@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  checkReceptionistLocation,
+  isEmptyLocation,
+  LOCATION_COUNTRY_CODES,
+  locationAddress,
+  locationPlace,
+  locationUnitLine,
+  normalizeLocationPostalCode,
+  receptionistLocationPatchSchema,
+  type ReceptionistLocationFields,
+} from "./receptionistLocations";
+
+const listing: ReceptionistLocationFields = {
+  unitNumber: "1504",
+  streetNumber: "100",
+  streetName: "Sample Street",
+  city: "Vancouver",
+  stateOrProvince: "BC",
+  postalCode: "V6C 0A1",
+  countryCode: "CA",
+  summary: "For sale, asking $1,299,000.",
+};
+
+const blank: ReceptionistLocationFields = { unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null };
+
+describe("a location's fields", () => {
+  it("cleans text as the business page does: one line, invisible characters out, empty as null", () => {
+    const parsed = receptionistLocationPatchSchema.parse({ streetName: "  100­ Sample\n\tStreet ", city: "   ", unitNumber: "", countryCode: " ca ", summary: "  Two bedrooms.\r\n\r\n\r\n\r\nNew roof.  " });
+    expect(parsed).toEqual({ streetName: "100 Sample Street", city: null, unitNumber: null, countryCode: "CA", summary: "Two bedrooms.\n\nNew roof." });
+  });
+
+  it("refuses text that would hide what's around it, and fields past their length", () => {
+    expect(receptionistLocationPatchSchema.safeParse({ streetName: "Main‮Street" }).success).toBe(false);
+    expect(receptionistLocationPatchSchema.safeParse({ unitNumber: "x".repeat(21) }).success).toBe(false);
+    expect(receptionistLocationPatchSchema.safeParse({ summary: "x".repeat(2_001) }).success).toBe(false);
+    expect(receptionistLocationPatchSchema.safeParse({ summary: "x".repeat(2_000) }).success).toBe(true);
+    expect(receptionistLocationPatchSchema.safeParse({ countryCode: "Canada" }).success).toBe(false);
+  });
+
+  it("refuses fields it doesn't know", () => {
+    expect(receptionistLocationPatchSchema.safeParse({ street: "Main" }).success).toBe(false);
+  });
+});
+
+describe("checking a location", () => {
+  it("passes a full listing address and spells it as listings do", () => {
+    const { location, issues } = checkReceptionistLocation({ ...listing, stateOrProvince: "bc", postalCode: "v6c0a1", countryCode: "ca" });
+    expect(issues).toEqual([]);
+    expect(location).toMatchObject({ stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA" });
+  });
+
+  it("grounds a receptionist by its postal code alone, or its city alone", () => {
+    expect(checkReceptionistLocation({ ...blank, postalCode: "V6C 0A1" }).issues).toEqual([]);
+    expect(checkReceptionistLocation({ ...blank, city: "Vancouver" }).issues).toEqual([]);
+  });
+
+  it("asks for a street, a city or a postal code when there's none, even with a summary", () => {
+    expect(checkReceptionistLocation({ ...blank, summary: "Corner unit." }).issues).toEqual([expect.objectContaining({ field: "streetName", code: "ungrounded" })]);
+  });
+
+  it("asks for the street a unit or street number is on", () => {
+    expect(checkReceptionistLocation({ ...blank, city: "Vancouver", unitNumber: "1504" }).issues).toEqual([expect.objectContaining({ code: "street_parts" })]);
+    expect(checkReceptionistLocation({ ...blank, city: "Vancouver", streetNumber: "100" }).issues).toEqual([expect.objectContaining({ code: "street_parts" })]);
+    // A number alone says what's missing first.
+    expect(checkReceptionistLocation({ ...blank, streetNumber: "100" }).issues.map((issue) => issue.code)).toEqual(["street_parts", "ungrounded"]);
+  });
+
+  it("takes a province or state from Canada's and the United States' lists, and any region elsewhere", () => {
+    expect(checkReceptionistLocation({ ...listing, stateOrProvince: "British Columbia" }).issues).toEqual([expect.objectContaining({ field: "stateOrProvince", code: "region" })]);
+    expect(checkReceptionistLocation({ ...listing, stateOrProvince: "WA" }).issues).toEqual([expect.objectContaining({ code: "region" })]);
+    expect(checkReceptionistLocation({ ...blank, city: "Seattle", stateOrProvince: "wa", countryCode: "US" }).location.stateOrProvince).toBe("WA");
+    expect(checkReceptionistLocation({ ...blank, city: "Lyon", stateOrProvince: "Auvergne-Rhône-Alpes", countryCode: "FR" }).issues).toEqual([]);
+  });
+
+  it("checks Canadian postal codes and ZIP codes, and keeps other countries' as written in upper case", () => {
+    expect(checkReceptionistLocation({ ...blank, postalCode: "V6C 0A", countryCode: "CA" }).issues).toEqual([expect.objectContaining({ field: "postalCode", code: "postal_code" })]);
+    expect(checkReceptionistLocation({ ...blank, postalCode: "9810", countryCode: "US" }).issues).toEqual([expect.objectContaining({ code: "postal_code" })]);
+    expect(checkReceptionistLocation({ ...blank, postalCode: "98101 1234", countryCode: "US" }).location.postalCode).toBe("98101-1234");
+    expect(checkReceptionistLocation({ ...blank, postalCode: "sw1a 1aa", countryCode: "GB" })).toEqual({ location: expect.objectContaining({ postalCode: "SW1A 1AA" }), issues: [] });
+  });
+
+  it("takes a country from the list only, never a code Intl merely knows", () => {
+    expect(LOCATION_COUNTRY_CODES.has("XK")).toBe(true);
+    expect(LOCATION_COUNTRY_CODES.size).toBe(252);
+    for (const code of ["EU", "UN", "ZZ", "UK"]) expect(checkReceptionistLocation({ ...blank, city: "Somewhere", countryCode: code }).issues).toEqual([expect.objectContaining({ field: "countryCode", code: "country" })]);
+  });
+
+  it("normalizes postal codes per country", () => {
+    expect(normalizeLocationPostalCode(" v6c-0a1 ", "CA")).toBe("V6C 0A1");
+    expect(normalizeLocationPostalCode("98101", "US")).toBe("98101");
+    expect(normalizeLocationPostalCode("1010 ab", "NL")).toBe("1010 AB");
+  });
+});
+
+describe("a location as an address", () => {
+  it("puts the street with its number on line 1 and the unit on line 2", () => {
+    expect(locationAddress(listing)).toEqual({ line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" });
+  });
+
+  it("writes a unit of one word as Unit, and one that names its own kind as written", () => {
+    expect(locationUnitLine("PH3")).toBe("Unit PH3");
+    expect(locationUnitLine("Suite 200")).toBe("Suite 200");
+    expect(locationUnitLine("app. 1504")).toBe("app. 1504");
+    expect(locationUnitLine("#5")).toBe("#5");
+  });
+
+  it("has no street line when the street is withheld", () => {
+    expect(locationAddress({ ...blank, city: "Vancouver", postalCode: "V6C 0A1" })).toEqual({ line1: null, line2: null, city: "Vancouver", region: null, postalCode: "V6C 0A1", countryCode: "CA" });
+  });
+
+  it("names a place by its street and city, the city alone, else its postal code", () => {
+    expect(locationPlace(locationAddress(listing))).toBe("100 Sample Street, Vancouver");
+    expect(locationPlace({ line1: null, city: "Vancouver", postalCode: "V6C 0A1" })).toBe("Vancouver");
+    expect(locationPlace({ line1: null, city: null, postalCode: "V6C 0A1" })).toBe("V6C 0A1");
+    expect(locationPlace({ line1: null, city: null, postalCode: null })).toBeNull();
+  });
+
+  it("calls a location of only a country empty", () => {
+    expect(isEmptyLocation(blank)).toBe(true);
+    expect(isEmptyLocation({ ...blank, summary: "Corner unit." })).toBe(false);
+  });
+});

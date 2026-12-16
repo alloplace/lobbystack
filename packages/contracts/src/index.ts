@@ -159,6 +159,22 @@ const snapshotInfoPackageSchema = z.object({
   chatLink: z.boolean().optional(),
 });
 
+// An address in the business page's shape (PublicProfileAddress in @lobbystack/shared).
+const snapshotAddressSchema = z.object({
+  line1: z.string().nullable(),
+  line2: z.string().nullable(),
+  city: z.string().nullable(),
+  region: z.string().nullable(),
+  postalCode: z.string().nullable(),
+  countryCode: z.string().nullable(),
+});
+
+// Where a receptionist is (SnapshotLocation in @lobbystack/shared): its own location carries a summary.
+const snapshotLocationSchema = z.object({
+  address: snapshotAddressSchema,
+  summary: z.string().max(2_000).optional(),
+});
+
 export const snapshotSchema = z.object({
   businessId: z.guid(),
   version: z.string().min(1),
@@ -240,6 +256,7 @@ export const snapshotSchema = z.object({
     snippetIds: z.array(z.string()),
     surveyId: z.guid().optional(),
     infoPackageIds: z.array(z.guid()).max(10).optional(),
+    location: snapshotLocationSchema.optional(),
   })).optional(),
   extraKnowledgeSnippets: z.array(knowledgeSnippetSchema).optional(),
   knowledgeDocuments: z.array(z.object({
@@ -250,8 +267,11 @@ export const snapshotSchema = z.object({
     ...audienceFields,
   })).optional(),
   publicPageUrl: z.string().optional(),
+  // Locations: a stored snapshot carries the business page's address while it is published, and a cut view where its receptionist is.
+  businessAddress: snapshotAddressSchema.optional(),
+  location: snapshotLocationSchema.optional(),
   receptionist: z.object({ id: z.guid(), name: z.string(), description: z.string(), isDefault: z.boolean() }).optional(),
-  otherReceptionists: z.array(z.object({ name: z.string(), description: z.string(), pageUrl: z.string().optional() })).optional(),
+  otherReceptionists: z.array(z.object({ name: z.string(), description: z.string(), pageUrl: z.string().optional(), place: z.string().optional() })).optional(),
   moreReceptionists: z.number().int().nonnegative().optional(),
   // Surveys: a stored snapshot carries each running survey once, and a cut view the one its receptionist runs.
   surveys: z.array(snapshotSurveySchema).optional(),

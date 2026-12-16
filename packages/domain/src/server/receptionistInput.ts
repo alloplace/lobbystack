@@ -1,18 +1,27 @@
 import {
+  checkReceptionistLocation,
+  isEmptyLocation,
   isReceptionistHandle,
   isRuntimeLocale,
   isUuid,
   receptionistKnowledgeScopes,
+  receptionistLocationPatchSchema,
   receptionistStatuses,
   MAX_RECEPTIONISTS_PER_REQUEST,
   RECEPTIONIST_DESCRIPTION_MAX_LENGTH,
   RECEPTIONIST_HANDLE_MAX_LENGTH,
+  RECEPTIONIST_LOCATION_FIELDS,
+  RECEPTIONIST_LOCATION_SUMMARY_MAX_TOKENS,
   RECEPTIONIST_NAME_MAX_LENGTH,
   type ReceptionistKnowledgeScope,
+  type ReceptionistLocationFields,
+  type ReceptionistLocationIssue,
+  type ReceptionistLocationPatch,
   type ReceptionistStatus,
   type RuntimeLocale,
 } from "@lobbystack/shared";
 
+import { countKnowledgeTokens } from "../knowledgeRanking";
 import { failure, isRecord } from "./requestHelpers";
 
 // What the Receptionists page and its routes send, read before any database
@@ -32,6 +41,8 @@ export type ReceptionistCreateInput = {
   knowledgeScope?: ReceptionistKnowledgeScope | undefined;
   listed?: boolean | undefined;
   copyFromId?: string | null | undefined;
+  /** Where it is (readReceptionistLocation); left out or null gives it none. */
+  location?: ReceptionistLocationPatch | null | undefined;
 };
 
 /** Fields the Receptionists page changes; AI settings change the rest (saveReceptionistProfileInTransaction). */
@@ -42,6 +53,8 @@ export type ReceptionistIdentityPatch = {
   locale?: RuntimeLocale | null;
   knowledgeScope?: ReceptionistKnowledgeScope;
   listed?: boolean;
+  /** Its whole location, which replaces the stored one; null removes it. */
+  location?: ReceptionistLocationPatch | null;
 };
 
 function readName(value: unknown): string {
@@ -78,6 +91,57 @@ function readScope(value: unknown): ReceptionistKnowledgeScope {
   return value as ReceptionistKnowledgeScope;
 }
 
+/**
+ * What keeps a location from being saved: the shared checks
+ * (checkReceptionistLocation), and a summary over 1,000 tokens by the
+ * knowledge search's estimate, which bounds its room in a call's instructions
+ * in every language. The location comes back in its stored spelling.
+ */
+export function receptionistLocationIssues(fields: ReceptionistLocationFields): { location: ReceptionistLocationFields; issues: ReceptionistLocationIssue[] } {
+  const checked = checkReceptionistLocation(fields);
+  if (checked.location.summary && countKnowledgeTokens(checked.location.summary) > RECEPTIONIST_LOCATION_SUMMARY_MAX_TOKENS) {
+    checked.issues.push({ field: "summary", code: "summary_tokens", message: "About this location is too long for calls. Shorten it: it fits about 2,000 characters of English, fewer in some languages." });
+  }
+  return checked;
+}
+
+/** The refusal for a location's issue, coded location_<issue> so the dialog can mark the field. */
+export function receptionistLocationRefusal(issue: ReceptionistLocationIssue): Error {
+  return failure(issue.message, 400, `location_${issue.code}`);
+}
+
+/**
+ * Reads a location change, the v1 API's or the dialog's: each field sent
+ * replaces the stored one and null clears it. Throws a 400 coded
+ * invalid_location naming the first field that isn't text within its length.
+ */
+export function readReceptionistLocationPatch(value: unknown): ReceptionistLocationPatch {
+  if (!isRecord(value)) throw failure("location must be an object.", 400, "invalid_location");
+  const parsed = receptionistLocationPatchSchema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  const [issue] = parsed.error.issues;
+  throw failure(`location${issue?.path.length ? `.${issue.path.join(".")}` : ""}: ${issue?.message ?? "Check the location."}`, 400, "invalid_location");
+}
+
+/**
+ * Reads the dialog's Location section: every field, or null for none. A field
+ * left out is cleared, so the section replaces the stored location, and an
+ * empty section, or one with only its country, is no location. Throws a 400
+ * coded location_<issue> for a location that can't be saved; one without a
+ * country is checked again on save, with the business page's.
+ */
+export function readReceptionistLocation(value: unknown): ReceptionistLocationPatch | null {
+  if (value === null) return null;
+  const patch = readReceptionistLocationPatch(value);
+  const whole = Object.fromEntries(RECEPTIONIST_LOCATION_FIELDS.map((field) => [field, patch[field] ?? null])) as Omit<ReceptionistLocationFields, "countryCode"> & { countryCode: string | null };
+  if (isEmptyLocation(whole)) return null;
+  const { countryCode, ...rest } = whole;
+  if (!countryCode) return rest;
+  const { location, issues } = receptionistLocationIssues({ ...rest, countryCode });
+  if (issues[0]) throw receptionistLocationRefusal(issues[0]);
+  return location;
+}
+
 function readBoolean(value: unknown, field: string): boolean {
   if (typeof value !== "boolean") throw failure(`${field} must be true or false.`, 400, `invalid_${field}`);
   return value;
@@ -96,10 +160,11 @@ export function readReceptionistCreateInput(body: unknown): ReceptionistCreateIn
     if (!isUuid(body.copyFromId)) throw failure("copyFromId must be a receptionist id.", 400, "invalid_copy_from");
     input.copyFromId = body.copyFromId.toLowerCase();
   }
+  if (body.location !== undefined) input.location = readReceptionistLocation(body.location);
   return input;
 }
 
-/** Reads the body that changes a receptionist's name, page address, language, knowledge or listing. */
+/** Reads the body that changes a receptionist's name, page address, language, knowledge, listing or location. */
 export function readReceptionistIdentityPatch(body: unknown): ReceptionistIdentityPatch {
   if (!isRecord(body)) throw failure("A receptionist object is required.", 400, "invalid_body");
   const patch: ReceptionistIdentityPatch = {};
@@ -109,6 +174,7 @@ export function readReceptionistIdentityPatch(body: unknown): ReceptionistIdenti
   if (body.locale !== undefined) patch.locale = readLocale(body.locale);
   if (body.knowledgeScope !== undefined) patch.knowledgeScope = readScope(body.knowledgeScope);
   if (body.listed !== undefined) patch.listed = readBoolean(body.listed, "listed");
+  if (body.location !== undefined) patch.location = readReceptionistLocation(body.location);
   if (!Object.keys(patch).length) throw failure("Send at least one field to change.", 400, "invalid_body");
   return patch;
 }
