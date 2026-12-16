@@ -443,6 +443,7 @@
     "sign": {
       "defaultMessage": "Imate pitanja?\nPitajte nas bilo kada.",
       "defaultMessageFor": "Imate pitanja?\nObratite se: {{name}}.",
+      "defaultMessageAt": "Pitanja o adresi {{street}}?\nObratite se: {{name}}.",
       "scanChat": "Skenirajte i pišite nam",
       "scanChatWith": "Skenirajte i pišite: {{name}}",
       "scanPage": "Skenirajte i posetite našu stranicu",

@@ -104,6 +104,10 @@ describe("a location as an address", () => {
     expect(locationUnitLine("Suite 200")).toBe("Suite 200");
     expect(locationUnitLine("app. 1504")).toBe("app. 1504");
     expect(locationUnitLine("#5")).toBe("#5");
+    // A page names the unit in its own language; a unit typed with its word stays as typed.
+    const french = (unit: string) => `Unité ${unit}`;
+    expect(locationUnitLine("1504", french)).toBe("Unité 1504");
+    expect(locationUnitLine("bureau 200", french)).toBe("bureau 200");
   });
 
   it("has no street line when the street is withheld", () => {

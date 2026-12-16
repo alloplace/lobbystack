@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 
 import { auditLogs, businessPublicProfiles, enqueueOutbox, receptionistLocations, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, RECEPTIONIST_LOCATION_FIELDS, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
+import { isUuid, locationAddress, RECEPTIONIST_LOCATION_FIELDS, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
 
 import { receptionistLocationIssues, receptionistLocationRefusal } from "./receptionistInput";
 import { failure } from "./requestHelpers";
@@ -53,6 +53,16 @@ export async function loadReceptionistLocationsInTransaction(tx: DatabaseTransac
   const rows = await tx.select(columns).from(receptionistLocations)
     .where(and(eq(receptionistLocations.businessId, input.businessId), input.receptionistIds ? inArray(receptionistLocations.receptionistId, [...input.receptionistIds]) : undefined));
   return new Map(rows.map((row) => [row.receptionistId, locationOf(row)]));
+}
+
+/** Each receptionist's own street with its number, for the QR signs that name it; only locations with a street. */
+export async function receptionistStreetsInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<Map<string, string>> {
+  const streets = new Map<string, string>();
+  for (const [receptionistId, location] of await loadReceptionistLocationsInTransaction(tx, input)) {
+    const street = locationAddress(location).line1;
+    if (street) streets.set(receptionistId, street);
+  }
+  return streets;
 }
 
 /** One receptionist's location, or null when it has none. */

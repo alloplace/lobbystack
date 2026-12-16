@@ -442,6 +442,7 @@
     "sign": {
       "defaultMessage": "Questions?\nAsk us any time.",
       "defaultMessageFor": "Questions?\nAsk {{name}}.",
+      "defaultMessageAt": "Questions about {{street}}?\nAsk {{name}}.",
       "scanChat": "Scan to chat with us",
       "scanChatWith": "Scan to chat with {{name}}",
       "scanPage": "Scan to visit our page",

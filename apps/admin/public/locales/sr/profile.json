@@ -4,7 +4,8 @@
     "titleNoCity": "{{name}} · {{category}}",
     "titleNoCategory": "{{name}} · {{city}}",
     "description": "Radno vreme, usluge i kontakt podaci za {{name}}.",
-    "receptionistTitle": "{{receptionist}} · {{title}}"
+    "receptionistTitle": "{{receptionist}} · {{title}}",
+    "receptionistTitleAt": "{{receptionist}}, {{street}} · {{title}}"
   },
   "preview": {
     "banner": "Ova stranica nije objavljena. Vidi je samo Vaš tim.",
@@ -75,7 +76,8 @@
     "title": "Lokacija i kontakt",
     "contactTitle": "Kontakt",
     "openInMaps": "Otvori u Mapama",
-    "map": "Mapa: {{address}}"
+    "map": "Mapa: {{address}}",
+    "unit": "Jedinica {{unit}}"
   },
   "footer": {
     "disclosure": "Na pozive i poruke za {{name}} odgovara AI recepcioner.",
@@ -87,7 +89,7 @@
   "receptionists": {
     "label": "Razgovarate sa",
     "choose": "Izaberite s kim razgovarate",
-    "search": "Pretražite po imenu ili temi",
+    "search": "Pretražite po imenu, mestu ili temi",
     "noMatches": "Nema rezultata.",
     "current": "Sada"
   },

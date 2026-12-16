@@ -213,7 +213,8 @@ function QrCodeStudio({ view, businessId, canManage }: { view: PublicProfileSett
   // "Open page" goes straight to the page the code opens now, so checking it doesn't count as a scan.
   const destination = link ? `${origin}${receptionistPagePath(view.slug, opens && !opens.isDefault ? opens.handle : null)}` : view.url;
   const drawing = useMemo(() => drawQrCode(signUrl, { mark: chosenMark, name: branding.appName, nameWidthEm: plate(branding.appName, 1) }), [signUrl, chosenMark, branding.appName, plate]);
-  const message = typed ?? (personal ? signT("qrCode.sign.defaultMessageFor", { name: personal.name }) : signT("qrCode.sign.defaultMessage"));
+  // A receptionist with a street of its own, such as a listing, has the street on its sign.
+  const message = typed ?? (personal ? (personal.street ? signT("qrCode.sign.defaultMessageAt", { name: personal.name, street: personal.street }) : signT("qrCode.sign.defaultMessageFor", { name: personal.name })) : signT("qrCode.sign.defaultMessage"));
   const chat = Boolean(view.settings.widgetKeyId) && view.widgetKeys.some((key) => key.id === view.settings.widgetKeyId);
   const scanLine = chat ? (personal ? signT("qrCode.sign.scanChatWith", { name: personal.name }) : signT("qrCode.sign.scanChat")) : signT("qrCode.sign.scanPage");
   const sheet = QR_SIGN_SHEETS[size];

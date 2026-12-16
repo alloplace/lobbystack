@@ -4,7 +4,8 @@
     "titleNoCity": "{{name}} · {{category}}",
     "titleNoCategory": "{{name}} · {{city}}",
     "description": "Horario, servicios y datos de contacto de {{name}}.",
-    "receptionistTitle": "{{receptionist}} · {{title}}"
+    "receptionistTitle": "{{receptionist}} · {{title}}",
+    "receptionistTitleAt": "{{receptionist}}, {{street}} · {{title}}"
   },
   "preview": {
     "banner": "Esta página no está publicada. Solo su equipo puede verla.",
@@ -75,7 +76,8 @@
     "title": "Ubicación y contacto",
     "contactTitle": "Contacto",
     "openInMaps": "Abrir en Maps",
-    "map": "Mapa: {{address}}"
+    "map": "Mapa: {{address}}",
+    "unit": "Unidad {{unit}}"
   },
   "footer": {
     "disclosure": "Las llamadas y los chats de {{name}} los atiende una recepcionista con IA.",
@@ -87,7 +89,7 @@
   "receptionists": {
     "label": "Estás hablando con",
     "choose": "Elige con quién hablar",
-    "search": "Busca por nombre o por tema",
+    "search": "Busca por nombre, lugar o tema",
     "noMatches": "No hay resultados.",
     "current": "Ahora"
   },

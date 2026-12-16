@@ -39,9 +39,11 @@ const BUSINESS_ID = "11111111-1111-4111-8111-111111111111";
 const WIDGET_KEY_ID = "22222222-2222-4222-8222-222222222222";
 const KITSILANO_ID = "44444444-4444-4444-8444-444444444444";
 
-const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true };
-const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", isDefault: false };
-const BILLING: PublicProfileReceptionist = { name: "Billing", description: "Invoices and insurance claims", handle: "billing", isDefault: false };
+const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true, place: null };
+const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", isDefault: false, place: null };
+const BILLING: PublicProfileReceptionist = { name: "Billing", description: "Invoices and insurance claims", handle: "billing", isDefault: false, place: null };
+// Kitsilano with a location of its own: the page's address is that location.
+const LOCATED = { receptionist: { ...KITSILANO, place: "100 Sample Street, Vancouver" }, address: { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" }, addressUnit: "1504" };
 
 function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusinessProfile {
   return {
@@ -53,6 +55,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     timezone: "America/Toronto",
     defaultLocale: "en",
     address: { line1: "123 Main St", line2: null, city: "Toronto", region: "ON", postalCode: "M5V 2T6", countryCode: "CA" },
+    addressUnit: null,
     showMap: true,
     phone: "+16045550188",
     email: null,
@@ -128,6 +131,17 @@ describe("a receptionist's page", () => {
     const html = await render();
     expect(html).toContain("Call Kitsilano clinic");
     expect(html).not.toContain("/embed.js");
+  });
+
+  it("shows the receptionist's own address, its unit in the page's language, with search data for it", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page(LOCATED));
+    const html = await render();
+    expect(html).toContain('<span class="block">100 Sample Street</span><span class="block">Unit 1504</span><span class="block">Vancouver, BC V6C 0A1</span>');
+    const data = JSON.parse(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/.exec(html)![1]!);
+    expect(data).toMatchObject({ "@type": "LocalBusiness", name: "Acme Dental", url: "https://app.example.com/profile/acme-dental/kitsilano", address: { streetAddress: "100 Sample Street, Unit 1504", addressLocality: "Vancouver", postalCode: "V6C 0A1" } });
+
+    mocks.requestHeaders = new Headers({ "x-lobbystack-locale": "fr", "x-lobbystack-locale-source": "header" });
+    expect(await render()).toContain('<span class="block">Unité 1504</span>');
   });
 
   it("leaves the search engines' business summary to the business page", async () => {
@@ -263,6 +277,11 @@ describe("metadata", () => {
       robots: { index: true, follow: true },
       openGraph: { url: "https://app.example.com/profile/acme-dental/kitsilano" },
     });
+  });
+
+  it("puts the street of the receptionist's own location in the title", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page(LOCATED));
+    expect(await generateMetadata(params())).toMatchObject({ title: "Kitsilano clinic, 100 Sample Street · Acme Dental · Dentist in Vancouver" });
   });
 
   it("keeps the receptionist's stored handle in its address", async () => {

@@ -4,7 +4,8 @@
     "titleNoCity": "{{name}} · {{category}}",
     "titleNoCategory": "{{name}} · {{city}}",
     "description": "Hours, services and contact details for {{name}}.",
-    "receptionistTitle": "{{receptionist}} · {{title}}"
+    "receptionistTitle": "{{receptionist}} · {{title}}",
+    "receptionistTitleAt": "{{receptionist}}, {{street}} · {{title}}"
   },
   "preview": {
     "banner": "This page isn't published. Only your team can see it.",
@@ -75,7 +76,8 @@
     "title": "Location and contact",
     "contactTitle": "Contact",
     "openInMaps": "Open in Maps",
-    "map": "Map of {{address}}"
+    "map": "Map of {{address}}",
+    "unit": "Unit {{unit}}"
   },
   "footer": {
     "disclosure": "{{name}}'s calls and chats are answered by an AI receptionist.",
@@ -87,7 +89,7 @@
   "receptionists": {
     "label": "You're talking to",
     "choose": "Choose who to talk to",
-    "search": "Search by name or what they help with",
+    "search": "Search by name, place or what they help with",
     "noMatches": "Nobody matches that.",
     "current": "Talking now"
   },

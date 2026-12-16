@@ -2,12 +2,13 @@ import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { auditLogs, businesses, businessHours, businessMemberships, businessPublicProfiles, closures, enqueueOutbox, phoneNumbers, receptionistProfiles, services, widgetKeys, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isReceptionistHandle, normalizeBookingMode, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ServiceNameLocale } from "@lobbystack/shared";
+import { isReceptionistHandle, locationAddress, locationPlace, normalizeBookingMode, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale } from "@lobbystack/shared";
 
 import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
 import type { DomainContext } from "./context";
 import { candidateStartTimes } from "./receptionistActions";
+import { loadReceptionistLocationsInTransaction } from "./receptionistLocations";
 import { schedulerRoute } from "./schedulers/access";
 import { schedulerOpenings } from "./schedulers/booking";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
@@ -46,6 +47,8 @@ export type PublicProfileReceptionist = {
   /** Its page under the business page; null for the default receptionist, whose page is the business page. */
   handle: string | null;
   isDefault: boolean;
+  /** Where it is, from its own location: the street and city, the city, else the postal code. Null without one. */
+  place: string | null;
 };
 
 /** Everything the public page shows. A field an owner switched off is null. */
@@ -59,8 +62,14 @@ export type PublicBusinessProfile = {
   timezone: string;
   /** The page's language nearest the business's default customer language: English unless the page is translated into it. */
   defaultLocale: InterfaceLocale;
-  /** Null when no part of the address is set. */
+  /**
+   * The answering receptionist's own location, else the business page's
+   * address; null when no part of it is set. About this location is for the
+   * AI alone and never reaches a page.
+   */
   address: PublicProfileAddress | null;
+  /** The unit of the receptionist's own address, as typed, for the page to write in its language (locationUnitLine); null when the address isn't a receptionist's or has no unit on a street. */
+  addressUnit: string | null;
   /** Whether the owner shows a map of the address. */
   showMap: boolean;
   /** The number callers reach the receptionist on, in E.164. */
@@ -135,6 +144,8 @@ export type PublicProfileReceptionistRow = {
   bookingMode: string;
   transferMode: string;
   transferNumber: string | null;
+  /** Its own location, if it has one. */
+  location: ReceptionistLocationFields | null;
 };
 
 /** The rows the page is built from, read under the business's own RLS context. */
@@ -161,8 +172,10 @@ export type PublicProfileRows = {
 export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: Date; nextOpening?: PublicProfileOpening | null }): PublicBusinessProfile {
   const { profile } = rows;
   const address = addressOf(profile);
-  const named = (row: PublicProfileReceptionistRow): PublicProfileReceptionist => ({ name: row.name, description: row.description, handle: row.isDefault ? null : row.handle, isDefault: row.isDefault });
+  const named = (row: PublicProfileReceptionistRow): PublicProfileReceptionist => ({ name: row.name, description: row.description, handle: row.isDefault ? null : row.handle, isDefault: row.isDefault, place: row.location ? locationPlace(locationAddress(row.location)) : null });
   const answering = rows.receptionists.find((row) => (rows.pageReceptionistId ? row.id === rows.pageReceptionistId : row.isDefault));
+  // The page's receptionist's own location, else the business page's address: the business page is the default receptionist's.
+  const own = answering?.location ?? null;
   // The default receptionist is always a choice; others when they are listed, active and have a page.
   const choices = rows.receptionists.filter((row) => row.isDefault || (row.listed && row.status === "active" && row.handle));
   const lookahead = input.now.getTime() + CLOSURE_LOOKAHEAD_DAYS * 86_400_000;
@@ -174,7 +187,8 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
     description: profile.description,
     timezone: rows.business.timezone,
     defaultLocale: normalizeInterfaceLocale(rows.business.defaultLocale) ?? "en",
-    address: Object.values(address).some(Boolean) ? address : null,
+    address: own ? locationAddress(own) : Object.values(address).some(Boolean) ? address : null,
+    addressUnit: own?.streetName && own.unitNumber ? own.unitNumber : null,
     showMap: profile.showMap,
     phone: profile.showPhone ? rows.phone : null,
     email: profile.publicEmail,
@@ -222,7 +236,7 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   const [business] = await tx.select({ slug: businesses.slug, name: businesses.name, timezone: businesses.timezone, defaultLocale: businesses.defaultLocale, websiteUrl: businesses.websiteUrl, summary: businesses.summary, summarySource: businesses.summarySource }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
   if (!business) return null;
   const [profile] = await tx.select().from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, businessId)).limit(1);
-  const receptionists = await tx.select({
+  const profiles = await tx.select({
     id: receptionistProfiles.id,
     name: receptionistProfiles.name,
     description: receptionistProfiles.description,
@@ -236,6 +250,8 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   }).from(receptionistProfiles)
     .where(and(eq(receptionistProfiles.businessId, businessId), isNull(receptionistProfiles.archivedAt)))
     .orderBy(desc(receptionistProfiles.isDefault), asc(receptionistProfiles.sortOrder), sql`lower(${receptionistProfiles.name})`, asc(receptionistProfiles.id));
+  const locations = await loadReceptionistLocationsInTransaction(tx, { businessId, receptionistIds: profiles.map((row) => row.id) });
+  const receptionists = profiles.map((row) => ({ ...row, location: locations.get(row.id) ?? null }));
   // The business page belongs to the default receptionist, a receptionist's page to it; the summary is the business's.
   const answering = receptionists.find((row) => (pageReceptionistId ? row.id === pageReceptionistId : row.isDefault));
   const receptionist = answering ? { bookingMode: answering.bookingMode, transferMode: answering.transferMode, transferNumber: answering.transferNumber } : null;

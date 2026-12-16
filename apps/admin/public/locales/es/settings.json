@@ -443,6 +443,7 @@
     "sign": {
       "defaultMessage": "¿Preguntas?\nPregúntenos cuando quiera.",
       "defaultMessageFor": "¿Preguntas?\nPregunte a {{name}}.",
+      "defaultMessageAt": "¿Preguntas sobre {{street}}?\nPregunte a {{name}}.",
       "scanChat": "Escanee para chatear con nosotros",
       "scanChatWith": "Escanee para chatear con {{name}}",
       "scanPage": "Escanee para ver nuestra página",

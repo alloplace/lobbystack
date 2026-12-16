@@ -168,10 +168,11 @@ export function isEmptyLocation(fields: Omit<ReceptionistLocationFields, "countr
 /**
  * A unit as an address line: "Unit 1504" for a unit of one word, such as 1504
  * or PH3, and the unit as written when it names its own kind or has a #, such
- * as "Suite 200", "app. 1504" or "#5".
+ * as "Suite 200", "app. 1504" or "#5". A page passes `named` to say "Unit" in
+ * its own language; prompts and the API keep the English.
  */
-export function locationUnitLine(unit: string): string {
-  return /\s|^#/.test(unit) ? unit : `Unit ${unit}`;
+export function locationUnitLine(unit: string, named: (unit: string) => string = (value) => `Unit ${value}`): string {
+  return /\s|^#/.test(unit) ? unit : named(unit);
 }
 
 /**

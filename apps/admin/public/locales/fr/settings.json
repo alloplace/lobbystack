@@ -443,6 +443,7 @@
     "sign": {
       "defaultMessage": "Des questions?\nNous répondons en tout temps.",
       "defaultMessageFor": "Des questions?\nDemandez à {{name}}.",
+      "defaultMessageAt": "Des questions sur {{street}}?\nDemandez à {{name}}.",
       "scanChat": "Scannez pour discuter avec nous",
       "scanChatWith": "Scannez pour discuter avec {{name}}",
       "scanPage": "Scannez pour voir notre page",
