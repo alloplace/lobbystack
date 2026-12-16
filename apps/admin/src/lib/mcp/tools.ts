@@ -7,11 +7,13 @@ import {
   createAppointmentForApi,
   createContactForApi,
   createKnowledgeEntryForApi,
+  deleteReceptionistHoursForApi,
   getAppointmentForApi,
   getAvailabilityForApi,
   getBusinessForApi,
   getCallForApi,
   getContactForApi,
+  getReceptionistHoursForApi,
   listAppointmentsForApi,
   listCallsForApi,
   listContactsForApi,
@@ -21,6 +23,7 @@ import {
   listStaffForApi,
   listUnansweredQuestionsForApi,
   PublicApiError,
+  replaceReceptionistHoursForApi,
   rescheduleAppointmentForApi,
   updateBusinessForApi,
   updateContactForApi,
@@ -47,6 +50,8 @@ import {
   apiKnowledgeEntrySchema,
   apiMessageSchema,
   apiPageSchema,
+  apiReceptionistHoursSchema,
+  apiReceptionistHoursUpdateSchema,
   apiReceptionistLocationSchema,
   apiReceptionistLocationUpdateSchema,
   apiReceptionistProfileSchema,
@@ -96,6 +101,9 @@ export const mcpOperations = {
   createKnowledgeEntryForApi,
   listReceptionistsForApi,
   updateReceptionistLocationForApi,
+  getReceptionistHoursForApi,
+  replaceReceptionistHoursForApi,
+  deleteReceptionistHoursForApi,
   listUnansweredQuestionsForApi,
   answerUnansweredQuestionForApi,
 };
@@ -229,7 +237,7 @@ export const mcpTools: McpTool[] = [
   tool({
     name: "list_receptionists",
     title: "List receptionists",
-    description: "Lists the business's AI receptionists that aren't archived, the default first: each one's id, name, description, status (active or paused), language, its own location if it has one, and how many phone numbers, website widgets and QR links open it. A business with one receptionist lists just the default. Pass an id as receptionist_id to list_calls, list_messages or list_questions, or in receptionist_ids to add_knowledge or answer_question.",
+    description: "Lists the business's AI receptionists that aren't archived, the default first: each one's id, name, description, status (active or paused), language, its own location if it has one, its own opening hours (hours, null when it keeps the business's), and how many phone numbers, website widgets and QR links open it. A business with one receptionist lists just the default. Pass an id as receptionist_id to list_calls, list_messages or list_questions, or in receptionist_ids to add_knowledge or answer_question.",
     operation: "listReceptionists",
     annotations: readOnly,
     inputSchema: z.object({}),
@@ -264,6 +272,25 @@ export const mcpTools: McpTool[] = [
     }),
     outputSchema: contractSchema(apiReceptionistLocationSchema),
     run: async ({ context, caller, operations }, input) => await operations.updateReceptionistLocationForApi(context, caller, input.receptionist_id, contractBody(apiReceptionistLocationUpdateSchema, locationBody(input))),
+  }),
+  tool({
+    name: "update_receptionist_hours",
+    title: "Replace a receptionist's opening hours",
+    description: "Gives a receptionist opening hours of its own, replacing its whole week, such as a store open on Saturdays that the office isn't. Its calls and chats then say it is open by these hours, and the appointments they book must fit them. Send every window it should be open; a day you leave out is closed for it. An empty list takes its own hours away, so it keeps the business's again. The default receptionist always keeps the business's hours: change those with update_business_hours. Times are in the business time zone. Read each receptionist's hours with list_receptionists first, and confirm the week with the owner before you change it. Returns the hours it answers by, with own false when they are the business's.",
+    operation: "replaceReceptionistHours",
+    annotations: updates,
+    inputSchema: z.object({
+      receptionist_id: uuid("receptionist").describe("The receptionist, from list_receptionists."),
+      hours: z.array(hoursWindowInput).max(28).describe("One entry per opening window. A day with a break, such as lunch, has two entries. An empty list gives it the business's hours again."),
+    }),
+    outputSchema: contractSchema(apiReceptionistHoursSchema),
+    run: async ({ context, caller, operations }, input) => {
+      if (!input.hours.length) {
+        await operations.deleteReceptionistHoursForApi(context, caller, input.receptionist_id);
+        return await operations.getReceptionistHoursForApi(context, caller, input.receptionist_id);
+      }
+      return await operations.replaceReceptionistHoursForApi(context, caller, input.receptionist_id, contractBody(apiReceptionistHoursUpdateSchema, { hours: input.hours }));
+    },
   }),
   tool({
     name: "list_services",

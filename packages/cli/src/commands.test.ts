@@ -796,6 +796,53 @@ describe("receptionist locations", () => {
   });
 });
 
+describe("receptionist opening hours", () => {
+  const receptionistId = "7c1e0c52-6f0b-4a56-9d0e-2f5b8a1c3d4e";
+  const path = `/api/v1/receptionists/${receptionistId}/hours`;
+
+  it("shows the week a receptionist answers by, and says whether it's its own", async () => {
+    const own = fakeApi({ [`GET ${path}`]: { body: { data: { own: true, hours: [{ day: "saturday", open: "10:00", close: "14:00" }] } } } });
+    const result = await runCli(["receptionists", "hours", receptionistId], { fetch: own.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(result.out).toMatch(/^Its own opening hours\.\n/);
+    expect(result.out).toMatch(/saturday\s+10:00-14:00/);
+    expect(result.out).toMatch(/monday\s+closed/);
+    const business = fakeApi({ [`GET ${path}`]: { body: { data: { own: false, hours: week } } } });
+    expect((await runCli(["receptionists", "hours", receptionistId], { fetch: business.fetch })).out).toMatch(/^The business's opening hours: it has none of its own\.\n/);
+    expect(JSON.parse((await runCli(["receptionists", "hours", receptionistId, "--json"], { fetch: business.fetch })).out)).toEqual({ own: false, hours: week });
+    expect((await runCli(["receptionists", "hours", "front-desk"], { fetch: business.fetch })).code).toBe(exitCodes.invalid);
+  });
+
+  it("changes only the days named, starting from the week it answers by, and sends the whole week", async () => {
+    const api = fakeApi({
+      [`GET ${path}`]: { body: { data: { own: false, hours: week } } },
+      [`PATCH ${path}`]: (request) => ({ body: { data: { own: true, hours: (request.body as { hours: unknown }).hours } } }),
+    });
+    const result = await runCli(["receptionists", "set-hours", receptionistId, "--monday", "closed", "--tuesday", "closed", "--sunday", "12:00-16:00"], { fetch: api.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(api.sent[1]).toMatchObject({ method: "PATCH", path, body: { hours: [
+      { day: "sunday", open: "12:00", close: "16:00" },
+      { day: "saturday", open: "10:00", close: "14:00" },
+    ] } });
+    expect(result.out).toMatch(/^Its own opening hours\.\n/);
+    expect(result.out).toMatch(/sunday\s+12:00-16:00/);
+    // Every day closed isn't a week of its own: the business's hours come back with remove-hours.
+    const closed = await runCli(["receptionists", "set-hours", receptionistId, "--monday", "closed", "--tuesday", "closed", "--saturday", "closed"], { fetch: api.fetch });
+    expect(closed).toMatchObject({ code: exitCodes.invalid, err: expect.stringContaining(`lobbystack receptionists remove-hours ${receptionistId}`) });
+    expect(api.sent.filter((request) => request.method === "PATCH")).toHaveLength(1);
+    expect((await runCli(["receptionists", "set-hours", receptionistId, "--monday", "9-5"], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+    expect((await runCli(["receptionists", "set-hours", receptionistId], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+    expect((await runCli(["receptionists", "set-hours", "--monday", "09:00-17:00"], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+  });
+
+  it("gives a receptionist the business's hours again", async () => {
+    const api = fakeApi({ [`DELETE ${path}`]: { body: { data: { id: receptionistId, deleted: true } } } });
+    const result = await runCli(["receptionists", "remove-hours", receptionistId], { fetch: api.fetch });
+    expect(result).toMatchObject({ code: exitCodes.ok, out: `Removed the opening hours of ${receptionistId}. It answers by the business's hours again.` });
+    expect(api.sent[0]).toMatchObject({ method: "DELETE", path });
+  });
+});
+
 describe("packages", () => {
   const packageId = "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f";
   const emailId = "3d4e5f6a-7b8c-4d9e-8f0a-2b3c4d5e6f7a";

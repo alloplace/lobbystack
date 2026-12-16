@@ -1,3 +1,4 @@
+import { NO_LISTING_DETAILS } from "@lobbystack/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { asJson, receptionistView } from "@/lib/receptionist-testing";
@@ -54,7 +55,7 @@ describe("changing a receptionist", () => {
 
   it("saves its location in the stored spelling, or removes it with null", async () => {
     expect((await send("PATCH", { location: { streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: "bc", postalCode: "v5k 1a1", countryCode: "CA", summary: "  Corner unit.  " } })).status).toBe(200);
-    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: { unitNumber: null, streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: "BC", postalCode: "V5K 1A1", countryCode: "CA", summary: "Corner unit." } } });
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: { unitNumber: null, streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: "BC", postalCode: "V5K 1A1", countryCode: "CA", summary: "Corner unit.", ...NO_LISTING_DETAILS } } });
     expect((await send("PATCH", { location: null })).status).toBe(200);
     expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: null } });
   });

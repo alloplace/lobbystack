@@ -14,6 +14,7 @@ import {
   receptionistsAreListings,
   receptionistUpgrade,
   type BillingPlanSlug,
+  type HoursWindow,
   type ReceptionistKnowledgeScope,
   type ReceptionistStatus,
   type ReceptionistUpgrade,
@@ -22,6 +23,7 @@ import {
 import type { DomainContext } from "./context";
 import { applyReceptionistWebsiteRulesInTransaction } from "./knowledgeAudience";
 import { receptionistLocationRefusal, type ReceptionistCreateInput, type ReceptionistIdentityPatch } from "./receptionistInput";
+import { loadReceptionistHoursInTransaction } from "./receptionistHours";
 import { deleteReceptionistLocationInTransaction, loadReceptionistLocationsInTransaction, saveReceptionistLocationInTransaction, type ReceptionistLocation } from "./receptionistLocations";
 import { loadReceptionistView, type ReceptionistView } from "./receptionistProfile";
 import { failure, isUniqueViolation } from "./requestHelpers";
@@ -64,6 +66,8 @@ export type ReceptionistListItem = ReceptionistChoice & {
   entryLinks: number;
   /** Where it is, or null when it uses the business page's address. */
   location: ReceptionistLocation | null;
+  /** Its own opening hours, or null when it keeps the business's, as the default always does. */
+  hours: HoursWindow[] | null;
 };
 
 export type ReceptionistListView = "current" | "archived";
@@ -237,8 +241,9 @@ export async function listReceptionistsInTransaction(
     archived: sql<number>`count(*) filter (where ${receptionistProfiles.archivedAt} is not null)::int`,
   }).from(receptionistProfiles).where(eq(receptionistProfiles.businessId, input.businessId));
   const locations = await loadReceptionistLocationsInTransaction(tx, { businessId: input.businessId, receptionistIds: rows.map((row) => row.id) });
+  const ownHours = await loadReceptionistHoursInTransaction(tx, { businessId: input.businessId, receptionistIds: rows.filter((row) => !row.isDefault).map((row) => row.id) });
   return {
-    receptionists: rows.map((row) => ({ ...row, location: locations.get(row.id) ?? null })),
+    receptionists: rows.map((row) => ({ ...row, location: locations.get(row.id) ?? null, hours: ownHours.get(row.id) ?? null })),
     total: matching?.total ?? 0,
     page,
     pageSize,

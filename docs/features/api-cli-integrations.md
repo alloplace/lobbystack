@@ -7,7 +7,7 @@ Everything an owner does in the dashboard, a program can do through the v1 HTTP 
 | Piece | Where | What it is |
 | --- | --- | --- |
 | v1 API | `/api/v1/...` | 148 operations on `main` and 157 on `develop/locations`, all listed in one registry, `packages/shared/src/publicApi/operations.ts`, which also produces the OpenAPI file (`pnpm api:openapi`). |
-| MCP server | `/api/mcp` | 21 tools for AI assistants over Streamable HTTP, with an API key or OAuth; 22 on `develop/locations`. |
+| MCP server | `/api/mcp` | 21 tools for AI assistants over Streamable HTTP, with an API key or OAuth; 23 on `develop/locations`. |
 | CLI | `packages/cli`, the `lobbystack` command | Works only through the v1 API, never the database. Every v1 operation has a command. |
 | Webhooks | **Integrations > Webhooks**, or `POST /api/v1/webhooks` | Signed events (Standard Webhooks) for calls, appointments, messages and contacts, delivered by the worker. |
 

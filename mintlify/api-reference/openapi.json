@@ -2538,6 +2538,377 @@
         }
       }
     },
+    "/receptionists/{receptionist_id}/hours": {
+      "get": {
+        "operationId": "getReceptionistHours",
+        "summary": "Get a receptionist's opening hours",
+        "description": "The week its calls and chats give, its page shows and bookings from its calls and chats must fit: its own when own is true, else the business's. Archived receptionists too.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:read",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReceptionistHours"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "replaceReceptionistHours",
+        "summary": "Set a receptionist's opening hours",
+        "description": "Gives the receptionist a week of its own, replacing any it had, such as a store open on Saturdays when the office isn't. Its calls and chats then give these hours, its page shows them, and bookings from its calls and chats must fit them; dashboard and API bookings keep the business's. Windows that overlap, more than four on a day or a close before the open are a 400 naming hours in details. The default receptionist keeps the business's hours: a 409. An archived receptionist is a 409: restore it first. The same week again changes nothing. Calls and chats pick up the change once the business snapshot refreshes.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceptionistHoursUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReceptionistHours"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteReceptionistHours",
+        "summary": "Remove a receptionist's opening hours",
+        "description": "It then keeps the business's hours, as before it had its own. Removing hours it doesn't have changes nothing. An archived receptionist is a 409.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Deleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
     "/receptionists/reorder": {
       "post": {
         "operationId": "reorderReceptionists",
@@ -32371,6 +32742,51 @@
             ],
             "description": "Its own address and About this location. null: it gives the business page's address while the page is published."
           },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string",
+                      "enum": [
+                        "sunday",
+                        "monday",
+                        "tuesday",
+                        "wednesday",
+                        "thursday",
+                        "friday",
+                        "saturday"
+                      ]
+                    },
+                    "open": {
+                      "type": "string",
+                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                      "description": "Local time as 24-hour HH:MM."
+                    },
+                    "close": {
+                      "type": "string",
+                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                      "description": "Local time as 24-hour HH:MM."
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "open",
+                    "close"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One opening window on one day. A day with a break, such as lunch, has two windows. Days that are not listed are closed."
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own opening hours, in the business's time zone. null: it keeps the business's (GET /business), as the default receptionist always does."
+          },
           "archived_at": {
             "anyOf": [
               {
@@ -32409,6 +32825,7 @@
           "widget_keys",
           "entry_links",
           "location",
+          "hours",
           "archived_at",
           "created_at",
           "updated_at"
@@ -33183,6 +33600,108 @@
         },
         "additionalProperties": false,
         "description": "Changes the fields sent and keeps the rest. A location needs a street, a city or a postal code, and a unit or street number only with its street; a price needs its currency and a living area its units."
+      },
+      "ReceptionistHours": {
+        "type": "object",
+        "properties": {
+          "own": {
+            "type": "boolean",
+            "description": "true: it keeps opening hours of its own. false: it keeps the business's (GET /business), as the default receptionist always does."
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "enum": [
+                    "sunday",
+                    "monday",
+                    "tuesday",
+                    "wednesday",
+                    "thursday",
+                    "friday",
+                    "saturday"
+                  ]
+                },
+                "open": {
+                  "type": "string",
+                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "description": "Local time as 24-hour HH:MM."
+                },
+                "close": {
+                  "type": "string",
+                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "description": "Local time as 24-hour HH:MM."
+                }
+              },
+              "required": [
+                "day",
+                "open",
+                "close"
+              ],
+              "additionalProperties": false,
+              "description": "One opening window on one day. A day with a break, such as lunch, has two windows. Days that are not listed are closed."
+            },
+            "description": "The week it answers by, in the business's time zone: its own, or the business's. Days not listed are closed."
+          }
+        },
+        "required": [
+          "own",
+          "hours"
+        ],
+        "additionalProperties": false,
+        "description": "The opening hours a receptionist's calls and chats give, its page shows and bookings from its calls and chats must fit. Closures are the business's and apply to every receptionist."
+      },
+      "ReceptionistHoursUpdate": {
+        "type": "object",
+        "properties": {
+          "hours": {
+            "minItems": 1,
+            "maxItems": 28,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "enum": [
+                    "sunday",
+                    "monday",
+                    "tuesday",
+                    "wednesday",
+                    "thursday",
+                    "friday",
+                    "saturday"
+                  ]
+                },
+                "open": {
+                  "type": "string",
+                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "description": "Local time as 24-hour HH:MM."
+                },
+                "close": {
+                  "type": "string",
+                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "description": "Local time as 24-hour HH:MM."
+                }
+              },
+              "required": [
+                "day",
+                "open",
+                "close"
+              ],
+              "description": "One opening window on one day. A day with a break, such as lunch, has two windows. Days that are not listed are closed."
+            },
+            "description": "Replaces its whole week. Omit a day to close it. Send two windows for a day with a break. Windows on the same day can't overlap, and a day has at most four. To give it the business's hours again, DELETE them."
+          }
+        },
+        "required": [
+          "hours"
+        ],
+        "additionalProperties": false,
+        "description": "A receptionist's own week, such as a store open on Saturdays when the office isn't. The default receptionist keeps the business's hours, so it can't have its own."
       },
       "QrLink": {
         "type": "object",

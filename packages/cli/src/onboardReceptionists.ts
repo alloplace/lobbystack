@@ -1,13 +1,15 @@
-import { apiReceptionistLocationFieldOf, checkReceptionistLocation, NO_LISTING_DETAILS, receptionistLocationFromApi, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
+import { apiReceptionistLocationFieldOf, checkReceptionistLocation, NO_LISTING_DETAILS, receptionistLocationFromApi, type ApiHoursWindow, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
 
 import { ApiError } from "./errors";
 import { nameKey } from "./manifest";
-import { apply, fail, sameName, sameValue, sendOnce, type Run } from "./onboardSteps";
+import { apply, fail, sameName, sameValue, sendOnce, sortedHours, type Run } from "./onboardSteps";
 import type { Row } from "./operations";
 
 // The manifest's receptionist and receptionists: the default receptionist's
-// settings, the others found again by name with their own settings, and each
-// one's own location (docs/features/receptionists.md#give-each-receptionist-its-location).
+// settings, the others found again by name with their own settings, each
+// one's own location (docs/features/receptionists.md#give-each-receptionist-its-location)
+// and the others' own opening hours
+// (docs/features/receptionists.md#give-a-receptionist-its-own-opening-hours).
 
 /** The default receptionist's settings, which the business's are part of, then its own location. */
 export async function syncReceptionist(run: Run): Promise<void> {
@@ -38,7 +40,8 @@ async function syncReceptionistSettings(run: Run, name: string, receptionistId: 
  * is added with its location in the same request, so a location the API
  * refuses adds neither, and where receptionists are listings one without an
  * address isn't added; one the business has gets the fields that differ, then
- * its own settings. An archived one is left as it is: restoring it is the
+ * its own settings, then its own opening hours, which POST /receptionists
+ * doesn't take. An archived one is left as it is: restoring it is the
  * owner's call. The plan's receptionists all in use waits for the paid plan
  * the manifest buys; any other refusal is reported, and the run goes on. An
  * entry named like the default receptionist is refused: it isn't one of the
@@ -51,7 +54,7 @@ export async function syncReceptionists(run: Run): Promise<void> {
     ...((await run.client.call("listReceptionists")).data as Row[]),
     ...((await run.client.call("listReceptionists", { query: { archived: true } })).data as Row[]),
   ];
-  for (const { settings, location, ...receptionist } of wanted) {
+  for (const { settings, location, hours, ...receptionist } of wanted) {
     const step = `receptionist:${nameKey(receptionist.name)}`;
     let existing = current.find((row) => sameName(row.name, receptionist.name));
     if (existing?.is_default) {
@@ -72,6 +75,7 @@ export async function syncReceptionists(run: Run): Promise<void> {
           run.log({ step: "receptionists", action: "would add", detail: receptionist.name });
           if (settings) await syncReceptionistSettings(run, receptionist.name, undefined, settings);
           if (location !== undefined) await syncLocation(run, receptionist.name, undefined, location);
+          if (hours !== undefined) await syncHours(run, receptionist.name, undefined, hours);
           continue;
         }
         // Its location goes with it, as the dialog saves its Location section: the fields with a value.
@@ -90,6 +94,7 @@ export async function syncReceptionists(run: Run): Promise<void> {
       }
       if (settings) await syncReceptionistSettings(run, receptionist.name, String(existing.id), settings);
       if (location !== undefined && !added) await syncLocation(run, receptionist.name, existing, location);
+      if (hours !== undefined) await syncHours(run, receptionist.name, existing, hours);
     } catch (error) {
       if (error instanceof ApiError && error.status === 400 && error.details.some((detail) => detail.path.startsWith("location."))) {
         delete run.state.keys[step];
@@ -155,4 +160,30 @@ async function syncLocation(run: Run, name: string, receptionist: Row | undefine
     throw error;
   }
   run.log({ step, action: current ? "updated" : "added", detail: fields });
+}
+
+/**
+ * A receptionist's own week, as the manifest gives it: replaced whole when it
+ * differs from the week it has, in any order; an empty list gives it the
+ * business's hours again. The receptionist's row, from GET /receptionists,
+ * says what it has (hours null: the business's), and is missing for one
+ * --plan would add. A week the API refuses is reported, and the run goes on.
+ */
+async function syncHours(run: Run, name: string, receptionist: Row | undefined, wanted: readonly ApiHoursWindow[]): Promise<void> {
+  const step = `hours ${name}`;
+  const current = Array.isArray(receptionist?.hours) ? sortedHours(receptionist.hours as ApiHoursWindow[]) : [];
+  const week = sortedHours(wanted);
+  if (sameValue(week, current)) return run.log({ step, action: "unchanged", detail: "" });
+  const detail = week.map((window) => `${window.day} ${window.open}-${window.close}`).join(", ");
+  if (!receptionist || run.plan) return run.log({ step, action: !week.length ? "would remove" : current.length ? "would update" : "would set", detail });
+  const receptionistId = String(receptionist.id);
+  try {
+    if (week.length) await run.client.call("replaceReceptionistHours", { params: { receptionist_id: receptionistId }, body: { hours: week } });
+    else await run.client.call("deleteReceptionistHours", { params: { receptionist_id: receptionistId } });
+  } catch (error) {
+    // The default receptionist keeps the business's hours (a 409), and a week that isn't one is a 400.
+    if (error instanceof ApiError && (error.status === 400 || error.status === 409)) return fail(run, `${name}'s hours: ${error.message}`);
+    throw error;
+  }
+  run.log({ step, action: !week.length ? "removed" : current.length ? "updated" : "set", detail });
 }

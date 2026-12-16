@@ -115,6 +115,7 @@ const samples = {
     widget_keys: 1,
     entry_links: 0,
     location: null,
+    hours: null,
     archived_at: null,
     created_at: '2026-01-12T14:00:00Z',
     updated_at: '2026-03-02T09:00:00Z',

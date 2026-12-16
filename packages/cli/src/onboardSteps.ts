@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+import { weekdays } from "@lobbystack/shared";
+
 import type { Client } from "./client";
 import { ApiError } from "./errors";
 import { nameKey, type Manifest, type ManifestFile } from "./manifest";
@@ -75,6 +77,11 @@ export type Run = {
 };
 
 export const sameName = (left: unknown, right: string) => typeof left === "string" && nameKey(left) === nameKey(right);
+
+/** Opening windows in the order the API keeps them: by day, Sunday first, then by opening time. */
+export function sortedHours<Day extends string>(hours: ReadonlyArray<{ day: Day; open: string; close: string }>): Array<{ day: Day; open: string; close: string }> {
+  return [...hours].sort((left, right) => weekdays.indexOf(left.day as never) - weekdays.indexOf(right.day as never) || left.open.localeCompare(right.open)).map(({ day, open, close }) => ({ day, open, close }));
+}
 
 export function sameValue(left: unknown, right: unknown): boolean {
   if (Array.isArray(left) && Array.isArray(right)) return left.length === right.length && left.every((item, index) => sameValue(item, right[index]));

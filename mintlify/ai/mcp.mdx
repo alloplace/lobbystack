@@ -62,8 +62,9 @@ Owners and admins see every connected assistant for the business in **Settings**
 | `get_business` | `business:read` | Business name, time zone, opening hours and booking mode |
 | `list_services` | `business:read` | Services customers can book |
 | `list_staff` | `business:read` | People who take appointments and the services they do |
-| `list_receptionists` | `business:read` | The AI receptionists that aren't archived, the default first, each with its own location if it has one |
+| `list_receptionists` | `business:read` | The AI receptionists that aren't archived, the default first, each with its own location if it has one and its own opening hours if it has them |
 | `update_business_hours` | `business:write` | Replaces the week's opening hours |
+| `update_receptionist_hours` | `business:write` | Replaces a receptionist's own week of opening hours, which its calls, chats and bookings follow; an empty week gives it the business's hours again. The default receptionist always keeps the business's |
 | `update_receptionist_location` | `business:write` | Sets a receptionist's own address and About this location, or changes some of its fields; where receptionists are listings, a listing's address and About this listing, which can be changed but not removed. It also sets a listing's details, such as `list_price` with `list_price_currency`, `standard_status` and `bedrooms_total` |
 | `list_calls` | `calls:read` | Calls newest first, filtered by start time or receptionist |
 | `get_call` | `calls:read` | One call with its transcript |
