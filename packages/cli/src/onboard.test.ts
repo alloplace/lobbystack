@@ -633,6 +633,25 @@ describe("lobbystack onboard", () => {
     expect(world.receptionists[0]!.location).toMatchObject({ city: "Toronto" });
   });
 
+  it("sends a listing's details with its address, and on later runs only the details that differ", async () => {
+    const { world, fetch } = fakeWorld();
+    const located = manifestYaml.replace("  booking_mode: request\n", "  booking_mode: request\n  location: { street_number: \"100\", street_name: Sample Street, city: Vancouver, country_code: ca, list_price: 1250000, list_price_currency: cad, standard_status: active, bedrooms_total: 2, listing_id: R0000001 }\n");
+    await writeFile(manifest, located);
+    const first = await onboard(["--yes"], fetch);
+    expect(first.code).toBe(exitCodes.ok);
+    expect(first.out).toMatch(/location Receptionist\s+added\s+street_number, street_name, city, country_code, list_price, list_price_currency, standard_status, bedrooms_total, listing_id\n/);
+    expect(world.receptionists[0]!.location).toMatchObject({ list_price: 1_250_000, list_price_currency: "CAD", standard_status: "active", bedrooms_total: 2, listing_id: "R0000001" });
+
+    // cad is the API's CAD, so a second run changes nothing.
+    world.writes.length = 0;
+    expect((await onboard([], fetch)).out).toMatch(/location Receptionist\s+unchanged/);
+    expect(world.writes.filter((write) => /location/.test(write))).toEqual([]);
+
+    await writeFile(manifest, located.replace("standard_status: active", "standard_status: closed"));
+    expect((await onboard([], fetch)).out).toMatch(/location Receptionist\s+updated\s+standard_status\n/);
+    expect(world.receptionists[0]!.location).toMatchObject({ standard_status: "closed", list_price: 1_250_000, street_name: "Sample Street" });
+  });
+
   it("says what --plan would add for a receptionist it would add, and reports one whose location the API refuses without stopping", async () => {
     const { world, fetch } = fakeWorld();
     await writeFile(manifest, manifestYaml);

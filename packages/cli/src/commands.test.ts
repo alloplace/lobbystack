@@ -775,6 +775,19 @@ describe("receptionist locations", () => {
     }
   });
 
+  it("sets a listing's details by flag, numbers as numbers, and shows those that are set", async () => {
+    const api = fakeApi({ [`PATCH /api/v1/receptionists/${receptionistId}/location`]: (request) => ({ body: { data: { ...location, ...(request.body as object) } } }) });
+    const result = await runCli(["receptionists", "set-location", receptionistId, "--list-price", "1250000", "--list-price-currency", "CAD", "--standard-status", "active", "--bedrooms-total", "2", "--living-area", "812.5", "--living-area-units", "square_feet", "--listing-id", "R0000001"], { fetch: api.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(api.sent[0]).toMatchObject({ method: "PATCH", body: { list_price: 1_250_000, list_price_currency: "CAD", standard_status: "active", bedrooms_total: 2, living_area: 812.5, living_area_units: "square_feet", listing_id: "R0000001" } });
+    expect(result.out).toMatch(/Status:\s+active\n/);
+    expect(result.out).toMatch(/Asking price:\s+CAD 1,250,000\n/);
+    expect(result.out).toMatch(/Bedrooms:\s+2\n/);
+    expect(result.out).toMatch(/Living area:\s+812\.5 square feet\n/);
+    expect(result.out).toMatch(/Listing number:\s+R0000001\n/);
+    expect(result.out).not.toMatch(/Bathrooms|Year built/);
+  });
+
   it("removes a location and says what the receptionist gives instead", async () => {
     const api = fakeApi({ [`DELETE /api/v1/receptionists/${receptionistId}/location`]: { body: { data: { id: receptionistId, deleted: true } } } });
     const result = await runCli(["receptionists", "remove-location", receptionistId], { fetch: api.fetch });

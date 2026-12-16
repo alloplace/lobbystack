@@ -32232,6 +32232,110 @@
                       "null"
                     ]
                   },
+                  "list_price": {
+                    "description": "A property listing's asking price, such as 1250000, in list_price_currency.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "list_price_currency": {
+                    "description": "The asking price's currency: a three-letter code, such as CAD.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "standard_status": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "coming_soon",
+                          "active",
+                          "active_under_contract",
+                          "pending",
+                          "closed",
+                          "hold",
+                          "withdrawn",
+                          "expired",
+                          "canceled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The listing's status, as RESO's StandardStatus: coming_soon, active, active_under_contract, pending, closed, hold, withdrawn, expired, canceled. Its calls and chats say a property that isn't active or coming_soon isn't for sale now."
+                  },
+                  "bedrooms_total": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "How many bedrooms."
+                  },
+                  "bathrooms_total_integer": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "How many bathrooms, full and partial."
+                  },
+                  "living_area": {
+                    "description": "The living area, in living_area_units.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "living_area_units": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "square_feet",
+                          "square_meters"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "square_feet or square_meters."
+                  },
+                  "year_built": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The year it was built."
+                  },
+                  "listing_id": {
+                    "description": "The listing's MLS® number, or another number people know it by.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "updated_at": {
                     "type": "string",
                     "format": "date-time",
@@ -32247,10 +32351,19 @@
                   "postal_code",
                   "country_code",
                   "summary",
+                  "list_price",
+                  "list_price_currency",
+                  "standard_status",
+                  "bedrooms_total",
+                  "bathrooms_total_integer",
+                  "living_area",
+                  "living_area_units",
+                  "year_built",
+                  "listing_id",
                   "updated_at"
                 ],
                 "additionalProperties": false,
-                "description": "Where a receptionist is: the address its calls and chats give and its page shows, in place of the business page's, and About this location. It has at least a street, a city or a postal code."
+                "description": "Where a receptionist is: the address its calls and chats give and its page shows, in place of the business page's, and About this location; and, for a property listing, its typed details, null when not set. It has at least a street, a city or a postal code."
               },
               {
                 "type": "null"
@@ -32457,6 +32570,127 @@
                     "type": "null"
                   }
                 ]
+              },
+              "list_price": {
+                "description": "A property listing's asking price, such as 1250000, in list_price_currency. Above 0, to the cent; it needs list_price_currency. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 999999999999.99
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "list_price_currency": {
+                "description": "The asking price's currency: a three-letter code, such as CAD. Saved in capitals, and only with list_price. An empty string or null removes it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "standard_status": {
+                "description": "The listing's status, as RESO's StandardStatus: coming_soon, active, active_under_contract, pending, closed, hold, withdrawn, expired, canceled. Its calls and chats say a property that isn't active or coming_soon isn't for sale now. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "coming_soon",
+                      "active",
+                      "active_under_contract",
+                      "pending",
+                      "closed",
+                      "hold",
+                      "withdrawn",
+                      "expired",
+                      "canceled"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bedrooms_total": {
+                "description": "How many bedrooms. 0 to 99. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bathrooms_total_integer": {
+                "description": "How many bathrooms, full and partial. 0 to 99. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "living_area": {
+                "description": "The living area, in living_area_units. Above 0, to two decimal places; it needs living_area_units. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 99999999.99
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "living_area_units": {
+                "description": "square_feet or square_meters. Only with living_area. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "square_feet",
+                      "square_meters"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "year_built": {
+                "description": "The year it was built. 1000 to 2100. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 2100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "listing_id": {
+                "description": "The listing's MLS® number, or another number people know it by. Up to 40 characters. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "additionalProperties": false
@@ -32600,6 +32834,110 @@
               "null"
             ]
           },
+          "list_price": {
+            "description": "A property listing's asking price, such as 1250000, in list_price_currency.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "list_price_currency": {
+            "description": "The asking price's currency: a three-letter code, such as CAD.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "standard_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "coming_soon",
+                  "active",
+                  "active_under_contract",
+                  "pending",
+                  "closed",
+                  "hold",
+                  "withdrawn",
+                  "expired",
+                  "canceled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The listing's status, as RESO's StandardStatus: coming_soon, active, active_under_contract, pending, closed, hold, withdrawn, expired, canceled. Its calls and chats say a property that isn't active or coming_soon isn't for sale now."
+          },
+          "bedrooms_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many bedrooms."
+          },
+          "bathrooms_total_integer": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many bathrooms, full and partial."
+          },
+          "living_area": {
+            "description": "The living area, in living_area_units.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "living_area_units": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "square_feet",
+                  "square_meters"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "square_feet or square_meters."
+          },
+          "year_built": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The year it was built."
+          },
+          "listing_id": {
+            "description": "The listing's MLS® number, or another number people know it by.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -32615,10 +32953,19 @@
           "postal_code",
           "country_code",
           "summary",
+          "list_price",
+          "list_price_currency",
+          "standard_status",
+          "bedrooms_total",
+          "bathrooms_total_integer",
+          "living_area",
+          "living_area_units",
+          "year_built",
+          "listing_id",
           "updated_at"
         ],
         "additionalProperties": false,
-        "description": "Where a receptionist is: the address its calls and chats give and its page shows, in place of the business page's, and About this location. It has at least a street, a city or a postal code."
+        "description": "Where a receptionist is: the address its calls and chats give and its page shows, in place of the business page's, and About this location; and, for a property listing, its typed details, null when not set. It has at least a street, a city or a postal code."
       },
       "ReceptionistLocationUpdate": {
         "type": "object",
@@ -32711,10 +33058,131 @@
                 "type": "null"
               }
             ]
+          },
+          "list_price": {
+            "description": "A property listing's asking price, such as 1250000, in list_price_currency. Above 0, to the cent; it needs list_price_currency. null removes it.",
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 999999999999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "list_price_currency": {
+            "description": "The asking price's currency: a three-letter code, such as CAD. Saved in capitals, and only with list_price. An empty string or null removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "standard_status": {
+            "description": "The listing's status, as RESO's StandardStatus: coming_soon, active, active_under_contract, pending, closed, hold, withdrawn, expired, canceled. Its calls and chats say a property that isn't active or coming_soon isn't for sale now. null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "coming_soon",
+                  "active",
+                  "active_under_contract",
+                  "pending",
+                  "closed",
+                  "hold",
+                  "withdrawn",
+                  "expired",
+                  "canceled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bedrooms_total": {
+            "description": "How many bedrooms. 0 to 99. null removes it.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bathrooms_total_integer": {
+            "description": "How many bathrooms, full and partial. 0 to 99. null removes it.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "living_area": {
+            "description": "The living area, in living_area_units. Above 0, to two decimal places; it needs living_area_units. null removes it.",
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 99999999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "living_area_units": {
+            "description": "square_feet or square_meters. Only with living_area. null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "square_feet",
+                  "square_meters"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year_built": {
+            "description": "The year it was built. 1000 to 2100. null removes it.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 2100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "listing_id": {
+            "description": "The listing's MLS® number, or another number people know it by. Up to 40 characters. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
-        "description": "Changes the fields sent and keeps the rest. A location needs a street, a city or a postal code, and a unit or street number only with its street."
+        "description": "Changes the fields sent and keeps the rest. A location needs a street, a city or a postal code, and a unit or street number only with its street; a price needs its currency and a living area its units."
       },
       "QrLink": {
         "type": "object",

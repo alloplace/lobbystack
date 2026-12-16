@@ -64,7 +64,7 @@ Los propietarios y administradores ven todos los asistentes conectados al negoci
 | `list_staff` | `business:read` | Personas que atienden citas y los servicios que ofrecen |
 | `list_receptionists` | `business:read` | Las recepcionistas de IA que no están archivadas, la predeterminada primero, cada una con su propia ubicación si la tiene |
 | `update_business_hours` | `business:write` | Reemplaza el horario de atención de la semana |
-| `update_receptionist_location` | `business:write` | Define la dirección propia de una recepcionista y su texto «Acerca de esta ubicación», o cambia algunos de sus campos; donde las recepcionistas son anuncios, la dirección de un anuncio y «Acerca de este anuncio», que se pueden cambiar pero no eliminar |
+| `update_receptionist_location` | `business:write` | Define la dirección propia de una recepcionista y su texto «Acerca de esta ubicación», o cambia algunos de sus campos; donde las recepcionistas son anuncios, la dirección de un anuncio y «Acerca de este anuncio», que se pueden cambiar pero no eliminar. También define los detalles de un anuncio, como `list_price` con `list_price_currency`, `standard_status` y `bedrooms_total` |
 | `list_calls` | `calls:read` | Llamadas de la más reciente a la más antigua, filtradas por hora de inicio o por recepcionista |
 | `get_call` | `calls:read` | Una llamada con su transcripción |
 | `search_contacts` | `contacts:read` | Contactos por teléfono, correo electrónico o parte del nombre |

@@ -104,7 +104,10 @@ export async function syncReceptionists(run: Run): Promise<void> {
   }
 }
 
-const locationFields = ["unit_number", "street_number", "street_name", "city", "state_or_province", "postal_code", "country_code", "summary"] as const;
+const locationFields = [
+  "unit_number", "street_number", "street_name", "city", "state_or_province", "postal_code", "country_code", "summary",
+  "list_price", "list_price_currency", "standard_status", "bedrooms_total", "bathrooms_total_integer", "living_area", "living_area_units", "year_built", "listing_id",
+] as const;
 
 /**
  * The fields the manifest names whose value the location doesn't have yet,

@@ -85,7 +85,7 @@ const message = { id, receptionist_id: id, status: "open", title: "Callback", bo
 const knowledge = { id, type: "faq", title: "Do you park?", content: "Yes, behind the building.", tags: [], priority: 0, active: true, audience: "everyone", receptionist_ids: [], created_at: at, updated_at: at };
 const receptionist = { id, name: "Front desk", description: "", handle: "front-desk", is_default: true, status: "active", locale: null, knowledge_scope: "all", listed: true, position: 0, phone_numbers: 1, widget_keys: 1, entry_links: 0, location: null, archived_at: null, created_at: at, updated_at: at };
 const question = { id, question: "Do you sell gift cards?", times_asked: 2, first_asked_at: at, last_asked_at: later, last_channel: "voice", last_call_id: id, last_conversation_id: null, asked_of: [{ receptionist_id: id, name: "Front desk", archived: false, times_asked: 2, last_asked_at: later }] };
-const location = { unit_number: "1504", street_number: "100", street_name: "Sample Street", city: "Vancouver", state_or_province: "BC", postal_code: "V6C 0A1", country_code: "CA", summary: "Two bedrooms.", updated_at: at };
+const location = { unit_number: "1504", street_number: "100", street_name: "Sample Street", city: "Vancouver", state_or_province: "BC", postal_code: "V6C 0A1", country_code: "CA", summary: "Two bedrooms.", list_price: 1_250_000, list_price_currency: "CAD", standard_status: "active", bedrooms_total: 2, bathrooms_total_integer: null, living_area: null, living_area_units: null, year_built: null, listing_id: null, updated_at: at };
 const page = <T>(data: T[]) => ({ data, next_cursor: null, has_more: false });
 
 function fakeOperations(): McpOperations {
@@ -277,6 +277,8 @@ describe("MCP tool listing", () => {
     expect(byName.cancel_appointment!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     expect(byName.book_appointment!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(byName.book_appointment!.inputSchema.properties).toHaveProperty("idempotency_key");
+    expect(Object.keys(byName.update_receptionist_location!.inputSchema.properties!)).toEqual(["receptionist_id", "unit_number", "street_number", "street_name", "city", "state_or_province", "postal_code", "country_code", "summary", "list_price", "list_price_currency", "standard_status", "bedrooms_total", "bathrooms_total_integer", "living_area", "living_area_units", "year_built", "listing_id"]);
+    expect(JSON.stringify(byName.update_receptionist_location!.inputSchema.properties!.standard_status)).toContain(JSON.stringify(["coming_soon", "active", "active_under_contract", "pending", "closed", "hold", "withdrawn", "expired", "canceled"]));
   });
 
   it("speaks of a listing's address where receptionists are listings, and of a receptionist's location elsewhere", async () => {
@@ -336,8 +338,8 @@ const mappings: Array<{ tool: string; args: Record<string, unknown>; operation: 
   { tool: "list_messages", args: { status: "open" }, operation: "listMessagesForApi", expected: [{ status: "open" }] },
   { tool: "add_knowledge", args: { type: "faq", question: "Do you park?", answer: "Yes, behind the building." }, operation: "createKnowledgeEntryForApi", expected: [{ type: "faq", question: "Do you park?", answer: "Yes, behind the building." }] },
   { tool: "list_receptionists", args: {}, operation: "listReceptionistsForApi", expected: [] },
-  // null removes a field; the domain puts the postal code in the country's form.
-  { tool: "update_receptionist_location", args: { receptionist_id: id, unit_number: null, postal_code: " v6c0a1 ", summary: "Two bedrooms." }, operation: "updateReceptionistLocationForApi", expected: [id, { unit_number: null, postal_code: "v6c0a1", summary: "Two bedrooms." }] },
+  // null removes a field; the domain puts the postal code in the country's form. A listing's details go as numbers, the currency in capitals.
+  { tool: "update_receptionist_location", args: { receptionist_id: id, unit_number: null, postal_code: " v6c0a1 ", summary: "Two bedrooms.", list_price: 1_250_000, list_price_currency: "cad", standard_status: "closed", bedrooms_total: 2, living_area: 812.5, living_area_units: "square_feet", year_built: null, listing_id: "R0000001" }, operation: "updateReceptionistLocationForApi", expected: [id, { unit_number: null, postal_code: "v6c0a1", summary: "Two bedrooms.", list_price: 1_250_000, list_price_currency: "CAD", standard_status: "closed", bedrooms_total: 2, living_area: 812.5, living_area_units: "square_feet", year_built: null, listing_id: "R0000001" }] },
   { tool: "list_questions", args: { limit: 10 }, operation: "listUnansweredQuestionsForApi", expected: [{ limit: 10 }] },
   { tool: "answer_question", args: { question_id: id, answer: "Yes, at the front desk.", audience: "asked" }, operation: "answerUnansweredQuestionForApi", expected: [id, { answer: "Yes, at the front desk.", audience: "asked" }] },
 ];

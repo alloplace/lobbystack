@@ -17,6 +17,15 @@ export function serializeReceptionistLocation(location: ReceptionistLocation): A
     postal_code: location.postalCode,
     country_code: location.countryCode,
     summary: location.summary,
+    list_price: location.listPrice,
+    list_price_currency: location.listPriceCurrency,
+    standard_status: location.standardStatus,
+    bedrooms_total: location.bedroomsTotal,
+    bathrooms_total_integer: location.bathroomsTotalInteger,
+    living_area: location.livingArea,
+    living_area_units: location.livingAreaUnits,
+    year_built: location.yearBuilt,
+    listing_id: location.listingId,
     updated_at: location.updatedAt.toISOString(),
   };
 }

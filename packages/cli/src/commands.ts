@@ -429,11 +429,24 @@ function publicProfileText(data: Row): string {
   return data.published ? record : `${record}\n\nThe page isn't published, so its address answers 404. Publish it with lobbystack public-profile publish.`;
 }
 
-/** A receptionist's location: its address on one line, as its page shows it, then About this location. */
+/** A receptionist's location: its address on one line, as its page shows it, then About this location and the listing details that are set. */
 function receptionistLocationText(data: Row): string {
   const text = (key: string) => (typeof data[key] === "string" && data[key] ? data[key] as string : null);
+  const number = (key: string) => (typeof data[key] === "number" ? data[key] as number : null);
   const address = locationAddress({ unitNumber: text("unit_number"), streetNumber: text("street_number"), streetName: text("street_name"), city: text("city"), stateOrProvince: text("state_or_province"), postalCode: text("postal_code"), countryCode: String(data.country_code) });
-  return formatFields([["Address", formatPublicProfileAddress(address)], ["About this location", text("summary")], ["Updated at", data.updated_at]]);
+  const grouped = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const price = number("list_price");
+  const area = number("living_area");
+  const details: Array<readonly [string, unknown]> = [
+    ["Status", text("standard_status")],
+    ["Asking price", price === null ? null : `${text("list_price_currency") ?? ""} ${grouped(price)}`.trim()],
+    ["Bedrooms", number("bedrooms_total")],
+    ["Bathrooms", number("bathrooms_total_integer")],
+    ["Living area", area === null ? null : `${grouped(area)} ${data.living_area_units === "square_meters" ? "square metres" : "square feet"}`],
+    ["Year built", number("year_built")],
+    ["Listing number", text("listing_id")],
+  ];
+  return formatFields([["Address", formatPublicProfileAddress(address)], ["About this location", text("summary")], ...details.filter(([, value]) => value !== null), ["Updated at", data.updated_at]]);
 }
 
 const addressFlags = { line1: "line1", line2: "line2", city: "city", region: "region", "postal-code": "postal_code", "country-code": "country_code" } as const;
