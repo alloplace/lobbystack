@@ -415,6 +415,17 @@ describe("a listing", () => {
     expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ location: expect.objectContaining({ city: "Vancouver", countryCode: "CA" }) }));
   });
 
+  // "Or leave the location empty" is wrong for a listing, which can't be left without one.
+  it("asks a listing with only About this listing for its address, not to empty it", async () => {
+    const { save } = renderEditor({ listings: true, defaultCountry: "CA" });
+    await userEvent.type(field("Name"), "22 Other Road");
+    await userEvent.type(field("About this listing"), "Two bedrooms.");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText(needsAddress)).toBeTruthy();
+    expect(screen.queryByText(/leave the location empty/)).toBeNull();
+  });
+
   it("won't remove a listing's address", async () => {
     const { save } = renderEditor({ listings: true, editing: { ...KITSILANO, location: sampleStreet } });
     for (const name of ["Unit", "Street number", "Street name", "City", "Postal code", "About this listing"]) await userEvent.clear(field(name));

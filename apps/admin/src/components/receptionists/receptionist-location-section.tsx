@@ -136,6 +136,8 @@ export function ReceptionistLocationSection({ value, onChange, showIssues, updat
     if (!code) return null;
     if (code === "region") return t(value.countryCode === "US" ? "editor.locationIssues.state" : "editor.locationIssues.province");
     if (code === "postal_code") return t(value.countryCode === "US" ? "editor.locationIssues.zipCode" : "editor.locationIssues.postalCode");
+    // A listing can't be left without its address, so it isn't offered that.
+    if (code === "ungrounded" && listings) return t("editor.locationIssues.listingAddress");
     if (code === "range") return t(`editor.locationIssues.ranges.${field}`);
     if (code === "number") return t("editor.locationIssues.number");
     return t(`editor.locationIssues.${code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`);
