@@ -175,6 +175,9 @@ const snapshotLocationSchema = z.object({
   summary: z.string().max(2_000).optional(),
 });
 
+/** How many archived receptionists a stored snapshot keeps to name, newest first (archivedReceptionists). */
+export const MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT = 100;
+
 export const snapshotSchema = z.object({
   businessId: z.guid(),
   version: z.string().min(1),
@@ -270,6 +273,10 @@ export const snapshotSchema = z.object({
   // Locations: a stored snapshot carries the business page's address while it is published, and a cut view where its receptionist is.
   businessAddress: snapshotAddressSchema.optional(),
   location: snapshotLocationSchema.optional(),
+  // Listings (receptionistsAreListings): a cut view marks itself and names the inactive listing someone came from; a stored snapshot keeps the archived ones to name.
+  listing: z.boolean().optional(),
+  inactiveListing: z.object({ name: z.string(), place: z.string().optional() }).optional(),
+  archivedReceptionists: z.array(z.object({ id: z.guid(), name: z.string(), place: z.string().optional() })).max(MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT).optional(),
   receptionist: z.object({ id: z.guid(), name: z.string(), description: z.string(), isDefault: z.boolean() }).optional(),
   otherReceptionists: z.array(z.object({ name: z.string(), description: z.string(), pageUrl: z.string().optional(), place: z.string().optional() })).optional(),
   moreReceptionists: z.number().int().nonnegative().optional(),

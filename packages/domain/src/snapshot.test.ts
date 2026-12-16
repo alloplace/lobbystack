@@ -266,6 +266,77 @@ describe("snapshotForReceptionist", () => {
     });
   });
 
+  describe("where receptionists are listings", () => {
+    const businessAddress = { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" };
+    const home = { address: { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" }, summary: "Asking $1,299,000. Two bedrooms." };
+    const otherHome = { address: { line1: "22 Other Road", line2: null, city: "Burnaby", region: "BC", postalCode: "V5H 0A1", countryCode: "CA" } };
+    const archived = { id: "00000000-0000-4000-8000-0000000000a1", name: "Sold listing", place: "5 Past Lane, Vancouver" };
+    const listings = { listings: true };
+    const titles = (view: { knowledgeDigest: string }) => view.knowledgeDigest.split("\n").filter(Boolean).map((line) => JSON.parse(line).title);
+
+    it("marks the view as a listing's, gives it its own location and never the business page's address", () => {
+      const snapshot = stored([front, { ...gastown, location: home }, catering], { businessAddress });
+      const view = snapshotForReceptionist(snapshot, ids.gastown, listings);
+      expect(view.listing).toBe(true);
+      expect(view.location).toEqual(home);
+      for (const id of [ids.front, ids.catering]) expect(snapshotForReceptionist(snapshot, id, listings)).not.toHaveProperty("location");
+      // Other brands keep phase 1's fallback, and no mark.
+      expect(snapshotForReceptionist(snapshot, ids.front, { listings: false }).location).toEqual({ address: businessAddress });
+      expect(snapshotForReceptionist(snapshot, ids.gastown, { listings: false })).not.toHaveProperty("listing");
+    });
+
+    it("tells the default listing which paused listing's entry point brought the person", () => {
+      const view = snapshotForReceptionist(stored([front, { ...kitsilano, location: otherHome }]), ids.kitsilano, listings);
+      expect(view.receptionist?.id).toBe(ids.front);
+      expect(view.inactiveListing).toEqual({ name: "Kitsilano store", place: "22 Other Road, Burnaby" });
+      // Without a location, its name alone.
+      expect(snapshotForReceptionist(stored([front, kitsilano]), ids.kitsilano, listings).inactiveListing).toEqual({ name: "Kitsilano store" });
+      // Other brands answer for it as before, without a word about it.
+      expect(snapshotForReceptionist(stored([front, { ...kitsilano, location: otherHome }]), ids.kitsilano, { listings: false })).not.toHaveProperty("inactiveListing");
+    });
+
+    it("names an archived listing from the stored list, by its own id or the one a sign or number named", () => {
+      const snapshot = stored([front, gastown, kitsilano], { archivedReceptionists: [archived] });
+      expect(snapshotForReceptionist(snapshot, archived.id, listings).inactiveListing).toEqual({ name: "Sold listing", place: "5 Past Lane, Vancouver" });
+      expect(snapshotForReceptionist(snapshot, ids.front, { ...listings, cameFromReceptionistId: archived.id }).inactiveListing).toEqual({ name: "Sold listing", place: "5 Past Lane, Vancouver" });
+      expect(snapshotForReceptionist(snapshot, ids.front, { ...listings, cameFromReceptionistId: ids.kitsilano }).inactiveListing).toEqual({ name: "Kitsilano store" });
+      // A listing that is active, the one answering, or one the snapshot doesn't know isn't named.
+      for (const cameFromReceptionistId of [ids.gastown, ids.front, "00000000-0000-4000-8000-00000000dead", null]) {
+        expect(snapshotForReceptionist(snapshot, ids.front, { ...listings, cameFromReceptionistId })).not.toHaveProperty("inactiveListing");
+      }
+      expect(snapshotForReceptionist(snapshot, "00000000-0000-4000-8000-00000000dead", listings)).not.toHaveProperty("inactiveListing");
+      // The active listing a page names answers for itself.
+      expect(snapshotForReceptionist(snapshot, ids.gastown, { ...listings, cameFromReceptionistId: archived.id })).not.toHaveProperty("inactiveListing");
+      // The stored list stays out of every view.
+      expect(snapshotForReceptionist(snapshot, ids.front, listings)).not.toHaveProperty("archivedReceptionists");
+      expect(snapshotForReceptionist(snapshot, ids.front, { listings: false })).not.toHaveProperty("archivedReceptionists");
+    });
+
+    it("gives documents chosen only for archived listings to nobody, even the default listing", () => {
+      const snapshot = stored([{ ...front, knowledgeScope: "audience" }, gastown]);
+      expect(titles(snapshotForReceptionist(snapshot, ids.front, listings))).toEqual(["Menu"]);
+      expect(titles(snapshotForReceptionist(snapshot, ids.front, { listings: false }))).toEqual(["Menu", "Old store"]);
+    });
+
+    it("keeps a cut view's marks when it is cut again, and gives a snapshot from before receptionists no borrowed address", () => {
+      const view = snapshotForReceptionist(stored([front, { ...kitsilano, location: otherHome }], { businessAddress }), ids.kitsilano, listings);
+      const again = snapshotForReceptionist(view, ids.kitsilano, listings);
+      expect(again.listing).toBe(true);
+      expect(again.inactiveListing).toEqual(view.inactiveListing);
+      expect(again).not.toHaveProperty("location");
+      const old = buildBusinessContextSnapshot({
+        businessId: "00000000-0000-4000-8000-0000000000b1", version: "v0", generatedAt: "2026-10-01T12:00:00.000Z", ...base, defaultLocale: "en", businessType: "other",
+        greeting: "Hi", bookingPolicy: "Book.", summary: "", hours: [], closures: [], services: [], transferPolicy: { mode: "never" }, snippets: [], businessAddress,
+      });
+      expect(snapshotForReceptionist(old, undefined, listings)).not.toHaveProperty("location");
+    });
+
+    it("stores the archived listings it is given, and none when there are none", () => {
+      expect(stored([front], { archivedReceptionists: [archived] }).archivedReceptionists).toEqual([archived]);
+      expect(stored([front], { archivedReceptionists: [] })).not.toHaveProperty("archivedReceptionists");
+    });
+  });
+
   describe("with a survey running", () => {
     const visit: SnapshotSurvey = {
       id: "00000000-0000-4000-8000-0000000000c1", versionId: "00000000-0000-4000-8000-0000000000c2", version: 2,

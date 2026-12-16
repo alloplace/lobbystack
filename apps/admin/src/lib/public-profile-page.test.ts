@@ -7,9 +7,11 @@ import type { SupportedLocale } from "./locale";
 import {
   addressLines,
   bookingHint,
+  businessPageAddress,
   closureLines,
   formatClock,
   hoursRows,
+  languageLinkQuery,
   localBusinessJsonLd,
   mapLinks,
   nextOpeningLabel,
@@ -275,6 +277,18 @@ describe("search engines", () => {
 
 describe("receptionist pages", () => {
   const t = serverTranslator("en", "profile");
+
+  it("sends an old address of a paused or archived listing to the business page, saying which listing", () => {
+    expect(businessPageAddress({ slug: "sample-realty" })).toBe("/profile/sample-realty");
+    expect(businessPageAddress({ slug: "sample-realty", fromHandle: "100-sample-street" })).toBe("/profile/sample-realty?from=100-sample-street");
+  });
+
+  it("keeps the sign or the old address in the page's language links", () => {
+    expect(languageLinkQuery("fr", {})).toBe("?lng=fr");
+    expect(languageLinkQuery("fr", { via: "a9fp8b" })).toBe("?lng=fr&via=a9fp8b");
+    expect(languageLinkQuery("es", { from: "100-sample-street" })).toBe("?lng=es&from=100-sample-street");
+    expect(languageLinkQuery("es", { via: "a9fp8b", from: "100-sample-street" })).toBe("?lng=es&via=a9fp8b&from=100-sample-street");
+  });
 
   it("puts a receptionist's page under the business page, and the default one's on it", () => {
     expect(receptionistPageUrl("acme-dental", "kitsilano", { APP_BASE_URL: "https://app.example.com" })).toBe("https://app.example.com/profile/acme-dental/kitsilano");

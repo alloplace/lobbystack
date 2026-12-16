@@ -86,6 +86,8 @@ export type LiveWebCallAccess = {
   receptionistId?: string;
   /** The QR link whose sign brought the caller to the page the call starts from, when the widget's session names one: a survey's response names it (docs/features/surveys.md). */
   entryLinkId?: string;
+  /** Where receptionists are listings: the paused or archived listing the widget's session names, which the call says isn't taking questions. */
+  cameFromReceptionistId?: string;
   /** The call came with the website widget's session: only then may its chat window show the call's package links. */
   widgetSession?: true;
 };
@@ -154,7 +156,7 @@ export async function resolveLiveWebCallAccess(request: Request, body: LiveWebCa
     if (!key || key.status !== "active" || !allowed) return { status: 403, code: "widget_origin_denied" };
     // The receptionist the page named when the chat's session started, else the key's: never one the request names.
     const receptionistId = token.receptionistId ?? key.receptionistId;
-    return { businessId: token.businessId, origin: token.origin, widgetId: WIDGET_VOICE_ID, visitorId: token.visitorId, dashboardTestCall: false, widgetSession: true, ...(receptionistId ? { receptionistId } : {}), ...(token.entryLinkId ? { entryLinkId: token.entryLinkId } : {}) };
+    return { businessId: token.businessId, origin: token.origin, widgetId: WIDGET_VOICE_ID, visitorId: token.visitorId, dashboardTestCall: false, widgetSession: true, ...(receptionistId ? { receptionistId } : {}), ...(token.entryLinkId ? { entryLinkId: token.entryLinkId } : {}), ...(token.cameFromReceptionistId ? { cameFromReceptionistId: token.cameFromReceptionistId } : {}) };
   }
 
   if (body.prospectDemoToken && body.businessSlug) {

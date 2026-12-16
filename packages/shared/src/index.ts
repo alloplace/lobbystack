@@ -154,6 +154,12 @@ export type SnapshotKnowledgeDocument = {
   receptionistIds?: Array<string>;
 };
 
+/** A listing that isn't taking questions now, by its name and where it is: its street and city, its city or its postal code. */
+export type InactiveListing = { name: string; place?: string };
+
+/** An archived receptionist as a stored snapshot keeps it: enough to name it. */
+export type ArchivedReceptionist = { id: string; name: string; place?: string };
+
 /**
  * A receptionist as the stored snapshot keeps it: its own settings, ready for
  * the prompt. The settings every receptionist shares stay on the snapshot.
@@ -276,8 +282,14 @@ export type BusinessContextSnapshot = {
   publicPageUrl?: string;
   /** In a stored snapshot: the business page's address while the page is published, which receptionists without a location of their own give. */
   businessAddress?: PublicProfileAddress;
-  /** In a cut view: where the receptionist is, its own location or the business page's address without a summary. Absent when it has neither. */
+  /** In a cut view: where the receptionist is, its own location or the business page's address without a summary. Absent when it has neither. Where receptionists are listings, only its own. */
   location?: SnapshotLocation;
+  /** In a cut view: true where receptionists are listings (receptionistsAreListings), so its prompts keep to its one property. */
+  listing?: boolean;
+  /** In a cut view where receptionists are listings: the paused or archived listing whose sign, page, widget or number brought this person, which this receptionist answers for. */
+  inactiveListing?: InactiveListing;
+  /** In a stored snapshot where receptionists are listings: the archived ones, newest first, so a view can name the listing an old sign or number brought someone from. */
+  archivedReceptionists?: Array<ArchivedReceptionist>;
   /** In a cut view: the receptionist it is for. */
   receptionist?: { id: string; name: string; description: string; isDefault: boolean };
   /** In a cut view: other listed receptionists, at most 12 in the Receptionists page's order. */

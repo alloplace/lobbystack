@@ -255,6 +255,8 @@
       "emailPlaceholder": "hola@ejemplo.com",
       "address": "Dirección",
       "addressFromReceptionist": "La página del negocio muestra {{place}}, la ubicación de {{name}}, su recepcionista predeterminada. Las recepcionistas sin ubicación propia dan esta dirección.",
+      "addressFromListing": "La página del negocio muestra {{place}}, la dirección de {{name}}, su anuncio predeterminado. Los anuncios nunca dan la dirección escrita aquí.",
+      "addressNoListing": "La página del negocio muestra la dirección de su anuncio predeterminado, y ninguna mientras no la tenga. Los anuncios nunca dan la dirección escrita aquí.",
       "line1": "Calle y número",
       "line2": "Oficina, local o piso",
       "city": "Ciudad",

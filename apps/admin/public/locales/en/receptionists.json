@@ -27,7 +27,8 @@
   "names": {
     "everyone": "Everyone",
     "more": "+{{count}}",
-    "defaultOnly": "Default receptionist only"
+    "defaultOnly": "Default receptionist only",
+    "nobody": "No receptionist"
   },
   "record": {
     "receptionist": "Receptionist",
@@ -147,6 +148,8 @@
     "locationRegion": "Use the province or state's two-letter code, such as BC.",
     "locationPostalCode": "Check the postal code: in Canada like V6C 0A1, in the United States a ZIP code like 98101.",
     "locationSummaryTokens": "About this location is too long for calls. Shorten it and save again.",
+    "locationListingAddress": "A listing needs its address: give its street, city or postal code.",
+    "listingSummaryTokens": "About this listing is too long for calls. Shorten it and save again.",
     "invalid": "Check the fields and try again.",
     "generic": "That didn't work. Try again in a moment.",
     "withErrorId": "{{message}} Error ID: {{errorId}}"
@@ -162,9 +165,12 @@
     "description": "What it helps with",
     "descriptionHint": "One line under its name, such as Bookings at our West 4th clinic.",
     "optional": "(optional)",
+    "required": "(required)",
     "location": {
       "title": "Location",
+      "listingTitle": "Listing address",
       "hint": "Where this receptionist is. Left empty, it gives the business page's address while that page is published.",
+      "listingHint": "Where this listing is. Its chats and calls give this address, never the business page's.",
       "unitNumber": "Unit",
       "streetNumber": "Street number",
       "streetName": "Street name",
@@ -174,9 +180,11 @@
       "countryCode": "Country",
       "noCountry": "Choose a country",
       "summary": "About this location",
+      "listingSummary": "About this listing",
       "summaryHint": "Its chats and calls read this before anything else, and may repeat any of it to callers and visitors.",
       "summaryCount": "{{used}} of {{max}} characters",
-      "updated": "updated {{date}}"
+      "updated": "updated {{date}}",
+      "duplicate": "{{name}} already has this address. You can still save."
     },
     "locationIssues": {
       "country": "Choose the country it's in.",
@@ -186,7 +194,8 @@
       "state": "Choose a state.",
       "postalCode": "Use a Canadian postal code, such as V6C 0A1.",
       "zipCode": "Use a ZIP code, such as 98101 or 98101-1234.",
-      "summaryTokens": "This is too long for calls. Shorten it."
+      "summaryTokens": "This is too long for calls. Shorten it.",
+      "listingAddress": "A listing needs its address: give its street, city or postal code."
     },
     "handle": "Page address",
     "handleDefault": "The default receptionist answers the business page itself.",

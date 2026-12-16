@@ -1,7 +1,8 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
+import { MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT } from "@lobbystack/contracts";
 import { auditLogs, businessPublicProfiles, enqueueOutbox, receptionistLocations, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, locationAddress, RECEPTIONIST_LOCATION_FIELDS, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
+import { isUuid, listingAddressIssue, locationAddress, locationAddressKey, locationFromSignUpAddress, locationPlace, RECEPTIONIST_LOCATION_FIELDS, receptionistsAreListings, type ArchivedReceptionist, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
 
 import { receptionistLocationIssues, receptionistLocationRefusal } from "./receptionistInput";
 import { failure } from "./requestHelpers";
@@ -55,14 +56,20 @@ export async function loadReceptionistLocationsInTransaction(tx: DatabaseTransac
   return new Map(rows.map((row) => [row.receptionistId, locationOf(row)]));
 }
 
-/** Each receptionist's own street with its number, for the QR signs that name it; only locations with a street. */
-export async function receptionistStreetsInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<Map<string, string>> {
-  const streets = new Map<string, string>();
+/**
+ * Each receptionist's own street with its number, which QR signs name, and
+ * its address key (locationAddressKey), which the receptionist dialog
+ * compares to warn about two at the same address; only locations with a
+ * street.
+ */
+export async function receptionistPlacesInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<Map<string, { street: string; addressKey: string }>> {
+  const places = new Map<string, { street: string; addressKey: string }>();
   for (const [receptionistId, location] of await loadReceptionistLocationsInTransaction(tx, input)) {
     const street = locationAddress(location).line1;
-    if (street) streets.set(receptionistId, street);
+    const addressKey = locationAddressKey(location);
+    if (street && addressKey) places.set(receptionistId, { street, addressKey });
   }
-  return streets;
+  return places;
 }
 
 /** One receptionist's location, or null when it has none. */
@@ -172,14 +179,25 @@ export async function saveReceptionistLocationInTransaction(
 /**
  * Removes a receptionist's location: its chats, calls and page then use the
  * business page's address, as before it had one. Whether it had one. A 404 for
- * a receptionist the business doesn't have, 409 for an archived one.
+ * a receptionist the business doesn't have, 409 for an archived one. Where
+ * receptionists are listings (`listings`, the brand's by default), a listing
+ * keeps its address: a 409 coded location_listing_address when it has one,
+ * and nothing to remove when it has none.
  */
 export async function deleteReceptionistLocationInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; actorUserId: string | null; receptionistId: string; snapshot?: boolean },
+  input: { businessId: string; actorUserId: string | null; receptionistId: string; snapshot?: boolean; listings?: boolean },
 ): Promise<boolean> {
   const { businessId } = input;
   const receptionist = await lockReceptionist(tx, input);
+  if (input.listings ?? receptionistsAreListings()) {
+    const [kept] = await tx.select({ receptionistId: receptionistLocations.receptionistId }).from(receptionistLocations)
+      .where(and(eq(receptionistLocations.businessId, businessId), eq(receptionistLocations.receptionistId, receptionist.id)))
+      .limit(1);
+    if (!kept) return false;
+    const issue = listingAddressIssue(null)!;
+    throw Object.assign(failure(issue.message, 409, `location_${issue.code}`), { field: issue.field });
+  }
   const removed = await tx.delete(receptionistLocations)
     .where(and(eq(receptionistLocations.businessId, businessId), eq(receptionistLocations.receptionistId, receptionist.id)))
     .returning({ receptionistId: receptionistLocations.receptionistId });
@@ -194,4 +212,56 @@ export async function deleteReceptionistLocationInTransaction(
   });
   if (input.snapshot !== false) await queueSnapshotRefresh(tx, businessId, receptionist.id, "receptionist_location_removed");
   return true;
+}
+
+/**
+ * Where receptionists are listings (`listings`, the brand's by default), the
+ * address typed on the first sign-up step, which fork PR #311 saves as the
+ * business page's (a street line, a postal code and a country), becomes the
+ * first listing's own location too (decision 4), so no listing borrows the
+ * business address; from then on each is edited on its own. Only into the
+ * default receptionist, and only while it has no location. Parts the location
+ * rules refuse are left out, and an address with no place left copies
+ * nothing, so the step never fails on it (locationFromSignUpAddress). Whether
+ * it saved a location. Fork PR #311 calls it after saving the address; until
+ * that PR is on this branch, nothing does.
+ */
+export async function copySignUpAddressToFirstListingInTransaction(
+  tx: DatabaseTransaction,
+  input: { businessId: string; actorUserId: string | null; address: { line1?: string | null; postalCode?: string | null; countryCode?: string | null }; listings?: boolean },
+): Promise<boolean> {
+  if (!(input.listings ?? receptionistsAreListings())) return false;
+  const location = locationFromSignUpAddress(input.address);
+  if (!location) return false;
+  // Held until the save, so a location saved meanwhile isn't overwritten.
+  const [first] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles)
+    .where(and(eq(receptionistProfiles.businessId, input.businessId), eq(receptionistProfiles.isDefault, true), isNull(receptionistProfiles.archivedAt)))
+    .limit(1)
+    .for("update");
+  if (!first) return false;
+  const [kept] = await tx.select({ receptionistId: receptionistLocations.receptionistId }).from(receptionistLocations)
+    .where(and(eq(receptionistLocations.businessId, input.businessId), eq(receptionistLocations.receptionistId, first.id)))
+    .limit(1);
+  if (kept) return false;
+  await saveReceptionistLocationInTransaction(tx, { businessId: input.businessId, actorUserId: input.actorUserId, receptionistId: first.id, patch: location });
+  return true;
+}
+
+/**
+ * The business's archived receptionists, newest first, by name and where they
+ * were, for a view to name the listing an old sign, page or number brought
+ * someone from (snapshotForReceptionist). Only where receptionists are
+ * listings.
+ */
+export async function loadArchivedListings(tx: DatabaseTransaction, businessId: string): Promise<ArchivedReceptionist[]> {
+  const rows = await tx.select({ id: receptionistProfiles.id, name: receptionistProfiles.name }).from(receptionistProfiles)
+    .where(and(eq(receptionistProfiles.businessId, businessId), isNotNull(receptionistProfiles.archivedAt)))
+    .orderBy(desc(receptionistProfiles.archivedAt), asc(receptionistProfiles.id))
+    .limit(MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT);
+  const locations = await loadReceptionistLocationsInTransaction(tx, { businessId, receptionistIds: rows.map((row) => row.id) });
+  return rows.map((row) => {
+    const location = locations.get(row.id);
+    const place = location ? locationPlace(locationAddress(location)) : null;
+    return { id: row.id, name: row.name, ...(place ? { place } : {}) };
+  });
 }

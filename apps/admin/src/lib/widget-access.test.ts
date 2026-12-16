@@ -133,6 +133,16 @@ describe("the receptionist a chat is for", () => {
     expect(plain.ok && plain.session).not.toHaveProperty("entryLinkId");
   });
 
+  it("comes with the listing the page named for the visitor, and with none on any other session", async () => {
+    const SOLD = "00000000-0000-4000-8000-0000000000dd";
+    rows.key = [keyRow({ profilePublished: true, profileWidgetKeyId: "key_1", receptionistId: FRONT_DESK })];
+    const { token } = createWidgetSessionToken({ widgetKeyId: "key_1", businessId: "biz_1", visitorId: "visitor_1", origin: app, receptionistId: FRONT_DESK, cameFromReceptionistId: SOLD });
+    const signed = await resolveWidgetSessionAccess(new Request(`${app}/api/widget/chat`, { method: "POST", headers: { authorization: `Bearer ${token}`, "x-widget-parent-origin": app } }));
+    expect(signed.ok && signed.session).toMatchObject({ receptionistId: FRONT_DESK, cameFromReceptionistId: SOLD });
+    const plain = await resolveWidgetSessionAccess(chatRequest(app, KITSILANO));
+    expect(plain.ok && plain.session).not.toHaveProperty("cameFromReceptionistId");
+  });
+
   it("is nobody in particular for a key from before receptionists, so the default one answers", async () => {
     rows.key = [keyRow()];
     const chat = await resolveWidgetSessionAccess(chatRequest("https://acmedental.example"));

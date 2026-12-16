@@ -13,8 +13,10 @@ import type {
   AppointmentChangePolicy,
   BookingMode,
   PublicProfileAddress,
+  ArchivedReceptionist,
+  InactiveListing,
 } from "@lobbystack/shared";
-import { locationPlace, MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST, MAX_OTHER_RECEPTIONISTS_IN_PROMPT, MAX_SNIPPETS_PER_RECEPTIONIST, receptionistMayUse, RULE_CONTENT_CALL_MAX_LENGTH, RULE_TITLE_MAX_LENGTH, RULES_CALL_MAX } from "@lobbystack/shared";
+import { locationPlace, MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST, MAX_OTHER_RECEPTIONISTS_IN_PROMPT, MAX_SNIPPETS_PER_RECEPTIONIST, receptionistMayUse, receptionistsAreListings, RULE_CONTENT_CALL_MAX_LENGTH, RULE_TITLE_MAX_LENGTH, RULES_CALL_MAX } from "@lobbystack/shared";
 
 import { withinKnowledgeBudget } from "./knowledgeRanking";
 
@@ -61,6 +63,16 @@ type SnapshotBuilderInput = {
   publicPageUrl?: string;
   /** The business page's address while the page is published, which receptionists without a location of their own give. */
   businessAddress?: PublicProfileAddress;
+  /** Where receptionists are listings: the archived ones, newest first, for a view to name. */
+  archivedReceptionists?: Array<ArchivedReceptionist>;
+};
+
+/** How a view is cut: whether receptionists are listings, and the listing an entry point named when another answers for it. */
+export type ReceptionistViewOptions = {
+  /** Defaults to the deployment's brand (receptionistsAreListings). */
+  listings?: boolean;
+  /** The receptionist a QR sign, a page or a number named, when the view is another's: a paused or archived listing gives the view its inactiveListing. */
+  cameFromReceptionistId?: string | null | undefined;
 };
 
 export const MAX_AGENT_RULES_PER_SNAPSHOT = RULES_CALL_MAX;
@@ -148,6 +160,7 @@ export function buildBusinessContextSnapshot(
     ...(input.infoPackages?.length ? { infoPackages: input.infoPackages } : {}),
     ...(input.publicPageUrl ? { publicPageUrl: input.publicPageUrl } : {}),
     ...(input.businessAddress ? { businessAddress: input.businessAddress } : {}),
+    ...(input.archivedReceptionists?.length ? { archivedReceptionists: input.archivedReceptionists } : {}),
   };
 }
 
@@ -171,25 +184,38 @@ export function buildBusinessContextSnapshot(
  * Its `location` is its own, with its summary, or else the business page's
  * address while the page is published, without one; the other receptionists
  * it lists say where they are only when they have a location of their own.
+ *
+ * Where receptionists are listings (receptionistsAreListings), a view is
+ * marked `listing`, gives only its own location, never the business page's,
+ * and leaves documents chosen only for archived listings to nobody. When a
+ * paused or archived listing's entry point brought the person, named as the
+ * receptionist or as `cameFromReceptionistId`, the default's view names that
+ * listing as `inactiveListing`, so it says so rather than answer for its own
+ * home.
  */
-export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, receptionistId?: string | null): BusinessContextSnapshot {
-  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, businessAddress, location: viewLocation, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
-  const businessLocation = businessAddress ? { address: businessAddress } : undefined;
+export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, receptionistId?: string | null, options: ReceptionistViewOptions = {}): BusinessContextSnapshot {
+  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, businessAddress, archivedReceptionists, listing: viewListing, inactiveListing: viewInactive, location: viewLocation, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
+  const listings = options.listings ?? receptionistsAreListings();
+  // A listing never borrows the business's address.
+  const businessLocation = businessAddress && !listings ? { address: businessAddress } : undefined;
+  const marks = listings ? { listing: true } : {};
   const fallback = receptionists?.find((entry) => entry.isDefault) ?? receptionists?.[0];
   if (!receptionists || !fallback) {
-    // A snapshot from before receptionists, or a view already cut, keeps the place it has.
+    // A snapshot from before receptionists, or a view already cut, keeps the place it has, and a cut view its note.
     const location = viewLocation ?? businessLocation;
-    return location ? { ...base, location } : base;
+    return { ...base, ...(location ? { location } : {}), ...marks, ...(listings && viewInactive ? { inactiveListing: viewInactive } : {}) };
   }
   const named = receptionistId ? receptionists.find((entry) => entry.id === receptionistId) : undefined;
   const chosen = named?.status === "active" ? named : fallback;
+  // Only the default listing answers for another: an active listing a page or widget names answers for itself.
+  const inactiveListing = listings && chosen === fallback ? inactiveListingOf([receptionistId, options.cameFromReceptionistId], { chosen, receptionists, archived: archivedReceptionists }) : undefined;
   const entries = new Map([...(base.knowledgeSnippets ?? []), ...(extraKnowledgeSnippets ?? [])].map((entry) => [entry.id, entry]));
   const knowledgeSnippets = chosen.snippetIds.flatMap((id) => {
     const entry = entries.get(id);
     return entry ? [entry] : [];
   });
   const knowledgeDigest = knowledgeDocuments
-    ? knowledgeDigestOf(knowledgeDocuments.filter((document) => receptionistMayUse(chosen, document)).slice(0, MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST))
+    ? knowledgeDigestOf(knowledgeDocuments.filter((document) => receptionistMayUse(chosen, document, { listings })).slice(0, MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST))
     : base.knowledgeDigest;
   const listedOthers = receptionists.filter((entry) => entry.id !== chosen.id && entry.listed && entry.status === "active");
   const otherReceptionists = listedOthers.slice(0, MAX_OTHER_RECEPTIONISTS_IN_PROMPT).map((entry) => {
@@ -212,10 +238,32 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
     knowledgeSnippets,
     knowledgeDigest,
     ...(location ? { location } : {}),
+    ...marks,
+    ...(inactiveListing ? { inactiveListing } : {}),
     receptionist: { id: chosen.id, name: chosen.name, description: chosen.description, isDefault: chosen.isDefault },
     ...(otherReceptionists.length ? { otherReceptionists } : {}),
     ...(listedOthers.length > otherReceptionists.length ? { moreReceptionists: listedOthers.length - otherReceptionists.length } : {}),
     ...(survey ? { survey, recordingNotice: true } : {}),
     ...(packagesOffered.length ? { packagesOffered } : {}),
   };
+}
+
+/**
+ * The first of the ids an entry point named that is a paused or archived
+ * listing other than the one answering: by its name, and where it is when it
+ * had a location. Undefined when none is, as for an active listing, which
+ * answers for itself, or an id the snapshot doesn't know.
+ */
+function inactiveListingOf(ids: ReadonlyArray<string | null | undefined>, input: { chosen: SnapshotReceptionist; receptionists: SnapshotReceptionist[]; archived: ArchivedReceptionist[] | undefined }): InactiveListing | undefined {
+  for (const id of ids) {
+    if (!id || id === input.chosen.id) continue;
+    const paused = input.receptionists.find((entry) => entry.id === id && entry.status !== "active");
+    if (paused) {
+      const place = paused.location ? locationPlace(paused.location.address) : null;
+      return { name: paused.name, ...(place ? { place } : {}) };
+    }
+    const gone = input.archived?.find((entry) => entry.id === id);
+    if (gone) return { name: gone.name, ...(gone.place ? { place: gone.place } : {}) };
+  }
+  return undefined;
 }

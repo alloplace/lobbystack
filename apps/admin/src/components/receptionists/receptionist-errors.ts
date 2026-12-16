@@ -30,6 +30,7 @@ const keysByCode: Record<string, string> = {
   location_region: "errors.locationRegion",
   location_postal_code: "errors.locationPostalCode",
   location_summary_tokens: "errors.locationSummaryTokens",
+  location_listing_address: "errors.locationListingAddress",
 };
 
 const defaultReceptionistKeys: Partial<Record<ReceptionistAction, string>> = {
@@ -54,11 +55,13 @@ export function receptionistLimitMessage(allowance: ReceptionistLimit | undefine
 
 /**
  * Explains a refused receptionist change in the dashboard's language.
- * `allowance` words the plan refusal.
+ * `allowance` words the plan refusal; `listings` names About this listing
+ * where receptionists are listings.
  */
-export function receptionistErrorMessage(error: unknown, t: Translate, action: ReceptionistAction, allowance?: ReceptionistLimit): string {
+export function receptionistErrorMessage(error: unknown, t: Translate, action: ReceptionistAction, allowance?: ReceptionistLimit, options: { listings?: boolean } = {}): string {
   const { code, errorId } = typeof error === "object" && error !== null ? error as { code?: unknown; errorId?: unknown } : {};
   if (code === "receptionist_limit") return receptionistLimitMessage(allowance, t);
+  if (code === "location_summary_tokens" && options.listings) return t("errors.listingSummaryTokens", {});
   if (code === "default_receptionist") return t(defaultReceptionistKeys[action] ?? "errors.generic", {});
   if (typeof code === "string" && Object.hasOwn(keysByCode, code)) return t(keysByCode[code]!, {});
   if (typeof errorId === "string" && errorId) return t("errors.withErrorId", { message: t("errors.generic", {}), errorId });
@@ -93,10 +96,11 @@ export type ReceptionistLocationRefusal = { field: keyof ReceptionistLocationFie
  * The Location field a save's refusal is about: the dialog checks the rest
  * before sending, so this is mostly About this location's length in tokens,
  * which only the server counts. Null for any other refusal, or a save that
- * sent no location.
+ * sent no location, but a listing's: that one is refused for sending none,
+ * and marks the street.
  */
 export function receptionistLocationRefusal(error: unknown, sent: ReceptionistLocationFields | null | undefined): ReceptionistLocationRefusal | null {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
   const issue = receptionistLocationIssueFromCode(code);
-  return issue && sent ? { ...issue, value: sent[issue.field] ?? null } : null;
+  return issue && (sent || issue.code === "listing_address") ? { ...issue, value: sent?.[issue.field] ?? null } : null;
 }

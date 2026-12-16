@@ -19,5 +19,5 @@ export async function generateMetadata({ params }: ReceptionistRouteProps): Prom
 
 export default async function ReceptionistProfileRoute({ params, searchParams }: ReceptionistRouteProps) {
   const [{ slug, handle }, query] = await Promise.all([params, searchParams]);
-  return renderProfileRoute(slug, handle, typeof query?.via === "string" ? query.via : undefined);
+  return renderProfileRoute(slug, handle, { via: typeof query?.via === "string" ? query.via : undefined });
 }

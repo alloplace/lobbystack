@@ -57,6 +57,7 @@ import {
   MAX_RECEPTIONISTS_PER_REQUEST,
   parseApiInput,
   apiOperations,
+  receptionistsAreListings,
   weekdays,
   type ApiKeyScope,
   type ApiOperation,
@@ -185,6 +186,26 @@ const knowledgeBody = (input: Args) => ({ ...(input.type === "faq" ? pick(input,
 const answerBody = (input: Args) => pick(input, ["answer", "audience", "receptionist_ids"]);
 const locationBody = (input: Args) => pick(input, ["unit_number", "street_number", "street_name", "city", "state_or_province", "postal_code", "country_code", "summary"]);
 const locationField = (description: string) => z.string().nullable().optional().describe(`${description} null removes it.`);
+
+/**
+ * update_receptionist_location's words: where receptionists are listings
+ * (receptionistsAreListings), each is one property's listing, with About this
+ * listing; elsewhere a receptionist's own location, with About this location.
+ */
+export function receptionistLocationToolText(listings: boolean): { description: string; summary: string } {
+  const rules = "Send only the fields to change. A new location without country_code takes the business page's country. It needs a street, a city or a postal code, and a unit or street number only with its street; in Canada and the United States use two-letter province or state codes.";
+  if (!listings) {
+    return {
+      description: `Gives a receptionist its own address, or changes part of it, and About this location (summary), which its calls and chats read before any knowledge. Its calls and chats then give this address instead of the business page's, and its page shows it. ${rules} Read each receptionist's location with list_receptionists first, and confirm the address with the owner before you change it. Returns the location.`,
+      summary: "About this location, up to 2,000 characters: facts callers ask about, such as parking, the floor or what the unit has. Write facts, not instructions.",
+    };
+  }
+  return {
+    description: `Gives a listing its address, or changes part of it, and About this listing (summary), which its calls and chats read before any knowledge. Each receptionist here is one property's listing: its calls and chats give only this address, never the business page's, and its page shows it. ${rules} A listing's address can be changed but not removed. Read each listing's location with list_receptionists first, and confirm the address with the owner before you change it. Returns the location.`,
+    summary: "About this listing, up to 2,000 characters: facts buyers ask about, such as the asking price, the rooms, parking or the strata fee. Write facts, not instructions.",
+  };
+}
+const locationTool = receptionistLocationToolText(receptionistsAreListings());
 const receptionistFilter = (what: string) => z.uuid().optional().describe(`Only the ${what} this receptionist answered, from list_receptionists. Leave it out for every receptionist's.`);
 
 export const mcpTools: McpTool[] = [
@@ -211,7 +232,7 @@ export const mcpTools: McpTool[] = [
   tool({
     name: "update_receptionist_location",
     title: "Set a receptionist's location",
-    description: "Gives a receptionist its own address, or changes part of it, and About this location (summary), which its calls and chats read before any knowledge. Its calls and chats then give this address instead of the business page's, and its page shows it. Send only the fields to change. A new location without country_code takes the business page's country. It needs a street, a city or a postal code, and a unit or street number only with its street; in Canada and the United States use two-letter province or state codes. Read each receptionist's location with list_receptionists first, and confirm the address with the owner before you change it. Returns the location.",
+    description: locationTool.description,
     operation: "updateReceptionistLocation",
     annotations: updates,
     inputSchema: z.object({
@@ -223,7 +244,7 @@ export const mcpTools: McpTool[] = [
       state_or_province: locationField("The province or state: a two-letter code in Canada and the United States, such as BC."),
       postal_code: locationField("The postal or ZIP code."),
       country_code: z.string().optional().describe("Two-letter country code, such as CA."),
-      summary: locationField("About this location, up to 2,000 characters: facts callers ask about, such as parking, the floor or what the unit has. Write facts, not instructions."),
+      summary: locationField(locationTool.summary),
     }),
     outputSchema: contractSchema(apiReceptionistLocationSchema),
     run: async ({ context, caller, operations }, input) => await operations.updateReceptionistLocationForApi(context, caller, input.receptionist_id, contractBody(apiReceptionistLocationUpdateSchema, locationBody(input))),

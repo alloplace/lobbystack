@@ -206,6 +206,19 @@ describe("the receptionist a page names for its chat", () => {
     expect(verifyWidgetSessionToken(createWidgetSessionToken({ ...session, receptionistId: RECEPTIONIST }).token)).not.toHaveProperty("entryLinkId");
   });
 
+  it("carries the listing a sign or old page address named from the page's token to the chat's session", () => {
+    const SOLD = "00000000-0000-4000-8000-0000000000dd";
+    const pageToken = createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: RECEPTIONIST, cameFromReceptionistId: SOLD.toUpperCase() });
+    expect(verifyReceptionistPageToken(pageToken)).toMatchObject({ receptionistId: RECEPTIONIST, cameFromReceptionistId: SOLD });
+    expect(verifyReceptionistPageToken(createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: RECEPTIONIST }))).not.toHaveProperty("cameFromReceptionistId");
+    const created = createWidgetSessionToken({ ...session, receptionistId: RECEPTIONIST, cameFromReceptionistId: SOLD });
+    expect(verifyWidgetSessionToken(created.token)).toMatchObject({ ...session, receptionistId: RECEPTIONIST, cameFromReceptionistId: SOLD });
+    expect(verifyWidgetSessionToken(createWidgetSessionToken({ ...session, receptionistId: RECEPTIONIST }).token)).not.toHaveProperty("cameFromReceptionistId");
+    // Either token refuses one that isn't an id, however it was signed.
+    expect(verifyReceptionistPageToken(createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: RECEPTIONIST, cameFromReceptionistId: "sold-listing" }))).toBeNull();
+    expect(verifyWidgetSessionToken(createWidgetSessionToken({ ...session, cameFromReceptionistId: "sold-listing" }).token)).toBeNull();
+  });
+
   it("refuses a token whose sign isn't an id, however it was signed", () => {
     expect(verifyReceptionistPageToken(createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: RECEPTIONIST, entryLinkId: "front-window" }))).toBeNull();
     expect(verifyWidgetSessionToken(createWidgetSessionToken({ ...session, entryLinkId: "front-window" }).token)).toBeNull();

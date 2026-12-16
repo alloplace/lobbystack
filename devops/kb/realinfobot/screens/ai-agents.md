@@ -47,11 +47,14 @@ The form that opens from **Add receptionist**, or from **Edit details** in a row
 ## Add a receptionist and Edit details, on the AI agents screen (continued)
 
 - **Page address** (Optional): The end of the receptionist's own page address, which the form shows after your business page's address. Use lower-case letters and digits joined by single dashes, such as `main-street`, up to 60 characters. Left empty on a new receptionist, it's made from the name, with a number added when another receptionist already uses it. A name with no Latin letters or digits, such as one written in Japanese, gives `receptionist`. Emptied on an existing one, it keeps the address it has. Changing it moves the page, so the old address no longer opens it, while QR links follow the change. On the default receptionist the field is turned off, because it answers the business page itself.
-- **Location** (Optional): Where this receptionist is: **Unit**, **Street number**, **Street name**, **City**, **Province or state**, **Postal code** and **Country**. Give it a street, a city or a postal code, or leave the whole section empty; a unit or street number needs the street name it's on. In Canada and the United States, **Province or state** is a list of two-letter codes, and the postal code is checked, such as V6C 0A1 or a ZIP code like 98101. **Country** starts as your business page's country. Left empty, the receptionist gives your business page's address while that page is published. Emptying every field but **Country** removes the location.
 
 ## Add a receptionist and Edit details, on the AI agents screen (continued)
 
-- **About this location** (Optional): A few lines about this place, up to 2,000 characters, such as its parking, entrance or what it offers. Its chats and calls read it before anything else, and where your business summary, an article or a text entry says otherwise about this place, they go by this. They may repeat any of it, so write only what callers and visitors may hear. A count under the box shows the characters used, and when the location was last saved. Visitors don't see it on the receptionist's page.
+- **Location** (Optional): Where this receptionist is: **Unit**, **Street number**, **Street name**, **City**, **Province or state**, **Postal code** and **Country**. Give it a street, a city or a postal code, or leave the whole section empty; a unit or street number needs the street name it's on. In Canada and the United States, **Province or state** is a list of two-letter codes, and the postal code is checked, such as V6C 0A1 or a ZIP code like 98101. **Country** starts as your business page's country. Left empty, the receptionist gives your business page's address while that page is published. Emptying every field but **Country** removes the location. When another receptionist that isn't archived has the same street address, the form names it, and you can still save. Where your receptionists are listings, each for one property, the section reads **Listing address (required)**: a listing needs its street, city or postal code, and one without an address gives none.
+
+## Add a receptionist and Edit details, on the AI agents screen (continued)
+
+- **About this location** (Optional): A few lines about this place, up to 2,000 characters, such as its parking, entrance or what it offers. Its chats and calls read it before anything else, and where your business summary, an article or a text entry says otherwise about this place, they go by this. They may repeat any of it, so write only what callers and visitors may hear. A count under the box shows the characters used, and when the location was last saved. Visitors don't see it on the receptionist's page. Where your receptionists are listings, it's **About this listing**: what buyers ask about the property, such as the asking price, the rooms or the parking.
 - **Language**: The language this receptionist's calls start in. Calls switch when a caller speaks another one. **Business language** follows the language set on the **AI settings** screen. The default receptionist always speaks the business's language.
 - **Knowledge**: Which articles from the **Knowledge** screen it answers from. **Every article** uses them all. **Articles for everyone, and the ones chosen for it**, the choice a new receptionist starts with, uses the articles available to everyone plus the ones made available to this receptionist with **Available to** on the **Knowledge** screen.
 
@@ -139,8 +142,12 @@ The form that opens from **Add receptionist**, or from **Edit details** in a row
 ## Good to know about the AI agents screen (continued)
 
 - **About this location** is read by that receptionist only. The other receptionists know each one's street and city, so they can say which one fits, but never what you wrote about it.
+- Where your receptionists are listings, each answers for its one property. It gives a price only as the asking price **About this listing** states, passes offers and talk of the price to the agent with the person's name and number, and never speaks to who lives in the area, crime, school rankings, property values or zoning. A listing without an address gives none, and your business page shows the default listing's address, or none. A paused or archived listing's QR codes, page and numbers reach the default listing, which says that listing isn't taking questions now and offers to take a name and number for the agent.
 - Receptionists can't hand a call or a chat to each other. When someone needs another receptionist, a call names the right one and offers to take a message, and a website chat names it and, when it can, gives a link to its page. Each receptionist knows the others that are listed and active, up to 12 in this screen's order.
 - A receptionist's page opens for visitors once your business page is published on the **Public profile** screen. Until then, only signed-in members of your team see it, as a preview.
+
+## Good to know about the AI agents screen (continued)
+
 - Choosing articles for a receptionist keeps them out of the other receptionists' answers, but it doesn't keep them private: the default receptionist answers from every article unless you limit it, and it answers for any receptionist that is paused or archived. Keep anything callers must never hear out of your knowledge.
 - With several AI agents, the **Calls**, **Messages**, **Questions**, **Knowledge** and **QR code** screens can be filtered by receptionist. When more than one receptionist is active, a dropdown beside **Test Call** chooses who answers your test calls.
 
@@ -187,6 +194,10 @@ Check that **Listed on the business page** is on in **Edit details** and that th
 ## Why does it say **Add a street, a city or a postal code, or leave the location empty.**? (AI agents screen)
 
 A location needs a place: a unit, a street number, **Province or state** or **About this location** alone doesn't say where the receptionist is. Add a street name, a city or a postal code, or empty the section to give the receptionist no location of its own.
+
+## Why does it say **A listing needs its address: give its street, city or postal code.**? (AI agents screen)
+
+Where your receptionists are listings, each needs its address, so buyers hear where the property is. Add a street name, a city or a postal code under **Listing address**. A listing's address can be changed but not removed.
 
 ## Why does it say **Add the street name the unit or street number is on.**? (AI agents screen)
 

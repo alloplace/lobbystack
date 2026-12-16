@@ -10,6 +10,7 @@ import { saveReceptionistLocationInTransaction } from "../receptionistLocations"
 import { archiveReceptionistInTransaction } from "../receptionists";
 import { PublicApiError } from "./errors";
 import { getReceptionistProfileForApi, listReceptionistsForApi, type ApiKeyCaller } from "./operations";
+import { createReceptionistForApi } from "./receptionistCreate";
 import { deleteReceptionistLocationForApi, getReceptionistLocationForApi, updateReceptionistLocationForApi } from "./receptionistLocations";
 
 // A receptionist's location through the v1 API
@@ -128,6 +129,24 @@ describe.skipIf(!client)("a receptionist's location in the v1 API", () => {
     });
   });
 
+  it("keeps a listing's address where receptionists are listings: DELETE is a 409 naming the street", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const caller = keyOf(maple);
+      await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.mainId, { street_number: "100", street_name: "Sample Street", city: "Vancouver", country_code: "CA" }));
+      expect(await refused(tx, (context) => deleteReceptionistLocationForApi(context, caller, maple.mainId, { listings: true }))).toEqual({
+        status: 409,
+        code: "conflict",
+        message: "A listing needs its address: give its street, city or postal code.",
+        details: [{ path: "street_name", message: "A listing needs its address: give its street, city or postal code.", code: "listing_address" }],
+      });
+      expect(await api(tx, (context) => getReceptionistLocationForApi(context, caller, maple.mainId))).toMatchObject({ street_name: "Sample Street" });
+      // A listing without one has nothing to remove: the same answer as anywhere.
+      expect(await api(tx, (context) => deleteReceptionistLocationForApi(context, caller, maple.leasingId, { listings: true }))).toEqual({ id: maple.leasingId, deleted: true });
+      expect(await auditOf(tx, maple, "api.receptionist_location.removed")).toEqual([]);
+    });
+  });
+
   it("shows each receptionist's location on GET /receptionists and GET /receptionists/{receptionist_id}", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
@@ -138,6 +157,62 @@ describe.skipIf(!client)("a receptionist's location in the v1 API", () => {
       for (const row of listed) expect(apiReceptionistProfileSchema.parse(row)).toEqual(row);
       expect(listed.map((row) => [row.name, row.location])).toEqual([[expect.any(String), null], ["Leasing", location]]);
       expect((await api(tx, (context) => getReceptionistProfileForApi(context, caller, maple.leasingId))).location).toEqual(location);
+    });
+  });
+});
+
+describe.skipIf(!client)("a location sent with a new receptionist in the v1 API", () => {
+  it("saves it with the receptionist in one change, in the business page's country", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      await pageCountry(tx, maple, "CA");
+      const caller = keyOf(maple);
+      const before = await refreshes(tx, maple);
+
+      const created = await api(tx, (context) => createReceptionistForApi(context, caller, { name: "Harbour desk", location: { unit_number: "1504", street_number: "100", street_name: "Sample Street", city: "Vancouver", state_or_province: "bc", postal_code: "v6c0a1", summary: "Two bedrooms on the 15th floor." } }));
+      expect(apiReceptionistProfileSchema.parse(created)).toEqual(created);
+      expect(created.location).toMatchObject({ unit_number: "1504", street_number: "100", street_name: "Sample Street", city: "Vancouver", state_or_province: "BC", postal_code: "V6C 0A1", country_code: "CA", summary: "Two bedrooms on the 15th floor." });
+      expect(await api(tx, (context) => getReceptionistLocationForApi(context, caller, created.id))).toEqual(created.location);
+      // One snapshot refresh for the receptionist and its location, and the location's own record.
+      expect(await refreshes(tx, maple)).toBe(before + 1);
+      expect(await auditOf(tx, maple, "receptionist.location_saved")).toEqual([{ actorUserId: null, entityId: created.id, payload: { created: true, fields: ["city", "countryCode", "postalCode", "stateOrProvince", "streetName", "streetNumber", "summary", "unitNumber"] } }]);
+      expect(await auditOf(tx, maple, "api.receptionist_profile.created")).toMatchObject([{ entityId: created.id, payload: { actor: "api_key", apiKeyId: caller.apiKeyId } }]);
+
+      // Left out, the receptionist has none, as before.
+      expect((await api(tx, (context) => createReceptionistForApi(context, caller, { name: "Valet desk" }))).location).toBeNull();
+    });
+  });
+
+  it("adds nothing when the location can't be saved, and names its field under location", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const caller = keyOf(maple);
+
+      // No country sent, and the business page has none.
+      expect(await refused(tx, (context) => createReceptionistForApi(context, caller, { name: "Harbour desk", location: { city: "Vancouver" } }))).toEqual({
+        status: 400, code: "invalid_request", message: "Choose the country the receptionist is in.", details: [{ path: "location.country_code", message: "Choose the country the receptionist is in.", code: "country" }],
+      });
+      expect(await refused(tx, (context) => createReceptionistForApi(context, caller, { name: "Harbour desk", location: { street_number: "100", country_code: "CA" } }))).toMatchObject({ status: 400, code: "invalid_request", details: [{ path: "location.street_name", code: "street_parts" }] });
+      expect(await refused(tx, (context) => createReceptionistForApi(context, caller, { name: "Harbour desk", location: { city: "Vancouver", postal_code: "12345", country_code: "CA" } }))).toMatchObject({ status: 400, details: [{ path: "location.postal_code", code: "postal_code", message: "Use a Canadian postal code, such as V6C 0A1." }] });
+      expect((await api(tx, (context) => listReceptionistsForApi(context, caller))).map((row) => row.name)).not.toContain("Harbour desk");
+      expect(await tx.select().from(receptionistLocations).where(eq(receptionistLocations.businessId, maple.businessId))).toEqual([]);
+    });
+  });
+
+  it("refuses a listing without its address where receptionists are listings, and adds one with it", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      await pageCountry(tx, maple, "CA");
+      const caller = keyOf(maple);
+      const message = "A listing needs its address: give its street, city or postal code.";
+
+      expect(await refused(tx, (context) => createReceptionistForApi(context, caller, { name: "22 Other Road" }, { listings: true }))).toEqual({ status: 400, code: "invalid_request", message, details: [{ path: "location.street_name", message, code: "listing_address" }] });
+      // A country alone is no address either, as in the dashboard.
+      expect(await refused(tx, (context) => createReceptionistForApi(context, caller, { name: "22 Other Road", location: { country_code: "CA" } }, { listings: true }))).toEqual({ status: 400, code: "invalid_request", message, details: [{ path: "location.street_name", message, code: "listing_address" }] });
+      expect((await api(tx, (context) => listReceptionistsForApi(context, caller))).map((row) => row.name)).not.toContain("22 Other Road");
+
+      const listing = await api(tx, (context) => createReceptionistForApi(context, caller, { name: "22 Other Road", location: { street_number: "22", street_name: "Other Road", city: "Vancouver" } }, { listings: true }));
+      expect(listing.location).toMatchObject({ street_number: "22", street_name: "Other Road", city: "Vancouver", country_code: "CA" });
     });
   });
 });

@@ -72,6 +72,13 @@ export type BrandDefinition = {
     makeUrl: string | null;
   };
   environments: BrandEnvironment[];
+  /**
+   * Whether each receptionist is one property's listing, as RealInfoBot's
+   * are: the Location section's words, a listing that needs its address, no
+   * borrowed business address, and the listing rules in chats and calls
+   * (docs/features/receptionists.md#listings).
+   */
+  receptionistsAreListings: boolean;
   signInPage: BrandSignInPage;
 };
 

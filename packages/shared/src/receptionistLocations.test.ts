@@ -3,13 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   checkReceptionistLocation,
   isEmptyLocation,
+  listingAddressIssue,
   LOCATION_COUNTRY_CODES,
   locationAddress,
+  locationAddressKey,
+  locationFromSignUpAddress,
   locationPlace,
   locationUnitLine,
   normalizeLocationPostalCode,
   receptionistLocationIssueFromCode,
   receptionistLocationPatchSchema,
+  streetLineParts,
   type ReceptionistLocationFields,
 } from "./receptionistLocations";
 
@@ -95,6 +99,7 @@ describe("checking a location", () => {
     expect(receptionistLocationIssueFromCode("location_region")).toEqual({ field: "stateOrProvince", code: "region" });
     expect(receptionistLocationIssueFromCode("location_postal_code")).toEqual({ field: "postalCode", code: "postal_code" });
     expect(receptionistLocationIssueFromCode("location_country")).toEqual({ field: "countryCode", code: "country" });
+    expect(receptionistLocationIssueFromCode("location_listing_address")).toEqual({ field: "streetName", code: "listing_address" });
     for (const code of ["invalid_location", "location_", "location_toString", "handle_taken", undefined, null, 7]) expect(receptionistLocationIssueFromCode(code)).toBeNull();
   });
 
@@ -135,5 +140,80 @@ describe("a location as an address", () => {
   it("calls a location of only a country empty", () => {
     expect(isEmptyLocation(blank)).toBe(true);
     expect(isEmptyLocation({ ...blank, summary: "Corner unit." })).toBe(false);
+  });
+});
+
+describe("a listing's address", () => {
+  it("is required: none, or only a country, asks for the street, city or postal code", () => {
+    for (const location of [null, blank]) {
+      expect(listingAddressIssue(location)).toEqual({ field: "streetName", code: "listing_address", message: "A listing needs its address: give its street, city or postal code." });
+    }
+  });
+
+  it("leaves a location with any part of an address, or only a summary, to the location's own check", () => {
+    expect(listingAddressIssue(listing)).toBeNull();
+    expect(listingAddressIssue({ ...blank, postalCode: "V6C 0A1" })).toBeNull();
+    // A summary alone is a location the location's own check refuses as ungrounded.
+    expect(listingAddressIssue({ ...blank, summary: "Corner unit." })).toBeNull();
+    expect(checkReceptionistLocation({ ...blank, summary: "Corner unit." }).issues.map((issue) => issue.code)).toEqual(["ungrounded"]);
+  });
+});
+
+describe("two receptionists at the same address", () => {
+  const street = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", postalCode: "V6C 0A1" };
+
+  it("compare the unit, street number, street, city and postal code, with case and spaces ignored", () => {
+    expect(locationAddressKey(street)).toBe(locationAddressKey({ unitNumber: " 1504", streetNumber: "100", streetName: "SAMPLE  street", city: "vancouver ", postalCode: "v6c0a1" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, unitNumber: "1505" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, unitNumber: null }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, streetNumber: "22" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, city: "Burnaby" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, postalCode: null }));
+  });
+
+  it("match a postal code typed with a hyphen, or without one, to the one saved", () => {
+    const street = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Seattle", postalCode: "98101-1234" };
+    expect(locationAddressKey(street)).toBe(locationAddressKey({ ...street, postalCode: "981011234" }));
+    expect(locationAddressKey(street)).toBe(locationAddressKey({ ...street, postalCode: "98101 1234" }));
+    expect(locationAddressKey({ ...street, city: "Vancouver", postalCode: "V6C 0A1" })).toBe(locationAddressKey({ ...street, city: "Vancouver", postalCode: "V6C-0A1" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, postalCode: "98101" }));
+  });
+
+  it("never match without a street: a city or a postal code alone is an area, not an address", () => {
+    expect(locationAddressKey({ unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", postalCode: "V6C 0A1" })).toBeNull();
+    expect(locationAddressKey({ unitNumber: null, streetNumber: null, streetName: "   ", city: "Vancouver", postalCode: null })).toBeNull();
+  });
+
+  it("keep each part apart, so parts that run together don't match", () => {
+    expect(locationAddressKey({ ...street, unitNumber: "1", streetNumber: "504" })).not.toBe(locationAddressKey({ ...street, unitNumber: "15", streetNumber: "04" }));
+  });
+});
+
+describe("the address typed at sign-up, as the first listing's location", () => {
+  it("splits the street number from the street name, and a unit written before it with a dash", () => {
+    expect(streetLineParts("100 Sample Street")).toEqual({ unitNumber: null, streetNumber: "100", streetName: "Sample Street" });
+    expect(streetLineParts("1504-100 Sample Street")).toEqual({ unitNumber: "1504", streetNumber: "100", streetName: "Sample Street" });
+    expect(streetLineParts(" 22A Other Road ")).toEqual({ unitNumber: null, streetNumber: "22A", streetName: "Other Road" });
+    expect(streetLineParts("100, rue Sample")).toEqual({ unitNumber: null, streetNumber: "100", streetName: "rue Sample" });
+    // A line without a number in front, or a number alone, is all street.
+    expect(streetLineParts("Sample Street")).toEqual({ unitNumber: null, streetNumber: null, streetName: "Sample Street" });
+    expect(streetLineParts("100")).toEqual({ unitNumber: null, streetNumber: null, streetName: "100" });
+  });
+
+  it("takes the street line, the postal code and the country, cleaned as the dashboard saves them", () => {
+    expect(locationFromSignUpAddress({ line1: "1504-100 Sample Street", postalCode: "v6c0a1", countryCode: "ca" })).toEqual({ ...blank, unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", postalCode: "V6C 0A1" });
+    expect(locationFromSignUpAddress({ line1: null, postalCode: "V6C 0A1", countryCode: "CA" })).toEqual({ ...blank, postalCode: "V6C 0A1" });
+    expect(locationFromSignUpAddress({ line1: "22 Other Road", postalCode: null, countryCode: "US" })).toEqual({ ...blank, streetNumber: "22", streetName: "Other Road", countryCode: "US" });
+  });
+
+  it("leaves out a part the rules refuse, and gives nothing without a place or a country", () => {
+    // A postal code that isn't in the country's form goes; the street stays.
+    expect(locationFromSignUpAddress({ line1: "100 Sample Street", postalCode: "12345", countryCode: "CA" })).toEqual({ ...blank, streetNumber: "100", streetName: "Sample Street" });
+    // A street past its length goes, with the number that was on it.
+    expect(locationFromSignUpAddress({ line1: `100 ${"Long ".repeat(50)}Street`, postalCode: "V6C 0A1", countryCode: "CA" })).toEqual({ ...blank, postalCode: "V6C 0A1" });
+    expect(locationFromSignUpAddress({ line1: null, postalCode: "12345", countryCode: "CA" })).toBeNull();
+    expect(locationFromSignUpAddress({ line1: "  ", postalCode: "", countryCode: "CA" })).toBeNull();
+    expect(locationFromSignUpAddress({ line1: "100 Sample Street", postalCode: null, countryCode: null })).toBeNull();
+    expect(locationFromSignUpAddress({ line1: "100 Sample Street", postalCode: null, countryCode: "ZZ" })).toBeNull();
   });
 });

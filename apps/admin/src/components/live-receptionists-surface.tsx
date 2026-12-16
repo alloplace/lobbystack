@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { locationAddress, locationPlace, receptionistPagePath, runtimeLocaleEndonyms, type ReceptionistUpgrade } from "@lobbystack/shared";
+import { locationAddress, locationPlace, receptionistPagePath, receptionistsAreListings, runtimeLocaleEndonyms, type ReceptionistUpgrade } from "@lobbystack/shared";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { useActiveBusiness } from "@/hooks/use-active-business";
@@ -118,7 +118,8 @@ type RowAction = Exclude<ReceptionistAction, "add" | "edit" | "order">;
 
 const statusFilters: ReceptionistStatusFilter[] = ["all", "active", "paused", "archived"];
 
-export function LiveReceptionistsSurface() {
+/** The Receptionists page; `listings` is the brand's setting unless a test sets it. */
+export function LiveReceptionistsSurface({ listings = receptionistsAreListings() }: { listings?: boolean } = {}) {
   const { i18n, t } = useTranslation(["receptionists", "agent", "settings"]);
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -339,7 +340,7 @@ export function LiveReceptionistsSurface() {
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="max-w-0"><LocationCell row={row} pageAddress={list.data?.businessPageAddress} /></TableCell>
+                        <TableCell className="max-w-0"><LocationCell row={row} pageAddress={list.data?.businessPageAddress} listings={listings} /></TableCell>
                         <TableCell>
                           <div className="flex flex-col items-start gap-1">
                             <Badge variant={row.archivedAt || row.status === "paused" ? "outline" : "secondary"}>{t(row.archivedAt ? "status.archived" : `status.${row.status}`)}</Badge>
@@ -426,8 +427,9 @@ export function LiveReceptionistsSurface() {
           businessLocale={business.defaultLocale}
           defaultCountry={list.data?.businessPageAddress.countryCode}
           pending={save.isPending}
-          error={save.error ? receptionistErrorMessage(save.error, t, editing ? "edit" : "add", allowance) : null}
+          error={save.error ? receptionistErrorMessage(save.error, t, editing ? "edit" : "add", allowance, { listings }) : null}
           locationRefusal={save.error ? receptionistLocationRefusal(save.error, save.variables?.values.location) : null}
+          listings={listings}
           save={(values) => save.mutate({ receptionist: editing, values })}
         />
         <ConfirmActionDialog
@@ -466,13 +468,13 @@ export function LiveReceptionistsSurface() {
   );
 }
 
-/** Where the receptionist is: its own street and city, else the business page's address while that page gives one. */
-function LocationCell({ row, pageAddress }: { row: ReceptionistRow; pageAddress: BusinessPageAddress | undefined }) {
+/** Where the receptionist is: its own street and city, else the business page's address while that page gives one, which a listing never borrows. */
+function LocationCell({ row, pageAddress, listings }: { row: ReceptionistRow; pageAddress: BusinessPageAddress | undefined; listings: boolean }) {
   const { t } = useTranslation("receptionists");
   const place = row.location ? locationPlace(locationAddress(row.location)) : null;
   if (place) return <span className="block truncate text-sm" title={place}>{place}</span>;
   if (row.archivedAt) return <span className="text-sm text-muted-foreground">—</span>;
-  return <span className="block truncate text-sm text-muted-foreground">{t(pageAddress?.published ? "table.businessAddress" : "table.noLocation")}</span>;
+  return <span className="block truncate text-sm text-muted-foreground">{t(pageAddress?.published && !listings ? "table.businessAddress" : "table.noLocation")}</span>;
 }
 
 /** The phone numbers, website widgets and QR links that open a receptionist, or that it answers only its page. */

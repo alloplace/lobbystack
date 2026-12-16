@@ -1,8 +1,9 @@
 import { and, eq, ne } from "drizzle-orm";
 
-import { auditLogs, enqueueOutbox, phoneNumbers, receptionistProfiles, widgetKeys, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, enqueueOutbox, phoneNumbers, receptionistProfiles, widgetKeys, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { isUuid, type ReceptionistStatus } from "@lobbystack/shared";
 
+import type { DomainContext } from "./context";
 import { failure } from "./requestHelpers";
 
 // Who answers each phone number and website widget. Every number and widget
@@ -76,6 +77,23 @@ export async function setPhoneNumberReceptionistInTransaction(
     });
   }
   return { id: number.id, e164: number.e164, receptionistId: receptionist.id };
+}
+
+/**
+ * The receptionist one of the business's active numbers names, paused or
+ * archived ones too; app.resolve_receptionist_by_phone gives the one that
+ * answers instead. Where receptionists are listings, a call to a paused or
+ * archived listing's number names that listing (snapshotForReceptionist's
+ * cameFromReceptionistId). Null for a number the business doesn't have.
+ * Runs as the worker; context.db must be the worker database.
+ */
+export async function phoneNumberOwnReceptionist(context: DomainContext, input: { businessId: string; e164: string }): Promise<string | null> {
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
+    const [number] = await tx.select({ receptionistId: phoneNumbers.receptionistId }).from(phoneNumbers)
+      .where(and(eq(phoneNumbers.businessId, input.businessId), eq(phoneNumbers.e164, input.e164), eq(phoneNumbers.status, "active")))
+      .limit(1);
+    return number?.receptionistId ?? null;
+  });
 }
 
 /**

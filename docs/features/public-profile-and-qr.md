@@ -22,6 +22,8 @@ With several receptionists, the default one answers the business page, and a **Y
 
 Since fork PR #315, on `develop/locations`, a receptionist with a location of its own shows that address on its page, with its map and **Directions**, its unit in the page's language ("Unit 1504", "Unité 1504"), its street in the page's title and schema.org `LocalBusiness` data with its `PostalAddress`; a receptionist's page without one shows the business page's address and has no such data, as before. The business page is the default receptionist's, so it shows the default's location when it has one, and the address of **Settings > Public profile** otherwise. **About this location** is for the AI alone and never reaches a page. The **You're talking to** dropdown shows each receptionist's street and city, or its city, under its name, and its search finds a receptionist by place ([receptionists](receptionists.md#give-each-receptionist-its-location)).
 
+Where receptionists are listings, as on RealInfoBot (fork PR #316), no page borrows an address: a listing's page shows its own location or none, and the business page the default listing's or none, never the address of **Settings > Public profile**, which says so. A paused or archived listing's page sends visitors to the business page with `?from=<handle>`, and its QR sign's redirect adds `via=<code>`, so the default listing's chat can say that listing isn't taking questions ([listings](receptionists.md#make-each-receptionist-a-listing)).
+
 | Piece | Where |
 | --- | --- |
 | Table | `business_public_profiles` (migration `0100`, and `0166` for `widget_mode`), opt-in, with forced row-level security; `app.resolve_public_profile` finds a published page by slug. |

@@ -37,12 +37,12 @@ vi.mock("@lobbystack/domain", async (importOriginal) => {
 import { randomUUID } from "node:crypto";
 
 import { PublicApiError, type ResolvedApiKey, type ResolvedOAuthGrant } from "@lobbystack/domain";
-import { apiKeyScopes, apiOperations, type ApiKeyScope } from "@lobbystack/shared";
+import { apiKeyScopes, apiOperations, receptionistsAreListings, type ApiKeyScope } from "@lobbystack/shared";
 
 import type { RateLimitDecision } from "../public-api/rate-limit";
 import { v1 } from "../public-api/routes";
 import { createLobbyStackMcpHttpHandler } from "./handler";
-import { mcpTools, type McpOperations } from "./tools";
+import { mcpTools, receptionistLocationToolText, type McpOperations } from "./tools";
 
 const businessA = "5d0bd9a4-7e1c-4a51-9a50-8e1b2c3d4e5f";
 const businessB = "6e1ce0b5-8f2d-4b62-8b61-9f2c3d4e5f60";
@@ -277,6 +277,20 @@ describe("MCP tool listing", () => {
     expect(byName.cancel_appointment!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     expect(byName.book_appointment!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(byName.book_appointment!.inputSchema.properties).toHaveProperty("idempotency_key");
+  });
+
+  it("speaks of a listing's address where receptionists are listings, and of a receptionist's location elsewhere", async () => {
+    const location = receptionistLocationToolText(false);
+    expect(location.description).toMatch(/^Gives a receptionist its own address/);
+    expect(location.description).not.toMatch(/listing/i);
+    const listing = receptionistLocationToolText(true);
+    expect(listing.description).toMatch(/^Gives a listing its address, or changes part of it, and About this listing \(summary\)/);
+    expect(listing.description).toContain("Each receptionist here is one property's listing: its calls and chats give only this address, never the business page's");
+    expect(listing.description).toContain("A listing's address can be changed but not removed.");
+    expect(listing.summary).toMatch(/^About this listing, up to 2,000 characters/);
+    // The tool the deployment lists says what its brand's receptionists are.
+    const tool = mcpTools.find((entry) => entry.name === "update_receptionist_location")!;
+    expect(tool.description).toBe(receptionistLocationToolText(receptionistsAreListings()).description);
   });
 
   it("lists only the tools a key's scopes allow", async () => {

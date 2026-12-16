@@ -2,7 +2,7 @@ import { getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString }
 import { DateTime } from "luxon";
 
 import type { PublicBusinessProfile, PublicProfileReceptionist, PublicProfileService } from "@lobbystack/domain";
-import { formatPublicProfileAddress, intlLocale, locationUnitLine, openStatus, receptionistPagePath, type HoursWindow, type PublicProfileAddress } from "@lobbystack/shared";
+import { formatPublicProfileAddress, intlLocale, locationUnitLine, openStatus, publicProfilePath, receptionistPagePath, type HoursWindow, type PublicProfileAddress } from "@lobbystack/shared";
 
 import { SUPPORTED_LOCALES, type SupportedLocale } from "./locale";
 import type { Translate } from "./server-translation";
@@ -19,6 +19,22 @@ type Clock = { locale: SupportedLocale; timezone: string; now: Date; t: Translat
 /** A receptionist's page on this deployment: the business page for the default receptionist (handle null). */
 export function receptionistPageUrl(slug: string, handle: string | null, environment: Readonly<Record<string, string | undefined>> = process.env): string {
   return new URL(receptionistPagePath(slug, handle), environment.APP_BASE_URL || "http://localhost:3000").toString();
+}
+
+/**
+ * Where the address of a receptionist that no longer has its own page goes:
+ * the business page. Where receptionists are listings, a paused or archived
+ * listing's handle comes along (?from=<handle>), so the business page's chat
+ * and calls can say that listing isn't taking questions.
+ */
+export function businessPageAddress(found: { slug: string; fromHandle?: string | undefined }): string {
+  const path = publicProfilePath(found.slug);
+  return found.fromHandle ? `${path}?from=${encodeURIComponent(found.fromHandle)}` : path;
+}
+
+/** A language link's query: the language, with the QR sign (via) or the old address (from) the page checked when it opened. */
+export function languageLinkQuery(locale: SupportedLocale, keep: { via?: string | undefined; from?: string | undefined }): string {
+  return `?lng=${locale}${keep.via ? `&via=${encodeURIComponent(keep.via)}` : ""}${keep.from ? `&from=${encodeURIComponent(keep.from)}` : ""}`;
 }
 
 /** The page's address on this deployment. */

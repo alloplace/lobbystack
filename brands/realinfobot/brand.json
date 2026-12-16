@@ -16,6 +16,7 @@
     "dev*": { "appNameSuffix": " (dev)", "indexing": false },
     "test*": { "appNameSuffix": " (test)", "indexing": false }
   },
+  "receptionistsAreListings": true,
   "starterKnowledge": {
     "include": ["real_estate_agent", "real_estate_brokerage"]
   },

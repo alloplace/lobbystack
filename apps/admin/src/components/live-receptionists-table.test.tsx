@@ -56,7 +56,7 @@ type Plan = { limit: number; cap?: number; plan?: string; upgrade?: Receptionist
 type Refusal = { status: number; body: Record<string, unknown> };
 const clients: QueryClient[] = [];
 
-async function setup({ rows = SHOP, role = "business_owner", plan = { limit: 5 } as Plan, refuse, failList = false, wait = "Front desk", pageAddress = { countryCode: "CA", published: true } }: { rows?: ReceptionistRow[]; role?: string; plan?: Plan; refuse?: Refusal; failList?: boolean; wait?: string | null; pageAddress?: BusinessPageAddress } = {}) {
+async function setup({ rows = SHOP, role = "business_owner", plan = { limit: 5 } as Plan, refuse, failList = false, wait = "Front desk", pageAddress = { countryCode: "CA", published: true }, listings = false }: { rows?: ReceptionistRow[]; role?: string; plan?: Plan; refuse?: Refusal; failList?: boolean; wait?: string | null; pageAddress?: BusinessPageAddress; listings?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Acme Bikes", active: true, role, slug: "acme-bikes", defaultLocale: "en" }] });
@@ -124,7 +124,7 @@ async function setup({ rows = SHOP, role = "business_owner", plan = { limit: 5 }
     throw new Error(`Unexpected request: ${method} ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveReceptionistsSurface /></QueryClientProvider></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveReceptionistsSurface listings={listings} /></QueryClientProvider></I18nextProvider>);
   if (wait) await screen.findByText(wait, { selector: "span" });
   const requests = (method: string, path: string) => fetchMock.mock.calls
     .filter(([url, init]) => (init?.method ?? "GET") === method && new URL(url, "https://app.example.com").pathname === path)
@@ -189,6 +189,19 @@ describe("the receptionists table", () => {
   it("says a receptionist without a location gives no address while the business page is private", async () => {
     await setup({ pageAddress: { countryCode: "CA", published: false } });
     expect(within(rowOf("Front desk")).getByText("No address")).toBeTruthy();
+  });
+
+  it("says a listing without a location of its own has no address, never the business page's", async () => {
+    await setup({ listings: true, rows: [FRONT_DESK, { ...SALES, location: SAMPLE_STREET }] });
+    expect(within(rowOf("Front desk")).getByText("No address")).toBeTruthy();
+    expect(within(rowOf("Sales")).getByText("100 Sample Street, Vancouver")).toBeTruthy();
+    expect(screen.queryByText("Business page's address")).toBeNull();
+  });
+
+  it("calls a listing's section Listing address in the form", async () => {
+    await setup({ listings: true });
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(await screen.findByRole("group", { name: "Listing address (required)" })).toBeTruthy();
   });
 
   it("asks the server for a search and a status, and says when nothing matches", async () => {

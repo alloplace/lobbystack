@@ -28,7 +28,8 @@
   "names": {
     "everyone": "Svi",
     "more": "+{{count}}",
-    "defaultOnly": "Samo podrazumevani recepcioner"
+    "defaultOnly": "Samo podrazumevani recepcioner",
+    "nobody": "Nijedan recepcioner"
   },
   "record": {
     "receptionist": "Recepcioner",
@@ -153,6 +154,8 @@
     "locationRegion": "Unesite dvoslovni kod pokrajine ili države, na primer BC.",
     "locationPostalCode": "Proverite poštanski broj: u Kanadi kao V6C 0A1, u Sjedinjenim Državama ZIP kod kao 98101.",
     "locationSummaryTokens": "Tekst „O ovoj lokaciji“ je predugačak za pozive. Skratite ga i sačuvajte ponovo.",
+    "locationListingAddress": "Oglasu je potrebna adresa: unesite ulicu, grad ili poštanski broj.",
+    "listingSummaryTokens": "Tekst „O ovom oglasu“ je predugačak za pozive. Skratite ga i sačuvajte ponovo.",
     "invalid": "Proverite polja i pokušajte ponovo.",
     "generic": "Nije uspelo. Pokušajte ponovo za trenutak.",
     "withErrorId": "{{message}} ID greške: {{errorId}}"
@@ -168,9 +171,12 @@
     "description": "U čemu pomaže",
     "descriptionHint": "Jedan red ispod imena, na primer Zakazivanje u našoj klinici u West 4th.",
     "optional": "(nije obavezno)",
+    "required": "(obavezno)",
     "location": {
       "title": "Lokacija",
+      "listingTitle": "Adresa oglasa",
       "hint": "Gde se ovaj recepcioner nalazi. Ako ostane prazno, daje adresu sa stranice firme dok je ta stranica objavljena.",
+      "listingHint": "Gde se nalazi ova nekretnina. Njeni četovi i pozivi daju ovu adresu, nikad adresu sa stranice firme.",
       "unitNumber": "Jedinica",
       "streetNumber": "Kućni broj",
       "streetName": "Ulica",
@@ -180,9 +186,11 @@
       "countryCode": "Zemlja",
       "noCountry": "Izaberite zemlju",
       "summary": "O ovoj lokaciji",
+      "listingSummary": "O ovom oglasu",
       "summaryHint": "Njegovi četovi i pozivi čitaju ovo pre svega ostalog, i može da ponovi bilo koji deo pozivaocima i posetiocima.",
       "summaryCount": "{{used}} od {{max}} znakova",
-      "updated": "ažurirano {{date}}"
+      "updated": "ažurirano {{date}}",
+      "duplicate": "{{name}} već ima ovu adresu. Ipak možete da sačuvate."
     },
     "locationIssues": {
       "country": "Izaberite zemlju u kojoj se nalazi.",
@@ -192,7 +200,8 @@
       "state": "Izaberite saveznu državu.",
       "postalCode": "Unesite kanadski poštanski broj, na primer V6C 0A1.",
       "zipCode": "Unesite ZIP kod, na primer 98101 ili 98101-1234.",
-      "summaryTokens": "Ovo je predugačko za pozive. Skratite tekst."
+      "summaryTokens": "Ovo je predugačko za pozive. Skratite tekst.",
+      "listingAddress": "Oglasu je potrebna adresa: unesite ulicu, grad ili poštanski broj."
     },
     "handle": "Adresa stranice",
     "handleDefault": "Podrazumevani recepcioner odgovara na samoj stranici firme.",

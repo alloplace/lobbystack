@@ -141,12 +141,17 @@ export async function getCachedBusinessSnapshot(
  * getCachedBusinessSnapshot: its own settings and the articles it may use
  * (snapshotForReceptionist). Null, or a receptionist that is paused, archived
  * or unknown, gets the default receptionist's view; the view's `receptionist`
- * says which one answers, for the call or chat's record.
+ * says which one answers, for the call or chat's record. cameFromReceptionistId
+ * names the receptionist the sign, page or number belongs to, where the entry
+ * point answers as another; where receptionists are listings the view then
+ * names a paused or archived listing (inactiveListing).
  */
 export async function getCachedReceptionistSnapshot(
   context: DomainContext,
-  input: { businessId: string; receptionistId?: string | null | undefined },
+  input: { businessId: string; receptionistId?: string | null | undefined; cameFromReceptionistId?: string | null | undefined; listings?: boolean },
 ): Promise<BusinessContextSnapshot | null> {
   const snapshot = await getCachedBusinessSnapshot(context, { businessId: input.businessId });
-  return snapshot ? snapshotForReceptionist(snapshot, input.receptionistId) : null;
+  return snapshot
+    ? snapshotForReceptionist(snapshot, input.receptionistId, { cameFromReceptionistId: input.cameFromReceptionistId, ...(input.listings !== undefined ? { listings: input.listings } : {}) })
+    : null;
 }

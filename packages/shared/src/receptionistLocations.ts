@@ -109,7 +109,7 @@ export const receptionistLocationPatchSchema = z.strictObject({
 export type ReceptionistLocationPatch = z.output<typeof receptionistLocationPatchSchema>;
 
 /** Why a location can't be saved, for the field the dashboard marks. */
-export type ReceptionistLocationIssueCode = "country" | "ungrounded" | "street_parts" | "region" | "postal_code" | "summary_tokens";
+export type ReceptionistLocationIssueCode = "country" | "ungrounded" | "street_parts" | "region" | "postal_code" | "summary_tokens" | "listing_address";
 
 export type ReceptionistLocationIssue = { field: keyof ReceptionistLocationFields; code: ReceptionistLocationIssueCode; message: string };
 
@@ -121,6 +121,7 @@ const LOCATION_ISSUE_FIELDS: Record<ReceptionistLocationIssueCode, keyof Recepti
   region: "stateOrProvince",
   postal_code: "postalCode",
   summary_tokens: "summary",
+  listing_address: "streetName",
 };
 
 /** Reads a refusal's location_<issue> code back as the issue and the field it names, so the dashboard can mark that field; null for any other code. */
@@ -178,8 +179,83 @@ export function checkReceptionistLocation(fields: ReceptionistLocationFields): {
 }
 
 /** Whether a location says nothing: no address part and no summary. The country alone is a default, not a place. */
-export function isEmptyLocation(fields: Omit<ReceptionistLocationFields, "countryCode">): boolean {
+export function isEmptyLocation(fields: { [Field in Exclude<keyof ReceptionistLocationFields, "countryCode">]?: string | null | undefined }): boolean {
   return !fields.unitNumber && !fields.streetNumber && !fields.streetName && !fields.city && !fields.stateOrProvince && !fields.postalCode && !fields.summary;
+}
+
+/**
+ * A location's street address as one key, so the dashboard can warn when two
+ * receptionists that aren't archived share one: the unit, street number,
+ * street name, city and postal code, with case and spaces ignored, and the
+ * postal code's hyphens too, so V6C-0A1 typed is the V6C 0A1 saved. Null
+ * without a street name, since a city or a postal code alone names an area
+ * that many receptionists can share, not an address.
+ */
+export function locationAddressKey(fields: Pick<ReceptionistLocationFields, "unitNumber" | "streetNumber" | "streetName" | "city" | "postalCode">): string | null {
+  const part = (value: string | null) => (value ?? "").replace(/\s+/g, "").toLocaleLowerCase("en");
+  if (!part(fields.streetName)) return null;
+  // As a list, so parts that run together ("1" + "504", "15" + "04") stay apart.
+  return JSON.stringify([...[fields.unitNumber, fields.streetNumber, fields.streetName, fields.city].map(part), part(fields.postalCode).replace(/-/g, "")]);
+}
+
+/**
+ * Where receptionists are listings (receptionistsAreListings), each needs its
+ * address: an issue when it has no location, or one of only a country. Any
+ * other location is checkReceptionistLocation's to judge, which asks for a
+ * street, a city or a postal code where it has a summary alone.
+ */
+export function listingAddressIssue(location: ReceptionistLocationFields | null): ReceptionistLocationIssue | null {
+  if (location && !isEmptyLocation(location)) return null;
+  return { field: "streetName", code: "listing_address", message: "A listing needs its address: give its street, city or postal code." };
+}
+
+/**
+ * The street line typed on the first sign-up step (fork PR #311) as a
+ * location's unit, street number and street name: "100 Sample Street" is
+ * number 100 on Sample Street, "100, rue Sample" number 100 on rue Sample, and
+ * "1504-100 Sample Street", as Canada Post writes a unit, unit 1504 at number
+ * 100. A line without a number in front, or a number alone, is all street name.
+ */
+export function streetLineParts(line: string): Pick<ReceptionistLocationFields, "unitNumber" | "streetNumber" | "streetName"> {
+  const trimmed = line.trim();
+  const match = /^(?:(\d+[A-Za-z]?)-)?(\d+[A-Za-z]?),?\s+(\S.*)$/.exec(trimmed);
+  if (!match) return { unitNumber: null, streetNumber: null, streetName: trimmed || null };
+  return { unitNumber: match[1] ?? null, streetNumber: match[2]!, streetName: match[3]! };
+}
+
+/**
+ * Where receptionists are listings, the address typed on the first sign-up
+ * step (fork PR #311: a street line, a postal code and a country) as the first
+ * listing's own location, cleaned and checked as the dashboard saves one. A
+ * part the rules refuse is left out, such as a postal code not in the
+ * country's form, or a street past its length with the number on it; null
+ * when no country or no place is left.
+ */
+export function locationFromSignUpAddress(address: { line1?: string | null; postalCode?: string | null; countryCode?: string | null }): ReceptionistLocationFields | null {
+  const clean = (field: Exclude<keyof ReceptionistLocationFields, "countryCode" | "summary">, value: string | null | undefined): string | null => {
+    const parsed = receptionistLocationFields[field].safeParse(value ?? "");
+    return parsed.success ? parsed.data : null;
+  };
+  const country = countryCode.safeParse(address.countryCode ?? "");
+  if (!country.success) return null;
+  const street = streetLineParts(address.line1 ?? "");
+  const streetName = clean("streetName", street.streetName);
+  let fields: ReceptionistLocationFields = {
+    unitNumber: streetName ? clean("unitNumber", street.unitNumber) : null,
+    streetNumber: streetName ? clean("streetNumber", street.streetNumber) : null,
+    streetName,
+    city: null,
+    stateOrProvince: null,
+    postalCode: clean("postalCode", address.postalCode),
+    countryCode: country.data,
+    summary: null,
+  };
+  let checked = checkReceptionistLocation(fields);
+  if (checked.issues.some((issue) => issue.field === "postalCode")) {
+    fields = { ...fields, postalCode: null };
+    checked = checkReceptionistLocation(fields);
+  }
+  return checked.issues.length || isEmptyLocation(checked.location) ? null : checked.location;
 }
 
 /**

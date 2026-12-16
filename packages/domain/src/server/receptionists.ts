@@ -5,10 +5,13 @@ import {
   availableReceptionistHandle,
   alphabeticalReceptionistOrder,
   isAlphabeticalReceptionistOrder,
+  isEmptyLocation,
   isUuid,
+  listingAddressIssue,
   maxReceptionistsPerBusiness,
   receptionistAllowance,
   receptionistHandleFrom,
+  receptionistsAreListings,
   receptionistUpgrade,
   type BillingPlanSlug,
   type ReceptionistKnowledgeScope,
@@ -18,7 +21,7 @@ import {
 
 import type { DomainContext } from "./context";
 import { applyReceptionistWebsiteRulesInTransaction } from "./knowledgeAudience";
-import type { ReceptionistCreateInput, ReceptionistIdentityPatch } from "./receptionistInput";
+import { receptionistLocationRefusal, type ReceptionistCreateInput, type ReceptionistIdentityPatch } from "./receptionistInput";
 import { deleteReceptionistLocationInTransaction, loadReceptionistLocationsInTransaction, saveReceptionistLocationInTransaction, type ReceptionistLocation } from "./receptionistLocations";
 import { loadReceptionistView, type ReceptionistView } from "./receptionistProfile";
 import { failure, isUniqueViolation } from "./requestHelpers";
@@ -96,6 +99,8 @@ const MAX_PAGE_SIZE = 50;
 const MAX_SEARCH_LENGTH = 80;
 
 const notFound = () => failure("Receptionist not found.", 404, "receptionist_not_found");
+/** A listing saved without its address: 400 coded location_listing_address, naming the street, as the dialog marks it. */
+const listingAddressRefusal = () => receptionistLocationRefusal(listingAddressIssue(null)!);
 
 /**
  * Holds the business's receptionists until the transaction ends, so two adds,
@@ -291,13 +296,18 @@ export async function refreshSnapshotForReceptionists(tx: DatabaseTransaction, b
  * the default one, its own name, page address and location: by name while the
  * receptionists go by name, else last in the list. A 409
  * error when the plan's active receptionists are all in use, or the business
- * keeps the deployment's cap already.
+ * keeps the deployment's cap already. Where receptionists are listings
+ * (`listings`, the brand's by default), a 400 coded location_listing_address
+ * for one without its address.
  */
 export async function createReceptionistInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; actorUserId: string | null; receptionist: ReceptionistCreateInput; env?: Record<string, string | undefined> },
+  input: { businessId: string; actorUserId: string | null; receptionist: ReceptionistCreateInput; env?: Record<string, string | undefined>; listings?: boolean },
 ): Promise<ReceptionistView> {
   const { businessId } = input;
+  // A body that can't be saved is refused before the plan's limits are read. A country alone is no address.
+  const located = input.receptionist.location && !isEmptyLocation(input.receptionist.location);
+  if (!located && (input.listings ?? receptionistsAreListings())) throw listingAddressRefusal();
   await lockReceptionistsInTransaction(tx, businessId);
   const allowance = await receptionistAllowanceInTransaction(tx, { businessId, ...(input.env ? { env: input.env } : {}) });
   if (allowance.current >= allowance.cap) throw receptionistCapReached(allowance.cap);
@@ -383,17 +393,24 @@ async function lockReceptionist(tx: DatabaseTransaction, input: { businessId: st
 /**
  * Changes a receptionist's name, "What it helps with", page address,
  * language, knowledge, listing or location. The default receptionist answers
- * the business page, so it stays listed.
+ * the business page, so it stays listed. Where receptionists are listings
+ * (`listings`, the brand's by default), a location of null, the dialog's empty
+ * Location section, is refused with a 400 coded location_listing_address,
+ * whether or not the listing has an address yet, once the receptionist is
+ * found: one the business doesn't have, or has archived, is a 404 first.
  */
 export async function updateReceptionistInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; actorUserId: string | null; receptionistId: string; patch: ReceptionistIdentityPatch },
+  input: { businessId: string; actorUserId: string | null; receptionistId: string; patch: ReceptionistIdentityPatch; listings?: boolean },
 ): Promise<ReceptionistView> {
   const { businessId } = input;
   const { location, ...patch } = input.patch;
+  const listings = input.listings ?? receptionistsAreListings();
   // A new name can move it in a list that goes by name, and a new page address must be free: both need every receptionist held.
   if (patch.handle !== undefined || patch.name !== undefined) await lockReceptionistsInTransaction(tx, businessId);
   const current = await lockReceptionist(tx, input);
+  // Only for a listing the business has: any other id is the 404 above.
+  if (location === null && listings) throw listingAddressRefusal();
   if (current.isDefault && patch.listed === false) throw failure("The default receptionist answers the business page, so it stays listed.", 409, "default_receptionist");
   // AI settings changes the business's language instead, and clears a language
   // the default brought along, which is why null passes.
@@ -419,7 +436,7 @@ export async function updateReceptionistInTransaction(
   }
   // The dialog sends the whole location, or null for none.
   const located = location === undefined ? false
-    : location === null ? await deleteReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, snapshot: false })
+    : location === null ? await deleteReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, snapshot: false, listings })
       : (await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, patch: location, snapshot: false })).fields.length > 0;
   if (Object.keys(values).length || located) await refreshSnapshotForReceptionists(tx, businessId, "receptionist_updated", current.id);
   const view = await loadReceptionistView(tx, { businessId, receptionistId: current.id });
@@ -579,11 +596,13 @@ export async function sortReceptionistsByNameInTransaction(tx: DatabaseTransacti
  * Makes an active receptionist the default one: it answers the business page
  * and whatever names no receptionist. The previous default keeps its numbers,
  * widget keys and links, and gets a page address if it had none. The
- * business's shared settings don't move: they are the business's.
+ * business's shared settings don't move: they are the business's. Where
+ * receptionists are listings (`listings`, the brand's by default), the new
+ * default keeps the knowledge it had.
  */
 export async function makeDefaultReceptionistInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; actorUserId: string | null; receptionistId: string },
+  input: { businessId: string; actorUserId: string | null; receptionistId: string; listings?: boolean },
 ): Promise<ReceptionistView> {
   const { businessId } = input;
   await lockReceptionistsInTransaction(tx, businessId);
@@ -603,8 +622,11 @@ export async function makeDefaultReceptionistInTransaction(
   // language of its own), so the new default gives up the one it had. And
   // whatever names no receptionist falls back to it, a paused or archived
   // one's calls too, so it answers from every article until an owner limits it.
+  // A listing is one property, and another listing's articles aren't about
+  // it, so where receptionists are listings it keeps the knowledge it had.
   // The old default keeps the knowledge it had.
-  await tx.update(receptionistProfiles).set({ locale: null, knowledgeScope: "all", updatedAt: now })
+  const listings = input.listings ?? receptionistsAreListings();
+  await tx.update(receptionistProfiles).set({ locale: null, ...(listings ? {} : { knowledgeScope: "all" as const }), updatedAt: now })
     .where(and(eq(receptionistProfiles.businessId, businessId), eq(receptionistProfiles.id, target.id)));
   if (previous) {
     const handle = previous.handle ?? availableReceptionistHandle(receptionistHandleFrom(previous.name), handlesOf(await liveOrder(tx, businessId), previous.id));

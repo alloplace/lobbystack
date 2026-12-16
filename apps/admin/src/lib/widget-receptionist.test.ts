@@ -61,6 +61,12 @@ describe("the receptionist a page's token names", () => {
     expect(await receptionistFromPageToken(token, session)).toBeUndefined();
   });
 
+  it("comes with the paused or archived listing the page named, which needn't be live itself", async () => {
+    const SOLD = "00000000-0000-4000-8000-0000000000dd";
+    const token = createReceptionistPageToken({ businessId: BUSINESS, widgetKeyId: KEY, receptionistId: KITSILANO, cameFromReceptionistId: SOLD });
+    expect(await receptionistFromPageToken(token, session)).toEqual({ receptionistId: KITSILANO, cameFromReceptionistId: SOLD });
+  });
+
   it("is left out when the token was signed for another widget or business, without reading the database", async () => {
     for (const other of [{ businessId: BUSINESS, widgetKeyId: "00000000-0000-4000-8000-000000000019" }, { businessId: "00000000-0000-4000-8000-000000000099", widgetKeyId: KEY }]) {
       const token = createReceptionistPageToken({ ...other, receptionistId: KITSILANO });

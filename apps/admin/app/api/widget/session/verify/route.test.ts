@@ -87,6 +87,16 @@ describe("the website chat's Turnstile check (AUDIT-004)", () => {
     expect(mocks.mint.mock.calls[0]![0]).toMatchObject({ receptionistId, entryLinkId });
   });
 
+  it("keeps the listing the loader's session named, for the chat to say it isn't taking questions", async () => {
+    const cameFromReceptionistId = "00000000-0000-4000-8000-0000000000dd";
+    mocks.verifyToken.mockReturnValue({ ...payload, cameFromReceptionistId });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.mint.mock.calls[0]![0]).toMatchObject({ receptionistId, cameFromReceptionistId });
+    mocks.verifyToken.mockReturnValue(payload);
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.mint.mock.calls[1]![0]).not.toHaveProperty("cameFromReceptionistId");
+  });
+
   it("asks Cloudflare without an address when the deployment trusts no header", async () => {
     mocks.clientIp.mockReturnValue(undefined);
     expect((await POST(request())).status).toBe(200);

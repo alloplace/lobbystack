@@ -48,6 +48,7 @@ export const BRANDS: Record<string, BrandDefinition> = {
         "indexing": false
       }
     ],
+    "receptionistsAreListings": false,
     "signInPage": {
       "panel": "dark",
       "headline": null,
@@ -73,6 +74,7 @@ export const BRANDS: Record<string, BrandDefinition> = {
       "makeUrl": null
     },
     "environments": [],
+    "receptionistsAreListings": false,
     "signInPage": {
       "panel": "accent",
       "headline": null,
@@ -117,6 +119,7 @@ export const BRANDS: Record<string, BrandDefinition> = {
         "indexing": false
       }
     ],
+    "receptionistsAreListings": true,
     "signInPage": {
       "panel": "accent",
       "headline": {

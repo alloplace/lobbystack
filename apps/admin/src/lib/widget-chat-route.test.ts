@@ -5,6 +5,8 @@ import type { InfoPackageHooks } from "@lobbystack/agent-core/infoPackages";
 import { emptySurveyDefinition, type BusinessContextSnapshot } from "@lobbystack/shared";
 
 const mocks = vi.hoisted(() => ({
+  // Whether the brand's receptionists are listings: off unless a test turns it on.
+  listings: { on: false },
   readJson: vi.fn(),
   recordAiTrace: vi.fn(async (..._args: unknown[]) => null),
   resolveWidgetSessionAccess: vi.fn(),
@@ -27,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   createReceptionistAgent: vi.fn(),
   reportServerError: vi.fn(async (..._args: unknown[]) => undefined),
 }));
+
+vi.mock("@lobbystack/shared", async (importOriginal) => ({ ...(await importOriginal<typeof import("@lobbystack/shared")>()), receptionistsAreListings: () => mocks.listings.on }));
 
 vi.mock("@lobbystack/domain", async () => ({
   // The real cut, without the rest of the domain package and its database.
@@ -205,6 +209,7 @@ function streamParts(body: string): Array<Record<string, unknown>> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.listings.on = false;
   // The deployment has no Turnstile keys, so the chat's check is off, unless a test turns it on.
   vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
   vi.stubEnv("TURNSTILE_SECRET_KEY", "");
@@ -483,6 +488,27 @@ describe("POST /api/widget/chat", () => {
     expect(mocks.getOrCreateWidgetConversation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ receptionistId: frontDeskId }));
     const [{ context }] = mocks.createReceptionistAgent.mock.calls[0] as [{ context: { snapshot: BusinessContextSnapshot } }];
     expect(context.snapshot.receptionist).toMatchObject({ id: frontDeskId, isDefault: true });
+  });
+
+  it("names the paused listing a widget, sign or old page address belongs to where receptionists are listings, and only there", async () => {
+    vi.stubEnv("AI_CHAT_API_KEY", "test-api-key");
+    mocks.getCachedBusinessSnapshot.mockResolvedValue(chainSnapshot);
+    mocks.getOrCreateWidgetConversation.mockResolvedValue({ conversationId, automationState: "ai_active", receptionistId: frontDeskId });
+    mocks.loadWidgetChatHistory.mockResolvedValue([]);
+    const view = async (named: Record<string, string>) => {
+      mocks.resolveWidgetSessionAccess.mockResolvedValue({ ok: true, session: { ...session, ...named } });
+      await readSse(await POST(widgetRequest()));
+      const [{ context }] = mocks.createReceptionistAgent.mock.calls.at(-1) as [{ context: { snapshot: BusinessContextSnapshot } }];
+      return context.snapshot;
+    };
+    mocks.listings.on = true;
+    // The widget's own listing is paused: the default answers, and says so.
+    expect(await view({ receptionistId: pausedId })).toMatchObject({ listing: true, receptionist: { id: frontDeskId }, inactiveListing: { name: "Old store" } });
+    // The business page a paused listing's sign or old address opened signed that listing for its chat.
+    expect(await view({ receptionistId: frontDeskId, cameFromReceptionistId: pausedId })).toMatchObject({ receptionist: { id: frontDeskId }, inactiveListing: { name: "Old store" } });
+    expect(await view({ receptionistId: frontDeskId })).not.toHaveProperty("inactiveListing");
+    mocks.listings.on = false;
+    expect(await view({ receptionistId: pausedId })).not.toHaveProperty("inactiveListing");
   });
 
   it("keeps a chat the team handed back answering as its own receptionist after the visitor moved to another page", async () => {

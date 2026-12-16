@@ -127,8 +127,12 @@ async function startBrowserCall(request: Request) {
     if (billing && !billing.allowed) return denied(402, billing.errorCode ?? "voice_limit_reached", cors);
     if (!stored) return denied(409, "snapshot_missing", cors);
     // The receptionist the call is for answers with its own view, or the default one for a paused or archived one.
-    const snapshot = snapshotForReceptionist(stored, access.receptionistId);
+    // Where receptionists are listings, the default then names that listing: the one the page signed, else the call's own.
+    const cameFrom = access.cameFromReceptionistId ?? access.receptionistId;
+    const snapshot = snapshotForReceptionist(stored, access.receptionistId, { cameFromReceptionistId: cameFrom });
     const receptionistId = snapshot.receptionist?.id;
+    // The worker's agent cuts the same view from the answering receptionist and the listing it names.
+    const cameFromReceptionistId = snapshot.inactiveListing ? cameFrom : undefined;
     // A website call needs no phone number, as a test call doesn't: the
     // receptionist answers in the browser.
     // Telemetry only; the call doesn't wait for it.
@@ -192,6 +196,7 @@ async function startBrowserCall(request: Request) {
           ...(links ? { links: true } : {}),
           ...(recordedGreeting ? { recordedGreeting } : {}),
           ...(receptionistId ? { receptionistId } : {}),
+          ...(cameFromReceptionistId ? { cameFromReceptionistId } : {}),
           model: sessionConfig.model,
         }),
       ]);
