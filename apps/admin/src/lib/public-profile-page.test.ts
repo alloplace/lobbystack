@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
 import type { PublicBusinessProfile, PublicProfileReceptionist } from "@lobbystack/domain";
+import { LISTING_STANDARD_STATUSES, type ListingStandardStatus } from "@lobbystack/shared";
 
 import type { SupportedLocale } from "./locale";
 import {
@@ -12,6 +13,7 @@ import {
   formatClock,
   hoursRows,
   languageLinkQuery,
+  listingFacts,
   localBusinessJsonLd,
   mapLinks,
   nextOpeningLabel,
@@ -25,6 +27,7 @@ import {
   receptionistPageDescription,
   receptionistPageTitle,
   receptionistPageUrl,
+  realEstateListingJsonLd,
   receptionistPicker,
   serviceName,
   statusLine,
@@ -67,6 +70,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     address: ADDRESS,
     addressUnit: null,
     showMap: true,
+    listing: null,
     phone: "+14165550123",
     email: "hello@acmedental.example",
     websiteUrl: "https://acmedental.example",
@@ -361,5 +365,95 @@ describe("the visitor's receptionist dropdown", () => {
 
   it("still lets an unlisted receptionist's visitor reach the default one", () => {
     expect(receptionistPicker(profile({ receptionist: BILLING, receptionists: [FRONT_DESK] }))?.choices.map((choice) => choice.href)).toEqual(["/profile/acme-dental", "/profile/acme-dental/billing"]);
+  });
+});
+
+describe("a listing's details", () => {
+  const LISTING_URL = "https://app.example.com/profile/acme-dental/gastown";
+  const DETAILS = { standardStatus: "active", listPrice: 1250000, listPriceCurrency: "CAD", bedroomsTotal: 2, bathroomsTotalInteger: 2, livingArea: 812.5, livingAreaUnits: "square_feet", yearBuilt: 2016, listingId: "R0000001" } as const;
+  // Intl writes French and Spanish numbers with no-break spaces.
+  const spaced = (facts: { value: string }[]) => facts.map((fact) => fact.value.replace(/[\u00a0\u202f]/g, " "));
+
+  it("lists each detail in the page's language, the status in a buyer's words", () => {
+    expect(listingFacts(DETAILS, "en", serverTranslator("en", "profile"))).toEqual([
+      { key: "status", label: "Status", value: "For sale" },
+      { key: "price", label: "Asking price", value: "CA$1,250,000" },
+      { key: "bedrooms", label: "Bedrooms", value: "2" },
+      { key: "bathrooms", label: "Bathrooms", value: "2" },
+      { key: "livingArea", label: "Living area", value: "812.5 sq ft" },
+      { key: "yearBuilt", label: "Year built", value: "2016" },
+      { key: "listingId", label: "MLS® number", value: "R0000001" },
+    ]);
+    const french = listingFacts({ ...DETAILS, standardStatus: "closed", livingArea: 1812.5, livingAreaUnits: "square_meters" }, "fr", serverTranslator("fr", "profile"));
+    expect(french.map((fact) => fact.label)).toEqual(["Statut", "Prix demandé", "Chambres", "Salles de bain", "Surface habitable", "Année de construction", "Numéro MLS®"]);
+    expect(spaced(french)).toEqual(["Vendue", "1 250 000 $CA", "2", "2", "1 812,5 m²", "2016", "R0000001"]);
+  });
+
+  it("shows cents only when the price has them, and a currency without a symbol by its code", () => {
+    const price = (listPrice: number, listPriceCurrency: string) => listingFacts({ listPrice, listPriceCurrency }, "en", serverTranslator("en", "profile"))[0]?.value.replace(/\u00a0/g, " ");
+    expect(price(1250000.5, "CAD")).toBe("CA$1,250,000.50");
+    expect(price(899000, "USD")).toBe("$899,000");
+    expect(price(1000, "XTS")).toBe("XTS 1,000");
+    // A code Intl refuses, which a save never lets through, still shows.
+    expect(price(1000, "C$")).toBe("C$ 1,000");
+  });
+
+  it("leaves out what isn't set, and a price or an area without its unit", () => {
+    const t = serverTranslator("en", "profile");
+    expect(listingFacts({}, "en", t)).toEqual([]);
+    expect(listingFacts({ bedroomsTotal: 0, yearBuilt: 1912 }, "en", t)).toEqual([
+      { key: "bedrooms", label: "Bedrooms", value: "0" },
+      { key: "yearBuilt", label: "Year built", value: "1912" },
+    ]);
+    expect(listingFacts({ listPrice: 500000, livingArea: 60, listingId: "  " }, "en", t)).toEqual([]);
+  });
+
+  it("names every status a listing can have", () => {
+    const t = serverTranslator("en", "profile");
+    expect(LISTING_STANDARD_STATUSES.map((standardStatus) => listingFacts({ standardStatus }, "en", t)[0]?.value)).toEqual([
+      "Coming soon", "For sale", "Under contract", "Sale pending", "Sold", "On hold", "Off the market", "No longer for sale", "No longer for sale",
+    ]);
+  });
+
+  it("describes the listing for search engines as a RealEstateListing, every \"<\" escaped", () => {
+    const listing = profile({ receptionist: GASTOWN, address: SAMPLE_STREET, addressUnit: "1504", listing: { ...DETAILS, listingId: "R0000001</script><script>alert(1)</script>" } });
+    const json = realEstateListingJsonLd(listing, LISTING_URL);
+    expect(json).not.toContain("<");
+    expect(JSON.parse(json!)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "RealEstateListing",
+      name: "Gastown office",
+      url: LISTING_URL,
+      identifier: "R0000001</script><script>alert(1)</script>",
+      offers: { "@type": "Offer", price: 1250000, priceCurrency: "CAD", availability: "https://schema.org/InStock" },
+      about: {
+        "@type": "Accommodation",
+        numberOfBedrooms: 2,
+        numberOfBathroomsTotal: 2,
+        floorSize: { "@type": "QuantitativeValue", value: 812.5, unitCode: "FTK" },
+        yearBuilt: 2016,
+        address: { "@type": "PostalAddress", streetAddress: "100 Sample Street, Unit 1504", addressLocality: "Vancouver", addressRegion: "BC", postalCode: "V6C 0A1", addressCountry: "CA" },
+      },
+    });
+  });
+
+  it("gives each status its availability and leaves out what the listing doesn't give", () => {
+    const availability = (standardStatus: ListingStandardStatus) => JSON.parse(realEstateListingJsonLd(profile({ listing: { standardStatus } }), LISTING_URL)!).offers.availability;
+    expect(LISTING_STANDARD_STATUSES.map(availability)).toEqual([
+      "https://schema.org/PreSale", "https://schema.org/InStock", "https://schema.org/LimitedAvailability", "https://schema.org/Reserved", "https://schema.org/SoldOut",
+      "https://schema.org/OutOfStock", "https://schema.org/OutOfStock", "https://schema.org/Discontinued", "https://schema.org/Discontinued",
+    ]);
+    // The business page's default receptionist names it; square metres are MTK.
+    expect(JSON.parse(realEstateListingJsonLd(profile({ address: null, listing: { livingArea: 75, livingAreaUnits: "square_meters" } }), LISTING_URL)!)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "RealEstateListing",
+      name: "Front desk",
+      url: LISTING_URL,
+      about: { "@type": "Accommodation", floorSize: { "@type": "QuantitativeValue", value: 75, unitCode: "MTK" } },
+    });
+  });
+
+  it("gives no listing search data without details", () => {
+    expect(realEstateListingJsonLd(profile({ listing: null }), LISTING_URL)).toBeNull();
   });
 });

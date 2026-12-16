@@ -55,6 +55,30 @@
     "talkLoading": "Preparando la llamada…"
   },
   "details": "Horario, servicios y ubicación",
+  "detailsWithListing": "Detalles del anuncio, horario, servicios y ubicación",
+  "listing": {
+    "title": "Detalles del anuncio",
+    "status": "Estado",
+    "price": "Precio solicitado",
+    "bedrooms": "Dormitorios",
+    "bathrooms": "Baños",
+    "livingArea": "Superficie habitable",
+    "yearBuilt": "Año de construcción",
+    "listingId": "Número MLS®",
+    "squareFeet": "{{area}} pies²",
+    "squareMeters": "{{area}} m²",
+    "statuses": {
+      "coming_soon": "Próximamente",
+      "active": "En venta",
+      "active_under_contract": "Bajo contrato",
+      "pending": "Venta pendiente",
+      "closed": "Vendido",
+      "hold": "En pausa",
+      "withdrawn": "Retirado del mercado",
+      "expired": "Ya no está en venta",
+      "canceled": "Ya no está en venta"
+    }
+  },
   "hours": {
     "title": "Horario",
     "today": "Hoy",

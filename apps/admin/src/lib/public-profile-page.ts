@@ -2,7 +2,7 @@ import { getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString }
 import { DateTime } from "luxon";
 
 import type { PublicBusinessProfile, PublicProfileReceptionist, PublicProfileService } from "@lobbystack/domain";
-import { formatPublicProfileAddress, intlLocale, locationUnitLine, openStatus, publicProfilePath, receptionistPagePath, type HoursWindow, type PublicProfileAddress } from "@lobbystack/shared";
+import { formatPublicProfileAddress, intlLocale, locationUnitLine, openStatus, publicProfilePath, receptionistPagePath, type HoursWindow, type ListingStandardStatus, type PublicProfileAddress, type SnapshotListingDetails } from "@lobbystack/shared";
 
 import { SUPPORTED_LOCALES, type SupportedLocale } from "./locale";
 import type { Translate } from "./server-translation";
@@ -341,7 +341,6 @@ function schemaTime(minutes: number): string {
  * end the script.
  */
 export function localBusinessJsonLd(profile: PublicBusinessProfile, pageUrl: string): string {
-  const address = profile.address;
   const data = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
@@ -351,14 +350,7 @@ export function localBusinessJsonLd(profile: PublicBusinessProfile, pageUrl: str
     telephone: profile.phone ?? undefined,
     email: profile.email ?? undefined,
     sameAs: profile.websiteUrl ? [profile.websiteUrl] : undefined,
-    address: address ? {
-      "@type": "PostalAddress",
-      streetAddress: [address.line1, address.line2].filter(Boolean).join(", ") || undefined,
-      addressLocality: address.city ?? undefined,
-      addressRegion: address.region ?? undefined,
-      postalCode: address.postalCode ?? undefined,
-      addressCountry: address.countryCode ?? undefined,
-    } : undefined,
+    address: postalAddress(profile.address),
     openingHoursSpecification: profile.hours?.length ? profile.hours.map((window) => ({
       "@type": "OpeningHoursSpecification",
       dayOfWeek: SCHEMA_DAYS[window.dayOfWeek],
@@ -366,5 +358,103 @@ export function localBusinessJsonLd(profile: PublicBusinessProfile, pageUrl: str
       closes: schemaTime(window.closeMinutes),
     })) : undefined,
   };
+  return jsonLd(data);
+}
+
+/** Search data as a JSON-LD script holds it: every "<" is escaped, so text from the business can't end the script. */
+function jsonLd(data: object): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+/** The page's address as schema.org's PostalAddress, or undefined without one. */
+function postalAddress(address: PublicProfileAddress | null) {
+  return address ? {
+    "@type": "PostalAddress",
+    streetAddress: [address.line1, address.line2].filter(Boolean).join(", ") || undefined,
+    addressLocality: address.city ?? undefined,
+    addressRegion: address.region ?? undefined,
+    postalCode: address.postalCode ?? undefined,
+    addressCountry: address.countryCode ?? undefined,
+  } : undefined;
+}
+
+/** A row of the page's listing card: what the detail is and its value, in the page's language. */
+export type ListingFact = { key: "status" | "price" | "bedrooms" | "bathrooms" | "livingArea" | "yearBuilt" | "listingId"; label: string; value: string };
+
+/** An asking price in the page's language, with cents only when it has them; a currency Intl doesn't know is written by its code. */
+function listingPrice(price: number, currency: string, locale: SupportedLocale): string {
+  const cents = Math.round(price * 100) % 100 !== 0;
+  try {
+    return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency, minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 }).format(price);
+  } catch {
+    return `${currency} ${new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2 }).format(price)}`;
+  }
+}
+
+/**
+ * The page's listing card: each detail the receptionist's listing has, in the
+ * order its chats and calls give them, the status in a buyer's words. A price
+ * comes only with its currency and an area only with its units, as the
+ * snapshot keeps them.
+ */
+export function listingFacts(listing: SnapshotListingDetails, locale: SupportedLocale, t: Translate): ListingFact[] {
+  const number = new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2 });
+  const listingId = listing.listingId?.trim().replace(/\s+/g, " ");
+  const facts: (ListingFact | null)[] = [
+    listing.standardStatus ? { key: "status", label: t("listing.status"), value: t(`listing.statuses.${listing.standardStatus}`) } : null,
+    listing.listPrice !== undefined && listing.listPriceCurrency ? { key: "price", label: t("listing.price"), value: listingPrice(listing.listPrice, listing.listPriceCurrency, locale) } : null,
+    listing.bedroomsTotal !== undefined ? { key: "bedrooms", label: t("listing.bedrooms"), value: number.format(listing.bedroomsTotal) } : null,
+    listing.bathroomsTotalInteger !== undefined ? { key: "bathrooms", label: t("listing.bathrooms"), value: number.format(listing.bathroomsTotalInteger) } : null,
+    listing.livingArea !== undefined && listing.livingAreaUnits
+      ? { key: "livingArea", label: t("listing.livingArea"), value: t(listing.livingAreaUnits === "square_meters" ? "listing.squareMeters" : "listing.squareFeet", { area: number.format(listing.livingArea) }) }
+      : null,
+    listing.yearBuilt !== undefined ? { key: "yearBuilt", label: t("listing.yearBuilt"), value: String(listing.yearBuilt) } : null,
+    listingId ? { key: "listingId", label: t("listing.listingId"), value: listingId } : null,
+  ];
+  return facts.filter((fact): fact is ListingFact => fact !== null);
+}
+
+// What each status means to an Offer's availability, by schema.org's ItemAvailability.
+const LISTING_AVAILABILITY: Record<ListingStandardStatus, string> = {
+  coming_soon: "PreSale",
+  active: "InStock",
+  active_under_contract: "LimitedAvailability",
+  pending: "Reserved",
+  closed: "SoldOut",
+  hold: "OutOfStock",
+  withdrawn: "OutOfStock",
+  expired: "Discontinued",
+  canceled: "Discontinued",
+};
+
+/**
+ * The listing's summary for search engines, as schema.org's RealEstateListing
+ * with its Offer and the home it is about, ready for a second JSON-LD script.
+ * Named after the receptionist that answers the page, which on a listing is
+ * the listing. Null when the receptionist has no listing details.
+ */
+export function realEstateListingJsonLd(profile: PublicBusinessProfile, pageUrl: string): string | null {
+  const listing = profile.listing;
+  if (!listing) return null;
+  const price = listing.listPrice !== undefined && listing.listPriceCurrency ? { price: listing.listPrice, priceCurrency: listing.listPriceCurrency } : {};
+  const availability = listing.standardStatus ? { availability: `https://schema.org/${LISTING_AVAILABILITY[listing.standardStatus]}` } : {};
+  const home = {
+    numberOfBedrooms: listing.bedroomsTotal,
+    numberOfBathroomsTotal: listing.bathroomsTotalInteger,
+    floorSize: listing.livingArea !== undefined && listing.livingAreaUnits
+      ? { "@type": "QuantitativeValue", value: listing.livingArea, unitCode: listing.livingAreaUnits === "square_meters" ? "MTK" : "FTK" }
+      : undefined,
+    yearBuilt: listing.yearBuilt,
+    address: postalAddress(profile.address),
+  };
+  const described = Object.values(home).some((value) => value !== undefined);
+  return jsonLd({
+    "@context": "https://schema.org",
+    "@type": "RealEstateListing",
+    name: profile.receptionist?.name ?? profile.name,
+    url: pageUrl,
+    identifier: listing.listingId?.trim() || undefined,
+    offers: Object.keys(price).length || Object.keys(availability).length ? { "@type": "Offer", ...price, ...availability } : undefined,
+    about: described ? { "@type": "Accommodation", ...home } : undefined,
+  });
 }

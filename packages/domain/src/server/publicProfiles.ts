@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { auditLogs, businesses, businessHours, businessMemberships, businessPublicProfiles, closures, enqueueOutbox, phoneNumbers, receptionistProfiles, services, widgetKeys, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isReceptionistHandle, locationAddress, locationPlace, normalizeBookingMode, receptionistsAreListings, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale } from "@lobbystack/shared";
+import { isReceptionistHandle, listingDetailsOf, locationAddress, locationPlace, normalizeBookingMode, receptionistsAreListings, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale, type SnapshotListingDetails } from "@lobbystack/shared";
 
 import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
@@ -72,6 +72,8 @@ export type PublicBusinessProfile = {
   addressUnit: string | null;
   /** Whether the owner shows a map of the address. */
   showMap: boolean;
+  /** The answering receptionist's own listing details, only those set, for the page's listing card and search data; null when it has none. */
+  listing: SnapshotListingDetails | null;
   /** The number callers reach the receptionist on, in E.164. */
   phone: string | null;
   email: string | null;
@@ -194,6 +196,7 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
     address: own ? locationAddress(own) : !listings && Object.values(address).some(Boolean) ? address : null,
     addressUnit: own?.streetName && own.unitNumber ? own.unitNumber : null,
     showMap: profile.showMap,
+    listing: own ? listingDetailsOf(own) ?? null : null,
     phone: profile.showPhone ? rows.phone : null,
     email: profile.publicEmail,
     websiteUrl: normalizePageUrl(rows.business.websiteUrl),

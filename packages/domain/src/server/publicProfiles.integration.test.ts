@@ -363,7 +363,7 @@ describe.skipIf(!client)("public profile pages", () => {
       await fixture.save(fixture.ownerId, fixture.settings());
       const [frontDesk] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, fixture.businessId), eq(receptionistProfiles.isDefault, true)));
       const [gastown] = await tx.insert(receptionistProfiles).values({ businessId: fixture.businessId, name: "Gastown office", handle: "gastown", sortOrder: 1, isDefault: false, greeting: "Hi", tone: "warm", bookingPolicy: "Book", transferMode: "on_request" }).returning({ id: receptionistProfiles.id });
-      await tx.insert(receptionistLocations).values({ businessId: fixture.businessId, receptionistId: gastown!.id, unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit." });
+      await tx.insert(receptionistLocations).values({ businessId: fixture.businessId, receptionistId: gastown!.id, unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit.", listPrice: 1250000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 2, listingId: "R0000001" });
       const page = async (handle: string | null) => {
         await fixture.as("lobbystack_worker");
         try {
@@ -377,13 +377,18 @@ describe.skipIf(!client)("public profile pages", () => {
       const own = await page("gastown");
       expect(own?.address).toEqual({ line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" });
       expect(own?.addressUnit).toBe("1504");
+      // Its listing details come with its own location, only those set.
+      expect(own?.listing).toEqual({ listPrice: 1250000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 2, listingId: "R0000001" });
       expect(JSON.stringify(own)).not.toContain("Corner unit");
       const business = await page(null);
       expect(business?.address).toMatchObject({ line1: "418 Larkspur Street", line2: null });
+      expect(business?.listing).toBeNull();
       expect(business?.receptionists.map((entry) => [entry.name, entry.place])).toEqual([["Front desk", null], ["Gastown office", "100 Sample Street, Vancouver"]]);
 
       await tx.insert(receptionistLocations).values({ businessId: fixture.businessId, receptionistId: frontDesk!.id, city: "Burnaby", countryCode: "CA" });
       expect((await page(null))?.address).toEqual({ line1: null, line2: null, city: "Burnaby", region: null, postalCode: null, countryCode: "CA" });
+      // A location without details gives the page none.
+      expect((await page(null))?.listing).toBeNull();
     });
   });
 

@@ -43,7 +43,7 @@ describe("the public profile's shape", () => {
   // and switch off where it's sensitive, in Settings: add it here only then.
   it("has a fixed set of fields", () => {
     expect(Object.keys(toPublicBusinessProfile(rows(), { now })).sort()).toEqual([
-      "address", "addressUnit", "bookingMode", "category", "closures", "defaultLocale", "description", "email", "hours", "name", "nextOpening",
+      "address", "addressUnit", "bookingMode", "category", "closures", "defaultLocale", "description", "email", "hours", "listing", "name", "nextOpening",
       "personRequests", "phone", "published", "receptionist", "receptionists", "services", "showMap", "slug", "timezone", "websiteUrl", "widgetKey", "widgetMode",
     ]);
   });
@@ -129,6 +129,14 @@ describe("a receptionist's own location on the pages", () => {
     expect(profile.address).toMatchObject({ line1: "418 Larkspur Street", line2: "Suite 5", city: "Vancouver" });
     expect(profile.addressUnit).toBeNull();
     expect(toPublicBusinessProfile(rows({ receptionists: [frontDesk, located], pageReceptionistId: "r-kits" }, { addressLine2: "Suite 5" }), { now }).address).toMatchObject({ line1: "100 Sample Street" });
+  });
+
+  it("shows the page's receptionist's listing details, only those set, and never another receptionist's", () => {
+    const listed = { ...kitsilano, location: { ...sampleStreet, listPrice: 1_250_000, listPriceCurrency: "CAD", standardStatus: "active" as const, bedroomsTotal: 0 } };
+    expect(toPublicBusinessProfile(rows({ receptionists: [frontDesk, listed], pageReceptionistId: "r-kits" }), { now }).listing).toEqual({ listPrice: 1_250_000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 0 });
+    // The business page is the default receptionist's, which has none.
+    expect(toPublicBusinessProfile(rows({ receptionists: [frontDesk, listed] }), { now }).listing).toBeNull();
+    expect(toPublicBusinessProfile(rows({ receptionists: [frontDesk, located], pageReceptionistId: "r-kits" }), { now }).listing).toBeNull();
   });
 
   it("never puts About this location on a page", () => {
