@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildAgentInstructions, buildLiveInstructions } from "./instructions";
 
-// The prompts, byte for byte, for three receptionists: one alone without a
-// location, one with its own location among fourteen others, and the same one
-// as a listing. A change to any prompt builder shows here as a diff of the
+// The prompts, byte for byte, for four receptionists: one alone without a
+// location, one with its own location among fourteen others, the same one as
+// a listing, and that listing with its typed details. A change to any prompt builder shows here as a diff of the
 // files in __golden__, so a change meant for one kind of receptionist can't
 // reach another's prompt unseen. Run vitest with -u to accept a change, then
 // read the diff.
@@ -44,10 +44,19 @@ const stored: BusinessContextSnapshot = {
   ],
 };
 
+// The listing again, with its typed details and a sale that closed.
+const detailed: BusinessContextSnapshot = {
+  ...stored,
+  receptionists: stored.receptionists!.map((entry) => entry.id === harbourId && entry.location
+    ? { ...entry, location: { ...entry.location, listing: { listPrice: 1_250_000, listPriceCurrency: "CAD", standardStatus: "closed", bedroomsTotal: 2, bathroomsTotalInteger: 2, livingArea: 812.5, livingAreaUnits: "square_feet", yearBuilt: 2016, listingId: "R0000001" } } }
+    : entry),
+};
+
 const views: Record<string, BusinessContextSnapshot> = {
   alone: demoSnapshot,
   located: snapshotForReceptionist(stored, harbourId, { listings: false }),
   listing: snapshotForReceptionist(stored, harbourId, { listings: true }),
+  detailed: snapshotForReceptionist(detailed, harbourId, { listings: true }),
 };
 
 describe("prompts, byte for byte", () => {

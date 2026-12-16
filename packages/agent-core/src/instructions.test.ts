@@ -871,3 +871,83 @@ describe("a listing", () => {
     }
   });
 });
+
+describe("a listing's details", () => {
+  const listingId = "00000000-0000-4000-8000-0000000000c1";
+  const address = { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+  const details = { listPrice: 1_250_000, listPriceCurrency: "CAD", standardStatus: "active" as const, bedroomsTotal: 2, bathroomsTotalInteger: 2, livingArea: 812.5, livingAreaUnits: "square_feet" as const, yearBuilt: 2016, listingId: "R0000001" };
+  const stored = (listing: Record<string, unknown> | undefined, summary = "Corner unit with a view of the harbour."): BusinessContextSnapshot => ({
+    ...demoSnapshot,
+    displayName: "Sample Realty",
+    receptionists: [{
+      id: listingId, name: "100 Sample Street", description: "", isDefault: true, status: "active", listed: true, order: 0, knowledgeScope: "audience",
+      greeting: "Hello.", voiceInstructions: "", smsInstructions: "", chatInstructions: "", bookingPolicy: "", bookingMode: "instant", transferPolicy: { mode: "never" }, snippetIds: [],
+      location: { address, summary, ...(listing ? { listing } : {}) },
+    }],
+  });
+  const view = (listing: Record<string, unknown> | undefined, listings = true) => snapshotForReceptionist(stored(listing), listingId, { listings });
+  const prompts = (snapshot: BusinessContextSnapshot) => ({
+    chat: buildAgentInstructions(snapshot, "web_chat"),
+    backend: buildAgentInstructions(snapshot, "voice"),
+    live: buildLiveInstructions(snapshot, callStart),
+    browserCall: buildLiveInstructions(snapshot, callStart, "web_voice"),
+  });
+  const line = "Listing details: for sale, asking price CAD 1,250,000, 2 bedrooms, 2 bathrooms, 812.5 square feet of living area, built in 2016, MLS® number R0000001.";
+
+  it("gives the details as one line under the Location line, ahead of About this listing, in all four prompts", () => {
+    for (const instructions of Object.values(prompts(view(details)))) {
+      expect(instructions).toContain(`Location: Unit 1504, 100 Sample Street, Vancouver, BC V6C 0A1, Canada.\n\n${line}\n\nAbout this listing (`);
+      expect(instructions).toContain("Where the listing is: the Location line and Listing details in the business facts below, and About this listing when there is one, are right about this property.");
+    }
+    const { chat, backend, live } = prompts(view(details));
+    expect(chat).toContain("Answer about the property only from Listing details, About this listing, an FAQ, a knowledge passage or a tool result.");
+    expect(backend).toContain("Answer about the property only from Listing details, About this listing, an FAQ, a knowledge passage or a tool result.");
+    expect(live).toContain("- The Location line, Listing details or About this listing answers it, such as where the property is, its price or what it's like.");
+  });
+
+  it("writes each detail as a person would say it", () => {
+    const chat = (listing: Record<string, unknown>) => buildAgentInstructions(view(listing), "web_chat");
+    expect(chat({ listPrice: 1_250_000.5, listPriceCurrency: "USD", bedroomsTotal: 1, bathroomsTotalInteger: 1 })).toContain("Listing details: asking price USD 1,250,000.50, 1 bedroom, 1 bathroom.");
+    expect(chat({ bedroomsTotal: 0, livingArea: 1_250, livingAreaUnits: "square_meters" })).toContain("Listing details: 0 bedrooms, 1,250 square metres of living area.");
+    expect(chat({ standardStatus: "coming_soon" })).toContain("Listing details: coming soon (not on the market yet).");
+    const words = {
+      active_under_contract: "under contract (an offer is accepted, and backup offers may be taken)",
+      pending: "sale pending (an offer is accepted and it's off the market)",
+      closed: "sold",
+      hold: "on hold (off the market for now)",
+      withdrawn: "withdrawn from the market",
+      expired: "no longer for sale (the listing expired)",
+      canceled: "no longer for sale (the listing was cancelled)",
+    };
+    for (const [standardStatus, said] of Object.entries(words)) expect(chat({ standardStatus, listPrice: 900_000, listPriceCurrency: "CAD" })).toContain(`Listing details: ${said}, asking price CAD 900,000.`);
+  });
+
+  it("goes by the status on a listing, and calls a number the MLS® number as the details do", () => {
+    for (const instructions of Object.values(prompts(view({ ...details, standardStatus: "closed" })))) {
+      expect(instructions).toContain("- The status in Listing details is right about whether the property is for sale. When it says anything but for sale or coming soon, say the property isn't for sale now, as the status puts it, and offer to take their name and number for the agent. Never take or invite an offer on it.");
+      expect(instructions).toContain("- Call a number the MLS® number only when Listing details or About this listing calls it that.");
+      expect(instructions).not.toContain("Call a number the MLS® number only when About this listing calls it that.");
+    }
+    // Without a status there is nothing to go by.
+    expect(buildAgentInstructions(view({ bedroomsTotal: 2 }), "web_chat")).not.toContain("The status in Listing details");
+  });
+
+  it("gives another brand's receptionist its details without the listing rules", () => {
+    for (const instructions of Object.values(prompts(view(details, false)))) {
+      expect(instructions).toContain(`Location: Unit 1504, 100 Sample Street, Vancouver, BC V6C 0A1, Canada.\n\n${line}\n\nAbout this location (`);
+      expect(instructions).toContain("Where you are: the Location line and Listing details in the business facts below, and About this location when there is one, are right about this place.");
+      expect(instructions).not.toContain("The status in Listing details");
+      expect(instructions).not.toContain("You answer for one property");
+    }
+    expect(prompts(view(details, false)).live).toContain("- The Location line, Listing details or About this location answers it, such as where you are or what the place is like.");
+  });
+
+  it("changes nothing for a view without details", () => {
+    for (const listings of [true, false]) {
+      const without = prompts(view(undefined, listings));
+      for (const instructions of Object.values(without)) expect(instructions).not.toMatch(/Listing details/);
+      const { location, ...rest } = view(undefined, listings);
+      expect(prompts({ ...rest, ...(location ? { location: { ...location, listing: {} } } : {}) })).toEqual(without);
+    }
+  });
+});
