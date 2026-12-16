@@ -21,6 +21,7 @@ import type { BusinessContextSnapshot } from "@lobbystack/shared";
 import { snapshotForReceptionist } from "../snapshot";
 import { refreshBusinessSnapshot } from "./knowledge";
 import {
+  businessPageAddressInTransaction,
   deleteReceptionistLocationInTransaction,
   loadReceptionistLocationInTransaction,
   loadReceptionistLocationsInTransaction,
@@ -149,6 +150,31 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       await tx.update(businessPublicProfiles).set({ countryCode: "CA" }).where(eq(businessPublicProfiles.businessId, businessId));
       await asOwner(tx, { userId, businessId });
       expect((await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { summary: "Downtown office." } })).location.countryCode).toBe("US");
+    });
+  });
+
+  it("tells the dashboard the business page's country, and whether a receptionist without a location gives its address", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      expect(await businessPageAddressInTransaction(tx, { businessId })).toEqual({ countryCode: null, published: false });
+
+      await as(tx, null);
+      await tx.insert(businessPublicProfiles).values({ businessId, countryCode: "CA", city: "Vancouver" });
+      await asOwner(tx, { userId, businessId });
+      // A private page's address is no one's to give.
+      expect(await businessPageAddressInTransaction(tx, { businessId })).toEqual({ countryCode: "CA", published: false });
+
+      await as(tx, null);
+      await tx.update(businessPublicProfiles).set({ published: true }).where(eq(businessPublicProfiles.businessId, businessId));
+      await asOwner(tx, { userId, businessId });
+      expect(await businessPageAddressInTransaction(tx, { businessId })).toEqual({ countryCode: "CA", published: true });
+
+      // A published page with only a country has no address to give.
+      await as(tx, null);
+      await tx.update(businessPublicProfiles).set({ city: null }).where(eq(businessPublicProfiles.businessId, businessId));
+      await asOwner(tx, { userId, businessId });
+      expect(await businessPageAddressInTransaction(tx, { businessId })).toEqual({ countryCode: "CA", published: false });
     });
   });
 

@@ -52,7 +52,14 @@ describe("changing a receptionist", () => {
     expect(fixture.options).toHaveBeenCalledWith({ minimumRole: "business_admin" });
   });
 
-  it.each([null, {}, { name: "" }, { handle: "two words" }, { knowledgeScope: "some" }, { status: "paused" }])("refuses %j before opening a transaction", async (body) => {
+  it("saves its location in the stored spelling, or removes it with null", async () => {
+    expect((await send("PATCH", { location: { streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: "bc", postalCode: "v5k 1a1", countryCode: "CA", summary: "  Corner unit.  " } })).status).toBe(200);
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: { unitNumber: null, streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: "BC", postalCode: "V5K 1A1", countryCode: "CA", summary: "Corner unit." } } });
+    expect((await send("PATCH", { location: null })).status).toBe(200);
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: null } });
+  });
+
+  it.each([null, {}, { name: "" }, { handle: "two words" }, { knowledgeScope: "some" }, { status: "paused" }, { location: [] }, { location: { postalCode: "12345", countryCode: "CA" } }])("refuses %j before opening a transaction", async (body) => {
     expect((await send("PATCH", body)).status).toBe(400);
     expect(fixture.options).not.toHaveBeenCalled();
   });

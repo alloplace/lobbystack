@@ -11,6 +11,7 @@ const fixture = vi.hoisted(() => ({
   options: vi.fn(),
   list: vi.fn<Domain["listReceptionistsInTransaction"]>(),
   allowance: vi.fn<Domain["receptionistAllowanceInTransaction"]>(),
+  businessPageAddress: vi.fn<Domain["businessPageAddressInTransaction"]>(),
   create: vi.fn<Domain["createReceptionistInTransaction"]>(),
 }));
 const tx = vi.hoisted(() => ({ name: "tx" }));
@@ -26,6 +27,7 @@ vi.mock("@lobbystack/domain", async (original) => ({
   ...await original<typeof import("@lobbystack/domain")>(),
   listReceptionistsInTransaction: fixture.list,
   receptionistAllowanceInTransaction: fixture.allowance,
+  businessPageAddressInTransaction: fixture.businessPageAddress,
   createReceptionistInTransaction: fixture.create,
 }));
 import { GET, POST } from "./route";
@@ -33,6 +35,7 @@ import { GET, POST } from "./route";
 const FRONT_DESK = "00000000-0000-4000-8000-0000000000a1";
 const GASTOWN = "00000000-0000-4000-8000-0000000000b2";
 const allowance = receptionistAllowanceState();
+const businessPageAddress = { countryCode: "CA", published: true };
 const page = receptionistListPage([receptionistListItem({ id: FRONT_DESK, name: "Front desk", isDefault: true }), receptionistListItem({ id: GASTOWN, name: "Gastown store", sortOrder: 1, phoneNumbers: 1 })]);
 const list = (query = "") => GET(new Request(`http://localhost:3000/api/receptionists${query}`));
 const add = (body: unknown) => POST(new Request("http://localhost:3000/api/receptionists", { method: "POST", body: JSON.stringify(body) }));
@@ -42,16 +45,18 @@ beforeEach(() => {
   fixture.denied = false;
   fixture.list.mockResolvedValue(page);
   fixture.allowance.mockResolvedValue(allowance);
+  fixture.businessPageAddress.mockResolvedValue(businessPageAddress);
   fixture.create.mockImplementation(async (_tx, input) => receptionistView({ id: GASTOWN, name: input.receptionist.name }));
 });
 
 describe("the Receptionists page's list", () => {
-  it("gives the first page of current receptionists with the plan's allowance, to anyone on the team", async () => {
+  it("gives the first page of current receptionists with the plan's allowance and the business page's address, to anyone on the team", async () => {
     const response = await list();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(asJson({ ...page, allowance }));
+    expect(await response.json()).toEqual(asJson({ ...page, allowance, businessPageAddress }));
     expect(fixture.list).toHaveBeenCalledWith(tx, { businessId: "business", view: "current", status: undefined, search: undefined, page: 1, pageSize: 10 });
     expect(fixture.allowance).toHaveBeenCalledWith(tx, { businessId: "business" });
+    expect(fixture.businessPageAddress).toHaveBeenCalledWith(tx, { businessId: "business" });
     expect(fixture.options).toHaveBeenCalledWith(undefined);
   });
 
@@ -86,6 +91,37 @@ describe("adding a receptionist", () => {
       actorUserId: "owner",
       receptionist: { name: "Gastown store", description: "Our store on Water Street", handle: "gastown", copyFromId: "00000000-0000-4000-8000-0000000000a1" },
     });
+  });
+
+  it("adds it with its own location in the stored spelling, and reads an empty one as none", async () => {
+    const location = { unitNumber: " 1504 ", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "bc", postalCode: "v6c0a1", countryCode: "ca", summary: null };
+    expect((await add({ name: "Gastown store", location })).status).toBe(201);
+    expect(fixture.create).toHaveBeenLastCalledWith(tx, {
+      businessId: "business",
+      actorUserId: "owner",
+      receptionist: { name: "Gastown store", location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null } },
+    });
+    expect((await add({ name: "Gastown store", location: { city: " ", countryCode: "CA" } })).status).toBe(201);
+    expect(fixture.create).toHaveBeenLastCalledWith(tx, { businessId: "business", actorUserId: "owner", receptionist: { name: "Gastown store", location: null } });
+    // Without a country, the domain gives it the business page's or refuses it.
+    expect((await add({ name: "Gastown store", location: { city: "Vancouver" } })).status).toBe(201);
+    expect(fixture.create).toHaveBeenLastCalledWith(tx, {
+      businessId: "business",
+      actorUserId: "owner",
+      receptionist: { name: "Gastown store", location: { unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", stateOrProvince: null, postalCode: null, summary: null } },
+    });
+  });
+
+  it.each([
+    [{ name: "Gastown", location: "100 Sample Street" }, "invalid_location"],
+    [{ name: "Gastown", location: { city: "Vancouver", countryCode: "Canada" } }, "invalid_location"],
+    [{ name: "Gastown", location: { streetNumber: "100", countryCode: "CA" } }, "location_street_parts"],
+    [{ name: "Gastown", location: { city: "Vancouver", stateOrProvince: "ON", postalCode: "V6C 0A1", countryCode: "US" } }, "location_region"],
+  ])("refuses the location of %j with %s before opening a transaction", async (body, code) => {
+    const response = await add(body);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code });
+    expect(fixture.options).not.toHaveBeenCalled();
   });
 
   it.each([null, [], {}, { name: "" }, { name: "Gastown", handle: "two words" }, { name: "Gastown", copyFromId: "front-desk" }, { name: "Gastown", listed: "yes" }])("refuses %j before opening a transaction", async (body) => {

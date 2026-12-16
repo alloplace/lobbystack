@@ -22,7 +22,14 @@ const keysByCode: Record<string, string> = {
   invalid_knowledge_scope: "errors.invalid",
   invalid_listed: "errors.invalid",
   invalid_copy_from: "errors.invalid",
+  invalid_location: "errors.invalid",
   invalid_order: "errors.generic",
+  location_country: "errors.locationCountry",
+  location_ungrounded: "errors.locationUngrounded",
+  location_street_parts: "errors.locationStreetParts",
+  location_region: "errors.locationRegion",
+  location_postal_code: "errors.locationPostalCode",
+  location_summary_tokens: "errors.locationSummaryTokens",
 };
 
 const defaultReceptionistKeys: Partial<Record<ReceptionistAction, string>> = {

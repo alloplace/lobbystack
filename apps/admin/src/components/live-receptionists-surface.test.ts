@@ -14,7 +14,8 @@ const FRONT_DESK = receptionist("front", "Front desk", { isDefault: true, knowle
 const KITSILANO = receptionist("kits", "Kitsilano clinic", { handle: "kitsilano", description: "West 4th", locale: "fr" });
 const ECLAIR = receptionist("eclair", "Éclair counter", { handle: "eclair" });
 const STORE_2 = receptionist("store-2", "Store 2", { handle: "store-2" });
-const values = (overrides: Partial<ReceptionistEditorValues> = {}): ReceptionistEditorValues => ({ name: "Kitsilano clinic", description: "West 4th", handle: "kitsilano", locale: "fr", knowledgeScope: "audience", listed: true, copyFromId: null, ...overrides });
+const values = (overrides: Partial<ReceptionistEditorValues> = {}): ReceptionistEditorValues => ({ name: "Kitsilano clinic", description: "West 4th", handle: "kitsilano", locale: "fr", knowledgeScope: "audience", listed: true, copyFromId: null, location: null, ...overrides });
+const SAMPLE_STREET = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null };
 
 describe("the table's API address", () => {
   it("asks for the receptionists that aren't archived, a status, a search and a page", () => {
@@ -39,7 +40,28 @@ describe("what an edit sends", () => {
   });
 
   it("never changes the default receptionist's page, language or listing", () => {
-    expect(receptionistIdentityPatch(FRONT_DESK, { name: "Reception", description: "Everything", handle: "front", locale: "es", knowledgeScope: "audience", listed: false, copyFromId: null })).toEqual({ name: "Reception", description: "Everything", knowledgeScope: "audience" });
+    expect(receptionistIdentityPatch(FRONT_DESK, { name: "Reception", description: "Everything", handle: "front", locale: "es", knowledgeScope: "audience", listed: false, copyFromId: null, location: null })).toEqual({ name: "Reception", description: "Everything", knowledgeScope: "audience" });
+  });
+});
+
+describe("what an edit sends about the location", () => {
+  const located = { ...KITSILANO, location: { ...SAMPLE_STREET, updatedAt: "2026-12-01T18:30:00.000Z" } };
+
+  it("sends nothing when the location is as saved, or still none", () => {
+    expect(receptionistIdentityPatch(located, values({ location: SAMPLE_STREET }))).toEqual({});
+    expect(receptionistIdentityPatch(KITSILANO, values({ location: null }))).toEqual({});
+    expect(receptionistIdentityPatch({ ...KITSILANO, location: null }, values())).toEqual({});
+  });
+
+  it("sends the whole location when any field changed, and null to remove it", () => {
+    const moved = { ...SAMPLE_STREET, streetNumber: "102", summary: "Next door." };
+    expect(receptionistIdentityPatch(located, values({ location: moved }))).toEqual({ location: moved });
+    expect(receptionistIdentityPatch(KITSILANO, values({ location: SAMPLE_STREET }))).toEqual({ location: SAMPLE_STREET });
+    expect(receptionistIdentityPatch(located, values({ location: null }))).toEqual({ location: null });
+  });
+
+  it("changes the default receptionist's location like any other's", () => {
+    expect(receptionistIdentityPatch(FRONT_DESK, values({ name: "Front desk", description: "", knowledgeScope: "all", location: SAMPLE_STREET }))).toEqual({ location: SAMPLE_STREET });
   });
 });
 
@@ -90,6 +112,16 @@ describe("a refused change, in the dashboard's language", () => {
     expect(receptionistErrorMessage(refusal("receptionist_paused"), t, "make_default")).toBe(en.errors.resumeFirst);
     expect(receptionistErrorMessage(refusal("receptionist_not_found"), t, "pause")).toBe(en.errors.notFound);
     expect(receptionistErrorMessage(refusal("invalid_handle"), t, "add")).toBe(en.errors.invalid);
+  });
+
+  it("names what the server found wrong with a location", () => {
+    expect(receptionistErrorMessage(refusal("location_country"), t, "add")).toBe(en.errors.locationCountry);
+    expect(receptionistErrorMessage(refusal("location_ungrounded"), t, "edit")).toBe(en.errors.locationUngrounded);
+    expect(receptionistErrorMessage(refusal("location_street_parts"), t, "edit")).toBe(en.errors.locationStreetParts);
+    expect(receptionistErrorMessage(refusal("location_region"), t, "edit")).toBe(en.errors.locationRegion);
+    expect(receptionistErrorMessage(refusal("location_postal_code"), t, "edit")).toBe(en.errors.locationPostalCode);
+    expect(receptionistErrorMessage(refusal("location_summary_tokens"), t, "edit")).toBe(en.errors.locationSummaryTokens);
+    expect(receptionistErrorMessage(refusal("invalid_location"), t, "add")).toBe(en.errors.invalid);
   });
 
   it("gives a logged failure's error ID, and a general message for anything else", () => {

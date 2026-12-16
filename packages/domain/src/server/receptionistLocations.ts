@@ -5,6 +5,7 @@ import { isUuid, RECEPTIONIST_LOCATION_FIELDS, type ReceptionistLocationFields, 
 
 import { receptionistLocationIssues, receptionistLocationRefusal } from "./receptionistInput";
 import { failure } from "./requestHelpers";
+import { snapshotBusinessAddress } from "./snapshotKnowledge";
 
 // Where each receptionist is: one receptionist_locations row per receptionist
 // that has a location (migration 0178), with the address fields a listing uses
@@ -75,9 +76,17 @@ async function lockReceptionist(tx: DatabaseTransaction, input: { businessId: st
 }
 
 /** The country a receptionist's first location takes when none is sent: the business page's, if it has one. */
-async function businessPageCountry(tx: DatabaseTransaction, businessId: string): Promise<string | null> {
-  const [row] = await tx.select({ countryCode: businessPublicProfiles.countryCode }).from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, businessId)).limit(1);
-  return row?.countryCode ?? null;
+/**
+ * The business page's address as the receptionists without a location of
+ * their own see it: its country, where a new location starts, and whether
+ * they give the address, which they do only while the page is published with
+ * some of it set.
+ */
+export type BusinessPageAddress = { countryCode: string | null; published: boolean };
+
+export async function businessPageAddressInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<BusinessPageAddress> {
+  const [page] = await tx.select().from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, input.businessId)).limit(1);
+  return { countryCode: page?.countryCode ?? null, published: Boolean(snapshotBusinessAddress(page).businessAddress) };
 }
 
 async function queueSnapshotRefresh(tx: DatabaseTransaction, businessId: string, receptionistId: string, reason: string): Promise<void> {
@@ -120,7 +129,7 @@ export async function saveReceptionistLocationInTransaction(
   const [current] = await tx.select(columns).from(receptionistLocations)
     .where(and(eq(receptionistLocations.businessId, businessId), eq(receptionistLocations.receptionistId, receptionist.id)))
     .limit(1);
-  const country = input.patch.countryCode ?? current?.countryCode ?? await businessPageCountry(tx, businessId);
+  const country = input.patch.countryCode ?? current?.countryCode ?? (await businessPageAddressInTransaction(tx, { businessId })).countryCode;
   if (!country) throw failure("Choose the country the receptionist is in.", 400, "location_country");
   const before = current ? locationOf(current) : emptyLocation(country);
   const merged: ReceptionistLocationFields = { ...before, countryCode: country };
