@@ -112,7 +112,7 @@ type Refusal = { status: number; body: Record<string, unknown> };
 const clients: QueryClient[] = [];
 const writeText = vi.fn(async (_text: string) => undefined);
 
-async function setup({ receptionists = SHOP, links = [] as EntryLinkView[], role = "business_owner", profile = view(), refuseCreate, refusePatch, failFirstList = false }: { receptionists?: ReceptionistOption[]; links?: EntryLinkView[]; role?: string; profile?: PublicProfileSettingsResponse; refuseCreate?: Refusal; refusePatch?: Refusal; failFirstList?: boolean } = {}) {
+async function setup({ receptionists = SHOP, links = [] as EntryLinkView[], role = "business_owner", profile = view(), refuseCreate, refusePatch, failFirstList = false, listings = false }: { receptionists?: ReceptionistOption[]; links?: EntryLinkView[]; role?: string; profile?: PublicProfileSettingsResponse; refuseCreate?: Refusal; refusePatch?: Refusal; failFirstList?: boolean; listings?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Acme Bikes", active: true, role, slug: "acme-bikes", defaultLocale: "en" }] });
@@ -159,7 +159,7 @@ async function setup({ receptionists = SHOP, links = [] as EntryLinkView[], role
     throw new Error(`Unexpected request: ${init?.method ?? "GET"} ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveQrCodeSettingsSurface /></QueryClientProvider></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveQrCodeSettingsSurface listings={listings} /></QueryClientProvider></I18nextProvider>);
   // The page shows once the business page's address loads.
   await screen.findByText("Your QR codes");
   const requests = (method: string, path: string) => fetchMock.mock.calls
@@ -435,6 +435,21 @@ describe("the sign of the chosen code", () => {
     await userEvent.click(await within(linksCard()).findByRole("button", { name: "Lawn sign" }));
     expect(message().value).toBe("Questions about 100 Sample Street?\nAsk Sales.");
     expect(within(preview()).getByText("Scan to chat with Sales")).toBeTruthy();
+  });
+
+  // Where receptionists are listings, the default one is a listing too, and the business page shows its address.
+  it("names the default listing's street on its signs, where receptionists are listings", async () => {
+    const lawnSign = link("Lawn sign", FRONT_DESK.id);
+    await setup({ receptionists: [{ ...FRONT_DESK, name: "Sample Street condo", street: "100 Sample Street" }, SALES], links: [lawnSign], listings: true });
+    await within(linksCard()).findByText("Lawn sign");
+    expect(message().value).toBe("Questions about 100 Sample Street?\nAsk Sample Street condo.");
+    await userEvent.click(within(linksCard()).getByRole("button", { name: "Lawn sign" }));
+    expect(message().value).toBe("Questions about 100 Sample Street?\nAsk Sample Street condo.");
+    // Elsewhere the default receptionist answers for the business, so its signs keep the general words.
+    cleanup();
+    await setup({ receptionists: [{ ...FRONT_DESK, street: "100 Sample Street" }, SALES], links: [lawnSign] });
+    await within(linksCard()).findByText("Lawn sign");
+    expect(message().value).toBe("Questions?\nAsk us any time.");
   });
 
   it("keeps the general words for a link the default receptionist answers, and a page without chat", async () => {
