@@ -60,6 +60,9 @@ describe("receptionists in the snapshot contract", () => {
     expect(snapshotSchema.parse(withLocations)).toEqual(withLocations);
     const view = { ...snapshot, location: { address }, otherReceptionists: [{ name: "Gastown", description: "", place: "100 Sample Street, Vancouver" }] };
     expect(snapshotSchema.parse(view)).toEqual(view);
+    // A view that borrows the business page's address says so, or its prompts would give it the location's precedence.
+    const borrowed = { ...snapshot, location: { address, fromBusiness: true } };
+    expect(snapshotSchema.parse(borrowed)).toEqual(borrowed);
     expect(snapshotSchema.safeParse({ ...view, location: { address, summary: "x".repeat(2_001) } }).success).toBe(false);
   });
 
@@ -87,6 +90,19 @@ describe("receptionists in the snapshot contract", () => {
     for (const change of [{ dayOfWeek: 7 }, { openMinutes: -1 }, { closeMinutes: 1441 }, { openMinutes: 9.5 }]) {
       expect(snapshotSchema.safeParse({ ...stored, receptionists: [receptionist, { ...store, hours: [{ ...hours[0], ...change }] }] }).success).toBe(false);
     }
+  });
+
+  // A web call's prompt keeps to one property, and names the listing an old sign came from, only through what parsing keeps.
+  it("keeps a listing's view marks, the inactive listing it answers for and the archived listings to name", () => {
+    const view = { ...snapshot, listing: true, inactiveListing: { name: "22 Other Road", place: "22 Other Road, Burnaby" } };
+    expect(snapshotSchema.parse(view)).toEqual(view);
+    const nameOnly = { ...snapshot, listing: true, inactiveListing: { name: "Sold home" } };
+    expect(snapshotSchema.parse(nameOnly)).toEqual(nameOnly);
+    const archived = Array.from({ length: 100 }, (_, index) => ({ id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`, name: `Sold ${index}`, ...(index % 2 ? { place: `${index} Past Lane, Vancouver` } : {}) }));
+    const withArchived = { ...stored, archivedReceptionists: archived };
+    expect(snapshotSchema.parse(withArchived)).toEqual(withArchived);
+    // The newest 100 at most, as the snapshot keeps them.
+    expect(snapshotSchema.safeParse({ ...stored, archivedReceptionists: [...archived, { id: "00000000-0000-4000-8000-0000000000ff", name: "One more" }] }).success).toBe(false);
   });
 
   it("refuses a receptionist with an unknown status, scope or language", () => {

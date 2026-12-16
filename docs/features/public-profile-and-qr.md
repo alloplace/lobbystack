@@ -55,7 +55,7 @@ The choice is `business_public_profiles.widget_mode`, `chat` or `talk` (migratio
 - A message of up to 80 characters, and the sign's language.
 - Downloads: the code alone as PNG or SVG.
 - If the page isn't published, the tab says so, since the code would open a 404.
-- A link's sign opens with its receptionist's name, such as "Questions? Ask Sales.", and since fork PR #315, on `develop/locations`, with its street when it has a location of its own: "Questions about 100 Sample Street? Ask Harbour desk." It names the file it downloads for the business, the link's label and its code.
+- A link's sign opens with its receptionist's name, such as "Questions? Ask Sales.", and since fork PR #315, on `develop/locations`, with its street when it has a location of its own: "Questions about 100 Sample Street? Ask Harbour desk." Where receptionists are listings, the default listing is a listing too, whose address the business page shows, so the business page's sign and a link to it name its street the same way; elsewhere they keep the general words. It names the file it downloads for the business, the link's label and its code.
 
 The centre mark covers part of the code, so it fits only codes up to version 6, which holds an address of up to 58 bytes. A longer address gets a plain code with more error correction. A QR link's address, the domain followed by `/q/` and 6 characters, is usually shorter than the business page's, so it keeps the mark on longer domains.
 

@@ -93,6 +93,26 @@ describe("a receptionist's view for a call", () => {
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
+  // A browser call's prompt keeps to one property, names the listing a sign came from and gives its own hours only from what the check keeps.
+  it("keeps a listing view's marks, location, details, own hours and the listing it answers for through the check", async () => {
+    database({ consent: true });
+    const listingView = {
+      ...view,
+      listing: true,
+      inactiveListing: { name: "22 Other Road", place: "22 Other Road, Burnaby" },
+      location: { address: { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" }, summary: "Corner unit.", listing: { listPrice: 1_250_000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 2 } },
+      hours: [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }],
+      ownHours: true,
+    };
+    mocks.view.mockResolvedValue(listingView);
+    const loaded = await loadValidReceptionistSnapshot(snapshot.businessId, { receptionistId: kitsilanoId });
+    expect(loaded).toEqual({ ...listingView, telemetryEnabled: true });
+    // A borrowed business address keeps its mark, so the prompt gives it no precedence.
+    const borrowed = { ...view, location: { address: listingView.location.address, fromBusiness: true } };
+    mocks.view.mockResolvedValue(borrowed);
+    await expect(loadValidReceptionistSnapshot(snapshot.businessId, { receptionistId: kitsilanoId })).resolves.toMatchObject({ location: { fromBusiness: true } });
+  });
+
   it("cuts the business's checked snapshot when the view is missing or doesn't pass", async () => {
     const latest = { ...snapshot, displayName: "From the business's snapshot", receptionists: [
       { id: frontDeskId, name: "Front desk", description: "", isDefault: true, status: "active", listed: true, order: 0, knowledgeScope: "all", greeting: "Hello", voiceInstructions: "", smsInstructions: "", chatInstructions: "", bookingPolicy: "", bookingMode: "instant", transferPolicy: { mode: "never" }, snippetIds: [] },

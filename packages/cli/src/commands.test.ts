@@ -791,7 +791,7 @@ describe("receptionist locations", () => {
   it("removes a location and says what the receptionist gives instead", async () => {
     const api = fakeApi({ [`DELETE /api/v1/receptionists/${receptionistId}/location`]: { body: { data: { id: receptionistId, deleted: true } } } });
     const result = await runCli(["receptionists", "remove-location", receptionistId], { fetch: api.fetch });
-    expect(result).toMatchObject({ code: exitCodes.ok, out: `Removed the location of ${receptionistId}. It gives the business page's address while the page is published.` });
+    expect(result).toMatchObject({ code: exitCodes.ok, out: `Removed the location of ${receptionistId}, if it had one. Without one it gives the business page's address while the page is published, and where receptionists are listings, none.` });
     expect(api.sent[0]).toMatchObject({ method: "DELETE", path: `/api/v1/receptionists/${receptionistId}/location` });
   });
 });

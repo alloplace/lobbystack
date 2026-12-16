@@ -40,7 +40,7 @@ Give each listing's documents and text entries to its own AI agent:
 1. Set the listing's agent to answer from **Articles for everyone, and the ones chosen for it**, under **Knowledge** in **Edit details** on the **AI agents** screen. New agents start this way.
 2. On the **Knowledge** screen, open each of the listing's articles, select **Available to** in its **More options** menu, choose **Chosen receptionists**, pick the listing's agent and select **Save changes**.
 
-Articles left for **Everyone** are used by every listing, which suits facts about you, such as your brokerage or how to book a showing. Your default agent answers from every article unless you limit it, because it answers for anything that names no agent, such as your phone number. **Available to** decides what's relevant to each agent but doesn't keep anything private, so add only what buyers may hear.
+Articles left for **Everyone** are used by every listing, which suits facts about you, such as your brokerage or how to book a showing. Your default listing's agent answers from the articles for everyone and its own, as every new listing's does, and keeps them when another listing becomes the default, so it never answers from another listing's articles; it answers for anything that names no agent, such as your phone number. **Available to** decides what's relevant to each agent but doesn't keep anything private, so add only what buyers may hear.
 
 ## What happens to calls when I have several listings?
 

@@ -26,6 +26,9 @@ const listing: BusinessContextSnapshot = {
 };
 // The same receptionist on a brand whose receptionists aren't listings, and with every other receptionist named.
 const { listing: _listingMark, ...desk } = listing;
+// The same listing while the business page is published, whose link a chat can give when nothing matches.
+const PAGE = "https://app.example.com/profile/sample-realty";
+const published: BusinessContextSnapshot = { ...listing, publicPageUrl: PAGE };
 const { moreReceptionists: _more, ...allNamed } = listing;
 
 const KITSILANO = {
@@ -110,13 +113,25 @@ describe("finding another receptionist", () => {
     vi.mocked(findListedReceptionists).mockResolvedValueOnce({ receptionists: [WING], more: true });
     await expect(find(desk, { query: "wing" })).resolves.toEqual({ found: [{ name: "Wing 2" }], note: FOUND_NOTE, more: expect.stringContaining("More match than these") });
     vi.mocked(findListedReceptionists).mockResolvedValueOnce({ receptionists: [], more: false });
-    const chat = await find(listing, { query: "Sample Street" }) as { found: object[]; note: string };
+    const chat = await find(published, { query: "Sample Street" }) as { found: object[]; note: string };
     expect(chat.found).toEqual([]);
-    expect(chat.note).toMatch(/fewer words.*business page's link/);
+    expect(chat.note).toMatch(/fewer words.*give the business page's link, https:\/\/app\.example\.com\/profile\/sample-realty, where all of them are listed/);
     vi.mocked(findListedReceptionists).mockResolvedValueOnce({ receptionists: [], more: false });
     const call = await find(listing, { query: "Sample Street" }, "voice") as { note: string };
     expect(call.note).toMatch(/fewer words.*take a message/);
     expect(call.note).not.toContain("link");
+  });
+
+  // An unpublished business page has no link to give.
+  it("offers a chat a message instead of the business page's link while the page isn't published", async () => {
+    vi.mocked(findListedReceptionists).mockResolvedValueOnce({ receptionists: [], more: false });
+    const note = (await find(listing, { query: "Sample Street" }) as { note: string }).note;
+    expect(note).toMatch(/fewer words.*take a message/);
+    expect(note).not.toContain("link");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.mocked(findListedReceptionists).mockRejectedValueOnce(new Error("database down"));
+    await expect(find(listing, { query: "Other Road" })).resolves.toEqual({ ok: false, reason: "The search didn't work. Offer to take a message for the team." });
+    warn.mockRestore();
   });
 
   it("searches through the context's own search when it has one, as the voice eval does", async () => {
@@ -131,7 +146,7 @@ describe("finding another receptionist", () => {
   it("logs a failed search and says what to do instead", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     vi.mocked(findListedReceptionists).mockRejectedValueOnce(new Error("database down"));
-    await expect(find(listing, { query: "Other Road" })).resolves.toEqual({ ok: false, reason: expect.stringContaining("business page's link") });
+    await expect(find(published, { query: "Other Road" })).resolves.toEqual({ ok: false, reason: `The search didn't work. Give the business page's link, ${PAGE}, where all of them are listed.` });
     expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([{ level: "warn", message: "receptionists.search_failed", businessId: demoSnapshot.businessId, error: "database down" }]);
     warn.mockRestore();
   });

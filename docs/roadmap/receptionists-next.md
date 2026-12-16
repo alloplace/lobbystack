@@ -22,7 +22,7 @@ Phase 2 of the locations design of 2026-12-16, built on `develop/locations` by f
 - **Words:** **Listing address** and **About this listing** in the dialog and the help pages, and **No address** in the AI agents table for a listing without one.
 - **A listing needs its address:** it can't be saved without a street, a city or a postal code, and no listing borrows the business page's address, so one without a location gives none and a business page whose default listing has none shows none.
 - **The listing rule in both prompts:** one property, the asking price only, and offers go to the agent.
-- **The three fallbacks,** so a buyer never hears about the wrong home: a paused or archived listing's entry points say it isn't active instead of answering as the first listing; articles chosen only for archived listings go to nobody; and the default listing starts with its own articles only.
+- **The three fallbacks,** so a buyer never hears about the wrong home: a paused or archived listing's entry points say it isn't active instead of answering as the first listing; articles chosen only for archived listings go to nobody; and the default listing starts with the articles for everyone and its own, not every article.
 - **Sign-up:** the address of the first step (fork PR #311) is copied into the first listing's own location, and the step says buyers will hear it.
 - **Voice evaluation scenarios** for price and status questions.
 

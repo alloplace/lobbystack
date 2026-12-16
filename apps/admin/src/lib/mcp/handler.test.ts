@@ -283,6 +283,8 @@ describe("MCP tool listing", () => {
     expect(Object.keys(byName.update_receptionist_location!.inputSchema.properties!)).toEqual(["receptionist_id", "unit_number", "street_number", "street_name", "city", "state_or_province", "postal_code", "country_code", "summary", "list_price", "list_price_currency", "standard_status", "bedrooms_total", "bathrooms_total_integer", "living_area", "living_area_units", "year_built", "listing_id"]);
     expect(byName.update_receptionist_hours!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true });
     expect(Object.keys(byName.update_receptionist_hours!.inputSchema.properties!)).toEqual(["receptionist_id", "hours"]);
+    // update_business_hours closes every day on an empty week; this one gives the business's hours back, so it says so.
+    expect(byName.update_receptionist_hours!.description).toContain("An empty list never closes it every day: it takes its own hours away, so it keeps the business's again. A receptionist that shouldn't answer at all is paused on the AI agents page.");
     expect(JSON.stringify(byName.update_receptionist_location!.inputSchema.properties!.standard_status)).toContain(JSON.stringify(["coming_soon", "active", "active_under_contract", "pending", "closed", "hold", "withdrawn", "expired", "canceled"]));
   });
 

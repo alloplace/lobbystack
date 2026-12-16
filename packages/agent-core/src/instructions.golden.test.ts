@@ -69,6 +69,8 @@ const withOwnHours: BusinessContextSnapshot = {
 const views: Record<string, BusinessContextSnapshot> = {
   alone: demoSnapshot,
   located: snapshotForReceptionist(stored, harbourId, { listings: false }),
+  // The default, without a location of its own, gives the business page's address as the business's.
+  borrowed: snapshotForReceptionist(stored, frontDeskId, { listings: false }),
   listing: snapshotForReceptionist(stored, harbourId, { listings: true }),
   detailed: snapshotForReceptionist(detailed, harbourId, { listings: true }),
   hours: snapshotForReceptionist(withOwnHours, storeId, { listings: false }),

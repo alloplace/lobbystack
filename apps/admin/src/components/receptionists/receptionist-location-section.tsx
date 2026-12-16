@@ -8,6 +8,7 @@ import {
   intlLocale,
   isEmptyLocation,
   listingAddressIssue,
+  RECEPTIONIST_LOCATION_FIELDS,
   RECEPTIONIST_LOCATION_LIMITS,
   regionCodesFor,
   type ReceptionistListingDetails,
@@ -44,8 +45,8 @@ export type LocationFormValues = { [Field in keyof ReceptionistLocationFields]: 
 
 type TextField = Exclude<keyof LocationFormValues, "countryCode" | "stateOrProvince" | "summary" | keyof ReceptionistListingDetails>;
 
-/** What the section marks on a field: the server's checks, and a listing's number outside its rules. */
-export type LocationFormIssueCode = ReceptionistLocationIssueCode | "range";
+/** What the section marks on a field: the server's checks, and a listing's number it can't read or that is outside its rules. */
+export type LocationFormIssueCode = ReceptionistLocationIssueCode | "number" | "range";
 
 /** The section for a receptionist's location, or empty in the business page's country. */
 export function locationFormFrom(location: ReceptionistLocationRow | null | undefined, defaultCountry: string | null): LocationFormValues {
@@ -91,10 +92,17 @@ export function locationFormIssues(form: LocationFormValues, options: { listings
   return issues;
 }
 
-/** Whether two locations say the same, so an unchanged section sends nothing. */
-export function sameLocation(left: ReceptionistLocationFields | null | undefined, right: ReceptionistLocationFields | null | undefined): boolean {
-  if (!left || !right) return !left && !right;
-  return (Object.keys(right) as Array<keyof ReceptionistLocationFields>).every((field) => (left[field] ?? null) === (right[field] ?? null));
+/**
+ * What a save changes in a location: undefined when nothing, null to remove
+ * it, else the fields that differ from the saved location (null where one was
+ * cleared), or a new location's fields that have a value. The server merges
+ * them into the stored location, so a field changed elsewhere since the
+ * dialog opened, by the API or another tab, keeps its value.
+ */
+export function locationChange(saved: ReceptionistLocationFields | null | undefined, typed: ReceptionistLocationFields | null): Partial<ReceptionistLocationFields> | null | undefined {
+  if (!typed) return saved ? null : undefined;
+  const changed = RECEPTIONIST_LOCATION_FIELDS.filter((field) => (saved?.[field] ?? null) !== (typed[field] ?? null));
+  return changed.length ? Object.fromEntries(changed.map((field) => [field, typed[field] ?? null])) : undefined;
 }
 
 type Props = {
@@ -128,7 +136,10 @@ export function ReceptionistLocationSection({ value, onChange, showIssues, updat
     if (!code) return null;
     if (code === "region") return t(value.countryCode === "US" ? "editor.locationIssues.state" : "editor.locationIssues.province");
     if (code === "postal_code") return t(value.countryCode === "US" ? "editor.locationIssues.zipCode" : "editor.locationIssues.postalCode");
+    // A listing can't be left without its address, so it isn't offered that.
+    if (code === "ungrounded" && listings) return t("editor.locationIssues.listingAddress");
     if (code === "range") return t(`editor.locationIssues.ranges.${field}`);
+    if (code === "number") return t("editor.locationIssues.number");
     return t(`editor.locationIssues.${code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`);
   };
   const id = (field: keyof LocationFormValues) => `receptionist-location-${field}`;
@@ -197,8 +208,8 @@ export function ReceptionistLocationSection({ value, onChange, showIssues, updat
         {listingDetails ? <ListingDetailsGroup value={value} countryCode={value.countryCode} onChange={(details) => onChange({ ...value, ...details })} issueMessage={issueMessage} /> : null}
         <Field className="sm:col-span-4" data-invalid={summaryInvalid}>
           <FieldLabel htmlFor={id("summary")}>{t(listings ? "editor.location.listingSummary" : "editor.location.summary")}</FieldLabel>
-          <FieldDescription>{t("editor.location.summaryHint")}</FieldDescription>
-          <Textarea id={id("summary")} className="min-h-24" maxLength={RECEPTIONIST_LOCATION_LIMITS.summary} value={value.summary} onChange={(event) => change("summary", event.target.value)} aria-invalid={summaryInvalid} aria-describedby={summaryInvalid ? `${id("summary")}-error` : undefined} />
+          <FieldDescription id={`${id("summary")}-hint`}>{t("editor.location.summaryHint")}</FieldDescription>
+          <Textarea id={id("summary")} className="min-h-24" maxLength={RECEPTIONIST_LOCATION_LIMITS.summary} value={value.summary} onChange={(event) => change("summary", event.target.value)} aria-invalid={summaryInvalid} aria-describedby={summaryInvalid ? `${id("summary")}-hint ${id("summary")}-error` : `${id("summary")}-hint`} />
           <FieldDescription>
             {t("editor.location.summaryCount", { used: number(value.summary.length), max: number(RECEPTIONIST_LOCATION_LIMITS.summary) })}
             {updatedAt ? <> · {t("editor.location.updated", { date: formatDateTime(updatedAt, locale, { dateStyle: "medium", timeStyle: "short" }) })}</> : null}

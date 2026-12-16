@@ -189,6 +189,8 @@ describe.skipIf(!testUrl)("receptionist hours against PostgreSQL under RLS", () 
 
       // The default answers for the business, so it keeps the business's hours; it has none of its own to clear.
       expect(await save(frontDeskId, saturday)).toMatchObject({ status: 409, code: "receptionist_default_hours" });
+      // Even a week it couldn't have: fixing the window would only meet the 409.
+      expect(await save(frontDeskId, [{ dayOfWeek: 1, openMinutes: 600, closeMinutes: 500 }])).toMatchObject({ status: 409, code: "receptionist_default_hours" });
       expect(await saveReceptionistHoursInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, hours: null })).toEqual({ hours: null, changed: false });
       expect(await save(other.frontDeskId, saturday)).toMatchObject({ status: 404, code: "receptionist_not_found" });
       expect(await save("not-a-receptionist", saturday)).toMatchObject({ status: 404, code: "receptionist_not_found" });
@@ -200,6 +202,31 @@ describe.skipIf(!testUrl)("receptionist hours against PostgreSQL under RLS", () 
 
       await as(tx, null);
       expect(await tx.select().from(receptionistHours).where(eq(receptionistHours.businessId, businessId))).toEqual([]);
+    });
+  });
+
+  // The policy's WITH CHECK, not only the domain's lookups, keeps the dashboard's role to its own business's rows.
+  it("lets the dashboard's role write only its own business's hours, by row security's check", async () => {
+    await rollbackTest(async (tx) => {
+      const owner = await seedBusiness(tx);
+      const other = await seedBusiness(tx, "Other Realty");
+      await asOwner(tx, owner);
+      const store = await createReceptionistInTransaction(tx, { businessId: owner.businessId, actorUserId: owner.userId, receptionist: { name: "Gastown store" } });
+      await asOwner(tx, other);
+      const theirs = await createReceptionistInTransaction(tx, { businessId: other.businessId, actorUserId: other.userId, receptionist: { name: "Kitsilano store" } });
+      const rowSecurity = expect.objectContaining({ cause: expect.objectContaining({ code: "42501" }) });
+      await asOwner(tx, owner);
+      const insert = async (values: { businessId: string; receptionistId: string }) => await refusal(tx, (inner) => inner.insert(receptionistHours).values({ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840, ...values }));
+      expect(await insert({ businessId: owner.businessId, receptionistId: store.id })).toBeNull();
+      expect(await insert({ businessId: other.businessId, receptionistId: theirs.id })).toEqual(rowSecurity);
+      expect(await refusal(tx, (inner) => inner.update(receptionistHours).set({ businessId: other.businessId, receptionistId: theirs.id }).where(eq(receptionistHours.receptionistId, store.id)))).toEqual(rowSecurity);
+      await as(tx, null);
+      await tx.insert(receptionistHours).values({ businessId: other.businessId, receptionistId: theirs.id, dayOfWeek: 0, openMinutes: 600, closeMinutes: 840 });
+      await asOwner(tx, owner);
+      expect(await tx.update(receptionistHours).set({ closeMinutes: 900 }).where(eq(receptionistHours.businessId, other.businessId)).returning()).toEqual([]);
+      expect(await tx.delete(receptionistHours).where(eq(receptionistHours.businessId, other.businessId)).returning()).toEqual([]);
+      await as(tx, null);
+      expect(await tx.select({ closeMinutes: receptionistHours.closeMinutes }).from(receptionistHours).where(eq(receptionistHours.businessId, other.businessId))).toEqual([{ closeMinutes: 840 }]);
     });
   });
 

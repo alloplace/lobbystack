@@ -8,7 +8,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import { receptionistPagePath, trimEndWhere } from "@lobbystack/shared";
+import { receptionistPagePath, receptionistsAreListings, trimEndWhere } from "@lobbystack/shared";
 
 import { useBranding } from "@/components/branding-provider";
 import { useActiveBusiness } from "@/hooks/use-active-business";
@@ -148,8 +148,8 @@ export function linkFileStem(slug: string, link: Pick<EntryLinkView, "label" | "
   return [slug, fileNamePart(link.label), link.code].filter(Boolean).join("-");
 }
 
-/** Settings → QR code: the business's QR codes and their printable signs. */
-export function LiveQrCodeSettingsSurface() {
+/** Settings → QR code: the business's QR codes and their printable signs; `listings` is the brand's setting unless a test sets it. */
+export function LiveQrCodeSettingsSurface({ listings = receptionistsAreListings() }: { listings?: boolean } = {}) {
   const { t } = useTranslation("settings");
   const { businesses, business } = useActiveBusiness();
   const businessId = business?.businessId;
@@ -163,12 +163,12 @@ export function LiveQrCodeSettingsSurface() {
     <PageSurface title={t("qrCode.title")}>
       {businesses.isLoading || profile.isLoading ? <p className="py-12 text-center text-sm text-muted-foreground">{t("qrCode.loading")}</p> : null}
       {businesses.isError || profile.isError ? <p className="py-12 text-center text-sm text-destructive">{t("qrCode.unavailable")}</p> : null}
-      {businessId && profile.data ? <QrCodeStudio businessId={businessId} canManage={canManage} key={businessId} view={profile.data} /> : null}
+      {businessId && profile.data ? <QrCodeStudio businessId={businessId} canManage={canManage} key={businessId} view={profile.data} listings={listings} /> : null}
     </PageSurface>
   );
 }
 
-function QrCodeStudio({ view, businessId, canManage }: { view: PublicProfileSettingsResponse; businessId: string; canManage: boolean }) {
+function QrCodeStudio({ view, businessId, canManage, listings }: { view: PublicProfileSettingsResponse; businessId: string; canManage: boolean; listings: boolean }) {
   const { t, i18n } = useTranslation(["settings", "common"]);
   const locale = resolveLocale(i18n.resolvedLanguage, i18n.language);
   const id = useId();
@@ -213,8 +213,11 @@ function QrCodeStudio({ view, businessId, canManage }: { view: PublicProfileSett
   // "Open page" goes straight to the page the code opens now, so checking it doesn't count as a scan.
   const destination = link ? `${origin}${receptionistPagePath(view.slug, opens && !opens.isDefault ? opens.handle : null)}` : view.url;
   const drawing = useMemo(() => drawQrCode(signUrl, { mark: chosenMark, name: branding.appName, nameWidthEm: plate(branding.appName, 1) }), [signUrl, chosenMark, branding.appName, plate]);
-  // A receptionist with a street of its own, such as a listing, has the street on its sign.
-  const message = typed ?? (personal ? (personal.street ? signT("qrCode.sign.defaultMessageAt", { name: personal.name, street: personal.street }) : signT("qrCode.sign.defaultMessageFor", { name: personal.name })) : signT("qrCode.sign.defaultMessage"));
+  // A receptionist with a street of its own, such as a listing, has the street on its sign. Where
+  // receptionists are listings the default one is a listing too, whose address the business page shows.
+  const defaultListing = listings && defaultReceptionist?.street && (!link || named?.isDefault) ? defaultReceptionist : null;
+  const atStreet = personal?.street ? personal : defaultListing;
+  const message = typed ?? (atStreet?.street ? signT("qrCode.sign.defaultMessageAt", { name: atStreet.name, street: atStreet.street }) : personal ? signT("qrCode.sign.defaultMessageFor", { name: personal.name }) : signT("qrCode.sign.defaultMessage"));
   const chat = Boolean(view.settings.widgetKeyId) && view.widgetKeys.some((key) => key.id === view.settings.widgetKeyId);
   const scanLine = chat ? (personal ? signT("qrCode.sign.scanChatWith", { name: personal.name }) : signT("qrCode.sign.scanChat")) : signT("qrCode.sign.scanPage");
   const sheet = QR_SIGN_SHEETS[size];

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { locationAddress, locationPlace, receptionistPagePath, receptionistsAreListings, runtimeLocaleEndonyms, type HoursWindow, type ReceptionistUpgrade } from "@lobbystack/shared";
+import { locationAddress, locationPlace, receptionistPagePath, receptionistsAreListings, runtimeLocaleEndonyms, type HoursWindow, type ReceptionistLocationFields, type ReceptionistUpgrade } from "@lobbystack/shared";
 
 import { useBusinessHours } from "@/components/business-hours-section";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
@@ -25,7 +25,7 @@ import { receptionistsQueryKey, useReceptionistChoices, type ReceptionistOption 
 import { ReceptionistEditor, type EditableReceptionist, type ReceptionistEditorValues } from "./receptionists/receptionist-editor";
 import { receptionistErrorMessage, receptionistLimitMessage, receptionistLocationRefusal, type ReceptionistAction } from "./receptionists/receptionist-errors";
 import { sameHours } from "./receptionists/receptionist-hours-section";
-import { sameLocation, type ReceptionistLocationRow } from "./receptionists/receptionist-location-section";
+import { locationChange, type ReceptionistLocationRow } from "./receptionists/receptionist-location-section";
 import { Badge } from "./ui/badge";
 import { Button, buttonVariants } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -91,18 +91,22 @@ export function receptionistListUrl(businessId: string, filters: ReceptionistLis
   return `/api/receptionists?${query.toString()}`;
 }
 
+/** What PATCH /api/receptionists/[id] is sent: the fields an edit changed, and of the location only its changed fields. */
+export type ReceptionistIdentityChange = Partial<Omit<ReceptionistEditorValues, "location">> & { location?: Partial<ReceptionistLocationFields> | null };
+
 /**
- * What the editor's values change on the receptionist being edited: its whole
- * location if any of it changed, and its whole week of opening hours, or null
- * for the business's, if they changed. The default one keeps its page,
- * language, listing and the business's hours.
+ * What the editor's values change on the receptionist being edited: the
+ * location's changed fields, or null to remove it (locationChange), and its
+ * whole week of opening hours, or null for the business's, if they changed.
+ * The default one keeps its page, language, listing and the business's hours.
  */
-export function receptionistIdentityPatch(editing: EditableReceptionist, values: ReceptionistEditorValues): Partial<ReceptionistEditorValues> {
-  const patch: Partial<ReceptionistEditorValues> = {};
+export function receptionistIdentityPatch(editing: EditableReceptionist, values: ReceptionistEditorValues): ReceptionistIdentityChange {
+  const patch: ReceptionistIdentityChange = {};
   if (values.name !== editing.name) patch.name = values.name;
   if (values.description !== editing.description) patch.description = values.description;
   if (values.knowledgeScope !== editing.knowledgeScope) patch.knowledgeScope = values.knowledgeScope;
-  if (!sameLocation(editing.location, values.location)) patch.location = values.location;
+  const location = locationChange(editing.location, values.location);
+  if (location !== undefined) patch.location = location;
   if (!editing.isDefault) {
     // An emptied page address keeps the one it has.
     if (values.handle && values.handle !== editing.handle) patch.handle = values.handle;
@@ -111,6 +115,21 @@ export function receptionistIdentityPatch(editing: EditableReceptionist, values:
     if (values.hours !== undefined && !sameHours(editing.hours, values.hours)) patch.hours = values.hours;
   }
   return patch;
+}
+
+/**
+ * Adds a receptionist with POST, leaving out an empty page address, location
+ * and week, or sends an edit's changes with PATCH (receptionistIdentityPatch);
+ * an edit that changes nothing sends nothing.
+ */
+async function saveReceptionist(businessId: string, receptionist: ReceptionistRow | null, values: ReceptionistEditorValues): Promise<{ receptionist: { name: string } }> {
+  if (!receptionist) {
+    const { handle, location, hours, ...rest } = values;
+    return await requestJson<{ receptionist: { name: string } }>(`/api/receptionists?businessId=${encodeURIComponent(businessId)}`, { method: "POST", body: JSON.stringify({ ...rest, ...(handle ? { handle } : {}), ...(location ? { location } : {}), ...(hours ? { hours } : {}) }) });
+  }
+  const patch = receptionistIdentityPatch(receptionist, values);
+  if (!Object.keys(patch).length) return { receptionist: { name: receptionist.name } };
+  return await requestJson<{ receptionist: { name: string } }>(`/api/receptionists/${encodeURIComponent(receptionist.id)}?businessId=${encodeURIComponent(businessId)}`, { method: "PATCH", body: JSON.stringify(patch) });
 }
 
 /** The order with one receptionist moved a place up or down; the default stays first. */
@@ -183,15 +202,7 @@ export function LiveReceptionistsSurface({ listings = receptionistsAreListings()
   const invalidate = useCallback(async () => { await queryClient.invalidateQueries({ queryKey: receptionistsQueryKey(businessId) }); }, [businessId, queryClient]);
 
   const save = useMutation({
-    mutationFn: async ({ receptionist, values }: { receptionist: ReceptionistRow | null; values: ReceptionistEditorValues }) => {
-      if (!receptionist) {
-        const { handle, location, hours, ...rest } = values;
-        return await requestJson<{ receptionist: { name: string } }>(`/api/receptionists?businessId=${encodeURIComponent(businessId!)}`, { method: "POST", body: JSON.stringify({ ...rest, ...(handle ? { handle } : {}), ...(location ? { location } : {}), ...(hours ? { hours } : {}) }) });
-      }
-      const patch = receptionistIdentityPatch(receptionist, values);
-      if (!Object.keys(patch).length) return { receptionist: { name: receptionist.name } };
-      return await requestJson<{ receptionist: { name: string } }>(`/api/receptionists/${encodeURIComponent(receptionist.id)}?businessId=${encodeURIComponent(businessId!)}`, { method: "PATCH", body: JSON.stringify(patch) });
-    },
+    mutationFn: async ({ receptionist, values }: { receptionist: ReceptionistRow | null; values: ReceptionistEditorValues }) => await saveReceptionist(businessId!, receptionist, values),
     onSuccess: async (result, { receptionist }) => {
       toast.success(t(receptionist ? "toast.saved" : "toast.added", { name: result.receptionist.name }));
       setEditorOpen(false);
@@ -438,6 +449,7 @@ export function LiveReceptionistsSurface({ listings = receptionistsAreListings()
           businessLocale={business.defaultLocale}
           defaultCountry={list.data?.businessPageAddress.countryCode}
           businessHours={businessHours.data?.hours}
+          businessTimezone={businessHours.data?.timezone}
           pending={save.isPending}
           error={save.error ? receptionistErrorMessage(save.error, t, editing ? "edit" : "add", allowance, { listings }) : null}
           locationRefusal={save.error ? receptionistLocationRefusal(save.error, save.variables?.values.location) : null}

@@ -2046,7 +2046,7 @@
       "post": {
         "operationId": "makeDefaultReceptionist",
         "summary": "Make a receptionist the default",
-        "description": "It answers the business page and whatever names no receptionist, in the business's language, from every knowledge entry. The previous default keeps its numbers, widget keys and links. A paused receptionist can't be the default.",
+        "description": "It answers the business page and whatever names no receptionist, in the business's language, from every knowledge entry; where receptionists are listings it keeps the knowledge it had. The previous default keeps its numbers, widget keys and links. A paused receptionist can't be the default.",
         "tags": [
           "Receptionist"
         ],
@@ -2171,7 +2171,7 @@
       "get": {
         "operationId": "getReceptionistLocation",
         "summary": "Get a receptionist's location",
-        "description": "Its address and About this location, which its calls and chats read before any knowledge, its page shows and its QR signs name. A 404 not_found when it has none: it then gives the business page's address while the page is published. Archived receptionists too.",
+        "description": "Its address and About this location, which its calls and chats read before any knowledge, its page shows and its QR signs name. A 404 not_found when it has none: it then gives the business page's address while the page is published, except where receptionists are listings, where a listing without one gives no address. Archived receptionists too.",
         "tags": [
           "Receptionist"
         ],
@@ -2417,7 +2417,7 @@
       "delete": {
         "operationId": "deleteReceptionistLocation",
         "summary": "Remove a receptionist's location",
-        "description": "Its calls, chats and page then give the business page's address while the page is published, as before it had one. Removing a location it doesn't have changes nothing. An archived receptionist is a 409.",
+        "description": "Its calls, chats and page then give the business page's address while the page is published, as before it had one. Removing a location it doesn't have changes nothing. Where receptionists are listings, a listing keeps its address: removing one it has is a 409 conflict whose details name street_name with the code listing_address. An archived receptionist is a 409.",
         "tags": [
           "Receptionist"
         ],
@@ -32740,7 +32740,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its own address and About this location. null: it gives the business page's address while the page is published."
+            "description": "Its own address and About this location. null: it gives the business page's address while the page is published, or none where receptionists are listings."
           },
           "hours": {
             "anyOf": [

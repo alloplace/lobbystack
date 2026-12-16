@@ -51,6 +51,11 @@ describe("a location's fields", () => {
   it("refuses fields it doesn't know", () => {
     expect(receptionistLocationPatchSchema.safeParse({ street: "Main" }).success).toBe(false);
   });
+
+  it("keeps a field made only of joiners as null, and joiners inside words as they are", () => {
+    const parsed = receptionistLocationPatchSchema.parse({ summary: "\u200C\u200D \u200D", city: "\u200D", streetName: "Teh\u200Cran Street" });
+    expect(parsed).toEqual({ summary: null, city: null, streetName: "Teh\u200Cran Street" });
+  });
 });
 
 describe("checking a location", () => {
@@ -112,6 +117,14 @@ describe("checking a location", () => {
     expect(normalizeLocationPostalCode("98101", "US")).toBe("98101");
     expect(normalizeLocationPostalCode("1010 ab", "NL")).toBe("1010 AB");
   });
+
+  it("keeps a postal code as typed when its capitals would run past the field's length, so it is never refused by the database", () => {
+    const typed = "\u00DF".repeat(20);
+    const checked = checkReceptionistLocation({ ...blank, city: "Berlin", countryCode: "DE", postalCode: typed });
+    expect(checked.issues).toEqual([]);
+    expect(checked.location.postalCode).toBe(typed);
+    expect(normalizeLocationPostalCode("\u00DFx1", "DE")).toBe("SSX1");
+  });
 });
 
 describe("a location as an address", () => {
@@ -139,6 +152,13 @@ describe("a location as an address", () => {
     expect(locationPlace({ line1: null, city: "Vancouver", postalCode: "V6C 0A1" })).toBe("Vancouver");
     expect(locationPlace({ line1: null, city: null, postalCode: "V6C 0A1" })).toBe("V6C 0A1");
     expect(locationPlace({ line1: null, city: null, postalCode: null })).toBeNull();
+  });
+
+  // Two listings in one building must not read the same in a prompt or the search.
+  it("puts the unit first when asked, and only beside a street", () => {
+    expect(locationPlace(locationAddress(listing), { withUnit: true })).toBe("Unit 1504, 100 Sample Street, Vancouver");
+    expect(locationPlace({ line1: "100 Sample Street", line2: null, city: "Vancouver", postalCode: null }, { withUnit: true })).toBe("100 Sample Street, Vancouver");
+    expect(locationPlace({ line1: null, line2: "Unit 1504", city: "Vancouver", postalCode: null }, { withUnit: true })).toBe("Vancouver");
   });
 
   it("calls a location of only a country empty", () => {

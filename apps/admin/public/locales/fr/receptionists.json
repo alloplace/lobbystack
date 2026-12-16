@@ -238,6 +238,7 @@
       "listingAddress": "Une annonce a besoin de son adresse : donnez sa rue, sa ville ou son code postal.",
       "priceCurrency": "Choisissez la devise du prix demandé.",
       "areaUnits": "Choisissez pieds carrés ou mètres carrés.",
+      "number": "Saisissez un nombre, comme 1 250 000 ou 812.5, avec un point pour les décimales.",
       "ranges": {
         "listPrice": "Indiquez un prix demandé supérieur à 0.",
         "bedroomsTotal": "Utilisez un nombre entier de 0 à 99.",
@@ -255,7 +256,8 @@
       "default": "La réceptionniste par défaut répond pour l'entreprise, elle garde donc les heures d'ouverture de l'entreprise.",
       "defaultLink": "Les modifier dans Paramètres IA",
       "invalid": "Vérifiez le {{day}} : chaque fermeture doit suivre son ouverture, sans chevauchement.",
-      "closed": "Ouvrez-la au moins un jour, ou choisissez Les mêmes que l'entreprise. Pour qu'elle ne réponde plus, mettez-la en pause."
+      "closed": "Ouvrez-la au moins un jour, ou choisissez Les mêmes que l'entreprise. Pour qu'elle ne réponde plus, mettez-la en pause.",
+      "timeZone": "Les heures sont dans le fuseau horaire de l'entreprise, {{zone}}."
     },
     "handle": "Adresse de la page",
     "handleDefault": "La réceptionniste par défaut répond sur la page de l'entreprise elle-même.",

@@ -25,7 +25,7 @@ describe("a scenario's receptionist", () => {
     expect(view.knowledgeSnippets?.map((snippet) => snippet.title)).toContain("When is Maple Family Clinic open?");
     const instructions = String(buildPhoneSessionConfig(view, { greetingRecorded: false, model: LIVE_MODEL }).instructions);
     expect(instructions).toContain("Maple Family Clinic's hours are: Monday to Thursday 9 AM to 5 PM, Friday 9 AM to 4 PM.");
-    expect(instructions).toContain("Your opening hours: the Opening hours in the business facts below are your own, not the business's.");
+    expect(instructions).toContain("Your opening hours: the Opening hours in the business facts below are your own weekly hours, not the business's.");
   });
 
   it("runs the hours scenario only by name", () => {

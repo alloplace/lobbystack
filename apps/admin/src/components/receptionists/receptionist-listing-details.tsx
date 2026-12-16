@@ -25,17 +25,21 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 // line) and its page shows. Shown where receptionists are listings, and on
 // other brands for a receptionist that already has details, which the v1 API
 // can set. The price's currency and the area's units follow the location's
-// country until one is chosen; numbers come from the browser's number inputs,
-// and are checked by the server's own rules before anything is sent.
+// country until one is chosen. Numbers are typed as text, with a decimal point
+// and thousands set off by commas or spaces, such as 1,250,000: a number input
+// would drop one it can't read and save no price without a word. One the form
+// can't read is marked, and the rest are checked by the server's own rules,
+// before anything is sent.
 
-/** The details as the form holds them: each a string, a number as a number input gives it. */
+/** The details as the form holds them: each a string, a number as typed. */
 export type ListingDetailsForm = { [Field in keyof ReceptionistListingDetails]: string };
 
 const NUMBER_FIELDS = ["listPrice", "bedroomsTotal", "bathroomsTotalInteger", "livingArea", "yearBuilt"] as const;
 type NumberField = (typeof NUMBER_FIELDS)[number];
 
 // The currency listings use where the country has one people expect; elsewhere the owner chooses.
-const EURO_COUNTRIES = ["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
+// The euro area as of 2026, when Bulgaria joined.
+const EURO_COUNTRIES = ["AT", "BE", "BG", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
 const COUNTRY_CURRENCIES: Record<string, string> = {
   CA: "CAD", US: "USD", GB: "GBP", AU: "AUD", NZ: "NZD", MX: "MXN", CH: "CHF", RS: "RSD",
   ...Object.fromEntries(EURO_COUNTRIES.map((country) => [country, "EUR"])),
@@ -60,10 +64,16 @@ export function hasListingDetails(location: Partial<ReceptionistListingDetails> 
 
 const numberText = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
 
-/** A number input's value, or null when left empty. */
+// Digits with a decimal point, or thousands set off by commas or by spaces, in groups of three.
+const PLAIN_NUMBER = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/;
+const GROUPED_NUMBER = /^\d{1,3}(?:(?:,\d{3})+|(?:[ \u00A0\u202F]\d{3})+)(?:\.\d+)?$/;
+
+/** A typed number: null when left empty, NaN when it isn't one, such as 812,5 or 1,25,000. */
 function numberOrNull(value: string): number | null {
   const typed = value.trim();
-  return typed ? Number(typed) : null;
+  if (!typed) return null;
+  if (PLAIN_NUMBER.test(typed)) return Number(typed);
+  return GROUPED_NUMBER.test(typed) ? Number(typed.replace(/[, \u00A0\u202F]/g, "")) : Number.NaN;
 }
 
 /** The group's fields for a saved location's details, empty for none. */
@@ -98,12 +108,14 @@ export function listingDetailsPayload(form: ListingDetailsForm, countryCode: str
   };
 }
 
-/** The numbers the server's rules refuse: a price or area not above 0, rooms not a whole number from 0 to 99, a year outside 1000-2100. */
-export function listingDetailRanges(form: ListingDetailsForm): Partial<Record<NumberField, "range">> {
-  const issues: Partial<Record<NumberField, "range">> = {};
+/** The numbers the form can't send: one it can't read (number), and one the server's rules refuse (range): a price or area not above 0, rooms not a whole number from 0 to 99, a year outside 1000-2100. */
+export function listingDetailRanges(form: ListingDetailsForm): Partial<Record<NumberField, "number" | "range">> {
+  const issues: Partial<Record<NumberField, "number" | "range">> = {};
   for (const field of NUMBER_FIELDS) {
     const value = numberOrNull(form[field]);
-    if (value !== null && !receptionistLocationFields[field].safeParse(value).success) issues[field] = "range";
+    if (value === null) continue;
+    if (Number.isNaN(value)) issues[field] = "number";
+    else if (!receptionistLocationFields[field].safeParse(value).success) issues[field] = "range";
   }
   return issues;
 }
@@ -119,9 +131,11 @@ type Props = {
 export function ListingDetailsGroup({ value, countryCode, onChange, issueMessage }: Props) {
   const { i18n, t } = useTranslation("receptionists");
   const locale = intlLocale(i18n.resolvedLanguage ?? i18n.language);
-  const currencies = useMemo(() => {
-    const names = new Intl.DisplayNames([locale], { type: "currency" });
-    return Intl.supportedValuesOf("currency").map((code) => ({ code, label: `${code} · ${names.of(code) ?? code}` }));
+  // Browsers from before 2022, such as Safari 15.3, can't list every currency: the usual ones then.
+  const currencyCodes = useMemo(() => (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : [...new Set(Object.values(COUNTRY_CURRENCIES))].sort()), []);
+  const currencyLabel = useMemo(() => {
+    const names = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([locale], { type: "currency" }) : null;
+    return (code: string) => `${code} · ${names?.of(code) ?? code}`;
   }, [locale]);
   const id = (field: keyof ListingDetailsForm) => `receptionist-listing-${field}`;
   const change = (field: keyof ListingDetailsForm, next: string) => onChange({ ...value, [field]: next });
@@ -134,7 +148,7 @@ export function ListingDetailsGroup({ value, countryCode, onChange, issueMessage
   const numberField = (field: NumberField, className: string, decimal: boolean) => (
     <Field className={className} data-invalid={invalid(field)}>
       <FieldLabel htmlFor={id(field)}>{t(`editor.location.listing.${field}`)}</FieldLabel>
-      <Input id={id(field)} type="number" inputMode={decimal ? "decimal" : "numeric"} min={field === "yearBuilt" ? RECEPTIONIST_LISTING_LIMITS.yearBuilt.min : 0} step={decimal ? "any" : 1} value={value[field]} onChange={(event) => change(field, event.target.value)} aria-invalid={invalid(field)} aria-describedby={describedBy(field)} />
+      <Input id={id(field)} type="text" inputMode={decimal ? "decimal" : "numeric"} autoComplete="off" value={value[field]} onChange={(event) => change(field, event.target.value)} aria-invalid={invalid(field)} aria-describedby={describedBy(field)} />
       {errorOf(field)}
     </Field>
   );
@@ -148,6 +162,8 @@ export function ListingDetailsGroup({ value, countryCode, onChange, issueMessage
     </Field>
   );
   const currency = value.listPriceCurrency || defaultListingCurrency(countryCode) || "";
+  // The one saved stays a choice where the browser's list lacks it.
+  const codes = currency && !currencyCodes.includes(currency) ? [...currencyCodes, currency].sort() : currencyCodes;
 
   return (
     <FieldSet className="gap-3 sm:col-span-4">
@@ -161,7 +177,7 @@ export function ListingDetailsGroup({ value, countryCode, onChange, issueMessage
           {errorOf("listingId")}
         </Field>
         {numberField("listPrice", "sm:col-span-2", true)}
-        {select("listPriceCurrency", currency, [...(currency ? [] : [{ value: "", label: t("editor.location.listing.chooseCurrency") }]), ...currencies.map((entry) => ({ value: entry.code, label: entry.label }))], "sm:col-span-2")}
+        {select("listPriceCurrency", currency, [...(currency ? [] : [{ value: "", label: t("editor.location.listing.chooseCurrency") }]), ...codes.map((code) => ({ value: code, label: currencyLabel(code) }))], "sm:col-span-2")}
         {numberField("bedroomsTotal", "sm:col-span-1", false)}
         {numberField("bathroomsTotalInteger", "sm:col-span-1", false)}
         {numberField("yearBuilt", "sm:col-span-2", false)}

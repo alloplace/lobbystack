@@ -55,15 +55,21 @@ describe("what an edit sends about the location", () => {
     expect(receptionistIdentityPatch({ ...KITSILANO, location: null }, values())).toEqual({});
   });
 
-  it("sends the whole location when any field changed, and null to remove it", () => {
+  // A field changed since the dialog opened, by the API or another tab, keeps its new value unless this edit changes it too.
+  it("sends only the fields that changed, null for one cleared, and null to remove the location", () => {
     const moved = { ...SAMPLE_STREET, streetNumber: "102", summary: "Next door." };
-    expect(receptionistIdentityPatch(located, values({ location: moved }))).toEqual({ location: moved });
-    expect(receptionistIdentityPatch(KITSILANO, values({ location: SAMPLE_STREET }))).toEqual({ location: SAMPLE_STREET });
+    expect(receptionistIdentityPatch(located, values({ location: moved }))).toEqual({ location: { streetNumber: "102", summary: "Next door." } });
+    expect(receptionistIdentityPatch(located, values({ location: { ...SAMPLE_STREET, postalCode: null } }))).toEqual({ location: { postalCode: null } });
     expect(receptionistIdentityPatch(located, values({ location: null }))).toEqual({ location: null });
   });
 
+  it("sends a new location's fields that have a value", () => {
+    const fields = { streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+    expect(receptionistIdentityPatch(KITSILANO, values({ location: SAMPLE_STREET }))).toEqual({ location: fields });
+  });
+
   it("changes the default receptionist's location like any other's", () => {
-    expect(receptionistIdentityPatch(FRONT_DESK, values({ name: "Front desk", description: "", knowledgeScope: "all", location: SAMPLE_STREET }))).toEqual({ location: SAMPLE_STREET });
+    expect(receptionistIdentityPatch(FRONT_DESK, values({ name: "Front desk", description: "", knowledgeScope: "all", location: SAMPLE_STREET }))).toEqual({ location: { streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA" } });
   });
 });
 

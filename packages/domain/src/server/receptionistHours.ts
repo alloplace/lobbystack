@@ -82,12 +82,13 @@ export async function saveReceptionistHoursInTransaction(
   const receptionist = await lockReceptionist(tx, input);
   let hours: HoursWindow[] | null = null;
   if (input.hours?.length) {
+    // First, so a client fixing a window it couldn't have isn't sent on to this.
+    if (receptionist.isDefault) throw failure("The default receptionist answers for the business, so it keeps the business's opening hours. Change those in AI settings.", 409, "receptionist_default_hours");
     try {
       hours = normalizeHoursWindows(input.hours);
     } catch (error) {
       throw failure(error instanceof Error ? error.message : "Those opening hours aren't a week.", 400, "invalid_hours");
     }
-    if (receptionist.isDefault) throw failure("The default receptionist answers for the business, so it keeps the business's opening hours. Change those in AI settings.", 409, "receptionist_default_hours");
   }
   const current = (await loadReceptionistHoursInTransaction(tx, { businessId, receptionistIds: [receptionist.id] })).get(receptionist.id) ?? [];
   if (sameHoursWindows(current, hours ?? [])) return { hours, changed: false };

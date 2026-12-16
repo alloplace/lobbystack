@@ -581,7 +581,7 @@ function rankingViewOf(receptionist: RankedReceptionist): string {
  * paused receptionists count, links to archived ones don't, as in
  * receptionistMayUse, which also leaves an article chosen only for archived
  * ones to nobody where receptionists are listings (`listings`, from the
- * brand by default). Keyed by receptionist id; a paused receptionist doesn't
+ * brand by default), not even to a view that sees every article. Keyed by receptionist id; a paused receptionist doesn't
  * answer and gets none (the default receptionist always answers). The
  * receptionists given need not be stored: a business from before
  * receptionists ranks as one that sees every article.
@@ -614,8 +614,12 @@ export async function rankArticlesForReceptionists(
         select ${columns} from ${table} as a
         where a.business_id = ${input.businessId} and ${filter}
           and (
-            views.knowledge_scope = 'all'
-            or a.audience = 'everyone'
+            a.audience = 'everyone'
+            or (views.knowledge_scope = 'all' and (${orphansToDefault} or exists (
+              select 1 from ${links} as l
+              inner join receptionist_profiles as p on p.business_id = l.business_id and p.id = l.receptionist_id and p.archived_at is null
+              where l.${linkColumn} = a.id
+            )))
             or exists (select 1 from ${links} as l where l.${linkColumn} = a.id and l.receptionist_id = views.id)
             or (${orphansToDefault} and views.is_default and not exists (
               select 1 from ${links} as l

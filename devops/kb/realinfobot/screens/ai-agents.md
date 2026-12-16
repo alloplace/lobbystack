@@ -14,7 +14,7 @@ Every business starts with one receptionist, its default one, named Front desk o
 
 This screen holds who each receptionist is: its name, what it helps with, where it is, the address of its own page, its language, which articles it answers from and whether visitors can choose it on your business page. How it answers, with its greeting, transfer number and booking, is set on the **AI settings** screen.
 
-Everything else belongs to the business and is shared by every receptionist: the business summary, what callers hear about AI and recording, the business's language and time zone, opening hours, the rules for changing appointments, services, rules and contacts.
+Everything else belongs to the business and is shared by every receptionist: the business summary, what callers hear about AI and recording, the business's language and time zone, the opening hours of every receptionist without its own, the rules for changing appointments, services, rules and contacts.
 
 The default receptionist answers anything that names no receptionist and stands in for one that is paused or archived, so a phone number, a website widget or a printed QR code always reaches someone. You choose which receptionist answers each phone number, website widget and QR code on the **Phone Number**, **Website widget** and **QR code** screens.
 
@@ -69,7 +69,7 @@ The form that opens from **Add receptionist**, or from **Edit details** in a row
 ## Add a receptionist and Edit details, on the AI agents screen (continued)
 
 - **Listed on the business page**: On to start with. Visitors to your business page can choose this receptionist under **You're talking to**. Its own page, phone numbers and QR links work either way. A paused receptionist stays off the business page until it resumes, and the default receptionist is always listed.
-- **Copy settings from**: Only when adding. The receptionist whose greeting, booking, transfer and instructions the new one starts with, the default one unless you choose another. It never copies a location. Change its greeting, transfer number and booking afterwards on the **AI settings** screen.
+- **Copy settings from**: Only when adding. The receptionist whose greeting, booking, transfer and instructions the new one starts with, the default one unless you choose another. It never copies a location or opening hours. Change its greeting, transfer number and booking afterwards on the **AI settings** screen.
 
 ## How to add a receptionist, on the AI agents screen
 
@@ -137,7 +137,7 @@ The form that opens from **Add receptionist**, or from **Edit details** in a row
 
 1. If the receptionist is paused, select **Resume** in its menu first.
 2. Open **More options** at the end of its row and select **Make default**.
-3. Confirm with **Make default**. It now answers your business page and anything that names no receptionist, in the business's language and from every article.
+3. Confirm with **Make default**. It now answers your business page and anything that names no receptionist, in the business's language and, unless your receptionists are listings, from every article.
 
 ## How to change the order, on the AI agents screen
 
@@ -152,7 +152,7 @@ The form that opens from **Add receptionist**, or from **Edit details** in a row
 - If your plan changes to one that includes fewer receptionists, the newest extra ones are paused. The default receptionist keeps answering and nothing is deleted, so you can choose which ones to resume.
 - The default receptionist can't be paused, archived or moved, is always listed on the business page and always speaks the business's language. To change any of that, make another receptionist the default first.
 - Making a receptionist the default doesn't move the shared settings, which belong to the business. The previous default keeps its phone numbers, website widgets and QR links, and gets a page of its own.
-- A receptionist made the default gives up a language of its own and answers from every article, since anything that falls back to the default relies on them. To limit its articles again, use **Edit details**.
+- A receptionist made the default gives up a language of its own and answers from every article, since anything that falls back to the default relies on them. To limit its articles again, use **Edit details**. Where your receptionists are listings, a listing made the default keeps the articles it had, so it never answers from another listing's.
 
 ## Good to know about the AI agents screen (continued)
 
@@ -165,13 +165,16 @@ The form that opens from **Add receptionist**, or from **Edit details** in a row
 ## Good to know about the AI agents screen (continued)
 
 - **About this location** is read by that receptionist only. The other receptionists know each one's street and city, so they can say which one fits, but never what you wrote about it.
-- Where your receptionists are listings, each answers for its one property. It gives a price only as the asking price **About this listing** states, passes offers and talk of the price to the agent with the person's name and number, and never speaks to who lives in the area, crime, school rankings, property values or zoning. A listing without an address gives none, and your business page shows the default listing's address, or none. A paused or archived listing's QR codes, page and numbers reach the default listing, which says that listing isn't taking questions now and offers to take a name and number for the agent.
-- Receptionists can't hand a call or a chat to each other. When someone needs another receptionist, a call names the right one and offers to take a message, and a website chat names it and, when it can, gives a link to its page. Each receptionist knows the others that are listed and active, up to 12 in this screen's order. When your business lists more, it finds the one someone asks for by its name, street, city, postal code or what it helps with, and where your receptionists are listings, by MLS® number, highest price or the fewest bedrooms or bathrooms too, leaving out sold and off-market listings unless asked for them.
+- Where your receptionists are listings, each answers for its one property. It gives a price only as the asking price its **Listing details** or **About this listing** state, going by **Listing details** where they differ, passes offers and talk of the price to the agent with the person's name and number, and never speaks to who lives in the area, crime, school rankings, property values or zoning. A listing without an address gives none, and your business page shows the default listing's address, or none. A paused or archived listing's QR codes, page and numbers reach the default listing, which says that listing isn't taking questions now and offers to take a name and number for the agent.
 
 ## Good to know about the AI agents screen (continued)
 
+- Receptionists can't hand a call or a chat to each other. When someone needs another receptionist, a call names the right one and offers to take a message, and a website chat names it and, when it can, gives a link to its page. Each receptionist knows the others that are listed and active, up to 12 in this screen's order. When your business lists more, it finds the one someone asks for by its name, street, city, postal code or what it helps with, and where your receptionists are listings, by MLS® number, highest price or the fewest bedrooms or bathrooms too, leaving out sold and off-market listings unless asked for them.
 - A receptionist's page opens for visitors once your business page is published on the **Public profile** screen. Until then, only signed-in members of your team see it, as a preview.
-- Choosing articles for a receptionist keeps them out of the other receptionists' answers, but it doesn't keep them private: the default receptionist answers from every article unless you limit it, and it answers for any receptionist that is paused or archived. Keep anything callers must never hear out of your knowledge.
+- Choosing articles for a receptionist keeps them out of the other receptionists' answers, but it doesn't keep them private: the default receptionist answers from every article unless you limit it (a default listing, from the articles for everyone and its own), and it answers for any receptionist that is paused or archived. Keep anything callers must never hear out of your knowledge.
+
+## Good to know about the AI agents screen (continued)
+
 - With several AI agents, the **Calls**, **Messages**, **Questions**, **Knowledge** and **QR code** screens can be filtered by receptionist. When more than one receptionist is active, a dropdown beside **Test Call** chooses who answers your test calls.
 
 ## Why can't I see **Add receptionist**? (AI agents screen)

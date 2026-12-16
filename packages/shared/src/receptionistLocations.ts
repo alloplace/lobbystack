@@ -175,7 +175,8 @@ export const receptionistLocationFields = {
 /**
  * A change to a location, as the dashboard sends it: each field sent replaces
  * the stored one, null or empty clears it, and a field left out stays. The
- * dashboard sends every field; the v1 API (snake_case) may send one.
+ * dashboard's edit sends the fields it changed, and Add a receptionist every
+ * field; the v1 API (snake_case) may send one.
  */
 export const receptionistLocationPatchSchema = z.strictObject({
   unitNumber: receptionistLocationFields.unitNumber.optional(),
@@ -227,9 +228,14 @@ export function receptionistLocationIssueFromCode(code: unknown): { field: keyof
 const CANADIAN_POSTAL_CODE = /^([A-Z]\d[A-Z])[\s-]?(\d[A-Z]\d)$/;
 const US_ZIP_CODE = /^(\d{5})(?:[\s-]?(\d{4}))?$/;
 
-/** A postal code as listings write it: Canada's as A1A 1A1, a ZIP code as 12345 or 12345-6789, any other upper case. */
+/**
+ * A postal code as listings write it: Canada's as A1A 1A1, a ZIP code as 12345
+ * or 12345-6789, any other upper case, unless its capitals would run past the
+ * field's length ("ß" is "SS"), when it stays as typed.
+ */
 export function normalizeLocationPostalCode(postalCode: string, countryCode: string): string {
-  const upper = postalCode.trim().toUpperCase();
+  const typed = postalCode.trim();
+  const upper = typed.toUpperCase().length <= RECEPTIONIST_LOCATION_LIMITS.postalCode ? typed.toUpperCase() : typed;
   if (countryCode === "CA") {
     const match = CANADIAN_POSTAL_CODE.exec(upper);
     return match ? `${match[1]} ${match[2]}` : upper;
@@ -385,9 +391,18 @@ export function locationAddress(fields: Pick<ReceptionistLocationFields, "unitNu
   };
 }
 
-/** Where an address is, in a few words: the street and city, the street or city alone, else the postal code. Null when it has none of them. */
-export function locationPlace(address: Pick<PublicProfileAddress, "line1" | "city" | "postalCode">): string | null {
-  return [address.line1, address.city].filter(Boolean).join(", ") || address.postalCode || null;
+/**
+ * Where an address is, in a few words: the street and city, the street or
+ * city alone, else the postal code. Null when it has none of them. withUnit
+ * puts the unit line before the street ("Unit 1504, 100 Sample Street,
+ * Vancouver"), for the prompts and the receptionist search, where two
+ * listings in one building must not read the same; a page, the dashboard's
+ * table and an email show the name beside it and keep the English unit word
+ * out.
+ */
+export function locationPlace(address: Pick<PublicProfileAddress, "line1" | "city" | "postalCode"> & Partial<Pick<PublicProfileAddress, "line2">>, options: { withUnit?: boolean } = {}): string | null {
+  const unit = options.withUnit && address.line1 ? address.line2 : null;
+  return [unit, address.line1, address.city].filter(Boolean).join(", ") || address.postalCode || null;
 }
 
 /** A listing's details as the snapshot keeps them: only the ones set, a price with its currency and an area with its units. */
@@ -400,6 +415,8 @@ export type SnapshotLocation = {
   summary?: string;
   /** Listing details. Only a receptionist's own location has them, when any is set. */
   listing?: SnapshotListingDetails;
+  /** In a cut view: true when this is the business page's address, given to a receptionist without a location of its own, so its prompts call it the business's address and don't let it win over a knowledge passage about where the receptionist is. */
+  fromBusiness?: true;
 };
 
 /** A location's listing details for the snapshot: the ones set, a price only with its currency and an area only with its units; undefined when none is. */

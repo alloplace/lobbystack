@@ -110,6 +110,22 @@ describe("adding a receptionist", () => {
   });
 });
 
+describe("a save the dialog blocks", () => {
+  // The dialog scrolls: a mark below the fold, such as a listing's price, was left unseen.
+  it("moves to the first field it marks", async () => {
+    const { save } = renderEditor();
+    await userEvent.type(field("Unit"), "1504");
+    await userEvent.type(field("City"), "Vancouver");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field("Name"));
+    await userEvent.type(field("Name"), "Harbour desk");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field("Street name"));
+  });
+});
+
 describe("editing a receptionist", () => {
   it("opens with what it has, and nothing to copy", async () => {
     const { save } = renderEditor({ editing: KITSILANO });
@@ -174,6 +190,16 @@ describe("a receptionist's opening hours", () => {
     await userEvent.type(field("Name"), "Harbour desk");
     await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
     expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hours: null }));
+  });
+
+  // A listing in another city keeps the business's clock: the week is in the business's time zone.
+  it("names the business's time zone its hours are in, and none while it loads", () => {
+    renderEditor({ businessHours: WEEKDAYS, businessTimezone: "America/Vancouver" });
+    // "Pacific Time (Canada)" in Node's ICU: Vancouver isn't the zone's main city.
+    expect(screen.getByText(/^Times are in the business's time zone, Pacific Time\b/)).toBeTruthy();
+    cleanup();
+    renderEditor({ businessHours: WEEKDAYS });
+    expect(screen.queryByText(/^Times are in/)).toBeNull();
   });
 
   it("starts its own hours from the business's week, and sends the week chosen", async () => {
@@ -301,10 +327,13 @@ describe("a receptionist's location", () => {
   it("marks the field the server refused, such as About this location too long for calls, until it changes", async () => {
     renderEditor({ editing: located, error: "About this location is too long for calls. Shorten it and save again.", locationRefusal: { field: "summary", code: "summary_tokens", value: sampleStreet.summary } });
     expect(field("About this location").getAttribute("aria-invalid")).toBe("true");
-    expect(field("About this location").getAttribute("aria-describedby")).toBe("receptionist-location-summary-error");
+    // Its hint, that chats and calls read it first, is read out with it, and then the refusal.
+    expect(field("About this location").getAttribute("aria-describedby")).toBe("receptionist-location-summary-hint receptionist-location-summary-error");
+    expect(document.getElementById("receptionist-location-summary-hint")?.textContent).toBe("Its chats and calls read this before anything else, and may repeat any of it to callers and visitors.");
     expect(screen.getByText("This is too long for calls. Shorten it.")).toBeTruthy();
     await userEvent.type(field("About this location"), " Ask at the desk.");
     expect(field("About this location").getAttribute("aria-invalid")).toBeNull();
+    expect(field("About this location").getAttribute("aria-describedby")).toBe("receptionist-location-summary-hint");
     expect(screen.queryByText("This is too long for calls. Shorten it.")).toBeNull();
   });
 
@@ -387,6 +416,17 @@ describe("a listing", () => {
     expect(screen.queryByText(needsAddress)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
     expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ location: expect.objectContaining({ city: "Vancouver", countryCode: "CA" }) }));
+  });
+
+  // "Or leave the location empty" is wrong for a listing, which can't be left without one.
+  it("asks a listing with only About this listing for its address, not to empty it", async () => {
+    const { save } = renderEditor({ listings: true, defaultCountry: "CA" });
+    await userEvent.type(field("Name"), "22 Other Road");
+    await userEvent.type(field("About this listing"), "Two bedrooms.");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText(needsAddress)).toBeTruthy();
+    expect(screen.queryByText(/leave the location empty/)).toBeNull();
   });
 
   it("won't remove a listing's address", async () => {
@@ -487,11 +527,56 @@ describe("a listing's details", () => {
     expect(select("Area units").value).toBe("square_meters");
   });
 
+  // Bulgaria joined the euro area on January 1, 2026.
+  it("starts a listing in the euro area, Bulgaria included, in euros and square metres", () => {
+    for (const countryCode of ["FR", "BG"]) {
+      renderEditor({ listings: true, editing: { ...located, location: { ...sampleStreet, countryCode, stateOrProvince: null, postalCode: null } } });
+      expect(select("Currency").value).toBe("EUR");
+      expect(select("Area units").value).toBe("square_meters");
+      cleanup();
+    }
+  });
+
+  // Browsers from before 2022, such as Safari 15.3, can't list currencies: the dialog failed to open.
+  it("offers the usual currencies, and the one saved, where the browser can't list them", () => {
+    const supported = Intl.supportedValuesOf;
+    Object.defineProperty(Intl, "supportedValuesOf", { value: undefined, configurable: true, writable: true });
+    try {
+      renderEditor({ listings: true, editing: { ...located, location: { ...sampleStreet, listPrice: 45_000_000, listPriceCurrency: "JPY" } } });
+      expect(select("Currency").value).toBe("JPY");
+      expect(screen.getByRole("option", { name: /^CAD · / })).toBeTruthy();
+      expect(screen.getByRole("option", { name: /^EUR · / })).toBeTruthy();
+    } finally {
+      Object.defineProperty(Intl, "supportedValuesOf", { value: supported, configurable: true, writable: true });
+    }
+  });
+
   it("sends no currency or units without a price or an area", async () => {
     const { save } = renderEditor({ listings: true, editing: located });
     await userEvent.type(field("Bedrooms"), "3");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: expect.objectContaining({ bedroomsTotal: 3, listPrice: null, listPriceCurrency: null, livingArea: null, livingAreaUnits: null }) }));
+  });
+
+  // A number input drops what it can't read, so "1,250,000" was saved as no price, without a word.
+  it("reads a number typed with its thousands, and marks one it can't read, saving nothing", async () => {
+    const { save } = renderEditor({ listings: true, editing: located });
+    expect(field("Asking price").getAttribute("type")).toBe("text");
+    expect(field("Asking price").getAttribute("inputmode")).toBe("decimal");
+    expect(field("Bedrooms").getAttribute("inputmode")).toBe("numeric");
+    await userEvent.type(field("Asking price"), "1,25,000");
+    await userEvent.type(field("Living area"), "812,5");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getAllByText("Type a number, such as 1,250,000 or 812.5.")).toHaveLength(2);
+    expect(field("Living area").getAttribute("aria-invalid")).toBe("true");
+
+    await userEvent.clear(field("Asking price"));
+    await userEvent.type(field("Asking price"), "1,250,000");
+    await userEvent.clear(field("Living area"));
+    await userEvent.type(field("Living area"), "1 812.5");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: expect.objectContaining({ listPrice: 1_250_000, livingArea: 1812.5 }) }));
   });
 
   it("marks a price without a currency and numbers out of range, and saves nothing", async () => {

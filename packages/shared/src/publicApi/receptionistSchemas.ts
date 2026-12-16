@@ -33,7 +33,7 @@ export const apiReceptionistProfileSchema = z.object({
   phone_numbers: z.number().int().describe("Numbers that ring it."),
   widget_keys: z.number().int().describe("Active widget keys that open it."),
   entry_links: z.number().int().describe("QR links that open it, paused ones too."),
-  location: apiReceptionistLocationSchema.nullable().describe("Its own address and About this location. null: it gives the business page's address while the page is published."),
+  location: apiReceptionistLocationSchema.nullable().describe("Its own address and About this location. null: it gives the business page's address while the page is published, or none where receptionists are listings."),
   hours: z.array(apiHoursWindowSchema).nullable().describe("Its own opening hours, in the business's time zone. null: it keeps the business's (GET /business), as the default receptionist always does."),
   archived_at: nullableTimestamp,
   created_at: timestamp,

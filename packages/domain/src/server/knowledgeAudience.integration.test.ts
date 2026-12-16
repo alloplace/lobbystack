@@ -554,7 +554,9 @@ describe.skipIf(!testUrl)("knowledge audiences against PostgreSQL under RLS", ()
       expect((await rank(4, [{ ...front, knowledgeScope: "audience" }, gastown])).get(gastown.id)).toEqual([hours, gastownParking, wifi]);
       // Where receptionists are listings, nobody gets them: a sold listing's entries aren't the default listing's to give.
       expect((await rank(4, [{ ...front, knowledgeScope: "audience" }, gastown], true)).get(front.id)).toEqual([hours, wifi]);
-      expect((await rank(4, [front, gastown], true)).get(front.id)).toEqual([hours, kitsilanoPatio, gastownParking, wifi]);
+      // Even for a default that reads every article.
+      expect((await rank(4, [front, gastown], true)).get(front.id)).toEqual([hours, gastownParking, wifi]);
+      expect((await rank(4, [front, gastown])).get(front.id)).toEqual([hours, kitsilanoPatio, gastownParking, wifi]);
     });
   });
 
@@ -701,6 +703,8 @@ describe.skipIf(!testUrl)("knowledge audiences against PostgreSQL under RLS", ()
       await asOwner(tx, { userId, businessId });
       await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: kitsilano.id, patch: { knowledgeScope: "all" } });
       expect(await titles(kitsilano.id)).toEqual(everything);
+      // Except, where receptionists are listings, the ones chosen only for archived listings.
+      expect(await titles(kitsilano.id, true)).toEqual(["Gastown store", "Kitsilano store", "Menu"]);
       void menu;
     });
   });

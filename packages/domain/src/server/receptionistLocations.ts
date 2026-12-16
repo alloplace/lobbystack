@@ -282,7 +282,7 @@ export async function loadArchivedListings(tx: DatabaseTransaction, businessId: 
   const locations = await loadReceptionistLocationsInTransaction(tx, { businessId, receptionistIds: rows.map((row) => row.id) });
   return rows.map((row) => {
     const location = locations.get(row.id);
-    const place = location ? locationPlace(locationAddress(location)) : null;
+    const place = location ? locationPlace(locationAddress(location), { withUnit: true }) : null;
     return { id: row.id, name: row.name, ...(place ? { place } : {}) };
   });
 }

@@ -265,7 +265,10 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
 
   const tools: ToolSet = {
     getBusinessHours: tool({
-      description: "Get the business's weekly opening hours, upcoming closures, and whether it is open right now.",
+      // A receptionist with hours of its own (ownHours) gets its own here, so the tool says so.
+      description: snapshot.ownHours
+        ? "Get your own weekly opening hours, which are yours rather than the business's, the business's upcoming closures, and whether you're open right now."
+        : "Get the business's weekly opening hours, upcoming closures, and whether it is open right now.",
       inputSchema: z.object({}),
       execute: async () => {
         const now = DateTime.now().setZone(timezone);

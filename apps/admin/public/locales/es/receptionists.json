@@ -238,6 +238,7 @@
       "listingAddress": "Un anuncio necesita su dirección: indique la calle, la ciudad o el código postal.",
       "priceCurrency": "Elija la moneda del precio solicitado.",
       "areaUnits": "Elija pies cuadrados o metros cuadrados.",
+      "number": "Escriba un número, como 1,250,000 o 812.5, con un punto para los decimales.",
       "ranges": {
         "listPrice": "Indique un precio solicitado mayor que 0.",
         "bedroomsTotal": "Use un número entero de 0 a 99.",
@@ -255,7 +256,8 @@
       "default": "La recepcionista predeterminada responde por el negocio, así que mantiene el horario de atención del negocio.",
       "defaultLink": "Cambiarlo en Ajustes de IA",
       "invalid": "Revise el {{day}}: cada hora de cierre debe ir después de su apertura, sin superponerse.",
-      "closed": "Ábrala al menos un día o elija El mismo que el negocio. Para que deje de responder, páusela."
+      "closed": "Ábrala al menos un día o elija El mismo que el negocio. Para que deje de responder, páusela.",
+      "timeZone": "Las horas están en la zona horaria del negocio, {{zone}}."
     },
     "handle": "Dirección de la página",
     "handleDefault": "La recepcionista predeterminada responde en la propia página del negocio.",

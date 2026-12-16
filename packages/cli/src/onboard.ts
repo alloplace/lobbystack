@@ -55,7 +55,7 @@ async function writeState(path: string, state: OnboardState): Promise<void> {
   }
 }
 
-/** One line of what a run did, or would do with --plan. */
+/** Whether two lists of tags hold the same tags, in any order. */
 const sameTags = (left: readonly string[] | undefined, right: readonly string[] | undefined) => sameValue([...(left ?? [])].sort(), [...(right ?? [])].sort());
 
 async function needsYes(run: Run, question: string, refusal: string): Promise<void> {

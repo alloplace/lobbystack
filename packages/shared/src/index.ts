@@ -284,7 +284,7 @@ export type BusinessContextSnapshot = {
   publicPageUrl?: string;
   /** In a stored snapshot: the business page's address while the page is published, which receptionists without a location of their own give. */
   businessAddress?: PublicProfileAddress;
-  /** In a cut view: where the receptionist is, its own location or the business page's address without a summary. Absent when it has neither. Where receptionists are listings, only its own. */
+  /** In a cut view: where the receptionist is, its own location or the business page's address without a summary, marked `fromBusiness`. Absent when it has neither. Where receptionists are listings, only its own. */
   location?: SnapshotLocation;
   /** In a cut view: true where receptionists are listings (receptionistsAreListings), so its prompts keep to its one property. */
   listing?: boolean;

@@ -57,7 +57,7 @@ export type ReceptionistIdentityPatch = {
   locale?: RuntimeLocale | null;
   knowledgeScope?: ReceptionistKnowledgeScope;
   listed?: boolean;
-  /** Its whole location, which replaces the stored one; null removes it. */
+  /** The location fields to change, merged into the stored ones (saveReceptionistLocationInTransaction), each null to clear it; null removes the location. */
   location?: ReceptionistLocationPatch | null;
   /** Its own weekly opening hours, which replace any it had; null gives it the business's again. */
   hours?: HoursWindow[] | null;
@@ -130,11 +130,12 @@ export function readReceptionistLocationPatch(value: unknown): ReceptionistLocat
 }
 
 /**
- * Reads the dialog's Location section: every field, or null for none. A field
- * left out is cleared, so the section replaces the stored location, and an
- * empty section, or one with only its country, is no location. Throws a 400
- * coded location_<issue> for a location that can't be saved; one without a
- * country is checked again on save, with the business page's.
+ * Reads the Location section of Add a receptionist: every field, or null for
+ * none. A field left out is none, and an empty section, or one with only its
+ * country, is no location. Throws a 400 coded location_<issue> for a location
+ * that can't be saved; one without a country is checked again on save, with
+ * the business page's. A change to a receptionist sends only the fields it
+ * changes (readReceptionistIdentityPatch).
  */
 export function readReceptionistLocation(value: unknown): ReceptionistLocationPatch | null {
   if (value === null) return null;
@@ -208,7 +209,8 @@ export function readReceptionistIdentityPatch(body: unknown): ReceptionistIdenti
   if (body.locale !== undefined) patch.locale = readLocale(body.locale);
   if (body.knowledgeScope !== undefined) patch.knowledgeScope = readScope(body.knowledgeScope);
   if (body.listed !== undefined) patch.listed = readBoolean(body.listed, "listed");
-  if (body.location !== undefined) patch.location = readReceptionistLocation(body.location);
+  // Only the fields sent, which the save merges and checks, so a field changed elsewhere since the dialog opened keeps its value.
+  if (body.location !== undefined) patch.location = body.location === null ? null : readReceptionistLocationPatch(body.location);
   if (body.hours !== undefined) patch.hours = readReceptionistHours(body.hours);
   if (!Object.keys(patch).length) throw failure("Send at least one field to change.", 400, "invalid_body");
   return patch;

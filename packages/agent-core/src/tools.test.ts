@@ -237,6 +237,12 @@ describe("getBusinessHours", () => {
     }
   });
 
+  it("calls a receptionist's own hours its own", () => {
+    const description = (view: BusinessContextSnapshot) => createReceptionistTools({ domain: { db: {} as never }, channel: "voice", snapshot: view }).getBusinessHours!.description;
+    expect(description({ ...snapshot, ownHours: true })).toBe("Get your own weekly opening hours, which are yours rather than the business's, the business's upcoming closures, and whether you're open right now.");
+    expect(description(snapshot)).toBe("Get the business's weekly opening hours, upcoming closures, and whether it is open right now.");
+  });
+
   it("keeps the rest of its answer", async () => {
     await expect(hoursAt(snapshot, new Date("2026-10-13T14:30:00Z"))).resolves.toEqual({
       timezone: "America/Toronto",

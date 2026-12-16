@@ -463,7 +463,7 @@ export const groups: Record<string, Group> = Object.fromEntries([
     reorder: { operation: "reorderReceptionists", args: ["...receptionist_ids"], columns: columns("id", "name", "status", "is_default") },
     location: { operation: "getReceptionistLocation", show: receptionistLocationText },
     "set-location": { operation: "updateReceptionistLocation", files: ["summary"], show: receptionistLocationText },
-    "remove-location": { operation: "deleteReceptionistLocation", show: (data) => `Removed the location of ${String(data.id)}. It gives the business page's address while the page is published.` },
+    "remove-location": { operation: "deleteReceptionistLocation", show: (data) => `Removed the location of ${String(data.id)}, if it had one. Without one it gives the business page's address while the page is published, and where receptionists are listings, none.` },
     hours: receptionistHoursGet,
     "set-hours": receptionistHoursSet,
     "remove-hours": receptionistHoursRemove,

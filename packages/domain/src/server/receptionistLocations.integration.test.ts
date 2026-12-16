@@ -241,6 +241,29 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
     });
   });
 
+  // The policy's WITH CHECK, not only the domain's lookups, keeps the dashboard's role to its own business's rows.
+  it("lets the dashboard's role write only its own business's locations, by row security's check", async () => {
+    await rollbackTest(async (tx) => {
+      const owner = await seedBusiness(tx);
+      const other = await seedBusiness(tx, "Other Realty");
+      const rowSecurity = expect.objectContaining({ cause: expect.objectContaining({ code: "42501" }) });
+      await asOwner(tx, owner);
+      const insert = async (values: { businessId: string; receptionistId: string }) => await refusal(tx, (inner) => inner.insert(receptionistLocations).values({ city: "Vancouver", countryCode: "CA", ...values }));
+      expect(await insert({ businessId: owner.businessId, receptionistId: owner.frontDeskId })).toBeNull();
+      // A row for another business, even its own receptionist, and moving its own row there.
+      expect(await insert({ businessId: other.businessId, receptionistId: other.frontDeskId })).toEqual(rowSecurity);
+      expect(await refusal(tx, (inner) => inner.update(receptionistLocations).set({ businessId: other.businessId, receptionistId: other.frontDeskId }).where(eq(receptionistLocations.receptionistId, owner.frontDeskId)))).toEqual(rowSecurity);
+      // Another business's row is neither seen nor changed.
+      await as(tx, null);
+      await tx.insert(receptionistLocations).values({ businessId: other.businessId, receptionistId: other.frontDeskId, city: "Victoria", countryCode: "CA" });
+      await asOwner(tx, owner);
+      expect(await tx.update(receptionistLocations).set({ city: "Burnaby" }).where(eq(receptionistLocations.businessId, other.businessId)).returning()).toEqual([]);
+      expect(await tx.delete(receptionistLocations).where(eq(receptionistLocations.businessId, other.businessId)).returning()).toEqual([]);
+      await as(tx, null);
+      expect((await tx.select({ city: receptionistLocations.city }).from(receptionistLocations).where(eq(receptionistLocations.businessId, other.businessId)))).toEqual([{ city: "Victoria" }]);
+    });
+  });
+
   it("removes a location, and refuses archived receptionists and other businesses' under row security", async () => {
     await rollbackTest(async (tx) => {
       const owner = await seedBusiness(tx);
@@ -300,8 +323,8 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       await tx.update(businessPublicProfiles).set({ published: true }).where(eq(businessPublicProfiles.businessId, businessId));
       const published = await snapshot();
       const front = snapshotForReceptionist(published, frontDeskId);
-      expect(front.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" } });
-      expect(front.otherReceptionists).toEqual([expect.objectContaining({ name: "100 Sample Street", place: "100 Sample Street, Vancouver" })]);
+      expect(front.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" }, fromBusiness: true });
+      expect(front.otherReceptionists).toEqual([expect.objectContaining({ name: "100 Sample Street", place: "Unit 1504, 100 Sample Street, Vancouver" })]);
       expect(snapshotForReceptionist(published, showing.id).location?.summary).toBe("For sale, asking $1,299,000.");
 
       // Archived, it leaves the snapshot, and its id, like one nobody knows, gets the default's view and location.
@@ -312,7 +335,7 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       for (const id of [showing.id, randomUUID()]) {
         const view = snapshotForReceptionist(archived, id);
         expect(view.receptionist?.id).toBe(frontDeskId);
-        expect(view.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" } });
+        expect(view.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" }, fromBusiness: true });
       }
     });
   });
@@ -350,6 +373,17 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: showing.id })).toBeNull();
       expect((await auditRows(tx, businessId, "receptionist.updated")).map((row) => row.payload)).toEqual([{ fields: ["name"] }]);
       expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated", "receptionist_updated", "receptionist_updated"]);
+
+      // An edit sends only the fields it changed, which merge into the stored ones: a summary changed elsewhere since stays, and the merged whole is checked and spelled.
+      await asOwner(tx, { userId, businessId });
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: whole } });
+      await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { summary: "Sold." } });
+      await asOwner(tx, { userId, businessId });
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: { postalCode: "v5k 1a1" } } });
+      await asOwner(tx, { userId, businessId });
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: showing.id })).toMatchObject({ streetNumber: "22", streetName: "Other Road", postalCode: "V5K 1A1", summary: "Sold." });
+      expect(await refusal(tx, (inner) => updateReceptionistInTransaction(inner, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: { streetName: null } } })))
+        .toMatchObject({ status: 400, code: "location_street_parts" });
 
       // A location the checks refuse undoes the whole add.
       await asOwner(tx, { userId, businessId });

@@ -232,6 +232,7 @@
       "listingAddress": "A listing needs its address: give its street, city or postal code.",
       "priceCurrency": "Choose the asking price's currency.",
       "areaUnits": "Choose square feet or square metres.",
+      "number": "Type a number, such as 1,250,000 or 812.5.",
       "ranges": {
         "listPrice": "Give an asking price above 0.",
         "bedroomsTotal": "Use a whole number from 0 to 99.",
@@ -249,7 +250,8 @@
       "default": "The default receptionist answers for the business, so it keeps the business's opening hours.",
       "defaultLink": "Change them in AI settings",
       "invalid": "Check {{day}}: each closing time must come after its opening time, with no overlaps.",
-      "closed": "Open it on at least one day, or choose Same as the business. To stop it answering, pause it."
+      "closed": "Open it on at least one day, or choose Same as the business. To stop it answering, pause it.",
+      "timeZone": "Times are in the business's time zone, {{zone}}."
     },
     "handle": "Page address",
     "handleDefault": "The default receptionist answers the business page itself.",

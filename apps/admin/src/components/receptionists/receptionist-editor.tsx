@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -73,6 +73,8 @@ type Props = {
   defaultCountry?: string | null | undefined;
   /** The business's weekly opening hours, which a receptionist keeps unless it has its own; undefined while they load. */
   businessHours?: HoursWindow[] | undefined;
+  /** The business's time zone, which the hours section names. */
+  businessTimezone?: string | undefined;
   pending: boolean;
   /** A message from the server about the last save. */
   error: string | null;
@@ -88,13 +90,23 @@ function initialValues(editing: EditableReceptionist | null, receptionists: Rece
   return { name: "", description: "", handle: "", locale: null, knowledgeScope: "audience", listed: true, copyFromId: receptionists.find((receptionist) => receptionist.isDefault)?.id ?? receptionists[0]?.id ?? null };
 }
 
-export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, businessHours, pending, error, locationRefusal, listings = receptionistsAreListings(), save }: Props) {
+export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, businessHours, businessTimezone, pending, error, locationRefusal, listings = receptionistsAreListings(), save }: Props) {
   const { t } = useTranslation("receptionists");
   const ids = { name: useId(), description: useId(), handle: useId(), language: useId(), listed: useId(), scope: useId() };
   const [values, setValues] = useState(() => initialValues(editing, receptionists));
   const [location, setLocation] = useState<LocationFormValues>(() => locationFormFrom(editing?.location, defaultCountry ?? null));
   const [hours, setHours] = useState<HoursFormValues>(() => hoursFormFrom(editing?.hours, businessHours));
   const [submitted, setSubmitted] = useState(false);
+  // Each save the dialog's own checks block, which then moves to the first field they mark.
+  const [blocked, setBlocked] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!blocked) return;
+    const marked = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    // A week's issue marks no field: show its message instead.
+    if (marked) marked.focus();
+    else form.current?.querySelector<HTMLElement>('[data-slot="field-error"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [blocked]);
   // Fill the form afresh each time it opens; the list it copies from can arrive after.
   useEffect(() => {
     if (!open) return;
@@ -126,12 +138,17 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
           <DialogDescription>{editing ? t("editor.editDescription") : t("editor.addDescription")}</DialogDescription>
         </DialogHeader>
         <form
+          ref={form}
           className="flex flex-col gap-6"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
             setSubmitted(true);
-            if (pending || !values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle)) || Object.keys(locationFormIssues(location, { listings })).length || (!isDefault && hoursFormIssue(hours))) return;
+            if (pending) return;
+            if (!values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle)) || Object.keys(locationFormIssues(location, { listings })).length || (!isDefault && hoursFormIssue(hours))) {
+              setBlocked((count) => count + 1);
+              return;
+            }
             save({ ...values, name: values.name.trim(), description: values.description.trim(), handle, location: locationPayload(location), ...(isDefault ? {} : { hours: hoursPayload(hours) }) });
           }}
         >
@@ -162,7 +179,7 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
               // The refused field stays marked while it holds the value the server refused.
               refusal={locationRefusal && (locationPayload(location)?.[locationRefusal.field] ?? null) === locationRefusal.value ? locationRefusal : null}
             />
-            <ReceptionistHoursSection value={hours} onChange={setHours} businessHours={businessHours} isDefault={isDefault} showIssues={submitted} />
+            <ReceptionistHoursSection value={hours} onChange={setHours} businessHours={businessHours} timezone={businessTimezone} isDefault={isDefault} showIssues={submitted} />
             <Field data-invalid={handleInvalid || undefined}>
               <FieldContent>
                 <FieldLabel htmlFor={ids.handle}>{t("editor.handle")}</FieldLabel>

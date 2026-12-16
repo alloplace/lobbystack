@@ -8,6 +8,8 @@ import type { HoursWindow } from "@lobbystack/shared";
 import { HOURS_EDITOR_HREF } from "@/components/business-hours-section";
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
 import { summarizeHours, toDays, useDayNames, WeeklyHoursEditor, windowsForSave, type HoursEditorWeek } from "@/components/weekly-hours-editor";
+import { resolveLocale } from "@/lib/locale";
+import { timeZoneLabel } from "@/lib/public-profile-page";
 
 // The Opening hours section of a receptionist's dialog: the business's hours,
 // or a week of its own, such as a store open on Saturdays that the office
@@ -54,24 +56,30 @@ type Props = {
   onChange: (value: HoursFormValues) => void;
   /** The business's week; undefined while it loads. */
   businessHours: readonly HoursWindow[] | undefined;
+  /** The business's time zone, which every receptionist's hours are in; undefined while it loads. */
+  timezone?: string | undefined;
   /** The default receptionist gets a note and a link instead of a choice. */
   isDefault: boolean;
   /** Marks what keeps the week from being saved, once Save was clicked. */
   showIssues: boolean;
 };
 
-export function ReceptionistHoursSection({ value, onChange, businessHours, isDefault, showIssues }: Props) {
-  const { t } = useTranslation("receptionists");
+export function ReceptionistHoursSection({ value, onChange, businessHours, timezone, isDefault, showIssues }: Props) {
+  const { i18n, t } = useTranslation("receptionists");
   const name = useId();
   const [dayNames, shortDayNames] = useDayNames();
   const business = businessHours === undefined ? null : summarizeHours(toDays(businessHours), shortDayNames) || t("editor.hours.businessNotSet");
   const issue = showIssues ? hoursFormIssue(value) : null;
+  // By its name in the dashboard's language, such as Pacific Time, else as stored.
+  const zone = timezone ? timeZoneLabel(timezone, resolveLocale(i18n.resolvedLanguage, i18n.language), new Date()) ?? timezone : null;
+  const zoneLine = zone ? <FieldDescription>{t("editor.hours.timeZone", { zone })}</FieldDescription> : null;
 
   if (isDefault) {
     return (
       <FieldSet>
         <FieldLegend variant="label">{t("editor.hours.title")}</FieldLegend>
         <FieldDescription>{t("editor.hours.default")}</FieldDescription>
+        {zoneLine}
         {business ? <p className="text-sm">{business}</p> : null}
         <Link className="w-fit text-sm font-medium underline underline-offset-4" href={HOURS_EDITOR_HREF}>{t("editor.hours.defaultLink")}</Link>
       </FieldSet>
@@ -82,6 +90,7 @@ export function ReceptionistHoursSection({ value, onChange, businessHours, isDef
     <FieldSet>
       <FieldLegend variant="label">{t("editor.hours.title")}</FieldLegend>
       <FieldDescription>{t("editor.hours.hint")}</FieldDescription>
+      {zoneLine}
       <div className="flex flex-col gap-2 text-sm">
         <label className="flex items-start gap-2">
           <input type="radio" name={name} className="mt-0.5 size-4" checked={!value.own} onChange={() => onChange({ ...value, own: false })} />
