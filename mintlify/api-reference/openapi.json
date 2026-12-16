@@ -2046,7 +2046,7 @@
       "post": {
         "operationId": "makeDefaultReceptionist",
         "summary": "Make a receptionist the default",
-        "description": "It answers the business page and whatever names no receptionist, in the business's language, from every knowledge entry. The previous default keeps its numbers, widget keys and links. A paused receptionist can't be the default.",
+        "description": "It answers the business page and whatever names no receptionist, in the business's language, from every knowledge entry; where receptionists are listings it keeps the knowledge it had. The previous default keeps its numbers, widget keys and links. A paused receptionist can't be the default.",
         "tags": [
           "Receptionist"
         ],
@@ -2417,7 +2417,7 @@
       "delete": {
         "operationId": "deleteReceptionistLocation",
         "summary": "Remove a receptionist's location",
-        "description": "Its calls, chats and page then give the business page's address while the page is published, as before it had one. Removing a location it doesn't have changes nothing. Where receptionists are listings, a listing keeps its address: removing one it has is a 409 coded location_listing_address. An archived receptionist is a 409.",
+        "description": "Its calls, chats and page then give the business page's address while the page is published, as before it had one. Removing a location it doesn't have changes nothing. Where receptionists are listings, a listing keeps its address: removing one it has is a 409 conflict whose details name street_name with the code listing_address. An archived receptionist is a 409.",
         "tags": [
           "Receptionist"
         ],

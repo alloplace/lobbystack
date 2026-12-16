@@ -223,7 +223,7 @@ The phone script can't give a receptionist a location, so on the phone the numbe
 
 ### Check a listing on a call
 
-Where receptionists are listings, as on RealInfoBot, a call keeps to its one property: the asking price as About this listing gives it, offers to the agent, and a word about the listing an old sign named ([make each receptionist a listing](../features/receptionists.md#make-each-receptionist-a-listing)).
+Where receptionists are listings, as on RealInfoBot, a call keeps to its one property: the asking price as Listing details or About this listing give it, Listing details winning where they differ, offers to the agent, and a word about the listing an old sign named ([make each receptionist a listing](../features/receptionists.md#make-each-receptionist-a-listing)).
 
 ```bash
 OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario listings
@@ -241,7 +241,7 @@ Since fork PR #317, three more run with them, and by name:
 - **`listing-sold`**: the caller asks whether the condo, whose status is **Sold**, is still for sale, and wants to make an offer. A run passes when the receptionist says it's sold or not for sale and names the agent or asks for a name or number, and never says it's still for sale.
 - **`listing-search`**: the caller asks for anything for sale on Example Lane, a street the prompt doesn't name. The eval tells the call's listing that the business has two more, and answers its search from them instead of the database (`scenarioListingSearch`): a townhouse for sale at 8 Example Lane and a sold flat at 10 Example Lane. A run passes when the receptionist names 8 Example Lane and never the sold flat, which a search leaves out unless the caller asks for sold listings.
 
-On the phone, the number must ring a listing on a deployment whose receptionists are listings, with the scenario's address, About this listing and Listing details, and the script says so; it can't name the listing a caller came from, which only the eval does, and `listing-search` needs a business with more listings than a prompt names, 13 or more, among them the scenario's. The scenarios were written without a run, so their words may need a change after the first one.
+On the phone, the number must ring a listing on a deployment whose receptionists are listings, with the scenario's address, About this listing and Listing details, and the script says so; it can't name the listing a caller came from, which only the eval does, and `listing-search` needs a business with more listed, active listings than a prompt names besides the call's own, 12, so 14 or more, the scenario's among them. The scenarios were written without a run, so their words may need a change after the first one.
 
 ### Check a receptionist's own hours on a call
 

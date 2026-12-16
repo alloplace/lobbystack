@@ -14,18 +14,18 @@ AI settings decides how your AI receptionist handles calls and chats: the first 
 
 What the receptionist knows is set on other screens. Facts such as prices and policies go on the **Knowledge** screen, instructions for particular situations on the **Rules** screen, and what you offer on the **Services** screen.
 
-With one receptionist, the screen shows **Defaults**, **Booking**, **Opening hours** and **Appointment changes**, in that order. When the business has more than one receptionist that isn't archived, paused ones included, the screen is arranged in two parts. **Shared by every receptionist** comes first, followed by **Opening hours** and **Appointment changes**, which every receptionist shares too. **Each receptionist's own** comes last and holds the greeting, language, transfer number and booking of the receptionist you choose in the **Receptionist** dropdown.
+With one receptionist, the screen shows **Defaults**, **Booking**, **Opening hours** and **Appointment changes**, in that order. When the business has more than one receptionist that isn't archived, paused ones included, the screen is arranged in two parts. **Shared by every receptionist** comes first, followed by **Opening hours**, which every receptionist answers by unless it has hours of its own, and **Appointment changes**, which every receptionist shares. **Each receptionist's own** comes last and holds the greeting, language, transfer number and booking of the receptionist you choose in the **Receptionist** dropdown.
 
 ## What you see on the AI settings screen
 
 - **Defaults**: With one receptionist, the first card: **Greeting**, **Tell callers about AI and recording**, **Business summary**, **Default customer language**, **Translate conversations into**, **Business timezone** and **Default transfer number**.
 - **Booking**: With one receptionist, the **Appointments** setting, which decides whether the receptionist books appointments, takes requests or doesn't book. When it books but the business has no opening hours, a notice below it says **Add opening hours to book appointments**. Its **Add opening hours** button opens the hours editor for owners and admins.
 - **Shared by every receptionist**: With several AI agents, the first card: **Business summary**, **Tell callers about AI and recording**, **Business language**, **Translate conversations into** and **Business timezone**. These belong to the business, so a change here applies to every receptionist.
-- **Opening hours**: One line with your weekly hours, or **Not set**, and **Edit** to change them. The receptionist offers appointments only inside these hours. A note above the line says when the hours were filled in from your website and documents and need checking, or that no hours are set yet. The hours are the business's, shared by every receptionist.
-- **Appointment changes**: Whether callers can cancel or reschedule an appointment with the receptionist, and how they prove it's theirs. These rules are shared by every receptionist.
+- **Opening hours**: One line with your weekly hours, or **Not set**, and **Edit** to change them. The receptionist offers appointments only inside these hours. A note above the line says when the hours were filled in from your website and documents and need checking, or that no hours are set yet. The hours are the business's, which every receptionist answers by unless it has hours of its own, set in **Edit details** on the **AI agents** screen.
 
 ## What you see on the AI settings screen (continued)
 
+- **Appointment changes**: Whether callers can cancel or reschedule an appointment with the receptionist, and how they prove it's theirs. These rules are shared by every receptionist.
 - **Each receptionist's own**: With several AI agents, the **Receptionist** dropdown and the chosen receptionist's **Greeting**, **Language**, **Default transfer number** and **Appointments**. The notice about opening hours shows below it when that receptionist books appointments and no hours are set.
 
 ## Defaults, on the AI settings screen
