@@ -288,6 +288,8 @@ export type BusinessContextSnapshot = {
   location?: SnapshotLocation;
   /** In a cut view: true where receptionists are listings (receptionistsAreListings), so its prompts keep to its one property. */
   listing?: boolean;
+  /** In a cut view: true when `hours` are its receptionist's own, not the business's, so its prompts say they win over the business's hours that an FAQ or the summary gives. */
+  ownHours?: boolean;
   /** In a cut view where receptionists are listings: the paused or archived listing whose sign, page, widget or number brought this person, which this receptionist answers for. */
   inactiveListing?: InactiveListing;
   /** In a stored snapshot where receptionists are listings: the archived ones, newest first, so a view can name the listing an old sign or number brought someone from. */

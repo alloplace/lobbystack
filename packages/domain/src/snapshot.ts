@@ -184,9 +184,10 @@ export function buildBusinessContextSnapshot(
  * Its `location` is its own, with its summary, or else the business page's
  * address while the page is published, without one; the other receptionists
  * it lists say where they are only when they have a location of their own.
- * Its `hours` are its own when it has them, so its prompts, getBusinessHours,
- * openings, transfers and live chat follow them; the default's are always the
- * business's.
+ * Its `hours` are its own when it has them, marked `ownHours`, so its prompts,
+ * getBusinessHours, openings, transfers and live chat follow them, and its
+ * prompts say they win over the business's hours in an FAQ or the summary;
+ * the default's are always the business's.
  *
  * Where receptionists are listings (receptionistsAreListings), a view is
  * marked `listing`, gives only its own location, never the business page's,
@@ -197,7 +198,7 @@ export function buildBusinessContextSnapshot(
  * home.
  */
 export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, receptionistId?: string | null, options: ReceptionistViewOptions = {}): BusinessContextSnapshot {
-  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, businessAddress, archivedReceptionists, listing: viewListing, inactiveListing: viewInactive, location: viewLocation, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
+  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, businessAddress, archivedReceptionists, listing: viewListing, inactiveListing: viewInactive, location: viewLocation, ownHours: viewOwnHours, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
   const listings = options.listings ?? receptionistsAreListings();
   // A listing never borrows the business's address.
   const businessLocation = businessAddress && !listings ? { address: businessAddress } : undefined;
@@ -206,7 +207,7 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
   if (!receptionists || !fallback) {
     // A snapshot from before receptionists, or a view already cut, keeps the place it has, and a cut view its note.
     const location = viewLocation ?? businessLocation;
-    return { ...base, ...(location ? { location } : {}), ...marks, ...(listings && viewInactive ? { inactiveListing: viewInactive } : {}) };
+    return { ...base, ...(location ? { location } : {}), ...marks, ...(viewOwnHours ? { ownHours: true } : {}), ...(listings && viewInactive ? { inactiveListing: viewInactive } : {}) };
   }
   const named = receptionistId ? receptionists.find((entry) => entry.id === receptionistId) : undefined;
   const chosen = named?.status === "active" ? named : fallback;
@@ -238,8 +239,8 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
     bookingPolicy: chosen.bookingPolicy,
     bookingMode: chosen.bookingMode,
     transferPolicy: chosen.transferPolicy,
-    // Its own opening hours, when it has them. The default answers for the business, by its hours.
-    ...(chosen.hours?.length && !chosen.isDefault ? { hours: chosen.hours } : {}),
+    // Its own opening hours, when it has them, marked so its prompts say they win. The default answers for the business, by its hours.
+    ...(chosen.hours?.length && !chosen.isDefault ? { hours: chosen.hours, ownHours: true } : {}),
     knowledgeSnippets,
     knowledgeDigest,
     ...(location ? { location } : {}),

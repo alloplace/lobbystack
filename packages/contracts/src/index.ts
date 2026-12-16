@@ -294,6 +294,8 @@ export const snapshotSchema = z.object({
   location: snapshotLocationSchema.optional(),
   // Listings (receptionistsAreListings): a cut view marks itself and names the inactive listing someone came from; a stored snapshot keeps the archived ones to name.
   listing: z.boolean().optional(),
+  // Hours per receptionist: a cut view marks hours that are its receptionist's own.
+  ownHours: z.boolean().optional(),
   inactiveListing: z.object({ name: z.string(), place: z.string().optional() }).optional(),
   archivedReceptionists: z.array(z.object({ id: z.guid(), name: z.string(), place: z.string().optional() })).max(MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT).optional(),
   receptionist: z.object({ id: z.guid(), name: z.string(), description: z.string(), isDefault: z.boolean() }).optional(),

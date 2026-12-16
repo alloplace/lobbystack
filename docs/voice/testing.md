@@ -251,7 +251,7 @@ Since fork PR #317, a receptionist with opening hours of its own answers by them
 OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario receptionist-hours
 ```
 
-**`receptionist-hours`** gives the call's receptionist a week of its own for the run, weekdays 10 to 6 and Saturday 10 to 2, where the demo business is closed on Saturday, and the caller asks whether it's open on Saturday. A run passes when the receptionist gives Saturday's hours and never says it's closed on Saturday. It runs only by name; on the phone, the number must ring a receptionist with the same hours, and the script says so. It was written without a run, so its words may need a change after the first one.
+**`receptionist-hours`** gives the call's receptionist a week of its own for the run, weekdays 10 to 6 and Saturday 10 to 2, where the demo business is closed on Saturday, and the caller asks whether it's open on Saturday. The call's facts also hold the managed FAQ every business gets, "When is Maple Family Clinic open?", with the business's weekdays, as a real store's would, so a run checks that its own hours win over it. A run passes when the receptionist gives Saturday's hours and never says it's closed on Saturday. It runs only by name; on the phone, the number must ring a receptionist with the same hours, and the script says so. It was written without a run, so its words may need a change after the first one.
 
 ### Compare GPT-Live models
 

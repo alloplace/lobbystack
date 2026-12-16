@@ -291,6 +291,18 @@ describe("snapshotForReceptionist", () => {
     it("keeps a view's own hours when it is cut again", () => {
       const view = snapshotForReceptionist(withHours([front, { ...gastown, hours: storeHours }]), ids.gastown);
       expect(snapshotForReceptionist(view, ids.gastown).hours).toEqual(storeHours);
+      expect(snapshotForReceptionist(view, ids.gastown).ownHours).toBe(true);
+    });
+
+    // Its prompts say its own hours win over the business's, which an FAQ or the summary may give.
+    it("marks a view whose hours are its own, and no other", () => {
+      const snapshot = withHours([front, { ...gastown, hours: storeHours }, catering]);
+      expect(snapshotForReceptionist(snapshot, ids.gastown).ownHours).toBe(true);
+      for (const id of [ids.front, ids.catering, null]) expect(snapshotForReceptionist(snapshot, id)).not.toHaveProperty("ownHours");
+      // Hours the default kept from before it became the default stay unused, and unmarked.
+      expect(snapshotForReceptionist(withHours([{ ...front, hours: storeHours }, gastown]), ids.front)).not.toHaveProperty("ownHours");
+      // A stored snapshot never answers as its own: a mark on it reaches no view of another receptionist.
+      expect(snapshotForReceptionist({ ...snapshot, ownHours: true }, ids.catering)).not.toHaveProperty("ownHours");
     });
   });
 

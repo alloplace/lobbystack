@@ -5,9 +5,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildAgentInstructions, buildLiveInstructions } from "./instructions";
 
-// The prompts, byte for byte, for four receptionists: one alone without a
+// The prompts, byte for byte, for five receptionists: one alone without a
 // location, one with its own location among fourteen others, the same one as
-// a listing, and that listing with its typed details. A change to any prompt builder shows here as a diff of the
+// a listing, that listing with its typed details, and a store with opening
+// hours of its own, for chats, the call backend and GPT-Live on a phone and in
+// a browser. A change to any prompt builder shows here as a diff of the
 // files in __golden__, so a change meant for one kind of receptionist can't
 // reach another's prompt unseen. Run vitest with -u to accept a change, then
 // read the diff.
@@ -52,11 +54,24 @@ const detailed: BusinessContextSnapshot = {
     : entry),
 };
 
+// A store with opening hours of its own, beside the business's hours in the
+// managed starter FAQ every business gets.
+const storeId = "00000000-0000-4000-8000-0000000000b3";
+const withOwnHours: BusinessContextSnapshot = {
+  ...demoSnapshot,
+  knowledgeSnippets: [{ id: "starter-hours", title: "When is Maple Family Clinic open?", content: "Maple Family Clinic's hours are: Monday to Thursday 9 AM to 5 PM, Friday 9 AM to 4 PM. Outside those hours the receptionist still answers and takes a message for the team.", tags: [], priority: 50 }],
+  receptionists: [
+    receptionist(frontDeskId, "Front desk", { isDefault: true, order: 0, snippetIds: ["starter-hours"] }),
+    receptionist(storeId, "Store", { snippetIds: ["starter-hours"], hours: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 600, closeMinutes: 1080 })).concat({ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }) }),
+  ],
+};
+
 const views: Record<string, BusinessContextSnapshot> = {
   alone: demoSnapshot,
   located: snapshotForReceptionist(stored, harbourId, { listings: false }),
   listing: snapshotForReceptionist(stored, harbourId, { listings: true }),
   detailed: snapshotForReceptionist(detailed, harbourId, { listings: true }),
+  hours: snapshotForReceptionist(withOwnHours, storeId, { listings: false }),
 };
 
 describe("prompts, byte for byte", () => {
@@ -79,6 +94,10 @@ describe("prompts, byte for byte", () => {
 
     it(`keeps the ${name} receptionist's GPT-Live prompt`, async () => {
       await expect(buildLiveInstructions(view, callStart, "voice")).toMatchFileSnapshot(`__golden__/${name}.live.txt`);
+    });
+
+    it(`keeps the ${name} receptionist's GPT-Live prompt for a browser call`, async () => {
+      await expect(buildLiveInstructions(view, callStart, "web_voice")).toMatchFileSnapshot(`__golden__/${name}.web.txt`);
     });
   }
 });

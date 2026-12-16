@@ -174,16 +174,30 @@ const RECEPTIONIST_SCENARIOS: CallScenario[] = [
 const SCENARIO_LISTING = { id: "00000000-0000-4000-8000-00000000e001", name: "Sample Street condo", description: "The condo at Unit 1504, 100 Sample Street.", isDefault: true };
 
 /**
+ * The managed starter FAQ every business gets about its hours, as the demo
+ * business's hours fill it (packages/starter-knowledge, "hours"). A store with
+ * hours of its own reads it beside them, so the hours scenario has it too.
+ */
+const BUSINESS_HOURS_FAQ = {
+  id: "starter-hours",
+  title: "When is Maple Family Clinic open?",
+  content: "Maple Family Clinic's hours are: Monday to Thursday 9 AM to 5 PM, Friday 9 AM to 4 PM. Outside those hours the receptionist still answers and takes a message for the team.",
+  tags: [],
+  priority: 50,
+};
+
+/**
  * The view a scenario's call opens with: the business's, with the scenario's
- * location and listing (withScenarioLocation), its own opening hours, and the
- * number of other listings the business has, which the eval's search finds.
+ * location and listing (withScenarioLocation), its own opening hours, marked
+ * as its own, beside the business's hours FAQ, and the number of other
+ * listings the business has, which the eval's search finds.
  */
 export function withScenarioReceptionist(snapshot: BusinessContextSnapshot, scenario: Pick<CallScenario, "location" | "listing" | "otherListings" | "hours">): BusinessContextSnapshot {
   const view = withScenarioLocation(snapshot, scenario);
   if (!scenario.hours && !scenario.otherListings) return view;
   return {
     ...view,
-    ...(scenario.hours ? { hours: scenario.hours } : {}),
+    ...(scenario.hours ? { hours: scenario.hours, ownHours: true, knowledgeSnippets: [...(view.knowledgeSnippets ?? []), BUSINESS_HOURS_FAQ] } : {}),
     ...(scenario.otherListings ? { receptionist: view.receptionist ?? SCENARIO_LISTING, moreReceptionists: scenario.otherListings.length } : {}),
   };
 }

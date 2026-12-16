@@ -978,3 +978,52 @@ describe("a listing's details", () => {
     }
   });
 });
+
+describe("a receptionist's own opening hours", () => {
+  const storeId = "00000000-0000-4000-8000-0000000000c1";
+  const frontDeskId = "00000000-0000-4000-8000-0000000000c2";
+  // The managed starter FAQ every business gets, filled from the business's hours.
+  const hoursFaq = { id: "starter-hours", title: "When is Maple Family Clinic open?", content: "Maple Family Clinic's hours are: Monday to Thursday 9 AM to 5 PM, Friday 9 AM to 4 PM. Outside those hours the receptionist still answers and takes a message for the team.", tags: [], priority: 50 };
+  const storeHours = [{ dayOfWeek: 1, openMinutes: 600, closeMinutes: 1080 }, { dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }];
+  const receptionist = (id: string, name: string, overrides: Partial<SnapshotReceptionist> = {}): SnapshotReceptionist => ({
+    id, name, description: "", isDefault: false, status: "active", listed: true, order: 1, knowledgeScope: "all",
+    greeting: `Hello, this is ${name}.`, voiceInstructions: "", smsInstructions: "", chatInstructions: "", bookingPolicy: "", bookingMode: "instant", transferPolicy: { mode: "never" }, snippetIds: ["starter-hours"],
+    ...overrides,
+  });
+  const stored: BusinessContextSnapshot = {
+    ...demoSnapshot,
+    knowledgeSnippets: [hoursFaq],
+    receptionists: [receptionist(frontDeskId, "Front desk", { isDefault: true, order: 0 }), receptionist(storeId, "Store", { hours: storeHours })],
+  };
+  const store = snapshotForReceptionist(stored, storeId, { listings: false });
+  const frontDesk = snapshotForReceptionist(stored, frontDeskId, { listings: false });
+  const rule = "Your opening hours: the Opening hours in the business facts below are your own, not the business's. When someone asks when you're open, or whether you're open on a day, answer by them. When the business summary, an FAQ, a text entry or a knowledge passage gives other opening hours, those are the business's, not yours: never give them as yours.";
+  const hours = "Opening hours (America/Toronto):\nSunday: closed\nMonday: 10:00 AM to 6:00 PM\nTuesday: closed\nWednesday: closed\nThursday: closed\nFriday: closed\nSaturday: 10:00 AM to 2:00 PM";
+
+  it("tells a call its hours are its own, and win over the business's in an FAQ", () => {
+    const instructions = buildLiveInstructions(store, callStart);
+    expect(instructions).toContain(hours);
+    expect(instructions).toContain("When is Maple Family Clinic open?: Maple Family Clinic's hours are: Monday to Thursday");
+    expect(instructions).toContain(rule);
+    expect(instructions.indexOf(rule)).toBeLessThan(instructions.indexOf("Business facts:"));
+  });
+
+  it("gives a chat and the call backend its hours and the same rule, where the FAQ is in their facts too", () => {
+    for (const instructions of [buildAgentInstructions(store, "web_chat"), buildAgentInstructions(store, "voice", { callerPhone: "+14165550134" })]) {
+      expect(instructions).toContain(`Summary: A family clinic offering checkups, follow-ups, and vaccine appointments.\n\n${hours}\n\nServices:`);
+      expect(instructions).toContain("- When is Maple Family Clinic open?: Maple Family Clinic's hours are");
+      expect(instructions).toContain(rule);
+    }
+  });
+
+  it("leaves the prompts as they were for one that keeps the business's hours", () => {
+    for (const instructions of [buildAgentInstructions(frontDesk, "web_chat"), buildAgentInstructions(frontDesk, "voice"), buildLiveInstructions(frontDesk, callStart)]) {
+      expect(instructions).not.toContain("Your opening hours:");
+    }
+    expect(buildAgentInstructions(frontDesk, "web_chat")).not.toContain("Opening hours (");
+    // Hours without the mark are the business's, as in a snapshot from before it.
+    const { ownHours: _ownHours, ...unmarked } = store;
+    expect(buildAgentInstructions(unmarked, "web_chat")).not.toContain("Opening hours (");
+    expect(buildLiveInstructions(unmarked, callStart)).not.toContain("Your opening hours:");
+  });
+});
