@@ -25,9 +25,13 @@ export function ownHoursFacts(snapshot: HoursView): string[] {
   return hasOwnHours(snapshot) ? [`Opening hours (${snapshot.timezone}):\n${weeklyHours(snapshot).join("\n")}`] : [];
 }
 
-/** The precedence rule for a receptionist's own opening hours, beside the location's. Empty for the business's hours. */
+/**
+ * The precedence rule for a receptionist's own opening hours, beside the
+ * location's: its weekly hours win over the business's weekly hours, while a
+ * note about a holiday that names it still holds. Empty for the business's hours.
+ */
 export function ownHoursRule(snapshot: HoursView): string {
   return hasOwnHours(snapshot)
-    ? "Your opening hours: the Opening hours in the business facts below are your own, not the business's. When someone asks when you're open, or whether you're open on a day, answer by them. When the business summary, an FAQ, a text entry or a knowledge passage gives other opening hours, those are the business's, not yours: never give them as yours."
+    ? "Your opening hours: the Opening hours in the business facts below are your own weekly hours, not the business's. When someone asks when you're open, or whether you're open on a day, answer by them. When the business summary, an FAQ, a text entry or a knowledge passage gives other weekly opening hours, those are the business's, not yours: never give them as yours. A note about a holiday or another special day that names you or your location still applies to you."
     : "";
 }

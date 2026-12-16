@@ -250,7 +250,7 @@ describe("snapshotForReceptionist", () => {
     it("says where the other receptionists are when they have a location of their own", () => {
       const cityOnly = { address: { line1: null, line2: null, city: "Burnaby", region: "BC", postalCode: null, countryCode: "CA" } };
       const view = snapshotForReceptionist(located([front, { ...gastown, location: gastownPlace }, { ...catering, listed: true, location: cityOnly }]), ids.front);
-      expect(view.otherReceptionists?.map((entry) => entry.place ?? null)).toEqual(["100 Sample Street, Vancouver", "Burnaby"]);
+      expect(view.otherReceptionists?.map((entry) => entry.place ?? null)).toEqual(["Unit 1504, 100 Sample Street, Vancouver", "Burnaby"]);
       // The business page's address isn't a place of their own.
       expect(snapshotForReceptionist(located([front, gastown]), ids.front).otherReceptionists?.[0]).not.toHaveProperty("place");
     });

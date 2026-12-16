@@ -225,7 +225,7 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
     : base.knowledgeDigest;
   const listedOthers = receptionists.filter((entry) => entry.id !== chosen.id && entry.listed && entry.status === "active");
   const otherReceptionists = listedOthers.slice(0, MAX_OTHER_RECEPTIONISTS_IN_PROMPT).map((entry) => {
-    const place = entry.location ? locationPlace(entry.location.address) : null;
+    const place = entry.location ? locationPlace(entry.location.address, { withUnit: true }) : null;
     return { name: entry.name, description: entry.description, ...(entry.pageUrl ? { pageUrl: entry.pageUrl } : {}), ...(place ? { place } : {}) };
   });
   const location = chosen.location ?? businessLocation;
@@ -267,7 +267,7 @@ export type InactiveListingCandidate = InactiveListing & { id: string };
  */
 export function inactiveListingCandidates(receptionists: ReadonlyArray<SnapshotReceptionist>, archived: ReadonlyArray<ArchivedReceptionist> | undefined): InactiveListingCandidate[] {
   const paused = receptionists.filter((entry) => entry.status !== "active").map((entry) => {
-    const place = entry.location ? locationPlace(entry.location.address) : null;
+    const place = entry.location ? locationPlace(entry.location.address, { withUnit: true }) : null;
     return { id: entry.id, name: entry.name, ...(place ? { place } : {}) };
   });
   return [...paused, ...(archived ?? []).map((entry) => ({ id: entry.id, name: entry.name, ...(entry.place ? { place: entry.place } : {}) }))];

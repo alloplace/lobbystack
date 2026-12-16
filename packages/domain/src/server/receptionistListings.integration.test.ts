@@ -184,7 +184,7 @@ describe.skipIf(!client)("listings against PostgreSQL under RLS", () => {
       };
       expect((await snapshot(true)).archivedReceptionists).toEqual([
         { id: second.id, name: "22 Other Road", place: "22 Other Road, Burnaby" },
-        { id: first.id, name: "100 Sample Street", place: "100 Sample Street, Vancouver" },
+        { id: first.id, name: "100 Sample Street", place: "Unit 1504, 100 Sample Street, Vancouver" },
       ]);
       expect(await snapshot(false)).not.toHaveProperty("archivedReceptionists");
     });

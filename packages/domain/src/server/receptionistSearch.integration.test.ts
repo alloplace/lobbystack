@@ -181,7 +181,7 @@ describe("finding a business's other receptionists", () => {
         {
           name: "Harbour desk",
           description: "The harbour condo",
-          place: "100 Sample Street, Vancouver",
+          place: "Unit 1504, 100 Sample Street, Vancouver",
           pageUrl: `https://app.example.com/profile/${slug}/harbour`,
           listing: { listPrice: 1250000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 2, bathroomsTotalInteger: 2, listingId: "R0000001" },
         },

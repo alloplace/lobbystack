@@ -143,7 +143,7 @@ export async function findListedReceptionists(context: DomainContext, input: Rec
         return {
           name: row.name,
           description: row.description,
-          place: location ? locationPlace(locationAddress(location)) : null,
+          place: location ? locationPlace(locationAddress(location), { withUnit: true }) : null,
           pageUrl: receptionistPageUrlOf(row, publicPageUrl) ?? null,
           listing: location ? listingDetailsOf(location) ?? null : null,
         };

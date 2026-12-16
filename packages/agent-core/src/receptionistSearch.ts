@@ -18,6 +18,13 @@ import type { AgentToolContext } from "./tools";
 
 type SearchView = Pick<BusinessContextSnapshot, "moreReceptionists" | "listing">;
 
+/** What a chat does when the search finds nobody or fails: give the business page's link while the page is published, else take a message, as a call does. */
+function fallback(pageUrl: string | undefined): { said: string; told: string } {
+  return pageUrl
+    ? { said: `give the business page's link, ${pageUrl}, where all of them are listed`, told: `Give the business page's link, ${pageUrl}, where all of them are listed.` }
+    : { said: "offer to take a message for the team", told: "Offer to take a message for the team." };
+}
+
 /** Whether the receptionist finds the business's other receptionists: only when it has more listed than the prompt names. */
 export function findsReceptionists(snapshot: Pick<BusinessContextSnapshot, "moreReceptionists">): boolean {
   return (snapshot.moreReceptionists ?? 0) > 0;
@@ -54,13 +61,13 @@ const listingSearch = z.object({
 });
 const receptionistSearch = z.object({ query: z.string().min(1).max(500).describe(WORDS) });
 
-/** What the tool gives the model: each one found, with its link only in a chat, and how to go on. */
-function searchResult(result: ReceptionistSearchResult, input: { chat: boolean; listings: boolean }) {
+/** What the tool gives the model: each one found, with its link only in a chat, and how to go on (pageUrl: the business page's, only in a chat). */
+function searchResult(result: ReceptionistSearchResult, input: { chat: boolean; listings: boolean; pageUrl: string | undefined }) {
   const kind = input.listings ? "listing" : "receptionist";
   if (!result.receptionists.length) {
     return {
       found: [],
-      note: `No ${kind} matches every word${input.listings ? " and filter" : ""}. Search again with fewer words, such as only a street name or a city${input.listings ? ", or fewer filters" : ""}. When nothing matches, say so and ${input.chat ? "give the business page's link, where all of them are listed" : "offer to take a message for the team"}.`,
+      note: `No ${kind} matches every word${input.listings ? " and filter" : ""}. Search again with fewer words, such as only a street name or a city${input.listings ? ", or fewer filters" : ""}. When nothing matches, say so and ${fallback(input.pageUrl).said}.`,
     };
   }
   return {
@@ -88,15 +95,17 @@ export function createReceptionistSearchTools(context: Pick<AgentToolContext, "d
   const find = context.receptionistSearch ?? (async (input: ReceptionistSearch) => await findListedReceptionists(domain, input));
   const listings = snapshot.listing === true;
   const chat = context.channel === "web_chat";
+  // A call can't use a link, and an unpublished business page has none.
+  const pageUrl = chat ? snapshot.publicPageUrl : undefined;
   const businessId = snapshot.businessId;
   const answering = snapshot.receptionist?.id;
   const search = async (input: z.infer<typeof listingSearch>) => {
     try {
       const result = await find({ businessId, listings, ...(answering ? { answeringReceptionistId: answering } : {}), ...input });
-      return searchResult(result, { chat, listings });
+      return searchResult(result, { chat, listings, pageUrl });
     } catch (error) {
       logEvent("warn", "receptionists.search_failed", { businessId, error });
-      return { ok: false, reason: `The search didn't work. ${chat ? "Give the business page's link, where all of them are listed." : "Offer to take a message for the team."}` };
+      return { ok: false, reason: `The search didn't work. ${fallback(pageUrl).told}` };
     }
   };
   return {

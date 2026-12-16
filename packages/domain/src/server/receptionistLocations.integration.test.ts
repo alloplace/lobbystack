@@ -300,8 +300,8 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       await tx.update(businessPublicProfiles).set({ published: true }).where(eq(businessPublicProfiles.businessId, businessId));
       const published = await snapshot();
       const front = snapshotForReceptionist(published, frontDeskId);
-      expect(front.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" } });
-      expect(front.otherReceptionists).toEqual([expect.objectContaining({ name: "100 Sample Street", place: "100 Sample Street, Vancouver" })]);
+      expect(front.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" }, fromBusiness: true });
+      expect(front.otherReceptionists).toEqual([expect.objectContaining({ name: "100 Sample Street", place: "Unit 1504, 100 Sample Street, Vancouver" })]);
       expect(snapshotForReceptionist(published, showing.id).location?.summary).toBe("For sale, asking $1,299,000.");
 
       // Archived, it leaves the snapshot, and its id, like one nobody knows, gets the default's view and location.
@@ -312,7 +312,7 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       for (const id of [showing.id, randomUUID()]) {
         const view = snapshotForReceptionist(archived, id);
         expect(view.receptionist?.id).toBe(frontDeskId);
-        expect(view.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" } });
+        expect(view.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" }, fromBusiness: true });
       }
     });
   });

@@ -390,9 +390,18 @@ export function locationAddress(fields: Pick<ReceptionistLocationFields, "unitNu
   };
 }
 
-/** Where an address is, in a few words: the street and city, the street or city alone, else the postal code. Null when it has none of them. */
-export function locationPlace(address: Pick<PublicProfileAddress, "line1" | "city" | "postalCode">): string | null {
-  return [address.line1, address.city].filter(Boolean).join(", ") || address.postalCode || null;
+/**
+ * Where an address is, in a few words: the street and city, the street or
+ * city alone, else the postal code. Null when it has none of them. withUnit
+ * puts the unit line before the street ("Unit 1504, 100 Sample Street,
+ * Vancouver"), for the prompts and the receptionist search, where two
+ * listings in one building must not read the same; a page, the dashboard's
+ * table and an email show the name beside it and keep the English unit word
+ * out.
+ */
+export function locationPlace(address: Pick<PublicProfileAddress, "line1" | "city" | "postalCode"> & Partial<Pick<PublicProfileAddress, "line2">>, options: { withUnit?: boolean } = {}): string | null {
+  const unit = options.withUnit && address.line1 ? address.line2 : null;
+  return [unit, address.line1, address.city].filter(Boolean).join(", ") || address.postalCode || null;
 }
 
 /** A listing's details as the snapshot keeps them: only the ones set, a price with its currency and an area with its units. */

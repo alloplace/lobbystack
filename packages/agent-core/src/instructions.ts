@@ -393,7 +393,7 @@ export function buildLiveInstructions(snapshot: BusinessContextSnapshot, now: Da
     // session's starting history does (live/session.ts). Alongside it, API
     // tests greeted 8 times out of 8 with the line and 11 out of 12 without.
     `Open the call with this greeting as soon as you're told to start: "${callOpening(snapshot)}" Say it once, at the start of the call only.`,
-    // The greeting is the default listing's own, so the caller hears right away that the one they called about isn't taking questions.
+    // The greeting is the default listing's own, and may be a recording, so its first reply tells the caller the one they called about isn't taking questions.
     inactiveListingNote(snapshot, "live"),
     snapshot.voiceInstructions?.trim() ?? "",
     "Speak warmly and naturally, at an unhurried pace. Be clear and direct, not overly cheerful. Keep replies short and conversational.",

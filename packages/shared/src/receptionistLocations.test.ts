@@ -154,6 +154,13 @@ describe("a location as an address", () => {
     expect(locationPlace({ line1: null, city: null, postalCode: null })).toBeNull();
   });
 
+  // Two listings in one building must not read the same in a prompt or the search.
+  it("puts the unit first when asked, and only beside a street", () => {
+    expect(locationPlace(locationAddress(listing), { withUnit: true })).toBe("Unit 1504, 100 Sample Street, Vancouver");
+    expect(locationPlace({ line1: "100 Sample Street", line2: null, city: "Vancouver", postalCode: null }, { withUnit: true })).toBe("100 Sample Street, Vancouver");
+    expect(locationPlace({ line1: null, line2: "Unit 1504", city: "Vancouver", postalCode: null }, { withUnit: true })).toBe("Vancouver");
+  });
+
   it("calls a location of only a country empty", () => {
     expect(isEmptyLocation(blank)).toBe(true);
     expect(isEmptyLocation({ ...blank, summary: "Corner unit." })).toBe(false);
