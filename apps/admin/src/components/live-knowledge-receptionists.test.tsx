@@ -176,11 +176,13 @@ describe("an article chosen only for archived receptionists", () => {
     expect(titles()).toEqual(["Opening hours and holidays", "northsidebikes.ca"]);
   });
 
-  it("names a listing that reads every article, as the filter has it, where receptionists are listings", async () => {
+  it("goes to nobody where receptionists are listings, even beside a listing that reads every article", async () => {
+    // A sold home's article isn't another listing's to give: Available to and the filter say so.
     setup({ listings: true });
-    expect(availableTo("Spring sale.pdf")).toBe("Front desk");
+    expect(availableTo("Spring sale.pdf")).toBe("No receptionist");
     await choose(filter(), "Front desk");
-    expect(titles()).toContain("Spring sale.pdf");
+    expect(titles()).not.toContain("Spring sale.pdf");
+    expect(titles()).toContain("2026 price list.pdf");
   });
 
   it("goes to the default receptionist elsewhere", async () => {
