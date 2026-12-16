@@ -9,6 +9,7 @@ import {
   isUuid,
   normalizeEntryLinkCode,
   receptionistPagePath,
+  receptionistsAreListings,
   ENTRY_LINK_CHART_DAYS,
   ENTRY_LINK_LABEL_MAX_LENGTH,
   ENTRY_LINK_SCAN_RETENTION_MONTHS,
@@ -301,6 +302,12 @@ export type EntryLinkDestination = {
   path: string;
   /** Whether that receptionist's conversations are a survey now, whose response can name the sign that brought its respondent (docs/features/surveys.md). */
   survey: boolean;
+  /**
+   * Where receptionists are listings: the listing an active link names while
+   * that listing is paused or archived and the default answers for it, so the
+   * page's chats and calls can say it isn't taking questions. Null otherwise.
+   */
+  inactiveReceptionistId: string | null;
 };
 
 /**
@@ -309,12 +316,15 @@ export type EntryLinkDestination = {
  * scan when asked, and gives the page to open. Null for a code that isn't a
  * link, and for a business whose page isn't published: every page a link
  * opens answers 404 then (app.resolve_public_profile), so the scan opens
- * nothing and counts nothing. Runs as the worker; context.db must be the
+ * nothing and counts nothing. Where receptionists are listings (`listings`,
+ * the brand's by default), it also names the paused or archived listing an
+ * active link was made for. Runs as the worker; context.db must be the
  * worker database.
  */
-export async function followEntryLink(context: DomainContext, input: { code: string; count?: boolean; now?: Date }): Promise<EntryLinkDestination | null> {
+export async function followEntryLink(context: DomainContext, input: { code: string; count?: boolean; now?: Date; listings?: boolean }): Promise<EntryLinkDestination | null> {
   const code = normalizeEntryLinkCode(input.code);
   if (!code) return null;
+  const listings = input.listings ?? receptionistsAreListings();
   const resolved = await context.db.execute<{ business_id: string | null; entry_link_id: string | null; receptionist_id: string | null }>(sql`select business_id, entry_link_id, receptionist_id from app.resolve_entry_link(${code})`);
   const match = resolved.rows[0];
   if (!match?.business_id || !match.entry_link_id || !match.receptionist_id) return null;
@@ -332,11 +342,16 @@ export async function followEntryLink(context: DomainContext, input: { code: str
       await tx.insert(entryLinkDailyScans).values({ businessId, entryLinkId, day, scans: 1 })
         .onConflictDoUpdate({ target: [entryLinkDailyScans.entryLinkId, entryLinkDailyScans.day], set: { scans: sql`${entryLinkDailyScans.scans} + 1` } });
     }
+    // An active link whose listing answers no more: the one it names, for the page to name.
+    const [link] = listings
+      ? await tx.select({ receptionistId: entryLinks.receptionistId, status: entryLinks.status }).from(entryLinks).where(and(eq(entryLinks.businessId, businessId), eq(entryLinks.id, entryLinkId))).limit(1)
+      : [];
+    const inactiveReceptionistId = link && link.status === "active" && link.receptionistId !== receptionistId ? link.receptionistId : null;
     // The default receptionist never runs a survey.
-    return { ...row, survey: !row.isDefault && await receptionistRunsSurveyInTransaction(tx, { businessId, receptionistId }) };
+    return { ...row, inactiveReceptionistId, survey: !row.isDefault && await receptionistRunsSurveyInTransaction(tx, { businessId, receptionistId }) };
   });
   if (!target) return null;
-  return { businessId, entryLinkId, code, receptionistId, path: receptionistPagePath(target.slug, target.isDefault ? null : target.handle), survey: target.survey };
+  return { businessId, entryLinkId, code, receptionistId, path: receptionistPagePath(target.slug, target.isDefault ? null : target.handle), survey: target.survey, inactiveReceptionistId: target.inactiveReceptionistId };
 }
 
 /** Scan days older than the 13 months kept, for the privacy sweep. */

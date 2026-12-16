@@ -48,6 +48,13 @@ describe("a scan of a QR link", () => {
     }
   });
 
+  it("adds the sign's code when its listing is paused or archived, so the page's chat can say so", async () => {
+    mocks.follow.mockResolvedValue({ ...destination, code: "a9fp8b", path: "/profile/acme-dental", survey: false, inactiveReceptionistId: "00000000-0000-4000-8000-0000000000dd" });
+    expect((await GET(...scan("a9fp8b"))).headers.get("location")).toBe("/profile/acme-dental?via=a9fp8b");
+    mocks.follow.mockResolvedValue({ ...destination, code: "a9fp8b", path: "/profile/acme-dental", survey: false, inactiveReceptionistId: null });
+    expect((await GET(...scan("a9fp8b"))).headers.get("location")).toBe("/profile/acme-dental");
+  });
+
   it("adds the sign's code for a receptionist that runs a survey, so a response can name the sign", async () => {
     mocks.follow.mockResolvedValue({ ...destination, code: "a9fp8b", survey: true });
     // The code as it is stored, whatever the scan sent.

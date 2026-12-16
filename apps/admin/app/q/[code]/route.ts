@@ -21,7 +21,9 @@ export const dynamic = "force-dynamic";
 // A receptionist that runs a survey (docs/features/surveys.md) gets the code
 // in its page's address as ?via=<code>, so a response the visitor starts on
 // that page, in its chat or on a call from it, can name the sign that brought
-// them. Any other page's address stays as it was.
+// them. Where receptionists are listings, so does the business page a paused
+// or archived listing's sign opens, so its chat and calls can say that
+// listing isn't taking questions. Any other page's address stays as it was.
 
 type Params = { params: Promise<{ code: string }> };
 
@@ -55,7 +57,8 @@ async function follow(request: Request, code: string, count: boolean): Promise<R
   // and the sign's code for a receptionist that runs a survey.
   // The proxy and next.config.ts send the same referrer policy (entryLinkSecurityHeaders), since their headers replace a route's.
   const language = new URL(request.url).searchParams.get("lng");
-  const query = [language && /^[a-z]{2}$/.test(language) ? `lng=${language}` : "", destination.survey ? `via=${destination.code}` : ""].filter(Boolean).join("&");
+  const via = destination.survey || destination.inactiveReceptionistId;
+  const query = [language && /^[a-z]{2}$/.test(language) ? `lng=${language}` : "", via ? `via=${destination.code}` : ""].filter(Boolean).join("&");
   const location = query ? `${destination.path}?${query}` : destination.path;
   return new Response(null, { status: 307, headers: { location, "cache-control": "private, no-store", "referrer-policy": "no-referrer" } });
 }

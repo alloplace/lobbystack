@@ -31,6 +31,8 @@ export type PageTokenNames = {
   receptionistId: string;
   /** The QR link whose sign brought the visitor to the page, when the page signed one (docs/features/surveys.md). */
   entryLinkId?: string;
+  /** Where receptionists are listings: the paused or archived listing whose sign or old address brought the visitor, when the page signed one. */
+  cameFromReceptionistId?: string;
 };
 
 /**
@@ -41,7 +43,9 @@ export type PageTokenNames = {
  * and the widget's key decides, as on any website.
  *
  * The QR sign the page signed with it comes along, and never without the
- * receptionist: the page checked that the sign opens that receptionist.
+ * receptionist: the page checked that the sign opens that receptionist. So
+ * does a listing the page named (cameFromReceptionistId), which is paused or
+ * archived itself, so it isn't read here.
  */
 export async function receptionistFromPageToken(token: string, session: Pick<WidgetSession, "businessId" | "widgetKeyId">): Promise<PageTokenNames | undefined> {
   const payload = verifyReceptionistPageToken(token);
@@ -58,5 +62,5 @@ export async function receptionistFromPageToken(token: string, session: Pick<Wid
     logEvent("info", "widget.receptionist_token_archived", { businessId: session.businessId, widgetKeyId: session.widgetKeyId });
     return undefined;
   }
-  return { receptionistId: found.id, ...(payload.entryLinkId ? { entryLinkId: payload.entryLinkId } : {}) };
+  return { receptionistId: found.id, ...(payload.entryLinkId ? { entryLinkId: payload.entryLinkId } : {}), ...(payload.cameFromReceptionistId ? { cameFromReceptionistId: payload.cameFromReceptionistId } : {}) };
 }

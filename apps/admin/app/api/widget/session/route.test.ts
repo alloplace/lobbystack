@@ -120,6 +120,13 @@ describe("widget session admission", () => {
       expect(mocks.mint).toHaveBeenCalledExactlyOnceWith({ widgetKeyId: "key", businessId: "business", visitorId, origin: "https://business.test", receptionistId: kitsilano, entryLinkId: sign });
     });
 
+    it("puts the listing the token names beside its receptionist, for the chat to say it isn't taking questions", async () => {
+      const sold = "00000000-0000-4000-8000-0000000000dd";
+      mocks.pageReceptionist.mockResolvedValue({ receptionistId: kitsilano, cameFromReceptionistId: sold });
+      expect((await POST(request({ receptionistToken: "page-token" }))).status).toBe(200);
+      expect(mocks.mint).toHaveBeenCalledExactlyOnceWith({ widgetKeyId: "key", businessId: "business", visitorId, origin: "https://business.test", receptionistId: kitsilano, cameFromReceptionistId: sold });
+    });
+
     it("leaves the session to the widget's key when the token doesn't check out", async () => {
       mocks.pageReceptionist.mockResolvedValue(undefined);
       expect((await POST(request({ receptionistToken: "stale-token" }))).status).toBe(200);

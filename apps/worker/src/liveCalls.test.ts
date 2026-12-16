@@ -199,6 +199,18 @@ describe("createLiveCallHandler", () => {
     expect(mocks.snapshot).toHaveBeenLastCalledWith(expect.anything(), { businessId: "biz_1", receptionistId: undefined });
   });
 
+  it("cuts the view with the paused or archived listing the call came for, as the admin's does", async () => {
+    vi.stubEnv("LIVE_PROTOTYPE_ENABLED", "true");
+    vi.stubEnv("INTERNAL_SERVICE_TOKEN", "token");
+    vi.stubEnv("OPENAI_API_KEY", "sk-test");
+    const frontDeskId = "00000000-0000-4000-8000-0000000000a1";
+    const sold = "00000000-0000-4000-8000-0000000000dd";
+    mocks.snapshot.mockResolvedValue({ businessId: "biz_1", greeting: "Hi", receptionist: { id: frontDeskId, name: "Front desk", description: "", isDefault: true } });
+    const handler = createLiveCallHandler({ domain: { db: {} as never } });
+    await handler.handle(attachRequest({ sessionId: "live_sold", businessId: "biz_1", callId: "call_1", channel: "voice", receptionistId: frontDeskId, cameFromReceptionistId: sold }), response());
+    expect(mocks.snapshot).toHaveBeenLastCalledWith(expect.anything(), { businessId: "biz_1", receptionistId: frontDeskId, cameFromReceptionistId: sold });
+  });
+
   // The visitor's package emails count on the counters a website chat counts (infoPackageGate.ts).
   it("gives a website call's agent the visitor's package gate, and a phone call's none", async () => {
     vi.stubEnv("LIVE_PROTOTYPE_ENABLED", "true");
@@ -1442,6 +1454,14 @@ describe("parseAttachRequest", () => {
     expect(parseAttachRequest(JSON.stringify({ ...call, receptionistId: kitsilano }))).toEqual({ ...call, receptionistId: kitsilano });
     expect(parseAttachRequest(JSON.stringify({ ...call, receptionistId: "kitsilano" }))).toEqual(call);
     expect(parseAttachRequest(JSON.stringify({ ...call, receptionistId: 7 }))).toEqual(call);
+  });
+
+  it("keeps the listing a call came for only when it is an id", () => {
+    const call = { sessionId: "live_1", businessId: "biz_1", callId: "call_1", channel: "voice" };
+    const sold = "00000000-0000-4000-8000-0000000000dd";
+    expect(parseAttachRequest(JSON.stringify({ ...call, cameFromReceptionistId: sold }))).toEqual({ ...call, cameFromReceptionistId: sold });
+    expect(parseAttachRequest(JSON.stringify({ ...call, cameFromReceptionistId: "sold-listing" }))).toEqual(call);
+    expect(parseAttachRequest(JSON.stringify({ ...call, cameFromReceptionistId: null }))).toEqual(call);
   });
 
   it("keeps a website call's links only for a call from the website chat that asked for them", () => {

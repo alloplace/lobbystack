@@ -61,6 +61,7 @@ export async function POST(request: Request) {
       origin: payload.origin,
       ...(payload.receptionistId ? { receptionistId: payload.receptionistId } : {}),
       ...(payload.entryLinkId ? { entryLinkId: payload.entryLinkId } : {}),
+      ...(payload.cameFromReceptionistId ? { cameFromReceptionistId: payload.cameFromReceptionistId } : {}),
       verifiedAt: Math.floor(Date.now() / 1000),
     });
     return NextResponse.json(widgetSessionResponseSchema.parse({ token: minted.token, expiresAt: minted.expiresAt, expiresIn: minted.expiresIn, visitorId: payload.visitorId }), { headers: NO_STORE });

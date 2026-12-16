@@ -159,6 +159,16 @@ describe("resolveLiveWebCallAccess", () => {
       mocks.verifyWidgetSessionToken.mockReturnValue({ businessId: "biz_2", widgetKeyId: "key_1", visitorId: "visitor_1", origin: app, receptionistId: kitsilanoId });
       expect(await resolveLiveWebCallAccess(request(headers), { sdp: "v=0", widgetId: "lobbystack-widget" })).not.toHaveProperty("entryLinkId");
     });
+
+    it("names the listing the page's session carries, for a call to say it isn't taking questions, and none on any other call", async () => {
+      const soldId = "00000000-0000-4000-8000-0000000000dd";
+      mocks.widgetKey = { status: "active", allowedOrigins: [], receptionistId: null, profilePublished: true, profileWidgetKeyId: "key_1" };
+      mocks.verifyWidgetSessionToken.mockReturnValue({ businessId: "biz_2", widgetKeyId: "key_1", visitorId: "visitor_1", origin: app, receptionistId: kitsilanoId, cameFromReceptionistId: soldId });
+      const headers = { authorization: "Bearer token", "x-widget-parent-origin": app };
+      await expect(resolveLiveWebCallAccess(request(headers), { sdp: "v=0", widgetId: "lobbystack-widget" })).resolves.toMatchObject({ receptionistId: kitsilanoId, cameFromReceptionistId: soldId });
+      mocks.verifyWidgetSessionToken.mockReturnValue({ businessId: "biz_2", widgetKeyId: "key_1", visitorId: "visitor_1", origin: app, receptionistId: kitsilanoId });
+      expect(await resolveLiveWebCallAccess(request(headers), { sdp: "v=0", widgetId: "lobbystack-widget" })).not.toHaveProperty("cameFromReceptionistId");
+    });
   });
 
   it("runs prospect demos under their demo", async () => {

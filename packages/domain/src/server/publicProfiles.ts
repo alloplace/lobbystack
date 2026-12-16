@@ -294,11 +294,13 @@ export type PublicProfileAccess = {
 /**
  * A page lookup's result: the page, or the business page's address when the
  * handle names a receptionist that is paused, archived or the default one,
- * which the business page answers for.
+ * which the business page answers for. Where receptionists are listings, a
+ * paused or archived listing's handle comes along as fromHandle, so the
+ * business page can name the listing (inactiveReceptionistByHandle).
  */
 export type PublicProfileLookup =
   | { kind: "page"; profile: PublicBusinessProfile; access: PublicProfileAccess }
-  | { kind: "businessPage"; slug: string };
+  | { kind: "businessPage"; slug: string; fromHandle?: string };
 
 /**
  * Everything /profile/<slug> shows, or with handle /profile/<slug>/<handle>,
@@ -335,14 +337,17 @@ export async function getPublicProfilePage(context: DomainContext, input: { slug
         .orderBy(sql`${receptionistProfiles.archivedAt} desc nulls first`)
         .limit(1);
       if (!owner) return null;
-      if (owner.isDefault || owner.archivedAt || owner.status !== "active") return { kind: "businessPage" as const };
+      if (owner.isDefault) return { kind: "businessPage" as const, inactive: false };
+      if (owner.archivedAt || owner.status !== "active") return { kind: "businessPage" as const, inactive: true };
       pageReceptionistId = owner.id;
     }
     const rows = await loadPublicProfileRows(tx, id, pageReceptionistId);
     return rows ? { kind: "rows" as const, rows } : null;
   });
   if (!found) return null;
-  if (found.kind === "businessPage") return { kind: "businessPage", slug: input.slug };
+  if (found.kind === "businessPage") {
+    return { kind: "businessPage", slug: input.slug, ...(found.inactive && handle && (input.listings ?? receptionistsAreListings()) ? { fromHandle: handle } : {}) };
+  }
   const { rows } = found;
   // The page may have been unpublished between the lookup and the read.
   if (!preview && !rows.profile.published) return null;
@@ -367,6 +372,26 @@ export async function getPublicProfilePage(context: DomainContext, input: { slug
       listed: !rows.pageReceptionistId || Boolean(answering?.listed),
     },
   };
+}
+
+/**
+ * The paused or archived receptionist a handle named, for the business page a
+ * visitor of its old address lands on (fromHandle): the newest one by that
+ * handle, as getPublicProfilePage reads it. Null when a live receptionist
+ * answers the handle, for the default one's, and for a handle no receptionist
+ * has had. Runs as the worker; context.db must be the worker database.
+ */
+export async function inactiveReceptionistByHandle(context: DomainContext, input: { businessId: string; handle: string }): Promise<string | null> {
+  const handle = input.handle.trim().toLowerCase();
+  if (!isReceptionistHandle(handle)) return null;
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
+    const [owner] = await tx.select({ id: receptionistProfiles.id, isDefault: receptionistProfiles.isDefault, status: receptionistProfiles.status, archivedAt: receptionistProfiles.archivedAt })
+      .from(receptionistProfiles)
+      .where(and(eq(receptionistProfiles.businessId, input.businessId), eq(receptionistProfiles.handle, handle)))
+      .orderBy(sql`${receptionistProfiles.archivedAt} desc nulls first`)
+      .limit(1);
+    return owner && !owner.isDefault && (owner.archivedAt || owner.status !== "active") ? owner.id : null;
+  });
 }
 
 /** Everything /profile/<slug> shows, or null for a page that doesn't exist (getPublicProfilePage). */

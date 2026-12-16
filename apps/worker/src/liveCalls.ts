@@ -415,8 +415,9 @@ export function createLiveCallHandler(input: { domain: DomainContext; attachLock
     const inCall = AsyncLocalStorage.snapshot();
     // OpenAI replays only the last 3 seconds to a new sideband, so it connects
     // first and the business loads alongside.
-    // The receptionist answering gets its own view: its settings and the articles it may use.
-    const snapshotLoad = getCachedReceptionistSnapshot(input.domain, { businessId: request.businessId, receptionistId: request.receptionistId });
+    // The receptionist answering gets its own view: its settings and the articles it may use,
+    // and where receptionists are listings the paused or archived listing the call came for.
+    const snapshotLoad = getCachedReceptionistSnapshot(input.domain, { businessId: request.businessId, receptionistId: request.receptionistId, ...(request.cameFromReceptionistId ? { cameFromReceptionistId: request.cameFromReceptionistId } : {}) });
     const phone = request.channel === "voice";
     const call = { businessId: request.businessId, callId: request.callId };
     // The GPT-Live model the session runs on. `model` is the delegation agent's.

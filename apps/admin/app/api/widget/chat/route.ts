@@ -235,7 +235,11 @@ async function answerChat(request: Request) {
             return;
           }
 
-          const activeSnapshot = storedSnapshot ? snapshotForReceptionist(storedSnapshot, conversation.receptionistId) : fallbackSnapshot(session);
+          // Where receptionists are listings, the default answering for a paused or
+          // archived listing names it: the one the page signed, else the widget's own.
+          const activeSnapshot = storedSnapshot
+            ? snapshotForReceptionist(storedSnapshot, conversation.receptionistId, { cameFromReceptionistId: session.cameFromReceptionistId ?? session.receptionistId })
+            : fallbackSnapshot(session);
           const history = await loadWidgetChatHistory(context, { businessId: session.businessId, conversationId });
           // The widget's language, which the visitor reads the chat in. A widget
           // from before it sent one shows its settings' language, or else the

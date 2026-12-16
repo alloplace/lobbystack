@@ -8,7 +8,7 @@ import { formatPublicProfileAddress, hasMappableAddress } from "@lobbystack/shar
 
 import type { SupportedLocale } from "@/lib/locale";
 import { localeTag } from "@/lib/locale";
-import { addressLines, bookingHint, closureLines, hoursRows, localBusinessJsonLd, mapLinks, nextOpeningLabel, pageAddress, phoneDisplay, profileLanguages, serviceName, statusLine, timeZoneLabel, type ReceptionistPickerChoices } from "@/lib/public-profile-page";
+import { addressLines, bookingHint, closureLines, hoursRows, languageLinkQuery, localBusinessJsonLd, mapLinks, nextOpeningLabel, pageAddress, phoneDisplay, profileLanguages, serviceName, statusLine, timeZoneLabel, type ReceptionistPickerChoices } from "@/lib/public-profile-page";
 import type { Translate } from "@/lib/server-translation";
 
 import { CopyButton, ShareButton } from "./profile-buttons";
@@ -52,6 +52,8 @@ export type ProfilePageProps = {
   receptionistPage?: boolean;
   /** The code of the QR sign that opened the page, once the page has checked it: a change of language keeps it in the address. */
   via?: string | undefined;
+  /** The handle of the paused or archived listing whose old address sent the visitor here, once the page has checked it: a change of language keeps it too. */
+  from?: string | undefined;
 };
 
 const HAIRLINE = "border-[#D6D6D2]";
@@ -60,8 +62,8 @@ const PILL = "inline-flex min-h-[52px] items-center justify-center gap-2.5 round
 const TEXT_LINK = "inline-flex min-h-11 items-center gap-2 text-base font-semibold underline decoration-1 underline-offset-[0.22em] hover:decoration-2";
 const SECTION_TITLE = "text-[28px] leading-[1.1] font-[720] tracking-[-0.025em] text-balance";
 
-function LanguageLink({ locale, name, className, via }: { locale: SupportedLocale; name: string; className: string; via?: string | undefined }) {
-  return <a href={via ? `?lng=${locale}&via=${via}` : `?lng=${locale}`} lang={localeTag(locale)} hrefLang={localeTag(locale)} className={className}>{name}</a>;
+function LanguageLink({ locale, name, className, via, from }: { locale: SupportedLocale; name: string; className: string; via?: string | undefined; from?: string | undefined }) {
+  return <a href={languageLinkQuery(locale, { via, from })} lang={localeTag(locale)} hrefLang={localeTag(locale)} className={className}>{name}</a>;
 }
 
 /** Two of the brand's corner brackets, framing what's inside them. */
@@ -102,7 +104,7 @@ function ContactRow({ icon, children }: { icon: ReactNode; children: ReactNode }
   return <div className={`flex min-h-[52px] items-center gap-4 border-b ${HAIRLINE} py-1.5`}>{icon}{children}</div>;
 }
 
-export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent, brand, mapsEmbedKey, languageNames, nonce, receptionistToken = null, picker = null, receptionistPage = false, via }: ProfilePageProps) {
+export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent, brand, mapsEmbedKey, languageNames, nonce, receptionistToken = null, picker = null, receptionistPage = false, via, from }: ProfilePageProps) {
   const clock = { locale, timezone: profile.timezone, now, t };
   const status = statusLine(profile, clock);
   const phone = profile.phone ? { href: `tel:${profile.phone}`, display: phoneDisplay(profile.phone, profile.address?.countryCode) } : null;
@@ -146,7 +148,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
               <Phone aria-hidden="true" className="size-[18px] flex-none" />{phone.display}
             </a>
           ) : null}
-          <LanguageLink locale={languages.suggested} name={languageNames[languages.suggested]} via={via} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[#000] underline decoration-1 underline-offset-[0.22em] lg:text-base" />
+          <LanguageLink locale={languages.suggested} name={languageNames[languages.suggested]} via={via} from={from} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[#000] underline decoration-1 underline-offset-[0.22em] lg:text-base" />
         </div>
 
         <section aria-labelledby="profile-name" className={stage ? "grid grid-cols-1 pt-1 lg:grid-cols-[minmax(0,540fr)_minmax(0,580fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 lg:pt-4 lg:pb-24" : "grid max-w-[760px] grid-cols-1 pt-1 pb-12 lg:gap-y-5 lg:pt-4 lg:pb-24"}>
@@ -340,7 +342,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
               </a>
             </p>
             <nav aria-label={t("footer.languages")} className="flex flex-wrap gap-x-5">
-              {languages.others.map((other) => <LanguageLink key={other} locale={other} name={languageNames[other]} via={via} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[#fff] underline decoration-1 underline-offset-[0.22em]" />)}
+              {languages.others.map((other) => <LanguageLink key={other} locale={other} name={languageNames[other]} via={via} from={from} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[#fff] underline decoration-1 underline-offset-[0.22em]" />)}
             </nav>
           </div>
         </div>
