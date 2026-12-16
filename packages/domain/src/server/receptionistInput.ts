@@ -13,6 +13,7 @@ import {
   RECEPTIONIST_LOCATION_FIELDS,
   RECEPTIONIST_LOCATION_SUMMARY_MAX_TOKENS,
   RECEPTIONIST_NAME_MAX_LENGTH,
+  type HoursWindow,
   type ReceptionistKnowledgeScope,
   type ReceptionistLocationFields,
   type ReceptionistLocationIssue,
@@ -21,6 +22,7 @@ import {
   type RuntimeLocale,
 } from "@lobbystack/shared";
 
+import { normalizeHoursWindows } from "../hours";
 import { countKnowledgeTokens } from "../knowledgeRanking";
 import { failure, isRecord } from "./requestHelpers";
 
@@ -43,6 +45,8 @@ export type ReceptionistCreateInput = {
   copyFromId?: string | null | undefined;
   /** Where it is (readReceptionistLocation); left out or null gives it none. */
   location?: ReceptionistLocationPatch | null | undefined;
+  /** Its own weekly opening hours (readReceptionistHours); left out or null keeps the business's. */
+  hours?: HoursWindow[] | null | undefined;
 };
 
 /** Fields the Receptionists page changes; AI settings change the rest (saveReceptionistProfileInTransaction). */
@@ -55,6 +59,8 @@ export type ReceptionistIdentityPatch = {
   listed?: boolean;
   /** Its whole location, which replaces the stored one; null removes it. */
   location?: ReceptionistLocationPatch | null;
+  /** Its own weekly opening hours, which replace any it had; null gives it the business's again. */
+  hours?: HoursWindow[] | null;
 };
 
 function readName(value: unknown): string {
@@ -142,6 +148,33 @@ export function readReceptionistLocation(value: unknown): ReceptionistLocationPa
   return location;
 }
 
+/** The most opening windows a week can have: four a day. */
+const MAX_HOURS_WINDOWS = 28;
+
+/**
+ * Reads the dialog's Opening hours section: a receptionist's own weekly
+ * hours, sorted by day and opening time, or null when it keeps the
+ * business's, which an empty week means too. Throws a 400 coded invalid_hours
+ * for a week that isn't one: not a list of up to 28 windows, a window without
+ * whole minutes, or windows the business's hours couldn't have either
+ * (normalizeHoursWindows).
+ */
+export function readReceptionistHours(value: unknown): HoursWindow[] | null {
+  if (value === null) return null;
+  if (!Array.isArray(value) || value.length > MAX_HOURS_WINDOWS) throw failure(`hours must be a list of up to ${MAX_HOURS_WINDOWS} opening windows.`, 400, "invalid_hours");
+  const windows = value.map((entry: unknown) => {
+    const { dayOfWeek, openMinutes, closeMinutes } = isRecord(entry) ? entry : {};
+    if (![dayOfWeek, openMinutes, closeMinutes].every(Number.isInteger)) throw failure("Each opening window needs dayOfWeek, openMinutes and closeMinutes as whole numbers.", 400, "invalid_hours");
+    return { dayOfWeek: dayOfWeek as number, openMinutes: openMinutes as number, closeMinutes: closeMinutes as number };
+  });
+  if (!windows.length) return null;
+  try {
+    return normalizeHoursWindows(windows);
+  } catch (error) {
+    throw failure(error instanceof Error ? error.message : "Those opening hours aren't a week.", 400, "invalid_hours");
+  }
+}
+
 function readBoolean(value: unknown, field: string): boolean {
   if (typeof value !== "boolean") throw failure(`${field} must be true or false.`, 400, `invalid_${field}`);
   return value;
@@ -161,10 +194,11 @@ export function readReceptionistCreateInput(body: unknown): ReceptionistCreateIn
     input.copyFromId = body.copyFromId.toLowerCase();
   }
   if (body.location !== undefined) input.location = readReceptionistLocation(body.location);
+  if (body.hours !== undefined) input.hours = readReceptionistHours(body.hours);
   return input;
 }
 
-/** Reads the body that changes a receptionist's name, page address, language, knowledge, listing or location. */
+/** Reads the body that changes a receptionist's name, page address, language, knowledge, listing, location or opening hours. */
 export function readReceptionistIdentityPatch(body: unknown): ReceptionistIdentityPatch {
   if (!isRecord(body)) throw failure("A receptionist object is required.", 400, "invalid_body");
   const patch: ReceptionistIdentityPatch = {};
@@ -175,6 +209,7 @@ export function readReceptionistIdentityPatch(body: unknown): ReceptionistIdenti
   if (body.knowledgeScope !== undefined) patch.knowledgeScope = readScope(body.knowledgeScope);
   if (body.listed !== undefined) patch.listed = readBoolean(body.listed, "listed");
   if (body.location !== undefined) patch.location = readReceptionistLocation(body.location);
+  if (body.hours !== undefined) patch.hours = readReceptionistHours(body.hours);
   if (!Object.keys(patch).length) throw failure("Send at least one field to change.", 400, "invalid_body");
   return patch;
 }

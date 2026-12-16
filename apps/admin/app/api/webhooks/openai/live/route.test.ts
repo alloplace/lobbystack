@@ -9,16 +9,22 @@ const mocks = vi.hoisted(() => ({ unwrap: vi.fn(), reject: vi.fn(), accept: vi.f
 vi.mock("@lobbystack/shared", async (importOriginal) => ({ ...(await importOriginal<typeof import("@lobbystack/shared")>()), receptionistsAreListings: () => mocks.listings.on }));
 
 vi.mock("@lobbystack/agent-core/live/session", () => ({ buildPhoneSessionConfig: mocks.sessionConfig }));
-// The cut of the business's snapshot for one receptionist is the domain's own.
-vi.mock("@lobbystack/domain", async () => ({
-  finishLiveCall: mocks.finishLiveCall,
-  getCachedBusinessSnapshot: mocks.snapshot,
-  phoneNumberOwnReceptionist: mocks.ownReceptionist,
-  recordAiTrace: vi.fn(async () => null),
-  snapshotForReceptionist: (await import("../../../../../../../packages/domain/src/snapshot")).snapshotForReceptionist,
-  startLivePhoneCall: mocks.startLivePhoneCall,
-  startSurveyResponse: mocks.startSurveyResponse,
-}));
+// The cut of the business's snapshot for one receptionist is the domain's own:
+// the view a call reads, cut from the snapshot a test gives, as for a business without stored views.
+vi.mock("@lobbystack/domain", async () => {
+  const { snapshotForReceptionist } = await import("../../../../../../../packages/domain/src/snapshot");
+  return {
+    finishLiveCall: mocks.finishLiveCall,
+    getCachedReceptionistSnapshot: async (context: unknown, input: { businessId: string; receptionistId?: string | null; cameFromReceptionistId?: PromiseLike<string | null | undefined> | string | null }) => {
+      const [snapshot, cameFromReceptionistId] = await Promise.all([mocks.snapshot(context, { businessId: input.businessId }), input.cameFromReceptionistId]);
+      return snapshot ? snapshotForReceptionist(snapshot as never, input.receptionistId, { cameFromReceptionistId }) : null;
+    },
+    phoneNumberOwnReceptionist: mocks.ownReceptionist,
+    recordAiTrace: vi.fn(async () => null),
+    startLivePhoneCall: mocks.startLivePhoneCall,
+    startSurveyResponse: mocks.startSurveyResponse,
+  };
+});
 vi.mock("@/lib/api-helpers", () => ({ getAppDatabase: () => ({ db: { execute: mocks.execute } }) }));
 vi.mock("@/lib/domain-context", () => ({ createWorkerDomainContext: () => ({}) }));
 vi.mock("@/lib/live-greeting", () => ({ recordedGreetingFor: mocks.recordedGreeting }));

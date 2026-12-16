@@ -31,6 +31,10 @@ const keysByCode: Record<string, string> = {
   location_postal_code: "errors.locationPostalCode",
   location_summary_tokens: "errors.locationSummaryTokens",
   location_listing_address: "errors.locationListingAddress",
+  location_price_currency: "errors.locationPriceCurrency",
+  location_area_units: "errors.locationAreaUnits",
+  invalid_hours: "errors.invalidHours",
+  receptionist_default_hours: "errors.defaultHours",
 };
 
 const defaultReceptionistKeys: Partial<Record<ReceptionistAction, string>> = {
@@ -90,7 +94,7 @@ export function entryPointErrorMessage(error: unknown, t: Translate): string {
 }
 
 /** A Location field the server refused on a save, with the value it refused, which the dialog marks until that value changes. */
-export type ReceptionistLocationRefusal = { field: keyof ReceptionistLocationFields; code: ReceptionistLocationIssueCode; value: string | null };
+export type ReceptionistLocationRefusal = { field: keyof ReceptionistLocationFields; code: ReceptionistLocationIssueCode; value: ReceptionistLocationFields[keyof ReceptionistLocationFields] };
 
 /**
  * The Location field a save's refusal is about: the dialog checks the rest

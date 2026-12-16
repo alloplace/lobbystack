@@ -184,6 +184,10 @@ export function buildBusinessContextSnapshot(
  * Its `location` is its own, with its summary, or else the business page's
  * address while the page is published, without one; the other receptionists
  * it lists say where they are only when they have a location of their own.
+ * Its `hours` are its own when it has them, marked `ownHours`, so its prompts,
+ * getBusinessHours, openings, transfers and live chat follow them, and its
+ * prompts say they win over the business's hours in an FAQ or the summary;
+ * the default's are always the business's.
  *
  * Where receptionists are listings (receptionistsAreListings), a view is
  * marked `listing`, gives only its own location, never the business page's,
@@ -194,7 +198,7 @@ export function buildBusinessContextSnapshot(
  * home.
  */
 export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, receptionistId?: string | null, options: ReceptionistViewOptions = {}): BusinessContextSnapshot {
-  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, businessAddress, archivedReceptionists, listing: viewListing, inactiveListing: viewInactive, location: viewLocation, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
+  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, businessAddress, archivedReceptionists, listing: viewListing, inactiveListing: viewInactive, location: viewLocation, ownHours: viewOwnHours, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
   const listings = options.listings ?? receptionistsAreListings();
   // A listing never borrows the business's address.
   const businessLocation = businessAddress && !listings ? { address: businessAddress } : undefined;
@@ -203,12 +207,12 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
   if (!receptionists || !fallback) {
     // A snapshot from before receptionists, or a view already cut, keeps the place it has, and a cut view its note.
     const location = viewLocation ?? businessLocation;
-    return { ...base, ...(location ? { location } : {}), ...marks, ...(listings && viewInactive ? { inactiveListing: viewInactive } : {}) };
+    return { ...base, ...(location ? { location } : {}), ...marks, ...(viewOwnHours ? { ownHours: true } : {}), ...(listings && viewInactive ? { inactiveListing: viewInactive } : {}) };
   }
   const named = receptionistId ? receptionists.find((entry) => entry.id === receptionistId) : undefined;
   const chosen = named?.status === "active" ? named : fallback;
   // Only the default listing answers for another: an active listing a page or widget names answers for itself.
-  const inactiveListing = listings && chosen === fallback ? inactiveListingOf([receptionistId, options.cameFromReceptionistId], { chosen, receptionists, archived: archivedReceptionists }) : undefined;
+  const inactiveListing = listings && chosen === fallback ? inactiveListingFor([receptionistId, options.cameFromReceptionistId], { answeringId: chosen.id, candidates: inactiveListingCandidates(receptionists, archivedReceptionists) }) : undefined;
   const entries = new Map([...(base.knowledgeSnippets ?? []), ...(extraKnowledgeSnippets ?? [])].map((entry) => [entry.id, entry]));
   const knowledgeSnippets = chosen.snippetIds.flatMap((id) => {
     const entry = entries.get(id);
@@ -235,6 +239,8 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
     bookingPolicy: chosen.bookingPolicy,
     bookingMode: chosen.bookingMode,
     transferPolicy: chosen.transferPolicy,
+    // Its own opening hours, when it has them, marked so its prompts say they win. The default answers for the business, by its hours.
+    ...(chosen.hours?.length && !chosen.isDefault ? { hours: chosen.hours, ownHours: true } : {}),
     knowledgeSnippets,
     knowledgeDigest,
     ...(location ? { location } : {}),
@@ -248,22 +254,34 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
   };
 }
 
+/** A paused or archived listing a default view can name, by its id: its name, and where it is when it had a location. */
+export type InactiveListingCandidate = InactiveListing & { id: string };
+
 /**
- * The first of the ids an entry point named that is a paused or archived
- * listing other than the one answering: by its name, and where it is when it
- * had a location. Undefined when none is, as for an active listing, which
- * answers for itself, or an id the snapshot doesn't know.
+ * The listings a stored snapshot's default view can name as inactive: its
+ * paused receptionists, then its archived ones, which the snapshot keeps
+ * only where receptionists are listings. The default's stored view keeps
+ * them (receptionistSnapshots), so it can name one without the snapshot.
  */
-function inactiveListingOf(ids: ReadonlyArray<string | null | undefined>, input: { chosen: SnapshotReceptionist; receptionists: SnapshotReceptionist[]; archived: ArchivedReceptionist[] | undefined }): InactiveListing | undefined {
+export function inactiveListingCandidates(receptionists: ReadonlyArray<SnapshotReceptionist>, archived: ReadonlyArray<ArchivedReceptionist> | undefined): InactiveListingCandidate[] {
+  const paused = receptionists.filter((entry) => entry.status !== "active").map((entry) => {
+    const place = entry.location ? locationPlace(entry.location.address) : null;
+    return { id: entry.id, name: entry.name, ...(place ? { place } : {}) };
+  });
+  return [...paused, ...(archived ?? []).map((entry) => ({ id: entry.id, name: entry.name, ...(entry.place ? { place: entry.place } : {}) }))];
+}
+
+/**
+ * The first of the ids an entry point named that is one of the candidates,
+ * other than the receptionist answering: by its name, and where it is.
+ * Undefined when none is, as for an active listing, which answers for
+ * itself, or an id the snapshot doesn't know.
+ */
+export function inactiveListingFor(ids: ReadonlyArray<string | null | undefined>, input: { answeringId: string; candidates: ReadonlyArray<InactiveListingCandidate> }): InactiveListing | undefined {
   for (const id of ids) {
-    if (!id || id === input.chosen.id) continue;
-    const paused = input.receptionists.find((entry) => entry.id === id && entry.status !== "active");
-    if (paused) {
-      const place = paused.location ? locationPlace(paused.location.address) : null;
-      return { name: paused.name, ...(place ? { place } : {}) };
-    }
-    const gone = input.archived?.find((entry) => entry.id === id);
-    if (gone) return { name: gone.name, ...(gone.place ? { place: gone.place } : {}) };
+    if (!id || id === input.answeringId) continue;
+    const found = input.candidates.find((entry) => entry.id === id);
+    if (found) return { name: found.name, ...(found.place ? { place: found.place } : {}) };
   }
   return undefined;
 }

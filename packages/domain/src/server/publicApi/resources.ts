@@ -16,7 +16,6 @@ import {
   normalizeRuntimeLocale,
   normalizeTransferMode,
   widgetEmbedSnippet,
-  weekdays,
   type ApiAppointment,
   type ApiBillingPack,
   type ApiBusiness,
@@ -24,7 +23,6 @@ import {
   type ApiCall,
   type ApiCallDetail,
   type ApiContact,
-  type ApiHoursWindow,
   type ApiKnowledgeEntry,
   type ApiKnowledgeSource,
   type ApiMessage,
@@ -47,6 +45,9 @@ import { EXPIRED_FOLLOW_UP_TITLE } from "../followUpRetention";
 import { resolveOnboardingStageInTransaction } from "../onboarding";
 import { recordingState } from "../recordingState";
 import { invalidRequest } from "./errors";
+import { serializeHoursWindows } from "./hoursResources";
+
+export { clockToMinutes, hoursWindowsFromApi, minutesToClock, serializeHoursWindows } from "./hoursResources";
 
 // Loaders and serializers for the v1 public resources. The REST API and
 // webhook payloads both go through these functions, which is what keeps a
@@ -108,15 +109,6 @@ const isoOrNull = (value: Date | null) => value?.toISOString() ?? null;
 
 // Business
 
-export function minutesToClock(minutes: number): string {
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-}
-
-export function clockToMinutes(value: string): number {
-  const [hours, minutes] = value.split(":").map(Number);
-  return (hours ?? 0) * 60 + (minutes ?? 0);
-}
-
 export async function loadBusinessResource(tx: DatabaseTransaction, businessId: string): Promise<ApiBusiness | null> {
   const [business] = await tx.select().from(businesses).where(eq(businesses.id, businessId)).limit(1);
   if (!business) return null;
@@ -132,10 +124,7 @@ export async function loadBusinessResource(tx: DatabaseTransaction, businessId: 
     business_type: business.businessType,
     onboarding_stage: await resolveOnboardingStageInTransaction(tx, businessId, business.onboardingStage),
     booking_mode: normalizeBookingMode(profile?.bookingMode),
-    hours: hours.flatMap((row): ApiHoursWindow[] => {
-      const day = weekdays[row.dayOfWeek];
-      return day && row.closeMinutes > row.openMinutes ? [{ day, open: minutesToClock(row.openMinutes), close: minutesToClock(row.closeMinutes) }] : [];
-    }),
+    hours: serializeHoursWindows(hours),
     hours_source: business.hoursSource === "generated" || business.hoursSource === "operator" ? business.hoursSource : "none",
     ai_traces_enabled: business.aiTracesEnabled,
     call_transcript_recipients: business.callTranscriptRecipients,

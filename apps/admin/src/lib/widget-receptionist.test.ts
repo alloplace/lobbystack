@@ -17,10 +17,13 @@ vi.mock("@lobbystack/db", async (importOriginal) => {
   const query = { from: () => query, where: () => query, limit: async () => { state.reads += 1; return state.live; } };
   return { ...actual, withBusinessTransaction: async (_db: unknown, _context: unknown, run: (tx: unknown) => unknown) => await run({ select: () => query }) };
 });
-vi.mock("@lobbystack/domain", async () => ({
-  getCachedBusinessSnapshot: async () => state.snapshot,
-  snapshotForReceptionist: (await import("../../../../packages/domain/src/snapshot")).snapshotForReceptionist,
-}));
+vi.mock("@lobbystack/domain", async () => {
+  const { snapshotForReceptionist } = await import("../../../../packages/domain/src/snapshot");
+  return {
+    // A receptionist's view of the snapshot a test gives, as for a business without stored views.
+    getCachedReceptionistSnapshot: async (_context: unknown, input: { receptionistId?: string | null }) => (state.snapshot ? snapshotForReceptionist(state.snapshot as BusinessContextSnapshot, input.receptionistId) : null),
+  };
+});
 
 import { loadWidgetReceptionist, receptionistFromPageToken } from "./widget-receptionist";
 import { createReceptionistPageToken } from "./widget-keys";
@@ -131,7 +134,7 @@ describe("the receptionist that answers a widget", () => {
   });
 
   it("is nobody before the business's first snapshot, or with one from before receptionists", async () => {
-    expect(await loadWidgetReceptionist({} as never, { businessId: BUSINESS, receptionistId: KITSILANO })).toEqual({ snapshot: null, receptionistId: undefined });
+    expect(await loadWidgetReceptionist({} as never, { businessId: BUSINESS, receptionistId: KITSILANO })).toEqual({ receptionistId: undefined });
     state.snapshot = snapshot(undefined);
     expect((await loadWidgetReceptionist({} as never, { businessId: BUSINESS, receptionistId: KITSILANO })).receptionistId).toBeUndefined();
   });

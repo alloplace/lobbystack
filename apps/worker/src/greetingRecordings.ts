@@ -1,5 +1,5 @@
 import { GREETING_RECORDING_TTL_SECONDS, greetingRecordingFailedKey, greetingRecordingInProgressKey, greetingRecordingKey, LIVE_VOICE, recordGreeting, recordingMs } from "@lobbystack/agent-core";
-import { getCachedBusinessSnapshot, snapshotForReceptionist, type DomainContext } from "@lobbystack/domain";
+import { getCachedBusinessSnapshot, getCachedReceptionistSnapshot, snapshotForReceptionist, type DomainContext } from "@lobbystack/domain";
 import { callOpening, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 import type OpenAI from "openai";
@@ -159,10 +159,9 @@ export async function keepOpeningsRecorded(recordings: GreetingRecordings, domai
  * open with nothing to say.
  */
 export async function startOpeningRecording(recordings: GreetingRecordings, domain: DomainContext, input: { businessId: string; receptionistId?: string }): Promise<boolean> {
-  const snapshot = await getCachedBusinessSnapshot(domain, { businessId: input.businessId });
-  if (!snapshot) return false;
   // A paused or archived receptionist's calls go to the default one, whose opening this records.
-  const view = snapshotForReceptionist(snapshot, input.receptionistId);
+  const view = await getCachedReceptionistSnapshot(domain, { businessId: input.businessId, receptionistId: input.receptionistId });
+  if (!view) return false;
   const opening = callOpening(view);
   if (!opening) return false;
   void recordings.record(opening, view);

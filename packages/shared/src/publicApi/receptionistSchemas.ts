@@ -4,11 +4,13 @@ import { runtimeLocales } from "../locales";
 import { MAX_RECEPTIONISTS_PER_REQUEST, RECEPTIONIST_DESCRIPTION_MAX_LENGTH, RECEPTIONIST_HANDLE_MAX_LENGTH, RECEPTIONIST_HANDLE_PATTERN, RECEPTIONIST_NAME_MAX_LENGTH, receptionistKnowledgeScopes, receptionistStatuses } from "../receptionists";
 import { apiReceptionistLocationSchema, apiReceptionistLocationUpdateSchema } from "./locationSchemas";
 import { id, nullableTimestamp, timestamp } from "./primitives";
+import { apiHoursWindowSchema } from "./schemas";
 
 // The business's receptionists in the v1 API: GET and POST /receptionists,
 // one receptionist, and their order. Each shows its own location
-// (locationSchemas.ts). GET /receptionist, the settings every receptionist
-// shares with the default one, stays in schemas.ts.
+// (locationSchemas.ts) and opening hours (receptionistHoursSchemas.ts). GET
+// /receptionist, the settings every receptionist shares with the default
+// one, stays in schemas.ts.
 
 // A receptionist's caller language is the language its calls open in.
 const locale = z.enum(runtimeLocales);
@@ -32,6 +34,7 @@ export const apiReceptionistProfileSchema = z.object({
   widget_keys: z.number().int().describe("Active widget keys that open it."),
   entry_links: z.number().int().describe("QR links that open it, paused ones too."),
   location: apiReceptionistLocationSchema.nullable().describe("Its own address and About this location. null: it gives the business page's address while the page is published."),
+  hours: z.array(apiHoursWindowSchema).nullable().describe("Its own opening hours, in the business's time zone. null: it keeps the business's (GET /business), as the default receptionist always does."),
   archived_at: nullableTimestamp,
   created_at: timestamp,
   updated_at: timestamp,

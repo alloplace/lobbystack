@@ -76,7 +76,7 @@ export type BrandDefinition = {
    * Whether each receptionist is one property's listing, as RealInfoBot's
    * are: the Location section's words, a listing that needs its address, no
    * borrowed business address, and the listing rules in chats and calls
-   * (docs/features/receptionists.md#listings).
+   * (docs/features/receptionists.md#make-each-receptionist-a-listing).
    */
   receptionistsAreListings: boolean;
   signInPage: BrandSignInPage;

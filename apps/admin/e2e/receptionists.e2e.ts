@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 
-import { billingAccounts, businesses, createDatabaseClient, entryLinkDailyScans, receptionistLocations, receptionistProfiles } from "@lobbystack/db";
+import { billingAccounts, businesses, createDatabaseClient, entryLinkDailyScans, receptionistHours, receptionistLocations, receptionistProfiles } from "@lobbystack/db";
 import { refreshBusinessSnapshot } from "@lobbystack/domain";
 
 import agent from "../public/locales/en/agent.json" with { type: "json" };
@@ -417,6 +417,87 @@ test("an owner gives a receptionist its own location in Edit details, and the ta
     await visitorPage.getByRole("button", { name: `${profileCopy.receptionists.label} Front desk`, exact: true }).click();
     const choices = visitorPage.getByRole("list", { name: profileCopy.receptionists.choose });
     await expect(choices.getByRole("link", { name: /Harbour desk/ })).toContainText("100 Sample Street, Vancouver");
+  } finally {
+    await visitor.close();
+    await removeFixtures(database, email, businessId);
+    await database.pool.end();
+  }
+});
+
+test("an owner gives a receptionist its own opening hours in Edit details, and its page shows them while the business page keeps the business's", async ({ page, browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const database = migrator();
+  const email = `${prefix}-${randomUUID()}@example.invalid`;
+  const name = `Sample Realty ${randomUUID().slice(0, 8)}`;
+  let businessId: string | undefined;
+  const visitor = await browser.newContext();
+  try {
+    businessId = await signUpWithBusiness(page, testInfo, database, email, name);
+    await subscribeToPro(database, businessId);
+    const slug = (await database.db.select({ slug: businesses.slug }).from(businesses).where(eq(businesses.id, businessId)))[0]!.slug;
+    const api = ownerApi(page, businessId);
+    // The business: Monday to Friday, 9:00 to 17:00.
+    await api("PUT", "/api/hours", { hours: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 540, closeMinutes: 1020 })) });
+    const harbour = (await api("POST", "/api/receptionists", { name: "Harbour desk", description: "Open houses on Saturdays" })).receptionist as { id: string; handle: string };
+    await api("POST", "/api/widget-keys", { label: "Main website", allowedOrigins: ["https://sample-realty.example"], config: { title: "Ask Sample Realty" } });
+    await refreshBusinessSnapshot({ db: database.db }, { businessId });
+    await publishBusinessPage(page, "Real estate", { line1: "22 Other Road", city: "Vancouver", region: "BC", country: "CA" });
+
+    const edit = async (who: string) => {
+      await page.getByRole("button", { name: fill(copy.table.moreOptions, { name: who }), exact: true }).click();
+      await page.getByRole("menuitem", { name: copy.actions.edit }).click();
+      return page.getByRole("dialog", { name: fill(copy.editor.editTitle, { name: who }) });
+    };
+    await page.goto("/agent/receptionists");
+
+    // The default receptionist keeps the business's hours: a note and a link to AI settings, no choice.
+    let editor = await edit("Front desk");
+    let hours = editor.getByRole("group", { name: copy.editor.hours.title });
+    await expect(hours).toContainText(copy.editor.hours.default);
+    await expect(hours.getByRole("link", { name: copy.editor.hours.defaultLink })).toHaveAttribute("href", "/agent/basic-settings#opening-hours");
+    await expect(hours.getByRole("radio")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(editor).toHaveCount(0);
+
+    // Harbour desk keeps the business's week until it gets its own: open only on Saturdays, 10:00 to 14:00.
+    editor = await edit("Harbour desk");
+    hours = editor.getByRole("group", { name: copy.editor.hours.title });
+    await expect(hours.getByRole("radio", { name: new RegExp(`^${copy.editor.hours.business}`) })).toBeChecked();
+    await expect(hours).toContainText("Mon–Fri 09:00–17:00");
+    await hours.getByRole("radio", { name: copy.editor.hours.own }).check();
+    for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) await hours.getByRole("switch", { name: fill(agent.hours.openOn, { day }) }).click();
+    await hours.getByLabel(fill(agent.hours.opensAt, { day: "Saturday" }), { exact: true }).fill("10:00");
+    await hours.getByLabel(fill(agent.hours.closesAt, { day: "Saturday" }), { exact: true }).fill("14:00");
+    await hours.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("receptionist-hours-section.png") });
+    const saved = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/receptionists/${harbour.id}` && response.request().method() === "PATCH");
+    await editor.getByRole("button", { name: copy.editor.save, exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+    await expect(editor).toHaveCount(0);
+    expect(await database.db.select({ dayOfWeek: receptionistHours.dayOfWeek, openMinutes: receptionistHours.openMinutes, closeMinutes: receptionistHours.closeMinutes })
+      .from(receptionistHours).where(and(eq(receptionistHours.businessId, businessId), eq(receptionistHours.receptionistId, harbour.id))))
+      .toEqual([{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }]);
+
+    // Its page shows its own week; the business page keeps the business's.
+    const visitorPage = await visitor.newPage();
+    const dayRow = (name: string) => visitorPage.locator('dl[aria-labelledby="profile-hours"] > div').filter({ hasText: name });
+    await visitorPage.goto(`/profile/${slug}/${harbour.handle}`);
+    await expect(dayRow("Saturday")).not.toContainText(profileCopy.hours.closed);
+    await expect(dayRow("Monday")).toContainText(profileCopy.hours.closed);
+    await visitorPage.screenshot({ path: testInfo.outputPath("receptionist-page-hours.png"), fullPage: true });
+    await visitorPage.goto(`/profile/${slug}`);
+    await expect(dayRow("Monday")).not.toContainText(profileCopy.hours.closed);
+    await expect(dayRow("Saturday")).toContainText(profileCopy.hours.closed);
+
+    // Same as the business gives it the business's week again.
+    editor = await edit("Harbour desk");
+    hours = editor.getByRole("group", { name: copy.editor.hours.title });
+    await expect(hours.getByRole("radio", { name: copy.editor.hours.own })).toBeChecked();
+    await hours.getByRole("radio", { name: new RegExp(`^${copy.editor.hours.business}`) }).check();
+    const cleared = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/receptionists/${harbour.id}` && response.request().method() === "PATCH");
+    await editor.getByRole("button", { name: copy.editor.save, exact: true }).click();
+    expect((await cleared).ok()).toBe(true);
+    expect(await database.db.select({ dayOfWeek: receptionistHours.dayOfWeek }).from(receptionistHours).where(eq(receptionistHours.receptionistId, harbour.id))).toEqual([]);
   } finally {
     await visitor.close();
     await removeFixtures(database, email, businessId);

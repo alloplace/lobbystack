@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT } from "@lobbystack/contracts";
 import { auditLogs, businessPublicProfiles, enqueueOutbox, receptionistLocations, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, listingAddressIssue, locationAddress, locationAddressKey, locationFromSignUpAddress, locationPlace, RECEPTIONIST_LOCATION_FIELDS, receptionistsAreListings, type ArchivedReceptionist, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
+import { isUuid, listingAddressIssue, locationAddress, locationAddressKey, locationFromSignUpAddress, locationPlace, NO_LISTING_DETAILS, RECEPTIONIST_LOCATION_FIELDS, receptionistsAreListings, type ArchivedReceptionist, type ListingStandardStatus, type LivingAreaUnits, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
 
 import { receptionistLocationIssues, receptionistLocationRefusal } from "./receptionistInput";
 import { failure } from "./requestHelpers";
@@ -31,10 +31,22 @@ const columns = {
   postalCode: receptionistLocations.postalCode,
   countryCode: receptionistLocations.countryCode,
   summary: receptionistLocations.summary,
+  listPrice: receptionistLocations.listPrice,
+  listPriceCurrency: receptionistLocations.listPriceCurrency,
+  standardStatus: receptionistLocations.standardStatus,
+  bedroomsTotal: receptionistLocations.bedroomsTotal,
+  bathroomsTotalInteger: receptionistLocations.bathroomsTotalInteger,
+  livingArea: receptionistLocations.livingArea,
+  livingAreaUnits: receptionistLocations.livingAreaUnits,
+  yearBuilt: receptionistLocations.yearBuilt,
+  listingId: receptionistLocations.listingId,
   updatedAt: receptionistLocations.updatedAt,
 };
 
-function locationOf(row: ReceptionistLocation): ReceptionistLocation {
+/** A row as the table gives it: the database checks the status and units, so they read as the shared types. */
+type LocationRow = Omit<ReceptionistLocation, "standardStatus" | "livingAreaUnits"> & { standardStatus: string | null; livingAreaUnits: string | null };
+
+function locationOf(row: LocationRow): ReceptionistLocation {
   return {
     unitNumber: row.unitNumber,
     streetNumber: row.streetNumber,
@@ -44,6 +56,15 @@ function locationOf(row: ReceptionistLocation): ReceptionistLocation {
     postalCode: row.postalCode,
     countryCode: row.countryCode,
     summary: row.summary,
+    listPrice: row.listPrice,
+    listPriceCurrency: row.listPriceCurrency,
+    standardStatus: row.standardStatus as ListingStandardStatus | null,
+    bedroomsTotal: row.bedroomsTotal,
+    bathroomsTotalInteger: row.bathroomsTotalInteger,
+    livingArea: row.livingArea,
+    livingAreaUnits: row.livingAreaUnits as LivingAreaUnits | null,
+    yearBuilt: row.yearBuilt,
+    listingId: row.listingId,
     updatedAt: row.updatedAt,
   };
 }
@@ -117,7 +138,7 @@ async function queueSnapshotRefresh(tx: DatabaseTransaction, businessId: string,
   });
 }
 
-const emptyLocation = (countryCode: string): ReceptionistLocationFields => ({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, countryCode, summary: null });
+const emptyLocation = (countryCode: string): ReceptionistLocationFields => ({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, countryCode, summary: null, ...NO_LISTING_DETAILS });
 
 export type ReceptionistLocationSave = {
   location: ReceptionistLocation;

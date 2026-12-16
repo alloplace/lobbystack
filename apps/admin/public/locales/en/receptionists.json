@@ -152,12 +152,16 @@
     "listingSummaryTokens": "About this listing is too long for calls. Shorten it and save again.",
     "invalid": "Check the fields and try again.",
     "generic": "That didn't work. Try again in a moment.",
-    "withErrorId": "{{message}} Error ID: {{errorId}}"
+    "withErrorId": "{{message}} Error ID: {{errorId}}",
+    "locationPriceCurrency": "Choose the asking price's currency.",
+    "locationAreaUnits": "Choose square feet or square metres for the living area.",
+    "invalidHours": "Check the opening hours: each closing time must come after its opening time, with no overlaps.",
+    "defaultHours": "The default receptionist keeps the business's opening hours. Change those in AI settings."
   },
   "editor": {
     "editTitle": "Edit {{name}}",
     "addTitle": "Add a receptionist",
-    "editDescription": "Its name, location, page, language and knowledge. Greeting, booking and instructions are in AI settings.",
+    "editDescription": "Its name, location, opening hours, page, language and knowledge. Greeting, booking and instructions are in AI settings.",
     "addDescription": "A new receptionist starts with another one's greeting, booking, transfer and instructions. AI settings changes them.",
     "name": "Name",
     "nameHint": "Visitors see it when they choose who to talk to, such as Kitsilano clinic or Billing.",
@@ -184,7 +188,37 @@
       "summaryHint": "Its chats and calls read this before anything else, and may repeat any of it to callers and visitors.",
       "summaryCount": "{{used}} of {{max}} characters",
       "updated": "updated {{date}}",
-      "duplicate": "{{name}} already has this address. You can still save."
+      "duplicate": "{{name}} already has this address. You can still save.",
+      "listing": {
+        "title": "Listing details",
+        "hint": "What buyers ask first. Its chats and calls give these as typed, and its page shows them.",
+        "standardStatus": "Status",
+        "noStatus": "Not set",
+        "listPrice": "Asking price",
+        "listPriceCurrency": "Currency",
+        "chooseCurrency": "Choose a currency",
+        "bedroomsTotal": "Bedrooms",
+        "bathroomsTotalInteger": "Bathrooms",
+        "livingArea": "Living area",
+        "livingAreaUnits": "Area units",
+        "yearBuilt": "Year built",
+        "listingId": "MLS® number"
+      },
+      "statuses": {
+        "coming_soon": "Coming soon",
+        "active": "Active",
+        "active_under_contract": "Under contract",
+        "pending": "Pending",
+        "closed": "Sold",
+        "hold": "On hold",
+        "withdrawn": "Withdrawn",
+        "expired": "Expired",
+        "canceled": "Cancelled"
+      },
+      "areaUnits": {
+        "square_feet": "Square feet",
+        "square_meters": "Square metres"
+      }
     },
     "locationIssues": {
       "country": "Choose the country it's in.",
@@ -195,7 +229,27 @@
       "postalCode": "Use a Canadian postal code, such as V6C 0A1.",
       "zipCode": "Use a ZIP code, such as 98101 or 98101-1234.",
       "summaryTokens": "This is too long for calls. Shorten it.",
-      "listingAddress": "A listing needs its address: give its street, city or postal code."
+      "listingAddress": "A listing needs its address: give its street, city or postal code.",
+      "priceCurrency": "Choose the asking price's currency.",
+      "areaUnits": "Choose square feet or square metres.",
+      "ranges": {
+        "listPrice": "Give an asking price above 0.",
+        "bedroomsTotal": "Use a whole number from 0 to 99.",
+        "bathroomsTotalInteger": "Use a whole number from 0 to 99.",
+        "livingArea": "Give a living area above 0.",
+        "yearBuilt": "Use a year from 1000 to 2100."
+      }
+    },
+    "hours": {
+      "title": "Opening hours",
+      "hint": "Its chats and calls give these hours, and its callers book inside them.",
+      "business": "Same as the business",
+      "businessNotSet": "Not set yet",
+      "own": "Its own hours",
+      "default": "The default receptionist answers for the business, so it keeps the business's opening hours.",
+      "defaultLink": "Change them in AI settings",
+      "invalid": "Check {{day}}: each closing time must come after its opening time, with no overlaps.",
+      "closed": "Open it on at least one day, or choose Same as the business. To stop it answering, pause it."
     },
     "handle": "Page address",
     "handleDefault": "The default receptionist answers the business page itself.",
@@ -212,7 +266,7 @@
     "listedDefault": "The default receptionist is always listed.",
     "listedHint": "Visitors to the business page can choose it. Its own page, phone numbers and QR links work either way.",
     "copyFrom": "Copy settings from",
-    "copyFromHint": "Its greeting, booking, transfer and instructions, never its location.",
+    "copyFromHint": "Its greeting, booking, transfer and instructions, never its location or opening hours.",
     "saving": "Saving…",
     "save": "Save changes",
     "adding": "Adding…",

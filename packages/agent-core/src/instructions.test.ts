@@ -671,6 +671,33 @@ describe("several receptionists", () => {
     expect(receptionistGuidance(oneMore, "voice")).toContain("The business has 1 more receptionist, which its page lists.");
   });
 
+  it("finds the rest with findReceptionists: the chat and the call's backend use it, and GPT-Live hands the search to the backend", () => {
+    const many: BusinessContextSnapshot = {
+      ...stored,
+      receptionists: [
+        stored.receptionists![0]!,
+        ...Array.from({ length: 15 }, (_, index) => receptionist(`00000000-0000-4000-8000-${String(index + 100).padStart(12, "0")}`, `Store ${index + 1}`, { order: index + 1, description: `Store number ${index + 1}.` })),
+      ],
+    };
+    const view = snapshotForReceptionist(many, frontDeskId);
+    const find = "When someone asks for a receptionist the list above doesn't name, or for one by where it is or what it helps with, find it with findReceptionists before you say the business has none.";
+    expect(receptionistGuidance(view, "web_chat")).toContain(find);
+    expect(receptionistGuidance(view, "voice")).toContain(find);
+    const live = receptionistGuidance(view, "voice", "live");
+    expect(live).toContain("When the caller asks for a receptionist the list above doesn't name, or for one by where it is or what it helps with, delegate to the backend, which can find it.");
+    expect(live).not.toContain("findReceptionists");
+    expect(buildLiveInstructions(view, callStart)).toContain("- Other receptionists: find one of the business's receptionists that isn't named above, by name, place or what it helps with.");
+    // Where receptionists are listings, the lines speak of listings and what buyers ask for.
+    const listings = snapshotForReceptionist(many, frontDeskId, { listings: true });
+    expect(receptionistGuidance(listings, "web_chat")).toContain("When someone asks for a listing the list above doesn't name, or for one by its street, city, price or rooms, find it with findReceptionists before you say the business has none.");
+    expect(receptionistGuidance(listings, "voice", "live")).toContain("When the caller asks for a listing the list above doesn't name, or for one by its street, city, price or rooms, delegate to the backend, which can find it.");
+    expect(buildLiveInstructions(listings, callStart)).toContain("- Other listings: find another of the business's listings that isn't named above,");
+    // With every receptionist named, there is nothing to find.
+    const few = snapshotForReceptionist(stored, frontDeskId);
+    expect(receptionistGuidance(few, "web_chat")).not.toContain("findReceptionists");
+    expect(buildLiveInstructions(few, callStart)).not.toContain("- Other receptionists:");
+  });
+
   it("keeps names and descriptions to one line each, so a description can't add lines of its own", () => {
     const view = snapshotForReceptionist({
       ...stored,
@@ -869,5 +896,134 @@ describe("a listing", () => {
       expect(instructions).not.toContain("You answer for one property");
       expect(instructions).not.toContain("isn't taking questions");
     }
+  });
+});
+
+describe("a listing's details", () => {
+  const listingId = "00000000-0000-4000-8000-0000000000c1";
+  const address = { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+  const details = { listPrice: 1_250_000, listPriceCurrency: "CAD", standardStatus: "active" as const, bedroomsTotal: 2, bathroomsTotalInteger: 2, livingArea: 812.5, livingAreaUnits: "square_feet" as const, yearBuilt: 2016, listingId: "R0000001" };
+  const stored = (listing: Record<string, unknown> | undefined, summary = "Corner unit with a view of the harbour."): BusinessContextSnapshot => ({
+    ...demoSnapshot,
+    displayName: "Sample Realty",
+    receptionists: [{
+      id: listingId, name: "100 Sample Street", description: "", isDefault: true, status: "active", listed: true, order: 0, knowledgeScope: "audience",
+      greeting: "Hello.", voiceInstructions: "", smsInstructions: "", chatInstructions: "", bookingPolicy: "", bookingMode: "instant", transferPolicy: { mode: "never" }, snippetIds: [],
+      location: { address, summary, ...(listing ? { listing } : {}) },
+    }],
+  });
+  const view = (listing: Record<string, unknown> | undefined, listings = true) => snapshotForReceptionist(stored(listing), listingId, { listings });
+  const prompts = (snapshot: BusinessContextSnapshot) => ({
+    chat: buildAgentInstructions(snapshot, "web_chat"),
+    backend: buildAgentInstructions(snapshot, "voice"),
+    live: buildLiveInstructions(snapshot, callStart),
+    browserCall: buildLiveInstructions(snapshot, callStart, "web_voice"),
+  });
+  const line = "Listing details: for sale, asking price CAD 1,250,000, 2 bedrooms, 2 bathrooms, 812.5 square feet of living area, built in 2016, MLS® number R0000001.";
+
+  it("gives the details as one line under the Location line, ahead of About this listing, in all four prompts", () => {
+    for (const instructions of Object.values(prompts(view(details)))) {
+      expect(instructions).toContain(`Location: Unit 1504, 100 Sample Street, Vancouver, BC V6C 0A1, Canada.\n\n${line}\n\nAbout this listing (`);
+      expect(instructions).toContain("Where the listing is: the Location line and Listing details in the business facts below, and About this listing when there is one, are right about this property.");
+    }
+    const { chat, backend, live } = prompts(view(details));
+    expect(chat).toContain("Answer about the property only from Listing details, About this listing, an FAQ, a knowledge passage or a tool result.");
+    expect(backend).toContain("Answer about the property only from Listing details, About this listing, an FAQ, a knowledge passage or a tool result.");
+    expect(live).toContain("- The Location line, Listing details or About this listing answers it, such as where the property is, its price or what it's like.");
+  });
+
+  it("writes each detail as a person would say it", () => {
+    const chat = (listing: Record<string, unknown>) => buildAgentInstructions(view(listing), "web_chat");
+    expect(chat({ listPrice: 1_250_000.5, listPriceCurrency: "USD", bedroomsTotal: 1, bathroomsTotalInteger: 1 })).toContain("Listing details: asking price USD 1,250,000.50, 1 bedroom, 1 bathroom.");
+    expect(chat({ bedroomsTotal: 0, livingArea: 1_250, livingAreaUnits: "square_meters" })).toContain("Listing details: 0 bedrooms, 1,250 square metres of living area.");
+    expect(chat({ standardStatus: "coming_soon" })).toContain("Listing details: coming soon (not on the market yet).");
+    const words = {
+      active_under_contract: "under contract (an offer is accepted, and backup offers may be taken)",
+      pending: "sale pending (an offer is accepted and it's off the market)",
+      closed: "sold",
+      hold: "on hold (off the market for now)",
+      withdrawn: "withdrawn from the market",
+      expired: "no longer for sale (the listing expired)",
+      canceled: "no longer for sale (the listing was cancelled)",
+    };
+    for (const [standardStatus, said] of Object.entries(words)) expect(chat({ standardStatus, listPrice: 900_000, listPriceCurrency: "CAD" })).toContain(`Listing details: ${said}, asking price CAD 900,000.`);
+  });
+
+  it("goes by the status on a listing, and calls a number the MLS® number as the details do", () => {
+    for (const instructions of Object.values(prompts(view({ ...details, standardStatus: "closed" })))) {
+      expect(instructions).toContain("- The status in Listing details is right about whether the property is for sale. When it says anything but for sale or coming soon, say the property isn't for sale now, as the status puts it, and offer to take their name and number for the agent. Never take or invite an offer on it.");
+      expect(instructions).toContain("- Call a number the MLS® number only when Listing details or About this listing calls it that.");
+      expect(instructions).not.toContain("Call a number the MLS® number only when About this listing calls it that.");
+    }
+    // Without a status there is nothing to go by.
+    expect(buildAgentInstructions(view({ bedroomsTotal: 2 }), "web_chat")).not.toContain("The status in Listing details");
+  });
+
+  it("gives another brand's receptionist its details without the listing rules", () => {
+    for (const instructions of Object.values(prompts(view(details, false)))) {
+      expect(instructions).toContain(`Location: Unit 1504, 100 Sample Street, Vancouver, BC V6C 0A1, Canada.\n\n${line}\n\nAbout this location (`);
+      expect(instructions).toContain("Where you are: the Location line and Listing details in the business facts below, and About this location when there is one, are right about this place.");
+      expect(instructions).not.toContain("The status in Listing details");
+      expect(instructions).not.toContain("You answer for one property");
+    }
+    expect(prompts(view(details, false)).live).toContain("- The Location line, Listing details or About this location answers it, such as where you are or what the place is like.");
+  });
+
+  it("changes nothing for a view without details", () => {
+    for (const listings of [true, false]) {
+      const without = prompts(view(undefined, listings));
+      for (const instructions of Object.values(without)) expect(instructions).not.toMatch(/Listing details/);
+      const { location, ...rest } = view(undefined, listings);
+      expect(prompts({ ...rest, ...(location ? { location: { ...location, listing: {} } } : {}) })).toEqual(without);
+    }
+  });
+});
+
+describe("a receptionist's own opening hours", () => {
+  const storeId = "00000000-0000-4000-8000-0000000000c1";
+  const frontDeskId = "00000000-0000-4000-8000-0000000000c2";
+  // The managed starter FAQ every business gets, filled from the business's hours.
+  const hoursFaq = { id: "starter-hours", title: "When is Maple Family Clinic open?", content: "Maple Family Clinic's hours are: Monday to Thursday 9 AM to 5 PM, Friday 9 AM to 4 PM. Outside those hours the receptionist still answers and takes a message for the team.", tags: [], priority: 50 };
+  const storeHours = [{ dayOfWeek: 1, openMinutes: 600, closeMinutes: 1080 }, { dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }];
+  const receptionist = (id: string, name: string, overrides: Partial<SnapshotReceptionist> = {}): SnapshotReceptionist => ({
+    id, name, description: "", isDefault: false, status: "active", listed: true, order: 1, knowledgeScope: "all",
+    greeting: `Hello, this is ${name}.`, voiceInstructions: "", smsInstructions: "", chatInstructions: "", bookingPolicy: "", bookingMode: "instant", transferPolicy: { mode: "never" }, snippetIds: ["starter-hours"],
+    ...overrides,
+  });
+  const stored: BusinessContextSnapshot = {
+    ...demoSnapshot,
+    knowledgeSnippets: [hoursFaq],
+    receptionists: [receptionist(frontDeskId, "Front desk", { isDefault: true, order: 0 }), receptionist(storeId, "Store", { hours: storeHours })],
+  };
+  const store = snapshotForReceptionist(stored, storeId, { listings: false });
+  const frontDesk = snapshotForReceptionist(stored, frontDeskId, { listings: false });
+  const rule = "Your opening hours: the Opening hours in the business facts below are your own, not the business's. When someone asks when you're open, or whether you're open on a day, answer by them. When the business summary, an FAQ, a text entry or a knowledge passage gives other opening hours, those are the business's, not yours: never give them as yours.";
+  const hours = "Opening hours (America/Toronto):\nSunday: closed\nMonday: 10:00 AM to 6:00 PM\nTuesday: closed\nWednesday: closed\nThursday: closed\nFriday: closed\nSaturday: 10:00 AM to 2:00 PM";
+
+  it("tells a call its hours are its own, and win over the business's in an FAQ", () => {
+    const instructions = buildLiveInstructions(store, callStart);
+    expect(instructions).toContain(hours);
+    expect(instructions).toContain("When is Maple Family Clinic open?: Maple Family Clinic's hours are: Monday to Thursday");
+    expect(instructions).toContain(rule);
+    expect(instructions.indexOf(rule)).toBeLessThan(instructions.indexOf("Business facts:"));
+  });
+
+  it("gives a chat and the call backend its hours and the same rule, where the FAQ is in their facts too", () => {
+    for (const instructions of [buildAgentInstructions(store, "web_chat"), buildAgentInstructions(store, "voice", { callerPhone: "+14165550134" })]) {
+      expect(instructions).toContain(`Summary: A family clinic offering checkups, follow-ups, and vaccine appointments.\n\n${hours}\n\nServices:`);
+      expect(instructions).toContain("- When is Maple Family Clinic open?: Maple Family Clinic's hours are");
+      expect(instructions).toContain(rule);
+    }
+  });
+
+  it("leaves the prompts as they were for one that keeps the business's hours", () => {
+    for (const instructions of [buildAgentInstructions(frontDesk, "web_chat"), buildAgentInstructions(frontDesk, "voice"), buildLiveInstructions(frontDesk, callStart)]) {
+      expect(instructions).not.toContain("Your opening hours:");
+    }
+    expect(buildAgentInstructions(frontDesk, "web_chat")).not.toContain("Opening hours (");
+    // Hours without the mark are the business's, as in a snapshot from before it.
+    const { ownHours: _ownHours, ...unmarked } = store;
+    expect(buildAgentInstructions(unmarked, "web_chat")).not.toContain("Opening hours (");
+    expect(buildLiveInstructions(unmarked, callStart)).not.toContain("Your opening hours:");
   });
 });

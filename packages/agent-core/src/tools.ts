@@ -22,6 +22,8 @@ import {
   verifyCallerForChange,
   type DomainContext,
   type KnowledgeToolResult,
+  type ReceptionistSearch,
+  type ReceptionistSearchResult,
   type SmsConsentOnFile,
   type UnavailableReason,
 } from "@lobbystack/domain";
@@ -33,6 +35,7 @@ import { z } from "zod";
 
 import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
 import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
+import { createReceptionistSearchTools } from "./receptionistSearch";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
 
 /** Where the conversation happens. Phone calls know the caller's number. */
@@ -111,6 +114,12 @@ export type AgentToolContext = {
    * a shared link goes to be shown under the reply (infoPackages.ts).
    */
   infoPackages?: InfoPackageHooks;
+  /**
+   * Finds the business's other receptionists instead of the database
+   * (findListedReceptionists), as the voice eval does with a scenario's
+   * listings (receptionistSearch.ts).
+   */
+  receptionistSearch?: (search: ReceptionistSearch) => Promise<ReceptionistSearchResult>;
 };
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");
@@ -333,7 +342,9 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
             serviceName,
             date,
             timezone,
+            // The view's hours pick the times to try; the backend checks each against the answering receptionist's.
             hours: snapshot.hours,
+            ...answeredBy,
             ...(Number.isFinite(hour) ? { preferredHour24: hour, preferredMinute: Number.isFinite(minute) ? minute : 0 } : {}),
             ...(context.callId ? { callId: context.callId } : {}),
           }),
@@ -371,7 +382,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           ? await findCallerBooking(domain, { businessId, serviceName: input.serviceName, startsAt, contactPhone })
           : context.callId ? await findCallBooking(domain, { businessId, callId: context.callId, serviceName: input.serviceName, startsAt }) : undefined;
         if (existing) return existing;
-        const opening = await checkOpening(domain, { businessId, serviceName: input.serviceName, startsAt, timezone, ...(context.callId ? { callId: context.callId } : {}) });
+        const opening = await checkOpening(domain, { businessId, serviceName: input.serviceName, startsAt, timezone, ...answeredBy, ...(context.callId ? { callId: context.callId } : {}) });
         if (!opening.ok) return { ok: false, reason: `${opening.reason} Check the service name with getBusinessServices.` };
         if (!opening.available) return { ok: false, reason: UNAVAILABLE_TOOL_MESSAGES[isReason(opening.reason) ? opening.reason : "taken"] };
         const booked = await bookForCaller(domain, {
@@ -381,6 +392,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           timezone,
           contactPhone,
           channel,
+          ...answeredBy,
           ...(input.contactName ? { contactName: input.contactName } : {}),
           ...(input.contactEmail?.trim() ? { contactEmail: input.contactEmail.trim() } : {}),
           ...(context.callId ? { callId: context.callId } : {}),
@@ -517,7 +529,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         execute: async (input) => {
           const start = startTime(input.startsAt);
           if (!start.ok) return start;
-          const result = await rescheduleForCaller(domain, { businessId, callerPhone, ...input, startsAt: start.startsAt });
+          const result = await rescheduleForCaller(domain, { businessId, callerPhone, ...input, startsAt: start.startsAt, ...answeredBy });
           return !result.ok && "unavailableReason" in result && isReason(result.unavailableReason) ? { ok: false, reason: UNAVAILABLE_TOOL_MESSAGES[result.unavailableReason] } : result;
         },
       });
@@ -602,6 +614,8 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // A website chat that runs a survey saves each answer as the visitor gives it.
   if (channel === "web_chat" && context.surveyChat) Object.assign(tools, createSurveyChatTools({ domain, businessId, conversationId, chat: context.surveyChat }));
   Object.assign(tools, createInfoPackageTools(context));
+  // More listed receptionists than the prompt names: the rest are found when someone asks for one.
+  Object.assign(tools, createReceptionistSearchTools(context));
 
   const callControl = context.callControl;
   const transfer = context.intakeOnly ? undefined : callControl?.transfer?.bind(callControl);

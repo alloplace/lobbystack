@@ -57,6 +57,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     address: { line1: "123 Main St", line2: null, city: "Toronto", region: "ON", postalCode: "M5V 2T6", countryCode: "CA" },
     addressUnit: null,
     showMap: true,
+    listing: null,
     phone: "+16045550188",
     email: null,
     websiteUrl: null,
@@ -142,6 +143,34 @@ describe("a receptionist's page", () => {
 
     mocks.requestHeaders = new Headers({ "x-lobbystack-locale": "fr", "x-lobbystack-locale-source": "header" });
     expect(await render()).toContain('<span class="block">Unité 1504</span>');
+  });
+
+  it("shows a listing's details in a card first, and describes the listing for search engines", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page({ ...LOCATED, listing: { standardStatus: "closed", listPrice: 1250000, listPriceCurrency: "CAD", bedroomsTotal: 2, livingArea: 812.5, livingAreaUnits: "square_feet", listingId: "R0000001" } }));
+    const html = await render();
+    expect(html).toContain('<section aria-label="Listing details, hours, services and location"');
+    expect(html).toContain('<h2 id="profile-listing"');
+    const rows = [...html.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map((match) => `${match[1]}: ${match[2]}`);
+    // The listing's rows, then the hours' closed days, the only other rows with plain text.
+    expect(rows).toEqual(["Status: Sold", "Asking price: CA$1,250,000", "Bedrooms: 2", "Living area: 812.5 sq ft", "MLS® number: R0000001", "Saturday: Closed", "Sunday: Closed"]);
+    // The card comes before the hours.
+    expect(html.indexOf('id="profile-listing"')).toBeLessThan(html.indexOf('id="profile-hours"'));
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g)].map((match) => JSON.parse(match[1]!));
+    expect(scripts.map((data) => data["@type"])).toEqual(["LocalBusiness", "RealEstateListing"]);
+    expect(scripts[1]).toMatchObject({ name: "Kitsilano clinic", url: "https://app.example.com/profile/acme-dental/kitsilano", identifier: "R0000001", offers: { price: 1250000, priceCurrency: "CAD", availability: "https://schema.org/SoldOut" } });
+
+    mocks.requestHeaders = new Headers({ "x-lobbystack-locale": "fr", "x-lobbystack-locale-source": "header" });
+    const french = await render();
+    expect(french).toContain(">Détails de l&#x27;annonce</h2>");
+    expect(french).toContain(">Vendue</dd>");
+  });
+
+  it("shows no listing card, and no listing search data, without details", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page(LOCATED));
+    const html = await render();
+    expect(html).not.toContain("profile-listing");
+    expect(html).not.toContain("RealEstateListing");
+    expect(html).toContain('<section aria-label="Hours, services and location"');
   });
 
   it("leaves the search engines' business summary to the business page", async () => {

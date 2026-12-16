@@ -57,9 +57,15 @@ const sharedReceptionistSettings = ["summary", "regenerate_summary", "recording_
  */
 const receptionistLocation = apiReceptionistLocationUpdateSchema.nullable().optional();
 
-/** A receptionist besides the default one: who it is, its own settings and its location. Its id isn't known in a manifest, so it can't copy another. */
+/**
+ * A receptionist besides the default one: who it is, its own settings, its
+ * location and its own opening hours, which replace its whole week, as PATCH
+ * /receptionists/{receptionist_id}/hours does; an empty list gives it the
+ * business's again. Its id isn't known in a manifest, so it can't copy another.
+ */
 const receptionistEntry = apiReceptionistCreateSchema.omit({ copy_from_id: true }).extend({
   location: receptionistLocation,
+  hours: z.array(hoursWindow).max(28).optional(),
   settings: apiReceptionistUpdateSchema.superRefine((settings, context) => {
     for (const field of sharedReceptionistSettings) {
       if (settings[field] !== undefined) context.addIssue({ code: "custom", path: [field], message: "It's the business's, shared by every receptionist, so it goes in receptionist instead." });

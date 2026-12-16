@@ -52,6 +52,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     address: { line1: "123 Main St", line2: null, city: "Toronto", region: "ON", postalCode: "M5V 2T6", countryCode: "CA" },
     addressUnit: null,
     showMap: true,
+    listing: null,
     phone: "+14165550123",
     email: "hello@acmedental.example",
     websiteUrl: "https://www.acmedental.example",

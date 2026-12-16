@@ -147,6 +147,31 @@ describe.skipIf(!client)("a receptionist's location in the v1 API", () => {
     });
   });
 
+  it("saves a listing's details with the address, gives them back, clears them with null, and names list_price_currency when a price has none", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const caller = keyOf(maple);
+      const details = { list_price: 1_250_000, list_price_currency: "CAD", standard_status: "active" as const, bedrooms_total: 2, bathrooms_total_integer: 2, living_area: 812.5, living_area_units: "square_feet" as const, year_built: 2016, listing_id: "R0000001" };
+
+      const saved = await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { street_number: "100", street_name: "Sample Street", city: "Vancouver", country_code: "CA", ...details, list_price_currency: "cad" }));
+      expect(apiReceptionistLocationSchema.parse(saved)).toEqual(saved);
+      expect(saved).toMatchObject(details);
+      expect(await api(tx, (context) => getReceptionistLocationForApi(context, caller, maple.leasingId))).toEqual(saved);
+      expect((await auditOf(tx, maple, "api.receptionist_location.saved"))[0]!.payload).toMatchObject({ fields: expect.arrayContaining(["listPrice", "listPriceCurrency", "standardStatus", "listingId"]) });
+
+      // A status alone changes, and the rest stays; null clears a price with its currency.
+      const sold = await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { standard_status: "closed", list_price: null }));
+      expect(sold).toMatchObject({ ...details, standard_status: "closed", list_price: null, list_price_currency: null, street_name: "Sample Street" });
+
+      expect(await refused(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { list_price: 900_000 }))).toEqual({
+        status: 400, code: "invalid_request", message: "Choose the asking price's currency, such as CAD.", details: [{ path: "list_price_currency", message: "Choose the asking price's currency, such as CAD.", code: "price_currency" }],
+      });
+      expect(await refused(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { living_area: 60, living_area_units: null }))).toMatchObject({ status: 400, details: [{ path: "living_area_units", code: "area_units" }] });
+      // A location of only a listing's details has no address.
+      expect(await refused(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.mainId, { bedrooms_total: 2, country_code: "CA" }))).toMatchObject({ status: 400, details: [{ code: "ungrounded" }] });
+    });
+  });
+
   it("shows each receptionist's location on GET /receptionists and GET /receptionists/{receptionist_id}", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);

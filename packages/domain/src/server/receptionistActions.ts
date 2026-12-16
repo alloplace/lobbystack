@@ -98,11 +98,13 @@ export function candidateStartTimes(input: { date: string; timezone: string; hou
  * A day's open times for a service, nearest the preferred time first. A
  * service linked to a scheduler takes the scheduler's times, whatever
  * LobbyStack's hours say, and says where it books (bookedIn) and whether its
- * booking needs the caller's email address.
+ * booking needs the caller's email address. `hours` are the answering view's,
+ * which pick the times to try; each is checked against the hours of
+ * `receptionistId`, its own when it has them.
  */
 export async function findOpenings(
   context: DomainContext,
-  input: { businessId: string; serviceName: string; date: string; timezone: string; hours: HoursWindow[]; preferredHour24?: number; preferredMinute?: number; limit?: number; callId?: string },
+  input: { businessId: string; serviceName: string; date: string; timezone: string; hours: HoursWindow[]; preferredHour24?: number; preferredMinute?: number; limit?: number; callId?: string; receptionistId?: string | undefined },
 ) {
   const service = await resolveActiveService(context, input.businessId, input.serviceName);
   if (!service) return { ok: false as const, reason: "Service is not available." };
@@ -124,23 +126,23 @@ export async function findOpenings(
   };
 }
 
-async function lobbyStackOpenings(context: DomainContext, input: { businessId: string; serviceId: string; durationMinutes: number; date: string; timezone: string; hours: HoursWindow[]; limit: number; preferredMinutes?: number }): Promise<{ openings: string[]; reason?: NoOpeningsReason }> {
+async function lobbyStackOpenings(context: DomainContext, input: { businessId: string; serviceId: string; durationMinutes: number; date: string; timezone: string; hours: HoursWindow[]; limit: number; preferredMinutes?: number; receptionistId?: string | undefined }): Promise<{ openings: string[]; reason?: NoOpeningsReason }> {
   const candidates = candidateStartTimes({ date: input.date, timezone: input.timezone, hours: input.hours, durationMinutes: input.durationMinutes, ...(input.preferredMinutes !== undefined ? { preferredMinutes: input.preferredMinutes } : {}) });
   const openings: string[] = [];
   // Scan the whole day, nearest first, and stop once there are enough openings.
   for (let index = 0; index < candidates.length && openings.length < input.limit; index += OPENING_CHECK_BATCH) {
     const batch = candidates.slice(index, index + OPENING_CHECK_BATCH);
-    const available = await Promise.all(batch.map(async (startsAt) => (await findAvailability(context, { businessId: input.businessId, serviceId: input.serviceId, startsAt, timezone: input.timezone })).length > 0));
+    const available = await Promise.all(batch.map(async (startsAt) => (await findAvailability(context, { businessId: input.businessId, serviceId: input.serviceId, startsAt, timezone: input.timezone, receptionistId: input.receptionistId })).length > 0));
     for (const [position, startsAt] of batch.entries()) if (available[position] && openings.length < input.limit) openings.push(startsAt);
   }
   if (openings.length) return { openings };
-  return { openings, reason: await noOpeningsReason(context, { businessId: input.businessId, serviceId: input.serviceId, date: input.date, timezone: input.timezone, hours: input.hours, firstCandidate: candidates[0] }) };
+  return { openings, reason: await noOpeningsReason(context, { businessId: input.businessId, serviceId: input.serviceId, date: input.date, timezone: input.timezone, hours: input.hours, firstCandidate: candidates[0], receptionistId: input.receptionistId }) };
 }
 
 /** Why a day has no openings. "no_times_left" means every start time that day has passed. */
 export type NoOpeningsReason = UnavailableReason | "no_times_left";
 
-async function noOpeningsReason(context: DomainContext, input: { businessId: string; serviceId: string; date: string; timezone: string; hours: HoursWindow[]; firstCandidate: string | undefined }): Promise<NoOpeningsReason> {
+async function noOpeningsReason(context: DomainContext, input: { businessId: string; serviceId: string; date: string; timezone: string; hours: HoursWindow[]; firstCandidate: string | undefined; receptionistId?: string | undefined }): Promise<NoOpeningsReason> {
   if (!input.hours.length) return "no_hours";
   const day = DateTime.fromISO(`${input.date}T00:00:00`, { zone: input.timezone });
   if (day.isValid && !input.hours.some((window) => window.dayOfWeek === day.weekday % 7)) return "closed_day";
@@ -148,16 +150,16 @@ async function noOpeningsReason(context: DomainContext, input: { businessId: str
   // The time nearest the caller's preference explains the day. Later times can
   // fail for another reason, such as a closure, so a taken first time doesn't
   // mean the whole day is booked.
-  return (await checkAvailability(context, { businessId: input.businessId, serviceId: input.serviceId, startsAt: input.firstCandidate, timezone: input.timezone })).reason ?? "taken";
+  return (await checkAvailability(context, { businessId: input.businessId, serviceId: input.serviceId, startsAt: input.firstCandidate, timezone: input.timezone, receptionistId: input.receptionistId })).reason ?? "taken";
 }
 
 export async function checkOpening(
   context: DomainContext,
-  input: { businessId: string; serviceName: string; startsAt: string; timezone: string; callId?: string },
+  input: { businessId: string; serviceName: string; startsAt: string; timezone: string; callId?: string; receptionistId?: string | undefined },
 ) {
   const service = await resolveActiveService(context, input.businessId, input.serviceName);
   if (!service) return { ok: false as const, reason: "Service is not available." };
-  const { slots, reason } = await checkAvailability(context, { businessId: input.businessId, serviceId: service.id, startsAt: input.startsAt, timezone: input.timezone });
+  const { slots, reason } = await checkAvailability(context, { businessId: input.businessId, serviceId: service.id, startsAt: input.startsAt, timezone: input.timezone, receptionistId: input.receptionistId });
   if (input.callId) await recordCallSchedulingProgress(context, { businessId: input.businessId, callId: input.callId, serviceName: service.name, startsAt: input.startsAt });
   return slots.length
     ? { ok: true as const, serviceName: service.name, available: true as const }
@@ -207,7 +209,7 @@ export async function findCallBooking(context: DomainContext, input: { businessI
 
 export async function bookForCaller(
   context: DomainContext,
-  input: { businessId: string; serviceName: string; startsAt: string; timezone: string; contactPhone: string; contactName?: string; contactEmail?: string; channel: ReceptionistChannel; callId?: string },
+  input: { businessId: string; serviceName: string; startsAt: string; timezone: string; contactPhone: string; contactName?: string; contactEmail?: string; channel: ReceptionistChannel; callId?: string; receptionistId?: string | undefined },
 ) {
   const distinctId = getPostHogDistinctIdForBusinessSystem(input.businessId);
   // The call the booking was made on, so its events show with the call's.
@@ -225,6 +227,7 @@ export async function bookForCaller(
       timezone: input.timezone,
       contactPhone: input.contactPhone,
       sourceChannel: input.channel,
+      receptionistId: input.receptionistId,
       ...(input.callId ? { callId: input.callId } : {}),
       ...(input.contactName ? { contactName: input.contactName } : {}),
       ...(input.contactEmail ? { contactEmail: input.contactEmail } : {}),
@@ -325,13 +328,13 @@ export async function recordTextConsentForCaller(
 
 export async function rescheduleForCaller(
   context: DomainContext,
-  input: { businessId: string; callerPhone: string; appointmentId: string; startsAt: string; verificationId?: string; finalConfirmation: boolean },
+  input: { businessId: string; callerPhone: string; appointmentId: string; startsAt: string; verificationId?: string; finalConfirmation: boolean; receptionistId?: string | undefined },
 ) {
   if (!input.finalConfirmation) return { ok: false as const, reason: "Final confirmation is required." };
   if (!input.verificationId) return { ok: false as const, reason: "The appointment change verification is required." };
   let result: Awaited<ReturnType<typeof rescheduleAppointmentForCaller>>;
   try {
-    result = await rescheduleAppointmentForCaller(context, { businessId: input.businessId, appointmentId: input.appointmentId, callerPhone: input.callerPhone, startsAt: input.startsAt, verificationId: input.verificationId });
+    result = await rescheduleAppointmentForCaller(context, { businessId: input.businessId, appointmentId: input.appointmentId, callerPhone: input.callerPhone, startsAt: input.startsAt, verificationId: input.verificationId, receptionistId: input.receptionistId });
   } catch (error) {
     // The new time isn't bookable: say why, and keep the verification for another try.
     const unavailable = unavailableReasonOf(error);

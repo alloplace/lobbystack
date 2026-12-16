@@ -158,12 +158,16 @@
     "listingSummaryTokens": "Tekst „O ovom oglasu“ je predugačak za pozive. Skratite ga i sačuvajte ponovo.",
     "invalid": "Proverite polja i pokušajte ponovo.",
     "generic": "Nije uspelo. Pokušajte ponovo za trenutak.",
-    "withErrorId": "{{message}} ID greške: {{errorId}}"
+    "withErrorId": "{{message}} ID greške: {{errorId}}",
+    "locationPriceCurrency": "Izaberite valutu tražene cene.",
+    "locationAreaUnits": "Izaberite kvadratne stope ili kvadratne metre za stambenu površinu.",
+    "invalidHours": "Proverite radno vreme: svako zatvaranje mora biti posle otvaranja, bez preklapanja.",
+    "defaultHours": "Podrazumevani recepcioner zadržava radno vreme firme. Izmenite ga u AI podešavanjima."
   },
   "editor": {
     "editTitle": "Izmena: {{name}}",
     "addTitle": "Dodajte recepcionera",
-    "editDescription": "Njegovo ime, lokacija, stranica, jezik i znanje. Pozdrav, zakazivanje i uputstva su u AI podešavanjima.",
+    "editDescription": "Njegovo ime, lokacija, radno vreme, stranica, jezik i znanje. Pozdrav, zakazivanje i uputstva su u AI podešavanjima.",
     "addDescription": "Novi recepcioner preuzima pozdrav, zakazivanje, preusmeravanje i uputstva drugog recepcionera. Možete ih promeniti u AI podešavanjima.",
     "name": "Ime",
     "nameHint": "Posetioci ga vide kada biraju s kim će razgovarati, na primer Klinika Kitsilano ili Naplata.",
@@ -190,7 +194,37 @@
       "summaryHint": "Njegovi četovi i pozivi čitaju ovo pre svega ostalog, i može da ponovi bilo koji deo pozivaocima i posetiocima.",
       "summaryCount": "{{used}} od {{max}} znakova",
       "updated": "ažurirano {{date}}",
-      "duplicate": "{{name}} već ima ovu adresu. Ipak možete da sačuvate."
+      "duplicate": "{{name}} već ima ovu adresu. Ipak možete da sačuvate.",
+      "listing": {
+        "title": "Detalji oglasa",
+        "hint": "Ono što kupci prvo pitaju. Njegovi četovi i pozivi ih daju onako kako su uneti, a njegova stranica ih prikazuje.",
+        "standardStatus": "Status",
+        "noStatus": "Nije postavljeno",
+        "listPrice": "Tražena cena",
+        "listPriceCurrency": "Valuta",
+        "chooseCurrency": "Izaberite valutu",
+        "bedroomsTotal": "Spavaće sobe",
+        "bathroomsTotalInteger": "Kupatila",
+        "livingArea": "Stambena površina",
+        "livingAreaUnits": "Jedinica površine",
+        "yearBuilt": "Godina izgradnje",
+        "listingId": "MLS® broj"
+      },
+      "statuses": {
+        "coming_soon": "Uskoro u prodaji",
+        "active": "U prodaji",
+        "active_under_contract": "Pod ugovorom",
+        "pending": "Prodaja u toku",
+        "closed": "Prodato",
+        "hold": "Na čekanju",
+        "withdrawn": "Povučeno sa tržišta",
+        "expired": "Isteklo",
+        "canceled": "Otkazano"
+      },
+      "areaUnits": {
+        "square_feet": "Kvadratne stope",
+        "square_meters": "Kvadratni metri"
+      }
     },
     "locationIssues": {
       "country": "Izaberite zemlju u kojoj se nalazi.",
@@ -201,7 +235,27 @@
       "postalCode": "Unesite kanadski poštanski broj, na primer V6C 0A1.",
       "zipCode": "Unesite ZIP kod, na primer 98101 ili 98101-1234.",
       "summaryTokens": "Ovo je predugačko za pozive. Skratite tekst.",
-      "listingAddress": "Oglasu je potrebna adresa: unesite ulicu, grad ili poštanski broj."
+      "listingAddress": "Oglasu je potrebna adresa: unesite ulicu, grad ili poštanski broj.",
+      "priceCurrency": "Izaberite valutu tražene cene.",
+      "areaUnits": "Izaberite kvadratne stope ili kvadratne metre.",
+      "ranges": {
+        "listPrice": "Unesite traženu cenu veću od 0.",
+        "bedroomsTotal": "Unesite ceo broj od 0 do 99.",
+        "bathroomsTotalInteger": "Unesite ceo broj od 0 do 99.",
+        "livingArea": "Unesite stambenu površinu veću od 0.",
+        "yearBuilt": "Unesite godinu od 1000 do 2100."
+      }
+    },
+    "hours": {
+      "title": "Radno vreme",
+      "hint": "Njegovi četovi i pozivi daju ovo radno vreme, a pozivaoci zakazuju u okviru njega.",
+      "business": "Isto kao firma",
+      "businessNotSet": "Još nije podešeno",
+      "own": "Sopstveno radno vreme",
+      "default": "Podrazumevani recepcioner odgovara u ime firme, pa zadržava radno vreme firme.",
+      "defaultLink": "Izmenite ga u AI podešavanjima",
+      "invalid": "Proverite dan {{day}}: svako zatvaranje mora biti posle otvaranja, bez preklapanja.",
+      "closed": "Otvorite ga bar jednog dana ili izaberite Isto kao firma. Da prestane da odgovara, pauzirajte ga."
     },
     "handle": "Adresa stranice",
     "handleDefault": "Podrazumevani recepcioner odgovara na samoj stranici firme.",
@@ -218,7 +272,7 @@
     "listedDefault": "Podrazumevani recepcioner je uvek naveden.",
     "listedHint": "Posetioci stranice firme mogu da ga izaberu. Njegova stranica, brojevi telefona i QR linkovi rade u svakom slučaju.",
     "copyFrom": "Kopiraj podešavanja od",
-    "copyFromHint": "Njegov pozdrav, zakazivanje, preusmeravanje i uputstva, nikada njegova lokacija.",
+    "copyFromHint": "Njegov pozdrav, zakazivanje, preusmeravanje i uputstva, nikada njegova lokacija ni radno vreme.",
     "saving": "Čuva se…",
     "save": "Sačuvaj izmene",
     "adding": "Dodaje se…",

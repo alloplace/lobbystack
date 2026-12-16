@@ -12,8 +12,8 @@ PostgreSQL is the durable source of truth. `packages/db` owns schema, migrations
 
 OpenAI hosts call audio, so LobbyStack's runtimes only handle call setup and the agent's work:
 
-1. The admin and worker compile structured facts and indexed knowledge into a business context snapshot.
-2. The admin loads that snapshot once when a call starts, records the call, and gives GPT-Live the business's instructions.
+1. The admin and worker compile structured facts and indexed knowledge into a business context snapshot. Since fork PR #317, on `develop/locations`, each refresh also stores each active receptionist's view of it, and its default's, in `receptionist_context_snapshots`, so a business with many receptionists doesn't load every receptionist for one call ([its own snapshot](../features/receptionists.md#each-receptionist-reads-its-own-snapshot)).
+2. The admin loads the answering receptionist's view once when a call starts, records the call, and gives GPT-Live the business's instructions.
 3. The worker connects to the session and answers GPT-Live's delegated requests with the agent core.
 4. Booking, message capture, and call state go through `packages/domain` against PostgreSQL.
 5. Durable side effects enter the PostgreSQL outbox, and the worker dispatches them.

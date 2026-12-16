@@ -158,12 +158,16 @@
     "listingSummaryTokens": "«Acerca de este anuncio» es demasiado largo para las llamadas. Acórtelo y guarde de nuevo.",
     "invalid": "Revise los campos e inténtelo de nuevo.",
     "generic": "No funcionó. Inténtelo de nuevo en un momento.",
-    "withErrorId": "{{message}} ID del error: {{errorId}}"
+    "withErrorId": "{{message}} ID del error: {{errorId}}",
+    "locationPriceCurrency": "Elija la moneda del precio solicitado.",
+    "locationAreaUnits": "Elija pies cuadrados o metros cuadrados para la superficie habitable.",
+    "invalidHours": "Revise el horario de atención: cada hora de cierre debe ir después de su apertura, sin superponerse.",
+    "defaultHours": "La recepcionista predeterminada mantiene el horario de atención del negocio. Cámbielo en Ajustes de IA."
   },
   "editor": {
     "editTitle": "Editar {{name}}",
     "addTitle": "Agregar una recepcionista",
-    "editDescription": "Su nombre, ubicación, página, idioma y conocimiento. El saludo, las reservas y las instrucciones están en Ajustes de IA.",
+    "editDescription": "Su nombre, ubicación, horario, página, idioma y conocimiento. El saludo, las reservas y las instrucciones están en Ajustes de IA.",
     "addDescription": "Una recepcionista nueva empieza con el saludo, las reservas, la transferencia y las instrucciones de otra. Puede cambiarlos en Ajustes de IA.",
     "name": "Nombre",
     "nameHint": "Los visitantes lo ven al elegir con quién hablar, por ejemplo Clínica Kitsilano o Facturación.",
@@ -190,7 +194,37 @@
       "summaryHint": "Sus chats y llamadas leen esto antes que todo lo demás, y puede repetir cualquier parte a quienes llaman y a los visitantes.",
       "summaryCount": "{{used}} de {{max}} caracteres",
       "updated": "actualizado el {{date}}",
-      "duplicate": "{{name}} ya tiene esta dirección. Puede guardar de todos modos."
+      "duplicate": "{{name}} ya tiene esta dirección. Puede guardar de todos modos.",
+      "listing": {
+        "title": "Detalles del anuncio",
+        "hint": "Lo primero que preguntan los compradores. Sus chats y llamadas los dan tal como se escriben, y su página los muestra.",
+        "standardStatus": "Estado",
+        "noStatus": "Sin definir",
+        "listPrice": "Precio solicitado",
+        "listPriceCurrency": "Moneda",
+        "chooseCurrency": "Elija una moneda",
+        "bedroomsTotal": "Dormitorios",
+        "bathroomsTotalInteger": "Baños",
+        "livingArea": "Superficie habitable",
+        "livingAreaUnits": "Unidad de superficie",
+        "yearBuilt": "Año de construcción",
+        "listingId": "Número MLS®"
+      },
+      "statuses": {
+        "coming_soon": "Próximamente",
+        "active": "En venta",
+        "active_under_contract": "Bajo contrato",
+        "pending": "Venta pendiente",
+        "closed": "Vendido",
+        "hold": "En pausa",
+        "withdrawn": "Retirado del mercado",
+        "expired": "Vencido",
+        "canceled": "Cancelado"
+      },
+      "areaUnits": {
+        "square_feet": "Pies cuadrados",
+        "square_meters": "Metros cuadrados"
+      }
     },
     "locationIssues": {
       "country": "Elija el país donde está.",
@@ -201,7 +235,27 @@
       "postalCode": "Use un código postal canadiense, como V6C 0A1.",
       "zipCode": "Use un código ZIP, como 98101 o 98101-1234.",
       "summaryTokens": "Es demasiado largo para las llamadas. Acórtelo.",
-      "listingAddress": "Un anuncio necesita su dirección: indique la calle, la ciudad o el código postal."
+      "listingAddress": "Un anuncio necesita su dirección: indique la calle, la ciudad o el código postal.",
+      "priceCurrency": "Elija la moneda del precio solicitado.",
+      "areaUnits": "Elija pies cuadrados o metros cuadrados.",
+      "ranges": {
+        "listPrice": "Indique un precio solicitado mayor que 0.",
+        "bedroomsTotal": "Use un número entero de 0 a 99.",
+        "bathroomsTotalInteger": "Use un número entero de 0 a 99.",
+        "livingArea": "Indique una superficie habitable mayor que 0.",
+        "yearBuilt": "Use un año de 1000 a 2100."
+      }
+    },
+    "hours": {
+      "title": "Horario de atención",
+      "hint": "Sus chats y llamadas dan este horario, y quienes llaman reservan dentro de él.",
+      "business": "El mismo que el negocio",
+      "businessNotSet": "Sin definir todavía",
+      "own": "Su propio horario",
+      "default": "La recepcionista predeterminada responde por el negocio, así que mantiene el horario de atención del negocio.",
+      "defaultLink": "Cambiarlo en Ajustes de IA",
+      "invalid": "Revise el {{day}}: cada hora de cierre debe ir después de su apertura, sin superponerse.",
+      "closed": "Ábrala al menos un día o elija El mismo que el negocio. Para que deje de responder, páusela."
     },
     "handle": "Dirección de la página",
     "handleDefault": "La recepcionista predeterminada responde en la propia página del negocio.",
@@ -218,7 +272,7 @@
     "listedDefault": "La recepcionista predeterminada siempre aparece.",
     "listedHint": "Los visitantes de la página del negocio pueden elegirla. Su propia página, sus números de teléfono y sus enlaces QR funcionan en cualquier caso.",
     "copyFrom": "Copiar los ajustes de",
-    "copyFromHint": "Su saludo, reservas, transferencia e instrucciones, nunca su ubicación.",
+    "copyFromHint": "Su saludo, reservas, transferencia e instrucciones, nunca su ubicación ni su horario.",
     "saving": "Guardando…",
     "save": "Guardar cambios",
     "adding": "Agregando…",

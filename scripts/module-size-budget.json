@@ -32,7 +32,7 @@
     "apps/admin/src/components/live-upgrade-plan-provider.tsx#LiveUpgradePlanProvider": 175,
     "apps/admin/src/components/onboarding-plan-surface.tsx#OnboardingPlanSurface": 300,
     "apps/admin/src/components/phone-number-chooser.tsx#PhoneNumberChooser": 300,
-    "apps/admin/src/components/public-profile/profile-page.tsx#ProfilePage": 250,
+    "apps/admin/src/components/public-profile/profile-page.tsx#ProfilePage": 225,
     "apps/admin/src/components/qr-code/qr-links.tsx#QrLinksCard": 275,
     "apps/admin/src/components/receptionists/receptionist-multi-select.tsx#ReceptionistMultiSelect": 250,
     "apps/admin/src/components/receptionists/receptionist-select.tsx#ReceptionistSelect": 275,

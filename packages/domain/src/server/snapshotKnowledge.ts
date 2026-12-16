@@ -2,17 +2,20 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { businessPublicProfiles, knowledgeDocuments, knowledgeSnippets, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
 import {
+  listingDetailsOf,
   locationAddress,
   normalizeBookingMode,
   normalizeRuntimeLocale,
   normalizeTransferMode,
   MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST,
   MAX_SNIPPETS_PER_RECEPTIONIST,
+  type HoursWindow,
   type KnowledgeSnippet,
   type PublicProfileAddress,
   type ReceptionistKnowledgeScope,
   type ReceptionistLocationFields,
   type SnapshotKnowledgeDocument,
+  type SnapshotLocation,
   type SnapshotReceptionist,
 } from "@lobbystack/shared";
 
@@ -117,11 +120,16 @@ export function snapshotBusinessAddress(page: typeof businessPublicProfiles.$inf
   return { businessAddress: { line1: page.addressLine1, line2: page.addressLine2, city: page.city, region: page.region, postalCode: page.postalCode, countryCode: page.countryCode } };
 }
 
+/** A receptionist's page while the business page is published: the business page for the default receptionist, a handle under it for another; undefined otherwise. */
+export function receptionistPageUrlOf(row: { isDefault: boolean; handle: string | null }, publicPageUrl: string | undefined): string | undefined {
+  if (!publicPageUrl) return undefined;
+  return row.isDefault ? publicPageUrl : row.handle ? `${publicPageUrl}/${row.handle}` : undefined;
+}
+
 /** A receptionist as the snapshot keeps it, its instructions written out as calls read them, with its own location when it has one. */
-export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: string; timezone: string; publicPageUrl?: string | undefined; snippetIds: string[]; surveyId?: string | undefined; infoPackageIds?: string[] | undefined; location?: ReceptionistLocationFields | undefined }): SnapshotReceptionist {
+export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: string; timezone: string; publicPageUrl?: string | undefined; snippetIds: string[]; surveyId?: string | undefined; infoPackageIds?: string[] | undefined; location?: ReceptionistLocationFields | undefined; hours?: HoursWindow[] | undefined }): SnapshotReceptionist {
   const locale = normalizeRuntimeLocale(row.locale);
-  // The default receptionist's page is the business page; another's is a handle under it.
-  const pageUrl = input.publicPageUrl ? (row.isDefault ? input.publicPageUrl : row.handle ? `${input.publicPageUrl}/${row.handle}` : undefined) : undefined;
+  const pageUrl = receptionistPageUrlOf(row, input.publicPageUrl);
   return {
     id: row.id,
     name: row.name,
@@ -150,6 +158,14 @@ export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: st
     ...(input.surveyId && !row.isDefault ? { surveyId: input.surveyId } : {}),
     // Every receptionist, the default too, may offer info packages.
     ...(input.infoPackageIds?.length ? { infoPackageIds: input.infoPackageIds } : {}),
-    ...(input.location ? { location: { address: locationAddress(input.location), ...(input.location.summary ? { summary: input.location.summary } : {}) } } : {}),
+    ...(input.location ? { location: snapshotLocationOf(input.location) } : {}),
+    // The default answers for the business, by its hours, so rows it kept from before stay unused.
+    ...(input.hours?.length && !row.isDefault ? { hours: input.hours } : {}),
   };
+}
+
+/** A receptionist's own location as the snapshot keeps it: the address in the page's shape, its summary and its listing details, when it has them. */
+function snapshotLocationOf(location: ReceptionistLocationFields): SnapshotLocation {
+  const listing = listingDetailsOf(location);
+  return { address: locationAddress(location), ...(location.summary ? { summary: location.summary } : {}), ...(listing ? { listing } : {}) };
 }

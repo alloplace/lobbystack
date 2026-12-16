@@ -19,6 +19,8 @@ import { loadBusinessPlanLimits } from "./usage";
 import { resolveSmsSender } from "./smsSender";
 import { addWebsiteImportRulesInTransaction, applyWebsiteRulesInTransaction, setKnowledgeArticleAudienceInTransaction, type KnowledgeAudienceChoice, type WebsiteImportRule } from "./knowledgeAudience";
 import { loadArchivedListings, loadReceptionistLocationsInTransaction } from "./receptionistLocations";
+import { loadReceptionistHoursInTransaction } from "./receptionistHours";
+import { storeReceptionistViews } from "./receptionistSnapshots";
 import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotBusinessAddress, snapshotReceptionistOf } from "./snapshotKnowledge";
 import { loadSnapshotSurveys } from "./surveys/surveySnapshot";
 import { loadSnapshotInfoPackages } from "./infoPackages/snapshot";
@@ -884,7 +886,8 @@ export async function refreshBusinessSnapshot(
     const running = await loadSnapshotSurveys(tx, { businessId: input.businessId, receptionistIds: profiles.filter((row) => !row.isDefault).map((row) => row.id) });
     const packages = await loadSnapshotInfoPackages(tx, { businessId: input.businessId, receptionistIds: profiles.map((row) => row.id) });
     const locations = await loadReceptionistLocationsInTransaction(tx, { businessId: input.businessId, receptionistIds: profiles.map((row) => row.id) });
-    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [], surveyId: running.byReceptionist.get(row.id), infoPackageIds: packages.byReceptionist.get(row.id), location: locations.get(row.id) }));
+    const ownHours = await loadReceptionistHoursInTransaction(tx, { businessId: input.businessId, receptionistIds: profiles.filter((row) => !row.isDefault).map((row) => row.id) });
+    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [], surveyId: running.byReceptionist.get(row.id), infoPackageIds: packages.byReceptionist.get(row.id), location: locations.get(row.id), hours: ownHours.get(row.id) }));
     const archivedReceptionists = listings ? await loadArchivedListings(tx, input.businessId) : [];
     const version = `${Date.now()}`;
     builtSnapshot = buildBusinessContextSnapshot({
@@ -950,6 +953,7 @@ export async function refreshBusinessSnapshot(
     });
     return version;
   });
+  if (builtSnapshot) await storeReceptionistViews(context, { businessId: input.businessId, snapshot: builtSnapshot, listings });
   if (context.snapshotCache && builtSnapshot) {
     await context.snapshotCache.set(input.businessId, builtSnapshot).catch(() => undefined);
   }

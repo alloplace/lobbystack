@@ -10,6 +10,7 @@ export default defineConfig({
       "@lobbystack/agent-core": `${root}/packages/agent-core/src/index.ts`,
       "@lobbystack/contracts": `${root}/packages/contracts/src/index.ts`,
       "@lobbystack/db": `${root}/packages/db/src/index.ts`,
+      "@lobbystack/domain": `${root}/packages/domain/src/index.ts`,
       "@lobbystack/jobs": `${root}/packages/jobs/src/index.ts`,
       "@lobbystack/providers/polar/polarCatalog": `${root}/packages/providers/src/polar/polarCatalog.ts`,
       // The shared package's own entry points, ahead of its index, which would otherwise take them.

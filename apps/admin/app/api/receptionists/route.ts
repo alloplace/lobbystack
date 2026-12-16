@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 // name and "What it helps with", with the plan's allowance and the business
 // page's address (its country, and whether receptionists without a location of
 // their own give it). Anyone on the team reads it; owners and admins add
-// receptionists with POST, each with its own location when the body has one.
+// receptionists with POST, each with its own location and opening hours when
+// the body has them.
 
 function pageNumber(value: string | null): number {
   const page = Number(value ?? 1);

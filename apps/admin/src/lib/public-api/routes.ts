@@ -206,6 +206,7 @@ import { hasVerifiedPhone } from "../verified-phone";
 import { appOrigin, data, handleApiRequest, pageQuery, queryParam, readApiBody, uuidParam, type ApiCredential, type RestApiCaller } from "./http";
 import { calendarRoutes } from "./calendar-routes";
 import { locationRoutes } from "./location-routes";
+import { receptionistHoursRoutes } from "./receptionist-hours-routes";
 import { packageRoutes } from "./package-routes";
 import { surveyRoutes } from "./survey-routes";
 import { webhookRoutes } from "./webhook-routes";
@@ -574,6 +575,7 @@ export const v1 = {
   restoreReceptionist: (request: Request, { params }: Params<"receptionist_id">) => handleApiRequest(request, "restoreReceptionist", async ({ context, caller }) => ({ body: data(await changeReceptionistForApi(context, caller, uuidParam((await params).receptionist_id, "receptionist_id"), "restore")) })),
   makeDefaultReceptionist: (request: Request, { params }: Params<"receptionist_id">) => handleApiRequest(request, "makeDefaultReceptionist", async ({ context, caller }) => ({ body: data(await changeReceptionistForApi(context, caller, uuidParam((await params).receptionist_id, "receptionist_id"), "make_default")) })),
   ...locationRoutes,
+  ...receptionistHoursRoutes,
   ...calendarRoutes,
   // Alerts belong to the account the key acts as, which RLS lets change only its own: they run with the dashboard's database role.
   getNotificationPreferences: (request: Request) => handleApiRequest(request, "getNotificationPreferences", async ({ context, caller }) => {

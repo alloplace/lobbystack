@@ -4,7 +4,7 @@ import { InvalidWebhookSignatureError } from "openai";
 import type { LiveTransportIncomingWebhookEvent } from "openai/resources/webhooks";
 
 import { buildPhoneSessionConfig } from "@lobbystack/agent-core/live/session";
-import { finishLiveCall, getCachedBusinessSnapshot, phoneNumberOwnReceptionist, recordAiTrace, snapshotForReceptionist, startLivePhoneCall } from "@lobbystack/domain";
+import { finishLiveCall, getCachedReceptionistSnapshot, phoneNumberOwnReceptionist, recordAiTrace, startLivePhoneCall } from "@lobbystack/domain";
 import { addToCallContext, logEvent, withCallContext } from "@lobbystack/telemetry/node";
 import { runAfterResponse } from "@/lib/after-response";
 import { getAppDatabase } from "@/lib/api-helpers";
@@ -218,9 +218,9 @@ async function answerCall(client: LiveClient, input: { sessionId: string; busine
       return null;
     })
     : Promise.resolve(null);
-  // The number's receptionist answers with its own view of the business's snapshot.
-  const loading = Promise.all([getCachedBusinessSnapshot(domain, { businessId: input.businessId }), owning])
-    .then(([stored, cameFromReceptionistId]) => (stored ? snapshotForReceptionist(stored, input.receptionistId, { cameFromReceptionistId }) : null));
+  // The number's receptionist answers with its own view of the business's
+  // snapshot, read beside the number's own listing.
+  const loading = getCachedReceptionistSnapshot(domain, { businessId: input.businessId, receptionistId: input.receptionistId, cameFromReceptionistId: owning });
   // The call's record names the receptionist the caller hears: the snapshot's
   // view, which answers as the default for one paused a moment ago, before
   // the snapshot knew. Without a view, the number's receptionist.

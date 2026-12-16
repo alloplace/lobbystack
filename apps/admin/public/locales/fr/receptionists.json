@@ -158,12 +158,16 @@
     "listingSummaryTokens": "Le texte « À propos de cette annonce » est trop long pour les appels. Raccourcissez-le et enregistrez de nouveau.",
     "invalid": "Vérifiez les champs et réessayez.",
     "generic": "Cela n'a pas fonctionné. Réessayez dans un instant.",
-    "withErrorId": "{{message}} ID d'erreur : {{errorId}}"
+    "withErrorId": "{{message}} ID d'erreur : {{errorId}}",
+    "locationPriceCurrency": "Choisissez la devise du prix demandé.",
+    "locationAreaUnits": "Choisissez pieds carrés ou mètres carrés pour la surface habitable.",
+    "invalidHours": "Vérifiez les heures d'ouverture : chaque fermeture doit suivre son ouverture, sans chevauchement.",
+    "defaultHours": "La réceptionniste par défaut garde les heures d'ouverture de l'entreprise. Modifiez-les dans Paramètres IA."
   },
   "editor": {
     "editTitle": "Modifier {{name}}",
     "addTitle": "Ajouter une réceptionniste",
-    "editDescription": "Son nom, son emplacement, sa page, sa langue et ses connaissances. L'accueil, la réservation et les instructions se trouvent dans les paramètres IA.",
+    "editDescription": "Son nom, son emplacement, ses heures d'ouverture, sa page, sa langue et ses connaissances. L'accueil, la réservation et les instructions se trouvent dans les paramètres IA.",
     "addDescription": "Une nouvelle réceptionniste reprend l'accueil, la réservation, le transfert et les instructions d'une autre. Les paramètres IA permettent de les modifier.",
     "name": "Nom",
     "nameHint": "Les visiteurs le voient quand ils choisissent à qui parler, par exemple Clinique Kitsilano ou Facturation.",
@@ -190,7 +194,37 @@
       "summaryHint": "Ses chats et ses appels lisent ce texte avant tout le reste, et elle peut en répéter n'importe quelle partie aux appelants et aux visiteurs.",
       "summaryCount": "{{used}} caractères sur {{max}}",
       "updated": "mis à jour le {{date}}",
-      "duplicate": "{{name}} a déjà cette adresse. Vous pouvez quand même enregistrer."
+      "duplicate": "{{name}} a déjà cette adresse. Vous pouvez quand même enregistrer.",
+      "listing": {
+        "title": "Détails de l'annonce",
+        "hint": "Ce que les acheteurs demandent d'abord. Ses chats et ses appels les donnent tels que saisis, et sa page les affiche.",
+        "standardStatus": "Statut",
+        "noStatus": "Non défini",
+        "listPrice": "Prix demandé",
+        "listPriceCurrency": "Devise",
+        "chooseCurrency": "Choisissez une devise",
+        "bedroomsTotal": "Chambres",
+        "bathroomsTotalInteger": "Salles de bain",
+        "livingArea": "Surface habitable",
+        "livingAreaUnits": "Unité de surface",
+        "yearBuilt": "Année de construction",
+        "listingId": "Numéro MLS®"
+      },
+      "statuses": {
+        "coming_soon": "Bientôt sur le marché",
+        "active": "En vente",
+        "active_under_contract": "Sous contrat",
+        "pending": "Vente en attente",
+        "closed": "Vendue",
+        "hold": "En suspens",
+        "withdrawn": "Retirée du marché",
+        "expired": "Expirée",
+        "canceled": "Annulée"
+      },
+      "areaUnits": {
+        "square_feet": "Pieds carrés",
+        "square_meters": "Mètres carrés"
+      }
     },
     "locationIssues": {
       "country": "Choisissez le pays où elle se trouve.",
@@ -201,7 +235,27 @@
       "postalCode": "Utilisez un code postal canadien, comme V6C 0A1.",
       "zipCode": "Utilisez un code ZIP, comme 98101 ou 98101-1234.",
       "summaryTokens": "Ce texte est trop long pour les appels. Raccourcissez-le.",
-      "listingAddress": "Une annonce a besoin de son adresse : donnez sa rue, sa ville ou son code postal."
+      "listingAddress": "Une annonce a besoin de son adresse : donnez sa rue, sa ville ou son code postal.",
+      "priceCurrency": "Choisissez la devise du prix demandé.",
+      "areaUnits": "Choisissez pieds carrés ou mètres carrés.",
+      "ranges": {
+        "listPrice": "Indiquez un prix demandé supérieur à 0.",
+        "bedroomsTotal": "Utilisez un nombre entier de 0 à 99.",
+        "bathroomsTotalInteger": "Utilisez un nombre entier de 0 à 99.",
+        "livingArea": "Indiquez une surface habitable supérieure à 0.",
+        "yearBuilt": "Utilisez une année de 1000 à 2100."
+      }
+    },
+    "hours": {
+      "title": "Heures d'ouverture",
+      "hint": "Ses chats et ses appels donnent ces heures, et ses appelants réservent pendant celles-ci.",
+      "business": "Les mêmes que l'entreprise",
+      "businessNotSet": "Pas encore définies",
+      "own": "Ses propres heures",
+      "default": "La réceptionniste par défaut répond pour l'entreprise, elle garde donc les heures d'ouverture de l'entreprise.",
+      "defaultLink": "Les modifier dans Paramètres IA",
+      "invalid": "Vérifiez le {{day}} : chaque fermeture doit suivre son ouverture, sans chevauchement.",
+      "closed": "Ouvrez-la au moins un jour, ou choisissez Les mêmes que l'entreprise. Pour qu'elle ne réponde plus, mettez-la en pause."
     },
     "handle": "Adresse de la page",
     "handleDefault": "La réceptionniste par défaut répond sur la page de l'entreprise elle-même.",
@@ -218,7 +272,7 @@
     "listedDefault": "La réceptionniste par défaut est toujours affichée.",
     "listedHint": "Les visiteurs de la page de l'entreprise peuvent la choisir. Sa propre page, ses numéros de téléphone et ses liens QR fonctionnent dans tous les cas.",
     "copyFrom": "Copier les paramètres de",
-    "copyFromHint": "Son accueil, sa réservation, son transfert et ses instructions, jamais son emplacement.",
+    "copyFromHint": "Son accueil, sa réservation, son transfert et ses instructions, jamais son emplacement ni ses heures d'ouverture.",
     "saving": "Enregistrement…",
     "save": "Enregistrer les modifications",
     "adding": "Ajout…",

@@ -62,9 +62,10 @@ Les propriétaires et les administrateurs voient tous les assistants connectés 
 | `get_business` | `business:read` | Nom de l'entreprise, fuseau horaire, heures d'ouverture et mode de réservation |
 | `list_services` | `business:read` | Services que les clients peuvent réserver |
 | `list_staff` | `business:read` | Personnes qui prennent des rendez-vous et services qu'elles offrent |
-| `list_receptionists` | `business:read` | Les réceptionnistes IA qui ne sont pas archivés, celui par défaut en premier, chacun avec son propre emplacement s'il en a un |
+| `list_receptionists` | `business:read` | Les réceptionnistes IA qui ne sont pas archivés, celui par défaut en premier, chacun avec son propre emplacement s'il en a un et ses propres heures d'ouverture s'il en a |
 | `update_business_hours` | `business:write` | Remplace les heures d'ouverture de la semaine |
-| `update_receptionist_location` | `business:write` | Définit l'adresse propre d'un réceptionniste et son texte « À propos de cet emplacement », ou en change certains champs ; là où les réceptionnistes sont des annonces, l'adresse d'une annonce et « À propos de cette annonce », qu'on peut changer mais pas supprimer |
+| `update_receptionist_hours` | `business:write` | Remplace la semaine d'heures d'ouverture propre à un réceptionniste, que suivent ses appels, ses clavardages et ses rendez-vous ; une semaine vide lui redonne les heures de l'entreprise. Le réceptionniste par défaut garde toujours celles de l'entreprise |
+| `update_receptionist_location` | `business:write` | Définit l'adresse propre d'un réceptionniste et son texte « À propos de cet emplacement », ou en change certains champs ; là où les réceptionnistes sont des annonces, l'adresse d'une annonce et « À propos de cette annonce », qu'on peut changer mais pas supprimer. Définit aussi les détails d'une annonce, comme `list_price` avec `list_price_currency`, `standard_status` et `bedrooms_total` |
 | `list_calls` | `calls:read` | Appels, du plus récent au plus ancien, filtrés par heure de début ou par réceptionniste |
 | `get_call` | `calls:read` | Un appel avec sa transcription |
 | `search_contacts` | `contacts:read` | Contacts par téléphone, courriel ou partie du nom |

@@ -5,5 +5,6 @@ export * from "./topUpSchemas";
 export * from "./surveySchemas";
 export * from "./packageSchemas";
 export * from "./locationSchemas";
+export * from "./receptionistHoursSchemas";
 export * from "./receptionistSchemas";
 export * from "./operations";

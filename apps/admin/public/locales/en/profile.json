@@ -55,6 +55,30 @@
     "talkLoading": "Getting the call ready…"
   },
   "details": "Hours, services and location",
+  "detailsWithListing": "Listing details, hours, services and location",
+  "listing": {
+    "title": "Listing details",
+    "status": "Status",
+    "price": "Asking price",
+    "bedrooms": "Bedrooms",
+    "bathrooms": "Bathrooms",
+    "livingArea": "Living area",
+    "yearBuilt": "Year built",
+    "listingId": "MLS® number",
+    "squareFeet": "{{area}} sq ft",
+    "squareMeters": "{{area}} m²",
+    "statuses": {
+      "coming_soon": "Coming soon",
+      "active": "For sale",
+      "active_under_contract": "Under contract",
+      "pending": "Sale pending",
+      "closed": "Sold",
+      "hold": "On hold",
+      "withdrawn": "Off the market",
+      "expired": "No longer for sale",
+      "canceled": "No longer for sale"
+    }
+  },
   "hours": {
     "title": "Hours",
     "today": "Today",

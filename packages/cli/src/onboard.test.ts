@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { apiReceptionistLocationFieldOf, checkReceptionistLocation, receptionistLocationFromApi, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
+import { apiReceptionistLocationFieldOf, checkReceptionistLocation, NO_LISTING_DETAILS, receptionistLocationFromApi, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { exitCodes } from "./errors";
@@ -81,7 +81,7 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
     business: { id: BUSINESS, name: "Acme Plumbing", timezone: "America/Toronto", locale: "en", website_url: "https://acmeplumbing.ca", business_type: "service_company", hours: [] as Row[] },
     receptionist: { greeting: "Hi", tone: "warm", transfer_mode: "never", transfer_number: null, booking_mode: "instant" } as Row,
     /** Every receptionist, the default first, as GET /receptionists lists them, and the others' own settings; the default's are receptionist. */
-    receptionists: [{ id: "00000000-0000-4000-8000-0000000000aa", name: "Receptionist", description: "", handle: null, is_default: true, status: "active", listed: true, position: 0, locale: null, knowledge_scope: "all", phone_numbers: 0, widget_keys: 0, entry_links: 0, archived_at: null }] as Row[],
+    receptionists: [{ id: "00000000-0000-4000-8000-0000000000aa", name: "Receptionist", description: "", handle: null, is_default: true, status: "active", listed: true, position: 0, locale: null, knowledge_scope: "all", phone_numbers: 0, widget_keys: 0, entry_links: 0, hours: null, archived_at: null }] as Row[],
     receptionistSettings: new Map<string, Row>(),
     services: [] as Row[],
     rules: [] as Row[],
@@ -139,7 +139,7 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
   const savedLocation = (current: Row | null, body: Row, prefix = ""): { location: Row } | { refusal: { status: number; body: unknown } } => {
     const merged = receptionistLocationFromApi({ ...(current ?? {}), ...body } as ApiReceptionistLocationUpdate) as Partial<ReceptionistLocationFields>;
     if (!merged.countryCode) return { refusal: error(400, "invalid_request", "Choose the country the receptionist is in.", [{ path: `${prefix}country_code`, message: "Choose the country the receptionist is in.", code: "country" }]) };
-    const { location, issues } = checkReceptionistLocation({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, summary: null, ...merged, countryCode: merged.countryCode });
+    const { location, issues } = checkReceptionistLocation({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, summary: null, ...NO_LISTING_DETAILS, ...merged, countryCode: merged.countryCode });
     if (issues[0]) return { refusal: error(400, "invalid_request", issues[0].message, [{ path: `${prefix}${apiReceptionistLocationFieldOf[issues[0].field]}`, message: issues[0].message, code: issues[0].code }]) };
     return { location: { ...Object.fromEntries(Object.entries(location).map(([field, value]) => [apiReceptionistLocationFieldOf[field as keyof typeof location], value])), updated_at: "2026-12-16T08:00:00.000Z" } };
   };
@@ -191,7 +191,7 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
         if ("refusal" in saved) return saved.refusal;
         location = saved.location;
       } else if (world.listings) return error(400, "invalid_request", "A listing needs its address: give its street, city or postal code.", [{ path: "location.street_name", message: "A listing needs its address: give its street, city or postal code.", code: "listing_address" }]);
-      const receptionist = { id: id(), description: "", handle: null, is_default: false, status: "active", listed: true, position: world.receptionists.length, locale: null, knowledge_scope: "audience", phone_numbers: 0, widget_keys: 0, entry_links: 0, location, archived_at: null, ...fields };
+      const receptionist = { id: id(), description: "", handle: null, is_default: false, status: "active", listed: true, position: world.receptionists.length, locale: null, knowledge_scope: "audience", phone_numbers: 0, widget_keys: 0, entry_links: 0, location, hours: null, archived_at: null, ...fields };
       world.receptionists.push(receptionist);
       // A new receptionist starts with the default's greeting, instructions and booking.
       world.receptionistSettings.set(String(receptionist.id), { ...world.receptionist });
@@ -209,6 +209,17 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
       if ("refusal" in saved) return saved.refusal;
       receptionist.location = saved.location;
       return ok(receptionist.location);
+    }
+    if (matches("PATCH /receptionists/*/hours", route) || matches("DELETE /receptionists/*/hours", route)) {
+      // A week of its own replaces the one it had, sorted as the API sorts it; the default keeps the business's.
+      const receptionist = world.receptionists.find((row) => path.includes(String(row.id)))!;
+      if (method === "DELETE") { receptionist.hours = null; return ok({ id: receptionist.id, deleted: true }); }
+      if (receptionist.is_default) return error(409, "conflict", "The default receptionist answers for the business, so it keeps the business's opening hours. Change those in AI settings.");
+      const windows = body!.hours as Row[];
+      if (windows.some((window) => String(window.close) <= String(window.open))) return error(400, "invalid_request", "Closing time must be after opening time.", [{ path: "hours", message: "Closing time must be after opening time." }]);
+      const order = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+      receptionist.hours = [...windows].sort((left, right) => order.indexOf(String(left.day)) - order.indexOf(String(right.day)) || String(left.open).localeCompare(String(right.open)));
+      return ok({ own: true, hours: receptionist.hours });
     }
     if (matches("PATCH /receptionists/*", route)) { const receptionist = world.receptionists.find((row) => path.endsWith(String(row.id)))!; Object.assign(receptionist, body); return ok(receptionist); }
     if (route === "GET /services") return page(world.services);
@@ -631,6 +642,75 @@ describe("lobbystack onboard", () => {
     const emergencyId = String(world.receptionists.find((row) => row.name === "Emergency line")!.id);
     expect(world.writes.filter((write) => /location/.test(write))).toEqual([`PATCH /receptionists/${String(world.receptionists[0]!.id)}/location`, `DELETE /receptionists/${emergencyId}/location`]);
     expect(world.receptionists[0]!.location).toMatchObject({ city: "Toronto" });
+  });
+
+  it("gives a receptionist opening hours of its own, changes them only when the week differs, and gives the business's back for an empty list", async () => {
+    const { world, fetch } = fakeWorld();
+    const store = `receptionists:
+  - name: Store
+    hours:
+      - { day: sun, open: "12:00", close: "16:00" }
+      - { day: saturday, open: "10:00", close: "14:00" }
+`;
+    await writeFile(manifest, manifestYaml);
+    expect((await onboard(["--yes"], fetch)).code).toBe(exitCodes.ok);
+    await writeFile(manifest, `${manifestYaml}${store}`);
+    expect((await onboard(["--plan"], fetch)).out).toMatch(/hours Store\s+would set\s+sunday 12:00-16:00, saturday 10:00-14:00\n/);
+    world.writes.length = 0;
+    const first = await onboard(["--yes"], fetch);
+    expect(first.code).toBe(exitCodes.ok);
+    expect(first.out).toMatch(/receptionists\s+added\s+Store/);
+    expect(first.out).toMatch(/hours Store\s+set\s+sunday 12:00-16:00, saturday 10:00-14:00\n/);
+    const added = world.receptionists.find((row) => row.name === "Store")!;
+    expect(added.hours).toEqual([{ day: "sunday", open: "12:00", close: "16:00" }, { day: "saturday", open: "10:00", close: "14:00" }]);
+    // Its week goes after it is added: POST /receptionists doesn't take hours.
+    expect(world.writes.filter((write) => /receptionists/.test(write))).toEqual(["POST /receptionists", `PATCH /receptionists/${String(added.id)}/hours`]);
+
+    // The same week in another order changes nothing.
+    world.writes.length = 0;
+    expect((await onboard([], fetch)).out).toMatch(/hours Store\s+unchanged/);
+    expect(world.writes.filter((write) => /hours/.test(write))).toEqual([]);
+
+    // Someone shortens Saturday in the dashboard: the manifest's week comes back.
+    added.hours = [{ day: "sunday", open: "12:00", close: "16:00" }, { day: "saturday", open: "10:00", close: "12:00" }];
+    expect((await onboard([], fetch)).out).toMatch(/hours Store\s+updated\s+sunday 12:00-16:00, saturday 10:00-14:00\n/);
+    expect(added.hours).toEqual([{ day: "sunday", open: "12:00", close: "16:00" }, { day: "saturday", open: "10:00", close: "14:00" }]);
+
+    // An empty list gives it the business's hours again, once.
+    await writeFile(manifest, `${manifestYaml}receptionists:\n  - name: Store\n    hours: []\n`);
+    expect((await onboard(["--plan"], fetch)).out).toMatch(/hours Store\s+would remove/);
+    world.writes.length = 0;
+    expect((await onboard([], fetch)).out).toMatch(/hours Store\s+removed/);
+    expect(added.hours).toBeNull();
+    expect(world.writes.filter((write) => /hours/.test(write))).toEqual([`DELETE /receptionists/${String(added.id)}/hours`]);
+    expect((await onboard([], fetch)).out).toMatch(/hours Store\s+unchanged/);
+
+    // A week the API refuses is reported, and the run goes on; the default receptionist's hours are the business's.
+    await writeFile(manifest, `${manifestYaml}receptionists:\n  - name: Store\n    hours: [{ day: mon, open: "14:00", close: "10:00" }]\n`);
+    const refused = await onboard([], fetch);
+    expect(refused.out).toContain("Some steps failed:\n- Store's hours: Closing time must be after opening time.");
+    expect(added.hours).toBeNull();
+    await writeFile(manifest, manifestYaml.replace("  booking_mode: request\n", "  booking_mode: request\n  hours: [{ day: sat, open: \"10:00\", close: \"14:00\" }]\n"));
+    expect(await readManifest(manifest).then(() => null, (value: Error) => value.message)).toContain("receptionist: Unrecognized key: \"hours\"");
+  });
+
+  it("sends a listing's details with its address, and on later runs only the details that differ", async () => {
+    const { world, fetch } = fakeWorld();
+    const located = manifestYaml.replace("  booking_mode: request\n", "  booking_mode: request\n  location: { street_number: \"100\", street_name: Sample Street, city: Vancouver, country_code: ca, list_price: 1250000, list_price_currency: cad, standard_status: active, bedrooms_total: 2, listing_id: R0000001 }\n");
+    await writeFile(manifest, located);
+    const first = await onboard(["--yes"], fetch);
+    expect(first.code).toBe(exitCodes.ok);
+    expect(first.out).toMatch(/location Receptionist\s+added\s+street_number, street_name, city, country_code, list_price, list_price_currency, standard_status, bedrooms_total, listing_id\n/);
+    expect(world.receptionists[0]!.location).toMatchObject({ list_price: 1_250_000, list_price_currency: "CAD", standard_status: "active", bedrooms_total: 2, listing_id: "R0000001" });
+
+    // cad is the API's CAD, so a second run changes nothing.
+    world.writes.length = 0;
+    expect((await onboard([], fetch)).out).toMatch(/location Receptionist\s+unchanged/);
+    expect(world.writes.filter((write) => /location/.test(write))).toEqual([]);
+
+    await writeFile(manifest, located.replace("standard_status: active", "standard_status: closed"));
+    expect((await onboard([], fetch)).out).toMatch(/location Receptionist\s+updated\s+standard_status\n/);
+    expect(world.receptionists[0]!.location).toMatchObject({ standard_status: "closed", list_price: 1_250_000, street_name: "Sample Street" });
   });
 
   it("says what --plan would add for a receptionist it would add, and reports one whose location the API refuses without stopping", async () => {

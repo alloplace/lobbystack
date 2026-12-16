@@ -12,6 +12,7 @@ import {
   runtimeLocaleEndonyms,
   runtimeLocales,
   receptionistsAreListings,
+  type HoursWindow,
   type ReceptionistKnowledgeScope,
   type ReceptionistLocationFields,
 } from "@lobbystack/shared";
@@ -25,14 +26,16 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReceptionistOption } from "./receptionist-choices";
 import type { ReceptionistLocationRefusal } from "./receptionist-errors";
+import { hoursFormFrom, hoursFormIssue, hoursPayload, ReceptionistHoursSection, type HoursFormValues } from "./receptionist-hours-section";
+import { hasListingDetails } from "./receptionist-listing-details";
 import { locationFormFrom, locationFormIssues, locationPayload, ReceptionistLocationSection, type LocationFormValues, type ReceptionistLocationRow } from "./receptionist-location-section";
 import { ReceptionistSelect } from "./receptionist-select";
 
 // Adding a receptionist, or changing what the Receptionists page holds for
-// one: its name, what it helps with, its location, page address, language,
-// knowledge and whether visitors can pick it. A new receptionist copies the
-// greeting, booking, transfer and instructions of another, never its
-// location; AI settings change those. Where receptionists are listings, the
+// one: its name, what it helps with, its location, opening hours, page
+// address, language, knowledge and whether visitors can pick it. A new
+// receptionist copies the greeting, booking, transfer and instructions of
+// another, never its location or hours; AI settings change those. Where receptionists are listings, the
 // location is the listing's address, which it can't be saved without. Any
 // brand is warned, without being stopped, when another receptionist that
 // isn't archived has the address typed.
@@ -50,10 +53,12 @@ export type ReceptionistEditorValues = {
   copyFromId: string | null;
   /** Where it is; null gives the business page's address, or on a listing nothing, which a listing can't be saved with. */
   location: ReceptionistLocationFields | null;
+  /** Its own weekly opening hours; null keeps the business's. Left out for the default receptionist, which always keeps them. */
+  hours?: HoursWindow[] | null;
 };
 
-/** A receptionist the editor changes, with its location when it has one. */
-export type EditableReceptionist = ReceptionistOption & { location?: ReceptionistLocationRow | null };
+/** A receptionist the editor changes, with its location and its own opening hours when it has them. */
+export type EditableReceptionist = ReceptionistOption & { location?: ReceptionistLocationRow | null; hours?: HoursWindow[] | null };
 
 type Props = {
   open: boolean;
@@ -66,6 +71,8 @@ type Props = {
   businessLocale: string | undefined;
   /** The country a new location starts in: the business page's. */
   defaultCountry?: string | null | undefined;
+  /** The business's weekly opening hours, which a receptionist keeps unless it has its own; undefined while they load. */
+  businessHours?: HoursWindow[] | undefined;
   pending: boolean;
   /** A message from the server about the last save. */
   error: string | null;
@@ -76,22 +83,24 @@ type Props = {
   save: (values: ReceptionistEditorValues) => void;
 };
 
-function initialValues(editing: EditableReceptionist | null, receptionists: ReceptionistOption[]): Omit<ReceptionistEditorValues, "location"> {
+function initialValues(editing: EditableReceptionist | null, receptionists: ReceptionistOption[]): Omit<ReceptionistEditorValues, "location" | "hours"> {
   if (editing) return { name: editing.name, description: editing.description, handle: editing.handle ?? "", locale: editing.locale, knowledgeScope: editing.knowledgeScope, listed: editing.listed, copyFromId: null };
   return { name: "", description: "", handle: "", locale: null, knowledgeScope: "audience", listed: true, copyFromId: receptionists.find((receptionist) => receptionist.isDefault)?.id ?? receptionists[0]?.id ?? null };
 }
 
-export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, pending, error, locationRefusal, listings = receptionistsAreListings(), save }: Props) {
+export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, businessHours, pending, error, locationRefusal, listings = receptionistsAreListings(), save }: Props) {
   const { t } = useTranslation("receptionists");
   const ids = { name: useId(), description: useId(), handle: useId(), language: useId(), listed: useId(), scope: useId() };
   const [values, setValues] = useState(() => initialValues(editing, receptionists));
   const [location, setLocation] = useState<LocationFormValues>(() => locationFormFrom(editing?.location, defaultCountry ?? null));
+  const [hours, setHours] = useState<HoursFormValues>(() => hoursFormFrom(editing?.hours, businessHours));
   const [submitted, setSubmitted] = useState(false);
   // Fill the form afresh each time it opens; the list it copies from can arrive after.
   useEffect(() => {
     if (!open) return;
     setValues(initialValues(editing, receptionists));
     setLocation(locationFormFrom(editing?.location, defaultCountry ?? null));
+    setHours(hoursFormFrom(editing?.hours, businessHours));
     setSubmitted(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, open]);
@@ -122,8 +131,8 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
           onSubmit={(event) => {
             event.preventDefault();
             setSubmitted(true);
-            if (pending || !values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle)) || Object.keys(locationFormIssues(location, { listings })).length) return;
-            save({ ...values, name: values.name.trim(), description: values.description.trim(), handle, location: locationPayload(location) });
+            if (pending || !values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle)) || Object.keys(locationFormIssues(location, { listings })).length || (!isDefault && hoursFormIssue(hours))) return;
+            save({ ...values, name: values.name.trim(), description: values.description.trim(), handle, location: locationPayload(location), ...(isDefault ? {} : { hours: hoursPayload(hours) }) });
           }}
         >
           <FieldGroup>
@@ -147,11 +156,13 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
               onChange={setLocation}
               showIssues={submitted}
               listings={listings}
+              listingDetails={listings || hasListingDetails(editing?.location)}
               duplicateOf={duplicate?.name ?? null}
               updatedAt={editing?.location?.updatedAt}
               // The refused field stays marked while it holds the value the server refused.
               refusal={locationRefusal && (locationPayload(location)?.[locationRefusal.field] ?? null) === locationRefusal.value ? locationRefusal : null}
             />
+            <ReceptionistHoursSection value={hours} onChange={setHours} businessHours={businessHours} isDefault={isDefault} showIssues={submitted} />
             <Field data-invalid={handleInvalid || undefined}>
               <FieldContent>
                 <FieldLabel htmlFor={ids.handle}>{t("editor.handle")}</FieldLabel>

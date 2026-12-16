@@ -36,7 +36,7 @@ beforeEach(() => {
   mocks.getOrCreateWidgetConversation.mockReset().mockResolvedValue({ conversationId, automationState: "ai_active" });
   mocks.loadWidgetChatView.mockReset();
   mocks.registerWidgetVisitor.mockReset();
-  mocks.loadWidgetReceptionist.mockReset().mockResolvedValue({ snapshot: null, receptionistId: undefined });
+  mocks.loadWidgetReceptionist.mockReset().mockResolvedValue({ receptionistId: undefined });
 });
 
 describe("GET /api/widget/history", () => {
@@ -130,7 +130,7 @@ describe("GET /api/widget/history", () => {
 describe("GET /api/widget/history with several receptionists", () => {
   it("looks for the visitor's chat with the receptionist the widget answers as", async () => {
     const kitsilano = "00000000-0000-4000-8000-0000000000a2";
-    mocks.loadWidgetReceptionist.mockResolvedValue({ snapshot: {}, receptionistId: kitsilano });
+    mocks.loadWidgetReceptionist.mockResolvedValue({ receptionistId: kitsilano });
     mocks.findCurrentWidgetChat.mockResolvedValue(null);
 
     const response = await GET(new Request("http://localhost/api/widget/history", { headers: { authorization: "Bearer token" } }));

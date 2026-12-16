@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
-import { isUuid, ONBOARDING_CRAWL_PAGE_LIMIT, weekdays } from "@lobbystack/shared";
+import { isUuid, ONBOARDING_CRAWL_PAGE_LIMIT } from "@lobbystack/shared";
 
 import { createClient, type Client } from "./client";
 import { stringValue, type Command, type CommandContext, type Values } from "./command";
@@ -10,7 +10,7 @@ import { ApiError, CliError, exitCodes, type ExitCode } from "./errors";
 import { labelChanges, type WantedEntry } from "./entryLabels";
 import { nameKey, readManifest, readManifestFiles, websiteKey, type Manifest, type ManifestFile } from "./manifest";
 import { syncReceptionist, syncReceptionists } from "./onboardReceptionists";
-import { apply, fail, sameName, sameValue, sendOnce, type Billing, type Change, type OnboardState, type Run } from "./onboardSteps";
+import { apply, fail, sameName, sameValue, sendOnce, sortedHours, type Billing, type Change, type OnboardState, type Run } from "./onboardSteps";
 import { defaultSleep, listAll, waitUntilDone, type Row } from "./operations";
 import { syncStarter } from "./starter";
 import { completeUpload, uploadKnowledgeFile } from "./upload";
@@ -57,10 +57,6 @@ async function writeState(path: string, state: OnboardState): Promise<void> {
 
 /** One line of what a run did, or would do with --plan. */
 const sameTags = (left: readonly string[] | undefined, right: readonly string[] | undefined) => sameValue([...(left ?? [])].sort(), [...(right ?? [])].sort());
-
-function sortedHours(hours: ReadonlyArray<{ day: string; open: string; close: string }>) {
-  return [...hours].sort((left, right) => weekdays.indexOf(left.day as never) - weekdays.indexOf(right.day as never) || left.open.localeCompare(right.open)).map(({ day, open, close }) => ({ day, open, close }));
-}
 
 async function needsYes(run: Run, question: string, refusal: string): Promise<void> {
   if (run.yes) return;
@@ -687,7 +683,7 @@ export const onboard: Command = {
     "Exit codes: 0 the business matches the manifest. 4 not finished: the rest waits on a payment or the owner's",
     "claim, so run it again once that's done. 1, 2 and 3 as for every command.",
   ].join("\n"),
-  operations: ["getMe", "listBusinesses", "createBusiness", "getBusiness", "updateBusiness", "getReceptionist", "updateReceptionist", "listReceptionists", "createReceptionist", "updateReceptionistProfile", "updateReceptionistLocation", "deleteReceptionistLocation", "listServices", "createService", "updateService", "listRules", "createRule", "updateRule", "listKnowledgeSources", "createKnowledgeSource", "expandKnowledgeSource", "retryKnowledgeSource", "deleteKnowledgeSource", "getKnowledgeSource", "createKnowledgeUpload", "completeKnowledgeUpload", "listKnowledgeEntries", "createKnowledgeEntry", "updateKnowledgeEntry", "getPublicProfile", "updatePublicProfile", "getStarterKnowledge", "applyStarterKnowledge", "getBilling", "setManagedPlan", "createCheckout", "getCheckout", "listPhoneNumbers", "searchPhoneNumbers", "createPhoneNumberClaim", "getPhoneNumberClaim", "getOnboarding", "completeOnboarding", "getTeam", "createClaimLink"],
+  operations: ["getMe", "listBusinesses", "createBusiness", "getBusiness", "updateBusiness", "getReceptionist", "updateReceptionist", "listReceptionists", "createReceptionist", "updateReceptionistProfile", "updateReceptionistLocation", "deleteReceptionistLocation", "replaceReceptionistHours", "deleteReceptionistHours", "listServices", "createService", "updateService", "listRules", "createRule", "updateRule", "listKnowledgeSources", "createKnowledgeSource", "expandKnowledgeSource", "retryKnowledgeSource", "deleteKnowledgeSource", "getKnowledgeSource", "createKnowledgeUpload", "completeKnowledgeUpload", "listKnowledgeEntries", "createKnowledgeEntry", "updateKnowledgeEntry", "getPublicProfile", "updatePublicProfile", "getStarterKnowledge", "applyStarterKnowledge", "getBilling", "setManagedPlan", "createCheckout", "getCheckout", "listPhoneNumbers", "searchPhoneNumbers", "createPhoneNumberClaim", "getPhoneNumberClaim", "getOnboarding", "completeOnboarding", "getTeam", "createClaimLink"],
   async run(context: CommandContext): Promise<ExitCode> {
     const { io, output, values, positionals } = context;
     const [manifestPath, ...extra] = positionals;

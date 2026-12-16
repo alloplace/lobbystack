@@ -1,8 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 
 import { receptionistProfiles, withBusinessTransaction } from "@lobbystack/db";
-import { getCachedBusinessSnapshot, snapshotForReceptionist, type DomainContext } from "@lobbystack/domain";
-import type { BusinessContextSnapshot } from "@lobbystack/shared";
+import { getCachedReceptionistSnapshot, type DomainContext } from "@lobbystack/domain";
 import { logEvent } from "@lobbystack/telemetry/node";
 
 import { getWorkerDatabase } from "./api-helpers";
@@ -10,19 +9,19 @@ import type { WidgetSession } from "./widget-access";
 import { verifyReceptionistPageToken } from "./widget-keys";
 
 /**
- * The business's snapshot and the receptionist that answers the widget: the
- * one its session names (from the page the chat is on) or its key names, or
- * the default receptionist when that one is paused or archived. No
- * receptionist when the snapshot names none, as before its first build or
- * one from before receptionists: the visitor's chat then carries on with its
- * own.
+ * The receptionist that answers the widget: the one its session names (from
+ * the page the chat is on) or its key names, or the default receptionist
+ * when that one is paused or archived, as its view of the business's
+ * snapshot says. None when there is no view, as before the snapshot's first
+ * build, or one from before receptionists: the visitor's chat then carries
+ * on with its own.
  */
 export async function loadWidgetReceptionist(
   context: DomainContext,
   session: Pick<WidgetSession, "businessId" | "receptionistId">,
-): Promise<{ snapshot: BusinessContextSnapshot | null; receptionistId: string | undefined }> {
-  const snapshot = await getCachedBusinessSnapshot(context, { businessId: session.businessId });
-  return { snapshot, receptionistId: snapshot ? snapshotForReceptionist(snapshot, session.receptionistId).receptionist?.id : undefined };
+): Promise<{ receptionistId: string | undefined }> {
+  const view = await getCachedReceptionistSnapshot(context, { businessId: session.businessId, receptionistId: session.receptionistId });
+  return { receptionistId: view?.receptionist?.id };
 }
 
 /** What a page's signed token names for its chat's session. */

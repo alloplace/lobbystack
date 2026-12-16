@@ -63,6 +63,32 @@ describe("receptionists in the snapshot contract", () => {
     expect(snapshotSchema.safeParse({ ...view, location: { address, summary: "x".repeat(2_001) } }).success).toBe(false);
   });
 
+  // The listing card's facts reach the prompt only through parsing too.
+  it("keeps a location's listing details, and refuses a status or units nobody uses", () => {
+    const address = { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+    const listing = { listPrice: 1_299_000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 2, bathroomsTotalInteger: 2, livingArea: 1_150.5, livingAreaUnits: "square_feet", yearBuilt: 2015, listingId: "R1234567" };
+    const withDetails = { ...stored, receptionists: [receptionist, { ...store, location: { address, listing } }] };
+    expect(snapshotSchema.parse(withDetails)).toEqual(withDetails);
+    const view = { ...snapshot, location: { address, summary: "Corner unit.", listing: { standardStatus: "pending" } } };
+    expect(snapshotSchema.parse(view)).toEqual(view);
+    for (const change of [{ standardStatus: "sold" }, { livingAreaUnits: "acres" }, { bedroomsTotal: 1.5 }, { listPrice: -1 }]) {
+      expect(snapshotSchema.safeParse({ ...view, location: { address, listing: { ...listing, ...change } } }).success).toBe(false);
+    }
+  });
+
+  // A web call cuts its receptionist's view from the parsed snapshot, so hours dropped here would open the store when the business opens.
+  it("keeps a receptionist's own opening hours through parsing, and refuses a day or time that isn't one", () => {
+    const hours = [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }];
+    const withHours = { ...stored, receptionists: [receptionist, { ...store, hours }] };
+    expect(snapshotSchema.parse(withHours)).toEqual(withHours);
+    // A cut view marks hours of its own, which a web call's parse must keep for its prompt's rule.
+    const view = { ...snapshot, hours, ownHours: true };
+    expect(snapshotSchema.parse(view)).toEqual(view);
+    for (const change of [{ dayOfWeek: 7 }, { openMinutes: -1 }, { closeMinutes: 1441 }, { openMinutes: 9.5 }]) {
+      expect(snapshotSchema.safeParse({ ...stored, receptionists: [receptionist, { ...store, hours: [{ ...hours[0], ...change }] }] }).success).toBe(false);
+    }
+  });
+
   it("refuses a receptionist with an unknown status, scope or language", () => {
     for (const change of [{ status: "archived" }, { knowledgeScope: "some" }, { locale: "sr" }]) {
       expect(snapshotSchema.safeParse({ ...stored, receptionists: [{ ...store, ...change }] }).success).toBe(false);

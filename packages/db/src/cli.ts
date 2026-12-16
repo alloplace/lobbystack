@@ -509,7 +509,7 @@ async function verifyReceptionistGrants(client: ReturnType<typeof createDatabase
     select role_name || ':' || table_name || ':' || privilege_type as failure
     from unnest(array[
       'knowledge_website_rules', 'knowledge_document_receptionists', 'knowledge_snippet_receptionists',
-      'unanswered_question_receptionists', 'entry_links', 'entry_link_daily_scans', 'receptionist_locations'
+      'unanswered_question_receptionists', 'entry_links', 'entry_link_daily_scans', 'receptionist_locations', 'receptionist_hours'
     ]) as table_name
     cross join (values
       ('lobbystack_app', 'SELECT'), ('lobbystack_app', 'INSERT'), ('lobbystack_app', 'UPDATE'), ('lobbystack_app', 'DELETE'),

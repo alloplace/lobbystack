@@ -95,7 +95,7 @@ export const brandFileSchema = z.strictObject({
     include: surveyTemplateKeys().min(1, "name at least one template, or leave include out to offer them all").describe("The only survey templates to offer, by key. The library shows them in its own order. Left out, every template is offered.").optional(),
     exclude: surveyTemplateKeys().describe("Survey templates to leave out, by key, from the ones included or from them all.").optional(),
   }).describe("Which templates the Surveys page's template library offers, where the library is on. Left out, every template is offered. A deployment's SURVEY_TEMPLATES_INCLUDE and SURVEY_TEMPLATES_EXCLUDE variables replace these lists.").optional(),
-  // Each receptionist is one property's listing (docs/features/receptionists.md#listings).
+  // Each receptionist is one property's listing (docs/features/receptionists.md#make-each-receptionist-a-listing).
   receptionistsAreListings: z.boolean().describe("true makes each receptionist one property's listing: its Location section reads Listing address and About this listing, a listing needs its address, none gives the business's address, and chats and calls keep to that one property. Left out, false.").optional(),
 });
 

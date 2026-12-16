@@ -1,3 +1,4 @@
+import { NO_LISTING_DETAILS } from "@lobbystack/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { asJson, receptionistAllowanceState, receptionistListItem, receptionistListPage, receptionistView } from "@/lib/receptionist-testing";
@@ -99,17 +100,26 @@ describe("adding a receptionist", () => {
     expect(fixture.create).toHaveBeenLastCalledWith(tx, {
       businessId: "business",
       actorUserId: "owner",
-      receptionist: { name: "Gastown store", location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null } },
+      receptionist: { name: "Gastown store", location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null, ...NO_LISTING_DETAILS } },
     });
     expect((await add({ name: "Gastown store", location: { city: " ", countryCode: "CA" } })).status).toBe(201);
     expect(fixture.create).toHaveBeenLastCalledWith(tx, { businessId: "business", actorUserId: "owner", receptionist: { name: "Gastown store", location: null } });
-    // Without a country, the domain gives it the business page's or refuses it.
+    // Without a country, the domain gives it the business page's or refuses it. A listing's details the form leaves blank are none, as the dialog saves a whole location.
     expect((await add({ name: "Gastown store", location: { city: "Vancouver" } })).status).toBe(201);
     expect(fixture.create).toHaveBeenLastCalledWith(tx, {
       businessId: "business",
       actorUserId: "owner",
-      receptionist: { name: "Gastown store", location: { unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", stateOrProvince: null, postalCode: null, summary: null } },
+      receptionist: { name: "Gastown store", location: { unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", stateOrProvince: null, postalCode: null, summary: null, ...NO_LISTING_DETAILS } },
     });
+  });
+
+  it("adds it with its own opening hours, sorted, and reads an empty week as the business's", async () => {
+    const sunday = { dayOfWeek: 0, openMinutes: 720, closeMinutes: 960 };
+    const saturday = { dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 };
+    expect((await add({ name: "Gastown store", hours: [saturday, sunday] })).status).toBe(201);
+    expect(fixture.create).toHaveBeenLastCalledWith(tx, { businessId: "business", actorUserId: "owner", receptionist: { name: "Gastown store", hours: [sunday, saturday] } });
+    expect((await add({ name: "Gastown store", hours: [] })).status).toBe(201);
+    expect(fixture.create).toHaveBeenLastCalledWith(tx, { businessId: "business", actorUserId: "owner", receptionist: { name: "Gastown store", hours: null } });
   });
 
   it.each([
@@ -117,7 +127,9 @@ describe("adding a receptionist", () => {
     [{ name: "Gastown", location: { city: "Vancouver", countryCode: "Canada" } }, "invalid_location"],
     [{ name: "Gastown", location: { streetNumber: "100", countryCode: "CA" } }, "location_street_parts"],
     [{ name: "Gastown", location: { city: "Vancouver", stateOrProvince: "ON", postalCode: "V6C 0A1", countryCode: "US" } }, "location_region"],
-  ])("refuses the location of %j with %s before opening a transaction", async (body, code) => {
+    [{ name: "Gastown", hours: "weekends" }, "invalid_hours"],
+    [{ name: "Gastown", hours: [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 540 }] }, "invalid_hours"],
+  ])("refuses the location or hours of %j with %s before opening a transaction", async (body, code) => {
     const response = await add(body);
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code });

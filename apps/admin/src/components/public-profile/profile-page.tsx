@@ -8,16 +8,19 @@ import { formatPublicProfileAddress, hasMappableAddress } from "@lobbystack/shar
 
 import type { SupportedLocale } from "@/lib/locale";
 import { localeTag } from "@/lib/locale";
-import { addressLines, bookingHint, closureLines, hoursRows, languageLinkQuery, localBusinessJsonLd, mapLinks, nextOpeningLabel, pageAddress, phoneDisplay, profileLanguages, serviceName, statusLine, timeZoneLabel, type ReceptionistPickerChoices } from "@/lib/public-profile-page";
+import { addressLines, bookingHint, closureLines, hoursRows, languageLinkQuery, listingFacts, localBusinessJsonLd, mapLinks, nextOpeningLabel, pageAddress, phoneDisplay, profileLanguages, realEstateListingJsonLd, serviceName, statusLine, timeZoneLabel, type ClosureLine, type HoursRow, type ReceptionistPickerChoices } from "@/lib/public-profile-page";
 import type { Translate } from "@/lib/server-translation";
 
+import { ListingCard } from "./listing-card";
 import { CopyButton, ShareButton } from "./profile-buttons";
+import { HAIRLINE, MUTED, SECTION_TITLE } from "./profile-styles";
 import { ReceptionistPicker } from "./receptionist-picker";
 
 // A business's public page at /profile/<slug>, in the "Front desk" layout:
 // the business on the left and its receptionist's chat on the right, framed on
 // the deployment's accent, then its hours, services and location. On a phone
-// the chat comes right after the business's name. A receptionist's page,
+// the chat comes right after the business's name. A listing's details come
+// first among them, with search data of their own. A receptionist's page,
 // /profile/<slug>/<handle>, is the same page answered by that receptionist.
 // With more than one receptionist to choose from, a dropdown under the
 // business's name says who answers and links to the others' pages. The words,
@@ -46,7 +49,7 @@ export type ProfilePageProps = {
   receptionistToken?: string | null;
   /** Who answers the page and who else the visitor can pick; null when there's nobody else to choose. */
   picker?: ReceptionistPickerChoices | null;
-  /** The request's CSP nonce, when the deployment uses one, for the one inline script this page writes (AUDIT-008). */
+  /** The request's CSP nonce, when the deployment uses one, for the inline search data this page writes (AUDIT-008). */
   nonce?: string | undefined;
   /** Whether this is a receptionist's own page rather than the business page. */
   receptionistPage?: boolean;
@@ -56,11 +59,8 @@ export type ProfilePageProps = {
   from?: string | undefined;
 };
 
-const HAIRLINE = "border-[#D6D6D2]";
-const MUTED = "text-[#3D3D3D]";
 const PILL = "inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-full px-[26px] text-[17px] leading-[1.1] font-semibold no-underline";
 const TEXT_LINK = "inline-flex min-h-11 items-center gap-2 text-base font-semibold underline decoration-1 underline-offset-[0.22em] hover:decoration-2";
-const SECTION_TITLE = "text-[28px] leading-[1.1] font-[720] tracking-[-0.025em] text-balance";
 
 function LanguageLink({ locale, name, className, via, from }: { locale: SupportedLocale; name: string; className: string; via?: string | undefined; from?: string | undefined }) {
   return <a href={languageLinkQuery(locale, { via, from })} lang={localeTag(locale)} hrefLang={localeTag(locale)} className={className}>{name}</a>;
@@ -104,6 +104,44 @@ function ContactRow({ icon, children }: { icon: ReactNode; children: ReactNode }
   return <div className={`flex min-h-[52px] items-center gap-4 border-b ${HAIRLINE} py-1.5`}>{icon}{children}</div>;
 }
 
+/** The week's hours, a row a day with today on the accent, the time zone beside the title and any closures under them. */
+function HoursCard({ hours, zone, closures, t }: { hours: HoursRow[]; zone: string | null; closures: ClosureLine[]; t: Translate }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="profile-hours" className={SECTION_TITLE}>{t("hours.title")}</h2>
+        {zone ? <span className={`${MUTED} text-right text-[15px] leading-5`}>{zone}</span> : null}
+      </div>
+      <dl aria-labelledby="profile-hours" className="flex flex-col">
+        {hours.map((row) => (
+          <div key={row.dayOfWeek} className={row.today ? "-mx-3 my-1 flex items-baseline justify-between gap-4 rounded-xl bg-[var(--accent)] px-3 py-2.5 text-[var(--on-accent)]" : `flex items-baseline justify-between gap-4 border-b ${HAIRLINE} py-2.5`}>
+            <dt className={row.today ? "flex flex-wrap items-baseline gap-x-2 font-bold" : undefined}>
+              {row.day}
+              {row.today ? <span className="text-sm font-medium">{t("hours.today")}</span> : null}
+            </dt>
+            <dd className={`text-right tabular-nums ${row.today ? "font-bold" : row.times.length ? "" : MUTED}`}>
+              {row.times.length ? row.times.map((time) => <span key={time} className="block">{time}</span>) : t("hours.closed")}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {closures.length ? (
+        <ul className="flex flex-col gap-2 rounded-[14px] bg-[#F4F4F1] px-4 py-3.5">
+          {closures.map((closure) => (
+            <li key={`${closure.when}${closure.reason}`} className="flex items-start gap-3 text-[15px] leading-[22px]">
+              <CalendarX aria-hidden="true" className="mt-px size-5 flex-none" />
+              <p className="min-w-0">
+                <strong className="font-[650]">{closure.when}</strong>
+                {closure.reason ? <span className="block">{closure.reason}</span> : null}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent, brand, mapsEmbedKey, languageNames, nonce, receptionistToken = null, picker = null, receptionistPage = false, via, from }: ProfilePageProps) {
   const clock = { locale, timezone: profile.timezone, now, t };
   const status = statusLine(profile, clock);
@@ -125,6 +163,9 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
   const zone = hours ? timeZoneLabel(profile.timezone, locale, now) : null;
   const person = profile.personRequests === "any_time" ? t("footer.personAnyTime") : profile.personRequests === "business_hours" ? t("footer.personDuringHours") : null;
   const hasContact = Boolean(profile.address || phone || profile.email || website);
+  // A listing's details, in a card first among the page's details and in search data of their own.
+  const facts = profile.listing ? listingFacts(profile.listing, locale, t) : [];
+  const listingData = profile.published ? realEstateListingJsonLd(profile, pageUrl) : null;
   const style = { "--accent": accent, "--on-accent": onAccent } as CSSProperties;
   // A receptionist's page names the receptionist the visitor chats with or calls; the business page names the business.
   const answeredBy = receptionistPage && profile.receptionist ? profile.receptionist.name : profile.name;
@@ -140,6 +181,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
           </p>
         </div>
       )}
+      {listingData ? <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: listingData }} /> : null}
 
       <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12">
         <div className="flex flex-wrap items-center justify-end gap-x-7 pt-2 lg:py-3">
@@ -232,43 +274,11 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
         </section>
       </div>
 
-      {hours || profile.services?.length || hasContact ? (
-        <section aria-label={t("details")} className={`border-t ${HAIRLINE} mt-10 lg:mt-0`}>
+      {facts.length || hours || profile.services?.length || hasContact ? (
+        <section aria-label={t(facts.length ? "detailsWithListing" : "details")} className={`border-t ${HAIRLINE} mt-10 lg:mt-0`}>
           <div className="mx-auto grid w-full max-w-[1280px] grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] items-start gap-10 px-5 py-10 sm:px-8 lg:gap-12 lg:px-12 lg:py-20">
-            {hours ? (
-              <div className="flex min-w-0 flex-col gap-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 id="profile-hours" className={SECTION_TITLE}>{t("hours.title")}</h2>
-                  {zone ? <span className={`${MUTED} text-right text-[15px] leading-5`}>{zone}</span> : null}
-                </div>
-                <dl aria-labelledby="profile-hours" className="flex flex-col">
-                  {hours.map((row) => (
-                    <div key={row.dayOfWeek} className={row.today ? "-mx-3 my-1 flex items-baseline justify-between gap-4 rounded-xl bg-[var(--accent)] px-3 py-2.5 text-[var(--on-accent)]" : `flex items-baseline justify-between gap-4 border-b ${HAIRLINE} py-2.5`}>
-                      <dt className={row.today ? "flex flex-wrap items-baseline gap-x-2 font-bold" : undefined}>
-                        {row.day}
-                        {row.today ? <span className="text-sm font-medium">{t("hours.today")}</span> : null}
-                      </dt>
-                      <dd className={`text-right tabular-nums ${row.today ? "font-bold" : row.times.length ? "" : MUTED}`}>
-                        {row.times.length ? row.times.map((time) => <span key={time} className="block">{time}</span>) : t("hours.closed")}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {closures.length ? (
-                  <ul className="flex flex-col gap-2 rounded-[14px] bg-[#F4F4F1] px-4 py-3.5">
-                    {closures.map((closure) => (
-                      <li key={`${closure.when}${closure.reason}`} className="flex items-start gap-3 text-[15px] leading-[22px]">
-                        <CalendarX aria-hidden="true" className="mt-px size-5 flex-none" />
-                        <p className="min-w-0">
-                          <strong className="font-[650]">{closure.when}</strong>
-                          {closure.reason ? <span className="block">{closure.reason}</span> : null}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            ) : null}
+            {facts.length ? <ListingCard title={t("listing.title")} facts={facts} /> : null}
+            {hours ? <HoursCard hours={hours} zone={zone} closures={closures} t={t} /> : null}
 
             {profile.services?.length ? (
               <div className="flex min-w-0 flex-col gap-3">
