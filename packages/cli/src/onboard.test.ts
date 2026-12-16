@@ -135,9 +135,11 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
   const error = (status: number, code: string, message: string, details: Row[] = []) => ({ status, body: { error: { code, message, details } } });
   // A pattern such as "POST /knowledge/uploads/*/complete" matches one request.
   const matches = (pattern: string, route: string) => new RegExp(`^${pattern.replace(/[.?+^$()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/ ]+")}$`).test(route);
-  /** A location as the API saves one: the fields sent over the rest, checked and spelled by the shared rules; else its 400, naming the field after prefix. */
+  /** A location as the API saves one: the fields sent over the rest, checked and spelled by the shared rules, the country the page's when none is given; else its 400, naming the field after prefix. */
   const savedLocation = (current: Row | null, body: Row, prefix = ""): { location: Row } | { refusal: { status: number; body: unknown } } => {
+    const pageCountry = (world.profile.address as Row).country_code;
     const merged = receptionistLocationFromApi({ ...(current ?? {}), ...body } as ApiReceptionistLocationUpdate) as Partial<ReceptionistLocationFields>;
+    if (!merged.countryCode && typeof pageCountry === "string") merged.countryCode = pageCountry;
     if (!merged.countryCode) return { refusal: error(400, "invalid_request", "Choose the country the receptionist is in.", [{ path: `${prefix}country_code`, message: "Choose the country the receptionist is in.", code: "country" }]) };
     const { location, issues } = checkReceptionistLocation({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, summary: null, ...NO_LISTING_DETAILS, ...merged, countryCode: merged.countryCode });
     if (issues[0]) return { refusal: error(400, "invalid_request", issues[0].message, [{ path: `${prefix}${apiReceptionistLocationFieldOf[issues[0].field]}`, message: issues[0].message, code: issues[0].code }]) };
@@ -596,6 +598,33 @@ describe("lobbystack onboard", () => {
     const paid = await onboard(["--yes"], fetch);
     expect(paid.out).toMatch(/receptionists\s+added\s+Emergency line/);
     expect(world.receptionists.map((row) => row.name)).toEqual(["Receptionist", "Emergency line", "Valet desk"]);
+  });
+
+  it("says the default receptionist's settings are unchanged when its section names only its location, or nothing", async () => {
+    const { world, fetch } = fakeWorld();
+    const settings = "  greeting: Thanks for calling Acme Plumbing, how can I help?\n  transfer_mode: on_urgent\n  transfer_number: \"+14165550100\"\n  booking_mode: request\n";
+    await writeFile(manifest, manifestYaml.replace(settings, "  location: { city: Toronto, country_code: CA }\n"));
+    const first = await onboard(["--yes"], fetch);
+    expect(first.out).toMatch(/receptionist\s+unchanged\n/);
+    expect(first.out).toMatch(/location Receptionist\s+added\s+city, country_code\n/);
+    expect(world.writes).not.toContain("PATCH /receptionist");
+    await writeFile(manifest, manifestYaml.replace(settings, "").replace("receptionist:\n", "receptionist: {}\n"));
+    expect((await onboard([], fetch)).out).toMatch(/receptionist\s+unchanged\n/);
+  });
+
+  // The receptionists come before the business page in a run, so the page's country isn't saved yet when a new business's locations are.
+  it("gives a location without a country the manifest's business page country, on a new business's first run", async () => {
+    const { world, fetch } = fakeWorld();
+    const located = manifestYaml.replace("  booking_mode: request\n", "  booking_mode: request\n  location: { street_number: \"22\", street_name: Other Road, city: Toronto }\n");
+    await writeFile(manifest, `${located}receptionists:\n  - name: Harbour desk\n    location: { street_name: Sample Street, city: Vancouver }\npublic_profile:\n  address: { city: Toronto, country_code: CA }\n`);
+    const first = await onboard(["--yes"], fetch);
+    expect(`${first.out}${first.err}`).not.toContain("Choose the country");
+    expect(first.code).toBe(exitCodes.ok);
+    expect(world.receptionists[0]!.location).toMatchObject({ street_name: "Other Road", city: "Toronto", country_code: "CA" });
+    expect(world.receptionists.find((row) => row.name === "Harbour desk")!.location).toMatchObject({ street_name: "Sample Street", city: "Vancouver", country_code: "CA" });
+    // A manifest that names a country keeps it.
+    world.writes.length = 0;
+    expect((await onboard([], fetch)).out).toMatch(/location Harbour desk\s+unchanged/);
   });
 
   it("gives receptionists their own locations, changes only what differs as the API spells it, and removes one set to null", async () => {

@@ -15,7 +15,9 @@ import type { Row } from "./operations";
 export async function syncReceptionist(run: Run): Promise<void> {
   if (!run.manifest.receptionist) return;
   const { location, ...wanted } = run.manifest.receptionist;
-  if (Object.keys(wanted).length) {
+  // A section with only a location, or nothing, has no settings to read: they're unchanged.
+  if (!Object.keys(wanted).length) run.log({ step: "receptionist", action: "unchanged", detail: "" });
+  else {
     const current = (await run.client.call("getReceptionist")).data as Row;
     const changes = Object.fromEntries(Object.entries(wanted).filter(([field, value]) => value !== undefined && !sameValue(value, current[field])));
     await apply(run, "receptionist", Object.keys(changes), async () => { await run.client.call("updateReceptionist", { body: changes }); });
@@ -79,7 +81,7 @@ export async function syncReceptionists(run: Run): Promise<void> {
           continue;
         }
         // Its location goes with it, as the dialog saves its Location section: the fields with a value.
-        const place = location ? locationChanges(null, location) : {};
+        const place = location ? locationChanges(null, withPageCountry(run, location, null)) : {};
         const body = Object.keys(place).length ? { ...receptionist, location: place } : receptionist;
         existing = (await sendOnce(run, step, async (key) => await run.client.call("createReceptionist", { body, idempotencyKey: key }))).data as Row;
         await run.save();
@@ -129,6 +131,17 @@ function locationChanges(current: Row | null, wanted: ApiReceptionistLocationUpd
 }
 
 /**
+ * A location without a country, where the receptionist has none yet, takes
+ * the one the manifest gives the business page. The API would take the
+ * page's own, but a run saves the receptionists before the page, so a new
+ * business's page has no country yet when they are saved.
+ */
+function withPageCountry(run: Run, wanted: ApiReceptionistLocationUpdate, current: Row | null): ApiReceptionistLocationUpdate {
+  const country = run.manifest.public_profile?.address?.country_code;
+  return wanted.country_code === undefined && !current?.country_code && country ? { ...wanted, country_code: country } : wanted;
+}
+
+/**
  * A receptionist's own location, as the manifest gives it: the fields it names
  * change and the rest keep theirs; null removes it. The receptionist's row, from
  * GET /receptionists, says what it has, and is missing for one --plan would
@@ -149,7 +162,7 @@ async function syncLocation(run: Run, name: string, receptionist: Row | undefine
     }
     return run.log({ step, action: "removed", detail: "" });
   }
-  const changes = locationChanges(current, wanted);
+  const changes = locationChanges(current, withPageCountry(run, wanted, current));
   const fields = Object.keys(changes).join(", ");
   if (!Object.keys(changes).length) return run.log({ step, action: "unchanged", detail: "" });
   if (!receptionist || run.plan) return run.log({ step, action: current ? "would update" : "would add", detail: fields });
