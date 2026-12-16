@@ -1,13 +1,14 @@
-import { DASHBOARD_TEST_CALL_WIDGET_ID, PROSPECT_DEMO_WIDGET_ID, callTranscriptUnavailableReason, normalizeInterfaceLocale, trimTrailingSlashes, type CallTranscriptContent, type CallTranscriptRecipients } from "@lobbystack/shared";
+import { DASHBOARD_TEST_CALL_WIDGET_ID, PROSPECT_DEMO_WIDGET_ID, callTranscriptUnavailableReason, locationAddress, locationPlace, normalizeInterfaceLocale, trimTrailingSlashes, type CallTranscriptContent, type CallTranscriptRecipients } from "@lobbystack/shared";
 import type { CallTranscriptEmail } from "@lobbystack/providers/email/templates";
 import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
 
-import { auditLogs, businesses, calls, contacts, conversations, conversationSessions, enqueueOutbox, operatorNotificationDeliveries, transcripts, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, businesses, calls, contacts, conversations, conversationSessions, enqueueOutbox, operatorNotificationDeliveries, receptionistProfiles, transcripts, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
 import { resolveCallOutcome } from "./callOutcome";
 import type { DomainContext } from "./context";
 import type { ConversationTranscriptTurn } from "./conversationSummary";
 import type { OperatorNotificationEventPreferences } from "./notifications";
+import { loadReceptionistLocationInTransaction } from "./receptionistLocations";
 
 // The email someone on the team gets after each call: its summary and a link,
 // or the whole conversation too, as the business chose. The summary job queues
@@ -95,6 +96,27 @@ export async function queueCallTranscriptEmailsInTransaction(tx: DatabaseTransac
   return deliveryIds;
 }
 
+/**
+ * The receptionist that answered, for the email's Receptionist line, with the
+ * street and city of its own location: only when that tells the reader
+ * something, which is when it has a location or, as on the call's page, the
+ * business has several receptionists that aren't archived. A call that names
+ * none was the default's.
+ */
+async function answeringReceptionist(tx: DatabaseTransaction, input: { businessId: string; receptionistId: string | null }): Promise<CallTranscriptEmail["receptionist"]> {
+  const [profile] = await tx.select({ id: receptionistProfiles.id, name: receptionistProfiles.name }).from(receptionistProfiles)
+    .where(and(eq(receptionistProfiles.businessId, input.businessId), input.receptionistId ? eq(receptionistProfiles.id, input.receptionistId) : eq(receptionistProfiles.isDefault, true)))
+    .limit(1);
+  if (!profile) return undefined;
+  const location = await loadReceptionistLocationInTransaction(tx, { businessId: input.businessId, receptionistId: profile.id });
+  const place = location ? locationPlace(locationAddress(location)) : null;
+  if (!place) {
+    const [current] = await tx.select({ count: sql<number>`count(*)::int` }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, input.businessId), isNull(receptionistProfiles.archivedAt)));
+    if ((current?.count ?? 0) < 2) return undefined;
+  }
+  return { name: profile.name, place };
+}
+
 export type CallTranscriptEmailToSend = { to: string; replyTo: string; email: CallTranscriptEmail };
 
 /**
@@ -125,6 +147,7 @@ export async function loadCallTranscriptEmail(context: DomainContext, input: { b
       mediaStartedAt: calls.mediaStartedAt,
       endedAt: calls.endedAt,
       providerDurationSeconds: calls.providerDurationSeconds,
+      receptionistId: calls.receptionistId,
       contactName: contacts.name,
       contactPhone: contacts.phone,
       conversationSummary: conversations.summary,
@@ -154,6 +177,7 @@ export async function loadCallTranscriptEmail(context: DomainContext, input: { b
       }));
     }
     const owner = members.find((member) => member.role === "business_owner");
+    const receptionist = await answeringReceptionist(tx, { businessId: input.businessId, receptionistId: call.receptionistId ?? null });
     const appUrl = trimTrailingSlashes(input.appUrl);
     const durationSeconds = call.providerDurationSeconds ?? (call.endedAt ? Math.max(0, Math.round((call.endedAt.getTime() - call.startedAt.getTime()) / 1_000)) : null);
     return {
@@ -172,6 +196,7 @@ export async function loadCallTranscriptEmail(context: DomainContext, input: { b
         callUrl: `${appUrl}/calls/${callId}`,
         settingsUrl: `${appUrl}/settings/notifications`,
         turns,
+        ...(receptionist ? { receptionist } : {}),
       },
     };
   });

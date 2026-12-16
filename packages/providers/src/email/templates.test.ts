@@ -527,6 +527,20 @@ describe("emails after a call", () => {
     expect(html).toContain("<b>Appelant&nbsp;:</b>");
   });
 
+  it("say which receptionist answered, with the street and city of its own location, in the reader's language", () => {
+    const answered = { name: "Harbour desk", place: "100 Sample Street, Vancouver" };
+    const { text, html } = send(call({ receptionist: answered }));
+    // After how the call came in, before how it went.
+    expect(text).toContain("\nCall: Phone call\nReceptionist: Harbour desk, 100 Sample Street, Vancouver\nSummary: ");
+    expect(html).toContain("Harbour desk, 100 Sample Street, Vancouver");
+    expect(line(send(call({ receptionist: { name: "Front  desk\n", place: null } })).text, "Receptionist:")).toBe("Receptionist: Front desk");
+    // A business with one receptionist and no location of its own gets no line.
+    expect(send(call()).text).not.toContain("Receptionist:");
+    expect(line(send(call({ locale: "fr", receptionist: answered })).text, "Réceptionniste")).toBe("Réceptionniste : Harbour desk, 100 Sample Street, Vancouver");
+    expect(line(send(call({ locale: "es", receptionist: answered })).text, "Recepcionista")).toBe("Recepcionista: Harbour desk, 100 Sample Street, Vancouver");
+    expect(line(send(call({ locale: "sr", receptionist: answered })).text, "Recepcioner")).toBe("Recepcioner: Harbour desk, 100 Sample Street, Vancouver");
+  });
+
   it("escape what was said and let each turn keep its own direction", () => {
     const { text, html } = send(call({
       callerName: "<b>Jane</b>",
