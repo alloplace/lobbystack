@@ -85,7 +85,6 @@ async function lockReceptionist(tx: DatabaseTransaction, input: { businessId: st
   return { id: row.id };
 }
 
-/** The country a receptionist's first location takes when none is sent: the business page's, if it has one. */
 /**
  * The business page's address as the receptionists without a location of
  * their own see it: its country, where a new location starts, and whether
@@ -140,7 +139,7 @@ export async function saveReceptionistLocationInTransaction(
     .where(and(eq(receptionistLocations.businessId, businessId), eq(receptionistLocations.receptionistId, receptionist.id)))
     .limit(1);
   const country = input.patch.countryCode ?? current?.countryCode ?? (await businessPageAddressInTransaction(tx, { businessId })).countryCode;
-  if (!country) throw failure("Choose the country the receptionist is in.", 400, "location_country");
+  if (!country) throw receptionistLocationRefusal({ field: "countryCode", code: "country", message: "Choose the country the receptionist is in." });
   const before = current ? locationOf(current) : emptyLocation(country);
   const merged: ReceptionistLocationFields = { ...before, countryCode: country };
   for (const field of RECEPTIONIST_LOCATION_FIELDS) {

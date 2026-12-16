@@ -105,9 +105,9 @@ export function receptionistLocationIssues(fields: ReceptionistLocationFields): 
   return checked;
 }
 
-/** The refusal for a location's issue, coded location_<issue> so the dialog can mark the field. */
-export function receptionistLocationRefusal(issue: ReceptionistLocationIssue): Error {
-  return failure(issue.message, 400, `location_${issue.code}`);
+/** The refusal for a location's issue, coded location_<issue> and naming the field, so the dialog can mark it and the API name it. */
+export function receptionistLocationRefusal(issue: Pick<ReceptionistLocationIssue, "field" | "code" | "message">): Error {
+  return Object.assign(failure(issue.message, 400, `location_${issue.code}`), { field: issue.field });
 }
 
 /**

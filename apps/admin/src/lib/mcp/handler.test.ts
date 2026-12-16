@@ -83,8 +83,9 @@ const contact = { id, name: "Ana", phone: "+14165550134", email: null, locale: "
 const appointment = { id, status: "confirmed", starts_at: at, ends_at: later, timezone: "America/Toronto", service_id: id, service_name: "Cleaning", staff_id: id, staff_name: "Sam", contact_id: id, contact_name: "Ana", contact_phone: "+14165550134", source: "api", calendar_sync_status: "pending", created_at: at, updated_at: at };
 const message = { id, receptionist_id: id, status: "open", title: "Callback", body: "Please call back.", caller_name: "Ana", callback_phone: "+14165550134", urgency: "normal", callback_window: null, channel: "voice", call_id: id, request: null, appointment_id: null, created_at: at, updated_at: at };
 const knowledge = { id, type: "faq", title: "Do you park?", content: "Yes, behind the building.", tags: [], priority: 0, active: true, audience: "everyone", receptionist_ids: [], created_at: at, updated_at: at };
-const receptionist = { id, name: "Front desk", description: "", handle: "front-desk", is_default: true, status: "active", locale: null, knowledge_scope: "all", listed: true, position: 0, phone_numbers: 1, widget_keys: 1, entry_links: 0, archived_at: null, created_at: at, updated_at: at };
+const receptionist = { id, name: "Front desk", description: "", handle: "front-desk", is_default: true, status: "active", locale: null, knowledge_scope: "all", listed: true, position: 0, phone_numbers: 1, widget_keys: 1, entry_links: 0, location: null, archived_at: null, created_at: at, updated_at: at };
 const question = { id, question: "Do you sell gift cards?", times_asked: 2, first_asked_at: at, last_asked_at: later, last_channel: "voice", last_call_id: id, last_conversation_id: null, asked_of: [{ receptionist_id: id, name: "Front desk", archived: false, times_asked: 2, last_asked_at: later }] };
+const location = { unit_number: "1504", street_number: "100", street_name: "Sample Street", city: "Vancouver", state_or_province: "BC", postal_code: "V6C 0A1", country_code: "CA", summary: "Two bedrooms.", updated_at: at };
 const page = <T>(data: T[]) => ({ data, next_cursor: null, has_more: false });
 
 function fakeOperations(): McpOperations {
@@ -108,6 +109,7 @@ function fakeOperations(): McpOperations {
     listMessagesForApi: vi.fn(async () => page([message])),
     createKnowledgeEntryForApi: vi.fn(async () => knowledge),
     listReceptionistsForApi: vi.fn(async () => [receptionist]),
+    updateReceptionistLocationForApi: vi.fn(async () => location),
     listUnansweredQuestionsForApi: vi.fn(async () => page([question])),
     answerUnansweredQuestionForApi: vi.fn(async () => ({ ...knowledge, type: "text", title: question.question })),
   } as unknown as McpOperations;
@@ -320,6 +322,8 @@ const mappings: Array<{ tool: string; args: Record<string, unknown>; operation: 
   { tool: "list_messages", args: { status: "open" }, operation: "listMessagesForApi", expected: [{ status: "open" }] },
   { tool: "add_knowledge", args: { type: "faq", question: "Do you park?", answer: "Yes, behind the building." }, operation: "createKnowledgeEntryForApi", expected: [{ type: "faq", question: "Do you park?", answer: "Yes, behind the building." }] },
   { tool: "list_receptionists", args: {}, operation: "listReceptionistsForApi", expected: [] },
+  // null removes a field; the domain puts the postal code in the country's form.
+  { tool: "update_receptionist_location", args: { receptionist_id: id, unit_number: null, postal_code: " v6c0a1 ", summary: "Two bedrooms." }, operation: "updateReceptionistLocationForApi", expected: [id, { unit_number: null, postal_code: "v6c0a1", summary: "Two bedrooms." }] },
   { tool: "list_questions", args: { limit: 10 }, operation: "listUnansweredQuestionsForApi", expected: [{ limit: 10 }] },
   { tool: "answer_question", args: { question_id: id, answer: "Yes, at the front desk.", audience: "asked" }, operation: "answerUnansweredQuestionForApi", expected: [id, { answer: "Yes, at the front desk.", audience: "asked" }] },
 ];

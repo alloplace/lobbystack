@@ -1,7 +1,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { basename, extname, isAbsolute, relative, resolve, sep } from "node:path";
 
-import { apiBusinessCreateSchema, apiKnowledgeEntryUpdateSchema, apiPhoneNumberSearchSchema, apiPublicProfileUpdateSchema, apiReceptionistCreateSchema, apiReceptionistUpdateSchema, apiRuleCreateSchema, apiServiceCreateSchema, apiStarterKnowledgeApplySchema, weekdays } from "@lobbystack/shared";
+import { apiBusinessCreateSchema, apiKnowledgeEntryUpdateSchema, apiPhoneNumberSearchSchema, apiPublicProfileUpdateSchema, apiReceptionistCreateSchema, apiReceptionistLocationUpdateSchema, apiReceptionistUpdateSchema, apiRuleCreateSchema, apiServiceCreateSchema, apiStarterKnowledgeApplySchema, weekdays } from "@lobbystack/shared";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
@@ -51,8 +51,15 @@ export const nameKey = (value: string) => value.trim().toLowerCase();
 // own settings can't hold them, or one entry would change every receptionist.
 const sharedReceptionistSettings = ["summary", "regenerate_summary", "recording_notice", "appointment_change_policy"] as const;
 
-/** A receptionist besides the default one: who it is, and its own settings. Its id isn't known in a manifest, so it can't copy another. */
+/**
+ * A receptionist's own location, as PATCH /receptionists/{receptionist_id}/location
+ * takes it: the fields named change and the rest keep theirs; null removes it.
+ */
+const receptionistLocation = apiReceptionistLocationUpdateSchema.nullable().optional();
+
+/** A receptionist besides the default one: who it is, its own settings and its location. Its id isn't known in a manifest, so it can't copy another. */
 const receptionistEntry = apiReceptionistCreateSchema.omit({ copy_from_id: true }).extend({
+  location: receptionistLocation,
   settings: apiReceptionistUpdateSchema.superRefine((settings, context) => {
     for (const field of sharedReceptionistSettings) {
       if (settings[field] !== undefined) context.addIssue({ code: "custom", path: [field], message: "It's the business's, shared by every receptionist, so it goes in receptionist instead." });
@@ -65,7 +72,7 @@ export const manifestSchema = z.strictObject({
     id: z.uuid().optional(),
     hours: z.array(hoursWindow).max(28).optional(),
   }),
-  receptionist: apiReceptionistUpdateSchema.refine((receptionist) => receptionist.regenerate_summary === undefined, {
+  receptionist: apiReceptionistUpdateSchema.safeExtend({ location: receptionistLocation }).refine((receptionist) => receptionist.regenerate_summary === undefined, {
     path: ["regenerate_summary"],
     message: "It isn't a setting, so every run would write a new summary. Run lobbystack receptionist set --regenerate-summary once instead.",
   }).optional(),

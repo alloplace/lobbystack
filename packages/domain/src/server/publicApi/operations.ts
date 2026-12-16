@@ -163,6 +163,7 @@ import { ianaTimeZone, insertBusinessInTransaction, insertInvitationInTransactio
 import { conflict, invalidRequest, notFound, PublicApiError } from "./errors";
 import type { ResolvedPlatformKey } from "./platformKeys";
 import { publicProfileWith, serializePublicProfile } from "./publicProfileFields";
+import { serializeReceptionistLocation } from "./receptionistLocationResources";
 import {
   clockToMinutes,
   decodeCursor,
@@ -1322,6 +1323,7 @@ function serializeReceptionistProfile(row: ReceptionistListItem): ApiReceptionis
     phone_numbers: row.phoneNumbers,
     widget_keys: row.widgetKeys,
     entry_links: row.entryLinks,
+    location: row.location ? serializeReceptionistLocation(row.location) : null,
     archived_at: row.archivedAt ? row.archivedAt.toISOString() : null,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
