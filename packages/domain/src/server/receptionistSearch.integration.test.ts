@@ -107,6 +107,15 @@ describe("finding a business's other receptionists", () => {
     });
   });
 
+  it.skipIf(!testUrl)("finds nobody for a query without a word on other brands, where only words search", async () => {
+    await rollbackTest(async (tx) => {
+      const { names } = await seed(tx, [HARBOUR, KITSILANO]);
+      expect(await names({ query: "?", listings: false })).toEqual([]);
+      expect(await names({ query: " -- ", listings: false })).toEqual([]);
+      expect(await names({ query: "harbour", listings: false })).toEqual(["Harbour desk"]);
+    });
+  });
+
   it.skipIf(!testUrl)("matches % and _ as themselves", async () => {
     await rollbackTest(async (tx) => {
       const { names } = await seed(tx, [

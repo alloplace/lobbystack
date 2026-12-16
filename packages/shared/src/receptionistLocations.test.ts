@@ -51,6 +51,11 @@ describe("a location's fields", () => {
   it("refuses fields it doesn't know", () => {
     expect(receptionistLocationPatchSchema.safeParse({ street: "Main" }).success).toBe(false);
   });
+
+  it("keeps a field made only of joiners as null, and joiners inside words as they are", () => {
+    const parsed = receptionistLocationPatchSchema.parse({ summary: "\u200C\u200D \u200D", city: "\u200D", streetName: "Teh\u200Cran Street" });
+    expect(parsed).toEqual({ summary: null, city: null, streetName: "Teh\u200Cran Street" });
+  });
 });
 
 describe("checking a location", () => {
@@ -111,6 +116,14 @@ describe("checking a location", () => {
     expect(normalizeLocationPostalCode(" v6c-0a1 ", "CA")).toBe("V6C 0A1");
     expect(normalizeLocationPostalCode("98101", "US")).toBe("98101");
     expect(normalizeLocationPostalCode("1010 ab", "NL")).toBe("1010 AB");
+  });
+
+  it("keeps a postal code as typed when its capitals would run past the field's length, so it is never refused by the database", () => {
+    const typed = "\u00DF".repeat(20);
+    const checked = checkReceptionistLocation({ ...blank, city: "Berlin", countryCode: "DE", postalCode: typed });
+    expect(checked.issues).toEqual([]);
+    expect(checked.location.postalCode).toBe(typed);
+    expect(normalizeLocationPostalCode("\u00DFx1", "DE")).toBe("SSX1");
   });
 });
 

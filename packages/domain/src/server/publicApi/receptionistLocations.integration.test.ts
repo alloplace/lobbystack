@@ -97,7 +97,9 @@ describe.skipIf(!client)("a receptionist's location in the v1 API", () => {
       await owner(tx, other, (actor) => saveReceptionistLocationInTransaction(tx, { ...actor, receptionistId: other.leasingId, patch: { city: "Vancouver", countryCode: "CA" } }));
       const caller = keyOf(maple);
 
-      expect(await refused(tx, (context) => getReceptionistLocationForApi(context, caller, maple.leasingId))).toMatchObject({ status: 404, code: "not_found", message: "This receptionist has no location of its own: it gives the business page's address while the page is published." });
+      expect(await refused(tx, (context) => getReceptionistLocationForApi(context, caller, maple.leasingId, { listings: false }))).toMatchObject({ status: 404, code: "not_found", message: "This receptionist has no location of its own: it gives the business page's address while the page is published." });
+      // A listing never borrows the business page's address.
+      expect(await refused(tx, (context) => getReceptionistLocationForApi(context, caller, maple.leasingId, { listings: true }))).toMatchObject({ status: 404, code: "not_found", message: "This listing has no location of its own, so it gives no address." });
       // Another business's receptionist, and its location, are out of sight, whatever the call.
       for (const call of [
         (context: { db: Database }) => getReceptionistLocationForApi(context, caller, other.leasingId),

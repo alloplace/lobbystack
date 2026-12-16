@@ -227,9 +227,14 @@ export function receptionistLocationIssueFromCode(code: unknown): { field: keyof
 const CANADIAN_POSTAL_CODE = /^([A-Z]\d[A-Z])[\s-]?(\d[A-Z]\d)$/;
 const US_ZIP_CODE = /^(\d{5})(?:[\s-]?(\d{4}))?$/;
 
-/** A postal code as listings write it: Canada's as A1A 1A1, a ZIP code as 12345 or 12345-6789, any other upper case. */
+/**
+ * A postal code as listings write it: Canada's as A1A 1A1, a ZIP code as 12345
+ * or 12345-6789, any other upper case, unless its capitals would run past the
+ * field's length ("ß" is "SS"), when it stays as typed.
+ */
 export function normalizeLocationPostalCode(postalCode: string, countryCode: string): string {
-  const upper = postalCode.trim().toUpperCase();
+  const typed = postalCode.trim();
+  const upper = typed.toUpperCase().length <= RECEPTIONIST_LOCATION_LIMITS.postalCode ? typed.toUpperCase() : typed;
   if (countryCode === "CA") {
     const match = CANADIAN_POSTAL_CODE.exec(upper);
     return match ? `${match[1]} ${match[2]}` : upper;

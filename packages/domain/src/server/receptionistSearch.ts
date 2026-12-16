@@ -99,7 +99,9 @@ function listingFilters(input: ReceptionistSearch): SQL[] {
 
 /**
  * The business's listed, active receptionists that hold every word of the
- * query and, where receptionists are listings, meet its filters: five at most
+ * query (none without a word, except where receptionists are listings, which
+ * search by their filters alone too) and, where receptionists are listings,
+ * meet its filters: five at most
  * in the Receptionists page's order (the default first), and whether more
  * match. Runs in the business's own RLS context as the worker, so another
  * business's receptionists are never found.
@@ -107,6 +109,8 @@ function listingFilters(input: ReceptionistSearch): SQL[] {
 export async function findListedReceptionists(context: DomainContext, input: ReceptionistSearch): Promise<ReceptionistSearchResult> {
   const listings = input.listings ?? receptionistsAreListings();
   const words = receptionistSearchWords(input.query);
+  // Elsewhere only words search, so a query without one ("?") finds nobody rather than the first five.
+  if (!listings && !words.length) return { receptionists: [], more: false };
   const { businessId } = input;
   return await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => {
     const [business] = await tx.select({ slug: businesses.slug, published: businessPublicProfiles.published })

@@ -189,6 +189,8 @@ describe.skipIf(!testUrl)("receptionist hours against PostgreSQL under RLS", () 
 
       // The default answers for the business, so it keeps the business's hours; it has none of its own to clear.
       expect(await save(frontDeskId, saturday)).toMatchObject({ status: 409, code: "receptionist_default_hours" });
+      // Even a week it couldn't have: fixing the window would only meet the 409.
+      expect(await save(frontDeskId, [{ dayOfWeek: 1, openMinutes: 600, closeMinutes: 500 }])).toMatchObject({ status: 409, code: "receptionist_default_hours" });
       expect(await saveReceptionistHoursInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, hours: null })).toEqual({ hours: null, changed: false });
       expect(await save(other.frontDeskId, saturday)).toMatchObject({ status: 404, code: "receptionist_not_found" });
       expect(await save("not-a-receptionist", saturday)).toMatchObject({ status: 404, code: "receptionist_not_found" });

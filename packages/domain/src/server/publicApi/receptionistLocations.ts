@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
 import { receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
-import { apiReceptionistLocationFieldOf, isUuid, receptionistLocationFromApi, type ApiReceptionistLocation, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
+import { apiReceptionistLocationFieldOf, isUuid, receptionistLocationFromApi, receptionistsAreListings, type ApiReceptionistLocation, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
 import { deleteReceptionistLocationInTransaction, loadReceptionistLocationInTransaction, saveReceptionistLocationInTransaction } from "../receptionistLocations";
@@ -58,12 +58,20 @@ async function asApiErrors<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The receptionist's own location, archived receptionists' too. A 404 when it has none. */
-export async function getReceptionistLocationForApi(context: DomainContext, caller: ApiCaller, receptionistId: string): Promise<ApiReceptionistLocation> {
+/**
+ * The receptionist's own location, archived receptionists' too. A 404 when it
+ * has none, saying what it gives instead: the business page's address, or,
+ * where receptionists are listings (the brand's by default), nothing.
+ */
+export async function getReceptionistLocationForApi(context: DomainContext, caller: ApiCaller, receptionistId: string, options: { listings?: boolean } = {}): Promise<ApiReceptionistLocation> {
   return await inBusiness(context, caller, async (tx) => {
     const id = await requireReceptionist(tx, caller.businessId, receptionistId);
     const location = await loadReceptionistLocationInTransaction(tx, { businessId: caller.businessId, receptionistId: id });
-    if (!location) throw new PublicApiError(404, "not_found", "This receptionist has no location of its own: it gives the business page's address while the page is published.");
+    if (!location) {
+      throw new PublicApiError(404, "not_found", (options.listings ?? receptionistsAreListings())
+        ? "This listing has no location of its own, so it gives no address."
+        : "This receptionist has no location of its own: it gives the business page's address while the page is published.");
+    }
     return serializeReceptionistLocation(location);
   });
 }

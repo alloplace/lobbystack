@@ -51,6 +51,11 @@ const INVISIBLE = /[\u00AD\u200B\u2060-\u2064\uFEFF]/g;
 // Each field cleans up its text before checking it, and keeps an empty value
 // as null. They stay plain strings to zod, so the API documents them as text.
 
+/** The text, or null when it has nothing to see: empty, or only the joiners (U+200C, U+200D) that INVISIBLE keeps for the words that need them. */
+function visibleOrNull(value: string | null): string | null {
+  return value && /[^\s\u200C\u200D]/u.test(value) ? value : null;
+}
+
 /** One line of text: whitespace runs become one space; empty becomes null. Receptionist locations use it too. */
 export function plainTextLine(max: number) {
   return z.string()
@@ -58,7 +63,7 @@ export function plainTextLine(max: number) {
     .max(max)
     .refine((value) => isPlainText(value, UNSAFE_TEXT), "Use plain text.")
     .nullable()
-    .transform((value) => value || null);
+    .transform(visibleOrNull);
 }
 
 function tidyDescription(value: string): string {
@@ -72,7 +77,7 @@ export function plainTextParagraphs(max: number) {
     .max(max)
     .refine((value) => isPlainText(value, UNSAFE_TEXT_EXCEPT_NEWLINE), "Use plain text.")
     .nullable()
-    .transform((value) => value || null);
+    .transform(visibleOrNull);
 }
 
 const description = plainTextParagraphs(PUBLIC_PROFILE_LIMITS.description);
