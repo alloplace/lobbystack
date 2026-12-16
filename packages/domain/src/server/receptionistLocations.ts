@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { auditLogs, businessPublicProfiles, enqueueOutbox, receptionistLocations, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, listingAddressIssue, locationAddress, locationPlace, RECEPTIONIST_LOCATION_FIELDS, receptionistsAreListings, type ArchivedReceptionist, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
+import { isUuid, listingAddressIssue, locationAddress, locationAddressKey, locationPlace, RECEPTIONIST_LOCATION_FIELDS, receptionistsAreListings, type ArchivedReceptionist, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
 
 import { receptionistLocationIssues, receptionistLocationRefusal } from "./receptionistInput";
 import { failure } from "./requestHelpers";
@@ -55,14 +55,20 @@ export async function loadReceptionistLocationsInTransaction(tx: DatabaseTransac
   return new Map(rows.map((row) => [row.receptionistId, locationOf(row)]));
 }
 
-/** Each receptionist's own street with its number, for the QR signs that name it; only locations with a street. */
-export async function receptionistStreetsInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<Map<string, string>> {
-  const streets = new Map<string, string>();
+/**
+ * Each receptionist's own street with its number, which QR signs name, and
+ * its address key (locationAddressKey), which the receptionist dialog
+ * compares to warn about two at the same address; only locations with a
+ * street.
+ */
+export async function receptionistPlacesInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<Map<string, { street: string; addressKey: string }>> {
+  const places = new Map<string, { street: string; addressKey: string }>();
   for (const [receptionistId, location] of await loadReceptionistLocationsInTransaction(tx, input)) {
     const street = locationAddress(location).line1;
-    if (street) streets.set(receptionistId, street);
+    const addressKey = locationAddressKey(location);
+    if (street && addressKey) places.set(receptionistId, { street, addressKey });
   }
-  return streets;
+  return places;
 }
 
 /** One receptionist's location, or null when it has none. */

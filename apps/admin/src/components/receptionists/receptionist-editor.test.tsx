@@ -5,6 +5,8 @@ import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { locationAddressKey } from "@lobbystack/shared";
+
 import en from "../../../public/locales/en/receptionists.json";
 import type { ReceptionistOption } from "./receptionist-choices";
 import { ReceptionistEditor, type EditableReceptionist, type ReceptionistEditorValues } from "./receptionist-editor";
@@ -269,5 +271,87 @@ describe("a receptionist's location", () => {
     await userEvent.selectOptions(select("Province or state"), "");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: null }));
+  });
+});
+
+describe("a listing", () => {
+  const sampleStreet = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Two bedrooms.", updatedAt: "2026-12-01T18:30:00.000Z" };
+  const select = (name: string) => screen.getByLabelText(name) as HTMLSelectElement;
+  const needsAddress = "A listing needs its address: give its street, city or postal code.";
+
+  it("calls the section Listing address, required, with About this listing", () => {
+    renderEditor({ listings: true, defaultCountry: "CA" });
+    expect(screen.getByRole("group", { name: "Listing address (required)" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Location (optional)" })).toBeNull();
+    expect(screen.getByText("Where this listing is. Its chats and calls give this address, never the business page's.")).toBeTruthy();
+    expect(field("About this listing").value).toBe("");
+    expect(screen.queryByLabelText("About this location")).toBeNull();
+  });
+
+  it("won't add a listing without its address, and says so on the street until it has one", async () => {
+    const { save } = renderEditor({ listings: true, defaultCountry: "CA" });
+    await userEvent.type(field("Name"), "22 Other Road");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText(needsAddress)).toBeTruthy();
+    expect(field("Street name").getAttribute("aria-invalid")).toBe("true");
+    expect(field("Street name").getAttribute("aria-describedby")).toBe("receptionist-location-streetName-error");
+    await userEvent.type(field("City"), "Vancouver");
+    expect(screen.queryByText(needsAddress)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ location: expect.objectContaining({ city: "Vancouver", countryCode: "CA" }) }));
+  });
+
+  it("won't remove a listing's address", async () => {
+    const { save } = renderEditor({ listings: true, editing: { ...KITSILANO, location: sampleStreet } });
+    for (const name of ["Unit", "Street number", "Street name", "City", "Postal code", "About this listing"]) await userEvent.clear(field(name));
+    await userEvent.selectOptions(select("Province or state"), "");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText(needsAddress)).toBeTruthy();
+  });
+
+  it("marks the street when the server refuses a listing without its address", () => {
+    renderEditor({ listings: true, editing: KITSILANO, error: needsAddress, locationRefusal: { field: "streetName", code: "listing_address", value: null } });
+    expect(field("Street name").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getAllByText(needsAddress)).toHaveLength(2);
+  });
+
+  it("keeps a location optional where receptionists aren't listings", async () => {
+    const { save } = renderEditor({ listings: false });
+    expect(screen.getByRole("group", { name: "Location (optional)" })).toBeTruthy();
+    await userEvent.type(field("Name"), "Gastown store");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ location: null }));
+  });
+});
+
+describe("two receptionists at one address", () => {
+  const key = locationAddressKey({ unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", postalCode: "V6C 0A1" });
+  const warning = "Kitsilano clinic already has this address. You can still save.";
+
+  it("warns when another receptionist that isn't archived has the address typed, naming it, and still saves", async () => {
+    const { save } = renderEditor({ receptionists: [FRONT_DESK, { ...KITSILANO, addressKey: key }, BILLING], defaultCountry: "CA" });
+    await userEvent.type(field("Name"), "Gastown store");
+    await userEvent.type(field("Unit"), "1504");
+    await userEvent.type(field("Street number"), "100");
+    await userEvent.type(field("Street name"), "sample  street");
+    await userEvent.type(field("City"), "Vancouver");
+    expect(screen.queryByText(warning)).toBeNull();
+    // Case and spaces don't count.
+    await userEvent.type(field("Postal code"), "v6c0a1");
+    expect(screen.getByRole("status").textContent).toBe(warning);
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("says nothing about the receptionist being edited, or another unit in the building", async () => {
+    const located: EditableReceptionist = { ...KITSILANO, addressKey: key, location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null, updatedAt: "2026-12-01T18:30:00.000Z" } };
+    renderEditor({ editing: located, receptionists: [FRONT_DESK, located] });
+    expect(screen.queryByText(warning)).toBeNull();
+    cleanup();
+    renderEditor({ receptionists: [FRONT_DESK, { ...KITSILANO, addressKey: key }], defaultCountry: "CA" });
+    for (const [name, value] of [["Unit", "1505"], ["Street number", "100"], ["Street name", "Sample Street"], ["City", "Vancouver"], ["Postal code", "V6C 0A1"]] as const) await userEvent.type(field(name), value);
+    expect(screen.queryByText(warning)).toBeNull();
   });
 });

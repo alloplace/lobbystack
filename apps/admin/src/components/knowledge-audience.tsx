@@ -7,7 +7,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { MAX_ARTICLES_PER_AUDIENCE_CHANGE } from "@lobbystack/shared";
+import { MAX_ARTICLES_PER_AUDIENCE_CHANGE, receptionistMayUse } from "@lobbystack/shared";
 
 import { AudienceField, audienceChoiceOf, audienceValueOf, SegmentedChoice, type AudienceValue } from "@/components/receptionists/audience-field";
 import type { ReceptionistOption } from "@/components/receptionists/receptionist-choices";
@@ -47,6 +47,20 @@ export function useKnowledgeAudience(businessId: string | undefined, enabled: bo
 export function articleReceptionistIds(links: KnowledgeAudienceLinks | undefined, article: Pick<KnowledgeArticle, "kind" | "id">): string[] {
   if (!links) return [];
   return article.kind === "document" ? (links.documents[article.id] ?? []).map((link) => link.receptionistId) : links.snippets[article.id] ?? [];
+}
+
+/**
+ * Whether the receptionist filter shows an article: the articles one
+ * receptionist may use, by the rule its calls and chats follow
+ * (receptionistMayUse), where only receptionists the business still lists
+ * count as chosen. An article chosen only for archived ones goes to the
+ * default receptionist, or to nobody where receptionists are listings.
+ */
+export function receptionistUsesArticle(receptionist: ReceptionistOption, article: Pick<KnowledgeArticle, "kind" | "id" | "audience">, input: { links: KnowledgeAudienceLinks | undefined; receptionists: readonly ReceptionistOption[]; listings: boolean }): boolean {
+  return receptionistMayUse(receptionist, {
+    audience: article.audience === "chosen" ? "chosen" : "everyone",
+    receptionistIds: articleReceptionistIds(input.links, article).filter((id) => input.receptionists.some((other) => other.id === id)),
+  }, { listings: input.listings });
 }
 
 /** Whether a website rule chose the page for a receptionist the business still lists. */
@@ -96,13 +110,21 @@ export function receptionistList(names: string[], language: string, t: Translate
   return `${names.slice(0, 2).join(", ")} ${t("receptionists:names.more", { count: names.length - 2 })}`;
 }
 
-/** The Available to cell: "Everyone", up to 2 names and "+N", and "by rule" for a page a website rule chose. */
-export function KnowledgeAvailableTo({ article, links, receptionists }: { article: KnowledgeArticle; links: KnowledgeAudienceLinks | undefined; receptionists: ReceptionistOption[] }) {
+/**
+ * The Available to cell: "Everyone", up to 2 names and "+N", and "by rule"
+ * for a page a website rule chose. An article chosen only for archived
+ * receptionists says "Default receptionist only", or where receptionists are
+ * listings "No receptionist", since it goes to nobody.
+ */
+export function KnowledgeAvailableTo({ article, links, receptionists, listings = false }: { article: KnowledgeArticle; links: KnowledgeAudienceLinks | undefined; receptionists: ReceptionistOption[]; listings?: boolean }) {
   const { t } = useTranslation("receptionists");
   const chosen = article.audience === "chosen";
+  const receptionistIds = articleReceptionistIds(links, article);
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-sm">
-      <ReceptionistNames className="min-w-0 truncate" everyone={!chosen} receptionistIds={articleReceptionistIds(links, article)} receptionists={receptionists} />
+      {chosen && listings && !receptionists.some((receptionist) => receptionistIds.includes(receptionist.id))
+        ? <span className="min-w-0 truncate">{t("names.nobody")}</span>
+        : <ReceptionistNames className="min-w-0 truncate" everyone={!chosen} receptionistIds={receptionistIds} receptionists={receptionists} />}
       {chosen && chosenByRule(links, article, receptionists) ? <span className="shrink-0 text-xs text-muted-foreground">{t("audience.byRule")}</span> : null}
     </span>
   );

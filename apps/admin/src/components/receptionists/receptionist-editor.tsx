@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   isReceptionistHandle,
+  locationAddressKey,
   RECEPTIONIST_DESCRIPTION_MAX_LENGTH,
   RECEPTIONIST_HANDLE_MAX_LENGTH,
   RECEPTIONIST_NAME_MAX_LENGTH,
   runtimeLocaleEndonyms,
   runtimeLocales,
+  receptionistsAreListings,
   type ReceptionistKnowledgeScope,
   type ReceptionistLocationFields,
 } from "@lobbystack/shared";
@@ -30,7 +32,10 @@ import { ReceptionistSelect } from "./receptionist-select";
 // one: its name, what it helps with, its location, page address, language,
 // knowledge and whether visitors can pick it. A new receptionist copies the
 // greeting, booking, transfer and instructions of another, never its
-// location; AI settings change those.
+// location; AI settings change those. Where receptionists are listings, the
+// location is the listing's address, which it can't be saved without. Any
+// brand is warned, without being stopped, when another receptionist that
+// isn't archived has the address typed.
 
 /** What the editor sends: the body of POST /api/receptionists, or of PATCH /api/receptionists/<id>. */
 export type ReceptionistEditorValues = {
@@ -43,7 +48,7 @@ export type ReceptionistEditorValues = {
   knowledgeScope: ReceptionistKnowledgeScope;
   listed: boolean;
   copyFromId: string | null;
-  /** Where it is; null gives the business page's address. */
+  /** Where it is; null gives the business page's address, or on a listing nothing, which a listing can't be saved with. */
   location: ReceptionistLocationFields | null;
 };
 
@@ -55,7 +60,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** The receptionist being changed; null adds one. */
   editing: EditableReceptionist | null;
-  /** Receptionists a new one can copy, the default first. */
+  /** Receptionists a new one can copy, the default first: those that aren't archived, with the address keys the duplicate warning compares. */
   receptionists: ReceptionistOption[];
   businessSlug: string;
   businessLocale: string | undefined;
@@ -66,6 +71,8 @@ type Props = {
   error: string | null;
   /** The Location field the server refused on the last save, marked until its value changes. */
   locationRefusal?: ReceptionistLocationRefusal | null | undefined;
+  /** Whether receptionists are listings; the brand's setting unless a test sets it. */
+  listings?: boolean | undefined;
   save: (values: ReceptionistEditorValues) => void;
 };
 
@@ -74,7 +81,7 @@ function initialValues(editing: EditableReceptionist | null, receptionists: Rece
   return { name: "", description: "", handle: "", locale: null, knowledgeScope: "audience", listed: true, copyFromId: receptionists.find((receptionist) => receptionist.isDefault)?.id ?? receptionists[0]?.id ?? null };
 }
 
-export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, pending, error, locationRefusal, save }: Props) {
+export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, pending, error, locationRefusal, listings = receptionistsAreListings(), save }: Props) {
   const { t } = useTranslation("receptionists");
   const ids = { name: useId(), description: useId(), handle: useId(), language: useId(), listed: useId(), scope: useId() };
   const [values, setValues] = useState(() => initialValues(editing, receptionists));
@@ -94,6 +101,12 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
   const nameMissing = submitted && !values.name.trim();
   const handleInvalid = submitted && !isDefault && handle !== "" && !isReceptionistHandle(handle);
   const change = <Key extends keyof typeof values>(key: Key, value: (typeof values)[Key]) => setValues((current) => ({ ...current, [key]: value }));
+  // Another receptionist at the address typed, by locationAddressKey: the one being edited never counts.
+  const addressKey = useMemo(() => {
+    const typed = locationPayload(location);
+    return typed ? locationAddressKey(typed) : null;
+  }, [location]);
+  const duplicate = addressKey ? receptionists.find((receptionist) => receptionist.id !== editing?.id && receptionist.addressKey === addressKey) : undefined;
   const businessLanguage = businessLocale && businessLocale in runtimeLocaleEndonyms ? runtimeLocaleEndonyms[businessLocale as keyof typeof runtimeLocaleEndonyms] : businessLocale ?? "";
 
   return (
@@ -109,7 +122,7 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
           onSubmit={(event) => {
             event.preventDefault();
             setSubmitted(true);
-            if (pending || !values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle)) || Object.keys(locationFormIssues(location)).length) return;
+            if (pending || !values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle)) || Object.keys(locationFormIssues(location, { listings })).length) return;
             save({ ...values, name: values.name.trim(), description: values.description.trim(), handle, location: locationPayload(location) });
           }}
         >
@@ -133,6 +146,8 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
               value={location}
               onChange={setLocation}
               showIssues={submitted}
+              listings={listings}
+              duplicateOf={duplicate?.name ?? null}
               updatedAt={editing?.location?.updatedAt}
               // The refused field stays marked while it holds the value the server refused.
               refusal={locationRefusal && (locationPayload(location)?.[locationRefusal.field] ?? null) === locationRefusal.value ? locationRefusal : null}

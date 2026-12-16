@@ -61,8 +61,8 @@ const LINKS: KnowledgeAudienceLinks = {
 };
 const BIKES_RULE = { id: RULE, rootDocumentId: SITE.id, siteUrl: "https://northsidebikes.ca/", pathPrefix: "/bikes/", receptionistId: SALES.id, createdAt: at(27), pages: 9 };
 
-type Setup = { receptionists?: ReceptionistOption[]; role?: string; documents?: Array<Record<string, unknown>>; snippets?: Array<Record<string, unknown>> };
-function setup({ receptionists = TEAM, role = "business_owner", documents = [PRICE_LIST, E_BIKES, SPRING_SALE, SITE], snippets = [HOURS, WARRANTY] }: Setup = {}) {
+type Setup = { receptionists?: ReceptionistOption[]; role?: string; documents?: Array<Record<string, unknown>>; snippets?: Array<Record<string, unknown>>; listings?: boolean };
+function setup({ receptionists = TEAM, role = "business_owner", documents = [PRICE_LIST, E_BIKES, SPRING_SALE, SITE], snippets = [HOURS, WARRANTY], listings = false }: Setup = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Northside Bikes", slug: "northside-bikes", active: true, role }] });
@@ -82,7 +82,7 @@ function setup({ receptionists = TEAM, role = "business_owner", documents = [PRI
     return Response.json({ document: documents[0], content: "Readable extracted content" });
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveKnowledgeSurface /></QueryClientProvider></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveKnowledgeSurface listings={listings} /></QueryClientProvider></I18nextProvider>);
   const sent = (method: string, prefix: string) => fetchMock.mock.calls.filter(([url, init]) => init?.method === method && url.startsWith(prefix)).map(([url, init]) => ({ url, body: JSON.parse(String(init!.body ?? "null")) }));
   return { fetchMock, client, sent };
 }
@@ -161,6 +161,26 @@ describe("the receptionist filter", () => {
     expect(screen.getAllByText("Page 2 of 2").length).toBeGreaterThan(0);
     await choose(filter(), "Support");
     expect(screen.getAllByText("Page 1 of 2").length).toBeGreaterThan(0);
+  });
+});
+
+describe("an article chosen only for archived receptionists", () => {
+  // A default that reads only its own articles, so the rule for articles nobody listed has its say.
+  const OWN_ARTICLES = [{ ...FRONT_DESK, knowledgeScope: "audience" as const }, SALES, SUPPORT];
+  const availableTo = (title: string) => within(rowOf(title)).getAllByRole("cell")[2]!.textContent;
+
+  it("goes to nobody where receptionists are listings: Available to and the filter say so", async () => {
+    setup({ receptionists: OWN_ARTICLES, listings: true });
+    expect(availableTo("Spring sale.pdf")).toBe("No receptionist");
+    await choose(filter(), "Front desk");
+    expect(titles()).toEqual(["Opening hours and holidays", "northsidebikes.ca"]);
+  });
+
+  it("goes to the default receptionist elsewhere", async () => {
+    setup({ receptionists: OWN_ARTICLES });
+    expect(availableTo("Spring sale.pdf")).toBe("Default receptionist only");
+    await choose(filter(), "Front desk");
+    expect(titles()).toEqual(["Opening hours and holidays", "Spring sale.pdf", "northsidebikes.ca"]);
   });
 });
 

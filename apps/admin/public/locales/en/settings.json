@@ -255,6 +255,8 @@
       "emailPlaceholder": "hello@example.com",
       "address": "Address",
       "addressFromReceptionist": "Your business page shows {{place}}, the location of {{name}}, your default receptionist. Receptionists without a location of their own give this address.",
+      "addressFromListing": "Your business page shows {{place}}, the address of {{name}}, your default listing. Listings never give the address here.",
+      "addressNoListing": "Your business page shows your default listing's address, and none while it has none. Listings never give the address here.",
       "line1": "Street address",
       "line2": "Suite, unit or floor",
       "city": "City",

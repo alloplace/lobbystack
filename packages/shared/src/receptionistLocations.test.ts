@@ -6,6 +6,7 @@ import {
   listingAddressIssue,
   LOCATION_COUNTRY_CODES,
   locationAddress,
+  locationAddressKey,
   locationPlace,
   locationUnitLine,
   normalizeLocationPostalCode,
@@ -153,5 +154,27 @@ describe("a listing's address", () => {
     // A summary alone is a location the location's own check refuses as ungrounded.
     expect(listingAddressIssue({ ...blank, summary: "Corner unit." })).toBeNull();
     expect(checkReceptionistLocation({ ...blank, summary: "Corner unit." }).issues.map((issue) => issue.code)).toEqual(["ungrounded"]);
+  });
+});
+
+describe("two receptionists at the same address", () => {
+  const street = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", postalCode: "V6C 0A1" };
+
+  it("compare the unit, street number, street, city and postal code, with case and spaces ignored", () => {
+    expect(locationAddressKey(street)).toBe(locationAddressKey({ unitNumber: " 1504", streetNumber: "100", streetName: "SAMPLE  street", city: "vancouver ", postalCode: "v6c0a1" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, unitNumber: "1505" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, unitNumber: null }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, streetNumber: "22" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, city: "Burnaby" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, postalCode: null }));
+  });
+
+  it("never match without a street: a city or a postal code alone is an area, not an address", () => {
+    expect(locationAddressKey({ unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", postalCode: "V6C 0A1" })).toBeNull();
+    expect(locationAddressKey({ unitNumber: null, streetNumber: null, streetName: "   ", city: "Vancouver", postalCode: null })).toBeNull();
+  });
+
+  it("keep each part apart, so parts that run together don't match", () => {
+    expect(locationAddressKey({ ...street, unitNumber: "1", streetNumber: "504" })).not.toBe(locationAddressKey({ ...street, unitNumber: "15", streetNumber: "04" }));
   });
 });

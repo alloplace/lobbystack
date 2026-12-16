@@ -48,7 +48,7 @@ function view(overrides: Partial<PublicProfileSettingsResponse> = {}, settings: 
   };
 }
 
-function setup(initial: PublicProfileSettingsResponse, onSave: (body: Record<string, unknown>) => Response = (body) => Response.json({ ...initial, saved: true, publishedAt: body.published ? "2026-10-16T20:00:00.000Z" : null, settings: body })) {
+function setup(initial: PublicProfileSettingsResponse, onSave: (body: Record<string, unknown>) => Response = (body) => Response.json({ ...initial, saved: true, publishedAt: body.published ? "2026-10-16T20:00:00.000Z" : null, settings: body }), listings = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Acme Dental", active: true }] });
@@ -58,7 +58,7 @@ function setup(initial: PublicProfileSettingsResponse, onSave: (body: Record<str
     return Response.json({ businesses: [{ businessId: "business", name: "Acme Dental", active: true }] });
   });
   vi.stubGlobal("fetch", fetch);
-  render(<QueryClientProvider client={client}><LivePublicProfileSettingsSurface /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LivePublicProfileSettingsSurface listings={listings} /></QueryClientProvider>);
   return fetch;
 }
 
@@ -79,6 +79,15 @@ describe("public profile settings", () => {
     setup(view({ pageLocation: null }));
     await screen.findByText("publicPage.details.address");
     expect(screen.queryByText(/publicPage\.details\.addressFromReceptionist/)).toBeNull();
+  });
+
+  it("says where receptionists are listings that the business page shows the default listing's address, or none, never this one", async () => {
+    setup(view({ pageLocation: { receptionistName: "100 Sample Street", place: "100 Sample Street, Vancouver" } }), undefined, true);
+    expect(await screen.findByText('publicPage.details.addressFromListing:{"place":"100 Sample Street, Vancouver","name":"100 Sample Street"}')).toBeTruthy();
+    expect(screen.queryByText(/publicPage\.details\.addressFromReceptionist/)).toBeNull();
+    cleanup();
+    setup(view({ pageLocation: null }), undefined, true);
+    expect(await screen.findByText("publicPage.details.addressNoListing")).toBeTruthy();
   });
 
   it("publishes and unpublishes the page at once with its button, saving what the owner typed with it", async () => {

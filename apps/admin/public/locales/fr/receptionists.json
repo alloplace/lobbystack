@@ -28,7 +28,8 @@
   "names": {
     "everyone": "Toutes",
     "more": "+{{count}}",
-    "defaultOnly": "Réceptionniste par défaut seulement"
+    "defaultOnly": "Réceptionniste par défaut seulement",
+    "nobody": "Aucune réceptionniste"
   },
   "record": {
     "receptionist": "Réceptionniste",
@@ -153,6 +154,8 @@
     "locationRegion": "Utilisez le code à deux lettres de la province ou de l'État, comme BC.",
     "locationPostalCode": "Vérifiez le code postal : au Canada, comme V6C 0A1; aux États-Unis, un code ZIP comme 98101.",
     "locationSummaryTokens": "Le texte « À propos de cet emplacement » est trop long pour les appels. Raccourcissez-le et enregistrez de nouveau.",
+    "locationListingAddress": "Une annonce a besoin de son adresse : donnez sa rue, sa ville ou son code postal.",
+    "listingSummaryTokens": "Le texte « À propos de cette annonce » est trop long pour les appels. Raccourcissez-le et enregistrez de nouveau.",
     "invalid": "Vérifiez les champs et réessayez.",
     "generic": "Cela n'a pas fonctionné. Réessayez dans un instant.",
     "withErrorId": "{{message}} ID d'erreur : {{errorId}}"
@@ -168,9 +171,12 @@
     "description": "Sujets traités",
     "descriptionHint": "Une ligne sous son nom, par exemple Rendez-vous à notre clinique de West 4th.",
     "optional": "(facultatif)",
+    "required": "(obligatoire)",
     "location": {
       "title": "Emplacement",
+      "listingTitle": "Adresse de l'annonce",
       "hint": "L'endroit où se trouve cette réceptionniste. Laissé vide, elle donne l'adresse de la page de l'entreprise tant que cette page est publiée.",
+      "listingHint": "L'endroit où se trouve ce bien. Ses chats et ses appels donnent cette adresse, jamais celle de la page de l'entreprise.",
       "unitNumber": "Unité",
       "streetNumber": "Numéro civique",
       "streetName": "Nom de la rue",
@@ -180,9 +186,11 @@
       "countryCode": "Pays",
       "noCountry": "Choisissez un pays",
       "summary": "À propos de cet emplacement",
+      "listingSummary": "À propos de cette annonce",
       "summaryHint": "Ses chats et ses appels lisent ce texte avant tout le reste, et elle peut en répéter n'importe quelle partie aux appelants et aux visiteurs.",
       "summaryCount": "{{used}} caractères sur {{max}}",
-      "updated": "mis à jour le {{date}}"
+      "updated": "mis à jour le {{date}}",
+      "duplicate": "{{name}} a déjà cette adresse. Vous pouvez quand même enregistrer."
     },
     "locationIssues": {
       "country": "Choisissez le pays où elle se trouve.",
@@ -192,7 +200,8 @@
       "state": "Choisissez un État.",
       "postalCode": "Utilisez un code postal canadien, comme V6C 0A1.",
       "zipCode": "Utilisez un code ZIP, comme 98101 ou 98101-1234.",
-      "summaryTokens": "Ce texte est trop long pour les appels. Raccourcissez-le."
+      "summaryTokens": "Ce texte est trop long pour les appels. Raccourcissez-le.",
+      "listingAddress": "Une annonce a besoin de son adresse : donnez sa rue, sa ville ou son code postal."
     },
     "handle": "Adresse de la page",
     "handleDefault": "La réceptionniste par défaut répond sur la page de l'entreprise elle-même.",

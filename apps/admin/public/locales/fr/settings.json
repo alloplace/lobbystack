@@ -255,6 +255,8 @@
       "emailPlaceholder": "bonjour@exemple.com",
       "address": "Adresse",
       "addressFromReceptionist": "La page de l'entreprise affiche {{place}}, l'emplacement de {{name}}, votre réceptionniste par défaut. Les réceptionnistes sans emplacement à elles donnent cette adresse.",
+      "addressFromListing": "La page de l'entreprise affiche {{place}}, l'adresse de {{name}}, votre annonce par défaut. Les annonces ne donnent jamais l'adresse saisie ici.",
+      "addressNoListing": "La page de l'entreprise affiche l'adresse de votre annonce par défaut, et aucune tant qu'elle n'en a pas. Les annonces ne donnent jamais l'adresse saisie ici.",
       "line1": "Adresse municipale",
       "line2": "Bureau, unité ou étage",
       "city": "Ville",

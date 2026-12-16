@@ -184,6 +184,20 @@ export function isEmptyLocation(fields: Omit<ReceptionistLocationFields, "countr
 }
 
 /**
+ * A location's street address as one key, so the dashboard can warn when two
+ * receptionists that aren't archived share one: the unit, street number,
+ * street name, city and postal code, with case and spaces ignored. Null
+ * without a street name, since a city or a postal code alone names an area
+ * that many receptionists can share, not an address.
+ */
+export function locationAddressKey(fields: Pick<ReceptionistLocationFields, "unitNumber" | "streetNumber" | "streetName" | "city" | "postalCode">): string | null {
+  const part = (value: string | null) => (value ?? "").replace(/\s+/g, "").toLocaleLowerCase("en");
+  if (!part(fields.streetName)) return null;
+  // As a list, so parts that run together ("1" + "504", "15" + "04") stay apart.
+  return JSON.stringify([fields.unitNumber, fields.streetNumber, fields.streetName, fields.city, fields.postalCode].map(part));
+}
+
+/**
  * Where receptionists are listings (receptionistsAreListings), each needs its
  * address: an issue when it has no location, or one of only a country. Any
  * other location is checkReceptionistLocation's to judge, which asks for a

@@ -124,6 +124,14 @@ describe("a refused change, in the dashboard's language", () => {
     expect(receptionistErrorMessage(refusal("invalid_location"), t, "add")).toBe(en.errors.invalid);
   });
 
+  it("names a listing's own words: its address needed, and About this listing too long", () => {
+    expect(receptionistErrorMessage(refusal("location_listing_address"), t, "add")).toBe(en.errors.locationListingAddress);
+    expect(receptionistErrorMessage(refusal("location_summary_tokens"), t, "edit", undefined, { listings: true })).toBe(en.errors.listingSummaryTokens);
+    expect(receptionistErrorMessage(refusal("location_summary_tokens"), t, "edit", undefined, { listings: false })).toBe(en.errors.locationSummaryTokens);
+    // A save that sent no location marks the street, which a listing's address starts with.
+    expect(receptionistLocationRefusal(refusal("location_listing_address"), null)).toEqual({ field: "streetName", code: "listing_address", value: null });
+  });
+
   it("names the Location field a refusal is about, with the value that was refused, so the dialog marks it", () => {
     const sent = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "A long note." };
     expect(receptionistLocationRefusal(refusal("location_summary_tokens"), sent)).toEqual({ field: "summary", code: "summary_tokens", value: "A long note." });

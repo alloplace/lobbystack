@@ -17,7 +17,7 @@ import {
   type Database,
   type DatabaseTransaction,
 } from "@lobbystack/db";
-import type { BusinessContextSnapshot } from "@lobbystack/shared";
+import { locationAddressKey, type BusinessContextSnapshot } from "@lobbystack/shared";
 
 import { snapshotForReceptionist } from "../snapshot";
 import { refreshBusinessSnapshot } from "./knowledge";
@@ -26,7 +26,7 @@ import {
   deleteReceptionistLocationInTransaction,
   loadReceptionistLocationInTransaction,
   loadReceptionistLocationsInTransaction,
-  receptionistStreetsInTransaction,
+  receptionistPlacesInTransaction,
   saveReceptionistLocationInTransaction,
 } from "./receptionistLocations";
 import { getBusinessPublicProfileSettings } from "./publicProfiles";
@@ -290,8 +290,8 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       const showing = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "22 Other Road", copyFromId: frontDeskId } });
       const listed = await listReceptionistsInTransaction(tx, { businessId });
       expect(listed.receptionists.map((row) => [row.name, row.location?.summary ?? null])).toEqual([["Front desk", "Head office."], ["22 Other Road", null]]);
-      // Signs name a street, and the front desk's location has none.
-      expect(await receptionistStreetsInTransaction(tx, { businessId })).toEqual(new Map());
+      // Signs name a street, and the dialog compares street addresses: the front desk's location has none.
+      expect(await receptionistPlacesInTransaction(tx, { businessId })).toEqual(new Map());
 
       // A location alone is a change, with one snapshot refresh; the same location again is none.
       const before = (await snapshotRefreshes(tx, businessId)).length;
@@ -300,7 +300,7 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: whole } });
       expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated"]);
       await asOwner(tx, { userId, businessId });
-      expect(await receptionistStreetsInTransaction(tx, { businessId })).toEqual(new Map([[showing.id, "22 Other Road"]]));
+      expect(await receptionistPlacesInTransaction(tx, { businessId })).toEqual(new Map([[showing.id, { street: "22 Other Road", addressKey: locationAddressKey(whole) }]]));
       await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: whole } });
       expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated"]);
       expect(await auditRows(tx, businessId, "receptionist.updated")).toEqual([]);
