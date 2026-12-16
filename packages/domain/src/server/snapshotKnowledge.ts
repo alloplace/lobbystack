@@ -1,14 +1,17 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
-import { knowledgeDocuments, knowledgeSnippets, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
+import { businessPublicProfiles, knowledgeDocuments, knowledgeSnippets, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
 import {
+  locationAddress,
   normalizeBookingMode,
   normalizeRuntimeLocale,
   normalizeTransferMode,
   MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST,
   MAX_SNIPPETS_PER_RECEPTIONIST,
   type KnowledgeSnippet,
+  type PublicProfileAddress,
   type ReceptionistKnowledgeScope,
+  type ReceptionistLocationFields,
   type SnapshotKnowledgeDocument,
   type SnapshotReceptionist,
 } from "@lobbystack/shared";
@@ -102,8 +105,19 @@ export async function loadSnapshotKnowledge(tx: DatabaseTransaction, input: { bu
   };
 }
 
-/** A receptionist as the snapshot keeps it, its instructions written out as calls read them. */
-export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: string; timezone: string; publicPageUrl?: string | undefined; snippetIds: string[]; surveyId?: string | undefined; infoPackageIds?: string[] | undefined }): SnapshotReceptionist {
+/**
+ * The business page's address for the snapshot, which receptionists without a
+ * location of their own give: only while the page is published, since an
+ * owner who keeps the page private hasn't made the address public, and only
+ * when some part of it is set.
+ */
+export function snapshotBusinessAddress(page: typeof businessPublicProfiles.$inferSelect | null | undefined): { businessAddress?: PublicProfileAddress } {
+  if (!page?.published || !(page.addressLine1 || page.addressLine2 || page.city || page.region || page.postalCode)) return {};
+  return { businessAddress: { line1: page.addressLine1, line2: page.addressLine2, city: page.city, region: page.region, postalCode: page.postalCode, countryCode: page.countryCode } };
+}
+
+/** A receptionist as the snapshot keeps it, its instructions written out as calls read them, with its own location when it has one. */
+export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: string; timezone: string; publicPageUrl?: string | undefined; snippetIds: string[]; surveyId?: string | undefined; infoPackageIds?: string[] | undefined; location?: ReceptionistLocationFields | undefined }): SnapshotReceptionist {
   const locale = normalizeRuntimeLocale(row.locale);
   // The default receptionist's page is the business page; another's is a handle under it.
   const pageUrl = input.publicPageUrl ? (row.isDefault ? input.publicPageUrl : row.handle ? `${input.publicPageUrl}/${row.handle}` : undefined) : undefined;
@@ -135,5 +149,6 @@ export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: st
     ...(input.surveyId && !row.isDefault ? { surveyId: input.surveyId } : {}),
     // Every receptionist, the default too, may offer info packages.
     ...(input.infoPackageIds?.length ? { infoPackageIds: input.infoPackageIds } : {}),
+    ...(input.location ? { location: { address: locationAddress(input.location), ...(input.location.summary ? { summary: input.location.summary } : {}) } } : {}),
   };
 }

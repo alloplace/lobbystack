@@ -13,6 +13,7 @@ import {
   localBusinessJsonLd,
   mapLinks,
   nextOpeningLabel,
+  pageAddress,
   phoneDisplay,
   profileAlternates,
   profileDescription,
@@ -62,6 +63,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     timezone: TIMEZONE,
     defaultLocale: "en",
     address: ADDRESS,
+    addressUnit: null,
     showMap: true,
     phone: "+14165550123",
     email: "hello@acmedental.example",
@@ -80,9 +82,12 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
   };
 }
 
-const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true };
-const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: " Our clinic on West 4th ", handle: "kitsilano", isDefault: false };
-const BILLING: PublicProfileReceptionist = { name: "Billing", description: "", handle: "billing", isDefault: false };
+const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true, place: null };
+const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: " Our clinic on West 4th ", handle: "kitsilano", isDefault: false, place: null };
+const BILLING: PublicProfileReceptionist = { name: "Billing", description: "", handle: "billing", isDefault: false, place: null };
+// A receptionist with a location of its own: its page's address is that location.
+const SAMPLE_STREET = { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+const GASTOWN: PublicProfileReceptionist = { name: "Gastown office", description: "Condos downtown", handle: "gastown", isDefault: false, place: "100 Sample Street, Vancouver" };
 
 describe("times", () => {
   it("writes English times the brand's way and other languages their own", () => {
@@ -284,6 +289,23 @@ describe("receptionist pages", () => {
     expect(receptionistPageTitle(profile({ receptionist: null }), t)).toBe("Acme Dental · Dentist in Toronto");
   });
 
+  it("puts the street of a receptionist's own location in its page's title", () => {
+    expect(receptionistPageTitle(profile({ receptionist: GASTOWN, address: SAMPLE_STREET, addressUnit: "1504" }), t)).toBe("Gastown office, 100 Sample Street · Acme Dental · Dentist in Vancouver");
+    // A location with no street gives its city to the business's title alone.
+    expect(receptionistPageTitle(profile({ receptionist: { ...GASTOWN, place: "Burnaby" }, address: { ...SAMPLE_STREET, line1: null, line2: null, city: "Burnaby" } }), t)).toBe("Gastown office · Acme Dental · Dentist in Burnaby");
+  });
+
+  it("names a receptionist's unit in the page's language, and leaves the business page's second line as written", () => {
+    const located = profile({ receptionist: GASTOWN, address: SAMPLE_STREET, addressUnit: "1504" });
+    expect(pageAddress(located, t)?.line2).toBe("Unit 1504");
+    expect(pageAddress(located, serverTranslator("fr", "profile"))?.line2).toBe("Unité 1504");
+    expect(pageAddress(located, serverTranslator("es", "profile"))?.line2).toBe("Unidad 1504");
+    expect(pageAddress(located, serverTranslator("sr", "profile"))?.line2).toBe("Jedinica 1504");
+    expect(pageAddress(profile({ receptionist: GASTOWN, address: { ...SAMPLE_STREET, line2: "Suite 200" }, addressUnit: "Suite 200" }), serverTranslator("fr", "profile"))?.line2).toBe("Suite 200");
+    expect(pageAddress(profile(), serverTranslator("fr", "profile"))).toEqual(ADDRESS);
+    expect(pageAddress(profile({ address: null }), t)).toBeNull();
+  });
+
   it("describes a receptionist's page by what it helps with, else as the business page", () => {
     expect(receptionistPageDescription(profile({ receptionist: KITSILANO }), t)).toBe("Our clinic on West 4th");
     expect(receptionistPageDescription(profile({ receptionist: BILLING }), t)).toBe("Family dentistry near the waterfront.");
@@ -300,12 +322,17 @@ describe("the visitor's receptionist dropdown", () => {
 
   it("links each listed receptionist to its page, the default to the business page", () => {
     expect(receptionistPicker(profile({ receptionists: [FRONT_DESK, KITSILANO] }))).toEqual({
-      current: { name: "Front desk", description: "Bookings and general questions", href: "/profile/acme-dental" },
+      current: { name: "Front desk", description: "Bookings and general questions", place: null, href: "/profile/acme-dental" },
       choices: [
-        { name: "Front desk", description: "Bookings and general questions", href: "/profile/acme-dental" },
-        { name: "Kitsilano clinic", description: "Our clinic on West 4th", href: "/profile/acme-dental/kitsilano" },
+        { name: "Front desk", description: "Bookings and general questions", place: null, href: "/profile/acme-dental" },
+        { name: "Kitsilano clinic", description: "Our clinic on West 4th", place: null, href: "/profile/acme-dental/kitsilano" },
       ],
     });
+  });
+
+  it("says where each receptionist with a location of its own is", () => {
+    const picker = receptionistPicker(profile({ receptionists: [FRONT_DESK, GASTOWN] }));
+    expect(picker?.choices.map((choice) => choice.place)).toEqual([null, "100 Sample Street, Vancouver"]);
   });
 
   it("marks the receptionist whose page it is", () => {

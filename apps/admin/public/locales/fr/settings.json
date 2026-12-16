@@ -254,6 +254,7 @@
       "email": "Courriel public",
       "emailPlaceholder": "bonjour@exemple.com",
       "address": "Adresse",
+      "addressFromReceptionist": "La page de l'entreprise affiche {{place}}, l'emplacement de {{name}}, votre réceptionniste par défaut. Les réceptionnistes sans emplacement à elles donnent cette adresse.",
       "line1": "Adresse municipale",
       "line2": "Bureau, unité ou étage",
       "city": "Ville",
@@ -443,6 +444,7 @@
     "sign": {
       "defaultMessage": "Des questions?\nNous répondons en tout temps.",
       "defaultMessageFor": "Des questions?\nDemandez à {{name}}.",
+      "defaultMessageAt": "Des questions sur {{street}}?\nDemandez à {{name}}.",
       "scanChat": "Scannez pour discuter avec nous",
       "scanChatWith": "Scannez pour discuter avec {{name}}",
       "scanPage": "Scannez pour voir notre page",

@@ -254,6 +254,7 @@
       "email": "Public email",
       "emailPlaceholder": "hello@example.com",
       "address": "Address",
+      "addressFromReceptionist": "Your business page shows {{place}}, the location of {{name}}, your default receptionist. Receptionists without a location of their own give this address.",
       "line1": "Street address",
       "line2": "Suite, unit or floor",
       "city": "City",
@@ -442,6 +443,7 @@
     "sign": {
       "defaultMessage": "Questions?\nAsk us any time.",
       "defaultMessageFor": "Questions?\nAsk {{name}}.",
+      "defaultMessageAt": "Questions about {{street}}?\nAsk {{name}}.",
       "scanChat": "Scan to chat with us",
       "scanChatWith": "Scan to chat with {{name}}",
       "scanPage": "Scan to visit our page",

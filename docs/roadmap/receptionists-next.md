@@ -1,6 +1,6 @@
 # Take several receptionists further
 
-Since fork PR #129 a business can have several receptionists, each with its own name, greeting, language, knowledge, page, numbers, widgets and QR links ([receptionists](../features/receptionists.md)). The design of 2026-11-02 left these for later, each its own pull request, to build when businesses ask for them. The efforts are the design's estimates for one developer.
+Since fork PR #129 a business can have several receptionists, each with its own name, greeting, language, knowledge, page, numbers, widgets and QR links ([receptionists](../features/receptionists.md)), and since fork PR #315, on `develop/locations`, its own location ([give each receptionist its location](../features/receptionists.md#give-each-receptionist-its-location)). The design of 2026-11-02 left these for later, each its own pull request, to build when businesses ask for them. The efforts are the design's estimates for one developer.
 
 - **Status:** ready when needed, except more numbers per business, which waits on a decision about plans.
 - **Effort:** 2 to 5 days each, and 5 or more for team members limited to some receptionists.
@@ -14,6 +14,23 @@ Since fork PR #129 a business can have several receptionists, each with its own 
 | More numbers per business | A number for each receptionist. Since 2026-10-23 a plan allows 0 or 1 business numbers, so this needs a plan that allows more first ([decisions](../project/decisions.md#choose-what-to-build)) | 3 to 5 days |
 | Opening hours per receptionist | Each store of a chain keeps its own hours and closures, which its receptionist's calls, booking and page follow, with the business's hours as the default | 3 to 5 days |
 | Team members limited to some receptionists | A member who sees and answers only the calls, messages and questions of the receptionists they're given, which chains will ask for | 5 days or more |
+
+## Listings on RealInfoBot
+
+Phase 2 of the locations design of 2026-12-16, next on `develop/locations`. One new setting in each brand's `brand.json`, receptionists are listings, on for RealInfoBot and off for every other brand, changes only words and rules, never the table, the API or the screens:
+
+- **Words:** **Listing address** and **About this listing** in the dialog, the table and the help pages.
+- **A listing needs its address:** it can't be saved without a street, a city or a postal code, and no listing borrows the business page's address, so one without a location gives none and a business page whose default listing has none shows none.
+- **The listing rule in both prompts:** one property, the asking price only, and offers go to the agent.
+- **The three fallbacks,** so a buyer never hears about the wrong home: a paused or archived listing's entry points say it isn't active instead of answering as the first listing; articles chosen only for archived listings go to nobody; and the default listing starts with its own articles only.
+- **Sign-up:** the address of the first step (fork PR #311) is copied into the first listing's own location, and the step says buyers will hear it.
+- **Voice evaluation scenarios** for price and status questions.
+
+Effort: 4 to 5.5 days.
+
+## Later, after listings
+
+Each when a business asks for it, on the same `receptionist_locations` table: typed listing fields (price, status, bedrooms) with a listing card and schema.org `RealEstateListing` data, 3 to 5 days; a search tool for a front desk with more than 12 listings, 2 to 3; coordinates and "which location is nearest", 3 to 5 plus a map provider; a snapshot per receptionist for businesses with hundreds of listings, 3 to 5; and listings from MoxiWorks, 7 to 11. Opening hours and a number per receptionist are in the table above.
 
 ## Know the smaller items
 

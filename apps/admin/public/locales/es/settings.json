@@ -254,6 +254,7 @@
       "email": "Correo público",
       "emailPlaceholder": "hola@ejemplo.com",
       "address": "Dirección",
+      "addressFromReceptionist": "La página del negocio muestra {{place}}, la ubicación de {{name}}, su recepcionista predeterminada. Las recepcionistas sin ubicación propia dan esta dirección.",
       "line1": "Calle y número",
       "line2": "Oficina, local o piso",
       "city": "Ciudad",
@@ -443,6 +444,7 @@
     "sign": {
       "defaultMessage": "¿Preguntas?\nPregúntenos cuando quiera.",
       "defaultMessageFor": "¿Preguntas?\nPregunte a {{name}}.",
+      "defaultMessageAt": "¿Preguntas sobre {{street}}?\nPregunte a {{name}}.",
       "scanChat": "Escanee para chatear con nosotros",
       "scanChatWith": "Escanee para chatear con {{name}}",
       "scanPage": "Escanee para ver nuestra página",

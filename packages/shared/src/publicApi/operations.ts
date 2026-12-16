@@ -85,10 +85,6 @@ import {
   apiQrLinkDetailSchema,
   apiQrLinkSchema,
   apiQrLinkUpdateSchema,
-  apiReceptionistCreateSchema,
-  apiReceptionistProfileSchema,
-  apiReceptionistProfileUpdateSchema,
-  apiReceptionistReorderSchema,
   apiReceptionistSchema,
   apiReceptionistUpdateSchema,
   apiRuleCreateSchema,
@@ -117,6 +113,8 @@ import {
   apiWidgetKeyUpdateSchema,
 } from "./schemas";
 import { apiStarterIndustrySchema, apiStarterKnowledgeApplySchema, apiStarterKnowledgeRemovedSchema, apiStarterKnowledgeSchema, apiStarterKnowledgeUpgradeCreateSchema, apiStarterKnowledgeUpgradeSchema } from "./starterKnowledgeSchemas";
+import { apiReceptionistLocationSchema, apiReceptionistLocationUpdateSchema } from "./locationSchemas";
+import { apiReceptionistCreateSchema, apiReceptionistProfileSchema, apiReceptionistProfileUpdateSchema, apiReceptionistReorderSchema } from "./receptionistSchemas";
 import { apiInfoPackageDetailSchema, apiInfoPackageEmailSchema, apiInfoPackageSchema, apiInfoPackageSendSchema } from "./packageSchemas";
 import { apiSurveyCreateSchema, apiSurveyDetailSchema, apiSurveyPublishSchema, apiSurveyResponseSchema, apiSurveySchema, apiSurveyUpdateSchema } from "./surveySchemas";
 import { apiBillingTopUpCreateSchema, apiBillingTopUpSchema, apiTopUpCheckoutCreateSchema, apiTopUpCheckoutSchema } from "./topUpSchemas";
@@ -198,6 +196,9 @@ export const apiOperations = {
   archiveReceptionist: { method: "POST", path: "/receptionists/{receptionist_id}/archive", tag: "Receptionist", summary: "Archive a receptionist", description: "It leaves the list, and its numbers, widget keys and QR links answer as the default receptionist; its calls, chats and questions keep it. The default receptionist can't be archived. Archiving an archived one changes nothing.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
   restoreReceptionist: { method: "POST", path: "/receptionists/{receptionist_id}/restore", tag: "Receptionist", summary: "Restore a receptionist", description: "Brings an archived receptionist back, last in the order. It comes back paused when the plan's active receptionists are all in use, and with a numbered page address when another took its own. Restoring one that isn't archived changes nothing.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
   makeDefaultReceptionist: { method: "POST", path: "/receptionists/{receptionist_id}/make-default", tag: "Receptionist", summary: "Make a receptionist the default", description: "It answers the business page and whatever names no receptionist, in the business's language, from every knowledge entry. The previous default keeps its numbers, widget keys and links. A paused receptionist can't be the default.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
+  getReceptionistLocation: { method: "GET", path: "/receptionists/{receptionist_id}/location", tag: "Receptionist", summary: "Get a receptionist's location", description: "Its address and About this location, which its calls and chats read before any knowledge, its page shows and its QR signs name. A 404 not_found when it has none: it then gives the business page's address while the page is published. Archived receptionists too.", scope: "business:read", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistLocation", status: 200 },
+  updateReceptionistLocation: { method: "PATCH", path: "/receptionists/{receptionist_id}/location", tag: "Receptionist", summary: "Set a receptionist's location", description: "Gives the receptionist a location, or changes the fields sent and keeps the rest; an empty string or null removes a field. A new location without country_code takes the business page's country, and is a 400 when the page has none. A location needs a street, a city or a postal code, and a unit or street number only with its street; in Canada and the United States the province or state is a two-letter code and the postal code is in the country's form. About this location is up to 2,000 characters and about 1,000 tokens. Each refusal is a 400 naming the field in details. Values it already has change nothing. An archived receptionist is a 409: restore it first. Calls and chats pick up the change once the business snapshot refreshes.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], request: "ReceptionistLocationUpdate", response: "ReceptionistLocation", status: 200 },
+  deleteReceptionistLocation: { method: "DELETE", path: "/receptionists/{receptionist_id}/location", tag: "Receptionist", summary: "Remove a receptionist's location", description: "Its calls, chats and page then give the business page's address while the page is published, as before it had one. Removing a location it doesn't have changes nothing. An archived receptionist is a 409.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "Deleted", status: 200 },
   reorderReceptionists: { method: "POST", path: "/receptionists/reorder", tag: "Receptionist", summary: "Put the receptionists in order", description: "Send every receptionist that isn't archived once, in the new order, which pickers and the business page follow after the default receptionist. Returns them as GET /receptionists lists them.", scope: "business:write", list: true, request: "ReceptionistReorder", response: "ReceptionistProfile", status: 200 },
   listQrLinks: { method: "GET", path: "/qr-links", tag: "QR links", summary: "List QR links", description: "The business's QR links, newest first, all in one page, each with its scans.", scope: "business:read", list: true, params: [{ name: "receptionist_id", in: "query", description: "Only the links that name this receptionist.", schema: { type: "string", format: "uuid" } }, { name: "status", in: "query", description: "active or paused.", schema: { type: "string", enum: ["active", "paused"] } }], response: "QrLink", status: 200 },
   createQrLink: { method: "POST", path: "/qr-links", tag: "QR links", summary: "Make a QR link", description: "Makes a short link to a receptionist's page, for a printed sign. A 404 when the receptionist is unknown or archived; a paused one is fine, and its link opens the default receptionist until it resumes. A 409 once the business keeps 1,000 links.", scope: "business:write", idempotent: true, request: "QrLinkCreate", response: "QrLink", status: 201 },
@@ -508,6 +509,8 @@ export const apiComponentSchemas = {
   ReceptionistCreate: apiReceptionistCreateSchema,
   ReceptionistProfileUpdate: apiReceptionistProfileUpdateSchema,
   ReceptionistReorder: apiReceptionistReorderSchema,
+  ReceptionistLocation: apiReceptionistLocationSchema,
+  ReceptionistLocationUpdate: apiReceptionistLocationUpdateSchema,
   QrLink: apiQrLinkSchema,
   QrLinkDetail: apiQrLinkDetailSchema,
   QrLinkCreate: apiQrLinkCreateSchema,

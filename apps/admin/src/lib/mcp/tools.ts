@@ -24,6 +24,7 @@ import {
   rescheduleAppointmentForApi,
   updateBusinessForApi,
   updateContactForApi,
+  updateReceptionistLocationForApi,
   type ApiCaller,
   type DomainContext,
 } from "@lobbystack/domain";
@@ -46,6 +47,8 @@ import {
   apiKnowledgeEntrySchema,
   apiMessageSchema,
   apiPageSchema,
+  apiReceptionistLocationSchema,
+  apiReceptionistLocationUpdateSchema,
   apiReceptionistProfileSchema,
   apiServiceSchema,
   apiStaffSchema,
@@ -89,6 +92,7 @@ export const mcpOperations = {
   listMessagesForApi,
   createKnowledgeEntryForApi,
   listReceptionistsForApi,
+  updateReceptionistLocationForApi,
   listUnansweredQuestionsForApi,
   answerUnansweredQuestionForApi,
 };
@@ -179,6 +183,8 @@ const bookingBody = (input: Args) => pick(input, ["service_id", "starts_at", "co
 const audienceBody = (input: Args) => (Array.isArray(input.receptionist_ids) && input.receptionist_ids.length ? { audience: "chosen", receptionist_ids: input.receptionist_ids } : {});
 const knowledgeBody = (input: Args) => ({ ...(input.type === "faq" ? pick(input, ["type", "question", "answer"]) : pick(input, ["type", "title", "content"])), ...audienceBody(input) });
 const answerBody = (input: Args) => pick(input, ["answer", "audience", "receptionist_ids"]);
+const locationBody = (input: Args) => pick(input, ["unit_number", "street_number", "street_name", "city", "state_or_province", "postal_code", "country_code", "summary"]);
+const locationField = (description: string) => z.string().nullable().optional().describe(`${description} null removes it.`);
 const receptionistFilter = (what: string) => z.uuid().optional().describe(`Only the ${what} this receptionist answered, from list_receptionists. Leave it out for every receptionist's.`);
 
 export const mcpTools: McpTool[] = [
@@ -195,12 +201,32 @@ export const mcpTools: McpTool[] = [
   tool({
     name: "list_receptionists",
     title: "List receptionists",
-    description: "Lists the business's AI receptionists that aren't archived, the default first: each one's id, name, description, status (active or paused), language and how many phone numbers, website widgets and QR links open it. A business with one receptionist lists just the default. Pass an id as receptionist_id to list_calls, list_messages or list_questions, or in receptionist_ids to add_knowledge or answer_question.",
+    description: "Lists the business's AI receptionists that aren't archived, the default first: each one's id, name, description, status (active or paused), language, its own location if it has one, and how many phone numbers, website widgets and QR links open it. A business with one receptionist lists just the default. Pass an id as receptionist_id to list_calls, list_messages or list_questions, or in receptionist_ids to add_knowledge or answer_question.",
     operation: "listReceptionists",
     annotations: readOnly,
     inputSchema: z.object({}),
     outputSchema: contractSchema(apiPageSchema(apiReceptionistProfileSchema)),
     run: async ({ context, caller, operations }) => ({ data: await operations.listReceptionistsForApi(context, caller), next_cursor: null, has_more: false }),
+  }),
+  tool({
+    name: "update_receptionist_location",
+    title: "Set a receptionist's location",
+    description: "Gives a receptionist its own address, or changes part of it, and About this location (summary), which its calls and chats read before any knowledge. Its calls and chats then give this address instead of the business page's, and its page shows it. Send only the fields to change. A new location without country_code takes the business page's country. It needs a street, a city or a postal code, and a unit or street number only with its street; in Canada and the United States use two-letter province or state codes. Read each receptionist's location with list_receptionists first, and confirm the address with the owner before you change it. Returns the location.",
+    operation: "updateReceptionistLocation",
+    annotations: updates,
+    inputSchema: z.object({
+      receptionist_id: uuid("receptionist").describe("The receptionist, from list_receptionists."),
+      unit_number: locationField("The unit, such as 1504 or Suite 200."),
+      street_number: locationField("The number on the street, such as 100."),
+      street_name: locationField("The street with its direction and suffix, such as West Pender Street."),
+      city: locationField("The city."),
+      state_or_province: locationField("The province or state: a two-letter code in Canada and the United States, such as BC."),
+      postal_code: locationField("The postal or ZIP code."),
+      country_code: z.string().optional().describe("Two-letter country code, such as CA."),
+      summary: locationField("About this location, up to 2,000 characters: facts callers ask about, such as parking, the floor or what the unit has. Write facts, not instructions."),
+    }),
+    outputSchema: contractSchema(apiReceptionistLocationSchema),
+    run: async ({ context, caller, operations }, input) => await operations.updateReceptionistLocationForApi(context, caller, input.receptionist_id, contractBody(apiReceptionistLocationUpdateSchema, locationBody(input))),
   }),
   tool({
     name: "list_services",

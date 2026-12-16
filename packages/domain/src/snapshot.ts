@@ -12,8 +12,9 @@ import type {
   TransferPolicy,
   AppointmentChangePolicy,
   BookingMode,
+  PublicProfileAddress,
 } from "@lobbystack/shared";
-import { MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST, MAX_OTHER_RECEPTIONISTS_IN_PROMPT, MAX_SNIPPETS_PER_RECEPTIONIST, receptionistMayUse, RULE_CONTENT_CALL_MAX_LENGTH, RULE_TITLE_MAX_LENGTH, RULES_CALL_MAX } from "@lobbystack/shared";
+import { locationPlace, MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST, MAX_OTHER_RECEPTIONISTS_IN_PROMPT, MAX_SNIPPETS_PER_RECEPTIONIST, receptionistMayUse, RULE_CONTENT_CALL_MAX_LENGTH, RULE_TITLE_MAX_LENGTH, RULES_CALL_MAX } from "@lobbystack/shared";
 
 import { withinKnowledgeBudget } from "./knowledgeRanking";
 
@@ -58,6 +59,8 @@ type SnapshotBuilderInput = {
   /** The info packages the receptionists' infoPackageIds name, each once. */
   infoPackages?: Array<SnapshotInfoPackage>;
   publicPageUrl?: string;
+  /** The business page's address while the page is published, which receptionists without a location of their own give. */
+  businessAddress?: PublicProfileAddress;
 };
 
 export const MAX_AGENT_RULES_PER_SNAPSHOT = RULES_CALL_MAX;
@@ -144,6 +147,7 @@ export function buildBusinessContextSnapshot(
     ...(input.surveys?.length ? { surveys: input.surveys } : {}),
     ...(input.infoPackages?.length ? { infoPackages: input.infoPackages } : {}),
     ...(input.publicPageUrl ? { publicPageUrl: input.publicPageUrl } : {}),
+    ...(input.businessAddress ? { businessAddress: input.businessAddress } : {}),
   };
 }
 
@@ -163,11 +167,20 @@ export function buildBusinessContextSnapshot(
  * says the recording notice: a survey tells every respondent that it is an AI
  * and that the conversation is recorded, whatever the business chose for its
  * other calls. The default receptionist never runs one.
+ *
+ * Its `location` is its own, with its summary, or else the business page's
+ * address while the page is published, without one; the other receptionists
+ * it lists say where they are only when they have a location of their own.
  */
 export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, receptionistId?: string | null): BusinessContextSnapshot {
-  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
+  const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, businessAddress, location: viewLocation, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
+  const businessLocation = businessAddress ? { address: businessAddress } : undefined;
   const fallback = receptionists?.find((entry) => entry.isDefault) ?? receptionists?.[0];
-  if (!receptionists || !fallback) return base;
+  if (!receptionists || !fallback) {
+    // A snapshot from before receptionists, or a view already cut, keeps the place it has.
+    const location = viewLocation ?? businessLocation;
+    return location ? { ...base, location } : base;
+  }
   const named = receptionistId ? receptionists.find((entry) => entry.id === receptionistId) : undefined;
   const chosen = named?.status === "active" ? named : fallback;
   const entries = new Map([...(base.knowledgeSnippets ?? []), ...(extraKnowledgeSnippets ?? [])].map((entry) => [entry.id, entry]));
@@ -179,8 +192,11 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
     ? knowledgeDigestOf(knowledgeDocuments.filter((document) => receptionistMayUse(chosen, document)).slice(0, MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST))
     : base.knowledgeDigest;
   const listedOthers = receptionists.filter((entry) => entry.id !== chosen.id && entry.listed && entry.status === "active");
-  const otherReceptionists = listedOthers.slice(0, MAX_OTHER_RECEPTIONISTS_IN_PROMPT)
-    .map((entry) => ({ name: entry.name, description: entry.description, ...(entry.pageUrl ? { pageUrl: entry.pageUrl } : {}) }));
+  const otherReceptionists = listedOthers.slice(0, MAX_OTHER_RECEPTIONISTS_IN_PROMPT).map((entry) => {
+    const place = entry.location ? locationPlace(entry.location.address) : null;
+    return { name: entry.name, description: entry.description, ...(entry.pageUrl ? { pageUrl: entry.pageUrl } : {}), ...(place ? { place } : {}) };
+  });
+  const location = chosen.location ?? businessLocation;
   const survey = chosen.isDefault || !chosen.surveyId ? undefined : surveys?.find((entry) => entry.id === chosen.surveyId);
   const packagesOffered = (chosen.infoPackageIds ?? []).flatMap((id) => infoPackages?.filter((entry) => entry.id === id) ?? []);
   return {
@@ -195,6 +211,7 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
     transferPolicy: chosen.transferPolicy,
     knowledgeSnippets,
     knowledgeDigest,
+    ...(location ? { location } : {}),
     receptionist: { id: chosen.id, name: chosen.name, description: chosen.description, isDefault: chosen.isDefault },
     ...(otherReceptionists.length ? { otherReceptionists } : {}),
     ...(listedOthers.length > otherReceptionists.length ? { moreReceptionists: listedOthers.length - otherReceptionists.length } : {}),

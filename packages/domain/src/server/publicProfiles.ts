@@ -2,12 +2,13 @@ import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { auditLogs, businesses, businessHours, businessMemberships, businessPublicProfiles, closures, enqueueOutbox, phoneNumbers, receptionistProfiles, services, widgetKeys, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isReceptionistHandle, normalizeBookingMode, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ServiceNameLocale } from "@lobbystack/shared";
+import { isReceptionistHandle, locationAddress, locationPlace, normalizeBookingMode, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale } from "@lobbystack/shared";
 
 import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
 import type { DomainContext } from "./context";
 import { candidateStartTimes } from "./receptionistActions";
+import { loadReceptionistLocationInTransaction, loadReceptionistLocationsInTransaction } from "./receptionistLocations";
 import { schedulerRoute } from "./schedulers/access";
 import { schedulerOpenings } from "./schedulers/booking";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
@@ -46,6 +47,8 @@ export type PublicProfileReceptionist = {
   /** Its page under the business page; null for the default receptionist, whose page is the business page. */
   handle: string | null;
   isDefault: boolean;
+  /** Where it is, from its own location: the street and city, the city, else the postal code. Null without one. */
+  place: string | null;
 };
 
 /** Everything the public page shows. A field an owner switched off is null. */
@@ -59,8 +62,14 @@ export type PublicBusinessProfile = {
   timezone: string;
   /** The page's language nearest the business's default customer language: English unless the page is translated into it. */
   defaultLocale: InterfaceLocale;
-  /** Null when no part of the address is set. */
+  /**
+   * The answering receptionist's own location, else the business page's
+   * address; null when no part of it is set. About this location is for the
+   * AI alone and never reaches a page.
+   */
   address: PublicProfileAddress | null;
+  /** The unit of the receptionist's own address, as typed, for the page to write in its language (locationUnitLine); null when the address isn't a receptionist's or has no unit on a street. */
+  addressUnit: string | null;
   /** Whether the owner shows a map of the address. */
   showMap: boolean;
   /** The number callers reach the receptionist on, in E.164. */
@@ -135,6 +144,8 @@ export type PublicProfileReceptionistRow = {
   bookingMode: string;
   transferMode: string;
   transferNumber: string | null;
+  /** Its own location, if it has one. */
+  location: ReceptionistLocationFields | null;
 };
 
 /** The rows the page is built from, read under the business's own RLS context. */
@@ -161,8 +172,10 @@ export type PublicProfileRows = {
 export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: Date; nextOpening?: PublicProfileOpening | null }): PublicBusinessProfile {
   const { profile } = rows;
   const address = addressOf(profile);
-  const named = (row: PublicProfileReceptionistRow): PublicProfileReceptionist => ({ name: row.name, description: row.description, handle: row.isDefault ? null : row.handle, isDefault: row.isDefault });
+  const named = (row: PublicProfileReceptionistRow): PublicProfileReceptionist => ({ name: row.name, description: row.description, handle: row.isDefault ? null : row.handle, isDefault: row.isDefault, place: row.location ? locationPlace(locationAddress(row.location)) : null });
   const answering = rows.receptionists.find((row) => (rows.pageReceptionistId ? row.id === rows.pageReceptionistId : row.isDefault));
+  // The page's receptionist's own location, else the business page's address: the business page is the default receptionist's.
+  const own = answering?.location ?? null;
   // The default receptionist is always a choice; others when they are listed, active and have a page.
   const choices = rows.receptionists.filter((row) => row.isDefault || (row.listed && row.status === "active" && row.handle));
   const lookahead = input.now.getTime() + CLOSURE_LOOKAHEAD_DAYS * 86_400_000;
@@ -174,7 +187,8 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
     description: profile.description,
     timezone: rows.business.timezone,
     defaultLocale: normalizeInterfaceLocale(rows.business.defaultLocale) ?? "en",
-    address: Object.values(address).some(Boolean) ? address : null,
+    address: own ? locationAddress(own) : Object.values(address).some(Boolean) ? address : null,
+    addressUnit: own?.streetName && own.unitNumber ? own.unitNumber : null,
     showMap: profile.showMap,
     phone: profile.showPhone ? rows.phone : null,
     email: profile.publicEmail,
@@ -222,7 +236,7 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   const [business] = await tx.select({ slug: businesses.slug, name: businesses.name, timezone: businesses.timezone, defaultLocale: businesses.defaultLocale, websiteUrl: businesses.websiteUrl, summary: businesses.summary, summarySource: businesses.summarySource }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
   if (!business) return null;
   const [profile] = await tx.select().from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, businessId)).limit(1);
-  const receptionists = await tx.select({
+  const profiles = await tx.select({
     id: receptionistProfiles.id,
     name: receptionistProfiles.name,
     description: receptionistProfiles.description,
@@ -236,6 +250,8 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   }).from(receptionistProfiles)
     .where(and(eq(receptionistProfiles.businessId, businessId), isNull(receptionistProfiles.archivedAt)))
     .orderBy(desc(receptionistProfiles.isDefault), asc(receptionistProfiles.sortOrder), sql`lower(${receptionistProfiles.name})`, asc(receptionistProfiles.id));
+  const locations = await loadReceptionistLocationsInTransaction(tx, { businessId, receptionistIds: profiles.map((row) => row.id) });
+  const receptionists = profiles.map((row) => ({ ...row, location: locations.get(row.id) ?? null }));
   // The business page belongs to the default receptionist, a receptionist's page to it; the summary is the business's.
   const answering = receptionists.find((row) => (pageReceptionistId ? row.id === pageReceptionistId : row.isDefault));
   const receptionist = answering ? { bookingMode: answering.bookingMode, transferMode: answering.transferMode, transferNumber: answering.transferNumber } : null;
@@ -431,6 +447,8 @@ export type PublicProfileSettingsView = {
   updatedAt: string | null;
   settings: PublicProfileSettings;
   widgetKeys: PublicProfileWidgetKeyOption[];
+  /** The default receptionist's own location, which the business page shows in place of the address here; null when it has none. */
+  pageLocation: { receptionistName: string; place: string } | null;
 };
 
 async function profileWidgetKeyOptions(tx: DatabaseTransaction, businessId: string): Promise<PublicProfileWidgetKeyOption[]> {
@@ -459,6 +477,10 @@ export async function getBusinessPublicProfileSettings(tx: DatabaseTransaction, 
   const receptionist = { summary: business.summary, summarySource: business.summarySource };
   const keys = await profileWidgetKeyOptions(tx, input.businessId);
   const row = profile ?? defaultProfileRow(input.businessId);
+  const [defaultReceptionist] = await tx.select({ id: receptionistProfiles.id, name: receptionistProfiles.name }).from(receptionistProfiles)
+    .where(and(eq(receptionistProfiles.businessId, input.businessId), eq(receptionistProfiles.isDefault, true))).limit(1);
+  const own = defaultReceptionist ? await loadReceptionistLocationInTransaction(tx, { businessId: input.businessId, receptionistId: defaultReceptionist.id }) : null;
+  const ownPlace = own ? locationPlace(locationAddress(own)) : null;
   return {
     saved: Boolean(profile),
     slug: business.slug,
@@ -479,6 +501,7 @@ export async function getBusinessPublicProfileSettings(tx: DatabaseTransaction, 
       widgetMode: row.widgetMode === "talk" ? "talk" : "chat",
     },
     widgetKeys: keys,
+    pageLocation: defaultReceptionist && ownPlace ? { receptionistName: defaultReceptionist.name, place: ownPlace } : null,
   };
 }
 
@@ -502,7 +525,16 @@ export type PublicProfileAudit = { actorUserId: string | null; payload?: Record<
 export async function savePublicProfileInTransaction(tx: DatabaseTransaction, input: { businessId: string; settings: PublicProfileSettings; audit: PublicProfileAudit }): Promise<void> {
   const { settings } = input;
   await lockPublicProfileSaves(tx, input.businessId);
-  const previous = (await tx.select({ published: businessPublicProfiles.published, widgetKeyId: businessPublicProfiles.widgetKeyId }).from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, input.businessId)).limit(1))[0];
+  const previous = (await tx.select({
+    published: businessPublicProfiles.published,
+    widgetKeyId: businessPublicProfiles.widgetKeyId,
+    addressLine1: businessPublicProfiles.addressLine1,
+    addressLine2: businessPublicProfiles.addressLine2,
+    city: businessPublicProfiles.city,
+    region: businessPublicProfiles.region,
+    postalCode: businessPublicProfiles.postalCode,
+    countryCode: businessPublicProfiles.countryCode,
+  }).from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, input.businessId)).limit(1))[0];
   if (settings.widgetKeyId && settings.widgetKeyId !== previous?.widgetKeyId) {
     const keys = await profileWidgetKeyOptions(tx, input.businessId);
     if (!keys.some((key) => key.id === settings.widgetKeyId)) throw Object.assign(new Error(PUBLIC_PROFILE_WIDGET_UNAVAILABLE), { status: 400, code: "widget_key_unavailable" });
@@ -533,12 +565,22 @@ export async function savePublicProfileInTransaction(tx: DatabaseTransaction, in
   if (settings.published !== wasPublished) {
     const { actorUserId, payload } = input.audit;
     await tx.insert(auditLogs).values({ businessId: input.businessId, ...(actorUserId ? { actorUserId } : {}), eventType: settings.published ? "public_profile.published" : "public_profile.unpublished", entityType: "business", entityId: input.businessId, ...(payload ? { payload } : {}) });
-    // The snapshot holds the page's links, which chats give only while it's public (businessPageUrl).
-    const reason = settings.published ? "public_profile_published" : "public_profile_unpublished";
-    await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId: input.businessId, aggregateType: "business", aggregateId: input.businessId, dedupeKey: `snapshot:${input.businessId}:${reason}:${now.getTime()}`, payload: { businessId: input.businessId, reason } });
   }
+  // The snapshot holds the page's links, which chats give only while it's public (businessPageUrl), and
+  // its address while it's public, which receptionists without a location of their own give (businessAddress).
+  const reason = settings.published !== wasPublished
+    ? settings.published ? "public_profile_published" : "public_profile_unpublished"
+    : settings.published && previous && addressChanged(previous, values) ? "public_profile_address_changed" : null;
+  if (reason) await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId: input.businessId, aggregateType: "business", aggregateId: input.businessId, dedupeKey: `snapshot:${input.businessId}:${reason}:${now.getTime()}`, payload: { businessId: input.businessId, reason } });
   // The starter answers give the page's email and city.
   await queueStarterFactsRefreshInTransaction(tx, input.businessId);
+}
+
+type PageAddressColumns = Pick<typeof businessPublicProfiles.$inferSelect, "addressLine1" | "addressLine2" | "city" | "region" | "postalCode" | "countryCode">;
+
+/** Whether a save changes any part of the page's address. */
+function addressChanged(before: PageAddressColumns, after: PageAddressColumns): boolean {
+  return (["addressLine1", "addressLine2", "city", "region", "postalCode", "countryCode"] as const).some((column) => (before[column] ?? null) !== (after[column] ?? null));
 }
 
 /** Saves the page settings, for an owner or admin of the business. */

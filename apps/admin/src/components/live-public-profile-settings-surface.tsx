@@ -33,6 +33,8 @@ export type PublicProfileSettingsResponse = {
   publishedAt: string | null;
   settings: PublicProfileSettings;
   widgetKeys: Array<{ id: string; label: string | null; lastUsedAt: string | null; createdAt: string }>;
+  /** The default receptionist's own location, which the business page shows in place of the address here. */
+  pageLocation?: { receptionistName: string; place: string } | null;
   url: string;
   canEdit: boolean;
 };
@@ -273,6 +275,7 @@ function PublicProfileForm({ businessId, view: initialView }: { businessId: stri
           </Field>
           <FieldSet className="grid gap-5 sm:col-span-2 sm:grid-cols-2">
             <FieldLegend className="sm:col-span-2" variant="label">{t("publicPage.details.address")}</FieldLegend>
+            {view.pageLocation ? <FieldDescription className="sm:col-span-2">{t("publicPage.details.addressFromReceptionist", { place: view.pageLocation.place, name: view.pageLocation.receptionistName })}</FieldDescription> : null}
             {textField("line1", t("publicPage.details.line1"), PUBLIC_PROFILE_LIMITS.addressLine, { autoComplete: "address-line1", className: "sm:col-span-2" })}
             {textField("line2", t("publicPage.details.line2"), PUBLIC_PROFILE_LIMITS.addressLine, { autoComplete: "address-line2", className: "sm:col-span-2" })}
             {textField("city", t("publicPage.details.city"), PUBLIC_PROFILE_LIMITS.city, { autoComplete: "address-level2" })}

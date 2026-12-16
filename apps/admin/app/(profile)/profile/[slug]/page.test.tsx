@@ -37,8 +37,8 @@ const BUSINESS_ID = "11111111-1111-4111-8111-111111111111";
 const WIDGET_KEY_ID = "22222222-2222-4222-8222-222222222222";
 const FRONT_DESK_ID = "33333333-3333-4333-8333-333333333333";
 
-const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true };
-const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", isDefault: false };
+const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true, place: null };
+const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", isDefault: false, place: null };
 
 function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusinessProfile {
   return {
@@ -50,6 +50,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     timezone: "America/Toronto",
     defaultLocale: "en",
     address: { line1: "123 Main St", line2: null, city: "Toronto", region: "ON", postalCode: "M5V 2T6", countryCode: "CA" },
+    addressUnit: null,
     showMap: true,
     phone: "+14165550123",
     email: "hello@acmedental.example",

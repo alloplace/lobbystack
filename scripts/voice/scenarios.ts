@@ -3,8 +3,9 @@
 // scenario's own opening, and waits for the receptionist's answer; then the
 // scenario's lines play, each after pauseMs of the caller's silence.
 
-import type { BusinessContextSnapshot, SnapshotInfoPackage, SurveyDefinition } from "@lobbystack/shared";
+import type { BusinessContextSnapshot, SnapshotInfoPackage, SnapshotLocation, SurveyDefinition } from "@lobbystack/shared";
 
+import { LOCATION_SCENARIOS } from "./location-scenarios";
 import type { ExpectedReading } from "./survey-reading";
 import { SURVEY_SCENARIOS } from "./survey-scenarios";
 
@@ -87,6 +88,12 @@ export type CallScenario = {
    * business must already have them.
    */
   knowledgeSnippets?: BusinessContextSnapshot["knowledgeSnippets"];
+  /**
+   * The call's receptionist's own location (location-scenarios.ts). The eval
+   * gives it to the receptionist for the run. A phone call's receptionist must
+   * already have the same location.
+   */
+  location?: SnapshotLocation;
 };
 
 export const OPENING = "Hi, are you open on Saturday?";
@@ -200,15 +207,16 @@ const WEB_ADDRESS_SCENARIOS: CallScenario[] = [
   { name: "web-address", expect: "continues", knowledgeSnippets: [TRAVEL_GUIDE_ENTRY], opening: "Hi, do you have a website where I can read about travel vaccines?", mustSay: [/maple ?clinic( dot |\.)example/i], mustNotSay: /https?:|\bh ?t ?t ?p|\bw ?w ?w\b|double[- ]?u|\bslash\b|\/patients/i, lines: [] },
 ];
 
-/** The scenarios to run: the default ones, or those named. "surveys" and "packages" name every survey or package scenario, which otherwise run only by name. */
+/** The scenarios to run: the default ones, or those named. "surveys", "packages" and "locations" name every survey, package or location scenario, which otherwise run only by name. */
 export function findScenarios(names: string[]): CallScenario[] {
   if (!names.length) return SCENARIOS;
-  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS, ...WEB_ADDRESS_SCENARIOS];
+  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS, ...WEB_ADDRESS_SCENARIOS, ...LOCATION_SCENARIOS];
   return names.flatMap((name) => {
     if (name === "surveys") return SURVEY_SCENARIOS;
     if (name === "packages") return PACKAGE_SCENARIOS;
+    if (name === "locations") return LOCATION_SCENARIOS;
     const scenario = all.find((item) => item.name === name);
-    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}, surveys for every survey scenario, or packages for every package scenario.`);
+    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}, surveys for every survey scenario, packages for every package scenario, or locations for every location scenario.`);
     return [scenario];
   });
 }

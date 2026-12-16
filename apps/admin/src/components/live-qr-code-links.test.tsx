@@ -429,6 +429,14 @@ describe("the sign of the chosen code", () => {
     expect(within(signCard()).getByText(/^8 scans, October 5/)).toBeTruthy();
   });
 
+  it("names the street of a receptionist with a location of its own", async () => {
+    const lawnSign = link("Lawn sign", SALES.id);
+    await setup({ receptionists: [FRONT_DESK, { ...SALES, street: "100 Sample Street" }, REPAIRS], links: [lawnSign] });
+    await userEvent.click(await within(linksCard()).findByRole("button", { name: "Lawn sign" }));
+    expect(message().value).toBe("Questions about 100 Sample Street?\nAsk Sales.");
+    expect(within(preview()).getByText("Scan to chat with Sales")).toBeTruthy();
+  });
+
   it("keeps the general words for a link the default receptionist answers, and a page without chat", async () => {
     const desk = link("Desk", FRONT_DESK.id);
     await setup({ links: [desk], profile: view({ widgetKeyId: null }) });

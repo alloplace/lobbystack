@@ -51,6 +51,8 @@ for (const scenario of findScenarios(values.scenario)) {
   }
   // The script can't give a number a survey, so its receptionist must already run one with the scenario's questions.
   if (scenario.survey) console.log(`NOTE ${scenario.name.padEnd(17)} needs a receptionist that runs a survey with the scenario's questions: see docs/voice/testing.md`);
+  // Nor give its receptionist a location, so that receptionist must already have the scenario's.
+  if (scenario.location) console.log(`NOTE ${scenario.name.padEnd(17)} needs a receptionist whose location is the scenario's: see docs/voice/testing.md`);
   const voice = VOICES[scenario.language ?? "en"];
   const twiml = new twilio.twiml.VoiceResponse();
   // A survey's opening is longer than a greeting.

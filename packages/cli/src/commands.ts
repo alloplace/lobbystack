@@ -1,11 +1,11 @@
-import { CONTACT_PASSCODE_DEFAULT_LENGTH, CONTACT_PASSCODE_MAX_LENGTH, CONTACT_PASSCODE_MIN_LENGTH, CONTACT_PASSCODES_MAX_PER_REQUEST, apiKnowledgeSearchSchema, apiOperations, billingProviderNames, formatPublicProfileAddress, isUuid, weekdays, type ApiHoursWindow, type ApiPublicProfileUpdate, type BillingProvider } from "@lobbystack/shared";
+import { CONTACT_PASSCODE_DEFAULT_LENGTH, CONTACT_PASSCODE_MAX_LENGTH, CONTACT_PASSCODE_MIN_LENGTH, CONTACT_PASSCODES_MAX_PER_REQUEST, apiKnowledgeSearchSchema, apiOperations, billingProviderNames, formatPublicProfileAddress, isUuid, locationAddress, weekdays, type ApiHoursWindow, type ApiPublicProfileUpdate, type BillingProvider } from "@lobbystack/shared";
 
 import { createClient } from "./client";
 import { stringValue, type Command, type Group } from "./command";
 import { readConfig, resolveConnection, writeConfig } from "./config";
 import { CliError, errorJson, exitCodes } from "./errors";
 import { defaultSleep, operationCommand, showRecord, waitUntilDone, type Column, type OperationSpec, type Row } from "./operations";
-import { formatTable, print } from "./output";
+import { formatFields, formatTable, print } from "./output";
 import { LOG_DIR_VARIABLE, logFolder, saveLog } from "./searchLog";
 import { starterRemoved, starterStatus, starterUpgrade, starterWait } from "./starter";
 import { readUploadFile, uploadKnowledgeFile } from "./upload";
@@ -429,6 +429,13 @@ function publicProfileText(data: Row): string {
   return data.published ? record : `${record}\n\nThe page isn't published, so its address answers 404. Publish it with lobbystack public-profile publish.`;
 }
 
+/** A receptionist's location: its address on one line, as its page shows it, then About this location. */
+function receptionistLocationText(data: Row): string {
+  const text = (key: string) => (typeof data[key] === "string" && data[key] ? data[key] as string : null);
+  const address = locationAddress({ unitNumber: text("unit_number"), streetNumber: text("street_number"), streetName: text("street_name"), city: text("city"), stateOrProvince: text("state_or_province"), postalCode: text("postal_code"), countryCode: String(data.country_code) });
+  return formatFields([["Address", formatPublicProfileAddress(address)], ["About this location", text("summary")], ["Updated at", data.updated_at]]);
+}
+
 const addressFlags = { line1: "line1", line2: "line2", city: "city", region: "region", "postal-code": "postal_code", "country-code": "country_code" } as const;
 
 const publicProfileAddress = (path: string): Command => {
@@ -487,6 +494,9 @@ export const groups: Record<string, Group> = Object.fromEntries([
     restore: { operation: "restoreReceptionist" },
     "make-default": { operation: "makeDefaultReceptionist" },
     reorder: { operation: "reorderReceptionists", args: ["...receptionist_ids"], columns: columns("id", "name", "status", "is_default") },
+    location: { operation: "getReceptionistLocation", show: receptionistLocationText },
+    "set-location": { operation: "updateReceptionistLocation", files: ["summary"], show: receptionistLocationText },
+    "remove-location": { operation: "deleteReceptionistLocation", show: (data) => `Removed the location of ${String(data.id)}. It gives the business page's address while the page is published.` },
   }),
   group("qr-links", "QR short links to a receptionist's page, for printed signs.", {
     list: { operation: "listQrLinks", columns: columns("id", "label", "status", "receptionist_id", "url", "scans_last_30_days") },

@@ -11,6 +11,7 @@ import {
   runtimeLocaleEndonyms,
   runtimeLocales,
   type ReceptionistKnowledgeScope,
+  type ReceptionistLocationFields,
 } from "@lobbystack/shared";
 
 import { Button } from "@/components/ui/button";
@@ -21,12 +22,15 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReceptionistOption } from "./receptionist-choices";
+import type { ReceptionistLocationRefusal } from "./receptionist-errors";
+import { locationFormFrom, locationFormIssues, locationPayload, ReceptionistLocationSection, type LocationFormValues, type ReceptionistLocationRow } from "./receptionist-location-section";
 import { ReceptionistSelect } from "./receptionist-select";
 
 // Adding a receptionist, or changing what the Receptionists page holds for
-// one: its name, what it helps with, its page address, language, knowledge and
-// whether visitors can pick it. A new receptionist copies the greeting,
-// booking, transfer and instructions of another; AI settings change those.
+// one: its name, what it helps with, its location, page address, language,
+// knowledge and whether visitors can pick it. A new receptionist copies the
+// greeting, booking, transfer and instructions of another, never its
+// location; AI settings change those.
 
 /** What the editor sends: the body of POST /api/receptionists, or of PATCH /api/receptionists/<id>. */
 export type ReceptionistEditorValues = {
@@ -39,37 +43,48 @@ export type ReceptionistEditorValues = {
   knowledgeScope: ReceptionistKnowledgeScope;
   listed: boolean;
   copyFromId: string | null;
+  /** Where it is; null gives the business page's address. */
+  location: ReceptionistLocationFields | null;
 };
+
+/** A receptionist the editor changes, with its location when it has one. */
+export type EditableReceptionist = ReceptionistOption & { location?: ReceptionistLocationRow | null };
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The receptionist being changed; null adds one. */
-  editing: ReceptionistOption | null;
+  editing: EditableReceptionist | null;
   /** Receptionists a new one can copy, the default first. */
   receptionists: ReceptionistOption[];
   businessSlug: string;
   businessLocale: string | undefined;
+  /** The country a new location starts in: the business page's. */
+  defaultCountry?: string | null | undefined;
   pending: boolean;
   /** A message from the server about the last save. */
   error: string | null;
+  /** The Location field the server refused on the last save, marked until its value changes. */
+  locationRefusal?: ReceptionistLocationRefusal | null | undefined;
   save: (values: ReceptionistEditorValues) => void;
 };
 
-function initialValues(editing: ReceptionistOption | null, receptionists: ReceptionistOption[]): ReceptionistEditorValues {
+function initialValues(editing: EditableReceptionist | null, receptionists: ReceptionistOption[]): Omit<ReceptionistEditorValues, "location"> {
   if (editing) return { name: editing.name, description: editing.description, handle: editing.handle ?? "", locale: editing.locale, knowledgeScope: editing.knowledgeScope, listed: editing.listed, copyFromId: null };
   return { name: "", description: "", handle: "", locale: null, knowledgeScope: "audience", listed: true, copyFromId: receptionists.find((receptionist) => receptionist.isDefault)?.id ?? receptionists[0]?.id ?? null };
 }
 
-export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, pending, error, save }: Props) {
+export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, pending, error, locationRefusal, save }: Props) {
   const { t } = useTranslation("receptionists");
   const ids = { name: useId(), description: useId(), handle: useId(), language: useId(), listed: useId(), scope: useId() };
-  const [values, setValues] = useState<ReceptionistEditorValues>(() => initialValues(editing, receptionists));
+  const [values, setValues] = useState(() => initialValues(editing, receptionists));
+  const [location, setLocation] = useState<LocationFormValues>(() => locationFormFrom(editing?.location, defaultCountry ?? null));
   const [submitted, setSubmitted] = useState(false);
   // Fill the form afresh each time it opens; the list it copies from can arrive after.
   useEffect(() => {
     if (!open) return;
     setValues(initialValues(editing, receptionists));
+    setLocation(locationFormFrom(editing?.location, defaultCountry ?? null));
     setSubmitted(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, open]);
@@ -78,12 +93,12 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
   const handle = values.handle.trim().toLowerCase();
   const nameMissing = submitted && !values.name.trim();
   const handleInvalid = submitted && !isDefault && handle !== "" && !isReceptionistHandle(handle);
-  const change = <Key extends keyof ReceptionistEditorValues>(key: Key, value: ReceptionistEditorValues[Key]) => setValues((current) => ({ ...current, [key]: value }));
+  const change = <Key extends keyof typeof values>(key: Key, value: (typeof values)[Key]) => setValues((current) => ({ ...current, [key]: value }));
   const businessLanguage = businessLocale && businessLocale in runtimeLocaleEndonyms ? runtimeLocaleEndonyms[businessLocale as keyof typeof runtimeLocaleEndonyms] : businessLocale ?? "";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{editing ? t("editor.editTitle", { name: editing.name }) : t("editor.addTitle")}</DialogTitle>
           <DialogDescription>{editing ? t("editor.editDescription") : t("editor.addDescription")}</DialogDescription>
@@ -94,8 +109,8 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
           onSubmit={(event) => {
             event.preventDefault();
             setSubmitted(true);
-            if (pending || !values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle))) return;
-            save({ ...values, name: values.name.trim(), description: values.description.trim(), handle });
+            if (pending || !values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle)) || Object.keys(locationFormIssues(location)).length) return;
+            save({ ...values, name: values.name.trim(), description: values.description.trim(), handle, location: locationPayload(location) });
           }}
         >
           <FieldGroup>
@@ -114,6 +129,14 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
               </FieldContent>
               <Textarea id={ids.description} className="min-h-16" maxLength={RECEPTIONIST_DESCRIPTION_MAX_LENGTH} value={values.description} onChange={(event) => change("description", event.target.value)} />
             </Field>
+            <ReceptionistLocationSection
+              value={location}
+              onChange={setLocation}
+              showIssues={submitted}
+              updatedAt={editing?.location?.updatedAt}
+              // The refused field stays marked while it holds the value the server refused.
+              refusal={locationRefusal && (locationPayload(location)?.[locationRefusal.field] ?? null) === locationRefusal.value ? locationRefusal : null}
+            />
             <Field data-invalid={handleInvalid || undefined}>
               <FieldContent>
                 <FieldLabel htmlFor={ids.handle}>{t("editor.handle")}</FieldLabel>

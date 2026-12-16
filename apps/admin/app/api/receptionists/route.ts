@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { createReceptionistInTransaction, listReceptionistsInTransaction, readReceptionistCreateInput, readReceptionistStatus, receptionistAllowanceInTransaction } from "@lobbystack/domain";
+import { businessPageAddressInTransaction, createReceptionistInTransaction, listReceptionistsInTransaction, readReceptionistCreateInput, readReceptionistStatus, receptionistAllowanceInTransaction } from "@lobbystack/domain";
 import { asApiResponse, readJson, withOperatorTransaction } from "@/lib/api-helpers";
 
 export const dynamic = "force-dynamic";
@@ -8,8 +8,10 @@ export const dynamic = "force-dynamic";
 // The Receptionists page. GET lists a page, 10 rows unless pageSize asks for
 // up to 50: the receptionists that aren't archived, or with view=archived the
 // archived ones, optionally by status (active or paused) and a search of the
-// name and "What it helps with", with the plan's allowance. Anyone on the team
-// reads it; owners and admins add receptionists with POST.
+// name and "What it helps with", with the plan's allowance and the business
+// page's address (its country, and whether receptionists without a location of
+// their own give it). Anyone on the team reads it; owners and admins add
+// receptionists with POST, each with its own location when the body has one.
 
 function pageNumber(value: string | null): number {
   const page = Number(value ?? 1);
@@ -33,7 +35,8 @@ export async function GET(request: Request) {
     return NextResponse.json(await withOperatorTransaction(request, async ({ businessId, tx }) => {
       const list = await listReceptionistsInTransaction(tx, { businessId, view, status, search, page, pageSize });
       const allowance = await receptionistAllowanceInTransaction(tx, { businessId });
-      return { ...list, allowance };
+      const businessPageAddress = await businessPageAddressInTransaction(tx, { businessId });
+      return { ...list, allowance, businessPageAddress };
     }));
   } catch (error) { return asApiResponse(error); }
 }

@@ -7,17 +7,18 @@ import type { PickerReceptionist } from "@/lib/public-profile-page";
 
 import { ReceptionistPicker } from "./receptionist-picker";
 
-const LABELS = { label: "You're talking to", choose: "Choose who to talk to", search: "Search by name or what they help with", noMatches: "Nobody matches that.", current: "Talking now" };
+const LABELS = { label: "You're talking to", choose: "Choose who to talk to", search: "Search by name, place or what they help with", noMatches: "Nobody matches that.", current: "Talking now" };
 
-const FRONT_DESK: PickerReceptionist = { name: "Front desk", description: "Bookings and general questions", href: "/profile/acme-dental" };
-const KITSILANO: PickerReceptionist = { name: "Kitsilano clinic", description: "Our clinic on West 4th", href: "/profile/acme-dental/kitsilano" };
-const BILLING: PickerReceptionist = { name: "Billing", description: "", href: "/profile/acme-dental/billing" };
+const FRONT_DESK: PickerReceptionist = { name: "Front desk", description: "Bookings and general questions", place: null, href: "/profile/acme-dental" };
+const KITSILANO: PickerReceptionist = { name: "Kitsilano clinic", description: "Our clinic on West 4th", place: null, href: "/profile/acme-dental/kitsilano" };
+const BILLING: PickerReceptionist = { name: "Billing", description: "", place: null, href: "/profile/acme-dental/billing" };
+const GASTOWN: PickerReceptionist = { name: "Gastown office", description: "Condos downtown", place: "100 Sample Street, Vancouver", href: "/profile/acme-dental/gastown" };
 
 /** A chain's stores: enough receptionists for the search box. */
 const STORES: PickerReceptionist[] = [
   FRONT_DESK,
-  ...["Gastown", "Kitsilano", "Mount Pleasant", "Yaletown", "Commercial Drive", "Main Street"].map((name) => ({ name: `${name} store`, description: `Our store in ${name}`, href: `/profile/acme-dental/${name.toLowerCase().replace(/ /g, "-")}` })),
-  { name: "Recepción", description: "Atención en español", href: "/profile/acme-dental/recepcion" },
+  ...["Gastown", "Kitsilano", "Mount Pleasant", "Yaletown", "Commercial Drive", "Main Street"].map((name) => ({ name: `${name} store`, description: `Our store in ${name}`, place: null, href: `/profile/acme-dental/${name.toLowerCase().replace(/ /g, "-")}` })),
+  { name: "Recepción", description: "Atención en español", place: "22 Other Road, Burnaby", href: "/profile/acme-dental/recepcion" },
 ];
 
 function setup(choices: PickerReceptionist[] = [FRONT_DESK, KITSILANO, BILLING], current: PickerReceptionist = FRONT_DESK) {
@@ -89,7 +90,7 @@ describe("ReceptionistPicker", () => {
   it("offers a search box from 8 receptionists, by name or what they help with, ignoring accents", async () => {
     const { button } = setup(STORES);
     await userEvent.click(button);
-    const search = screen.getByRole("searchbox", { name: "Search by name or what they help with" });
+    const search = screen.getByRole("searchbox", { name: "Search by name, place or what they help with" });
     expect(document.activeElement).toBe(search);
     expect(screen.getAllByRole("link")).toHaveLength(8);
     await userEvent.type(search, "yaletown");
@@ -100,6 +101,17 @@ describe("ReceptionistPicker", () => {
     await userEvent.clear(search);
     await userEvent.type(search, "ESPAÑOL");
     expect(screen.getAllByRole("link")).toHaveLength(1);
+    await userEvent.clear(search);
+    await userEvent.type(search, "other road");
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/profile/acme-dental/recepcion"]);
+  });
+
+  it("says where a receptionist with a location of its own is, before what it helps with", async () => {
+    render(<ReceptionistPicker current={GASTOWN} choices={[FRONT_DESK, GASTOWN]} labels={LABELS} />);
+    const button = screen.getByRole("button", { name: "You're talking to Gastown office" });
+    expect(button.textContent).toContain("100 Sample Street, Vancouver · Condos downtown");
+    await userEvent.click(button);
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["FDFront deskBookings and general questions", "GOGastown office100 Sample Street, Vancouver · Condos downtown"]);
   });
 
   it("goes from the search box to the first match with the down arrow, and closes from it with Escape", async () => {

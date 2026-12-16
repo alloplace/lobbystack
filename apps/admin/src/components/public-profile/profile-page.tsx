@@ -8,7 +8,7 @@ import { formatPublicProfileAddress, hasMappableAddress } from "@lobbystack/shar
 
 import type { SupportedLocale } from "@/lib/locale";
 import { localeTag } from "@/lib/locale";
-import { addressLines, bookingHint, closureLines, hoursRows, localBusinessJsonLd, mapLinks, nextOpeningLabel, phoneDisplay, profileLanguages, serviceName, statusLine, timeZoneLabel, type ReceptionistPickerChoices } from "@/lib/public-profile-page";
+import { addressLines, bookingHint, closureLines, hoursRows, localBusinessJsonLd, mapLinks, nextOpeningLabel, pageAddress, phoneDisplay, profileLanguages, serviceName, statusLine, timeZoneLabel, type ReceptionistPickerChoices } from "@/lib/public-profile-page";
 import type { Translate } from "@/lib/server-translation";
 
 import { CopyButton, ShareButton } from "./profile-buttons";
@@ -106,7 +106,9 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
   const clock = { locale, timezone: profile.timezone, now, t };
   const status = statusLine(profile, clock);
   const phone = profile.phone ? { href: `tel:${profile.phone}`, display: phoneDisplay(profile.phone, profile.address?.countryCode) } : null;
-  const mappable = profile.address && hasMappableAddress(profile.address) ? profile.address : null;
+  // A receptionist's own location, its unit in the page's language, else the business page's address.
+  const address = pageAddress(profile, t);
+  const mappable = address && hasMappableAddress(address) ? address : null;
   const maps = mappable ? mapLinks(mappable, { embedKey: mapsEmbedKey, locale }) : null;
   // The page's widget shows the chat or only the Talk button, as the owner picked; without one, the number to call.
   const widget = profile.widgetMode === "talk" ? "talk" : "chat";
@@ -127,7 +129,8 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
 
   return (
     <div style={style} className="flex min-h-svh flex-col bg-[#fff] font-sans text-[17px] leading-[1.55] text-[#000] antialiased [color-scheme:light]">
-      {profile.published ? (receptionistPage ? null : <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: localBusinessJsonLd(profile, pageUrl) }} />) : (
+      {/* A receptionist's page has search data only for a location of its own. */}
+      {profile.published ? (receptionistPage && !profile.receptionist?.place ? null : <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: localBusinessJsonLd(profile, pageUrl) }} />) : (
         <div className="bg-[#000] text-[#fff]">
           <p className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-[15px] leading-[22px] sm:px-8 lg:px-12">
             {t("preview.banner")}
@@ -304,12 +307,12 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
                   )
                 ) : null}
                 <div className={`flex flex-col border-t ${HAIRLINE}`}>
-                  {profile.address ? (
+                  {address ? (
                     <ContactRow icon={<MapPin aria-hidden="true" className="size-5 flex-none" />}>
                       <p className="min-w-0 flex-1 py-0.5 text-[17px] leading-6">
-                        {addressLines(profile.address).map((line) => <span key={line} className="block">{line}</span>)}
+                        {addressLines(address).map((line) => <span key={line} className="block">{line}</span>)}
                       </p>
-                      <CopyButton text={formatPublicProfileAddress(profile.address, "\n")} label={t("actions.copyAddress")} copiedLabel={t("actions.addressCopied")} className={`inline-flex size-11 flex-none cursor-pointer items-center justify-center rounded-xl border ${HAIRLINE} bg-[#fff] text-[#000]`} />
+                      <CopyButton text={formatPublicProfileAddress(address, "\n")} label={t("actions.copyAddress")} copiedLabel={t("actions.addressCopied")} className={`inline-flex size-11 flex-none cursor-pointer items-center justify-center rounded-xl border ${HAIRLINE} bg-[#fff] text-[#000]`} />
                     </ContactRow>
                   ) : null}
                   {phone ? <ContactRow icon={<Phone aria-hidden="true" className="size-5 flex-none" />}><a href={phone.href} className="text-[17px] leading-6 text-[#000] no-underline tabular-nums">{phone.display}</a></ContactRow> : null}

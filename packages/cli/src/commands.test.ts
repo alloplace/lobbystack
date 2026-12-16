@@ -746,6 +746,43 @@ describe("surveys", () => {
   });
 });
 
+describe("receptionist locations", () => {
+  const receptionistId = "7c1e0c52-6f0b-4a56-9d0e-2f5b8a1c3d4e";
+  const location = { unit_number: "1504", street_number: "100", street_name: "Sample Street", city: "Vancouver", state_or_province: "BC", postal_code: "V6C 0A1", country_code: "CA", summary: "Two bedrooms on the 15th floor.", updated_at: "2026-12-16T08:00:00.000Z" };
+
+  it("shows a receptionist's location with its address on one line", async () => {
+    const api = fakeApi({ [`GET /api/v1/receptionists/${receptionistId}/location`]: { body: { data: location } } });
+    const result = await runCli(["receptionists", "location", receptionistId], { fetch: api.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(result.out).toMatch(/Address:\s+100 Sample Street, Unit 1504, Vancouver, BC V6C 0A1, CA/);
+    expect(result.out).toMatch(/About this location:\s+Two bedrooms on the 15th floor\./);
+    const missing = fakeApi({ [`GET /api/v1/receptionists/${receptionistId}/location`]: { status: 404, body: { error: { code: "not_found", message: "This receptionist has no location of its own: it gives the business page's address while the page is published." } } } });
+    expect(await runCli(["receptionists", "location", receptionistId], { fetch: missing.fetch })).toMatchObject({ code: exitCodes.invalid, err: expect.stringContaining("no location of its own") });
+  });
+
+  it("changes the fields named, takes About this location from a file, and clears a field with null", async () => {
+    const dir = await tempDir();
+    try {
+      const file = join(dir.path, "about.txt");
+      await writeFile(file, "Two bedrooms.\n\nParking under the building.\n");
+      const api = fakeApi({ [`PATCH /api/v1/receptionists/${receptionistId}/location`]: (request) => ({ body: { data: { ...location, ...(request.body as object) } } }) });
+      const result = await runCli(["receptionists", "set-location", receptionistId, "--street-name", "Sample Street", "--unit-number", "null", "--postal-code", "v6c0a1", "--summary-file", file], { fetch: api.fetch });
+      expect(result.code).toBe(exitCodes.ok);
+      expect(api.sent[0]).toMatchObject({ method: "PATCH", body: { street_name: "Sample Street", unit_number: null, postal_code: "v6c0a1", summary: "Two bedrooms.\n\nParking under the building.\n" } });
+      expect(result.out).toMatch(/Address:\s+100 Sample Street, Vancouver, BC v6c0a1, CA/);
+    } finally {
+      await dir.remove();
+    }
+  });
+
+  it("removes a location and says what the receptionist gives instead", async () => {
+    const api = fakeApi({ [`DELETE /api/v1/receptionists/${receptionistId}/location`]: { body: { data: { id: receptionistId, deleted: true } } } });
+    const result = await runCli(["receptionists", "remove-location", receptionistId], { fetch: api.fetch });
+    expect(result).toMatchObject({ code: exitCodes.ok, out: `Removed the location of ${receptionistId}. It gives the business page's address while the page is published.` });
+    expect(api.sent[0]).toMatchObject({ method: "DELETE", path: `/api/v1/receptionists/${receptionistId}/location` });
+  });
+});
+
 describe("packages", () => {
   const packageId = "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f";
   const emailId = "3d4e5f6a-7b8c-4d9e-8f0a-2b3c4d5e6f7a";

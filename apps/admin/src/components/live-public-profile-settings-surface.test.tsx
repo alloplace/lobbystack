@@ -72,6 +72,15 @@ afterEach(() => {
 });
 
 describe("public profile settings", () => {
+  it("says the business page shows the default receptionist's own location in place of this address, when it has one", async () => {
+    setup(view({ pageLocation: { receptionistName: "Front desk", place: "100 Sample Street, Vancouver" } }));
+    expect(await screen.findByText('publicPage.details.addressFromReceptionist:{"place":"100 Sample Street, Vancouver","name":"Front desk"}')).toBeTruthy();
+    cleanup();
+    setup(view({ pageLocation: null }));
+    await screen.findByText("publicPage.details.address");
+    expect(screen.queryByText(/publicPage\.details\.addressFromReceptionist/)).toBeNull();
+  });
+
   it("publishes and unpublishes the page at once with its button, saving what the owner typed with it", async () => {
     const fetch = setup(view());
     expect(await screen.findByText("publicPage.publish.labelOff")).toBeTruthy();

@@ -1,0 +1,143 @@
+import { randomUUID } from "node:crypto";
+
+import { and, eq } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import { auditLogs, businessPublicProfiles, outboxMessages, receptionistLocations, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { apiReceptionistLocationSchema, apiReceptionistProfileSchema } from "@lobbystack/shared";
+
+import { infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, worker, type Seeded } from "../infoPackages/fixtures.testing";
+import { saveReceptionistLocationInTransaction } from "../receptionistLocations";
+import { archiveReceptionistInTransaction } from "../receptionists";
+import { PublicApiError } from "./errors";
+import { getReceptionistProfileForApi, listReceptionistsForApi, type ApiKeyCaller } from "./operations";
+import { deleteReceptionistLocationForApi, getReceptionistLocationForApi, updateReceptionistLocationForApi } from "./receptionistLocations";
+
+// A receptionist's location through the v1 API
+// (docs/features/receptionists.md#give-each-receptionist-its-location), on
+// PostgreSQL as the API reads it: the worker's role, with only the caller to
+// say whose business it is.
+
+const client = infoPackageTestClient();
+afterAll(async () => { await client?.pool.end(); });
+const rollbackTest = (run: (tx: DatabaseTransaction) => Promise<void>) => rollback(client!, run);
+
+const keyOf = (seeded: Seeded): ApiKeyCaller => ({ businessId: seeded.businessId, apiKeyId: randomUUID() });
+
+async function api<T>(tx: DatabaseTransaction, run: (context: { db: Database }) => Promise<T>): Promise<T> {
+  return await worker(tx, run);
+}
+
+/** The v1 error an API call ends in, with the rest of the transaction intact. */
+async function refused(tx: DatabaseTransaction, run: (context: { db: Database }) => Promise<unknown>): Promise<{ status: number; code: string; message: string; details: unknown }> {
+  const error = await api(tx, (context) => tx.transaction(async (inner) => { await run({ ...context, db: inner as unknown as Database }); }).then(() => null, (thrown: unknown) => thrown));
+  if (!(error instanceof PublicApiError)) throw new Error(`Expected a v1 error, got ${String(error)}`);
+  return { status: error.status, code: error.code, message: error.message, details: error.details };
+}
+
+async function pageCountry(tx: DatabaseTransaction, seeded: Seeded, countryCode: string): Promise<void> {
+  await tx.insert(businessPublicProfiles).values({ businessId: seeded.businessId, countryCode }).onConflictDoUpdate({ target: businessPublicProfiles.businessId, set: { countryCode } });
+}
+
+const auditOf = async (tx: DatabaseTransaction, seeded: Seeded, eventType: string) =>
+  await tx.select({ actorUserId: auditLogs.actorUserId, entityId: auditLogs.entityId, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, seeded.businessId), eq(auditLogs.eventType, eventType)));
+
+const refreshes = async (tx: DatabaseTransaction, seeded: Seeded) =>
+  (await tx.select({ topic: outboxMessages.topic }).from(outboxMessages).where(and(eq(outboxMessages.businessId, seeded.businessId), eq(outboxMessages.topic, "snapshot.refresh")))).length;
+
+describe.skipIf(!client)("a receptionist's location in the v1 API", () => {
+  it("gives a new location the business page's country, keeps what a change leaves out, and records the key that made it", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      await pageCountry(tx, maple, "CA");
+      const caller = keyOf(maple);
+      const before = await refreshes(tx, maple);
+
+      const created = await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId.toUpperCase(), { unit_number: "1504", street_number: "100", street_name: "Sample Street", city: "Vancouver", state_or_province: "bc", postal_code: "v6c0a1" }));
+      expect(apiReceptionistLocationSchema.parse(created)).toEqual(created);
+      expect(created).toMatchObject({ unit_number: "1504", street_number: "100", street_name: "Sample Street", city: "Vancouver", state_or_province: "BC", postal_code: "V6C 0A1", country_code: "CA", summary: null });
+      expect(await refreshes(tx, maple)).toBe(before + 1);
+      expect(await auditOf(tx, maple, "api.receptionist_location.saved")).toEqual([{ actorUserId: null, entityId: maple.leasingId, payload: { actor: "api_key", apiKeyId: caller.apiKeyId, created: true, fields: ["city", "countryCode", "postalCode", "stateOrProvince", "streetName", "streetNumber", "unitNumber"] } }]);
+
+      // Zapier can send the summary alone, and the address stays.
+      const described = await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { summary: "Two bedrooms on the 15th floor." }));
+      expect(described).toMatchObject({ street_name: "Sample Street", postal_code: "V6C 0A1", summary: "Two bedrooms on the 15th floor." });
+      expect(await api(tx, (context) => getReceptionistLocationForApi(context, caller, maple.leasingId))).toEqual(described);
+
+      // What it already has changes nothing: no row, no refresh.
+      const audits = (await auditOf(tx, maple, "api.receptionist_location.saved")).length;
+      const refreshed = await refreshes(tx, maple);
+      expect(await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { postal_code: "V6C 0A1", summary: "Two bedrooms on the 15th floor." }))).toEqual(described);
+      expect((await auditOf(tx, maple, "api.receptionist_location.saved")).length).toBe(audits);
+      expect(await refreshes(tx, maple)).toBe(refreshed);
+    });
+  });
+
+  it("refuses a location that can't be saved, naming the field, and an empty change", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const caller = keyOf(maple);
+
+      // No country sent, and the business page has none.
+      expect(await refused(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { city: "Vancouver" }))).toEqual({
+        status: 400, code: "invalid_request", message: "Choose the country the receptionist is in.", details: [{ path: "country_code", message: "Choose the country the receptionist is in.", code: "country" }],
+      });
+      expect(await refused(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { street_number: "100", country_code: "CA" }))).toMatchObject({ status: 400, code: "invalid_request", details: [{ path: "street_name", code: "street_parts" }] });
+      expect(await refused(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { city: "Vancouver", postal_code: "12345", country_code: "CA" }))).toMatchObject({ status: 400, details: [{ path: "postal_code", code: "postal_code", message: "Use a Canadian postal code, such as V6C 0A1." }] });
+      expect(await refused(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { city: "Seattle", state_or_province: "British Columbia", country_code: "US" }))).toMatchObject({ status: 400, details: [{ path: "state_or_province", code: "region" }] });
+      expect(await refused(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, {}))).toEqual({ status: 400, code: "invalid_request", message: "Send at least one field to update.", details: undefined });
+      expect(await tx.select().from(receptionistLocations).where(eq(receptionistLocations.businessId, maple.businessId))).toEqual([]);
+    });
+  });
+
+  it("answers 404 for a receptionist without a location, or one the business doesn't have", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const other = await seedBusiness(tx, "pro", "Other Strata");
+      await owner(tx, other, (actor) => saveReceptionistLocationInTransaction(tx, { ...actor, receptionistId: other.leasingId, patch: { city: "Vancouver", countryCode: "CA" } }));
+      const caller = keyOf(maple);
+
+      expect(await refused(tx, (context) => getReceptionistLocationForApi(context, caller, maple.leasingId))).toMatchObject({ status: 404, code: "not_found", message: "This receptionist has no location of its own: it gives the business page's address while the page is published." });
+      // Another business's receptionist, and its location, are out of sight, whatever the call.
+      for (const call of [
+        (context: { db: Database }) => getReceptionistLocationForApi(context, caller, other.leasingId),
+        (context: { db: Database }) => updateReceptionistLocationForApi(context, caller, other.leasingId, { city: "Burnaby" }),
+        (context: { db: Database }) => deleteReceptionistLocationForApi(context, caller, other.leasingId),
+        (context: { db: Database }) => getReceptionistLocationForApi(context, caller, "not-a-uuid"),
+      ]) expect(await refused(tx, call)).toMatchObject({ status: 404, code: "not_found", message: "Receptionist not found." });
+      expect(await tx.select({ city: receptionistLocations.city }).from(receptionistLocations).where(eq(receptionistLocations.receptionistId, other.leasingId))).toEqual([{ city: "Vancouver" }]);
+    });
+  });
+
+  it("removes a location once, and leaves an archived receptionist's alone", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const caller = keyOf(maple);
+      await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.mainId, { city: "Vancouver", country_code: "CA" }));
+      await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { city: "Burnaby", country_code: "CA" }));
+
+      expect(await api(tx, (context) => deleteReceptionistLocationForApi(context, caller, maple.mainId))).toEqual({ id: maple.mainId, deleted: true });
+      expect(await refused(tx, (context) => getReceptionistLocationForApi(context, caller, maple.mainId))).toMatchObject({ status: 404 });
+      // Again: nothing to remove, the same answer, and one record of it.
+      expect(await api(tx, (context) => deleteReceptionistLocationForApi(context, caller, maple.mainId))).toEqual({ id: maple.mainId, deleted: true });
+      expect(await auditOf(tx, maple, "api.receptionist_location.removed")).toEqual([{ actorUserId: null, entityId: maple.mainId, payload: { actor: "api_key", apiKeyId: caller.apiKeyId } }]);
+
+      await owner(tx, maple, (actor) => archiveReceptionistInTransaction(tx, { ...actor, receptionistId: maple.leasingId }));
+      expect(await refused(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { city: "New Westminster" }))).toMatchObject({ status: 409, code: "conflict", message: "Restore the receptionist before changing its location." });
+      expect(await refused(tx, (context) => deleteReceptionistLocationForApi(context, caller, maple.leasingId))).toMatchObject({ status: 409, code: "conflict" });
+      expect(await api(tx, (context) => getReceptionistLocationForApi(context, caller, maple.leasingId))).toMatchObject({ city: "Burnaby" });
+    });
+  });
+
+  it("shows each receptionist's location on GET /receptionists and GET /receptionists/{receptionist_id}", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const caller = keyOf(maple);
+      const location = await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.leasingId, { street_name: "Sample Street", city: "Vancouver", country_code: "CA" }));
+
+      const listed = await api(tx, (context) => listReceptionistsForApi(context, caller));
+      for (const row of listed) expect(apiReceptionistProfileSchema.parse(row)).toEqual(row);
+      expect(listed.map((row) => [row.name, row.location])).toEqual([[expect.any(String), null], ["Leasing", location]]);
+      expect((await api(tx, (context) => getReceptionistProfileForApi(context, caller, maple.leasingId))).location).toEqual(location);
+    });
+  });
+});

@@ -18,6 +18,7 @@ import OpenAI from "openai";
 import type { SidebandWS } from "openai/resources/live/sideband/ws";
 import { LiveWS } from "openai/resources/live/ws";
 
+import { withScenarioLocation } from "./location-scenarios";
 import { findScenarios, OPENING, type CallScenario } from "./scenarios";
 import { describeSurveyReading, readSurveyRun, type SurveyRunReading } from "./survey-reading";
 import { scenarioSnapshot } from "./survey-scenarios";
@@ -87,7 +88,7 @@ const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const greetingRecordings = new Map<string, string>();
 if (values["recorded-greeting"]) {
   for (const scenario of scenarios) {
-    const view = scenarioSnapshot(snapshot, scenario);
+    const view = withScenarioLocation(scenarioSnapshot(snapshot, scenario), scenario);
     const opening = callOpening(view);
     if (!greetingRecordings.has(opening)) greetingRecordings.set(opening, (await recordGreeting(client, { greeting: opening, voice: LIVE_VOICE, snapshot: view, model: liveModel })).audio);
   }
@@ -157,8 +158,8 @@ function sessionConfig(view: BusinessContextSnapshot, greetingRecorded: boolean,
 type RunResult = { scenario: CallScenario; passed: boolean; sends?: string[]; links?: string[]; reading?: SurveyRunReading | { failed: string }; greetedAfterMs?: number; greetingCommands: number; recordingPlayed: boolean; afterRecording?: string; ended: boolean; endedAfterMs?: number; handOvers: string[]; checks: boolean[]; goodbyes: number; replies: string[]; forbidden?: string; unheard?: string; unsaid?: string; keys?: { answers: number; notices: number }; limitWarningMs?: number; wrapUp?: LiveCallSummary["wrapUp"]; error?: string };
 
 async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentModel: NonNullable<typeof model>): Promise<RunResult> {
-  // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey, packages or text entries.
-  const base = scenarioSnapshot(snapshot, scenario);
+  // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey, packages, text entries or location.
+  const base = withScenarioLocation(scenarioSnapshot(snapshot, scenario), scenario);
   const view = { ...base, ...(scenario.packages ? { packagesOffered: scenario.packages } : {}), ...(scenario.knowledgeSnippets ? { knowledgeSnippets: [...scenario.knowledgeSnippets, ...(base.knowledgeSnippets ?? [])] } : {}) };
   // The addresses the receptionist asked to email a package to, which the eval records instead of sending.
   const sends: string[] = [];

@@ -19,6 +19,7 @@ import {
 import type { DomainContext } from "./context";
 import { applyReceptionistWebsiteRulesInTransaction } from "./knowledgeAudience";
 import type { ReceptionistCreateInput, ReceptionistIdentityPatch } from "./receptionistInput";
+import { deleteReceptionistLocationInTransaction, loadReceptionistLocationsInTransaction, saveReceptionistLocationInTransaction, type ReceptionistLocation } from "./receptionistLocations";
 import { loadReceptionistView, type ReceptionistView } from "./receptionistProfile";
 import { failure, isUniqueViolation } from "./requestHelpers";
 import { loadBusinessPlanLimits } from "./usage";
@@ -58,6 +59,8 @@ export type ReceptionistListItem = ReceptionistChoice & {
   widgetKeys: number;
   /** QR links that open it, paused ones too. */
   entryLinks: number;
+  /** Where it is, or null when it uses the business page's address. */
+  location: ReceptionistLocation | null;
 };
 
 export type ReceptionistListView = "current" | "archived";
@@ -228,8 +231,9 @@ export async function listReceptionistsInTransaction(
     paused: sql<number>`count(*) filter (where ${receptionistProfiles.archivedAt} is null and ${receptionistProfiles.status} = 'paused')::int`,
     archived: sql<number>`count(*) filter (where ${receptionistProfiles.archivedAt} is not null)::int`,
   }).from(receptionistProfiles).where(eq(receptionistProfiles.businessId, input.businessId));
+  const locations = await loadReceptionistLocationsInTransaction(tx, { businessId: input.businessId, receptionistIds: rows.map((row) => row.id) });
   return {
-    receptionists: rows,
+    receptionists: rows.map((row) => ({ ...row, location: locations.get(row.id) ?? null })),
     total: matching?.total ?? 0,
     page,
     pageSize,
@@ -284,7 +288,7 @@ export async function refreshSnapshotForReceptionists(tx: DatabaseTransaction, b
 
 /**
  * Adds a receptionist with the settings of copyFromId's receptionist, or of
- * the default one, its own name and page address: by name while the
+ * the default one, its own name, page address and location: by name while the
  * receptionists go by name, else last in the list. A 409
  * error when the plan's active receptionists are all in use, or the business
  * keeps the deployment's cap already.
@@ -350,6 +354,8 @@ export async function createReceptionistInTransaction(
   // order too.
   if (byName) await orderByName(tx, businessId, [...live, { id: created.id, name: input.receptionist.name, isDefault: false, sortOrder, handle }], locale);
   await writeAudit(tx, { businessId, actorUserId: input.actorUserId, eventType: "receptionist.created", receptionistId: created.id, payload: { name: input.receptionist.name, handle, copiedFrom: source.id } });
+  // Its own location, never the one it copies settings from.
+  if (input.receptionist.location) await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: created.id, patch: input.receptionist.location, snapshot: false });
   await refreshSnapshotForReceptionists(tx, businessId, "receptionist_created", created.id);
   const view = await loadReceptionistView(tx, { businessId, receptionistId: created.id });
   if (!view) throw new Error("Receptionist could not be read back.");
@@ -376,14 +382,15 @@ async function lockReceptionist(tx: DatabaseTransaction, input: { businessId: st
 
 /**
  * Changes a receptionist's name, "What it helps with", page address,
- * language, knowledge or listing. The default receptionist answers the
- * business page, so it stays listed.
+ * language, knowledge, listing or location. The default receptionist answers
+ * the business page, so it stays listed.
  */
 export async function updateReceptionistInTransaction(
   tx: DatabaseTransaction,
   input: { businessId: string; actorUserId: string | null; receptionistId: string; patch: ReceptionistIdentityPatch },
 ): Promise<ReceptionistView> {
-  const { businessId, patch } = input;
+  const { businessId } = input;
+  const { location, ...patch } = input.patch;
   // A new name can move it in a list that goes by name, and a new page address must be free: both need every receptionist held.
   if (patch.handle !== undefined || patch.name !== undefined) await lockReceptionistsInTransaction(tx, businessId);
   const current = await lockReceptionist(tx, input);
@@ -398,17 +405,23 @@ export async function updateReceptionistInTransaction(
   const byName = renamed && isAlphabeticalReceptionistOrder(live, locale);
   if (newHandle && handlesOf(live, current.id).includes(patch.handle!)) throw handleTaken();
   const values = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
-  try {
-    await tx.update(receptionistProfiles).set({ ...values, updatedAt: new Date() })
-      .where(and(eq(receptionistProfiles.businessId, businessId), eq(receptionistProfiles.id, current.id)));
-  } catch (error) {
-    if (isUniqueViolation(error, "receptionist_profiles_business_handle_unique")) throw handleTaken();
-    throw error;
+  if (Object.keys(values).length) {
+    try {
+      await tx.update(receptionistProfiles).set({ ...values, updatedAt: new Date() })
+        .where(and(eq(receptionistProfiles.businessId, businessId), eq(receptionistProfiles.id, current.id)));
+    } catch (error) {
+      if (isUniqueViolation(error, "receptionist_profiles_business_handle_unique")) throw handleTaken();
+      throw error;
+    }
+    // Read again: a new name can move it among receptionists in the same place.
+    if (byName) await orderByName(tx, businessId, await liveOrder(tx, businessId), locale);
+    await writeAudit(tx, { businessId, actorUserId: input.actorUserId, eventType: "receptionist.updated", receptionistId: current.id, payload: { fields: Object.keys(values).sort() } });
   }
-  // Read again: a new name can move it among receptionists in the same place.
-  if (byName) await orderByName(tx, businessId, await liveOrder(tx, businessId), locale);
-  await writeAudit(tx, { businessId, actorUserId: input.actorUserId, eventType: "receptionist.updated", receptionistId: current.id, payload: { fields: Object.keys(values).sort() } });
-  await refreshSnapshotForReceptionists(tx, businessId, "receptionist_updated", current.id);
+  // The dialog sends the whole location, or null for none.
+  const located = location === undefined ? false
+    : location === null ? await deleteReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, snapshot: false })
+      : (await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, patch: location, snapshot: false })).fields.length > 0;
+  if (Object.keys(values).length || located) await refreshSnapshotForReceptionists(tx, businessId, "receptionist_updated", current.id);
   const view = await loadReceptionistView(tx, { businessId, receptionistId: current.id });
   if (!view) throw notFound();
   return view;

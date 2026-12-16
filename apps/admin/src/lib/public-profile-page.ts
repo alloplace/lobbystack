@@ -2,7 +2,7 @@ import { getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString }
 import { DateTime } from "luxon";
 
 import type { PublicBusinessProfile, PublicProfileReceptionist, PublicProfileService } from "@lobbystack/domain";
-import { formatPublicProfileAddress, intlLocale, openStatus, receptionistPagePath, type HoursWindow, type PublicProfileAddress } from "@lobbystack/shared";
+import { formatPublicProfileAddress, intlLocale, locationUnitLine, openStatus, receptionistPagePath, type HoursWindow, type PublicProfileAddress } from "@lobbystack/shared";
 
 import { SUPPORTED_LOCALES, type SupportedLocale } from "./locale";
 import type { Translate } from "./server-translation";
@@ -54,11 +54,24 @@ function pageReceptionist(profile: Pick<PublicBusinessProfile, "receptionist">):
   return profile.receptionist && !profile.receptionist.isDefault ? profile.receptionist : null;
 }
 
-/** A receptionist page's title, its name before the business page's title; the business page's own title otherwise. */
+/**
+ * A receptionist page's title, its name before the business page's title,
+ * with its street when it has a location of its own; the business page's own
+ * title otherwise.
+ */
 export function receptionistPageTitle(profile: Pick<PublicBusinessProfile, "name" | "category" | "address" | "receptionist">, t: Translate): string {
   const title = profileTitle(profile, t);
   const receptionist = pageReceptionist(profile);
-  return receptionist ? t("meta.receptionistTitle", { receptionist: receptionist.name, title }) : title;
+  if (!receptionist) return title;
+  // The page's address is the receptionist's own when it has a place.
+  const street = receptionist.place ? profile.address?.line1 : null;
+  return street ? t("meta.receptionistTitleAt", { receptionist: receptionist.name, street, title }) : t("meta.receptionistTitle", { receptionist: receptionist.name, title });
+}
+
+/** The address as the page writes it: a receptionist's unit in the page's language ("Unité 1504"), the business page's lines as the owner wrote them. */
+export function pageAddress(profile: Pick<PublicBusinessProfile, "address" | "addressUnit">, t: Translate): PublicProfileAddress | null {
+  if (!profile.address || !profile.addressUnit) return profile.address;
+  return { ...profile.address, line2: locationUnitLine(profile.addressUnit, (unit) => t("location.unit", { unit })) };
 }
 
 const DESCRIPTION_LENGTH = 160;
@@ -79,8 +92,8 @@ export function receptionistPageDescription(profile: Pick<PublicBusinessProfile,
   return profileDescription(helpsWith ? { name: profile.name, description: helpsWith } : profile, t);
 }
 
-/** A receptionist in the visitor's dropdown, with the page it answers. */
-export type PickerReceptionist = { name: string; description: string; href: string };
+/** A receptionist in the visitor's dropdown, with where it is and the page it answers. */
+export type PickerReceptionist = { name: string; description: string; place: string | null; href: string };
 
 /** The visitor's dropdown: who answers this page, and every receptionist the visitor can switch to. */
 export type ReceptionistPickerChoices = { current: PickerReceptionist; choices: PickerReceptionist[] };
@@ -96,6 +109,7 @@ export function receptionistPicker(profile: Pick<PublicBusinessProfile, "slug" |
   const choice = (receptionist: PublicProfileReceptionist): PickerReceptionist => ({
     name: receptionist.name,
     description: receptionist.description.trim(),
+    place: receptionist.place,
     href: receptionistPagePath(profile.slug, receptionist.isDefault ? null : receptionist.handle),
   });
   const current = choice(profile.receptionist);

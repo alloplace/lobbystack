@@ -3,7 +3,7 @@
 // words are English, so a code the page doesn't know gets a general message,
 // with the error ID a logged failure came with.
 
-import type { ReceptionistUpgrade } from "@lobbystack/shared";
+import { receptionistLocationIssueFromCode, type ReceptionistLocationFields, type ReceptionistLocationIssueCode, type ReceptionistUpgrade } from "@lobbystack/shared";
 
 type Translate = (key: string, options: Record<string, string>) => string;
 
@@ -22,7 +22,14 @@ const keysByCode: Record<string, string> = {
   invalid_knowledge_scope: "errors.invalid",
   invalid_listed: "errors.invalid",
   invalid_copy_from: "errors.invalid",
+  invalid_location: "errors.invalid",
   invalid_order: "errors.generic",
+  location_country: "errors.locationCountry",
+  location_ungrounded: "errors.locationUngrounded",
+  location_street_parts: "errors.locationStreetParts",
+  location_region: "errors.locationRegion",
+  location_postal_code: "errors.locationPostalCode",
+  location_summary_tokens: "errors.locationSummaryTokens",
 };
 
 const defaultReceptionistKeys: Partial<Record<ReceptionistAction, string>> = {
@@ -77,4 +84,19 @@ export function entryPointErrorMessage(error: unknown, t: Translate): string {
   if (code === "phone_number_not_found" || code === "widget_key_not_found" || code === "entry_link_not_found") return t("receptionists:entry.errors.gone", {});
   if (typeof errorId === "string" && errorId) return t("receptionists:errors.withErrorId", { message: t("receptionists:errors.generic", {}), errorId });
   return t("receptionists:errors.generic", {});
+}
+
+/** A Location field the server refused on a save, with the value it refused, which the dialog marks until that value changes. */
+export type ReceptionistLocationRefusal = { field: keyof ReceptionistLocationFields; code: ReceptionistLocationIssueCode; value: string | null };
+
+/**
+ * The Location field a save's refusal is about: the dialog checks the rest
+ * before sending, so this is mostly About this location's length in tokens,
+ * which only the server counts. Null for any other refusal, or a save that
+ * sent no location.
+ */
+export function receptionistLocationRefusal(error: unknown, sent: ReceptionistLocationFields | null | undefined): ReceptionistLocationRefusal | null {
+  const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+  const issue = receptionistLocationIssueFromCode(code);
+  return issue && sent ? { ...issue, value: sent[issue.field] ?? null } : null;
 }

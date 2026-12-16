@@ -39,7 +39,7 @@ Tick the box in the **Email** or **SMS** column to get an alert that way. Each c
 
 ## Communication, on the Notifications screen (continued)
 
-- **Call summary or Call transcript**: An email after each call in which the caller spoke, with what happened and either a link to the call or the whole conversation. It goes by email only, so its **SMS** box is a dash, and it starts off. If your business doesn't send it to you, the row says why and you can't turn it on, though you can still turn it off.
+- **Call summary or Call transcript**: An email after each call in which the caller spoke, with what happened and either a link to the call or the whole conversation. With several AI agents, or when the one that answered has a location of its own, it says which receptionist answered, with its street and city. It goes by email only, so its **SMS** box is a dash, and it starts off. If your business doesn't send it to you, the row says why and you can't turn it on, though you can still turn it off.
 
 ## Emails after each call, on the Notifications screen
 

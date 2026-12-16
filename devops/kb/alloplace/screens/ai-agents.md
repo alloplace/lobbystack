@@ -6,13 +6,13 @@ Add a receptionist for each location, team or language, and edit, order, pause, 
 - Who can use it: Everyone on the team can see the receptionists. Only owners and admins can add, edit, order, pause, resume, archive or restore them, or make one the default.
 - Address: https://ca.alloplace.com/agent/receptionists
 
-Also known as: receptionists, several receptionists, multiple agents, locations, departments, add receptionist, rename receptionist, default receptionist, pause receptionist, archive receptionist, delete receptionist, restore receptionist, sort receptionists, receptionist page, page address, plan limit.
+Also known as: receptionists, several receptionists, multiple agents, locations, receptionist address, location address, about this location, departments, add receptionist, rename receptionist, default receptionist, pause receptionist, archive receptionist, delete receptionist, restore receptionist, sort receptionists, receptionist page, page address, plan limit.
 
 ## What the AI agents screen is for
 
 Every business starts with one receptionist, its default one, named Front desk or its translation in the business's language. It answers your phone numbers, your website widget and your business page. **AI agents** lists your receptionists and lets you add others, such as one for each location, team or language, so each can greet callers in its own way and answer from its own articles.
 
-This screen holds who each receptionist is: its name, what it helps with, the address of its own page, its language, which articles it answers from and whether visitors can choose it on your business page. How it answers, with its greeting, transfer number and booking, is set on the **AI settings** screen.
+This screen holds who each receptionist is: its name, what it helps with, where it is, the address of its own page, its language, which articles it answers from and whether visitors can choose it on your business page. How it answers, with its greeting, transfer number and booking, is set on the **AI settings** screen.
 
 Everything else belongs to the business and is shared by every receptionist: the business summary, what callers hear about AI and recording, the business's language and time zone, opening hours, the rules for changing appointments, services, rules and contacts.
 
@@ -26,11 +26,14 @@ The default receptionist answers anything that names no receptionist and stands 
 ## What you see on the AI agents screen (continued)
 
 - **Sort A-Z and Add receptionist**: For owners and admins. **Add receptionist** opens the form for a new receptionist when the business has room for one. When it doesn't, a message says why, or, on a plan that includes one receptionist, the plans open so you can choose one that includes more. **Sort A-Z** shows once the business has three or more receptionists that aren't archived, unless the status filter shows **Archived**, and asks you to confirm before it lists them by name after the default one.
-- **Receptionists table**: One row for each receptionist, the default first with a **Default** badge, then the others in your order. **Receptionist** shows its name and what it helps with. **Page** shows the address of its own page, or of the business page for the default one: select it to open the page in a new tab. **Not listed on the business page** under it means visitors can't choose it there. **Status** shows **Active**, **Paused** or **Archived** with the day it was archived. **Answers on** counts the phone numbers, website widgets and QR links that open it, or says **Its page only**. **Language** shows its own language, or **Business language**. An archived receptionist's row shows no page address and nothing under **Answers on**. When nothing matches the search or filter, the table says "No receptionist matches that." in place of the rows, or "No archived receptionists." when the **Archived** list is empty.
 
 ## What you see on the AI agents screen (continued)
 
+- **Receptionists table**: One row for each receptionist, the default first with a **Default** badge, then the others in your order. **Receptionist** shows its name and what it helps with. **Page** shows the address of its own page, or of the business page for the default one: select it to open the page in a new tab. **Not listed on the business page** under it means visitors can't choose it there. **Status** shows **Active**, **Paused** or **Archived** with the day it was archived. **Answers on** counts the phone numbers, website widgets and QR links that open it, or says **Its page only**. **Location** shows the street and city of its own location, or the city or postal code when that is all it has; without one, **Business page's address** while your business page is published, or **No address**. **Language** shows its own language, or **Business language**. An archived receptionist's row shows no page address and nothing under **Answers on**. When nothing matches the search or filter, the table says "No receptionist matches that." in place of the rows, or "No archived receptionists." when the **Archived** list is empty.
 - **Order**: A column of up and down arrows that move a receptionist one place in the order. Owners and admins see it once the business has three or more receptionists that aren't archived, while the search box is empty and the status filter shows **All**. The default receptionist always stays first.
+
+## What you see on the AI agents screen (continued)
+
 - **More options**: The menu at the end of each row, for owners and admins: **Edit details** and **AI settings**, and for every receptionist but the default, **Pause** or **Resume**, **Make default** for an active one, and **Archive**. An archived receptionist's menu has **Restore**.
 - **Pages**: Below the table, choose in **Rows per page** how many receptionists show per page, from 10 to 50, and move between pages.
 
@@ -44,13 +47,18 @@ The form that opens from **Add receptionist**, or from **Edit details** in a row
 ## Add a receptionist and Edit details, on the AI agents screen (continued)
 
 - **Page address** (Optional): The end of the receptionist's own page address, which the form shows after your business page's address. Use lower-case letters and digits joined by single dashes, such as `main-street`, up to 60 characters. Left empty on a new receptionist, it's made from the name, with a number added when another receptionist already uses it. A name with no Latin letters or digits, such as one written in Japanese, gives `receptionist`. Emptied on an existing one, it keeps the address it has. Changing it moves the page, so the old address no longer opens it, while QR links follow the change. On the default receptionist the field is turned off, because it answers the business page itself.
+- **Location** (Optional): Where this receptionist is: **Unit**, **Street number**, **Street name**, **City**, **Province or state**, **Postal code** and **Country**. Give it a street, a city or a postal code, or leave the whole section empty; a unit or street number needs the street name it's on. In Canada and the United States, **Province or state** is a list of two-letter codes, and the postal code is checked, such as V6C 0A1 or a ZIP code like 98101. **Country** starts as your business page's country. Left empty, the receptionist gives your business page's address while that page is published. Emptying every field but **Country** removes the location.
+
+## Add a receptionist and Edit details, on the AI agents screen (continued)
+
+- **About this location** (Optional): A few lines about this place, up to 2,000 characters, such as its parking, entrance or what it offers. Its chats and calls read it before anything else, and where your business summary, an article or a text entry says otherwise about this place, they go by this. They may repeat any of it, so write only what callers and visitors may hear. A count under the box shows the characters used, and when the location was last saved. Visitors don't see it on the receptionist's page.
 - **Language**: The language this receptionist's calls start in. Calls switch when a caller speaks another one. **Business language** follows the language set on the **AI settings** screen. The default receptionist always speaks the business's language.
 - **Knowledge**: Which articles from the **Knowledge** screen it answers from. **Every article** uses them all. **Articles for everyone, and the ones chosen for it**, the choice a new receptionist starts with, uses the articles available to everyone plus the ones made available to this receptionist with **Available to** on the **Knowledge** screen.
 
 ## Add a receptionist and Edit details, on the AI agents screen (continued)
 
 - **Listed on the business page**: On to start with. Visitors to your business page can choose this receptionist under **You're talking to**. Its own page, phone numbers and QR links work either way. A paused receptionist stays off the business page until it resumes, and the default receptionist is always listed.
-- **Copy settings from**: Only when adding. The receptionist whose greeting, booking, transfer and instructions the new one starts with, the default one unless you choose another. Change its greeting, transfer number and booking afterwards on the **AI settings** screen.
+- **Copy settings from**: Only when adding. The receptionist whose greeting, booking, transfer and instructions the new one starts with, the default one unless you choose another. It never copies a location. Change its greeting, transfer number and booking afterwards on the **AI settings** screen.
 
 ## How to add a receptionist, on the AI agents screen
 
@@ -67,6 +75,14 @@ The form that opens from **Add receptionist**, or from **Edit details** in a row
 1. Open **More options** at the end of its row and select **Edit details**.
 2. Change its **Name**, **What it helps with**, **Page address**, **Language**, **Knowledge** or **Listed on the business page**.
 3. Select **Save changes**. A message confirms it was saved.
+
+## How to give a receptionist its own address, on the AI agents screen
+
+1. Open **More options** at the end of its row and select **Edit details**.
+2. Under **Location**, fill in the address: at least a street, a city or a postal code. Check **Country**, which starts as your business page's country.
+3. If you like, write **About this location**: what callers and visitors ask about this place, such as parking or the entrance.
+4. Select **Save changes**. Its next chats and calls give this address, and its page, the business page's receptionist list and its QR code signs show its street.
+5. To remove it, empty every field of the section but **Country** and select **Save changes**. The receptionist then gives your business page's address while that page is published.
 
 ## How to choose which articles a receptionist answers from, on the AI agents screen
 
@@ -117,11 +133,14 @@ The form that opens from **Add receptionist**, or from **Edit details** in a row
 - An archived receptionist leaves every list and dropdown, its phone numbers, website widgets and QR links answer as the default receptionist, and its own page sends visitors to your business page. Its calls, chats and questions keep its name. When restored, it gets a numbered page address if another receptionist took its address meanwhile.
 - When you pause or archive a receptionist, a visitor's open website chat with it ends at their next message, which starts a new chat with the default receptionist. A chat your team has taken over carries on.
 - The order you set is the order of every receptionist dropdown in the dashboard and of the receptionists visitors can choose on your business page.
-- Receptionists can't hand a call or a chat to each other. When someone needs another receptionist, a call names the right one and offers to take a message, and a website chat names it and, when it can, gives a link to its page. Each receptionist knows the others that are listed and active, up to 12 in this screen's order.
-- A receptionist's page opens for visitors once your business page is published on the **Public profile** screen. Until then, only signed-in members of your team see it, as a preview.
+- A receptionist can have a location of its own: an address and **About this location**, a few lines its chats and calls read before anything else. One for each of your locations then gives its own address, shows its street on its page and printed QR codes, and answers questions about that place from what you wrote. A receptionist without a location gives your business page's address while that page is published.
+- A receptionist's location is its own: **Copy settings from** never copies one, and **Make default** keeps each receptionist's location. Your business page shows the default receptionist's location when it has one, and your business page's own address otherwise.
 
 ## Good to know about the AI agents screen (continued)
 
+- **About this location** is read by that receptionist only. The other receptionists know each one's street and city, so they can say which one fits, but never what you wrote about it.
+- Receptionists can't hand a call or a chat to each other. When someone needs another receptionist, a call names the right one and offers to take a message, and a website chat names it and, when it can, gives a link to its page. Each receptionist knows the others that are listed and active, up to 12 in this screen's order.
+- A receptionist's page opens for visitors once your business page is published on the **Public profile** screen. Until then, only signed-in members of your team see it, as a preview.
 - Choosing articles for a receptionist keeps them out of the other receptionists' answers, but it doesn't keep them private: the default receptionist answers from every article unless you limit it, and it answers for any receptionist that is paused or archived. Keep anything callers must never hear out of your knowledge.
 - With several AI agents, the **Calls**, **Messages**, **Questions**, **Knowledge** and **QR code** screens can be filtered by receptionist. When more than one receptionist is active, a dropdown beside **Test Call** chooses who answers your test calls.
 
@@ -164,6 +183,22 @@ It comes back paused when your plan's active receptionists are all in use, or wh
 ## Why can't visitors choose a receptionist on my business page? (AI agents screen)
 
 Check that **Listed on the business page** is on in **Edit details** and that the receptionist is active: a paused one stays off the page until it resumes. Your business page also has to be published on the **Public profile** screen, where you can choose which receptionists are listed too.
+
+## Why does it say **Add a street, a city or a postal code, or leave the location empty.**? (AI agents screen)
+
+A location needs a place: a unit, a street number, **Province or state** or **About this location** alone doesn't say where the receptionist is. Add a street name, a city or a postal code, or empty the section to give the receptionist no location of its own.
+
+## Why does it say **Add the street name the unit or street number is on.**? (AI agents screen)
+
+A unit or street number means nothing without its street. Type the **Street name**, or empty **Unit** and **Street number**.
+
+## Why does it say **This is too long for calls. Shorten it.** under **About this location**? (AI agents screen)
+
+Calls read the whole text before they start, so it has to stay short: about 2,000 characters of English, fewer in some languages. Shorten it and save again, and keep longer documents about the place as articles on the **Knowledge** screen.
+
+## The receptionist gives no address when asked where it is. Why? (AI agents screen)
+
+It has no location of its own and your business page isn't published, or the page has no address. Give the receptionist a location in **Edit details**, or publish your business page with its address on the **Public profile** screen.
 
 ## Calls to a receptionist's number are answered by the default receptionist. Why? (AI agents screen)
 

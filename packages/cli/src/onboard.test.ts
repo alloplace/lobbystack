@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { apiReceptionistLocationFieldOf, checkReceptionistLocation, receptionistLocationFromApi, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { exitCodes } from "./errors";
@@ -177,6 +178,17 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
       // A new receptionist starts with the default's greeting, instructions and booking.
       world.receptionistSettings.set(String(receptionist.id), { ...world.receptionist });
       return ok(receptionist, 201);
+    }
+    if (matches("PATCH /receptionists/*/location", route) || matches("DELETE /receptionists/*/location", route)) {
+      const receptionist = world.receptionists.find((row) => path.includes(String(row.id)))!;
+      if (method === "DELETE") { receptionist.location = null; return ok({ id: receptionist.id, deleted: true }); }
+      // As the API saves one: the fields sent over the rest, checked and spelled by the shared rules.
+      const merged = receptionistLocationFromApi({ ...(receptionist.location as Row | null ?? {}), ...body } as ApiReceptionistLocationUpdate) as Partial<ReceptionistLocationFields>;
+      if (!merged.countryCode) return error(400, "invalid_request", "Choose the country the receptionist is in.", [{ path: "country_code", message: "Choose the country the receptionist is in.", code: "country" }]);
+      const { location, issues } = checkReceptionistLocation({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, summary: null, ...merged, countryCode: merged.countryCode });
+      if (issues[0]) return error(400, "invalid_request", issues[0].message, [{ path: apiReceptionistLocationFieldOf[issues[0].field], message: issues[0].message, code: issues[0].code }]);
+      receptionist.location = { ...Object.fromEntries(Object.entries(location).map(([field, value]) => [apiReceptionistLocationFieldOf[field as keyof typeof location], value])), updated_at: "2026-12-16T08:00:00.000Z" };
+      return ok(receptionist.location);
     }
     if (matches("PATCH /receptionists/*", route)) { const receptionist = world.receptionists.find((row) => path.endsWith(String(row.id)))!; Object.assign(receptionist, body); return ok(receptionist); }
     if (route === "GET /services") return page(world.services);
@@ -553,6 +565,63 @@ describe("lobbystack onboard", () => {
     const paid = await onboard(["--yes"], fetch);
     expect(paid.out).toMatch(/receptionists\s+added\s+Emergency line/);
     expect(world.receptionists.map((row) => row.name)).toEqual(["Receptionist", "Emergency line", "Valet desk"]);
+  });
+
+  it("gives receptionists their own locations, changes only what differs as the API spells it, and removes one set to null", async () => {
+    const { world, fetch } = fakeWorld();
+    const located = manifestYaml.replace("  booking_mode: request\n", "  booking_mode: request\n  location: { street_number: \"22\", street_name: Other Road, city: Toronto, state_or_province: on, postal_code: m5v1a1, country_code: ca }\n");
+    const emergency = `receptionists:
+  - name: Emergency line
+    location:
+      unit_number: "1504"
+      street_number: "100"
+      street_name: Sample Street
+      city: Vancouver
+      state_or_province: bc
+      postal_code: v6c0a1
+      country_code: ca
+      summary: Two bedrooms on the 15th floor.
+`;
+    await writeFile(manifest, `${located}${emergency}`);
+    const first = await onboard(["--yes"], fetch);
+    expect(first.code).toBe(exitCodes.ok);
+    expect(first.out).toMatch(/location Receptionist\s+added\s+street_number, street_name, city, state_or_province, postal_code, country_code\n/);
+    expect(first.out).toMatch(/location Emergency line\s+added\s+unit_number, street_number, street_name, city, state_or_province, postal_code, country_code, summary\n/);
+    expect(world.receptionists.find((row) => row.name === "Emergency line")!.location).toMatchObject({ unit_number: "1504", state_or_province: "BC", postal_code: "V6C 0A1", country_code: "CA", summary: "Two bedrooms on the 15th floor." });
+    expect(world.receptionists[0]!.location).toMatchObject({ street_name: "Other Road", city: "Toronto", state_or_province: "ON", postal_code: "M5V 1A1", country_code: "CA" });
+
+    // The manifest's bc and v6c0a1 are the API's BC and V6C 0A1, so a second run changes nothing.
+    world.writes.length = 0;
+    const second = await onboard([], fetch);
+    expect(second.out).toMatch(/location Emergency line\s+unchanged/);
+    expect(world.writes.filter((write) => /location/.test(write))).toEqual([]);
+
+    // Someone moves the front desk in the dashboard; the manifest drops the emergency line's location.
+    world.receptionists[0]!.location = { ...world.receptionists[0]!.location as Row, city: "Mississauga" };
+    await writeFile(manifest, `${located}${emergency.replace(/    location:\n(?: {6}.*\n)+/, "    location: null\n")}`);
+    expect((await onboard(["--plan"], fetch)).out).toMatch(/location Receptionist\s+would update\s+city[\s\S]*location Emergency line\s+would remove/);
+    world.writes.length = 0;
+    const third = await onboard([], fetch);
+    expect(third.out).toMatch(/location Receptionist\s+updated\s+city\n/);
+    expect(third.out).toMatch(/location Emergency line\s+removed/);
+    const emergencyId = String(world.receptionists.find((row) => row.name === "Emergency line")!.id);
+    expect(world.writes.filter((write) => /location/.test(write))).toEqual([`PATCH /receptionists/${String(world.receptionists[0]!.id)}/location`, `DELETE /receptionists/${emergencyId}/location`]);
+    expect(world.receptionists[0]!.location).toMatchObject({ city: "Toronto" });
+  });
+
+  it("says what --plan would add for a receptionist it would add, and reports a location the API refuses without stopping", async () => {
+    const { world, fetch } = fakeWorld();
+    await writeFile(manifest, manifestYaml);
+    expect((await onboard(["--yes"], fetch)).code).toBe(exitCodes.ok);
+    await writeFile(manifest, `${manifestYaml}receptionists:\n  - name: Emergency line\n    location: { street_number: "100", country_code: CA }\n  - name: Valet desk\n`);
+    expect((await onboard(["--plan"], fetch)).out).toMatch(/location Emergency line\s+would add\s+street_number, country_code/);
+    const run = await onboard(["--yes"], fetch);
+    expect(run.out).toContain("Some steps failed:\n- Emergency line's location: Add the street name the unit or street number is on.");
+    expect(run.out).toMatch(/receptionists\s+added\s+Valet desk/);
+    expect(world.receptionists.find((row) => row.name === "Emergency line")!.location ?? null).toBeNull();
+
+    await writeFile(manifest, `${manifestYaml}receptionists:\n  - { name: Emergency line, location: { street: Sample Street } }\n`);
+    expect(await readManifest(manifest).then(() => null, (value: Error) => value.message)).toContain("receptionists[0].location: Unrecognized key: \"street\"");
   });
 
   it("refuses an entry named like the default receptionist, and a page address that's taken even while a plan is on its way", async () => {

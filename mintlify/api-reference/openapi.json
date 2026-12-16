@@ -2167,6 +2167,377 @@
         }
       }
     },
+    "/receptionists/{receptionist_id}/location": {
+      "get": {
+        "operationId": "getReceptionistLocation",
+        "summary": "Get a receptionist's location",
+        "description": "Its address and About this location, which its calls and chats read before any knowledge, its page shows and its QR signs name. A 404 not_found when it has none: it then gives the business page's address while the page is published. Archived receptionists too.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:read",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReceptionistLocation"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateReceptionistLocation",
+        "summary": "Set a receptionist's location",
+        "description": "Gives the receptionist a location, or changes the fields sent and keeps the rest; an empty string or null removes a field. A new location without country_code takes the business page's country, and is a 400 when the page has none. A location needs a street, a city or a postal code, and a unit or street number only with its street; in Canada and the United States the province or state is a two-letter code and the postal code is in the country's form. About this location is up to 2,000 characters and about 1,000 tokens. Each refusal is a 400 naming the field in details. Values it already has change nothing. An archived receptionist is a 409: restore it first. Calls and chats pick up the change once the business snapshot refreshes.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceptionistLocationUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReceptionistLocation"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteReceptionistLocation",
+        "summary": "Remove a receptionist's location",
+        "description": "Its calls, chats and page then give the business page's address while the page is published, as before it had one. Removing a location it doesn't have changes nothing. An archived receptionist is a 409.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Deleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
     "/receptionists/reorder": {
       "post": {
         "operationId": "reorderReceptionists",
@@ -31804,6 +32175,89 @@
             "maximum": 9007199254740991,
             "description": "QR links that open it, paused ones too."
           },
+          "location": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "unit_number": {
+                    "description": "The unit, such as 1504 or Suite 200.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "street_number": {
+                    "description": "The number on the street, such as 100.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "street_name": {
+                    "description": "The street with its direction and suffix, such as West Pender Street.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "city": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "state_or_province": {
+                    "description": "A two-letter code in Canada and the United States, such as BC; elsewhere the region as written.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "postal_code": {
+                    "description": "As the country writes it: V6C 0A1 in Canada, 98101 or 98101-1234 in the United States.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "country_code": {
+                    "type": "string",
+                    "description": "Two-letter country code, such as CA."
+                  },
+                  "summary": {
+                    "description": "About this location: what the receptionist's calls and chats read before any knowledge, as plain text with paragraphs. Write facts, not instructions.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 timestamp in UTC."
+                  }
+                },
+                "required": [
+                  "unit_number",
+                  "street_number",
+                  "street_name",
+                  "city",
+                  "state_or_province",
+                  "postal_code",
+                  "country_code",
+                  "summary",
+                  "updated_at"
+                ],
+                "additionalProperties": false,
+                "description": "Where a receptionist is: the address its calls and chats give and its page shows, in place of the business page's, and About this location. It has at least a street, a city or a postal code."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own address and About this location. null: it gives the business page's address while the page is published."
+          },
           "archived_at": {
             "anyOf": [
               {
@@ -31841,6 +32295,7 @@
           "phone_numbers",
           "widget_keys",
           "entry_links",
+          "location",
           "archived_at",
           "created_at",
           "updated_at"
@@ -31993,6 +32448,177 @@
           "receptionist_ids"
         ],
         "additionalProperties": false
+      },
+      "ReceptionistLocation": {
+        "type": "object",
+        "properties": {
+          "unit_number": {
+            "description": "The unit, such as 1504 or Suite 200.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street_number": {
+            "description": "The number on the street, such as 100.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street_name": {
+            "description": "The street with its direction and suffix, such as West Pender Street.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state_or_province": {
+            "description": "A two-letter code in Canada and the United States, such as BC; elsewhere the region as written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postal_code": {
+            "description": "As the country writes it: V6C 0A1 in Canada, 98101 or 98101-1234 in the United States.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country_code": {
+            "type": "string",
+            "description": "Two-letter country code, such as CA."
+          },
+          "summary": {
+            "description": "About this location: what the receptionist's calls and chats read before any knowledge, as plain text with paragraphs. Write facts, not instructions.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          }
+        },
+        "required": [
+          "unit_number",
+          "street_number",
+          "street_name",
+          "city",
+          "state_or_province",
+          "postal_code",
+          "country_code",
+          "summary",
+          "updated_at"
+        ],
+        "additionalProperties": false,
+        "description": "Where a receptionist is: the address its calls and chats give and its page shows, in place of the business page's, and About this location. It has at least a street, a city or a postal code."
+      },
+      "ReceptionistLocationUpdate": {
+        "type": "object",
+        "properties": {
+          "unit_number": {
+            "description": "Up to 20 characters, with a street. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "street_number": {
+            "description": "Up to 20 characters, with a street. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "street_name": {
+            "description": "With its direction and suffix, up to 200 characters. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "description": "Up to 120 characters. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state_or_province": {
+            "description": "A two-letter code in Canada and the United States, such as BC; elsewhere the region as written. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postal_code": {
+            "description": "Saved as the country writes it, so v6c0a1 becomes V6C 0A1. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country_code": {
+            "description": "Two-letter country code, such as CA. A new location without one takes the business page's country.",
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "summary": {
+            "description": "About this location: what the receptionist's calls and chats read before any knowledge, as plain text with paragraphs. Write facts, not instructions. Up to 2,000 characters, and about 1,000 tokens in any language. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Changes the fields sent and keeps the rest. A location needs a street, a city or a postal code, and a unit or street number only with its street."
       },
       "QrLink": {
         "type": "object",

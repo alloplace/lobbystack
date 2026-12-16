@@ -3,7 +3,17 @@ import { randomUUID } from "node:crypto";
 import { MAX_RECEPTIONISTS_PER_REQUEST, RECEPTIONIST_DESCRIPTION_MAX_LENGTH, RECEPTIONIST_HANDLE_MAX_LENGTH, RECEPTIONIST_NAME_MAX_LENGTH } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
-import { readListedReceptionists, readReceptionistCreateInput, readReceptionistIdentityPatch, readReceptionistOrder, readReceptionistStatus } from "./receptionistInput";
+import { countKnowledgeTokens } from "../knowledgeRanking";
+import {
+  readListedReceptionists,
+  readReceptionistCreateInput,
+  readReceptionistIdentityPatch,
+  readReceptionistLocation,
+  readReceptionistLocationPatch,
+  readReceptionistOrder,
+  readReceptionistStatus,
+  receptionistLocationIssues,
+} from "./receptionistInput";
 
 // The dashboard shows these messages and codes, so moving the rules must not change them.
 
@@ -82,6 +92,75 @@ describe("readReceptionistIdentityPatch", () => {
     ["listed as a number", { listed: 1 }, "invalid_listed", "listed must be true or false."],
   ])("refuses %s", (_case, body, code, message) => {
     expect(refusal(() => readReceptionistIdentityPatch(body))).toMatchObject({ status: 400, code, message });
+  });
+});
+
+// A made-up listing, as the dialog's Location section sends it.
+const section = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "bc", postalCode: "v6c0a1", countryCode: "ca", summary: "For sale, asking $1,299,000.\n\nTwo bedrooms." };
+const stored = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "For sale, asking $1,299,000.\n\nTwo bedrooms." };
+
+describe("readReceptionistLocation", () => {
+  it("reads the dialog's section in its stored spelling", () => {
+    expect(readReceptionistLocation(section)).toEqual(stored);
+  });
+
+  it("clears what the section leaves out, so it replaces the stored location", () => {
+    expect(readReceptionistLocation({ city: " Vancouver ", countryCode: "CA" })).toEqual({ unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null });
+  });
+
+  it("reads null, an empty section and a country alone as no location", () => {
+    expect(readReceptionistLocation(null)).toBeNull();
+    expect(readReceptionistLocation({})).toBeNull();
+    expect(readReceptionistLocation({ unitNumber: " ", streetName: "", summary: " \n ", countryCode: "CA" })).toBeNull();
+  });
+
+  it("leaves the country to the save when the section has none, which then takes the business page's", () => {
+    expect(readReceptionistLocation({ postalCode: "V6C 0A1" })).toEqual({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: "V6C 0A1", summary: null });
+  });
+
+  it.each([
+    ["a street number without a street", { streetNumber: "100", city: "Vancouver", countryCode: "CA" }, "location_street_parts"],
+    ["a summary alone", { summary: "Two bedrooms.", countryCode: "CA" }, "location_ungrounded"],
+    ["a country that isn't one", { city: "Vancouver", countryCode: "EU" }, "location_country"],
+    ["a province that isn't one", { city: "Vancouver", stateOrProvince: "British Columbia", countryCode: "CA" }, "location_region"],
+    ["a ZIP code in Canada", { city: "Vancouver", postalCode: "98101", countryCode: "CA" }, "location_postal_code"],
+    ["a field that isn't text", { city: 5, countryCode: "CA" }, "invalid_location"],
+    ["a field it doesn't know", { city: "Vancouver", countryCode: "CA", latitude: 49.28 }, "invalid_location"],
+    ["a list", [], "invalid_location"],
+  ])("refuses %s", (_case, value, code) => {
+    expect(refusal(() => readReceptionistLocation(value))).toMatchObject({ status: 400, code });
+  });
+
+  it("names the field a refusal is about", () => {
+    expect(refusal(() => readReceptionistLocation({ city: "c".repeat(121), countryCode: "CA" })).message).toMatch(/^location\.city: /);
+    expect(refusal(() => readReceptionistLocationPatch("Vancouver"))).toMatchObject({ code: "invalid_location", message: "location must be an object." });
+  });
+});
+
+describe("readReceptionistLocationPatch", () => {
+  it("keeps only the fields sent, so a summary alone leaves the address alone", () => {
+    expect(readReceptionistLocationPatch({ summary: " Sold. " })).toEqual({ summary: "Sold." });
+    expect(readReceptionistLocationPatch({ unitNumber: null, city: "" })).toEqual({ unitNumber: null, city: null });
+  });
+});
+
+describe("receptionistLocationIssues", () => {
+  it("refuses a summary past 1,000 tokens, which 2,000 characters of English stay within", () => {
+    const english = "Two bedrooms, two bathrooms and a view of the water. ".repeat(37).slice(0, 2_000);
+    expect(countKnowledgeTokens(english)).toBeLessThanOrEqual(1_000);
+    expect(receptionistLocationIssues({ ...stored, summary: english }).issues).toEqual([]);
+    // Each Han character is a token by the estimate, so 1,001 of them are one too many.
+    const chinese = "两".repeat(1_001);
+    expect(receptionistLocationIssues({ ...stored, summary: chinese }).issues).toEqual([expect.objectContaining({ field: "summary", code: "summary_tokens" })]);
+  });
+
+  it("reads a create or a change with its location", () => {
+    expect(readReceptionistCreateInput({ name: "100 Sample Street", location: section })).toEqual({ name: "100 Sample Street", location: stored });
+    expect(readReceptionistCreateInput({ name: "100 Sample Street", location: null })).toEqual({ name: "100 Sample Street", location: null });
+    // A location alone is a change.
+    expect(readReceptionistIdentityPatch({ location: null })).toEqual({ location: null });
+    expect(readReceptionistIdentityPatch({ location: section })).toEqual({ location: stored });
+    expect(refusal(() => readReceptionistIdentityPatch({ location: { streetNumber: "100", countryCode: "CA" } }))).toMatchObject({ status: 400, code: "location_street_parts" });
   });
 });
 

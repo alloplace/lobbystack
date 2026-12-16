@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import en from "../../../public/locales/en/receptionists.json";
 import type { ReceptionistOption } from "./receptionist-choices";
-import { ReceptionistEditor, type ReceptionistEditorValues } from "./receptionist-editor";
+import { ReceptionistEditor, type EditableReceptionist, type ReceptionistEditorValues } from "./receptionist-editor";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -91,7 +91,7 @@ describe("adding a receptionist", () => {
     await userEvent.click(screen.getByRole("combobox", { name: /^Copy settings from/ }));
     await userEvent.click(screen.getByRole("option", { name: /Kitsilano clinic/ }));
     await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
-    expect(save).toHaveBeenCalledExactlyOnceWith({ name: "Gastown store", description: "Our store on Water Street", handle: "", locale: "es", knowledgeScope: "all", listed: false, copyFromId: KITSILANO.id });
+    expect(save).toHaveBeenCalledExactlyOnceWith({ name: "Gastown store", description: "Our store on Water Street", handle: "", locale: "es", knowledgeScope: "all", listed: false, copyFromId: KITSILANO.id, location: null });
   });
 
   it("shows the copy choice with the default receptionist alone", () => {
@@ -118,7 +118,7 @@ describe("editing a receptionist", () => {
     expect((screen.getByRole("switch", { name: "Listed on the business page" }) as HTMLElement).getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByRole("combobox", { name: /^Copy settings from/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(save).toHaveBeenCalledExactlyOnceWith({ name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", locale: "fr", knowledgeScope: "audience", listed: false, copyFromId: null });
+    expect(save).toHaveBeenCalledExactlyOnceWith({ name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", locale: "fr", knowledgeScope: "audience", listed: false, copyFromId: null, location: null });
   });
 
   it("keeps the default receptionist's page, language and listing, and lets its knowledge change", async () => {
@@ -154,5 +154,120 @@ describe("editing a receptionist", () => {
     rerender(editor(false, KITSILANO));
     rerender(editor(true, null));
     expect(field("Name").value).toBe("");
+  });
+});
+
+describe("a receptionist's location", () => {
+  const sampleStreet = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit on the 15th floor.", updatedAt: "2026-12-01T18:30:00.000Z" };
+  const located: EditableReceptionist = { ...KITSILANO, location: sampleStreet };
+  const select = (name: string) => screen.getByLabelText(name) as HTMLSelectElement;
+
+  it("opens empty in the business page's country, with that country's provinces", () => {
+    renderEditor({ defaultCountry: "CA" });
+    expect(screen.getByRole("group", { name: "Location (optional)" })).toBeTruthy();
+    for (const name of ["Unit", "Street number", "Street name", "City", "Postal code"]) expect(field(name).value).toBe("");
+    expect(select("Country").value).toBe("CA");
+    expect(select("Province or state").value).toBe("");
+    expect(screen.getByRole("option", { name: "BC" })).toBeTruthy();
+    expect(screen.getByText("0 of 2,000 characters")).toBeTruthy();
+    expect(document.querySelector("[aria-invalid=true]")).toBeNull();
+  });
+
+  it("asks for a country when the business page has none", () => {
+    renderEditor();
+    expect(select("Country").value).toBe("");
+    expect(screen.getByRole("option", { name: "Choose a country" })).toBeTruthy();
+    // Outside Canada and the United States the region is typed.
+    expect(screen.getByLabelText("Province or state").tagName).toBe("INPUT");
+  });
+
+  it("saves the location typed, each field trimmed and an empty one as null", async () => {
+    const { save } = renderEditor({ defaultCountry: "CA" });
+    await userEvent.type(field("Name"), "Gastown store");
+    await userEvent.type(field("Street number"), " 100 ");
+    await userEvent.type(field("Street name"), "Sample Street");
+    await userEvent.type(field("City"), "Vancouver");
+    await userEvent.selectOptions(select("Province or state"), "BC");
+    await userEvent.type(field("Postal code"), "v6c 0a1");
+    await userEvent.type(field("About this location"), "  Ground floor, by the bike racks. ");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      location: { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "v6c 0a1", countryCode: "CA", summary: "Ground floor, by the bike racks." },
+    }));
+  });
+
+  it("marks what keeps a location from being saved after Save, and saves once it's fixed", async () => {
+    const { save } = renderEditor({ defaultCountry: "US" });
+    await userEvent.type(field("Name"), "Seattle office");
+    await userEvent.type(field("Street number"), "500");
+    expect(screen.queryByText("Add the street name the unit or street number is on.")).toBeNull();
+    await userEvent.type(field("Postal code"), "V6C 0A1");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText("Add the street name the unit or street number is on.")).toBeTruthy();
+    expect(screen.getByText("Use a ZIP code, such as 98101 or 98101-1234.")).toBeTruthy();
+    expect(field("Street name").getAttribute("aria-invalid")).toBe("true");
+    expect(field("Street name").getAttribute("aria-describedby")).toBe("receptionist-location-streetName-error");
+    expect(field("Street number").getAttribute("aria-invalid")).toBeNull();
+
+    await userEvent.type(field("Street name"), "Pine Street");
+    await userEvent.clear(field("Postal code"));
+    await userEvent.type(field("Postal code"), "98101");
+    expect(screen.queryByText("Add the street name the unit or street number is on.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ location: expect.objectContaining({ streetNumber: "500", streetName: "Pine Street", postalCode: "98101", countryCode: "US" }) }));
+  });
+
+  it("marks the field the server refused, such as About this location too long for calls, until it changes", async () => {
+    renderEditor({ editing: located, error: "About this location is too long for calls. Shorten it and save again.", locationRefusal: { field: "summary", code: "summary_tokens", value: sampleStreet.summary } });
+    expect(field("About this location").getAttribute("aria-invalid")).toBe("true");
+    expect(field("About this location").getAttribute("aria-describedby")).toBe("receptionist-location-summary-error");
+    expect(screen.getByText("This is too long for calls. Shorten it.")).toBeTruthy();
+    await userEvent.type(field("About this location"), " Ask at the desk.");
+    expect(field("About this location").getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText("This is too long for calls. Shorten it.")).toBeNull();
+  });
+
+  it("asks for a country before a location without one is saved", async () => {
+    const { save } = renderEditor();
+    await userEvent.type(field("Name"), "Gastown store");
+    await userEvent.type(field("City"), "Vancouver");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText("Choose the country it's in.")).toBeTruthy();
+  });
+
+  it("reads a country alone, or a section left empty, as no location", async () => {
+    const { save } = renderEditor({ defaultCountry: "CA" });
+    await userEvent.type(field("Name"), "Gastown store");
+    await userEvent.type(field("City"), "   ");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ location: null }));
+  });
+
+  it("clears a province that isn't in the new country's list", async () => {
+    renderEditor({ editing: located });
+    expect(select("Province or state").value).toBe("BC");
+    await userEvent.selectOptions(select("Country"), "US");
+    expect(select("Province or state").value).toBe("");
+    await userEvent.selectOptions(select("Province or state"), "WA");
+    await userEvent.selectOptions(select("Country"), "FR");
+    expect((screen.getByLabelText("Province or state") as HTMLInputElement).value).toBe("");
+  });
+
+  it("opens with the receptionist's location and when it was saved, and removes it when every field is emptied", async () => {
+    const { save } = renderEditor({ editing: located, defaultCountry: "US" });
+    expect(field("Unit").value).toBe("1504");
+    expect(field("Street name").value).toBe("Sample Street");
+    expect(select("Country").value).toBe("CA");
+    expect(field("About this location").value).toBe("Corner unit on the 15th floor.");
+    expect(screen.getByText(/^30 of 2,000 characters · updated Dec 1, 2026/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit on the 15th floor." } }));
+
+    for (const name of ["Unit", "Street number", "Street name", "City", "Postal code", "About this location"]) await userEvent.clear(field(name));
+    await userEvent.selectOptions(select("Province or state"), "");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: null }));
   });
 });
