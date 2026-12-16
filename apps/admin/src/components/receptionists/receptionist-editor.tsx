@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -97,6 +97,16 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
   const [location, setLocation] = useState<LocationFormValues>(() => locationFormFrom(editing?.location, defaultCountry ?? null));
   const [hours, setHours] = useState<HoursFormValues>(() => hoursFormFrom(editing?.hours, businessHours));
   const [submitted, setSubmitted] = useState(false);
+  // Each save the dialog's own checks block, which then moves to the first field they mark.
+  const [blocked, setBlocked] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!blocked) return;
+    const marked = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    // A week's issue marks no field: show its message instead.
+    if (marked) marked.focus();
+    else form.current?.querySelector<HTMLElement>('[data-slot="field-error"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [blocked]);
   // Fill the form afresh each time it opens; the list it copies from can arrive after.
   useEffect(() => {
     if (!open) return;
@@ -128,12 +138,17 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
           <DialogDescription>{editing ? t("editor.editDescription") : t("editor.addDescription")}</DialogDescription>
         </DialogHeader>
         <form
+          ref={form}
           className="flex flex-col gap-6"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
             setSubmitted(true);
-            if (pending || !values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle)) || Object.keys(locationFormIssues(location, { listings })).length || (!isDefault && hoursFormIssue(hours))) return;
+            if (pending) return;
+            if (!values.name.trim() || (!isDefault && handle !== "" && !isReceptionistHandle(handle)) || Object.keys(locationFormIssues(location, { listings })).length || (!isDefault && hoursFormIssue(hours))) {
+              setBlocked((count) => count + 1);
+              return;
+            }
             save({ ...values, name: values.name.trim(), description: values.description.trim(), handle, location: locationPayload(location), ...(isDefault ? {} : { hours: hoursPayload(hours) }) });
           }}
         >

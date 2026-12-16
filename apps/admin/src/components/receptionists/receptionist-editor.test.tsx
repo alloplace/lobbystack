@@ -110,6 +110,22 @@ describe("adding a receptionist", () => {
   });
 });
 
+describe("a save the dialog blocks", () => {
+  // The dialog scrolls: a mark below the fold, such as a listing's price, was left unseen.
+  it("moves to the first field it marks", async () => {
+    const { save } = renderEditor();
+    await userEvent.type(field("Unit"), "1504");
+    await userEvent.type(field("City"), "Vancouver");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field("Name"));
+    await userEvent.type(field("Name"), "Harbour desk");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field("Street name"));
+  });
+});
+
 describe("editing a receptionist", () => {
   it("opens with what it has, and nothing to copy", async () => {
     const { save } = renderEditor({ editing: KITSILANO });
