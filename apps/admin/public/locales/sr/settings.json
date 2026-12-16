@@ -254,6 +254,7 @@
       "email": "Javna imejl adresa",
       "emailPlaceholder": "zdravo@primer.com",
       "address": "Adresa",
+      "addressFromReceptionist": "Stranica firme prikazuje {{place}}, lokaciju recepcionera {{name}}, vašeg podrazumevanog recepcionera. Recepcioneri bez sopstvene lokacije daju ovu adresu.",
       "line1": "Ulica i broj",
       "line2": "Kancelarija, stan ili sprat",
       "city": "Grad",

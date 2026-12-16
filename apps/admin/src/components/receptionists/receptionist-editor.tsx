@@ -22,6 +22,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReceptionistOption } from "./receptionist-choices";
+import type { ReceptionistLocationRefusal } from "./receptionist-errors";
 import { locationFormFrom, locationFormIssues, locationPayload, ReceptionistLocationSection, type LocationFormValues, type ReceptionistLocationRow } from "./receptionist-location-section";
 import { ReceptionistSelect } from "./receptionist-select";
 
@@ -63,6 +64,8 @@ type Props = {
   pending: boolean;
   /** A message from the server about the last save. */
   error: string | null;
+  /** The Location field the server refused on the last save, marked until its value changes. */
+  locationRefusal?: ReceptionistLocationRefusal | null | undefined;
   save: (values: ReceptionistEditorValues) => void;
 };
 
@@ -71,7 +74,7 @@ function initialValues(editing: EditableReceptionist | null, receptionists: Rece
   return { name: "", description: "", handle: "", locale: null, knowledgeScope: "audience", listed: true, copyFromId: receptionists.find((receptionist) => receptionist.isDefault)?.id ?? receptionists[0]?.id ?? null };
 }
 
-export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, pending, error, save }: Props) {
+export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, pending, error, locationRefusal, save }: Props) {
   const { t } = useTranslation("receptionists");
   const ids = { name: useId(), description: useId(), handle: useId(), language: useId(), listed: useId(), scope: useId() };
   const [values, setValues] = useState(() => initialValues(editing, receptionists));
@@ -126,7 +129,14 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
               </FieldContent>
               <Textarea id={ids.description} className="min-h-16" maxLength={RECEPTIONIST_DESCRIPTION_MAX_LENGTH} value={values.description} onChange={(event) => change("description", event.target.value)} />
             </Field>
-            <ReceptionistLocationSection value={location} onChange={setLocation} showIssues={submitted} updatedAt={editing?.location?.updatedAt} />
+            <ReceptionistLocationSection
+              value={location}
+              onChange={setLocation}
+              showIssues={submitted}
+              updatedAt={editing?.location?.updatedAt}
+              // The refused field stays marked while it holds the value the server refused.
+              refusal={locationRefusal && (locationPayload(location)?.[locationRefusal.field] ?? null) === locationRefusal.value ? locationRefusal : null}
+            />
             <Field data-invalid={handleInvalid || undefined}>
               <FieldContent>
                 <FieldLabel htmlFor={ids.handle}>{t("editor.handle")}</FieldLabel>

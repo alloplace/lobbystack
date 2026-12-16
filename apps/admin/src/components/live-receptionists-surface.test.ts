@@ -4,7 +4,7 @@ import en from "../../public/locales/en/receptionists.json";
 import { movedReceptionistOrder, receptionistIdentityPatch, receptionistListUrl } from "./live-receptionists-surface";
 import type { ReceptionistOption } from "./receptionists/receptionist-choices";
 import type { ReceptionistEditorValues } from "./receptionists/receptionist-editor";
-import { receptionistErrorMessage } from "./receptionists/receptionist-errors";
+import { receptionistErrorMessage, receptionistLocationRefusal } from "./receptionists/receptionist-errors";
 
 function receptionist(id: string, name: string, values: Partial<ReceptionistOption> = {}): ReceptionistOption {
   return { id, name, description: "", handle: null, isDefault: false, status: "active", listed: true, sortOrder: 0, locale: null, knowledgeScope: "audience", ...values };
@@ -122,6 +122,16 @@ describe("a refused change, in the dashboard's language", () => {
     expect(receptionistErrorMessage(refusal("location_postal_code"), t, "edit")).toBe(en.errors.locationPostalCode);
     expect(receptionistErrorMessage(refusal("location_summary_tokens"), t, "edit")).toBe(en.errors.locationSummaryTokens);
     expect(receptionistErrorMessage(refusal("invalid_location"), t, "add")).toBe(en.errors.invalid);
+  });
+
+  it("names the Location field a refusal is about, with the value that was refused, so the dialog marks it", () => {
+    const sent = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "A long note." };
+    expect(receptionistLocationRefusal(refusal("location_summary_tokens"), sent)).toEqual({ field: "summary", code: "summary_tokens", value: "A long note." });
+    expect(receptionistLocationRefusal(refusal("location_postal_code"), sent)).toEqual({ field: "postalCode", code: "postal_code", value: "V6C 0A1" });
+    // A refusal of something else, or a save that sent no location, marks nothing.
+    expect(receptionistLocationRefusal(refusal("handle_taken"), sent)).toBeNull();
+    expect(receptionistLocationRefusal(refusal("location_summary_tokens"), null)).toBeNull();
+    expect(receptionistLocationRefusal(null, sent)).toBeNull();
   });
 
   it("gives a logged failure's error ID, and a general message for anything else", () => {

@@ -87,14 +87,17 @@ type Props = {
   showIssues: boolean;
   /** When the location was last saved; none for a receptionist without one. */
   updatedAt?: string | null | undefined;
+  /** A field the server refused on the last save, marked like the dialog's own checks. */
+  refusal?: { field: keyof LocationFormValues; code: ReceptionistLocationIssueCode } | null | undefined;
 };
 
-export function ReceptionistLocationSection({ value, onChange, showIssues, updatedAt }: Props) {
+export function ReceptionistLocationSection({ value, onChange, showIssues, updatedAt, refusal }: Props) {
   const { i18n, t } = useTranslation("receptionists");
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const countries = useMemo(() => getPhoneCountryOptions(locale), [locale]);
   const regions = regionCodesFor(value.countryCode);
   const issues = showIssues ? locationFormIssues(value) : {};
+  if (refusal) issues[refusal.field] ??= refusal.code;
   const number = (count: number) => new Intl.NumberFormat(intlLocale(locale)).format(count);
   const change = (field: keyof LocationFormValues, next: string) => onChange({ ...value, [field]: next });
   const issueMessage = (field: keyof LocationFormValues): string | null => {

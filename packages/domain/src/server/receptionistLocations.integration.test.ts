@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
@@ -28,6 +29,7 @@ import {
   receptionistStreetsInTransaction,
   saveReceptionistLocationInTransaction,
 } from "./receptionistLocations";
+import { getBusinessPublicProfileSettings } from "./publicProfiles";
 import { archiveReceptionistInTransaction, createReceptionistInTransaction, listReceptionistsInTransaction, updateReceptionistInTransaction } from "./receptionists";
 import { createBusiness } from "./tenancy";
 
@@ -265,6 +267,17 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       expect(front.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" } });
       expect(front.otherReceptionists).toEqual([expect.objectContaining({ name: "100 Sample Street", place: "100 Sample Street, Vancouver" })]);
       expect(snapshotForReceptionist(published, showing.id).location?.summary).toBe("For sale, asking $1,299,000.");
+
+      // Archived, it leaves the snapshot, and its id, like one nobody knows, gets the default's view and location.
+      await asOwner(tx, { userId, businessId });
+      await archiveReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id });
+      const archived = await snapshot();
+      expect(archived.receptionists?.map((receptionist) => receptionist.id)).toEqual([frontDeskId]);
+      for (const id of [showing.id, randomUUID()]) {
+        const view = snapshotForReceptionist(archived, id);
+        expect(view.receptionist?.id).toBe(frontDeskId);
+        expect(view.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" } });
+      }
     });
   });
 
@@ -307,6 +320,66 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       const refused = await refusal(tx, (inner) => createReceptionistInTransaction(inner, { businessId, actorUserId: userId, receptionist: { name: "Bad address", location: { streetNumber: "5", city: "Vancouver", countryCode: "CA" } } }));
       expect(refused).toMatchObject({ status: 400, code: "location_street_parts" });
       expect((await listReceptionistsInTransaction(tx, { businessId })).receptionists.map((row) => row.name)).not.toContain("Bad address");
+    });
+  });
+});
+
+describe.skipIf(!client)("the page settings and the default receptionist's location", () => {
+  it("name the default receptionist's own location, which the business page shows in place of its address", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      expect((await getBusinessPublicProfileSettings(tx, { businessId })).pageLocation).toBeNull();
+      // Another receptionist's location changes nothing on the business page.
+      const harbour = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "Harbour desk" } });
+      await saveReceptionistLocationInTransaction(tx, { businessId, receptionistId: harbour.id, actorUserId: userId, patch: { ...address, streetName: "Harbour Road" } });
+      expect((await getBusinessPublicProfileSettings(tx, { businessId })).pageLocation).toBeNull();
+      await saveReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId, actorUserId: userId, patch: address });
+      expect((await getBusinessPublicProfileSettings(tx, { businessId })).pageLocation).toEqual({ receptionistName: "Front desk", place: "100 Sample Street, Vancouver" });
+    });
+  });
+});
+
+describe.skipIf(!client)("the business address snapshot refresh (migration 0179)", () => {
+  it("queues a refresh, a quarter of an hour out, for each business whose published address its newest snapshot doesn't carry yet", async () => {
+    await rollbackTest(async (tx) => {
+      const migration = readFileSync(new URL("../../../db/migrations/0179_business_address_snapshot_refresh.sql", import.meta.url), "utf8");
+      const page = { published: true, addressLine1: "22 Other Road", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+      const snapshot = async (businessId: string, value: Record<string, unknown>) => {
+        await tx.insert(businessContextSnapshots).values({ businessId, version: randomUUID(), snapshot: value });
+      };
+      // Built before businessAddress existed.
+      const before = await seedBusiness(tx, "Sample Realty");
+      await tx.insert(businessPublicProfiles).values({ businessId: before.businessId, ...page });
+      await snapshot(before.businessId, { name: "Sample Realty" });
+      // Already carries it, from a newer snapshot.
+      const current = await seedBusiness(tx, "Maple Strata");
+      await tx.insert(businessPublicProfiles).values({ businessId: current.businessId, ...page });
+      await snapshot(current.businessId, { name: "Maple Strata", businessAddress: { line1: "22 Other Road", line2: null, city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" } });
+      // A private page's address reaches no receptionist.
+      const unpublished = await seedBusiness(tx, "Acme Plumbing");
+      await tx.insert(businessPublicProfiles).values({ businessId: unpublished.businessId, ...page, published: false });
+      await snapshot(unpublished.businessId, { name: "Acme Plumbing" });
+      // A published page with only its country has no address to give.
+      const countryOnly = await seedBusiness(tx, "Harbour Desk Co");
+      await tx.insert(businessPublicProfiles).values({ businessId: countryOnly.businessId, published: true, countryCode: "CA" });
+      await snapshot(countryOnly.businessId, { name: "Harbour Desk Co" });
+
+      await as(tx, null);
+      const startedAt = (await tx.execute(sql`select now() as now`)).rows[0] as { now: Date | string };
+      await tx.execute(sql.raw(migration));
+      // A second run queues nothing new.
+      await tx.execute(sql.raw(migration));
+      const queued = async (businessId: string) => (await tx.select({ payload: outboxMessages.payload, availableAt: outboxMessages.availableAt }).from(outboxMessages)
+        .where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.dedupeKey, `business:${businessId}:snapshot:business-address-backfill`))));
+      const [row, ...others] = await queued(before.businessId);
+      expect(others).toEqual([]);
+      expect(row?.payload).toEqual({ businessId: before.businessId, reason: "business_address_backfill" });
+      // The release being replaced is gone by then, so its worker can't rebuild the snapshot without the address.
+      expect(row!.availableAt.getTime() - new Date(startedAt.now).getTime()).toBeGreaterThanOrEqual(15 * 60_000 - 1_000);
+      expect(await queued(current.businessId)).toEqual([]);
+      expect(await queued(unpublished.businessId)).toEqual([]);
+      expect(await queued(countryOnly.businessId)).toEqual([]);
     });
   });
 });

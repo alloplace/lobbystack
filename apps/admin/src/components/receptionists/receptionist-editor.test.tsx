@@ -218,6 +218,16 @@ describe("a receptionist's location", () => {
     expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ location: expect.objectContaining({ streetNumber: "500", streetName: "Pine Street", postalCode: "98101", countryCode: "US" }) }));
   });
 
+  it("marks the field the server refused, such as About this location too long for calls, until it changes", async () => {
+    renderEditor({ editing: located, error: "About this location is too long for calls. Shorten it and save again.", locationRefusal: { field: "summary", code: "summary_tokens", value: sampleStreet.summary } });
+    expect(field("About this location").getAttribute("aria-invalid")).toBe("true");
+    expect(field("About this location").getAttribute("aria-describedby")).toBe("receptionist-location-summary-error");
+    expect(screen.getByText("This is too long for calls. Shorten it.")).toBeTruthy();
+    await userEvent.type(field("About this location"), " Ask at the desk.");
+    expect(field("About this location").getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText("This is too long for calls. Shorten it.")).toBeNull();
+  });
+
   it("asks for a country before a location without one is saved", async () => {
     const { save } = renderEditor();
     await userEvent.type(field("Name"), "Gastown store");

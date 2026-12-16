@@ -22,7 +22,7 @@ import { PageSurface } from "./page-surface";
 import { ReceptionistAvatar } from "./receptionists/receptionist-avatar";
 import { receptionistsQueryKey, useReceptionistChoices, type ReceptionistOption } from "./receptionists/receptionist-choices";
 import { ReceptionistEditor, type EditableReceptionist, type ReceptionistEditorValues } from "./receptionists/receptionist-editor";
-import { receptionistErrorMessage, receptionistLimitMessage, type ReceptionistAction } from "./receptionists/receptionist-errors";
+import { receptionistErrorMessage, receptionistLimitMessage, receptionistLocationRefusal, type ReceptionistAction } from "./receptionists/receptionist-errors";
 import { sameLocation, type ReceptionistLocationRow } from "./receptionists/receptionist-location-section";
 import { Badge } from "./ui/badge";
 import { Button, buttonVariants } from "./ui/button";
@@ -427,6 +427,7 @@ export function LiveReceptionistsSurface() {
           defaultCountry={list.data?.businessPageAddress.countryCode}
           pending={save.isPending}
           error={save.error ? receptionistErrorMessage(save.error, t, editing ? "edit" : "add", allowance) : null}
+          locationRefusal={save.error ? receptionistLocationRefusal(save.error, save.variables?.values.location) : null}
           save={(values) => save.mutate({ receptionist: editing, values })}
         />
         <ConfirmActionDialog

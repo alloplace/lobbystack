@@ -8,6 +8,7 @@ import {
   locationPlace,
   locationUnitLine,
   normalizeLocationPostalCode,
+  receptionistLocationIssueFromCode,
   receptionistLocationPatchSchema,
   type ReceptionistLocationFields,
 } from "./receptionistLocations";
@@ -85,6 +86,16 @@ describe("checking a location", () => {
     expect(LOCATION_COUNTRY_CODES.has("XK")).toBe(true);
     expect(LOCATION_COUNTRY_CODES.size).toBe(252);
     for (const code of ["EU", "UN", "ZZ", "UK"]) expect(checkReceptionistLocation({ ...blank, city: "Somewhere", countryCode: code }).issues).toEqual([expect.objectContaining({ field: "countryCode", code: "country" })]);
+  });
+
+  it("reads a refusal's location_<issue> code back as the issue and the field it names", () => {
+    expect(receptionistLocationIssueFromCode("location_summary_tokens")).toEqual({ field: "summary", code: "summary_tokens" });
+    expect(receptionistLocationIssueFromCode("location_street_parts")).toEqual({ field: "streetName", code: "street_parts" });
+    expect(receptionistLocationIssueFromCode("location_ungrounded")).toEqual({ field: "streetName", code: "ungrounded" });
+    expect(receptionistLocationIssueFromCode("location_region")).toEqual({ field: "stateOrProvince", code: "region" });
+    expect(receptionistLocationIssueFromCode("location_postal_code")).toEqual({ field: "postalCode", code: "postal_code" });
+    expect(receptionistLocationIssueFromCode("location_country")).toEqual({ field: "countryCode", code: "country" });
+    for (const code of ["invalid_location", "location_", "location_toString", "handle_taken", undefined, null, 7]) expect(receptionistLocationIssueFromCode(code)).toBeNull();
   });
 
   it("normalizes postal codes per country", () => {

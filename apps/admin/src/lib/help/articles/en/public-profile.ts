@@ -122,7 +122,7 @@ const article: HelpArticle = {
   ],
   notes: [
     "**Publish page** and **Unpublish page** also save any changes you've made in the form.",
-    "A receptionist with a location of its own, set in **Edit details** on the **AI agents** screen, shows that address, map and **Directions** on its page instead of the one here, with its street in the page's title, and the list under **You're talking to** shows its street and city under its name. Your business page shows the default receptionist's location when it has one, and the address here otherwise.",
+    "A receptionist with a location of its own, set in **Edit details** on the **AI agents** screen, shows that address, map and **Directions** on its page instead of the one here, with its street in the page's title, and the list under **You're talking to** shows its street and city under its name. Your business page shows the default receptionist's location when it has one, and the address here otherwise; the address card then says so. Receptionists without a location of their own give the address here in chats and calls while the page is published, and pick up a change to it as soon as you save.",
     "A published page can be found by search engines as well as opened from its link.",
     "The page's address is made from your business name when the business is created. Renaming the business on the **Team** screen doesn't change it, so links and QR codes you've shared keep working.",
     "A widget chosen here runs on the page even when the page's address isn't in the widget's **Allowed websites**. The chat or the Talk button only shows once the page is published, and the preview shows a note in its place.",

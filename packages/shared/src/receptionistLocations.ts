@@ -113,6 +113,23 @@ export type ReceptionistLocationIssueCode = "country" | "ungrounded" | "street_p
 
 export type ReceptionistLocationIssue = { field: keyof ReceptionistLocationFields; code: ReceptionistLocationIssueCode; message: string };
 
+/** The field each issue names, as checkReceptionistLocation and the server's token count report it. */
+const LOCATION_ISSUE_FIELDS: Record<ReceptionistLocationIssueCode, keyof ReceptionistLocationFields> = {
+  country: "countryCode",
+  ungrounded: "streetName",
+  street_parts: "streetName",
+  region: "stateOrProvince",
+  postal_code: "postalCode",
+  summary_tokens: "summary",
+};
+
+/** Reads a refusal's location_<issue> code back as the issue and the field it names, so the dashboard can mark that field; null for any other code. */
+export function receptionistLocationIssueFromCode(code: unknown): { field: keyof ReceptionistLocationFields; code: ReceptionistLocationIssueCode } | null {
+  if (typeof code !== "string" || !code.startsWith("location_")) return null;
+  const issue = code.slice("location_".length);
+  return Object.hasOwn(LOCATION_ISSUE_FIELDS, issue) ? { field: LOCATION_ISSUE_FIELDS[issue as ReceptionistLocationIssueCode], code: issue as ReceptionistLocationIssueCode } : null;
+}
+
 const CANADIAN_POSTAL_CODE = /^([A-Z]\d[A-Z])[\s-]?(\d[A-Z]\d)$/;
 const US_ZIP_CODE = /^(\d{5})(?:[\s-]?(\d{4}))?$/;
 

@@ -219,6 +219,30 @@ describe.skipIf(!client)("public profile pages", () => {
     });
   });
 
+  it("refreshes the snapshot when a published page's address changes, since receptionists without a location of their own give it", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      const refreshes = async () => (await tx.select({ reason: sql<string>`${outboxMessages.payload}->>'reason'` }).from(outboxMessages)
+        .where(and(eq(outboxMessages.businessId, fixture.businessId), eq(outboxMessages.topic, "snapshot.refresh"), sql`${outboxMessages.payload}->>'reason' like 'public_profile_%'`))).map((row) => row.reason).sort();
+      const moved = { line1: "22 Other Road", line2: null, city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+
+      // While the page is private its address reaches no receptionist, so moving it changes nothing.
+      await fixture.save(fixture.ownerId, fixture.settings({ published: false }));
+      await fixture.save(fixture.ownerId, fixture.settings({ published: false, address: moved }));
+      expect(await refreshes()).toEqual([]);
+      await fixture.save(fixture.ownerId, fixture.settings({ address: moved }));
+      expect(await refreshes()).toEqual(["public_profile_published"]);
+      // Saving the same address again changes nothing either.
+      await fixture.save(fixture.ownerId, fixture.settings({ address: moved, category: "Dentist" }));
+      expect(await refreshes()).toEqual(["public_profile_published"]);
+      // Each part of a published address counts, the unit and the country too.
+      await fixture.save(fixture.ownerId, fixture.settings({ address: { ...moved, line2: "Unit 5" } }));
+      expect(await refreshes()).toEqual(["public_profile_address_changed", "public_profile_published"]);
+      await fixture.save(fixture.ownerId, fixture.settings({ address: { ...moved, line2: "Unit 5", region: "WA", postalCode: "98101", countryCode: "US" } }));
+      expect(await refreshes()).toEqual(["public_profile_address_changed", "public_profile_address_changed", "public_profile_published"]);
+    });
+  });
+
   it("only shows one of the business's own active widgets", async () => {
     await rollbackTest(async (tx) => {
       const fixture = await seed(tx);
