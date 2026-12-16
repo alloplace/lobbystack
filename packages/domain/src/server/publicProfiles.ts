@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { auditLogs, businesses, businessHours, businessMemberships, businessPublicProfiles, closures, enqueueOutbox, phoneNumbers, receptionistProfiles, services, widgetKeys, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isReceptionistHandle, locationAddress, locationPlace, normalizeBookingMode, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale } from "@lobbystack/shared";
+import { isReceptionistHandle, locationAddress, locationPlace, normalizeBookingMode, receptionistsAreListings, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale } from "@lobbystack/shared";
 
 import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
@@ -167,14 +167,18 @@ export type PublicProfileRows = {
 
 /**
  * The page's public shape from its rows. Sections the owner switched off come
- * back null, and only an active widget key with a stored key is shown.
+ * back null, and only an active widget key with a stored key is shown. Where
+ * receptionists are listings (`listings`, the brand's by default), a page
+ * shows its listing's own address or none, never the business page's.
  */
-export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: Date; nextOpening?: PublicProfileOpening | null }): PublicBusinessProfile {
+export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: Date; nextOpening?: PublicProfileOpening | null; listings?: boolean }): PublicBusinessProfile {
   const { profile } = rows;
   const address = addressOf(profile);
+  const listings = input.listings ?? receptionistsAreListings();
   const named = (row: PublicProfileReceptionistRow): PublicProfileReceptionist => ({ name: row.name, description: row.description, handle: row.isDefault ? null : row.handle, isDefault: row.isDefault, place: row.location ? locationPlace(locationAddress(row.location)) : null });
   const answering = rows.receptionists.find((row) => (rows.pageReceptionistId ? row.id === rows.pageReceptionistId : row.isDefault));
   // The page's receptionist's own location, else the business page's address: the business page is the default receptionist's.
+  // A listing borrows no address: another place's would be wrong for it.
   const own = answering?.location ?? null;
   // The default receptionist is always a choice; others when they are listed, active and have a page.
   const choices = rows.receptionists.filter((row) => row.isDefault || (row.listed && row.status === "active" && row.handle));
@@ -187,7 +191,7 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
     description: profile.description,
     timezone: rows.business.timezone,
     defaultLocale: normalizeInterfaceLocale(rows.business.defaultLocale) ?? "en",
-    address: own ? locationAddress(own) : Object.values(address).some(Boolean) ? address : null,
+    address: own ? locationAddress(own) : !listings && Object.values(address).some(Boolean) ? address : null,
     addressUnit: own?.streetName && own.unitNumber ? own.unitNumber : null,
     showMap: profile.showMap,
     phone: profile.showPhone ? rows.phone : null,
@@ -304,7 +308,7 @@ export type PublicProfileLookup =
  * of the business also sees a page that isn't published yet. Runs as the
  * worker; context.db must be the worker database.
  */
-export async function getPublicProfilePage(context: DomainContext, input: { slug: string; handle?: string | null; previewUserId?: string | null; now?: Date }): Promise<PublicProfileLookup | null> {
+export async function getPublicProfilePage(context: DomainContext, input: { slug: string; handle?: string | null; previewUserId?: string | null; now?: Date; listings?: boolean }): Promise<PublicProfileLookup | null> {
   const now = input.now ?? new Date();
   const handle = input.handle?.trim().toLowerCase() || null;
   if (handle !== null && !isReceptionistHandle(handle)) return null;
@@ -351,7 +355,7 @@ export async function getPublicProfilePage(context: DomainContext, input: { slug
         return { startsAt, serviceName: firstService.name, ...(serviceLocalizedNames ? { serviceLocalizedNames } : {}) };
       })
     : null;
-  const profile = toPublicBusinessProfile(rows, { now, nextOpening });
+  const profile = toPublicBusinessProfile(rows, { now, nextOpening, ...(input.listings !== undefined ? { listings: input.listings } : {}) });
   const answering = rows.receptionists.find((row) => (rows.pageReceptionistId ? row.id === rows.pageReceptionistId : row.isDefault));
   return {
     kind: "page",
@@ -366,7 +370,7 @@ export async function getPublicProfilePage(context: DomainContext, input: { slug
 }
 
 /** Everything /profile/<slug> shows, or null for a page that doesn't exist (getPublicProfilePage). */
-export async function getPublicBusinessProfile(context: DomainContext, input: { slug: string; previewUserId?: string | null; now?: Date }): Promise<PublicBusinessProfile | null> {
+export async function getPublicBusinessProfile(context: DomainContext, input: { slug: string; previewUserId?: string | null; now?: Date; listings?: boolean }): Promise<PublicBusinessProfile | null> {
   const found = await getPublicProfilePage(context, input);
   return found?.kind === "page" ? found.profile : null;
 }

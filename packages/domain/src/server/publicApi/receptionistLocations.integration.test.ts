@@ -128,6 +128,24 @@ describe.skipIf(!client)("a receptionist's location in the v1 API", () => {
     });
   });
 
+  it("keeps a listing's address where receptionists are listings: DELETE is a 409 naming the street", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const caller = keyOf(maple);
+      await api(tx, (context) => updateReceptionistLocationForApi(context, caller, maple.mainId, { street_number: "100", street_name: "Sample Street", city: "Vancouver", country_code: "CA" }));
+      expect(await refused(tx, (context) => deleteReceptionistLocationForApi(context, caller, maple.mainId, { listings: true }))).toEqual({
+        status: 409,
+        code: "conflict",
+        message: "A listing needs its address: give its street, city or postal code.",
+        details: [{ path: "street_name", message: "A listing needs its address: give its street, city or postal code.", code: "listing_address" }],
+      });
+      expect(await api(tx, (context) => getReceptionistLocationForApi(context, caller, maple.mainId))).toMatchObject({ street_name: "Sample Street" });
+      // A listing without one has nothing to remove: the same answer as anywhere.
+      expect(await api(tx, (context) => deleteReceptionistLocationForApi(context, caller, maple.leasingId, { listings: true }))).toEqual({ id: maple.leasingId, deleted: true });
+      expect(await auditOf(tx, maple, "api.receptionist_location.removed")).toEqual([]);
+    });
+  });
+
   it("shows each receptionist's location on GET /receptionists and GET /receptionists/{receptionist_id}", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);

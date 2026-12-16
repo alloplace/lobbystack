@@ -387,6 +387,36 @@ describe.skipIf(!client)("public profile pages", () => {
     });
   });
 
+  it("borrows no address where receptionists are listings: each page shows its listing's own address or none", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      await fixture.save(fixture.ownerId, fixture.settings());
+      const [frontDesk] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, fixture.businessId), eq(receptionistProfiles.isDefault, true)));
+      await tx.insert(receptionistProfiles).values({ businessId: fixture.businessId, name: "22 Other Road", handle: "other-road", sortOrder: 1, isDefault: false, greeting: "Hi", tone: "warm", bookingPolicy: "Book", transferMode: "on_request" });
+      const address = async (handle: string | null, listings: boolean) => {
+        await fixture.as("lobbystack_worker");
+        try {
+          const found = await getPublicProfilePage({ db: oneTransactionAtATime(tx) }, { slug: fixture.slug, handle, listings });
+          return found?.kind === "page" ? found.profile.address : "no page";
+        } finally {
+          await fixture.as(null);
+        }
+      };
+
+      // Neither listing has an address yet: the business page's is another place's, so neither page shows it.
+      expect(await address(null, true)).toBeNull();
+      expect(await address("other-road", true)).toBeNull();
+      // Other brands still borrow it.
+      expect(await address(null, false)).toMatchObject({ line1: "418 Larkspur Street" });
+      expect(await address("other-road", false)).toMatchObject({ line1: "418 Larkspur Street" });
+
+      await tx.insert(receptionistLocations).values({ businessId: fixture.businessId, receptionistId: frontDesk!.id, unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA" });
+      // The business page is the default listing's, so it shows that listing's own; the other listing still shows none.
+      expect(await address(null, true)).toMatchObject({ line1: "100 Sample Street", line2: "Unit 1504" });
+      expect(await address("other-road", true)).toBeNull();
+    });
+  });
+
   it("records one publish when the first two saves land at once, and lets an API save and a dashboard save wait for each other", async () => {
     // Two admins' first saves, each on its own connection, so the rows are committed and removed after.
     const db = client!.db;

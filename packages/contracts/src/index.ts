@@ -270,6 +270,10 @@ export const snapshotSchema = z.object({
   // Locations: a stored snapshot carries the business page's address while it is published, and a cut view where its receptionist is.
   businessAddress: snapshotAddressSchema.optional(),
   location: snapshotLocationSchema.optional(),
+  // Listings (receptionistsAreListings): a cut view marks itself and names the inactive listing someone came from; a stored snapshot keeps the archived ones to name.
+  listing: z.boolean().optional(),
+  inactiveListing: z.object({ name: z.string(), place: z.string().optional() }).optional(),
+  archivedReceptionists: z.array(z.object({ id: z.guid(), name: z.string(), place: z.string().optional() })).max(100).optional(),
   receptionist: z.object({ id: z.guid(), name: z.string(), description: z.string(), isDefault: z.boolean() }).optional(),
   otherReceptionists: z.array(z.object({ name: z.string(), description: z.string(), pageUrl: z.string().optional(), place: z.string().optional() })).optional(),
   moreReceptionists: z.number().int().nonnegative().optional(),

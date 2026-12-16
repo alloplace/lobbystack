@@ -179,7 +179,8 @@ describe("refreshBusinessSnapshot write-through", () => {
     const cached = await cache.get(businessId);
     expect(cached?.knowledgeSnippets?.map((snippet) => snippet.id)).toEqual(snippetRows.map((row) => row.id));
     expect(cached?.receptionists?.[0]?.snippetIds).toEqual(snippetRows.map((row) => row.id));
-    expect(mocks.loadSnapshotKnowledge).toHaveBeenCalledWith(expect.anything(), { businessId, receptionists: [{ id: profileRow.id, isDefault: true, status: "active", knowledgeScope: "all" }] });
+    // The brand here isn't one whose receptionists are listings.
+    expect(mocks.loadSnapshotKnowledge).toHaveBeenCalledWith(expect.anything(), { businessId, receptionists: [{ id: profileRow.id, isDefault: true, status: "active", knowledgeScope: "all" }], listings: false });
   });
 
   it("builds nothing for a business without its default receptionist, which the database never leaves", async () => {

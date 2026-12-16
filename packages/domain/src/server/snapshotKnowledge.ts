@@ -57,11 +57,12 @@ export function rankedReceptionistOf(row: ProfileRow): RankedReceptionist {
  * Each answering receptionist's text entries and digest documents, from the
  * business's receptionists that aren't archived, the default among them.
  */
-export async function loadSnapshotKnowledge(tx: DatabaseTransaction, input: { businessId: string; receptionists: RankedReceptionist[] }): Promise<SnapshotKnowledge> {
+export async function loadSnapshotKnowledge(tx: DatabaseTransaction, input: { businessId: string; receptionists: RankedReceptionist[]; listings?: boolean }): Promise<SnapshotKnowledge> {
   const { businessId, receptionists } = input;
+  const listings = input.listings !== undefined ? { listings: input.listings } : {};
   const defaultId = receptionists.find((receptionist) => receptionist.isDefault)?.id;
-  const snippetIds = await rankArticlesForReceptionists(tx, { businessId, kind: "snippets", limit: MAX_SNIPPETS_PER_RECEPTIONIST, receptionists });
-  const documentIds = await rankArticlesForReceptionists(tx, { businessId, kind: "documents", limit: MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST, receptionists });
+  const snippetIds = await rankArticlesForReceptionists(tx, { businessId, kind: "snippets", limit: MAX_SNIPPETS_PER_RECEPTIONIST, receptionists, ...listings });
+  const documentIds = await rankArticlesForReceptionists(tx, { businessId, kind: "documents", limit: MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST, receptionists, ...listings });
 
   // Text entries, each once. Each receptionist's list names its own, so they
   // need no audience.

@@ -4,7 +4,7 @@ import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { enqueueOutbox, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { apiKeys, auditLogs, businessInvitations, businessMemberships, businesses, calendarConnections, receptionistProfiles, staff, users, webhookEndpoints } from "@lobbystack/db";
-import { accountBusinessCap, brandAccountLimits, currentBrand, defaultAppointmentChangePolicy, defaultReceptionistName, highestBusinessCap, isRuntimeLocale, normalizeAuthEmail, parseDeploymentMode, runtimeLocales, type BillingAccounts, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared";
+import { accountBusinessCap, brandAccountLimits, currentBrand, defaultAppointmentChangePolicy, defaultReceptionistName, highestBusinessCap, isRuntimeLocale, normalizeAuthEmail, parseDeploymentMode, receptionistsAreListings, runtimeLocales, type BillingAccounts, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import { disconnectCalendarInTransaction } from "./calendar";
@@ -24,6 +24,8 @@ export type CreateBusinessInput = {
   deploymentMode?: string;
   /** How many businesses one account may own, and on each plan; this deployment's (deploymentBusinessCaps) when left out. */
   businessCaps?: BillingAccounts;
+  /** Whether its receptionists are listings (insertBusinessInTransaction); the brand's when left out. */
+  listings?: boolean;
 };
 
 function cleanSlug(slug: string): string {
@@ -165,7 +167,7 @@ export async function createBusiness(
     actorType: "system",
   }, async (tx) => {
     await assertBusinessAllowanceInTransaction(tx, { userId: input.userId, deploymentMode: input.deploymentMode, caps: input.businessCaps });
-    const created = await insertBusinessInTransaction(tx, { businessId, userId: input.userId, name: input.name, slug: input.slug, timezone, businessType: input.businessType, deploymentMode: input.deploymentMode, onboardingStage });
+    const created = await insertBusinessInTransaction(tx, { businessId, userId: input.userId, name: input.name, slug: input.slug, timezone, businessType: input.businessType, deploymentMode: input.deploymentMode, onboardingStage, listings: input.listings });
     await tx.update(users).set({ activeBusinessId: businessId, updatedAt: new Date() }).where(eq(users.id, input.userId));
     return { ...created, onboardingStage };
   });
@@ -174,7 +176,9 @@ export async function createBusiness(
 /**
  * Inserts a business with what every new business needs: its owner, the staff
  * member that stands for it, its default receptionist's settings, and its
- * first snapshot.
+ * first snapshot. Where receptionists are listings (`listings`, the brand's by
+ * default), the default listing answers from the articles for everyone and
+ * its own, not every article.
  * The transaction must be scoped to businessId, and timezone must already be
  * an IANA name. A generated slug gets a random suffix when taken; a taken slug
  * the caller chose fails with a unique violation. The business starts on the
@@ -184,7 +188,7 @@ export async function createBusiness(
  */
 export async function insertBusinessInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; userId: string; name: string; slug?: string | undefined; timezone: string; businessType: string; deploymentMode?: string | undefined; defaultLocale?: string | undefined; websiteUrl?: string | undefined; onboardingStage?: "plan" | "website" | undefined },
+  input: { businessId: string; userId: string; name: string; slug?: string | undefined; timezone: string; businessType: string; deploymentMode?: string | undefined; defaultLocale?: string | undefined; websiteUrl?: string | undefined; onboardingStage?: "plan" | "website" | undefined; listings?: boolean | undefined },
 ): Promise<{ businessId: string; membershipId: string }> {
   const { businessId, timezone } = input;
   const name = input.name.trim();
@@ -243,6 +247,7 @@ export async function insertBusinessInTransaction(
     voiceInstructions: "Sound calm, confident, and concise. Escalate urgent requests to a human when policy requires it.",
     smsInstructions: "Keep replies concise and friendly. Ask one follow-up question at a time.",
     transferMode: "on_request",
+    ...((input.listings ?? receptionistsAreListings()) ? { knowledgeScope: "audience" as const } : {}),
   }).where(and(eq(receptionistProfiles.businessId, businessId), eq(receptionistProfiles.isDefault, true))).returning({ id: receptionistProfiles.id });
   if (!receptionist) {
     throw new Error("The business's default receptionist could not be set up.");

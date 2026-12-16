@@ -1,7 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { auditLogs, businessPublicProfiles, enqueueOutbox, receptionistLocations, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, locationAddress, RECEPTIONIST_LOCATION_FIELDS, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
+import { isUuid, listingAddressIssue, locationAddress, locationPlace, RECEPTIONIST_LOCATION_FIELDS, receptionistsAreListings, type ArchivedReceptionist, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
 
 import { receptionistLocationIssues, receptionistLocationRefusal } from "./receptionistInput";
 import { failure } from "./requestHelpers";
@@ -172,14 +172,25 @@ export async function saveReceptionistLocationInTransaction(
 /**
  * Removes a receptionist's location: its chats, calls and page then use the
  * business page's address, as before it had one. Whether it had one. A 404 for
- * a receptionist the business doesn't have, 409 for an archived one.
+ * a receptionist the business doesn't have, 409 for an archived one. Where
+ * receptionists are listings (`listings`, the brand's by default), a listing
+ * keeps its address: a 409 coded location_listing_address when it has one,
+ * and nothing to remove when it has none.
  */
 export async function deleteReceptionistLocationInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; actorUserId: string | null; receptionistId: string; snapshot?: boolean },
+  input: { businessId: string; actorUserId: string | null; receptionistId: string; snapshot?: boolean; listings?: boolean },
 ): Promise<boolean> {
   const { businessId } = input;
   const receptionist = await lockReceptionist(tx, input);
+  if (input.listings ?? receptionistsAreListings()) {
+    const [kept] = await tx.select({ receptionistId: receptionistLocations.receptionistId }).from(receptionistLocations)
+      .where(and(eq(receptionistLocations.businessId, businessId), eq(receptionistLocations.receptionistId, receptionist.id)))
+      .limit(1);
+    if (!kept) return false;
+    const issue = listingAddressIssue(null)!;
+    throw Object.assign(failure(issue.message, 409, `location_${issue.code}`), { field: issue.field });
+  }
   const removed = await tx.delete(receptionistLocations)
     .where(and(eq(receptionistLocations.businessId, businessId), eq(receptionistLocations.receptionistId, receptionist.id)))
     .returning({ receptionistId: receptionistLocations.receptionistId });
@@ -194,4 +205,26 @@ export async function deleteReceptionistLocationInTransaction(
   });
   if (input.snapshot !== false) await queueSnapshotRefresh(tx, businessId, receptionist.id, "receptionist_location_removed");
   return true;
+}
+
+/** How many archived listings a snapshot keeps to name, newest first: the snapshot contract's limit. */
+export const MAX_ARCHIVED_LISTINGS_IN_SNAPSHOT = 100;
+
+/**
+ * The business's archived receptionists, newest first, by name and where they
+ * were, for a view to name the listing an old sign, page or number brought
+ * someone from (snapshotForReceptionist). Only where receptionists are
+ * listings.
+ */
+export async function loadArchivedListings(tx: DatabaseTransaction, businessId: string): Promise<ArchivedReceptionist[]> {
+  const rows = await tx.select({ id: receptionistProfiles.id, name: receptionistProfiles.name }).from(receptionistProfiles)
+    .where(and(eq(receptionistProfiles.businessId, businessId), isNotNull(receptionistProfiles.archivedAt)))
+    .orderBy(desc(receptionistProfiles.archivedAt), asc(receptionistProfiles.id))
+    .limit(MAX_ARCHIVED_LISTINGS_IN_SNAPSHOT);
+  const locations = await loadReceptionistLocationsInTransaction(tx, { businessId, receptionistIds: rows.map((row) => row.id) });
+  return rows.map((row) => {
+    const location = locations.get(row.id);
+    const place = location ? locationPlace(locationAddress(location)) : null;
+    return { id: row.id, name: row.name, ...(place ? { place } : {}) };
+  });
 }
