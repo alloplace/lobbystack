@@ -183,6 +183,7 @@ export const SCHEMA_MIGRATIONS = [
   "0179_business_address_snapshot_refresh.sql",
   "0180_listings_snapshot_refresh.sql",
   "0181_receptionist_listing_details.sql",
+  "0182_receptionist_hours.sql",
 ] as const;
 
 const CONCURRENT_INDEX_DIRECTIVE = /^-- lobbystack:concurrent-index ([a-z][a-z0-9_]*)$/m;

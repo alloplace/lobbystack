@@ -184,6 +184,9 @@ export function buildBusinessContextSnapshot(
  * Its `location` is its own, with its summary, or else the business page's
  * address while the page is published, without one; the other receptionists
  * it lists say where they are only when they have a location of their own.
+ * Its `hours` are its own when it has them, so its prompts, getBusinessHours,
+ * openings, transfers and live chat follow them; the default's are always the
+ * business's.
  *
  * Where receptionists are listings (receptionistsAreListings), a view is
  * marked `listing`, gives only its own location, never the business page's,
@@ -235,6 +238,8 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
     bookingPolicy: chosen.bookingPolicy,
     bookingMode: chosen.bookingMode,
     transferPolicy: chosen.transferPolicy,
+    // Its own opening hours, when it has them. The default answers for the business, by its hours.
+    ...(chosen.hours?.length && !chosen.isDefault ? { hours: chosen.hours } : {}),
     knowledgeSnippets,
     knowledgeDigest,
     ...(location ? { location } : {}),

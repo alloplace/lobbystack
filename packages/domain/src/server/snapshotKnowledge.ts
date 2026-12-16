@@ -9,6 +9,7 @@ import {
   normalizeTransferMode,
   MAX_DIGEST_DOCUMENTS_PER_RECEPTIONIST,
   MAX_SNIPPETS_PER_RECEPTIONIST,
+  type HoursWindow,
   type KnowledgeSnippet,
   type PublicProfileAddress,
   type ReceptionistKnowledgeScope,
@@ -126,7 +127,7 @@ export function receptionistPageUrlOf(row: { isDefault: boolean; handle: string 
 }
 
 /** A receptionist as the snapshot keeps it, its instructions written out as calls read them, with its own location when it has one. */
-export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: string; timezone: string; publicPageUrl?: string | undefined; snippetIds: string[]; surveyId?: string | undefined; infoPackageIds?: string[] | undefined; location?: ReceptionistLocationFields | undefined }): SnapshotReceptionist {
+export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: string; timezone: string; publicPageUrl?: string | undefined; snippetIds: string[]; surveyId?: string | undefined; infoPackageIds?: string[] | undefined; location?: ReceptionistLocationFields | undefined; hours?: HoursWindow[] | undefined }): SnapshotReceptionist {
   const locale = normalizeRuntimeLocale(row.locale);
   const pageUrl = receptionistPageUrlOf(row, input.publicPageUrl);
   return {
@@ -158,6 +159,8 @@ export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: st
     // Every receptionist, the default too, may offer info packages.
     ...(input.infoPackageIds?.length ? { infoPackageIds: input.infoPackageIds } : {}),
     ...(input.location ? { location: snapshotLocationOf(input.location) } : {}),
+    // The default answers for the business, by its hours, so rows it kept from before stay unused.
+    ...(input.hours?.length && !row.isDefault ? { hours: input.hours } : {}),
   };
 }
 

@@ -194,6 +194,8 @@ export type SnapshotReceptionist = {
   infoPackageIds?: Array<string>;
   /** Its own location, when it has one: where its chats, calls and page say it is. */
   location?: SnapshotLocation;
+  /** Its own weekly opening hours, when it has them: its view's hours instead of the business's. Never set on the default receptionist. */
+  hours?: Array<HoursWindow>;
 };
 
 /**

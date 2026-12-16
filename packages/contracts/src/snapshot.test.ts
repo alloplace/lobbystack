@@ -76,6 +76,16 @@ describe("receptionists in the snapshot contract", () => {
     }
   });
 
+  // A web call cuts its receptionist's view from the parsed snapshot, so hours dropped here would open the store when the business opens.
+  it("keeps a receptionist's own opening hours through parsing, and refuses a day or time that isn't one", () => {
+    const hours = [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }];
+    const withHours = { ...stored, receptionists: [receptionist, { ...store, hours }] };
+    expect(snapshotSchema.parse(withHours)).toEqual(withHours);
+    for (const change of [{ dayOfWeek: 7 }, { openMinutes: -1 }, { closeMinutes: 1441 }, { openMinutes: 9.5 }]) {
+      expect(snapshotSchema.safeParse({ ...stored, receptionists: [receptionist, { ...store, hours: [{ ...hours[0], ...change }] }] }).success).toBe(false);
+    }
+  });
+
   it("refuses a receptionist with an unknown status, scope or language", () => {
     for (const change of [{ status: "archived" }, { knowledgeScope: "some" }, { locale: "sr" }]) {
       expect(snapshotSchema.safeParse({ ...stored, receptionists: [{ ...store, ...change }] }).success).toBe(false);

@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, isNull, lt, ne, notExists, or, sql } from "drizzle-orm";
 
 import { appointments, auditLogs, businesses, businessHours, calendarBusyBlocks, calendarConnections, closures, contacts, enqueueOutbox, inboxItems, notifications, services, staff, staffServiceAssignments, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import type { HoursWindow } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { BookingUnavailableError, computeAvailability, scheduleUnavailableReason, type UnavailableReason } from "../availability";
@@ -12,6 +13,7 @@ import { consumeAppointmentChangeVerificationInTransaction } from "./appointment
 import { findOrCreateContactByPhone } from "./contacts";
 import { recordSmsConsentAnswerInTransaction, smsConsentOnFile, type SmsConsentAnswer, type SmsConsentOnFile } from "./contactSmsConsent";
 import { recordProductEventBestEffort } from "./productEvents";
+import { receptionistBookingHoursInTransaction } from "./receptionistHours";
 import { CANCELLATION_CONFIRMATION, heldForCall, rescheduleAppointmentReminderInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { notSchedulerStandIn, schedulerBookingOfAppointmentInTransaction, schedulerRouteInTransaction } from "./schedulers/access";
@@ -36,6 +38,8 @@ type BookingInput = {
   smsConsent?: SmsConsentAnswer;
   /** Set when the public API or the MCP server made the booking; recorded in the audit log. */
   apiAudit?: ApiAudit;
+  /** The receptionist whose call or chat books: the time must fit its own opening hours when it has them (receptionistBookingHoursInTransaction). */
+  receptionistId?: string | undefined;
 };
 
 export type { ApiAudit, AppointmentChangeSource } from "./appointmentChangeAudit";
@@ -57,15 +61,18 @@ type AvailabilityReference = {
   activeStaffIds: string[];
   assignedStaffIds: Set<string>;
   connections: Array<typeof calendarConnections.$inferSelect>;
-  hours: Array<typeof businessHours.$inferSelect>;
+  /** The business's opening hours, or the receptionist's own when it books by them. */
+  hours: HoursWindow[];
   closures: Array<{ startsAt: string; endsAt: string; reason: string }>;
 };
 
 /**
  * Reads an availability reference snapshot. Booking callers reload it after
  * waiting for an advisory lock so they do not validate against stale rules.
+ * A receptionist with opening hours of its own books by them; closures stay
+ * the business's.
  */
-async function loadAvailabilityReference(tx: DatabaseTransaction, input: { businessId: string; serviceId: string; startsAt: string }): Promise<AvailabilityReference> {
+async function loadAvailabilityReference(tx: DatabaseTransaction, input: { businessId: string; serviceId: string; startsAt: string; receptionistId?: string | undefined }): Promise<AvailabilityReference> {
   const [service] = await tx.select({ id: services.id, name: services.name, durationMinutes: services.durationMinutes }).from(services).where(and(eq(services.id, input.serviceId), eq(services.businessId, input.businessId), eq(services.active, true))).limit(1);
   const [business] = await tx.select({ timezone: businesses.timezone }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1);
   if (!service || !business) throw new Error("Service is not available.");
@@ -78,7 +85,8 @@ async function loadAvailabilityReference(tx: DatabaseTransaction, input: { busin
   const connections = activeStaffIds.length
     ? await tx.select().from(calendarConnections).where(and(eq(calendarConnections.businessId, input.businessId), ne(calendarConnections.status, "disconnected"), or(isNull(calendarConnections.staffId), inArray(calendarConnections.staffId, activeStaffIds))))
     : [];
-  const hours = await tx.select().from(businessHours).where(eq(businessHours.businessId, input.businessId));
+  const hours = (input.receptionistId ? await receptionistBookingHoursInTransaction(tx, { businessId: input.businessId, receptionistId: input.receptionistId }) : null)
+    ?? await tx.select({ dayOfWeek: businessHours.dayOfWeek, openMinutes: businessHours.openMinutes, closeMinutes: businessHours.closeMinutes }).from(businessHours).where(eq(businessHours.businessId, input.businessId));
   const closed = await tx.select().from(closures).where(and(eq(closures.businessId, input.businessId), lt(closures.startsAt, endsAt), gt(closures.endsAt, startsAt)));
   return {
     businessId: input.businessId,
@@ -157,7 +165,7 @@ function unavailableReason(reference: AvailabilityReference, requestedStaffIds: 
 
 type AvailabilityCheck = { slots: Awaited<ReturnType<typeof staffAvailabilityInTransaction>>; reason?: UnavailableReason };
 
-async function availabilityInTransaction(tx: DatabaseTransaction, input: { businessId: string; serviceId: string; startsAt: string; staffIds?: string[]; ignoreAppointmentId?: string }): Promise<AvailabilityCheck> {
+async function availabilityInTransaction(tx: DatabaseTransaction, input: { businessId: string; serviceId: string; startsAt: string; staffIds?: string[]; ignoreAppointmentId?: string; receptionistId?: string | undefined }): Promise<AvailabilityCheck> {
   const reference = await loadAvailabilityReference(tx, input);
   const now = Date.now();
   // Hours and closures rule the time out for every staff member, so skip their reads.
@@ -169,10 +177,10 @@ async function availabilityInTransaction(tx: DatabaseTransaction, input: { busin
   return slots.length ? { slots } : { slots, reason: "taken" };
 }
 
-/** The open slots for a time, and when there are none, why. */
+/** The open slots for a time, and when there are none, why. receptionistId: the receptionist asking, whose own opening hours apply when it has them. */
 export async function checkAvailability(
   context: DomainContext,
-  input: { userId?: string; businessId: string; serviceId: string; startsAt: string; timezone: string; staffIds?: string[] },
+  input: { userId?: string; businessId: string; serviceId: string; startsAt: string; timezone: string; staffIds?: string[]; receptionistId?: string | undefined },
 ): Promise<AvailabilityCheck> {
   const checked = await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
     if (input.userId) {
@@ -187,7 +195,7 @@ export async function checkAvailability(
 
 export async function findAvailability(
   context: DomainContext,
-  input: { userId?: string; businessId: string; serviceId: string; startsAt: string; timezone: string; staffIds?: string[] },
+  input: { userId?: string; businessId: string; serviceId: string; startsAt: string; timezone: string; staffIds?: string[]; receptionistId?: string | undefined },
 ) {
   return (await checkAvailability(context, input)).slots;
 }
@@ -208,13 +216,13 @@ export async function bookAppointment(
     if (route) return { route };
     // The first read discovers a stable, sorted lock set. Reference data is
     // reloaded after each candidate lock because it may change while we wait.
-    const initialReference = await loadAvailabilityReference(tx, { businessId: input.businessId, serviceId: input.serviceId, startsAt: input.startsAt });
+    const initialReference = await loadAvailabilityReference(tx, { businessId: input.businessId, serviceId: input.serviceId, startsAt: input.startsAt, receptionistId: input.receptionistId });
     const candidates = initialReference.activeStaffIds.filter((id) => !input.preferredStaffId || id === input.preferredStaffId);
     let selectedStaff: { id: string } | undefined;
     let selectedReference: AvailabilityReference | undefined;
     for (const candidateId of candidates) {
       await lockStaff(tx, candidateId);
-      const reference = await loadAvailabilityReference(tx, { businessId: input.businessId, serviceId: input.serviceId, startsAt: input.startsAt });
+      const reference = await loadAvailabilityReference(tx, { businessId: input.businessId, serviceId: input.serviceId, startsAt: input.startsAt, receptionistId: input.receptionistId });
       if (!reference.activeStaffIds.includes(candidateId)) continue;
       if (reference.assignedStaffIds.size && !reference.assignedStaffIds.has(candidateId)) continue;
       if (!isCalendarFresh(reference, candidateId, Date.now())) continue;
@@ -415,11 +423,13 @@ export async function cancelAppointment(
  * time and freshness) under the staff lock, reschedules the reminder, queues
  * the calendar update and emits appointment.rescheduled. `beforeUpdate` runs
  * after the checks and can veto the change, for example to consume a caller's
- * verification.
+ * verification. receptionistId: the receptionist whose call moves it, whose
+ * own opening hours the new time must fit when it has them; the team moves
+ * appointments by the business's.
  */
 export async function rescheduleAppointmentInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; appointmentId: string; startsAt: string; change: AppointmentChangeSource; callerPhone?: string; staffId?: string; beforeUpdate?: () => Promise<boolean> },
+  input: { businessId: string; appointmentId: string; startsAt: string; change: AppointmentChangeSource; callerPhone?: string; staffId?: string; beforeUpdate?: () => Promise<boolean>; receptionistId?: string | undefined },
 ): Promise<{ appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date } | null> {
   const row = (await tx.select({ id: appointments.id, serviceId: appointments.serviceId, staffId: appointments.staffId, durationMinutes: services.durationMinutes }).from(appointments).innerJoin(contacts, and(eq(appointments.contactId, contacts.id), eq(contacts.businessId, input.businessId))).innerJoin(services, and(eq(appointments.serviceId, services.id), eq(services.businessId, input.businessId))).where(and(eq(appointments.id, input.appointmentId), eq(appointments.businessId, input.businessId), input.callerPhone !== undefined ? eq(contacts.phone, input.callerPhone) : undefined)).limit(1))[0];
   if (!row) return null;
@@ -429,7 +439,7 @@ export async function rescheduleAppointmentInTransaction(
   const startsAt = new Date(input.startsAt);
   if (!Number.isFinite(startsAt.getTime())) throw new Error("A valid appointment start time is required.");
   const endsAt = new Date(startsAt.getTime() + row.durationMinutes * 60_000);
-  const availability = await availabilityInTransaction(tx, { businessId: input.businessId, serviceId: row.serviceId, startsAt: startsAt.toISOString(), staffIds: [staffId], ignoreAppointmentId: row.id });
+  const availability = await availabilityInTransaction(tx, { businessId: input.businessId, serviceId: row.serviceId, startsAt: startsAt.toISOString(), staffIds: [staffId], ignoreAppointmentId: row.id, receptionistId: input.receptionistId });
   if (!availability.slots.length) throw new BookingUnavailableError(availability.reason ?? "taken", "That appointment time is no longer available.");
   if (input.beforeUpdate && !(await input.beforeUpdate())) return null;
   const [updated] = await tx.update(appointments).set({ startsAt, endsAt, staffId, status: "confirmed", calendarSyncState: "pending", revision: sql`${appointments.revision} + 1`, updatedAt: new Date() }).where(and(eq(appointments.id, row.id), eq(appointments.businessId, input.businessId), ne(appointments.status, "canceled"))).returning({ revision: appointments.revision });
@@ -445,7 +455,7 @@ export async function rescheduleAppointmentInTransaction(
 
 export async function rescheduleAppointmentForCaller(
   context: DomainContext,
-  input: { businessId: string; appointmentId: string; callerPhone: string; startsAt: string; verificationId: string },
+  input: { businessId: string; appointmentId: string; callerPhone: string; startsAt: string; verificationId: string; receptionistId?: string | undefined },
 ): Promise<{ appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date } | null> {
   // A copy of a scheduler's booking moves there first.
   const scheduled = await rescheduleSchedulerCopy(context, { businessId: input.businessId, appointmentId: input.appointmentId, startsAt: input.startsAt, callerPhone: input.callerPhone, change: { source: "caller" }, verificationId: input.verificationId });
@@ -455,6 +465,7 @@ export async function rescheduleAppointmentForCaller(
     startsAt: input.startsAt,
     callerPhone: input.callerPhone,
     change: { source: "caller" },
+    receptionistId: input.receptionistId,
     beforeUpdate: async () => await consumeAppointmentChangeVerificationInTransaction(tx, { businessId: input.businessId, verificationId: input.verificationId, appointmentId: input.appointmentId, callerPhone: input.callerPhone, action: "reschedule" }),
   }));
   if (result) {

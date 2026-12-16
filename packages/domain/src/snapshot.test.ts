@@ -266,6 +266,34 @@ describe("snapshotForReceptionist", () => {
     });
   });
 
+  describe("with opening hours of its own", () => {
+    const businessHours = [{ dayOfWeek: 1, openMinutes: 540, closeMinutes: 1020 }];
+    const storeHours = [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }];
+    const withHours = (receptionists: SnapshotReceptionist[]) => stored(receptionists, { hours: businessHours });
+
+    it("gives a receptionist with hours of its own those hours, and the others the business's", () => {
+      const snapshot = withHours([front, { ...gastown, hours: storeHours }, catering]);
+      expect(snapshotForReceptionist(snapshot, ids.gastown).hours).toEqual(storeHours);
+      expect(snapshotForReceptionist(snapshot, ids.catering).hours).toEqual(businessHours);
+      const frontView = snapshotForReceptionist(snapshot, ids.front);
+      expect(frontView.hours).toEqual(businessHours);
+      // Nobody else's hours reach a view.
+      expect(JSON.stringify(frontView)).not.toContain("\"dayOfWeek\":6");
+    });
+
+    it("keeps the business's hours for the default receptionist and for a paused one's entry points", () => {
+      // Hours a receptionist kept from before it became the default stay unused.
+      const snapshot = withHours([{ ...front, hours: storeHours }, { ...kitsilano, hours: storeHours }]);
+      expect(snapshotForReceptionist(snapshot, ids.front).hours).toEqual(businessHours);
+      expect(snapshotForReceptionist(snapshot, ids.kitsilano).hours).toEqual(businessHours);
+    });
+
+    it("keeps a view's own hours when it is cut again", () => {
+      const view = snapshotForReceptionist(withHours([front, { ...gastown, hours: storeHours }]), ids.gastown);
+      expect(snapshotForReceptionist(view, ids.gastown).hours).toEqual(storeHours);
+    });
+  });
+
   describe("where receptionists are listings", () => {
     const businessAddress = { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" };
     const home = { address: { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" }, summary: "Asking $1,299,000. Two bedrooms." };

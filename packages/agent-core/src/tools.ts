@@ -334,7 +334,9 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
             serviceName,
             date,
             timezone,
+            // The view's hours pick the times to try; the backend checks each against the answering receptionist's.
             hours: snapshot.hours,
+            ...answeredBy,
             ...(Number.isFinite(hour) ? { preferredHour24: hour, preferredMinute: Number.isFinite(minute) ? minute : 0 } : {}),
             ...(context.callId ? { callId: context.callId } : {}),
           }),
@@ -372,7 +374,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           ? await findCallerBooking(domain, { businessId, serviceName: input.serviceName, startsAt, contactPhone })
           : context.callId ? await findCallBooking(domain, { businessId, callId: context.callId, serviceName: input.serviceName, startsAt }) : undefined;
         if (existing) return existing;
-        const opening = await checkOpening(domain, { businessId, serviceName: input.serviceName, startsAt, timezone, ...(context.callId ? { callId: context.callId } : {}) });
+        const opening = await checkOpening(domain, { businessId, serviceName: input.serviceName, startsAt, timezone, ...answeredBy, ...(context.callId ? { callId: context.callId } : {}) });
         if (!opening.ok) return { ok: false, reason: `${opening.reason} Check the service name with getBusinessServices.` };
         if (!opening.available) return { ok: false, reason: UNAVAILABLE_TOOL_MESSAGES[isReason(opening.reason) ? opening.reason : "taken"] };
         const booked = await bookForCaller(domain, {
@@ -382,6 +384,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           timezone,
           contactPhone,
           channel,
+          ...answeredBy,
           ...(input.contactName ? { contactName: input.contactName } : {}),
           ...(input.contactEmail?.trim() ? { contactEmail: input.contactEmail.trim() } : {}),
           ...(context.callId ? { callId: context.callId } : {}),
@@ -518,7 +521,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         execute: async (input) => {
           const start = startTime(input.startsAt);
           if (!start.ok) return start;
-          const result = await rescheduleForCaller(domain, { businessId, callerPhone, ...input, startsAt: start.startsAt });
+          const result = await rescheduleForCaller(domain, { businessId, callerPhone, ...input, startsAt: start.startsAt, ...answeredBy });
           return !result.ok && "unavailableReason" in result && isReason(result.unavailableReason) ? { ok: false, reason: UNAVAILABLE_TOOL_MESSAGES[result.unavailableReason] } : result;
         },
       });

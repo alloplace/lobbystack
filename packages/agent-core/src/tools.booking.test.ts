@@ -118,3 +118,31 @@ describe("rescheduleAppointment", () => {
     expect(rescheduleForCaller).not.toHaveBeenCalled();
   });
 });
+
+describe("a receptionist with opening hours of its own", () => {
+  const storeHours = [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }];
+  const store = { receptionist: { id: "00000000-0000-4000-8000-0000000000f2", name: "Gastown store", description: "", isDefault: false }, hours: storeHours };
+
+  // The view's hours pick the times to offer; the backend checks each against the hours of the receptionist it names.
+  it("finds, checks, books and moves times as the receptionist answering, so the backend reads its own hours", async () => {
+    vi.mocked(findOpenings).mockResolvedValueOnce({ ok: true, serviceName: "General Checkup", date: "2026-10-10", timezone: "America/Toronto", openings: [], reason: "taken" } as never);
+    vi.mocked(checkOpening).mockResolvedValueOnce({ ok: true, serviceName: "General Checkup", available: true } as never);
+    vi.mocked(rescheduleForCaller).mockResolvedValueOnce({ ok: true } as never);
+    const { run } = tools(store);
+    await run("findAvailability", { serviceName: "General Checkup", date: "2026-10-10" });
+    await run("bookAppointment", { ...booking, startsAt: "2026-10-10T11:00" });
+    await run("rescheduleAppointment", { appointmentId: "apt_1", verificationId: "ver_1", startsAt: "2026-10-10T12:00", finalConfirmation: true });
+    const receptionistId = store.receptionist.id;
+    expect(vi.mocked(findOpenings).mock.lastCall?.[1]).toMatchObject({ hours: storeHours, receptionistId });
+    expect(vi.mocked(checkOpening).mock.lastCall?.[1]).toMatchObject({ receptionistId });
+    expect(vi.mocked(bookForCaller).mock.lastCall?.[1]).toMatchObject({ receptionistId });
+    expect(vi.mocked(rescheduleForCaller).mock.lastCall?.[1]).toMatchObject({ receptionistId });
+  });
+
+  it("names no receptionist on a snapshot from before receptionists, whose hours are the business's", async () => {
+    vi.mocked(checkOpening).mockResolvedValueOnce({ ok: true, serviceName: "General Checkup", available: true } as never);
+    await tools().run("bookAppointment", booking);
+    expect(vi.mocked(checkOpening).mock.lastCall?.[1]).not.toHaveProperty("receptionistId");
+    expect(vi.mocked(bookForCaller).mock.lastCall?.[1]).not.toHaveProperty("receptionistId");
+  });
+});

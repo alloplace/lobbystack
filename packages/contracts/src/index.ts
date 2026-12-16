@@ -128,6 +128,12 @@ const transferPolicySchema = z.object({
   mode: z.enum(["never", "always", "on_request", "on_urgent", "during_business_hours"]),
   transferNumber: z.string().optional(),
 });
+// An opening window in local minutes from midnight: the business's, or a receptionist's own.
+const hoursWindowSchema = z.object({
+  dayOfWeek: z.number().int().min(0).max(6),
+  openMinutes: z.number().int().min(0).max(1440),
+  closeMinutes: z.number().int().min(0).max(1440),
+});
 // Who may use an entry or document: "chosen" ones name the receptionists, not archived, they are for.
 const audienceFields = {
   audience: z.enum(["everyone", "chosen"]).optional(),
@@ -228,11 +234,7 @@ export const snapshotSchema = z.object({
     verificationMode: z.enum(["phone_match_and_facts", "otp_required", "passcode_required", "operator_only"]),
   }).optional(),
   transferPolicy: transferPolicySchema,
-  hours: z.array(z.object({
-    dayOfWeek: z.number().int().min(0).max(6),
-    openMinutes: z.number().int().min(0).max(1440),
-    closeMinutes: z.number().int().min(0).max(1440),
-  })),
+  hours: z.array(hoursWindowSchema),
   closures: z.array(z.object({
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime(),
@@ -276,6 +278,7 @@ export const snapshotSchema = z.object({
     surveyId: z.guid().optional(),
     infoPackageIds: z.array(z.guid()).max(10).optional(),
     location: snapshotLocationSchema.optional(),
+    hours: z.array(hoursWindowSchema).optional(),
   })).optional(),
   extraKnowledgeSnippets: z.array(knowledgeSnippetSchema).optional(),
   knowledgeDocuments: z.array(z.object({
