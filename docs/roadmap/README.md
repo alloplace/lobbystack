@@ -30,7 +30,7 @@ Each feature has a status:
 
 | Feature | What it gives | Effort | Status | Study |
 | --- | --- | --- | --- | --- |
-| [Take several receptionists further](receptionists-next.md) | A chat handed to another receptionist, alerts and opening hours per receptionist, more numbers per business, and team members limited to some receptionists | 2 to 5 days each; 5 or more for limited members | Ready when needed; more numbers waits on a decision about plans | The design of 2026-11-02, built on `releases/r2` ([receptionists](../features/receptionists.md)) |
+| [Take several receptionists further](receptionists-next.md) | A chat handed to another receptionist, alerts and closures per receptionist, more numbers per business, and team members limited to some receptionists | 1 to 5 days each; 5 or more for limited members | Ready when needed; more numbers waits on a decision about plans | The design of 2026-11-02, built on `releases/r2` ([receptionists](../features/receptionists.md)) |
 
 **Calls and conversations**
 

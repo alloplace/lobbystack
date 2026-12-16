@@ -3,7 +3,7 @@
 Since fork PR #129 a business can have several receptionists, each with its own name, greeting, language, knowledge, page, numbers, widgets and QR links ([receptionists](../features/receptionists.md)), and since fork PR #315, on `develop/locations`, its own location ([give each receptionist its location](../features/receptionists.md#give-each-receptionist-its-location)). The design of 2026-11-02 left these for later, each its own pull request, to build when businesses ask for them. The efforts are the design's estimates for one developer.
 
 - **Status:** ready when needed, except more numbers per business, which waits on a decision about plans.
-- **Effort:** 2 to 5 days each, and 5 or more for team members limited to some receptionists.
+- **Effort:** 1 to 5 days each, and 5 or more for team members limited to some receptionists.
 
 ## Know what's left
 
@@ -12,7 +12,7 @@ Since fork PR #129 a business can have several receptionists, each with its own 
 | A chat handed to another receptionist | The receptionist moves a website chat to the one that helps with it, instead of giving its page's link; the chat keeps its history and the visitor stays on the page. Calls would still offer a message | 3 to 4 days |
 | Alerts per receptionist | Each person chooses the receptionists whose calls, messages and follow-ups they're told about, so a store's manager hears only about their store | 2 to 3 days |
 | More numbers per business | A number for each receptionist. Since 2026-10-23 a plan allows 0 or 1 business numbers, so this needs a plan that allows more first ([decisions](../project/decisions.md#choose-what-to-build)) | 3 to 5 days |
-| Opening hours per receptionist | Each store of a chain keeps its own hours and closures, which its receptionist's calls, booking and page follow, with the business's hours as the default | 3 to 5 days |
+| Closures per receptionist | Since fork PR #317, on `develop/locations`, a receptionist can keep its own weekly hours ([own hours](../features/receptionists.md#give-a-receptionist-its-own-opening-hours)), but closures stay the business's: a store closed for a day while the others open would need closures of its own | 1 to 2 days |
 | Team members limited to some receptionists | A member who sees and answers only the calls, messages and questions of the receptionists they're given, which chains will ask for | 5 days or more |
 
 ## Listings on RealInfoBot
@@ -30,7 +30,11 @@ Effort: 4 to 5.5 days.
 
 ## Later, after listings
 
-Each when a business asks for it, on the same `receptionist_locations` table: typed listing fields (price, status, bedrooms) with a listing card and schema.org `RealEstateListing` data, 3 to 5 days; a search tool for a front desk with more than 12 listings, 2 to 3; coordinates and "which location is nearest", 3 to 5 plus a map provider; a snapshot per receptionist for businesses with hundreds of listings, 3 to 5; and listings from MoxiWorks, 7 to 11. Opening hours and a number per receptionist are in the table above.
+Phase 3 of the locations design, built on `develop/locations` by fork PR #317: typed listing fields with a listing card and schema.org `RealEstateListing` data ([listing details](../features/receptionists.md#give-a-listing-its-details)), a search tool for a front desk with more than 12 others ([find a receptionist](../features/receptionists.md#find-a-receptionist-the-prompt-doesnt-name)), opening hours per receptionist ([own hours](../features/receptionists.md#give-a-receptionist-its-own-opening-hours)) and a stored snapshot per receptionist ([its own snapshot](../features/receptionists.md#each-receptionist-reads-its-own-snapshot)). The maintainer chose on 2026-12-16 to leave the three that depend on someone outside the code for later, each when a business asks for it, on the same `receptionist_locations` table:
+
+- **Coordinates and "which location is nearest",** 3 to 5 days, plus a map provider to turn addresses into coordinates, with its price and terms.
+- **A number per receptionist,** in the table above, which needs a plan that allows more numbers first.
+- **Listings from MoxiWorks,** 7 to 11 days, after MoxiWorks gives partner credentials and a brokerage grants access.
 
 ## Know the smaller items
 

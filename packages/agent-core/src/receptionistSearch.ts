@@ -1,11 +1,11 @@
-import { findListedReceptionists, type ReceptionistSearchResult } from "@lobbystack/domain";
+import { findListedReceptionists, type ReceptionistSearch, type ReceptionistSearchResult } from "@lobbystack/domain";
 import type { BusinessContextSnapshot } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 
 import { listingDetailsText } from "./location";
-import type { AgentChannel } from "./tools";
+import type { AgentToolContext } from "./tools";
 
 // findReceptionists: when the business has more listed receptionists than the
 // prompt names (12 at most, then moreReceptionists), the receptionist finds
@@ -80,16 +80,17 @@ function searchResult(result: ReceptionistSearchResult, input: { chat: boolean; 
 }
 
 /** findReceptionists, for a receptionist whose prompt names only some of the business's others; no tools otherwise. */
-export function createReceptionistSearchTools(context: { domain: Parameters<typeof findListedReceptionists>[0]; snapshot: BusinessContextSnapshot; channel: AgentChannel }): ToolSet {
+export function createReceptionistSearchTools(context: Pick<AgentToolContext, "domain" | "snapshot" | "channel" | "receptionistSearch">): ToolSet {
   const { domain, snapshot } = context;
   if (!findsReceptionists(snapshot)) return {};
+  const find = context.receptionistSearch ?? (async (input: ReceptionistSearch) => await findListedReceptionists(domain, input));
   const listings = snapshot.listing === true;
   const chat = context.channel === "web_chat";
   const businessId = snapshot.businessId;
   const answering = snapshot.receptionist?.id;
   const search = async (input: z.infer<typeof listingSearch>) => {
     try {
-      const result = await findListedReceptionists(domain, { businessId, listings, ...(answering ? { answeringReceptionistId: answering } : {}), ...input });
+      const result = await find({ businessId, listings, ...(answering ? { answeringReceptionistId: answering } : {}), ...input });
       return searchResult(result, { chat, listings });
     } catch (error) {
       logEvent("warn", "receptionists.search_failed", { businessId, error });

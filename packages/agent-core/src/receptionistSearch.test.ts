@@ -108,6 +108,15 @@ describe("finding another receptionist", () => {
     expect(call.note).not.toContain("link");
   });
 
+  it("searches through the context's own search when it has one, as the voice eval does", async () => {
+    const search = vi.fn(async () => ({ receptionists: [KITSILANO], more: false }));
+    const own = createReceptionistTools({ domain: { db: {} as never }, channel: "voice", snapshot: listing, receptionistSearch: search });
+    const result = await (own.findReceptionists!.execute! as Execute)({ query: "Other Road" }, { toolCallId: "1", messages: [] }) as { found: object[] };
+    expect(result.found).toEqual([{ name: "Kitsilano house", place: "22 Other Road, Vancouver", helpsWith: "Family home near the beach.", details: "for sale, asking price CAD 899,000, 3 bedrooms" }]);
+    expect(search).toHaveBeenCalledExactlyOnceWith({ businessId: demoSnapshot.businessId, listings: true, answeringReceptionistId: harbourId, query: "Other Road" });
+    expect(findListedReceptionists).not.toHaveBeenCalled();
+  });
+
   it("logs a failed search and says what to do instead", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     vi.mocked(findListedReceptionists).mockRejectedValueOnce(new Error("database down"));

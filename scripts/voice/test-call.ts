@@ -55,6 +55,9 @@ for (const scenario of findScenarios(values.scenario)) {
   if (scenario.location) console.log(`NOTE ${scenario.name.padEnd(17)} needs a receptionist whose location is the scenario's: see docs/voice/testing.md`);
   // Nor make its receptionist a listing, or say which sign the caller scanned.
   if (scenario.listing) console.log(`NOTE ${scenario.name.padEnd(17)} needs a number that rings a listing on a deployment whose receptionists are listings${scenario.listing.inactive ? ", and the eval alone can name the listing a caller came from" : ""}: see docs/voice/testing.md`);
+  // Nor give its business the other listings, or its receptionist its own hours.
+  if (scenario.otherListings) console.log(`NOTE ${scenario.name.padEnd(17)} needs a business with more listed listings than a prompt names (13 or more), among them the scenario's: see docs/voice/testing.md`);
+  if (scenario.hours) console.log(`NOTE ${scenario.name.padEnd(17)} needs a number that rings a receptionist with the scenario's own opening hours: see docs/voice/testing.md`);
   const voice = VOICES[scenario.language ?? "en"];
   const twiml = new twilio.twiml.VoiceResponse();
   // A survey's opening is longer than a greeting.

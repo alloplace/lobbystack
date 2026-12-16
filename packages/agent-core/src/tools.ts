@@ -22,6 +22,8 @@ import {
   verifyCallerForChange,
   type DomainContext,
   type KnowledgeToolResult,
+  type ReceptionistSearch,
+  type ReceptionistSearchResult,
   type SmsConsentOnFile,
   type UnavailableReason,
 } from "@lobbystack/domain";
@@ -112,6 +114,12 @@ export type AgentToolContext = {
    * a shared link goes to be shown under the reply (infoPackages.ts).
    */
   infoPackages?: InfoPackageHooks;
+  /**
+   * Finds the business's other receptionists instead of the database
+   * (findListedReceptionists), as the voice eval does with a scenario's
+   * listings (receptionistSearch.ts).
+   */
+  receptionistSearch?: (search: ReceptionistSearch) => Promise<ReceptionistSearchResult>;
 };
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");

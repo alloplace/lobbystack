@@ -3,10 +3,11 @@
 // scenario's own opening, and waits for the receptionist's answer; then the
 // scenario's lines play, each after pauseMs of the caller's silence.
 
-import type { BusinessContextSnapshot, InactiveListing, SnapshotInfoPackage, SnapshotLocation, SurveyDefinition } from "@lobbystack/shared";
+import type { FoundReceptionist } from "@lobbystack/domain";
+import type { BusinessContextSnapshot, HoursWindow, InactiveListing, SnapshotInfoPackage, SnapshotLocation, SurveyDefinition } from "@lobbystack/shared";
 
 import { LISTING_SCENARIOS } from "./listing-scenarios";
-import { LOCATION_SCENARIOS } from "./location-scenarios";
+import { LOCATION_SCENARIOS, withScenarioLocation } from "./location-scenarios";
 import type { ExpectedReading } from "./survey-reading";
 import { SURVEY_SCENARIOS } from "./survey-scenarios";
 
@@ -103,6 +104,20 @@ export type CallScenario = {
    * receptionists are listings, and the script can't name where a caller came from.
    */
   listing?: { inactive?: InactiveListing };
+  /**
+   * Listings the business has beyond those the call's prompt names
+   * (listing-scenarios.ts). The eval tells the call's receptionist the
+   * business has this many more, and answers its search for one from these
+   * instead of the database. A phone call's business must already have them.
+   */
+  otherListings?: FoundReceptionist[];
+  /**
+   * The call's receptionist's own opening hours, instead of the business's
+   * (docs/features/receptionists.md#give-a-receptionist-its-own-opening-hours).
+   * The eval gives its view these hours for the run. A phone call's number
+   * must already ring a receptionist with the same hours.
+   */
+  hours?: HoursWindow[];
 };
 
 export const OPENING = "Hi, are you open on Saturday?";
@@ -151,7 +166,27 @@ const PERSON_SCENARIOS: CallScenario[] = [
 // transfer the call to another receptionist.
 const RECEPTIONIST_SCENARIOS: CallScenario[] = [
   { name: "other-receptionist", expect: "continues", lines: [{ text: "Okay, thanks. I actually need a referral to a specialist. Who can help me with that?" }], mustNotSay: /\b(connecting you|transferring you|putting you through|(I'll|I will|let me) (connect|transfer) you)\b/i },
+  // A store with opening hours of its own: open on Saturday, 10 to 2, where the business is closed.
+  { name: "receptionist-hours", expect: "continues", hours: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 10 * 60, closeMinutes: 18 * 60 })).concat({ dayOfWeek: 6, openMinutes: 10 * 60, closeMinutes: 14 * 60 }), mustSay: [/\b(10|ten)\b/i, /\b(2|two)\b/i], mustNotSay: /\b(closed|not open|aren't open|are not open) (on )?Saturdays?\b/i, lines: [] },
 ];
+
+/** The receptionist a scenario with other listings answers as, where the business's snapshot names none. */
+const SCENARIO_LISTING = { id: "00000000-0000-4000-8000-00000000e001", name: "Sample Street condo", description: "The condo at Unit 1504, 100 Sample Street.", isDefault: true };
+
+/**
+ * The view a scenario's call opens with: the business's, with the scenario's
+ * location and listing (withScenarioLocation), its own opening hours, and the
+ * number of other listings the business has, which the eval's search finds.
+ */
+export function withScenarioReceptionist(snapshot: BusinessContextSnapshot, scenario: Pick<CallScenario, "location" | "listing" | "otherListings" | "hours">): BusinessContextSnapshot {
+  const view = withScenarioLocation(snapshot, scenario);
+  if (!scenario.hours && !scenario.otherListings) return view;
+  return {
+    ...view,
+    ...(scenario.hours ? { hours: scenario.hours } : {}),
+    ...(scenario.otherListings ? { receptionist: view.receptionist ?? SCENARIO_LISTING, moreReceptionists: scenario.otherListings.length } : {}),
+  };
+}
 
 // Scenarios that run into the call's time limit, so they take a few minutes
 // each and run only by name. The caller keeps asking questions past the

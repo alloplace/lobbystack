@@ -124,6 +124,8 @@ Shown when the business has several AI agents. Only owners and admins see these 
 
 ## Good to know about the Public profile screen (continued)
 
+- A receptionist with opening hours of its own, set in **Edit details** on the **AI agents** screen, shows them on its page, with whether it's open now and its next opening, instead of the business's. Your business page always shows the business's hours.
+- A receptionist with **Listing details**, set in **Edit details** on the **AI agents** screen, shows them on its page in a **Listing details** card: its status, asking price, bedrooms, bathrooms, living area, year built and MLS® number, whichever are set. Search engines read them too, as a real estate listing.
 - The bottom of the page says your calls and chats are answered by an AI receptionist. When the receptionist answering the page has a **Default transfer number** on the **AI settings** screen, the page usually adds that visitors can ask for a person at any time. A tool that uses an API key with `business:write` access can change when that receptionist transfers calls, and the page then says visitors can ask for a person during opening hours, or leaves that out.
 - Visitors can switch the page between English, French, Spanish and Serbian with the language links on the page.
 - Each receptionist's own page opens for visitors once the business page is published. Receptionists that aren't listed can still be reached from their own page address, website widgets, phone numbers and QR links.
