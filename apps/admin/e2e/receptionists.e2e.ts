@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 
-import { billingAccounts, businesses, createDatabaseClient, entryLinkDailyScans, receptionistProfiles } from "@lobbystack/db";
+import { billingAccounts, businesses, createDatabaseClient, entryLinkDailyScans, receptionistLocations, receptionistProfiles } from "@lobbystack/db";
 import { refreshBusinessSnapshot } from "@lobbystack/domain";
 
 import agent from "../public/locales/en/agent.json" with { type: "json" };
@@ -61,6 +61,31 @@ async function signUpWithBusiness(page: Page, testInfo: TestInfo, database: Data
 async function subscribeToPro(database: Database, businessId: string): Promise<void> {
   await database.db.insert(billingAccounts).values({ businessId, billingKey: `business:${businessId}`, plan: "pro", subscriptionState: "active", billingInterval: "month" })
     .onConflictDoUpdate({ target: billingAccounts.businessId, set: { plan: "pro", subscriptionState: "active", billingInterval: "month" } });
+}
+
+/** Calls the dashboard's API as the signed-in owner, for the steps other journeys cover. */
+function ownerApi(page: Page, businessId: string) {
+  const origin = new URL(page.url()).origin;
+  return async (method: "POST" | "PUT", path: string, data: object) => {
+    const response = await page.request.fetch(`${path}${path.includes("?") ? "&" : "?"}businessId=${encodeURIComponent(businessId)}`, { method, headers: { origin }, data });
+    expect(response.ok(), `${method} ${path}: ${response.status()} ${await response.text()}`).toBe(true);
+    return await response.json() as Record<string, unknown>;
+  };
+}
+
+/** Publishes the business page with its own address, which a receptionist without a location gives. */
+async function publishBusinessPage(page: Page, category: string, address: { line1: string; city: string; region: string; country: string }): Promise<void> {
+  await page.goto("/settings/profile");
+  await expect(page.getByLabel(settings.publicPage.chat.widget)).toHaveValue(/.+/);
+  await page.getByLabel(settings.publicPage.details.category).fill(category);
+  await page.getByLabel(settings.publicPage.details.line1).fill(address.line1);
+  await page.getByLabel(settings.publicPage.details.city).fill(address.city);
+  await page.getByLabel(settings.publicPage.details.region).fill(address.region);
+  await page.getByLabel(settings.publicPage.details.country).selectOption(address.country);
+  // Publish page saves the edits with the page published.
+  const published = page.waitForResponse((response) => response.url().includes("/api/business-profile?") && response.request().method() === "PUT");
+  await page.getByRole("button", { name: settings.publicPage.publish.publishAction, exact: true }).click();
+  expect((await published).ok()).toBe(true);
 }
 
 async function receptionistRows(database: Database, businessId: string) {
@@ -203,12 +228,7 @@ test("visitors pick a listed receptionist on the business page, each receptionis
     businessId = await signUpWithBusiness(page, testInfo, database, email, name);
     await subscribeToPro(database, businessId);
     const slug = (await database.db.select({ slug: businesses.slug }).from(businesses).where(eq(businesses.id, businessId)))[0]!.slug;
-    const origin = new URL(page.url()).origin;
-    const api = async (method: "POST" | "PUT", path: string, data: object) => {
-      const response = await page.request.fetch(`${path}${path.includes("?") ? "&" : "?"}businessId=${encodeURIComponent(businessId!)}`, { method, headers: { origin }, data });
-      expect(response.ok(), `${method} ${path}: ${response.status()} ${await response.text()}`).toBe(true);
-      return await response.json() as Record<string, unknown>;
-    };
+    const api = ownerApi(page, businessId);
 
     // Two receptionists besides Front desk, both listed on the business page, and a widget for the page's chat.
     const kitsilano = (await api("POST", "/api/receptionists", { name: "Kitsilano store", description: "Repairs and rentals on West 4th" })).receptionist as { id: string; handle: string };
@@ -218,18 +238,7 @@ test("visitors pick a listed receptionist on the business page, each receptionis
     // The worker rebuilds the receptionist's snapshot after these changes; here the test does it.
     await refreshBusinessSnapshot({ db: database.db }, { businessId });
 
-    // Publish the page.
-    await page.goto("/settings/profile");
-    await expect(page.getByLabel(settings.publicPage.chat.widget)).toHaveValue(/.+/);
-    await page.getByLabel(settings.publicPage.details.category).fill("Bike shop");
-    await page.getByLabel(settings.publicPage.details.line1).fill("2150 West 4th Ave");
-    await page.getByLabel(settings.publicPage.details.city).fill("Vancouver");
-    await page.getByLabel(settings.publicPage.details.region).fill("BC");
-    await page.getByLabel(settings.publicPage.details.country).selectOption("CA");
-    // Publish page saves the edits with the page published.
-    const published = page.waitForResponse((response) => response.url().includes("/api/business-profile?") && response.request().method() === "PUT");
-    await page.getByRole("button", { name: settings.publicPage.publish.publishAction, exact: true }).click();
-    expect((await published).ok()).toBe(true);
+    await publishBusinessPage(page, "Bike shop", { line1: "2150 West 4th Ave", city: "Vancouver", region: "BC", country: "CA" });
 
     // The page's card lists who visitors can pick, Front desk always first; taking Billing off saves at once.
     const card = page.locator('[data-slot="card"]').filter({ has: page.getByText(copy.pageList.title, { exact: true }) });
@@ -337,6 +346,77 @@ test("visitors pick a listed receptionist on the business page, each receptionis
     const unknown = await visitorPage.goto("/q/zzzzzz");
     expect(unknown?.status()).toBe(404);
     await expect(visitorPage.getByRole("heading", { name: profileCopy.entryLink.notFound.title })).toBeVisible();
+  } finally {
+    await visitor.close();
+    await removeFixtures(database, email, businessId);
+    await database.pool.end();
+  }
+});
+
+test("an owner gives a receptionist its own location in Edit details, and the table, its page, its title and the picker show it", async ({ page, browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const database = migrator();
+  const email = `${prefix}-${randomUUID()}@example.invalid`;
+  const name = `Sample Realty ${randomUUID().slice(0, 8)}`;
+  let businessId: string | undefined;
+  const visitor = await browser.newContext();
+  try {
+    businessId = await signUpWithBusiness(page, testInfo, database, email, name);
+    await subscribeToPro(database, businessId);
+    const slug = (await database.db.select({ slug: businesses.slug }).from(businesses).where(eq(businesses.id, businessId)))[0]!.slug;
+    const api = ownerApi(page, businessId);
+    const harbour = (await api("POST", "/api/receptionists", { name: "Harbour desk", description: "Showings at the harbour building" })).receptionist as { id: string; handle: string };
+    await api("POST", "/api/widget-keys", { label: "Main website", allowedOrigins: ["https://sample-realty.example"], config: { title: "Ask Sample Realty" } });
+    await refreshBusinessSnapshot({ db: database.db }, { businessId });
+    await publishBusinessPage(page, "Real estate", { line1: "22 Other Road", city: "Vancouver", region: "BC", country: "CA" });
+
+    // Without a location of its own, the table says the receptionist gives the published page's address.
+    const rowOf = (who: string) => page.getByRole("row").filter({ has: page.getByText(who, { exact: true }) });
+    await page.goto("/agent/receptionists");
+    await expect(rowOf("Harbour desk")).toContainText(copy.table.businessAddress);
+
+    // Edit details has the Location section, under what it helps with.
+    await page.getByRole("button", { name: fill(copy.table.moreOptions, { name: "Harbour desk" }), exact: true }).click();
+    await page.getByRole("menuitem", { name: copy.actions.edit }).click();
+    const editor = page.getByRole("dialog", { name: fill(copy.editor.editTitle, { name: "Harbour desk" }) });
+    await expect(editor.getByRole("group", { name: new RegExp(`^${copy.editor.location.title}`) })).toBeVisible();
+    await editor.getByLabel(copy.editor.location.unitNumber, { exact: true }).fill("1504");
+    await editor.getByLabel(copy.editor.location.streetNumber, { exact: true }).fill("100");
+    await editor.getByLabel(copy.editor.location.streetName, { exact: true }).fill("Sample Street");
+    await editor.getByLabel(copy.editor.location.city, { exact: true }).fill("Vancouver");
+    await editor.getByLabel(copy.editor.location.countryCode, { exact: true }).selectOption("CA");
+    await editor.getByLabel(copy.editor.location.stateOrProvince, { exact: true }).selectOption("BC");
+    await editor.getByLabel(copy.editor.location.postalCode, { exact: true }).fill("v6c0a1");
+    await editor.getByLabel(copy.editor.location.summary, { exact: true }).fill("Visitor parking is in the underground garage off the lane.");
+    await page.screenshot({ path: testInfo.outputPath("receptionist-location-section.png"), fullPage: true });
+    const saved = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/receptionists/${harbour.id}` && response.request().method() === "PATCH");
+    await editor.getByRole("button", { name: copy.editor.save, exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+    await expect(editor).toHaveCount(0);
+
+    // The table shows its street and city, and the row keeps the postal code as Canada writes one.
+    await expect(rowOf("Harbour desk")).toContainText("100 Sample Street, Vancouver");
+    expect(await database.db.select({ unitNumber: receptionistLocations.unitNumber, streetNumber: receptionistLocations.streetNumber, streetName: receptionistLocations.streetName, city: receptionistLocations.city, stateOrProvince: receptionistLocations.stateOrProvince, postalCode: receptionistLocations.postalCode, countryCode: receptionistLocations.countryCode, summary: receptionistLocations.summary })
+      .from(receptionistLocations).where(and(eq(receptionistLocations.businessId, businessId), eq(receptionistLocations.receptionistId, harbour.id))))
+      .toEqual([{ unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Visitor parking is in the underground garage off the lane." }]);
+
+    // Its own page gives its own address, with the unit, and names its street in the title; About this location stays private.
+    const visitorPage = await visitor.newPage();
+    await visitorPage.goto(`/profile/${slug}/${harbour.handle}`);
+    await expect(visitorPage).toHaveTitle(new RegExp(`^Harbour desk, 100 Sample Street · ${name}`));
+    await expect(visitorPage.getByRole("heading", { name: profileCopy.location.title })).toBeVisible();
+    await expect(visitorPage.getByText("100 Sample Street", { exact: true })).toBeVisible();
+    await expect(visitorPage.getByText(fill(profileCopy.location.unit, { unit: "1504" }), { exact: true })).toBeVisible();
+    await expect(visitorPage.getByText("22 Other Road")).toHaveCount(0);
+    await expect(visitorPage.getByText("underground garage")).toHaveCount(0);
+    await visitorPage.screenshot({ path: testInfo.outputPath("receptionist-page-location.png"), fullPage: true });
+
+    // The business page keeps the business's address, and its picker says where Harbour desk is.
+    await visitorPage.goto(`/profile/${slug}`);
+    await expect(visitorPage.getByText("22 Other Road", { exact: true })).toBeVisible();
+    await visitorPage.getByRole("button", { name: `${profileCopy.receptionists.label} Front desk`, exact: true }).click();
+    const choices = visitorPage.getByRole("list", { name: profileCopy.receptionists.choose });
+    await expect(choices.getByRole("link", { name: /Harbour desk/ })).toContainText("100 Sample Street, Vancouver");
   } finally {
     await visitor.close();
     await removeFixtures(database, email, businessId);

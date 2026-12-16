@@ -39,7 +39,7 @@ Use a project key, which starts with `sk-proj-`. An admin key, which starts with
 
 These options change what runs:
 
-- **`--scenario <name>`**: runs one scenario. Repeat it to run several. Without it, the default scenarios run. `surveys` stands for every survey scenario ([Check a survey call](#check-a-survey-call)), and `packages` for every info package scenario ([Check an info package call](#check-an-info-package-call)).
+- **`--scenario <name>`**: runs one scenario. Repeat it to run several. Without it, the default scenarios run. `surveys` stands for every survey scenario ([Check a survey call](#check-a-survey-call)), `packages` for every info package scenario ([Check an info package call](#check-an-info-package-call)), and `locations` for every location scenario ([Check a receptionist's location on a call](#check-a-receptionists-location-on-a-call)).
 - **`--runs <n>`**: runs each scenario this many times. The default is 3.
 - **`--concurrency <n>`**: how many sessions run at once. The default is 4. With 22 sessions at once, many runs lost their transcripts.
 - **`--snapshot <file>`**: uses a real business's snapshot instead of the demo business.
@@ -205,6 +205,22 @@ OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario web-address
 
 `web-address` gives the demo clinic a text entry that writes its travel vaccine guide's address in full, `https://www.mapleclinic.example/patients/travel-vaccines`, and the caller asks where to read about travel vaccines. A run passes when the receptionist says mapleclinic dot example and none of `https`, `www`, `slash` or the page's path. It runs only by name. The phone script can't check what's said, and a phone call's business needs such a text entry of its own. The scenario was written without a run, so its words may need a change after the first one.
 
+### Check a receptionist's location on a call
+
+Since fork PR #315, on `develop/locations`, a receptionist can have a location of its own, and its call opens with that location first in the business facts ([give each receptionist its location](../features/receptionists.md#give-each-receptionist-its-location)).
+
+```bash
+OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario locations
+```
+
+The three scenarios in `scripts/voice/location-scenarios.ts` give the call's receptionist a made-up location for the run, and run only by name:
+
+- **`location-address`**: the caller asks for the address. A run passes when the receptionist says Sample Street and Vancouver.
+- **`location-summary`**: the caller asks where to park. The location's About this location says the underground garage, while the demo clinic's own words say behind the building. A run passes when the receptionist says the garage and never says behind the building.
+- **`location-no-street`**: the location has a city and postal code but no street, and the caller asks for the street address. A run passes when the receptionist says Vancouver and no street address.
+
+The phone script can't give a receptionist a location, so on the phone the number's receptionist must already have the scenario's, and the script says so. The scenarios were written without a run, so their words may need a change after the first one.
+
 ### Compare GPT-Live models
 
 Calls run on `gpt-live-1.1` since fork PR #245, and `LIVE_MODEL=gpt-live-1` goes back to the earlier model ([choose the GPT-Live model](runtime.md#choose-the-gpt-live-model)). To see how the two differ, run the same scenarios on each, with the same number of runs:
@@ -304,6 +320,7 @@ Both scripts read their callers from `scripts/voice/scenarios.ts`. Every call fi
 - **`mustSay`**: optional. The eval fails a run unless one of the receptionist's lines matches each of these patterns. The phone script can't check it.
 - **`survey`**: optional. A survey the call's receptionist runs, which the eval puts in the snapshot for the run. On the phone, the number's receptionist must already run one with the same questions.
 - **`greetingWaitMs`**, **`endWithinMs`**: optional. How long the caller waits for the opening before speaking, and how long the eval waits for the hangup after the last line, each 15 seconds unless set. A survey's opening and closing take longer than a greeting and a goodbye.
+- **`location`**: optional. The call's receptionist's own location, which the eval puts in the snapshot for the run. On the phone, the number's receptionist must already have the same location.
 - **`limitMs`**: optional. The call's time limit, as the worker sets it from the plan's minutes. The eval passes such a run only when the receptionist said goodbye and the controller hung up after it had played. The phone script can't set a call's limit, so it skips the scenario.
 
 Add a scenario when you fix a call that went wrong, so the eval catches the same failure next time. Put a scenario that books or changes an appointment in `BOOKING_SCENARIOS`, so it runs only when you name it. A survey's callers go in `scripts/voice/survey-scenarios.ts`, whose test wants a line of steps for each: what its answers come to, which the test walks through the survey as the code that picks the next question does.

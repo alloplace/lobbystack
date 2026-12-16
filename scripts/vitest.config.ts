@@ -7,6 +7,7 @@ export default defineConfig({
   // Workspace packages from their sources, as tsx and the other packages' tests read them.
   resolve: {
     alias: {
+      "@lobbystack/agent-core": `${root}/packages/agent-core/src/index.ts`,
       "@lobbystack/contracts": `${root}/packages/contracts/src/index.ts`,
       "@lobbystack/db": `${root}/packages/db/src/index.ts`,
       "@lobbystack/jobs": `${root}/packages/jobs/src/index.ts`,

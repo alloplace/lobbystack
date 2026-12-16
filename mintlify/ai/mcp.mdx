@@ -62,8 +62,9 @@ Owners and admins see every connected assistant for the business in **Settings**
 | `get_business` | `business:read` | Business name, time zone, opening hours and booking mode |
 | `list_services` | `business:read` | Services customers can book |
 | `list_staff` | `business:read` | People who take appointments and the services they do |
-| `list_receptionists` | `business:read` | The AI receptionists that aren't archived, the default first |
+| `list_receptionists` | `business:read` | The AI receptionists that aren't archived, the default first, each with its own location if it has one |
 | `update_business_hours` | `business:write` | Replaces the week's opening hours |
+| `update_receptionist_location` | `business:write` | Sets a receptionist's own address and About this location, or changes some of its fields |
 | `list_calls` | `calls:read` | Calls newest first, filtered by start time or receptionist |
 | `get_call` | `calls:read` | One call with its transcript |
 | `search_contacts` | `contacts:read` | Contacts by phone, email or part of the name |

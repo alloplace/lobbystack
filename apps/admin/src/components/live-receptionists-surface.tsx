@@ -465,7 +465,6 @@ export function LiveReceptionistsSurface() {
   );
 }
 
-/** The phone numbers, website widgets and QR links that open a receptionist, or that it answers only its page. */
 /** Where the receptionist is: its own street and city, else the business page's address while that page gives one. */
 function LocationCell({ row, pageAddress }: { row: ReceptionistRow; pageAddress: BusinessPageAddress | undefined }) {
   const { t } = useTranslation("receptionists");
@@ -475,6 +474,7 @@ function LocationCell({ row, pageAddress }: { row: ReceptionistRow; pageAddress:
   return <span className="block truncate text-sm text-muted-foreground">{t(pageAddress?.published ? "table.businessAddress" : "table.noLocation")}</span>;
 }
 
+/** The phone numbers, website widgets and QR links that open a receptionist, or that it answers only its page. */
 function EntryPointCounts({ row }: { row: ReceptionistRow }) {
   const { t } = useTranslation("receptionists");
   if (row.archivedAt) return <span className="text-sm text-muted-foreground">—</span>;
