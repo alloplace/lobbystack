@@ -18,7 +18,8 @@ import { enqueueKnowledgeDerivedRefresh } from "./businessHours";
 import { loadBusinessPlanLimits } from "./usage";
 import { resolveSmsSender } from "./smsSender";
 import { addWebsiteImportRulesInTransaction, applyWebsiteRulesInTransaction, setKnowledgeArticleAudienceInTransaction, type KnowledgeAudienceChoice, type WebsiteImportRule } from "./knowledgeAudience";
-import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotReceptionistOf } from "./snapshotKnowledge";
+import { loadReceptionistLocationsInTransaction } from "./receptionistLocations";
+import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotBusinessAddress, snapshotReceptionistOf } from "./snapshotKnowledge";
 import { loadSnapshotSurveys } from "./surveys/surveySnapshot";
 import { loadSnapshotInfoPackages } from "./infoPackages/snapshot";
 import { schedulerServiceProvidersInTransaction } from "./schedulers/access";
@@ -850,7 +851,7 @@ export async function refreshBusinessSnapshot(
     // audience subqueries whose estimates cross jit_above_cost with a few
     // receptionists, and compiling them took longer than the ranking itself.
     await tx.execute(sql`SET LOCAL jit = off`);
-    const [found] = await tx.select({ business: businesses, published: businessPublicProfiles.published }).from(businesses)
+    const [found] = await tx.select({ business: businesses, page: businessPublicProfiles }).from(businesses)
       .leftJoin(businessPublicProfiles, eq(businessPublicProfiles.businessId, businesses.id))
       .where(eq(businesses.id, input.businessId))
       .limit(1);
@@ -877,10 +878,11 @@ export async function refreshBusinessSnapshot(
     // callers it can reach: the business's own SMS number, or the shared
     // sender for a cloud business without one.
     const smsNumber = await resolveSmsSender(tx, input.businessId);
-    const publicPageUrl = businessPageUrl(business.slug, found.published === true);
+    const publicPageUrl = businessPageUrl(business.slug, found.page?.published === true);
     const running = await loadSnapshotSurveys(tx, { businessId: input.businessId, receptionistIds: profiles.filter((row) => !row.isDefault).map((row) => row.id) });
     const packages = await loadSnapshotInfoPackages(tx, { businessId: input.businessId, receptionistIds: profiles.map((row) => row.id) });
-    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [], surveyId: running.byReceptionist.get(row.id), infoPackageIds: packages.byReceptionist.get(row.id) }));
+    const locations = await loadReceptionistLocationsInTransaction(tx, { businessId: input.businessId, receptionistIds: profiles.map((row) => row.id) });
+    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [], surveyId: running.byReceptionist.get(row.id), infoPackageIds: packages.byReceptionist.get(row.id), location: locations.get(row.id) }));
     const version = `${Date.now()}`;
     builtSnapshot = buildBusinessContextSnapshot({
       businessId: input.businessId,
@@ -928,6 +930,7 @@ export async function refreshBusinessSnapshot(
       ...(knowledge.extraSnippets.length ? { extraSnippets: knowledge.extraSnippets } : {}),
       ...(knowledge.documents ? { knowledgeDocuments: knowledge.documents } : {}),
       ...(publicPageUrl ? { publicPageUrl } : {}),
+      ...snapshotBusinessAddress(found.page),
     });
     await tx.insert(businessContextSnapshots).values({ businessId: input.businessId, version, snapshot: builtSnapshot as unknown as Record<string, unknown> });
     // Readers only use the newest row. now() is this transaction's start, the

@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   auditLogs,
   billingAccounts,
+  businessContextSnapshots,
   businessPublicProfiles,
   createDatabaseClient,
   outboxMessages,
@@ -15,7 +16,10 @@ import {
   type Database,
   type DatabaseTransaction,
 } from "@lobbystack/db";
+import type { BusinessContextSnapshot } from "@lobbystack/shared";
 
+import { snapshotForReceptionist } from "../snapshot";
+import { refreshBusinessSnapshot } from "./knowledge";
 import {
   deleteReceptionistLocationInTransaction,
   loadReceptionistLocationInTransaction,
@@ -44,7 +48,7 @@ async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   })).rejects.toBe(rollback);
 }
 
-async function as(tx: DatabaseTransaction, role: "lobbystack_app" | null) {
+async function as(tx: DatabaseTransaction, role: "lobbystack_app" | "lobbystack_worker" | null) {
   await tx.execute(sql`reset role`);
   if (role) await tx.execute(sql.raw(`set local role ${role}`));
 }
@@ -84,6 +88,12 @@ async function snapshotRefreshes(tx: DatabaseTransaction, businessId: string) {
   await as(tx, null);
   return (await tx.select({ payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "snapshot.refresh"))))
     .map((row) => (row.payload as { reason?: string }).reason);
+}
+
+/** Runs a step as the worker, which refreshes snapshots. */
+async function worker<T>(tx: DatabaseTransaction, run: (context: { db: Database }) => Promise<T>): Promise<T> {
+  await as(tx, "lobbystack_worker");
+  try { return await run({ db: tx as unknown as Database }); } finally { await as(tx, null); }
 }
 
 describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS", () => {
@@ -197,6 +207,37 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: showing.id })).toMatchObject({ streetName: "Sample Street" });
       expect(await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { summary: "Sold." } }))).toMatchObject({ status: 409, code: "receptionist_archived" });
       expect(await refusal(tx, (inner) => deleteReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: showing.id }))).toMatchObject({ status: 409, code: "receptionist_archived" });
+    });
+  });
+
+  it("puts each receptionist's location in the snapshot, and the business page's address only while the page is published", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      const showing = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "100 Sample Street", location: { ...address, summary: "For sale, asking $1,299,000." } } });
+      await as(tx, null);
+      await tx.insert(businessPublicProfiles).values({ businessId, published: false, addressLine1: "1 Head Office Way", city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" });
+
+      // Read by version: two refreshes in one transaction store the same generated_at.
+      const snapshot = async () => {
+        const version = await worker(tx, (context) => refreshBusinessSnapshot(context, { businessId }));
+        const [row] = await tx.select({ snapshot: businessContextSnapshots.snapshot }).from(businessContextSnapshots).where(and(eq(businessContextSnapshots.businessId, businessId), eq(businessContextSnapshots.version, version)));
+        return row!.snapshot as unknown as BusinessContextSnapshot;
+      };
+      const unpublished = await snapshot();
+      expect(unpublished).not.toHaveProperty("businessAddress");
+      expect(snapshotForReceptionist(unpublished, frontDeskId)).not.toHaveProperty("location");
+      expect(snapshotForReceptionist(unpublished, showing.id).location).toEqual({
+        address: { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" },
+        summary: "For sale, asking $1,299,000.",
+      });
+
+      await tx.update(businessPublicProfiles).set({ published: true }).where(eq(businessPublicProfiles.businessId, businessId));
+      const published = await snapshot();
+      const front = snapshotForReceptionist(published, frontDeskId);
+      expect(front.location).toEqual({ address: { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" } });
+      expect(front.otherReceptionists).toEqual([expect.objectContaining({ name: "100 Sample Street", place: "100 Sample Street, Vancouver" })]);
+      expect(snapshotForReceptionist(published, showing.id).location?.summary).toBe("For sale, asking $1,299,000.");
     });
   });
 
