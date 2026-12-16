@@ -327,10 +327,13 @@ describe("a receptionist's location", () => {
   it("marks the field the server refused, such as About this location too long for calls, until it changes", async () => {
     renderEditor({ editing: located, error: "About this location is too long for calls. Shorten it and save again.", locationRefusal: { field: "summary", code: "summary_tokens", value: sampleStreet.summary } });
     expect(field("About this location").getAttribute("aria-invalid")).toBe("true");
-    expect(field("About this location").getAttribute("aria-describedby")).toBe("receptionist-location-summary-error");
+    // Its hint, that chats and calls read it first, is read out with it, and then the refusal.
+    expect(field("About this location").getAttribute("aria-describedby")).toBe("receptionist-location-summary-hint receptionist-location-summary-error");
+    expect(document.getElementById("receptionist-location-summary-hint")?.textContent).toBe("Its chats and calls read this before anything else, and may repeat any of it to callers and visitors.");
     expect(screen.getByText("This is too long for calls. Shorten it.")).toBeTruthy();
     await userEvent.type(field("About this location"), " Ask at the desk.");
     expect(field("About this location").getAttribute("aria-invalid")).toBeNull();
+    expect(field("About this location").getAttribute("aria-describedby")).toBe("receptionist-location-summary-hint");
     expect(screen.queryByText("This is too long for calls. Shorten it.")).toBeNull();
   });
 
