@@ -442,6 +442,7 @@ export function LiveReceptionistsSurface({ listings = receptionistsAreListings()
           businessLocale={business.defaultLocale}
           defaultCountry={list.data?.businessPageAddress.countryCode}
           businessHours={businessHours.data?.hours}
+          businessTimezone={businessHours.data?.timezone}
           pending={save.isPending}
           error={save.error ? receptionistErrorMessage(save.error, t, editing ? "edit" : "add", allowance, { listings }) : null}
           locationRefusal={save.error ? receptionistLocationRefusal(save.error, save.variables?.values.location) : null}

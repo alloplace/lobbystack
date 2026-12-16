@@ -73,6 +73,8 @@ type Props = {
   defaultCountry?: string | null | undefined;
   /** The business's weekly opening hours, which a receptionist keeps unless it has its own; undefined while they load. */
   businessHours?: HoursWindow[] | undefined;
+  /** The business's time zone, which the hours section names. */
+  businessTimezone?: string | undefined;
   pending: boolean;
   /** A message from the server about the last save. */
   error: string | null;
@@ -88,7 +90,7 @@ function initialValues(editing: EditableReceptionist | null, receptionists: Rece
   return { name: "", description: "", handle: "", locale: null, knowledgeScope: "audience", listed: true, copyFromId: receptionists.find((receptionist) => receptionist.isDefault)?.id ?? receptionists[0]?.id ?? null };
 }
 
-export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, businessHours, pending, error, locationRefusal, listings = receptionistsAreListings(), save }: Props) {
+export function ReceptionistEditor({ open, onOpenChange, editing, receptionists, businessSlug, businessLocale, defaultCountry, businessHours, businessTimezone, pending, error, locationRefusal, listings = receptionistsAreListings(), save }: Props) {
   const { t } = useTranslation("receptionists");
   const ids = { name: useId(), description: useId(), handle: useId(), language: useId(), listed: useId(), scope: useId() };
   const [values, setValues] = useState(() => initialValues(editing, receptionists));
@@ -162,7 +164,7 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
               // The refused field stays marked while it holds the value the server refused.
               refusal={locationRefusal && (locationPayload(location)?.[locationRefusal.field] ?? null) === locationRefusal.value ? locationRefusal : null}
             />
-            <ReceptionistHoursSection value={hours} onChange={setHours} businessHours={businessHours} isDefault={isDefault} showIssues={submitted} />
+            <ReceptionistHoursSection value={hours} onChange={setHours} businessHours={businessHours} timezone={businessTimezone} isDefault={isDefault} showIssues={submitted} />
             <Field data-invalid={handleInvalid || undefined}>
               <FieldContent>
                 <FieldLabel htmlFor={ids.handle}>{t("editor.handle")}</FieldLabel>

@@ -176,6 +176,16 @@ describe("a receptionist's opening hours", () => {
     expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hours: null }));
   });
 
+  // A listing in another city keeps the business's clock: the week is in the business's time zone.
+  it("names the business's time zone its hours are in, and none while it loads", () => {
+    renderEditor({ businessHours: WEEKDAYS, businessTimezone: "America/Vancouver" });
+    // "Pacific Time (Canada)" in Node's ICU: Vancouver isn't the zone's main city.
+    expect(screen.getByText(/^Times are in the business's time zone, Pacific Time\b/)).toBeTruthy();
+    cleanup();
+    renderEditor({ businessHours: WEEKDAYS });
+    expect(screen.queryByText(/^Times are in/)).toBeNull();
+  });
+
   it("starts its own hours from the business's week, and sends the week chosen", async () => {
     const { save } = renderEditor({ businessHours: WEEKDAYS });
     await userEvent.type(field("Name"), "Harbour desk");

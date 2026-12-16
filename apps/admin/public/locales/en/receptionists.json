@@ -250,7 +250,8 @@
       "default": "The default receptionist answers for the business, so it keeps the business's opening hours.",
       "defaultLink": "Change them in AI settings",
       "invalid": "Check {{day}}: each closing time must come after its opening time, with no overlaps.",
-      "closed": "Open it on at least one day, or choose Same as the business. To stop it answering, pause it."
+      "closed": "Open it on at least one day, or choose Same as the business. To stop it answering, pause it.",
+      "timeZone": "Times are in the business's time zone, {{zone}}."
     },
     "handle": "Page address",
     "handleDefault": "The default receptionist answers the business page itself.",

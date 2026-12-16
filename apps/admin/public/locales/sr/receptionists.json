@@ -256,7 +256,8 @@
       "default": "Podrazumevani recepcioner odgovara u ime firme, pa zadržava radno vreme firme.",
       "defaultLink": "Izmenite ga u AI podešavanjima",
       "invalid": "Proverite dan {{day}}: svako zatvaranje mora biti posle otvaranja, bez preklapanja.",
-      "closed": "Otvorite ga bar jednog dana ili izaberite Isto kao firma. Da prestane da odgovara, pauzirajte ga."
+      "closed": "Otvorite ga bar jednog dana ili izaberite Isto kao firma. Da prestane da odgovara, pauzirajte ga.",
+      "timeZone": "Vreme je u vremenskoj zoni firme, {{zone}}."
     },
     "handle": "Adresa stranice",
     "handleDefault": "Podrazumevani recepcioner odgovara na samoj stranici firme.",

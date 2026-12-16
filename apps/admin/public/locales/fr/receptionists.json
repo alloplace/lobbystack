@@ -256,7 +256,8 @@
       "default": "La réceptionniste par défaut répond pour l'entreprise, elle garde donc les heures d'ouverture de l'entreprise.",
       "defaultLink": "Les modifier dans Paramètres IA",
       "invalid": "Vérifiez le {{day}} : chaque fermeture doit suivre son ouverture, sans chevauchement.",
-      "closed": "Ouvrez-la au moins un jour, ou choisissez Les mêmes que l'entreprise. Pour qu'elle ne réponde plus, mettez-la en pause."
+      "closed": "Ouvrez-la au moins un jour, ou choisissez Les mêmes que l'entreprise. Pour qu'elle ne réponde plus, mettez-la en pause.",
+      "timeZone": "Les heures sont dans le fuseau horaire de l'entreprise, {{zone}}."
     },
     "handle": "Adresse de la page",
     "handleDefault": "La réceptionniste par défaut répond sur la page de l'entreprise elle-même.",
