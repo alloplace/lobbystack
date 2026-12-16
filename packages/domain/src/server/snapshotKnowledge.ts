@@ -119,11 +119,16 @@ export function snapshotBusinessAddress(page: typeof businessPublicProfiles.$inf
   return { businessAddress: { line1: page.addressLine1, line2: page.addressLine2, city: page.city, region: page.region, postalCode: page.postalCode, countryCode: page.countryCode } };
 }
 
+/** A receptionist's page while the business page is published: the business page for the default receptionist, a handle under it for another; undefined otherwise. */
+export function receptionistPageUrlOf(row: { isDefault: boolean; handle: string | null }, publicPageUrl: string | undefined): string | undefined {
+  if (!publicPageUrl) return undefined;
+  return row.isDefault ? publicPageUrl : row.handle ? `${publicPageUrl}/${row.handle}` : undefined;
+}
+
 /** A receptionist as the snapshot keeps it, its instructions written out as calls read them, with its own location when it has one. */
 export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: string; timezone: string; publicPageUrl?: string | undefined; snippetIds: string[]; surveyId?: string | undefined; infoPackageIds?: string[] | undefined; location?: ReceptionistLocationFields | undefined }): SnapshotReceptionist {
   const locale = normalizeRuntimeLocale(row.locale);
-  // The default receptionist's page is the business page; another's is a handle under it.
-  const pageUrl = input.publicPageUrl ? (row.isDefault ? input.publicPageUrl : row.handle ? `${input.publicPageUrl}/${row.handle}` : undefined) : undefined;
+  const pageUrl = receptionistPageUrlOf(row, input.publicPageUrl);
   return {
     id: row.id,
     name: row.name,

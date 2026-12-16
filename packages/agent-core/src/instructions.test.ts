@@ -671,6 +671,33 @@ describe("several receptionists", () => {
     expect(receptionistGuidance(oneMore, "voice")).toContain("The business has 1 more receptionist, which its page lists.");
   });
 
+  it("finds the rest with findReceptionists: the chat and the call's backend use it, and GPT-Live hands the search to the backend", () => {
+    const many: BusinessContextSnapshot = {
+      ...stored,
+      receptionists: [
+        stored.receptionists![0]!,
+        ...Array.from({ length: 15 }, (_, index) => receptionist(`00000000-0000-4000-8000-${String(index + 100).padStart(12, "0")}`, `Store ${index + 1}`, { order: index + 1, description: `Store number ${index + 1}.` })),
+      ],
+    };
+    const view = snapshotForReceptionist(many, frontDeskId);
+    const find = "When someone asks for a receptionist the list above doesn't name, or for one by where it is or what it helps with, find it with findReceptionists before you say the business has none.";
+    expect(receptionistGuidance(view, "web_chat")).toContain(find);
+    expect(receptionistGuidance(view, "voice")).toContain(find);
+    const live = receptionistGuidance(view, "voice", "live");
+    expect(live).toContain("When the caller asks for a receptionist the list above doesn't name, or for one by where it is or what it helps with, delegate to the backend, which can find it.");
+    expect(live).not.toContain("findReceptionists");
+    expect(buildLiveInstructions(view, callStart)).toContain("- Other receptionists: find one of the business's receptionists that isn't named above, by name, place or what it helps with.");
+    // Where receptionists are listings, the lines speak of listings and what buyers ask for.
+    const listings = snapshotForReceptionist(many, frontDeskId, { listings: true });
+    expect(receptionistGuidance(listings, "web_chat")).toContain("When someone asks for a listing the list above doesn't name, or for one by its street, city, price or rooms, find it with findReceptionists before you say the business has none.");
+    expect(receptionistGuidance(listings, "voice", "live")).toContain("When the caller asks for a listing the list above doesn't name, or for one by its street, city, price or rooms, delegate to the backend, which can find it.");
+    expect(buildLiveInstructions(listings, callStart)).toContain("- Other listings: find another of the business's listings that isn't named above,");
+    // With every receptionist named, there is nothing to find.
+    const few = snapshotForReceptionist(stored, frontDeskId);
+    expect(receptionistGuidance(few, "web_chat")).not.toContain("findReceptionists");
+    expect(buildLiveInstructions(few, callStart)).not.toContain("- Other receptionists:");
+  });
+
   it("keeps names and descriptions to one line each, so a description can't add lines of its own", () => {
     const view = snapshotForReceptionist({
       ...stored,

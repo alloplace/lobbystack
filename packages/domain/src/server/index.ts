@@ -69,6 +69,7 @@ export * from "./oauth";
 export * from "./receptionistActions";
 export * from "./receptionistInput";
 export * from "./receptionistLocations";
+export * from "./receptionistSearch";
 export * from "./receptionistProfile";
 export * from "./receptionists";
 export * from "./receptionistEntryPoints";

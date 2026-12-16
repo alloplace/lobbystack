@@ -33,6 +33,7 @@ import { z } from "zod";
 
 import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
 import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
+import { createReceptionistSearchTools } from "./receptionistSearch";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
 
 /** Where the conversation happens. Phone calls know the caller's number. */
@@ -602,6 +603,8 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // A website chat that runs a survey saves each answer as the visitor gives it.
   if (channel === "web_chat" && context.surveyChat) Object.assign(tools, createSurveyChatTools({ domain, businessId, conversationId, chat: context.surveyChat }));
   Object.assign(tools, createInfoPackageTools(context));
+  // More listed receptionists than the prompt names: the rest are found when someone asks for one.
+  Object.assign(tools, createReceptionistSearchTools(context));
 
   const callControl = context.callControl;
   const transfer = context.intakeOnly ? undefined : callControl?.transfer?.bind(callControl);

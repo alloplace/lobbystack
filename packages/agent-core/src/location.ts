@@ -64,11 +64,11 @@ function askingPrice(price: number, currency: string): string {
 }
 
 /**
- * A listing's typed details as one line: "Listing details: for sale, asking
- * price CAD 1,250,000, 2 bedrooms, 2 bathrooms, 812.5 square feet of living
- * area, built in 2016, MLS® number R0000001." Null when none is set.
+ * A listing's typed details in words: "for sale, asking price CAD 1,250,000,
+ * 2 bedrooms, 2 bathrooms, 812.5 square feet of living area, built in 2016,
+ * MLS® number R0000001". Null when none is set.
  */
-export function listingDetailsLine(details: SnapshotListingDetails | undefined): string | null {
+export function listingDetailsText(details: SnapshotListingDetails | undefined): string | null {
   if (!details) return null;
   const count = (value: number, one: string, many: string) => `${englishNumber.format(value)} ${value === 1 ? one : many}`;
   const parts = [
@@ -80,7 +80,13 @@ export function listingDetailsLine(details: SnapshotListingDetails | undefined):
     details.yearBuilt !== undefined ? `built in ${details.yearBuilt}` : null,
     details.listingId?.trim() ? `MLS® number ${details.listingId.trim().replace(/\s+/g, " ")}` : null,
   ].filter(Boolean);
-  return parts.length ? `Listing details: ${parts.join(", ")}.` : null;
+  return parts.length ? parts.join(", ") : null;
+}
+
+/** A listing's typed details as the prompt's line: "Listing details: for sale, asking price CAD 1,250,000, ...". Null when none is set. */
+export function listingDetailsLine(details: SnapshotListingDetails | undefined): string | null {
+  const text = listingDetailsText(details);
+  return text ? `Listing details: ${text}.` : null;
 }
 
 /** The view's Listing details line, when its own location has details. */
