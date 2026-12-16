@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { auditLogs, businessPublicProfiles, enqueueOutbox, receptionistLocations, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, listingAddressIssue, locationAddress, locationAddressKey, locationPlace, RECEPTIONIST_LOCATION_FIELDS, receptionistsAreListings, type ArchivedReceptionist, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
+import { isUuid, listingAddressIssue, locationAddress, locationAddressKey, locationFromSignUpAddress, locationPlace, RECEPTIONIST_LOCATION_FIELDS, receptionistsAreListings, type ArchivedReceptionist, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
 
 import { receptionistLocationIssues, receptionistLocationRefusal } from "./receptionistInput";
 import { failure } from "./requestHelpers";
@@ -210,6 +210,39 @@ export async function deleteReceptionistLocationInTransaction(
     payload: {},
   });
   if (input.snapshot !== false) await queueSnapshotRefresh(tx, businessId, receptionist.id, "receptionist_location_removed");
+  return true;
+}
+
+/**
+ * Where receptionists are listings (`listings`, the brand's by default), the
+ * address typed on the first sign-up step, which fork PR #311 saves as the
+ * business page's (a street line, a postal code and a country), becomes the
+ * first listing's own location too (decision 4), so no listing borrows the
+ * business address; from then on each is edited on its own. Only into the
+ * default receptionist, and only while it has no location. Parts the location
+ * rules refuse are left out, and an address with no place left copies
+ * nothing, so the step never fails on it (locationFromSignUpAddress). Whether
+ * it saved a location. Fork PR #311 calls it after saving the address; until
+ * that PR is on this branch, nothing does.
+ */
+export async function copySignUpAddressToFirstListingInTransaction(
+  tx: DatabaseTransaction,
+  input: { businessId: string; actorUserId: string | null; address: { line1?: string | null; postalCode?: string | null; countryCode?: string | null }; listings?: boolean },
+): Promise<boolean> {
+  if (!(input.listings ?? receptionistsAreListings())) return false;
+  const location = locationFromSignUpAddress(input.address);
+  if (!location) return false;
+  // Held until the save, so a location saved meanwhile isn't overwritten.
+  const [first] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles)
+    .where(and(eq(receptionistProfiles.businessId, input.businessId), eq(receptionistProfiles.isDefault, true), isNull(receptionistProfiles.archivedAt)))
+    .limit(1)
+    .for("update");
+  if (!first) return false;
+  const [kept] = await tx.select({ receptionistId: receptionistLocations.receptionistId }).from(receptionistLocations)
+    .where(and(eq(receptionistLocations.businessId, input.businessId), eq(receptionistLocations.receptionistId, first.id)))
+    .limit(1);
+  if (kept) return false;
+  await saveReceptionistLocationInTransaction(tx, { businessId: input.businessId, actorUserId: input.actorUserId, receptionistId: first.id, patch: location });
   return true;
 }
 

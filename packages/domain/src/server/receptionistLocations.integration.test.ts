@@ -23,6 +23,7 @@ import { snapshotForReceptionist } from "../snapshot";
 import { refreshBusinessSnapshot } from "./knowledge";
 import {
   businessPageAddressInTransaction,
+  copySignUpAddressToFirstListingInTransaction,
   deleteReceptionistLocationInTransaction,
   loadReceptionistLocationInTransaction,
   loadReceptionistLocationsInTransaction,
@@ -380,6 +381,35 @@ describe.skipIf(!client)("the business address snapshot refresh (migration 0179)
       expect(await queued(current.businessId)).toEqual([]);
       expect(await queued(unpublished.businessId)).toEqual([]);
       expect(await queued(countryOnly.businessId)).toEqual([]);
+    });
+  });
+});
+
+describe.skipIf(!client)("the sign-up address copied into the first listing (fork PR #311)", () => {
+  it("copies the street line, postal code and country into the default listing where receptionists are listings, while it has none", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: { line1: "1504-100 Sample Street", postalCode: "v6c0a1", countryCode: "CA" }, listings: true })).toBe(true);
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId })).toMatchObject({ unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: null, stateOrProvince: null, postalCode: "V6C 0A1", countryCode: "CA", summary: null });
+      expect(await auditRows(tx, businessId, "receptionist.location_saved")).toEqual([{ actorUserId: userId, entityId: frontDeskId, payload: { created: true, fields: ["countryCode", "postalCode", "streetName", "streetNumber", "unitNumber"] } }]);
+      expect(await snapshotRefreshes(tx, businessId)).toContain("receptionist_location_saved");
+
+      // From then on each is edited on its own: the step saved again leaves the listing's location as it is.
+      await asOwner(tx, { userId, businessId });
+      expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: { line1: "22 Other Road", postalCode: null, countryCode: "CA" }, listings: true })).toBe(false);
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId })).toMatchObject({ streetName: "Sample Street", postalCode: "V6C 0A1" });
+    });
+  });
+
+  it("copies nothing where receptionists aren't listings, or when the step gave no place", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: { line1: "100 Sample Street", postalCode: "V6C 0A1", countryCode: "CA" }, listings: false })).toBe(false);
+      expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: { line1: null, postalCode: null, countryCode: "CA" }, listings: true })).toBe(false);
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId })).toBeNull();
+      expect(await auditRows(tx, businessId, "receptionist.location_saved")).toEqual([]);
     });
   });
 });

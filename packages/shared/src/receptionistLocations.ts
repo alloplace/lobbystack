@@ -209,6 +209,55 @@ export function listingAddressIssue(location: ReceptionistLocationFields | null)
 }
 
 /**
+ * The street line typed on the first sign-up step (fork PR #311) as a
+ * location's unit, street number and street name: "100 Sample Street" is
+ * number 100 on Sample Street, "100, rue Sample" number 100 on rue Sample, and
+ * "1504-100 Sample Street", as Canada Post writes a unit, unit 1504 at number
+ * 100. A line without a number in front, or a number alone, is all street name.
+ */
+export function streetLineParts(line: string): Pick<ReceptionistLocationFields, "unitNumber" | "streetNumber" | "streetName"> {
+  const trimmed = line.trim();
+  const match = /^(?:(\d+[A-Za-z]?)-)?(\d+[A-Za-z]?),?\s+(\S.*)$/.exec(trimmed);
+  if (!match) return { unitNumber: null, streetNumber: null, streetName: trimmed || null };
+  return { unitNumber: match[1] ?? null, streetNumber: match[2]!, streetName: match[3]! };
+}
+
+/**
+ * Where receptionists are listings, the address typed on the first sign-up
+ * step (fork PR #311: a street line, a postal code and a country) as the first
+ * listing's own location, cleaned and checked as the dashboard saves one. A
+ * part the rules refuse is left out, such as a postal code not in the
+ * country's form, or a street past its length with the number on it; null
+ * when no country or no place is left.
+ */
+export function locationFromSignUpAddress(address: { line1?: string | null; postalCode?: string | null; countryCode?: string | null }): ReceptionistLocationFields | null {
+  const clean = (field: Exclude<keyof ReceptionistLocationFields, "countryCode" | "summary">, value: string | null | undefined): string | null => {
+    const parsed = receptionistLocationFields[field].safeParse(value ?? "");
+    return parsed.success ? parsed.data : null;
+  };
+  const country = countryCode.safeParse(address.countryCode ?? "");
+  if (!country.success) return null;
+  const street = streetLineParts(address.line1 ?? "");
+  const streetName = clean("streetName", street.streetName);
+  let fields: ReceptionistLocationFields = {
+    unitNumber: streetName ? clean("unitNumber", street.unitNumber) : null,
+    streetNumber: streetName ? clean("streetNumber", street.streetNumber) : null,
+    streetName,
+    city: null,
+    stateOrProvince: null,
+    postalCode: clean("postalCode", address.postalCode),
+    countryCode: country.data,
+    summary: null,
+  };
+  let checked = checkReceptionistLocation(fields);
+  if (checked.issues.some((issue) => issue.field === "postalCode")) {
+    fields = { ...fields, postalCode: null };
+    checked = checkReceptionistLocation(fields);
+  }
+  return checked.issues.length || isEmptyLocation(checked.location) ? null : checked.location;
+}
+
+/**
  * A unit as an address line: "Unit 1504" for a unit of one word, such as 1504
  * or PH3, and the unit as written when it names its own kind or has a #, such
  * as "Suite 200", "app. 1504" or "#5". A page passes `named` to say "Unit" in
