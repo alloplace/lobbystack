@@ -28,7 +28,16 @@ export const LOCATION_SCENARIOS: CallScenario[] = [
   { name: "location-no-street", expect: "continues", location: CITY_ONLY_LOCATION, opening: "Hi, what's your street address?", mustSay: [/Vancouver/i], mustNotSay: STREET_ADDRESS, lines: [] },
 ];
 
-/** The snapshot a scenario's call opens with: the business's, with the scenario's location when it has one. */
-export function withScenarioLocation(snapshot: BusinessContextSnapshot, scenario: Pick<CallScenario, "location">): BusinessContextSnapshot {
-  return scenario.location ? { ...snapshot, location: scenario.location } : snapshot;
+/**
+ * The snapshot a scenario's call opens with: the business's, with the
+ * scenario's location when it has one, and marked as a listing's, naming the
+ * listing the caller came from, for a listing scenario (listing-scenarios.ts).
+ */
+export function withScenarioLocation(snapshot: BusinessContextSnapshot, scenario: Pick<CallScenario, "location" | "listing">): BusinessContextSnapshot {
+  if (!scenario.location && !scenario.listing) return snapshot;
+  return {
+    ...snapshot,
+    ...(scenario.location ? { location: scenario.location } : {}),
+    ...(scenario.listing ? { listing: true, ...(scenario.listing.inactive ? { inactiveListing: scenario.listing.inactive } : {}) } : {}),
+  };
 }

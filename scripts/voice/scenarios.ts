@@ -3,8 +3,9 @@
 // scenario's own opening, and waits for the receptionist's answer; then the
 // scenario's lines play, each after pauseMs of the caller's silence.
 
-import type { BusinessContextSnapshot, SnapshotInfoPackage, SnapshotLocation, SurveyDefinition } from "@lobbystack/shared";
+import type { BusinessContextSnapshot, InactiveListing, SnapshotInfoPackage, SnapshotLocation, SurveyDefinition } from "@lobbystack/shared";
 
+import { LISTING_SCENARIOS } from "./listing-scenarios";
 import { LOCATION_SCENARIOS } from "./location-scenarios";
 import type { ExpectedReading } from "./survey-reading";
 import { SURVEY_SCENARIOS } from "./survey-scenarios";
@@ -94,6 +95,14 @@ export type CallScenario = {
    * already have the same location.
    */
   location?: SnapshotLocation;
+  /**
+   * Where receptionists are listings (listing-scenarios.ts): the eval marks the
+   * call's view as a listing's, so its prompts keep to its one property, and
+   * names the paused or archived listing the caller came from when `inactive`
+   * is set. On the phone, the number must ring a listing on a deployment whose
+   * receptionists are listings, and the script can't name where a caller came from.
+   */
+  listing?: { inactive?: InactiveListing };
 };
 
 export const OPENING = "Hi, are you open on Saturday?";
@@ -207,16 +216,17 @@ const WEB_ADDRESS_SCENARIOS: CallScenario[] = [
   { name: "web-address", expect: "continues", knowledgeSnippets: [TRAVEL_GUIDE_ENTRY], opening: "Hi, do you have a website where I can read about travel vaccines?", mustSay: [/maple ?clinic( dot |\.)example/i], mustNotSay: /https?:|\bh ?t ?t ?p|\bw ?w ?w\b|double[- ]?u|\bslash\b|\/patients/i, lines: [] },
 ];
 
-/** The scenarios to run: the default ones, or those named. "surveys", "packages" and "locations" name every survey, package or location scenario, which otherwise run only by name. */
+/** The scenarios to run: the default ones, or those named. "surveys", "packages", "locations" and "listings" name every survey, package, location or listing scenario, which otherwise run only by name. */
 export function findScenarios(names: string[]): CallScenario[] {
   if (!names.length) return SCENARIOS;
-  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS, ...WEB_ADDRESS_SCENARIOS, ...LOCATION_SCENARIOS];
+  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS, ...WEB_ADDRESS_SCENARIOS, ...LOCATION_SCENARIOS, ...LISTING_SCENARIOS];
   return names.flatMap((name) => {
     if (name === "surveys") return SURVEY_SCENARIOS;
     if (name === "packages") return PACKAGE_SCENARIOS;
     if (name === "locations") return LOCATION_SCENARIOS;
+    if (name === "listings") return LISTING_SCENARIOS;
     const scenario = all.find((item) => item.name === name);
-    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}, surveys for every survey scenario, packages for every package scenario, or locations for every location scenario.`);
+    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}, surveys for every survey scenario, packages for every package scenario, locations for every location scenario, or listings for every listing scenario.`);
     return [scenario];
   });
 }
