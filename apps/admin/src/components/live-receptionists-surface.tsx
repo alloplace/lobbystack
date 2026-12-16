@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { locationAddress, locationPlace, receptionistPagePath, receptionistsAreListings, runtimeLocaleEndonyms, type HoursWindow, type ReceptionistUpgrade } from "@lobbystack/shared";
+import { locationAddress, locationPlace, receptionistPagePath, receptionistsAreListings, runtimeLocaleEndonyms, type HoursWindow, type ReceptionistLocationFields, type ReceptionistUpgrade } from "@lobbystack/shared";
 
 import { useBusinessHours } from "@/components/business-hours-section";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
@@ -25,7 +25,7 @@ import { receptionistsQueryKey, useReceptionistChoices, type ReceptionistOption 
 import { ReceptionistEditor, type EditableReceptionist, type ReceptionistEditorValues } from "./receptionists/receptionist-editor";
 import { receptionistErrorMessage, receptionistLimitMessage, receptionistLocationRefusal, type ReceptionistAction } from "./receptionists/receptionist-errors";
 import { sameHours } from "./receptionists/receptionist-hours-section";
-import { sameLocation, type ReceptionistLocationRow } from "./receptionists/receptionist-location-section";
+import { locationChange, type ReceptionistLocationRow } from "./receptionists/receptionist-location-section";
 import { Badge } from "./ui/badge";
 import { Button, buttonVariants } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -91,18 +91,22 @@ export function receptionistListUrl(businessId: string, filters: ReceptionistLis
   return `/api/receptionists?${query.toString()}`;
 }
 
+/** What PATCH /api/receptionists/[id] is sent: the fields an edit changed, and of the location only its changed fields. */
+export type ReceptionistIdentityChange = Partial<Omit<ReceptionistEditorValues, "location">> & { location?: Partial<ReceptionistLocationFields> | null };
+
 /**
- * What the editor's values change on the receptionist being edited: its whole
- * location if any of it changed, and its whole week of opening hours, or null
- * for the business's, if they changed. The default one keeps its page,
- * language, listing and the business's hours.
+ * What the editor's values change on the receptionist being edited: the
+ * location's changed fields, or null to remove it (locationChange), and its
+ * whole week of opening hours, or null for the business's, if they changed.
+ * The default one keeps its page, language, listing and the business's hours.
  */
-export function receptionistIdentityPatch(editing: EditableReceptionist, values: ReceptionistEditorValues): Partial<ReceptionistEditorValues> {
-  const patch: Partial<ReceptionistEditorValues> = {};
+export function receptionistIdentityPatch(editing: EditableReceptionist, values: ReceptionistEditorValues): ReceptionistIdentityChange {
+  const patch: ReceptionistIdentityChange = {};
   if (values.name !== editing.name) patch.name = values.name;
   if (values.description !== editing.description) patch.description = values.description;
   if (values.knowledgeScope !== editing.knowledgeScope) patch.knowledgeScope = values.knowledgeScope;
-  if (!sameLocation(editing.location, values.location)) patch.location = values.location;
+  const location = locationChange(editing.location, values.location);
+  if (location !== undefined) patch.location = location;
   if (!editing.isDefault) {
     // An emptied page address keeps the one it has.
     if (values.handle && values.handle !== editing.handle) patch.handle = values.handle;

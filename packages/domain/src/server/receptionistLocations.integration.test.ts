@@ -374,6 +374,17 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       expect((await auditRows(tx, businessId, "receptionist.updated")).map((row) => row.payload)).toEqual([{ fields: ["name"] }]);
       expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated", "receptionist_updated", "receptionist_updated"]);
 
+      // An edit sends only the fields it changed, which merge into the stored ones: a summary changed elsewhere since stays, and the merged whole is checked and spelled.
+      await asOwner(tx, { userId, businessId });
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: whole } });
+      await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { summary: "Sold." } });
+      await asOwner(tx, { userId, businessId });
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: { postalCode: "v5k 1a1" } } });
+      await asOwner(tx, { userId, businessId });
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: showing.id })).toMatchObject({ streetNumber: "22", streetName: "Other Road", postalCode: "V5K 1A1", summary: "Sold." });
+      expect(await refusal(tx, (inner) => updateReceptionistInTransaction(inner, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: { streetName: null } } })))
+        .toMatchObject({ status: 400, code: "location_street_parts" });
+
       // A location the checks refuse undoes the whole add.
       await asOwner(tx, { userId, businessId });
       const refused = await refusal(tx, (inner) => createReceptionistInTransaction(inner, { businessId, actorUserId: userId, receptionist: { name: "Bad address", location: { streetNumber: "5", city: "Vancouver", countryCode: "CA" } } }));

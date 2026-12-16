@@ -75,6 +75,13 @@ describe("readReceptionistCreateInput", () => {
 });
 
 describe("readReceptionistIdentityPatch", () => {
+  // The dialog sends a location's changed fields, so a change made elsewhere since it opened stays (saveReceptionistLocationInTransaction merges).
+  it("keeps only the location fields sent, null for a cleared one, and null to remove it", () => {
+    expect(readReceptionistIdentityPatch({ location: { summary: "Next door.", postalCode: null } })).toEqual({ location: { summary: "Next door.", postalCode: null } });
+    expect(readReceptionistIdentityPatch({ location: null })).toEqual({ location: null });
+    expect(refusal(() => readReceptionistIdentityPatch({ location: { city: 5 } }))).toMatchObject({ status: 400, code: "invalid_location" });
+  });
+
   it("keeps only the fields sent", () => {
     expect(readReceptionistIdentityPatch({ listed: true })).toEqual({ listed: true });
     expect(readReceptionistIdentityPatch({ name: " Yaletown ", description: "", handle: "Yaletown", locale: null, knowledgeScope: "all" }))
@@ -157,13 +164,13 @@ describe("receptionistLocationIssues", () => {
     expect(receptionistLocationIssues({ ...stored, summary: chinese }).issues).toEqual([expect.objectContaining({ field: "summary", code: "summary_tokens" })]);
   });
 
-  it("reads a create or a change with its location", () => {
+  it("reads a create's whole location, and a change's fields as sent, which the save merges and checks", () => {
     expect(readReceptionistCreateInput({ name: "100 Sample Street", location: section })).toEqual({ name: "100 Sample Street", location: stored });
     expect(readReceptionistCreateInput({ name: "100 Sample Street", location: null })).toEqual({ name: "100 Sample Street", location: null });
-    // A location alone is a change.
+    expect(refusal(() => readReceptionistCreateInput({ name: "100 Sample Street", location: { streetNumber: "100", countryCode: "CA" } }))).toMatchObject({ status: 400, code: "location_street_parts" });
+    // A location alone is a change; a street number alone may join the stored street.
     expect(readReceptionistIdentityPatch({ location: null })).toEqual({ location: null });
-    expect(readReceptionistIdentityPatch({ location: section })).toEqual({ location: stored });
-    expect(refusal(() => readReceptionistIdentityPatch({ location: { streetNumber: "100", countryCode: "CA" } }))).toMatchObject({ status: 400, code: "location_street_parts" });
+    expect(readReceptionistIdentityPatch({ location: { streetNumber: "100", countryCode: "CA" } })).toEqual({ location: { streetNumber: "100", countryCode: "CA" } });
   });
 });
 

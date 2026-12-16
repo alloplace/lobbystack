@@ -1,4 +1,3 @@
-import { NO_LISTING_DETAILS } from "@lobbystack/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { asJson, receptionistView } from "@/lib/receptionist-testing";
@@ -53,11 +52,19 @@ describe("changing a receptionist", () => {
     expect(fixture.options).toHaveBeenCalledWith({ minimumRole: "business_admin" });
   });
 
-  it("saves its location in the stored spelling, or removes it with null", async () => {
-    expect((await send("PATCH", { location: { streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: "bc", postalCode: "v5k 1a1", countryCode: "CA", summary: "  Corner unit.  " } })).status).toBe(200);
-    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: { unitNumber: null, streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: "BC", postalCode: "V5K 1A1", countryCode: "CA", summary: "Corner unit.", ...NO_LISTING_DETAILS } } });
+  // The save merges them into the stored location, then checks and spells the whole.
+  it("passes on only the location fields sent, tidied, or null to remove it", async () => {
+    expect((await send("PATCH", { location: { postalCode: "v5k 1a1", summary: "  Corner unit.  ", unitNumber: null } })).status).toBe(200);
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: { postalCode: "v5k 1a1", summary: "Corner unit.", unitNumber: null } } });
     expect((await send("PATCH", { location: null })).status).toBe(200);
     expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: null } });
+  });
+
+  it("passes on the save's refusal of the location it merged, coded for the field the dialog marks", async () => {
+    fixture.update.mockRejectedValue(Object.assign(new Error("Use a Canadian postal code, such as V6C 0A1."), { status: 400, code: "location_postal_code", field: "postalCode" }));
+    const response = await send("PATCH", { location: { postalCode: "12345" } });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "Use a Canadian postal code, such as V6C 0A1.", code: "location_postal_code" });
   });
 
   it("saves its own opening hours, sorted, or gives it the business's with null", async () => {
@@ -69,7 +76,7 @@ describe("changing a receptionist", () => {
     expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { hours: null } });
   });
 
-  it.each([null, {}, { name: "" }, { handle: "two words" }, { knowledgeScope: "some" }, { status: "paused" }, { location: [] }, { location: { postalCode: "12345", countryCode: "CA" } }, { hours: "weekends" }, { hours: [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 540 }] }])("refuses %j before opening a transaction", async (body) => {
+  it.each([null, {}, { name: "" }, { handle: "two words" }, { knowledgeScope: "some" }, { status: "paused" }, { location: [] }, { location: { city: 5 } }, { location: { latitude: 49.28 } }, { hours: "weekends" }, { hours: [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 540 }] }])("refuses %j before opening a transaction", async (body) => {
     expect((await send("PATCH", body)).status).toBe(400);
     expect(fixture.options).not.toHaveBeenCalled();
   });

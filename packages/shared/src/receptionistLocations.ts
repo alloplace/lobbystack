@@ -175,7 +175,8 @@ export const receptionistLocationFields = {
 /**
  * A change to a location, as the dashboard sends it: each field sent replaces
  * the stored one, null or empty clears it, and a field left out stays. The
- * dashboard sends every field; the v1 API (snake_case) may send one.
+ * dashboard's edit sends the fields it changed, and Add a receptionist every
+ * field; the v1 API (snake_case) may send one.
  */
 export const receptionistLocationPatchSchema = z.strictObject({
   unitNumber: receptionistLocationFields.unitNumber.optional(),

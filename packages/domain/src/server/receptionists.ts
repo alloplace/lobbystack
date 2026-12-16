@@ -441,7 +441,7 @@ export async function updateReceptionistInTransaction(
     if (byName) await orderByName(tx, businessId, await liveOrder(tx, businessId), locale);
     await writeAudit(tx, { businessId, actorUserId: input.actorUserId, eventType: "receptionist.updated", receptionistId: current.id, payload: { fields: Object.keys(values).sort() } });
   }
-  // The dialog sends the whole location, or null for none.
+  // The dialog sends the location fields it changed, which merge into the stored ones, or null for none.
   const located = location === undefined ? false
     : location === null ? await deleteReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, snapshot: false, listings })
       : (await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, patch: location, snapshot: false })).fields.length > 0;

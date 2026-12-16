@@ -8,6 +8,7 @@ import {
   intlLocale,
   isEmptyLocation,
   listingAddressIssue,
+  RECEPTIONIST_LOCATION_FIELDS,
   RECEPTIONIST_LOCATION_LIMITS,
   regionCodesFor,
   type ReceptionistListingDetails,
@@ -91,10 +92,17 @@ export function locationFormIssues(form: LocationFormValues, options: { listings
   return issues;
 }
 
-/** Whether two locations say the same, so an unchanged section sends nothing. */
-export function sameLocation(left: ReceptionistLocationFields | null | undefined, right: ReceptionistLocationFields | null | undefined): boolean {
-  if (!left || !right) return !left && !right;
-  return (Object.keys(right) as Array<keyof ReceptionistLocationFields>).every((field) => (left[field] ?? null) === (right[field] ?? null));
+/**
+ * What a save changes in a location: undefined when nothing, null to remove
+ * it, else the fields that differ from the saved location (null where one was
+ * cleared), or a new location's fields that have a value. The server merges
+ * them into the stored location, so a field changed elsewhere since the
+ * dialog opened, by the API or another tab, keeps its value.
+ */
+export function locationChange(saved: ReceptionistLocationFields | null | undefined, typed: ReceptionistLocationFields | null): Partial<ReceptionistLocationFields> | null | undefined {
+  if (!typed) return saved ? null : undefined;
+  const changed = RECEPTIONIST_LOCATION_FIELDS.filter((field) => (saved?.[field] ?? null) !== (typed[field] ?? null));
+  return changed.length ? Object.fromEntries(changed.map((field) => [field, typed[field] ?? null])) : undefined;
 }
 
 type Props = {
