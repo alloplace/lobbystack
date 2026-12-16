@@ -527,6 +527,16 @@ describe("a listing's details", () => {
     expect(select("Area units").value).toBe("square_meters");
   });
 
+  // Bulgaria joined the euro area on January 1, 2026.
+  it("starts a listing in the euro area, Bulgaria included, in euros and square metres", () => {
+    for (const countryCode of ["FR", "BG"]) {
+      renderEditor({ listings: true, editing: { ...located, location: { ...sampleStreet, countryCode, stateOrProvince: null, postalCode: null } } });
+      expect(select("Currency").value).toBe("EUR");
+      expect(select("Area units").value).toBe("square_meters");
+      cleanup();
+    }
+  });
+
   // Browsers from before 2022, such as Safari 15.3, can't list currencies: the dialog failed to open.
   it("offers the usual currencies, and the one saved, where the browser can't list them", () => {
     const supported = Intl.supportedValuesOf;

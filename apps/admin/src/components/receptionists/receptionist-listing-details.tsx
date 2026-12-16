@@ -38,7 +38,8 @@ const NUMBER_FIELDS = ["listPrice", "bedroomsTotal", "bathroomsTotalInteger", "l
 type NumberField = (typeof NUMBER_FIELDS)[number];
 
 // The currency listings use where the country has one people expect; elsewhere the owner chooses.
-const EURO_COUNTRIES = ["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
+// The euro area as of 2026, when Bulgaria joined.
+const EURO_COUNTRIES = ["AT", "BE", "BG", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
 const COUNTRY_CURRENCIES: Record<string, string> = {
   CA: "CAD", US: "USD", GB: "GBP", AU: "AUD", NZ: "NZD", MX: "MXN", CH: "CHF", RS: "RSD",
   ...Object.fromEntries(EURO_COUNTRIES.map((country) => [country, "EUR"])),
