@@ -28,6 +28,67 @@ export const RECEPTIONIST_LOCATION_LIMITS = {
  */
 export const RECEPTIONIST_LOCATION_SUMMARY_MAX_TOKENS = 1_000;
 
+/**
+ * A listing's status, as RESO's StandardStatus names them, in snake case:
+ * coming soon, active (for sale), active under contract (an offer accepted
+ * with conditions, still listed), pending (sold, not closed yet), closed
+ * (sold), hold, withdrawn, expired and canceled.
+ */
+export const LISTING_STANDARD_STATUSES = ["coming_soon", "active", "active_under_contract", "pending", "closed", "hold", "withdrawn", "expired", "canceled"] as const;
+export type ListingStandardStatus = (typeof LISTING_STANDARD_STATUSES)[number];
+
+/** RESO's LivingAreaUnits, in snake case. */
+export const LIVING_AREA_UNITS = ["square_feet", "square_meters"] as const;
+export type LivingAreaUnits = (typeof LIVING_AREA_UNITS)[number];
+
+/** The bounds of a listing's typed details, which the database checks again (migration 0181). */
+export const RECEPTIONIST_LISTING_LIMITS = {
+  /** numeric(14,2): under a trillion. */
+  listPrice: 999_999_999_999.99,
+  bedroomsTotal: 99,
+  bathroomsTotalInteger: 99,
+  /** numeric(10,2): under a hundred million. */
+  livingArea: 99_999_999.99,
+  yearBuilt: { min: 1_000, max: 2_100 },
+  listingId: 40,
+} as const;
+
+/**
+ * A listing's typed details, under RESO's names: the asking price with its
+ * currency, the status, bedrooms, bathrooms, the living area with its units,
+ * the year built and the listing's id on its MLS® system. Any receptionist
+ * may have them; on RealInfoBot they are its listing's. Null when unset.
+ */
+export type ReceptionistListingDetails = {
+  /** The asking price, in listPriceCurrency. Set exactly when the currency is. */
+  listPrice: number | null;
+  /** ISO 4217, such as CAD. */
+  listPriceCurrency: string | null;
+  standardStatus: ListingStandardStatus | null;
+  bedroomsTotal: number | null;
+  bathroomsTotalInteger: number | null;
+  /** In livingAreaUnits. Set exactly when the units are. */
+  livingArea: number | null;
+  livingAreaUnits: LivingAreaUnits | null;
+  yearBuilt: number | null;
+  /** The MLS® number. */
+  listingId: string | null;
+};
+
+export const LISTING_DETAIL_FIELDS = ["listPrice", "listPriceCurrency", "standardStatus", "bedroomsTotal", "bathroomsTotalInteger", "livingArea", "livingAreaUnits", "yearBuilt", "listingId"] as const satisfies ReadonlyArray<keyof ReceptionistListingDetails>;
+
+/** A location without listing details, to spread into one. */
+export const NO_LISTING_DETAILS: ReceptionistListingDetails = Object.freeze({
+  listPrice: null, listPriceCurrency: null, standardStatus: null, bedroomsTotal: null, bathroomsTotalInteger: null, livingArea: null, livingAreaUnits: null, yearBuilt: null, listingId: null,
+});
+
+/** The currencies a price can be in: three capital letters the runtime formats as a currency (ISO 4217). */
+export function isListingCurrency(code: string): boolean {
+  if (!/^[A-Z]{3}$/.test(code)) return false;
+  const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : null;
+  return known ? known.includes(code) : true;
+}
+
 const ISO_3166_COUNTRIES = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW";
 
 /**
@@ -66,9 +127,9 @@ export type ReceptionistLocationFields = {
   countryCode: string;
   /** About this location: what the receptionist's prompts read first. */
   summary: string | null;
-};
+} & ReceptionistListingDetails;
 
-export const RECEPTIONIST_LOCATION_FIELDS = ["unitNumber", "streetNumber", "streetName", "city", "stateOrProvince", "postalCode", "countryCode", "summary"] as const satisfies ReadonlyArray<keyof ReceptionistLocationFields>;
+export const RECEPTIONIST_LOCATION_FIELDS = ["unitNumber", "streetNumber", "streetName", "city", "stateOrProvince", "postalCode", "countryCode", "summary", ...LISTING_DETAIL_FIELDS] as const satisfies ReadonlyArray<keyof ReceptionistLocationFields>;
 
 const countryCode = z.string()
   .overwrite((value) => value.trim().toUpperCase())
@@ -88,6 +149,27 @@ export const receptionistLocationFields = {
   postalCode: plainTextLine(RECEPTIONIST_LOCATION_LIMITS.postalCode),
   countryCode,
   summary: plainTextParagraphs(RECEPTIONIST_LOCATION_LIMITS.summary),
+  listPrice: z.number()
+    .overwrite((value) => Math.round(value * 100) / 100)
+    .positive("Give an asking price above 0.")
+    .max(RECEPTIONIST_LISTING_LIMITS.listPrice)
+    .nullable(),
+  listPriceCurrency: z.string()
+    .overwrite((value) => value.trim().toUpperCase())
+    .refine((value) => !value || isListingCurrency(value), "Use a three-letter currency code, such as CAD.")
+    .nullable()
+    .transform((value) => value || null),
+  standardStatus: z.enum(LISTING_STANDARD_STATUSES).nullable(),
+  bedroomsTotal: z.number().int().min(0).max(RECEPTIONIST_LISTING_LIMITS.bedroomsTotal).nullable(),
+  bathroomsTotalInteger: z.number().int().min(0).max(RECEPTIONIST_LISTING_LIMITS.bathroomsTotalInteger).nullable(),
+  livingArea: z.number()
+    .overwrite((value) => Math.round(value * 100) / 100)
+    .positive("Give a living area above 0.")
+    .max(RECEPTIONIST_LISTING_LIMITS.livingArea)
+    .nullable(),
+  livingAreaUnits: z.enum(LIVING_AREA_UNITS).nullable(),
+  yearBuilt: z.number().int().min(RECEPTIONIST_LISTING_LIMITS.yearBuilt.min).max(RECEPTIONIST_LISTING_LIMITS.yearBuilt.max).nullable(),
+  listingId: plainTextLine(RECEPTIONIST_LISTING_LIMITS.listingId),
 } as const;
 
 /**
@@ -104,12 +186,21 @@ export const receptionistLocationPatchSchema = z.strictObject({
   postalCode: receptionistLocationFields.postalCode.optional(),
   countryCode: countryCode.optional(),
   summary: receptionistLocationFields.summary.optional(),
+  listPrice: receptionistLocationFields.listPrice.optional(),
+  listPriceCurrency: receptionistLocationFields.listPriceCurrency.optional(),
+  standardStatus: receptionistLocationFields.standardStatus.optional(),
+  bedroomsTotal: receptionistLocationFields.bedroomsTotal.optional(),
+  bathroomsTotalInteger: receptionistLocationFields.bathroomsTotalInteger.optional(),
+  livingArea: receptionistLocationFields.livingArea.optional(),
+  livingAreaUnits: receptionistLocationFields.livingAreaUnits.optional(),
+  yearBuilt: receptionistLocationFields.yearBuilt.optional(),
+  listingId: receptionistLocationFields.listingId.optional(),
 });
 
 export type ReceptionistLocationPatch = z.output<typeof receptionistLocationPatchSchema>;
 
 /** Why a location can't be saved, for the field the dashboard marks. */
-export type ReceptionistLocationIssueCode = "country" | "ungrounded" | "street_parts" | "region" | "postal_code" | "summary_tokens" | "listing_address";
+export type ReceptionistLocationIssueCode = "country" | "ungrounded" | "street_parts" | "region" | "postal_code" | "summary_tokens" | "listing_address" | "price_currency" | "area_units";
 
 export type ReceptionistLocationIssue = { field: keyof ReceptionistLocationFields; code: ReceptionistLocationIssueCode; message: string };
 
@@ -122,6 +213,8 @@ const LOCATION_ISSUE_FIELDS: Record<ReceptionistLocationIssueCode, keyof Recepti
   postal_code: "postalCode",
   summary_tokens: "summary",
   listing_address: "streetName",
+  price_currency: "listPriceCurrency",
+  area_units: "livingAreaUnits",
 };
 
 /** Reads a refusal's location_<issue> code back as the issue and the field it names, so the dashboard can mark that field; null for any other code. */
@@ -152,9 +245,11 @@ export function normalizeLocationPostalCode(postalCode: string, countryCode: str
  * A location in its stored spelling, with what keeps it from being saved: a
  * country from the list; a street, a city or a postal code; a unit or street
  * number only with a street; in Canada and the United States a province or
- * state from the list and a postal code in the country's form. Fields come in
- * cleaned (receptionistLocationFields); the summary's tokens are checked by
- * the caller, which has the knowledge search's estimate.
+ * state from the list and a postal code in the country's form; a price with
+ * its currency and an area with its units, where a currency or units left
+ * without one are dropped, so clearing a price clears its currency. Fields
+ * come in cleaned (receptionistLocationFields); the summary's tokens are
+ * checked by the caller, which has the knowledge search's estimate.
  */
 export function checkReceptionistLocation(fields: ReceptionistLocationFields): { location: ReceptionistLocationFields; issues: ReceptionistLocationIssue[] } {
   const country = fields.countryCode.trim().toUpperCase();
@@ -164,6 +259,8 @@ export function checkReceptionistLocation(fields: ReceptionistLocationFields): {
     countryCode: country,
     stateOrProvince: fields.stateOrProvince && regions ? fields.stateOrProvince.trim().toUpperCase() : fields.stateOrProvince,
     postalCode: fields.postalCode ? normalizeLocationPostalCode(fields.postalCode, country) : null,
+    listPriceCurrency: fields.listPrice === null ? null : fields.listPriceCurrency?.trim().toUpperCase() || null,
+    livingAreaUnits: fields.livingArea === null ? null : fields.livingAreaUnits,
   };
   const issues: ReceptionistLocationIssue[] = [];
   if (!LOCATION_COUNTRY_CODES.has(country)) issues.push({ field: "countryCode", code: "country", message: "Choose a country from the list, as a two-letter code such as CA." });
@@ -175,12 +272,16 @@ export function checkReceptionistLocation(fields: ReceptionistLocationFields): {
   }
   if (country === "CA" && location.postalCode && !/^[A-Z]\d[A-Z] \d[A-Z]\d$/.test(location.postalCode)) issues.push({ field: "postalCode", code: "postal_code", message: "Use a Canadian postal code, such as V6C 0A1." });
   if (country === "US" && location.postalCode && !/^\d{5}(?:-\d{4})?$/.test(location.postalCode)) issues.push({ field: "postalCode", code: "postal_code", message: "Use a ZIP code, such as 98101 or 98101-1234." });
+  if (location.listPrice !== null && !location.listPriceCurrency) issues.push({ field: "listPriceCurrency", code: "price_currency", message: "Choose the asking price's currency, such as CAD." });
+  else if (location.listPriceCurrency && !isListingCurrency(location.listPriceCurrency)) issues.push({ field: "listPriceCurrency", code: "price_currency", message: "Use a three-letter currency code, such as CAD." });
+  if (location.livingArea !== null && !location.livingAreaUnits) issues.push({ field: "livingAreaUnits", code: "area_units", message: "Choose square feet or square metres for the living area." });
   return { location, issues };
 }
 
-/** Whether a location says nothing: no address part and no summary. The country alone is a default, not a place. */
-export function isEmptyLocation(fields: { [Field in Exclude<keyof ReceptionistLocationFields, "countryCode">]?: string | null | undefined }): boolean {
-  return !fields.unitNumber && !fields.streetNumber && !fields.streetName && !fields.city && !fields.stateOrProvince && !fields.postalCode && !fields.summary;
+/** Whether a location says nothing: no address part, no summary and no listing detail. The country alone is a default, not a place. */
+export function isEmptyLocation(fields: { [Field in Exclude<keyof ReceptionistLocationFields, "countryCode">]?: ReceptionistLocationFields[Field] | undefined }): boolean {
+  return !fields.unitNumber && !fields.streetNumber && !fields.streetName && !fields.city && !fields.stateOrProvince && !fields.postalCode && !fields.summary
+    && LISTING_DETAIL_FIELDS.every((field) => fields[field] === null || fields[field] === undefined);
 }
 
 /**
@@ -232,7 +333,7 @@ export function streetLineParts(line: string): Pick<ReceptionistLocationFields, 
  * when no country or no place is left.
  */
 export function locationFromSignUpAddress(address: { line1?: string | null; postalCode?: string | null; countryCode?: string | null }): ReceptionistLocationFields | null {
-  const clean = (field: Exclude<keyof ReceptionistLocationFields, "countryCode" | "summary">, value: string | null | undefined): string | null => {
+  const clean = (field: "unitNumber" | "streetNumber" | "streetName" | "postalCode", value: string | null | undefined): string | null => {
     const parsed = receptionistLocationFields[field].safeParse(value ?? "");
     return parsed.success ? parsed.data : null;
   };
@@ -249,6 +350,7 @@ export function locationFromSignUpAddress(address: { line1?: string | null; post
     postalCode: clean("postalCode", address.postalCode),
     countryCode: country.data,
     summary: null,
+    ...NO_LISTING_DETAILS,
   };
   let checked = checkReceptionistLocation(fields);
   if (checked.issues.some((issue) => issue.field === "postalCode")) {
@@ -288,9 +390,28 @@ export function locationPlace(address: Pick<PublicProfileAddress, "line1" | "cit
   return [address.line1, address.city].filter(Boolean).join(", ") || address.postalCode || null;
 }
 
-/** Where a receptionist is, as the business snapshot keeps it: the address in the business page's shape, and its summary. */
+/** A listing's details as the snapshot keeps them: only the ones set, a price with its currency and an area with its units. */
+export type SnapshotListingDetails = { [Field in keyof ReceptionistListingDetails]?: NonNullable<ReceptionistListingDetails[Field]> };
+
+/** Where a receptionist is, as the business snapshot keeps it: the address in the business page's shape, its summary and its listing details. */
 export type SnapshotLocation = {
   address: PublicProfileAddress;
   /** About this location. Only a receptionist's own location has one. */
   summary?: string;
+  /** Listing details. Only a receptionist's own location has them, when any is set. */
+  listing?: SnapshotListingDetails;
 };
+
+/** A location's listing details for the snapshot: the ones set, a price only with its currency and an area only with its units; undefined when none is. */
+export function listingDetailsOf(fields: ReceptionistListingDetails): SnapshotListingDetails | undefined {
+  const details: SnapshotListingDetails = {
+    ...(fields.listPrice !== null && fields.listPriceCurrency ? { listPrice: fields.listPrice, listPriceCurrency: fields.listPriceCurrency } : {}),
+    ...(fields.standardStatus ? { standardStatus: fields.standardStatus } : {}),
+    ...(fields.bedroomsTotal !== null ? { bedroomsTotal: fields.bedroomsTotal } : {}),
+    ...(fields.bathroomsTotalInteger !== null ? { bathroomsTotalInteger: fields.bathroomsTotalInteger } : {}),
+    ...(fields.livingArea !== null && fields.livingAreaUnits ? { livingArea: fields.livingArea, livingAreaUnits: fields.livingAreaUnits } : {}),
+    ...(fields.yearBuilt !== null ? { yearBuilt: fields.yearBuilt } : {}),
+    ...(fields.listingId ? { listingId: fields.listingId } : {}),
+  };
+  return Object.keys(details).length ? details : undefined;
+}

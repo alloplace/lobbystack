@@ -6,7 +6,7 @@ import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ReceptionistUpgrade } from "@lobbystack/shared";
+import { NO_LISTING_DETAILS, type ReceptionistUpgrade } from "@lobbystack/shared";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const navigation = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn(), push: vi.fn() }));
@@ -49,7 +49,7 @@ const FRONT_DESK = row(1, "Front desk", { isDefault: true, handle: null, knowled
 const SALES = row(2, "Sales", { description: "New bikes and test rides", entryLinks: 2 });
 const REPAIRS = row(3, "Repairs", { status: "paused", listed: false, locale: "fr" });
 const SHOP = [FRONT_DESK, SALES, REPAIRS];
-const SAMPLE_STREET = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null, updatedAt: "2026-12-01T18:30:00.000Z" };
+const SAMPLE_STREET = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null, ...NO_LISTING_DETAILS, updatedAt: "2026-12-01T18:30:00.000Z" };
 
 // upgrade is "plan" unless the test says otherwise.
 type Plan = { limit: number; cap?: number; plan?: string; upgrade?: ReceptionistUpgrade };
@@ -305,7 +305,7 @@ describe("adding and changing receptionists", () => {
     await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Rentals added."));
     expect(requests("POST", "/api/receptionists")[0]!.body).toMatchObject({
       name: "Rentals",
-      location: { unitNumber: null, streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null },
+      location: { unitNumber: null, streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null, ...NO_LISTING_DETAILS },
     });
   });
 

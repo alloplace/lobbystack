@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { MAX_RECEPTIONISTS_PER_REQUEST, RECEPTIONIST_DESCRIPTION_MAX_LENGTH, RECEPTIONIST_HANDLE_MAX_LENGTH, RECEPTIONIST_NAME_MAX_LENGTH } from "@lobbystack/shared";
+import { MAX_RECEPTIONISTS_PER_REQUEST, NO_LISTING_DETAILS, RECEPTIONIST_DESCRIPTION_MAX_LENGTH, RECEPTIONIST_HANDLE_MAX_LENGTH, RECEPTIONIST_NAME_MAX_LENGTH } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
 import { countKnowledgeTokens } from "../knowledgeRanking";
@@ -97,7 +97,7 @@ describe("readReceptionistIdentityPatch", () => {
 
 // A made-up listing, as the dialog's Location section sends it.
 const section = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "bc", postalCode: "v6c0a1", countryCode: "ca", summary: "For sale, asking $1,299,000.\n\nTwo bedrooms." };
-const stored = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "For sale, asking $1,299,000.\n\nTwo bedrooms." };
+const stored = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "For sale, asking $1,299,000.\n\nTwo bedrooms.", ...NO_LISTING_DETAILS };
 
 describe("readReceptionistLocation", () => {
   it("reads the dialog's section in its stored spelling", () => {
@@ -105,7 +105,7 @@ describe("readReceptionistLocation", () => {
   });
 
   it("clears what the section leaves out, so it replaces the stored location", () => {
-    expect(readReceptionistLocation({ city: " Vancouver ", countryCode: "CA" })).toEqual({ unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null });
+    expect(readReceptionistLocation({ city: " Vancouver ", countryCode: "CA" })).toEqual({ unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null, ...NO_LISTING_DETAILS });
   });
 
   it("reads null, an empty section and a country alone as no location", () => {
@@ -115,7 +115,7 @@ describe("readReceptionistLocation", () => {
   });
 
   it("leaves the country to the save when the section has none, which then takes the business page's", () => {
-    expect(readReceptionistLocation({ postalCode: "V6C 0A1" })).toEqual({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: "V6C 0A1", summary: null });
+    expect(readReceptionistLocation({ postalCode: "V6C 0A1" })).toEqual({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: "V6C 0A1", summary: null, ...NO_LISTING_DETAILS });
   });
 
   it.each([
@@ -125,6 +125,8 @@ describe("readReceptionistLocation", () => {
     ["a province that isn't one", { city: "Vancouver", stateOrProvince: "British Columbia", countryCode: "CA" }, "location_region"],
     ["a ZIP code in Canada", { city: "Vancouver", postalCode: "98101", countryCode: "CA" }, "location_postal_code"],
     ["a field that isn't text", { city: 5, countryCode: "CA" }, "invalid_location"],
+    ["a price without its currency", { city: "Vancouver", countryCode: "CA", listPrice: 950_000 }, "location_price_currency"],
+    ["a price typed as text", { city: "Vancouver", countryCode: "CA", listPrice: "950000", listPriceCurrency: "CAD" }, "invalid_location"],
     ["a field it doesn't know", { city: "Vancouver", countryCode: "CA", latitude: 49.28 }, "invalid_location"],
     ["a list", [], "invalid_location"],
   ])("refuses %s", (_case, value, code) => {

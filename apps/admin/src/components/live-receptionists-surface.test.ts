@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { NO_LISTING_DETAILS } from "@lobbystack/shared";
+
 import en from "../../public/locales/en/receptionists.json";
 import { movedReceptionistOrder, receptionistIdentityPatch, receptionistListUrl } from "./live-receptionists-surface";
 import type { ReceptionistOption } from "./receptionists/receptionist-choices";
@@ -15,7 +17,7 @@ const KITSILANO = receptionist("kits", "Kitsilano clinic", { handle: "kitsilano"
 const ECLAIR = receptionist("eclair", "Éclair counter", { handle: "eclair" });
 const STORE_2 = receptionist("store-2", "Store 2", { handle: "store-2" });
 const values = (overrides: Partial<ReceptionistEditorValues> = {}): ReceptionistEditorValues => ({ name: "Kitsilano clinic", description: "West 4th", handle: "kitsilano", locale: "fr", knowledgeScope: "audience", listed: true, copyFromId: null, location: null, ...overrides });
-const SAMPLE_STREET = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null };
+const SAMPLE_STREET = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null, ...NO_LISTING_DETAILS };
 
 describe("the table's API address", () => {
   it("asks for the receptionists that aren't archived, a status, a search and a page", () => {
@@ -133,7 +135,7 @@ describe("a refused change, in the dashboard's language", () => {
   });
 
   it("names the Location field a refusal is about, with the value that was refused, so the dialog marks it", () => {
-    const sent = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "A long note." };
+    const sent = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "A long note.", ...NO_LISTING_DETAILS };
     expect(receptionistLocationRefusal(refusal("location_summary_tokens"), sent)).toEqual({ field: "summary", code: "summary_tokens", value: "A long note." });
     expect(receptionistLocationRefusal(refusal("location_postal_code"), sent)).toEqual({ field: "postalCode", code: "postal_code", value: "V6C 0A1" });
     // A refusal of something else, or a save that sent no location, marks nothing.

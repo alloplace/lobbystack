@@ -5,7 +5,7 @@ import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { locationAddressKey } from "@lobbystack/shared";
+import { locationAddressKey, NO_LISTING_DETAILS } from "@lobbystack/shared";
 
 import en from "../../../public/locales/en/receptionists.json";
 import type { ReceptionistOption } from "./receptionist-choices";
@@ -160,7 +160,7 @@ describe("editing a receptionist", () => {
 });
 
 describe("a receptionist's location", () => {
-  const sampleStreet = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit on the 15th floor.", updatedAt: "2026-12-01T18:30:00.000Z" };
+  const sampleStreet = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit on the 15th floor.", ...NO_LISTING_DETAILS, updatedAt: "2026-12-01T18:30:00.000Z" };
   const located: EditableReceptionist = { ...KITSILANO, location: sampleStreet };
   const select = (name: string) => screen.getByLabelText(name) as HTMLSelectElement;
 
@@ -194,7 +194,7 @@ describe("a receptionist's location", () => {
     await userEvent.type(field("About this location"), "  Ground floor, by the bike racks. ");
     await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
     expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      location: { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "v6c 0a1", countryCode: "CA", summary: "Ground floor, by the bike racks." },
+      location: { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "v6c 0a1", countryCode: "CA", summary: "Ground floor, by the bike racks.", ...NO_LISTING_DETAILS },
     }));
   });
 
@@ -265,17 +265,26 @@ describe("a receptionist's location", () => {
     expect(field("About this location").value).toBe("Corner unit on the 15th floor.");
     expect(screen.getByText(/^30 of 2,000 characters · updated Dec 1, 2026/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit on the 15th floor." } }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit on the 15th floor.", ...NO_LISTING_DETAILS } }));
 
     for (const name of ["Unit", "Street number", "Street name", "City", "Postal code", "About this location"]) await userEvent.clear(field(name));
     await userEvent.selectOptions(select("Province or state"), "");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: null }));
   });
+
+  it("keeps a listing's details through a save that changes its address", async () => {
+    const details = { listPrice: 1_250_000, listPriceCurrency: "CAD", standardStatus: "active" as const, bedroomsTotal: 0, bathroomsTotalInteger: 1, livingArea: 612.5, livingAreaUnits: "square_feet" as const, yearBuilt: 2016, listingId: "R0000001" };
+    const { save } = renderEditor({ editing: { ...located, location: { ...sampleStreet, ...details } } });
+    await userEvent.clear(field("Street number"));
+    await userEvent.type(field("Street number"), "102");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: { unitNumber: "1504", streetNumber: "102", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit on the 15th floor.", ...details } }));
+  });
 });
 
 describe("a listing", () => {
-  const sampleStreet = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Two bedrooms.", updatedAt: "2026-12-01T18:30:00.000Z" };
+  const sampleStreet = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Two bedrooms.", ...NO_LISTING_DETAILS, updatedAt: "2026-12-01T18:30:00.000Z" };
   const select = (name: string) => screen.getByLabelText(name) as HTMLSelectElement;
   const needsAddress = "A listing needs its address: give its street, city or postal code.";
 
@@ -346,7 +355,7 @@ describe("two receptionists at one address", () => {
   });
 
   it("says nothing about the receptionist being edited, or another unit in the building", async () => {
-    const located: EditableReceptionist = { ...KITSILANO, addressKey: key, location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null, updatedAt: "2026-12-01T18:30:00.000Z" } };
+    const located: EditableReceptionist = { ...KITSILANO, addressKey: key, location: { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null, ...NO_LISTING_DETAILS, updatedAt: "2026-12-01T18:30:00.000Z" } };
     renderEditor({ editing: located, receptionists: [FRONT_DESK, located] });
     expect(screen.queryByText(warning)).toBeNull();
     cleanup();

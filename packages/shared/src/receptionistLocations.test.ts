@@ -9,7 +9,10 @@ import {
   locationAddressKey,
   locationFromSignUpAddress,
   locationPlace,
+  listingDetailsOf,
+  LISTING_STANDARD_STATUSES,
   locationUnitLine,
+  NO_LISTING_DETAILS,
   normalizeLocationPostalCode,
   receptionistLocationIssueFromCode,
   receptionistLocationPatchSchema,
@@ -26,9 +29,10 @@ const listing: ReceptionistLocationFields = {
   postalCode: "V6C 0A1",
   countryCode: "CA",
   summary: "For sale, asking $1,299,000.",
+  ...NO_LISTING_DETAILS,
 };
 
-const blank: ReceptionistLocationFields = { unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null };
+const blank: ReceptionistLocationFields = { unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null, ...NO_LISTING_DETAILS };
 
 describe("a location's fields", () => {
   it("cleans text as the business page does: one line, invisible characters out, empty as null", () => {
@@ -156,6 +160,61 @@ describe("a listing's address", () => {
     // A summary alone is a location the location's own check refuses as ungrounded.
     expect(listingAddressIssue({ ...blank, summary: "Corner unit." })).toBeNull();
     expect(checkReceptionistLocation({ ...blank, summary: "Corner unit." }).issues.map((issue) => issue.code)).toEqual(["ungrounded"]);
+  });
+});
+
+describe("a listing's details", () => {
+  it("are RESO's StandardStatus values in snake case", () => {
+    expect(LISTING_STANDARD_STATUSES).toEqual(["coming_soon", "active", "active_under_contract", "pending", "closed", "hold", "withdrawn", "expired", "canceled"]);
+  });
+
+  it("take the asking price rounded to cents with its currency, and counts and years as whole numbers", () => {
+    expect(receptionistLocationPatchSchema.parse({ listPrice: 1_299_000.004, listPriceCurrency: " cad ", standardStatus: "active", bedroomsTotal: 2, bathroomsTotalInteger: 2, livingArea: 1_150.5, livingAreaUnits: "square_feet", yearBuilt: 2015, listingId: "  R1234567 " }))
+      .toEqual({ listPrice: 1_299_000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 2, bathroomsTotalInteger: 2, livingArea: 1_150.5, livingAreaUnits: "square_feet", yearBuilt: 2015, listingId: "R1234567" });
+    // null or an empty code clears a detail.
+    expect(receptionistLocationPatchSchema.parse({ listPrice: null, listPriceCurrency: "", standardStatus: null, listingId: "" })).toEqual({ listPrice: null, listPriceCurrency: null, standardStatus: null, listingId: null });
+  });
+
+  it("refuse a price of nothing or past a trillion, a currency nobody uses, and counts, areas or years out of range", () => {
+    for (const patch of [
+      { listPrice: 0 }, { listPrice: 0.004 }, { listPrice: -5 }, { listPrice: 1e12 }, { listPrice: Number.POSITIVE_INFINITY }, { listPrice: "1299000" },
+      { listPriceCurrency: "CA$" }, { listPriceCurrency: "ZZZ" }, { listPriceCurrency: "CADX" },
+      { standardStatus: "sold" }, { standardStatus: "Active" },
+      { bedroomsTotal: 100 }, { bedroomsTotal: -1 }, { bedroomsTotal: 2.5 }, { bathroomsTotalInteger: 1.5 },
+      { livingArea: 0 }, { livingArea: 100_000_000 }, { livingAreaUnits: "acres" },
+      { yearBuilt: 999 }, { yearBuilt: 2101 }, { yearBuilt: 1999.5 },
+      { listingId: "x".repeat(41) },
+    ]) {
+      expect(receptionistLocationPatchSchema.safeParse(patch).success, JSON.stringify(patch)).toBe(false);
+    }
+  });
+
+  it("ask for the currency of a price and the units of an area, and drop a currency or units left without one", () => {
+    const priced = { ...listing, listPrice: 1_299_000, listPriceCurrency: null };
+    expect(checkReceptionistLocation(priced).issues).toEqual([{ field: "listPriceCurrency", code: "price_currency", message: "Choose the asking price's currency, such as CAD." }]);
+    expect(checkReceptionistLocation({ ...listing, livingArea: 1_150, livingAreaUnits: null }).issues).toEqual([{ field: "livingAreaUnits", code: "area_units", message: "Choose square feet or square metres for the living area." }]);
+    // A caller that skips the field schemas still gets the stored spelling, or the refusal.
+    expect(checkReceptionistLocation({ ...listing, listPrice: 1_299_000, listPriceCurrency: " cad " }).location.listPriceCurrency).toBe("CAD");
+    expect(checkReceptionistLocation({ ...listing, listPrice: 1_299_000, listPriceCurrency: "ZZZ" }).issues).toEqual([{ field: "listPriceCurrency", code: "price_currency", message: "Use a three-letter currency code, such as CAD." }]);
+    const alone = checkReceptionistLocation({ ...listing, listPriceCurrency: "CAD", livingAreaUnits: "square_meters" });
+    expect(alone.issues).toEqual([]);
+    expect(alone.location).toMatchObject({ listPrice: null, listPriceCurrency: null, livingArea: null, livingAreaUnits: null });
+    expect(receptionistLocationIssueFromCode("location_price_currency")).toEqual({ field: "listPriceCurrency", code: "price_currency" });
+    expect(receptionistLocationIssueFromCode("location_area_units")).toEqual({ field: "livingAreaUnits", code: "area_units" });
+  });
+
+  it("count as something said, so details alone ask for the address they're about", () => {
+    expect(isEmptyLocation({ ...blank, bedroomsTotal: 0 })).toBe(false);
+    expect(isEmptyLocation({ ...blank, standardStatus: "active" })).toBe(false);
+    expect(checkReceptionistLocation({ ...blank, standardStatus: "active" }).issues.map((issue) => issue.code)).toEqual(["ungrounded"]);
+  });
+
+  it("go into the snapshot with only the details set, and nothing when none is", () => {
+    expect(listingDetailsOf(listing)).toBeUndefined();
+    expect(listingDetailsOf({ ...listing, listPrice: 1_299_000, listPriceCurrency: "CAD", bedroomsTotal: 0, standardStatus: "pending" }))
+      .toEqual({ listPrice: 1_299_000, listPriceCurrency: "CAD", bedroomsTotal: 0, standardStatus: "pending" });
+    // A price without its currency, as a stored row never has, says nothing about money.
+    expect(listingDetailsOf({ ...listing, listPrice: 1_299_000 })).toBeUndefined();
   });
 });
 

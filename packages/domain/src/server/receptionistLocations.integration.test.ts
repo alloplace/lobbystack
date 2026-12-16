@@ -207,6 +207,40 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
     });
   });
 
+  it("saves a listing's details as numbers with the address, clears a price with its currency, and the database holds their shape", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      const details = { listPrice: 1_299_000, listPriceCurrency: "cad", standardStatus: "active", bedroomsTotal: 2, bathroomsTotalInteger: 2, livingArea: 1_150.5, livingAreaUnits: "square_feet", yearBuilt: 2015, listingId: "R1234567" } as const;
+      const saved = await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { ...address, ...details } });
+      expect(saved.location).toMatchObject({ ...details, listPriceCurrency: "CAD" });
+      expect(typeof saved.location.listPrice).toBe("number");
+      expect(typeof saved.location.livingArea).toBe("number");
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId })).toEqual(saved.location);
+
+      // Clearing the price clears its currency; a price without one is refused, leaving the stored price.
+      const cleared = await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { listPrice: null } });
+      expect([...cleared.fields].sort()).toEqual(["listPrice", "listPriceCurrency"]);
+      expect(cleared.location).toMatchObject({ listPrice: null, listPriceCurrency: null, bedroomsTotal: 2 });
+      expect(await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { listPrice: 999_000 } }))).toMatchObject({ status: 400, code: "location_price_currency", field: "listPriceCurrency" });
+      expect(await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { livingArea: 90, livingAreaUnits: null } }))).toMatchObject({ status: 400, code: "location_area_units", field: "livingAreaUnits" });
+      // Details alone are no place: they need the address the row already requires.
+      expect(await refusal(tx, (inner) => saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { unitNumber: null, streetNumber: null, streetName: null, city: null, postalCode: null } }))).toMatchObject({ status: 400, code: "location_ungrounded" });
+
+      // The table's own checks, for a writer that skips the code's.
+      await as(tx, null);
+      const insert = (values: Partial<typeof receptionistLocations.$inferInsert>) => refusal(tx, (inner) => inner.insert(receptionistLocations).values({ receptionistId: frontDeskId, businessId, countryCode: "CA", city: "Vancouver", ...values })
+        .onConflictDoUpdate({ target: receptionistLocations.receptionistId, set: { countryCode: "CA", city: "Vancouver", listPrice: null, listPriceCurrency: null, livingArea: null, livingAreaUnits: null, ...values } }));
+      for (const values of [
+        { listPrice: 500_000 }, { listPriceCurrency: "CAD" }, { listPrice: 0, listPriceCurrency: "CAD" }, { listPrice: 500_000, listPriceCurrency: "cad" },
+        { livingArea: 90 }, { livingAreaUnits: "square_feet" as const }, { livingArea: 90, livingAreaUnits: "acres" as never },
+        { standardStatus: "sold" as never }, { bedroomsTotal: 100 }, { bathroomsTotalInteger: -1 }, { yearBuilt: 999 }, { listingId: " " },
+      ]) {
+        expect(await insert(values), JSON.stringify(values)).toMatchObject({ cause: expect.objectContaining({ code: "23514" }) });
+      }
+    });
+  });
+
   it("removes a location, and refuses archived receptionists and other businesses' under row security", async () => {
     await rollbackTest(async (tx) => {
       const owner = await seedBusiness(tx);
@@ -244,7 +278,7 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
     await rollbackTest(async (tx) => {
       const { userId, businessId, frontDeskId } = await seedBusiness(tx);
       await asOwner(tx, { userId, businessId });
-      const showing = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "100 Sample Street", location: { ...address, summary: "For sale, asking $1,299,000." } } });
+      const showing = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "100 Sample Street", location: { ...address, summary: "For sale, asking $1,299,000.", listPrice: 1_299_000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 0 } } });
       await as(tx, null);
       await tx.insert(businessPublicProfiles).values({ businessId, published: false, addressLine1: "1 Head Office Way", city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" });
 
@@ -260,6 +294,7 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       expect(snapshotForReceptionist(unpublished, showing.id).location).toEqual({
         address: { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" },
         summary: "For sale, asking $1,299,000.",
+        listing: { listPrice: 1_299_000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 0 },
       });
 
       await tx.update(businessPublicProfiles).set({ published: true }).where(eq(businessPublicProfiles.businessId, businessId));

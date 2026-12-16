@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { apiReceptionistLocationFieldOf, checkReceptionistLocation, receptionistLocationFromApi, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
+import { apiReceptionistLocationFieldOf, checkReceptionistLocation, NO_LISTING_DETAILS, receptionistLocationFromApi, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { exitCodes } from "./errors";
@@ -139,7 +139,7 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
   const savedLocation = (current: Row | null, body: Row, prefix = ""): { location: Row } | { refusal: { status: number; body: unknown } } => {
     const merged = receptionistLocationFromApi({ ...(current ?? {}), ...body } as ApiReceptionistLocationUpdate) as Partial<ReceptionistLocationFields>;
     if (!merged.countryCode) return { refusal: error(400, "invalid_request", "Choose the country the receptionist is in.", [{ path: `${prefix}country_code`, message: "Choose the country the receptionist is in.", code: "country" }]) };
-    const { location, issues } = checkReceptionistLocation({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, summary: null, ...merged, countryCode: merged.countryCode });
+    const { location, issues } = checkReceptionistLocation({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, summary: null, ...NO_LISTING_DETAILS, ...merged, countryCode: merged.countryCode });
     if (issues[0]) return { refusal: error(400, "invalid_request", issues[0].message, [{ path: `${prefix}${apiReceptionistLocationFieldOf[issues[0].field]}`, message: issues[0].message, code: issues[0].code }]) };
     return { location: { ...Object.fromEntries(Object.entries(location).map(([field, value]) => [apiReceptionistLocationFieldOf[field as keyof typeof location], value])), updated_at: "2026-12-16T08:00:00.000Z" } };
   };

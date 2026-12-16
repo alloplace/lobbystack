@@ -10,6 +10,9 @@ import {
   listingAddressIssue,
   RECEPTIONIST_LOCATION_LIMITS,
   regionCodesFor,
+  type ListingStandardStatus,
+  type LivingAreaUnits,
+  type ReceptionistListingDetails,
   type ReceptionistLocationFields,
   type ReceptionistLocationIssueCode,
 } from "@lobbystack/shared";
@@ -38,7 +41,16 @@ export type ReceptionistLocationRow = ReceptionistLocationFields & { updatedAt: 
 /** The section's fields as typed: every one a string, empty when left out. */
 export type LocationFormValues = { [Field in keyof ReceptionistLocationFields]: string };
 
-type TextField = Exclude<keyof LocationFormValues, "countryCode" | "stateOrProvince" | "summary">;
+type TextField = Exclude<keyof LocationFormValues, "countryCode" | "stateOrProvince" | "summary" | keyof ReceptionistListingDetails>;
+
+/** A number as the form holds it: empty for none. */
+const numberText = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
+
+/** A typed number, or null when left empty. */
+function numberOrNull(value: string): number | null {
+  const typed = value.trim();
+  return typed ? Number(typed) : null;
+}
 
 /** The section for a receptionist's location, or empty in the business page's country. */
 export function locationFormFrom(location: ReceptionistLocationRow | null | undefined, defaultCountry: string | null): LocationFormValues {
@@ -51,6 +63,15 @@ export function locationFormFrom(location: ReceptionistLocationRow | null | unde
     postalCode: location?.postalCode ?? "",
     countryCode: location?.countryCode ?? defaultCountry ?? "",
     summary: location?.summary ?? "",
+    listPrice: numberText(location?.listPrice),
+    listPriceCurrency: location?.listPriceCurrency ?? "",
+    standardStatus: location?.standardStatus ?? "",
+    bedroomsTotal: numberText(location?.bedroomsTotal),
+    bathroomsTotalInteger: numberText(location?.bathroomsTotalInteger),
+    livingArea: numberText(location?.livingArea),
+    livingAreaUnits: location?.livingAreaUnits ?? "",
+    yearBuilt: numberText(location?.yearBuilt),
+    listingId: location?.listingId ?? "",
   };
 }
 
@@ -66,6 +87,15 @@ export function locationPayload(form: LocationFormValues): ReceptionistLocationF
     postalCode: text(form.postalCode),
     countryCode: form.countryCode.trim().toUpperCase(),
     summary: form.summary.trim() || null,
+    listPrice: numberOrNull(form.listPrice),
+    listPriceCurrency: text(form.listPriceCurrency)?.toUpperCase() ?? null,
+    standardStatus: (text(form.standardStatus) as ListingStandardStatus | null),
+    bedroomsTotal: numberOrNull(form.bedroomsTotal),
+    bathroomsTotalInteger: numberOrNull(form.bathroomsTotalInteger),
+    livingArea: numberOrNull(form.livingArea),
+    livingAreaUnits: (text(form.livingAreaUnits) as LivingAreaUnits | null),
+    yearBuilt: numberOrNull(form.yearBuilt),
+    listingId: text(form.listingId),
   };
   return isEmptyLocation(fields) ? null : fields;
 }

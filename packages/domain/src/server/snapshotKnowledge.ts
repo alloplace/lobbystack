@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { businessPublicProfiles, knowledgeDocuments, knowledgeSnippets, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
 import {
+  listingDetailsOf,
   locationAddress,
   normalizeBookingMode,
   normalizeRuntimeLocale,
@@ -13,6 +14,7 @@ import {
   type ReceptionistKnowledgeScope,
   type ReceptionistLocationFields,
   type SnapshotKnowledgeDocument,
+  type SnapshotLocation,
   type SnapshotReceptionist,
 } from "@lobbystack/shared";
 
@@ -150,6 +152,12 @@ export function snapshotReceptionistOf(row: ProfileRow, input: { displayName: st
     ...(input.surveyId && !row.isDefault ? { surveyId: input.surveyId } : {}),
     // Every receptionist, the default too, may offer info packages.
     ...(input.infoPackageIds?.length ? { infoPackageIds: input.infoPackageIds } : {}),
-    ...(input.location ? { location: { address: locationAddress(input.location), ...(input.location.summary ? { summary: input.location.summary } : {}) } } : {}),
+    ...(input.location ? { location: snapshotLocationOf(input.location) } : {}),
   };
+}
+
+/** A receptionist's own location as the snapshot keeps it: the address in the page's shape, its summary and its listing details, when it has them. */
+function snapshotLocationOf(location: ReceptionistLocationFields): SnapshotLocation {
+  const listing = listingDetailsOf(location);
+  return { address: locationAddress(location), ...(location.summary ? { summary: location.summary } : {}), ...(listing ? { listing } : {}) };
 }

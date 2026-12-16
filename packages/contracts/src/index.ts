@@ -169,10 +169,26 @@ const snapshotAddressSchema = z.object({
   countryCode: z.string().nullable(),
 });
 
-// Where a receptionist is (SnapshotLocation in @lobbystack/shared): its own location carries a summary.
+// A listing's typed details (SnapshotListingDetails in @lobbystack/shared,
+// whose LISTING_STANDARD_STATUSES and LIVING_AREA_UNITS these repeat): only
+// the ones set, a price with its currency and an area with its units.
+const snapshotListingDetailsSchema = z.object({
+  listPrice: z.number().positive().optional(),
+  listPriceCurrency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  standardStatus: z.enum(["coming_soon", "active", "active_under_contract", "pending", "closed", "hold", "withdrawn", "expired", "canceled"]).optional(),
+  bedroomsTotal: z.number().int().min(0).optional(),
+  bathroomsTotalInteger: z.number().int().min(0).optional(),
+  livingArea: z.number().positive().optional(),
+  livingAreaUnits: z.enum(["square_feet", "square_meters"]).optional(),
+  yearBuilt: z.number().int().optional(),
+  listingId: z.string().optional(),
+});
+
+// Where a receptionist is (SnapshotLocation in @lobbystack/shared): its own location carries a summary and its listing details.
 const snapshotLocationSchema = z.object({
   address: snapshotAddressSchema,
   summary: z.string().max(2_000).optional(),
+  listing: snapshotListingDetailsSchema.optional(),
 });
 
 /** How many archived receptionists a stored snapshot keeps to name, newest first (archivedReceptionists). */

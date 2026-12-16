@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import { index, numeric, pgTable, smallint, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 
 // The table migration 0178 adds: where each receptionist is
 // (docs/features/receptionists.md#give-each-receptionist-its-location).
@@ -10,7 +10,8 @@ import { index, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-c
 // The database also holds what Drizzle doesn't model here: the foreign key on
 // (business_id, receptionist_id) to receptionist_profiles, and the checks that
 // a row has a street, city or postal code, a unit or street number only with
-// a street, and two-letter regions in Canada and the United States.
+// a street, two-letter regions in Canada and the United States, a listing's
+// details in range, a price with its currency and an area with its units.
 import { businesses } from "./index";
 
 /**
@@ -34,6 +35,21 @@ export const receptionistLocations = pgTable(
     countryCode: varchar("country_code", { length: 2 }).notNull(),
     /** About this location: what the receptionist's prompts read before any knowledge. */
     summary: text("summary"),
+    // A listing's typed details (migration 0181), under RESO's names.
+    /** The asking price, in listPriceCurrency; set exactly when it is. */
+    listPrice: numeric("list_price", { precision: 14, scale: 2, mode: "number" }),
+    listPriceCurrency: varchar("list_price_currency", { length: 3 }),
+    /** RESO StandardStatus in snake case (LISTING_STANDARD_STATUSES in @lobbystack/shared). */
+    standardStatus: varchar("standard_status", { length: 30 }),
+    bedroomsTotal: smallint("bedrooms_total"),
+    bathroomsTotalInteger: smallint("bathrooms_total_integer"),
+    /** In livingAreaUnits; set exactly when they are. */
+    livingArea: numeric("living_area", { precision: 10, scale: 2, mode: "number" }),
+    /** square_feet or square_meters. */
+    livingAreaUnits: varchar("living_area_units", { length: 13 }),
+    yearBuilt: smallint("year_built"),
+    /** The MLS® number. */
+    listingId: varchar("listing_id", { length: 40 }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

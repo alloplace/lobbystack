@@ -1,4 +1,4 @@
-import { apiReceptionistLocationFieldOf, checkReceptionistLocation, receptionistLocationFromApi, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
+import { apiReceptionistLocationFieldOf, checkReceptionistLocation, NO_LISTING_DETAILS, receptionistLocationFromApi, type ApiReceptionistLocationUpdate, type ReceptionistLocationFields } from "@lobbystack/shared";
 
 import { ApiError } from "./errors";
 import { nameKey } from "./manifest";
@@ -115,7 +115,7 @@ function locationChanges(current: Row | null, wanted: ApiReceptionistLocationUpd
   const named = locationFields.filter((field) => wanted[field] !== undefined);
   if (!current) return Object.fromEntries(named.filter((field) => wanted[field] !== null).map((field) => [field, wanted[field]]));
   const merged = receptionistLocationFromApi(Object.fromEntries(locationFields.map((field) => [field, wanted[field] !== undefined ? wanted[field] : (current[field] ?? null)])) as ApiReceptionistLocationUpdate);
-  const { location } = checkReceptionistLocation({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, summary: null, ...merged, countryCode: String(merged.countryCode ?? "") } as ReceptionistLocationFields);
+  const { location } = checkReceptionistLocation({ unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, summary: null, ...NO_LISTING_DETAILS, ...merged, countryCode: String(merged.countryCode ?? "") } as ReceptionistLocationFields);
   const saved = Object.fromEntries(Object.entries(location).map(([field, value]) => [apiReceptionistLocationFieldOf[field as keyof ReceptionistLocationFields], value]));
   return Object.fromEntries(named.filter((field) => saved[field] !== current[field]).map((field) => [field, wanted[field]]));
 }
