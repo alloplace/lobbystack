@@ -179,7 +179,7 @@ export function checkReceptionistLocation(fields: ReceptionistLocationFields): {
 }
 
 /** Whether a location says nothing: no address part and no summary. The country alone is a default, not a place. */
-export function isEmptyLocation(fields: Omit<ReceptionistLocationFields, "countryCode">): boolean {
+export function isEmptyLocation(fields: { [Field in Exclude<keyof ReceptionistLocationFields, "countryCode">]?: string | null | undefined }): boolean {
   return !fields.unitNumber && !fields.streetNumber && !fields.streetName && !fields.city && !fields.stateOrProvince && !fields.postalCode && !fields.summary;
 }
 

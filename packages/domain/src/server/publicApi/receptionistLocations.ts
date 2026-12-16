@@ -27,22 +27,30 @@ async function requireReceptionist(tx: DatabaseTransaction, businessId: string, 
 }
 
 /**
- * The dashboard's refusals as the v1 API words them: a location that can't be
- * saved is a 400 naming its field and the reason in details, the receptionist
- * missing a 404 and an archived one a 409. A listing's address, which can't be
- * removed, is a 409 naming the street, with code listing_address in details.
+ * A location the dashboard's functions refuse, as the v1 API words it: a 400
+ * naming its field and the reason in details, or, for a listing's address,
+ * which can't be removed, a 409 naming the street, with code listing_address.
+ * prefix goes before the field where the location is part of a larger body,
+ * such as location. on POST /receptionists. Null for any other error.
  */
+export function locationApiError(error: unknown, prefix = ""): PublicApiError | null {
+  if (!(error instanceof Error)) return null;
+  const { status, code, field } = error as { status?: unknown; code?: unknown; field?: unknown };
+  if ((status !== 400 && status !== 409) || typeof code !== "string" || !code.startsWith("location_")) return null;
+  const path = typeof field === "string" ? apiReceptionistLocationFieldOf[field as keyof ReceptionistLocationFields] : undefined;
+  const details = path ? [{ path: `${prefix}${path}`, message: error.message, code: code.slice("location_".length) }] : undefined;
+  return status === 400 ? new PublicApiError(400, "invalid_request", error.message, details) : new PublicApiError(409, "conflict", error.message, details);
+}
+
+/** The dashboard's refusals as the v1 API words them: a location's as locationApiError, the receptionist missing a 404 and an archived one a 409. */
 async function asApiErrors<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
+    const located = locationApiError(error);
+    if (located) throw located;
     if (!(error instanceof Error)) throw error;
-    const { status, code, field } = error as { status?: unknown; code?: unknown; field?: unknown };
-    if ((status === 400 || status === 409) && typeof code === "string" && code.startsWith("location_")) {
-      const path = typeof field === "string" ? apiReceptionistLocationFieldOf[field as keyof ReceptionistLocationFields] : undefined;
-      const details = path ? [{ path, message: error.message, code: code.slice("location_".length) }] : undefined;
-      throw status === 400 ? new PublicApiError(400, "invalid_request", error.message, details) : new PublicApiError(409, "conflict", error.message, details);
-    }
+    const { status } = error as { status?: unknown };
     if (status === 404) throw notFound("Receptionist");
     if (status === 409) throw conflict(error.message);
     if (status === 400) throw invalidRequest(error.message);

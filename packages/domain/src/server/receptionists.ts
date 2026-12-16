@@ -5,6 +5,7 @@ import {
   availableReceptionistHandle,
   alphabeticalReceptionistOrder,
   isAlphabeticalReceptionistOrder,
+  isEmptyLocation,
   isUuid,
   listingAddressIssue,
   maxReceptionistsPerBusiness,
@@ -304,8 +305,9 @@ export async function createReceptionistInTransaction(
   input: { businessId: string; actorUserId: string | null; receptionist: ReceptionistCreateInput; env?: Record<string, string | undefined>; listings?: boolean },
 ): Promise<ReceptionistView> {
   const { businessId } = input;
-  // A body that can't be saved is refused before the plan's limits are read.
-  if (!input.receptionist.location && (input.listings ?? receptionistsAreListings())) throw listingAddressRefusal();
+  // A body that can't be saved is refused before the plan's limits are read. A country alone is no address.
+  const located = input.receptionist.location && !isEmptyLocation(input.receptionist.location);
+  if (!located && (input.listings ?? receptionistsAreListings())) throw listingAddressRefusal();
   await lockReceptionistsInTransaction(tx, businessId);
   const allowance = await receptionistAllowanceInTransaction(tx, { businessId, ...(input.env ? { env: input.env } : {}) });
   if (allowance.current >= allowance.cap) throw receptionistCapReached(allowance.cap);

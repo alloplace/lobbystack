@@ -84,7 +84,6 @@ import {
   type ApiQrLinkDetail,
   type ApiQrLinkUpdate,
   type ApiReceptionist,
-  type ApiReceptionistCreate,
   type ApiReceptionistProfile,
   type ApiReceptionistProfileUpdate,
   type ApiReceptionistReorder,
@@ -144,11 +143,10 @@ import { isSharedSmsSender, resolveSmsSender } from "../smsSender";
 import { loadBillingContext, loadBusinessPlanLimits } from "../usage";
 import { createEntryLinkInTransaction, getEntryLinkInTransaction, listEntryLinkScansInTransaction, listEntryLinksInTransaction, updateEntryLinkInTransaction, type EntryLink, type EntryLinkPatch } from "../entryLinks";
 import { setPhoneNumberReceptionistInTransaction, setWidgetKeyReceptionistInTransaction } from "../receptionistEntryPoints";
-import type { ReceptionistCreateInput, ReceptionistIdentityPatch } from "../receptionistInput";
+import type { ReceptionistIdentityPatch } from "../receptionistInput";
 import { loadReceptionistView, saveReceptionistProfileInTransaction, type ReceptionistProfilePatch, type ReceptionistView } from "../receptionistProfile";
 import {
   archiveReceptionistInTransaction,
-  createReceptionistInTransaction,
   listReceptionistsInTransaction,
   makeDefaultReceptionistInTransaction,
   reorderReceptionistsInTransaction,
@@ -1214,16 +1212,21 @@ export async function reorderRulesForApi(context: DomainContext, caller: ApiCall
  * plan with more fixes it; any other 409, such as an archived receptionist, a
  * conflict; a 404 not_found; and a 400 invalid_request.
  */
+/** A dashboard refusal as the v1 API words it, by its status; any other error as it is. */
+export function apiErrorOf(error: unknown): unknown {
+  const { status, code } = error instanceof Error ? (error as { status?: unknown; code?: unknown }) : { status: undefined, code: undefined };
+  if (status === 409 && code === "receptionist_limit") return new PublicApiError(409, "plan_limit_reached", (error as Error).message);
+  if (status === 409) return conflict((error as Error).message);
+  if (status === 404) return new PublicApiError(404, "not_found", (error as Error).message);
+  if (status === 400) return invalidRequest((error as Error).message);
+  return error;
+}
+
 async function asApiErrors<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    const { status, code } = error instanceof Error ? (error as { status?: unknown; code?: unknown }) : { status: undefined, code: undefined };
-    if (status === 409 && code === "receptionist_limit") throw new PublicApiError(409, "plan_limit_reached", (error as Error).message);
-    if (status === 409) throw conflict((error as Error).message);
-    if (status === 404) throw new PublicApiError(404, "not_found", (error as Error).message);
-    if (status === 400) throw invalidRequest((error as Error).message);
-    throw error;
+    throw apiErrorOf(error);
   }
 }
 
@@ -1330,7 +1333,8 @@ function serializeReceptionistProfile(row: ReceptionistListItem): ApiReceptionis
   };
 }
 
-async function loadReceptionistProfile(tx: DatabaseTransaction, businessId: string, receptionistId: string): Promise<ApiReceptionistProfile> {
+/** A receptionist of the business as GET /receptionists/{receptionist_id} gives it, archived ones too; a 404 for any other id. */
+export async function loadReceptionistProfile(tx: DatabaseTransaction, businessId: string, receptionistId: string): Promise<ApiReceptionistProfile> {
   if (!isUuid(receptionistId)) throw notFound("Receptionist");
   const [row] = (await listReceptionistsInTransaction(tx, { businessId, receptionistId: receptionistId.toLowerCase(), pageSize: 1 })).receptionists;
   if (!row) throw notFound("Receptionist");
@@ -1355,24 +1359,6 @@ export async function listReceptionistsForApi(context: DomainContext, caller: Ap
 
 export async function getReceptionistProfileForApi(context: DomainContext, caller: ApiCaller, receptionistId: string): Promise<ApiReceptionistProfile> {
   return await inBusiness(context, caller, async (tx) => await loadReceptionistProfile(tx, caller.businessId, receptionistId));
-}
-
-/** Adds a receptionist within the plan's limit, as AI agents in the dashboard does. */
-export async function createReceptionistForApi(context: DomainContext, caller: ApiCaller, input: ApiReceptionistCreate): Promise<ApiReceptionistProfile> {
-  return await inBusiness(context, caller, async (tx) => {
-    const receptionist: ReceptionistCreateInput = {
-      name: input.name,
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.handle ? { handle: input.handle } : {}),
-      ...(input.locale !== undefined ? { locale: input.locale } : {}),
-      ...(input.knowledge_scope ? { knowledgeScope: input.knowledge_scope } : {}),
-      ...(input.listed !== undefined ? { listed: input.listed } : {}),
-      ...(input.copy_from_id ? { copyFromId: input.copy_from_id.toLowerCase() } : {}),
-    };
-    const created = await asApiErrors(() => createReceptionistInTransaction(tx, { businessId: caller.businessId, actorUserId: callerAudit(caller).actorUserId, receptionist }));
-    await audit(tx, caller, { eventType: "api.receptionist_profile.created", entityType: "receptionist_profile", entityId: created.id });
-    return await loadReceptionistProfile(tx, caller.businessId, created.id);
-  });
 }
 
 /** Changes the fields sent. Values the receptionist already has change nothing. */

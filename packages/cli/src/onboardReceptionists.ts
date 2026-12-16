@@ -35,11 +35,14 @@ async function syncReceptionistSettings(run: Run, name: string, receptionistId: 
 
 /**
  * The receptionists besides the default one, found again by name. A new one
- * is added, and one the business has gets the fields that differ, then its own
- * settings. An archived one is left as it is: restoring it is the owner's call.
- * The plan's receptionists all in use waits for the paid plan the manifest
- * buys; any other refusal is reported, and the run goes on. An entry named
- * like the default receptionist is refused: it isn't one of the others.
+ * is added with its location in the same request, so a location the API
+ * refuses adds neither, and where receptionists are listings one without an
+ * address isn't added; one the business has gets the fields that differ, then
+ * its own settings. An archived one is left as it is: restoring it is the
+ * owner's call. The plan's receptionists all in use waits for the paid plan
+ * the manifest buys; any other refusal is reported, and the run goes on. An
+ * entry named like the default receptionist is refused: it isn't one of the
+ * others.
  */
 export async function syncReceptionists(run: Run): Promise<void> {
   const wanted = run.manifest.receptionists;
@@ -62,6 +65,7 @@ export async function syncReceptionists(run: Run): Promise<void> {
       run.notes.push(`${receptionist.name} is archived, so the run left it as it is. Restore it on AI agents, or with lobbystack receptionists restore ${String(existing.id)}, and run again.`);
       continue;
     }
+    let added = false;
     try {
       if (!existing) {
         if (run.plan) {
@@ -70,9 +74,14 @@ export async function syncReceptionists(run: Run): Promise<void> {
           if (location !== undefined) await syncLocation(run, receptionist.name, undefined, location);
           continue;
         }
-        existing = (await sendOnce(run, step, async (key) => await run.client.call("createReceptionist", { body: receptionist, idempotencyKey: key }))).data as Row;
+        // Its location goes with it, as the dialog saves its Location section: the fields with a value.
+        const place = location ? locationChanges(null, location) : {};
+        const body = Object.keys(place).length ? { ...receptionist, location: place } : receptionist;
+        existing = (await sendOnce(run, step, async (key) => await run.client.call("createReceptionist", { body, idempotencyKey: key }))).data as Row;
         await run.save();
         run.log({ step: "receptionists", action: "added", detail: receptionist.name });
+        if (Object.keys(place).length) run.log({ step: `location ${receptionist.name}`, action: "added", detail: Object.keys(place).join(", ") });
+        added = true;
       } else {
         delete run.state.keys[step];
         const found = existing;
@@ -80,8 +89,13 @@ export async function syncReceptionists(run: Run): Promise<void> {
         await apply(run, `receptionist ${receptionist.name}`, Object.keys(changes), async () => { await run.client.call("updateReceptionistProfile", { params: { receptionist_id: String(found.id) }, body: changes }); });
       }
       if (settings) await syncReceptionistSettings(run, receptionist.name, String(existing.id), settings);
-      if (location !== undefined) await syncLocation(run, receptionist.name, existing, location);
+      if (location !== undefined && !added) await syncLocation(run, receptionist.name, existing, location);
     } catch (error) {
+      if (error instanceof ApiError && error.status === 400 && error.details.some((detail) => detail.path.startsWith("location."))) {
+        delete run.state.keys[step];
+        fail(run, `${receptionist.name}'s location: ${error.message}`);
+        continue;
+      }
       if (!(error instanceof ApiError) || error.status !== 409) throw error;
       // A paid plan the manifest buys may include more receptionists, so the next run, after the checkout, tries again. Other refusals, such as a page address already taken, need a change to the manifest.
       if (run.planPending && error.code === "plan_limit_reached") run.log({ step: "receptionists", action: "waiting", detail: `${receptionist.name}: ${error.message}` });

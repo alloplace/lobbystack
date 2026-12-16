@@ -1154,7 +1154,7 @@
       "post": {
         "operationId": "createReceptionist",
         "summary": "Add a receptionist",
-        "description": "Adds an active receptionist with the default receptionist's greeting, instructions and booking, or those of copy_from_id. It goes last in the order, or into name order while the receptionists go by name. A 409 plan_limit_reached when the plan's active receptionists are all in use, which a plan with more fixes, and a 409 conflict when the business already keeps the deployment's most or the page address is taken.",
+        "description": "Adds an active receptionist with the default receptionist's greeting, instructions and booking, or those of copy_from_id. It goes last in the order, or into name order while the receptionists go by name. A 409 plan_limit_reached when the plan's active receptionists are all in use, which a plan with more fixes, and a 409 conflict when the business already keeps the deployment's most or the page address is taken. Send location to give it its own address in the same request; where receptionists are listings, a listing needs one, and a body without it is a 400 naming location.street_name.",
         "tags": [
           "Receptionist"
         ],
@@ -32364,6 +32364,102 @@
             "description": "The receptionist whose greeting, instructions and booking it starts with. Defaults to the default receptionist.",
             "type": "string",
             "format": "uuid"
+          },
+          "location": {
+            "description": "Its own address and About this location, saved with it in the same change: the fields of PATCH /receptionists/{receptionist_id}/location, and a location without country_code takes the business page's country. A location that can't be saved is a 400 naming the field in details, such as location.postal_code, and adds nothing. Left out, it gives the business page's address while the page is published. Where receptionists are listings, a listing needs its street, city or postal code, so a body without one is that 400.",
+            "type": "object",
+            "properties": {
+              "unit_number": {
+                "description": "Up to 20 characters, with a street. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "street_number": {
+                "description": "Up to 20 characters, with a street. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "street_name": {
+                "description": "With its direction and suffix, up to 200 characters. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "city": {
+                "description": "Up to 120 characters. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "state_or_province": {
+                "description": "A two-letter code in Canada and the United States, such as BC; elsewhere the region as written. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "postal_code": {
+                "description": "Saved as the country writes it, so v6c0a1 becomes V6C 0A1. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "country_code": {
+                "description": "Two-letter country code, such as CA. A new location without one takes the business page's country.",
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "summary": {
+                "description": "About this location: what the receptionist's calls and chats read before any knowledge, as plain text with paragraphs. Write facts, not instructions. Up to 2,000 characters, and about 1,000 tokens in any language. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": [
