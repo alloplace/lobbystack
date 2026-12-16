@@ -494,6 +494,27 @@ describe("a listing's details", () => {
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: expect.objectContaining({ bedroomsTotal: 3, listPrice: null, listPriceCurrency: null, livingArea: null, livingAreaUnits: null }) }));
   });
 
+  // A number input drops what it can't read, so "1,250,000" was saved as no price, without a word.
+  it("reads a number typed with its thousands, and marks one it can't read, saving nothing", async () => {
+    const { save } = renderEditor({ listings: true, editing: located });
+    expect(field("Asking price").getAttribute("type")).toBe("text");
+    expect(field("Asking price").getAttribute("inputmode")).toBe("decimal");
+    expect(field("Bedrooms").getAttribute("inputmode")).toBe("numeric");
+    await userEvent.type(field("Asking price"), "1,25,000");
+    await userEvent.type(field("Living area"), "812,5");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getAllByText("Type a number, such as 1,250,000 or 812.5.")).toHaveLength(2);
+    expect(field("Living area").getAttribute("aria-invalid")).toBe("true");
+
+    await userEvent.clear(field("Asking price"));
+    await userEvent.type(field("Asking price"), "1,250,000");
+    await userEvent.clear(field("Living area"));
+    await userEvent.type(field("Living area"), "1 812.5");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: expect.objectContaining({ listPrice: 1_250_000, livingArea: 1812.5 }) }));
+  });
+
   it("marks a price without a currency and numbers out of range, and saves nothing", async () => {
     const { save } = renderEditor({ listings: true, editing: { ...located, location: { ...sampleStreet, countryCode: "JP", stateOrProvince: null, postalCode: null } } });
     expect(select("Currency").value).toBe("");

@@ -238,6 +238,7 @@
       "listingAddress": "Oglasu je potrebna adresa: unesite ulicu, grad ili poštanski broj.",
       "priceCurrency": "Izaberite valutu tražene cene.",
       "areaUnits": "Izaberite kvadratne stope ili kvadratne metre.",
+      "number": "Unesite broj, na primer 1 250 000 ili 812.5, sa tačkom za decimale.",
       "ranges": {
         "listPrice": "Unesite traženu cenu veću od 0.",
         "bedroomsTotal": "Unesite ceo broj od 0 do 99.",

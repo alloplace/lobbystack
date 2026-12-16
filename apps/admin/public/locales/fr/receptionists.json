@@ -238,6 +238,7 @@
       "listingAddress": "Une annonce a besoin de son adresse : donnez sa rue, sa ville ou son code postal.",
       "priceCurrency": "Choisissez la devise du prix demandé.",
       "areaUnits": "Choisissez pieds carrés ou mètres carrés.",
+      "number": "Saisissez un nombre, comme 1 250 000 ou 812.5, avec un point pour les décimales.",
       "ranges": {
         "listPrice": "Indiquez un prix demandé supérieur à 0.",
         "bedroomsTotal": "Utilisez un nombre entier de 0 à 99.",

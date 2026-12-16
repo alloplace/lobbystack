@@ -45,8 +45,8 @@ export type LocationFormValues = { [Field in keyof ReceptionistLocationFields]: 
 
 type TextField = Exclude<keyof LocationFormValues, "countryCode" | "stateOrProvince" | "summary" | keyof ReceptionistListingDetails>;
 
-/** What the section marks on a field: the server's checks, and a listing's number outside its rules. */
-export type LocationFormIssueCode = ReceptionistLocationIssueCode | "range";
+/** What the section marks on a field: the server's checks, and a listing's number it can't read or that is outside its rules. */
+export type LocationFormIssueCode = ReceptionistLocationIssueCode | "number" | "range";
 
 /** The section for a receptionist's location, or empty in the business page's country. */
 export function locationFormFrom(location: ReceptionistLocationRow | null | undefined, defaultCountry: string | null): LocationFormValues {
@@ -137,6 +137,7 @@ export function ReceptionistLocationSection({ value, onChange, showIssues, updat
     if (code === "region") return t(value.countryCode === "US" ? "editor.locationIssues.state" : "editor.locationIssues.province");
     if (code === "postal_code") return t(value.countryCode === "US" ? "editor.locationIssues.zipCode" : "editor.locationIssues.postalCode");
     if (code === "range") return t(`editor.locationIssues.ranges.${field}`);
+    if (code === "number") return t("editor.locationIssues.number");
     return t(`editor.locationIssues.${code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`);
   };
   const id = (field: keyof LocationFormValues) => `receptionist-location-${field}`;

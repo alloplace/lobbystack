@@ -232,6 +232,7 @@
       "listingAddress": "A listing needs its address: give its street, city or postal code.",
       "priceCurrency": "Choose the asking price's currency.",
       "areaUnits": "Choose square feet or square metres.",
+      "number": "Type a number, such as 1,250,000 or 812.5.",
       "ranges": {
         "listPrice": "Give an asking price above 0.",
         "bedroomsTotal": "Use a whole number from 0 to 99.",
