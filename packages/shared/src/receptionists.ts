@@ -74,16 +74,17 @@ export type AudienceReader = { id: string; isDefault: boolean; knowledgeScope: R
  * default receptionist's is unless the owner limits it, uses every article.
  * Otherwise it uses the articles for everyone and those chosen for it. An
  * article chosen only for archived receptionists, or for none, is left to the
- * default receptionist, never to everyone; where receptionists are listings
- * (receptionistsAreListings) it goes to nobody, since a sold home's floor
- * plans aren't another listing's to give. The search filter in SQL
- * (searchKnowledgeEvidence) and the snapshot's ranking follow the same rule.
+ * default receptionist and to those that use every article, never to
+ * everyone; where receptionists are listings (receptionistsAreListings) it
+ * goes to nobody, not even a listing that uses every article, since a sold
+ * home's floor plans aren't another listing's to give. The search filter in
+ * SQL (searchKnowledgeEvidence) and the snapshot's ranking follow the same rule.
  */
 export function receptionistMayUse(receptionist: AudienceReader, article: ArticleAudience, options: { listings?: boolean } = {}): boolean {
-  if (receptionist.knowledgeScope === "all" || article.audience !== "chosen") return true;
+  if (article.audience !== "chosen") return true;
   const chosen = article.receptionistIds ?? [];
-  if (chosen.includes(receptionist.id)) return true;
-  return receptionist.isDefault && chosen.length === 0 && !(options.listings ?? receptionistsAreListings());
+  if (!chosen.length) return !(options.listings ?? receptionistsAreListings()) && (receptionist.knowledgeScope === "all" || receptionist.isDefault);
+  return receptionist.knowledgeScope === "all" || chosen.includes(receptionist.id);
 }
 
 /**

@@ -529,7 +529,9 @@ export async function searchKnowledgeEvidence(context: DomainContext, input: Kno
  * answer as the default (receptionistMayUse in @lobbystack/shared, here in
  * SQL). It may read documents for everyone, every document when it sees them
  * all, and those chosen for it; the default also reads documents chosen only
- * for archived receptionists, except where receptionists are listings. Every
+ * for archived receptionists. Where receptionists are listings, a document
+ * chosen only for archived ones goes to no reader, even one that sees every
+ * document. Every
  * business has its default receptionist (migration 0143), so there is always
  * a reader.
  */
@@ -544,7 +546,10 @@ function knowledgeSearchReach(businessId: string, receptionistId: string | null 
   const filters = sql`c.business_id = ${businessId} AND d.business_id = ${businessId}
     AND d.active = true AND d.status = 'indexed'
     AND (d.audience = 'everyone'
-      OR NOT EXISTS (SELECT 1 FROM reader WHERE reader.knowledge_scope = 'audience')
+      OR (NOT EXISTS (SELECT 1 FROM reader WHERE reader.knowledge_scope = 'audience') AND (${!listings} OR EXISTS (
+        SELECT 1 FROM knowledge_document_receptionists l
+        JOIN receptionist_profiles p ON p.business_id = l.business_id AND p.id = l.receptionist_id AND p.archived_at IS NULL
+        WHERE l.document_id = d.id)))
       OR EXISTS (SELECT 1 FROM reader JOIN knowledge_document_receptionists l ON l.document_id = d.id AND l.receptionist_id = reader.id)
       OR EXISTS (SELECT 1 FROM reader WHERE ${!listings} AND reader.is_default AND NOT EXISTS (
         SELECT 1 FROM knowledge_document_receptionists l
