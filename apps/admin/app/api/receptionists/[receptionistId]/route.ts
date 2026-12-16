@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
 
 // One receptionist, for owners and admins. PATCH changes what the
 // Receptionists page edits: its name, "What it helps with", page address,
-// language, knowledge and whether visitors can pick it. POST takes an action:
+// language, knowledge, whether visitors can pick it, its location and its own
+// opening hours (null for the business's). POST takes an action:
 // pause, resume, archive, restore or make_default. AI settings change the rest
 // (/api/agent?receptionist=<id>).
 

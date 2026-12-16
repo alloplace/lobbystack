@@ -214,7 +214,7 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
       // A week of its own replaces the one it had, sorted as the API sorts it; the default keeps the business's.
       const receptionist = world.receptionists.find((row) => path.includes(String(row.id)))!;
       if (method === "DELETE") { receptionist.hours = null; return ok({ id: receptionist.id, deleted: true }); }
-      if (receptionist.is_default) return error(409, "conflict", "The default receptionist answers for the business, so it keeps the business's opening hours. Change those in Basic settings.");
+      if (receptionist.is_default) return error(409, "conflict", "The default receptionist answers for the business, so it keeps the business's opening hours. Change those in AI settings.");
       const windows = body!.hours as Row[];
       if (windows.some((window) => String(window.close) <= String(window.open))) return error(400, "invalid_request", "Closing time must be after opening time.", [{ path: "hours", message: "Closing time must be after opening time." }]);
       const order = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];

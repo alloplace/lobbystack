@@ -23,7 +23,7 @@ import {
 import type { DomainContext } from "./context";
 import { applyReceptionistWebsiteRulesInTransaction } from "./knowledgeAudience";
 import { receptionistLocationRefusal, type ReceptionistCreateInput, type ReceptionistIdentityPatch } from "./receptionistInput";
-import { loadReceptionistHoursInTransaction } from "./receptionistHours";
+import { loadReceptionistHoursInTransaction, saveReceptionistHoursInTransaction } from "./receptionistHours";
 import { deleteReceptionistLocationInTransaction, loadReceptionistLocationsInTransaction, saveReceptionistLocationInTransaction, type ReceptionistLocation } from "./receptionistLocations";
 import { loadReceptionistView, type ReceptionistView } from "./receptionistProfile";
 import { failure, isUniqueViolation } from "./requestHelpers";
@@ -369,8 +369,9 @@ export async function createReceptionistInTransaction(
   // order too.
   if (byName) await orderByName(tx, businessId, [...live, { id: created.id, name: input.receptionist.name, isDefault: false, sortOrder, handle }], locale);
   await writeAudit(tx, { businessId, actorUserId: input.actorUserId, eventType: "receptionist.created", receptionistId: created.id, payload: { name: input.receptionist.name, handle, copiedFrom: source.id } });
-  // Its own location, never the one it copies settings from.
+  // Its own location and hours, never those of the one it copies settings from.
   if (input.receptionist.location) await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: created.id, patch: input.receptionist.location, snapshot: false });
+  if (input.receptionist.hours?.length) await saveReceptionistHoursInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: created.id, hours: input.receptionist.hours, snapshot: false });
   await refreshSnapshotForReceptionists(tx, businessId, "receptionist_created", created.id);
   const view = await loadReceptionistView(tx, { businessId, receptionistId: created.id });
   if (!view) throw new Error("Receptionist could not be read back.");
@@ -397,8 +398,9 @@ async function lockReceptionist(tx: DatabaseTransaction, input: { businessId: st
 
 /**
  * Changes a receptionist's name, "What it helps with", page address,
- * language, knowledge, listing or location. The default receptionist answers
- * the business page, so it stays listed. Where receptionists are listings
+ * language, knowledge, listing, location or opening hours. The default
+ * receptionist answers the business page, so it stays listed, and keeps the
+ * business's hours (a 409 coded receptionist_default_hours). Where receptionists are listings
  * (`listings`, the brand's by default), a location of null, the dialog's empty
  * Location section, is refused with a 400 coded location_listing_address,
  * whether or not the listing has an address yet, once the receptionist is
@@ -409,7 +411,7 @@ export async function updateReceptionistInTransaction(
   input: { businessId: string; actorUserId: string | null; receptionistId: string; patch: ReceptionistIdentityPatch; listings?: boolean },
 ): Promise<ReceptionistView> {
   const { businessId } = input;
-  const { location, ...patch } = input.patch;
+  const { location, hours, ...patch } = input.patch;
   const listings = input.listings ?? receptionistsAreListings();
   // A new name can move it in a list that goes by name, and a new page address must be free: both need every receptionist held.
   if (patch.handle !== undefined || patch.name !== undefined) await lockReceptionistsInTransaction(tx, businessId);
@@ -443,7 +445,9 @@ export async function updateReceptionistInTransaction(
   const located = location === undefined ? false
     : location === null ? await deleteReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, snapshot: false, listings })
       : (await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, patch: location, snapshot: false })).fields.length > 0;
-  if (Object.keys(values).length || located) await refreshSnapshotForReceptionists(tx, businessId, "receptionist_updated", current.id);
+  // Its own hours, or null for the business's; the default's own are a 409 that undoes the rest of the save.
+  const timed = hours !== undefined && (await saveReceptionistHoursInTransaction(tx, { businessId, actorUserId: input.actorUserId, receptionistId: current.id, hours, snapshot: false })).changed;
+  if (Object.keys(values).length || located || timed) await refreshSnapshotForReceptionists(tx, businessId, "receptionist_updated", current.id);
   const view = await loadReceptionistView(tx, { businessId, receptionistId: current.id });
   if (!view) throw notFound();
   return view;

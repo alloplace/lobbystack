@@ -160,12 +160,14 @@
     "generic": "Nije uspelo. Pokušajte ponovo za trenutak.",
     "withErrorId": "{{message}} ID greške: {{errorId}}",
     "locationPriceCurrency": "Izaberite valutu tražene cene.",
-    "locationAreaUnits": "Izaberite kvadratne stope ili kvadratne metre za stambenu površinu."
+    "locationAreaUnits": "Izaberite kvadratne stope ili kvadratne metre za stambenu površinu.",
+    "invalidHours": "Proverite radno vreme: svako zatvaranje mora biti posle otvaranja, bez preklapanja.",
+    "defaultHours": "Podrazumevani recepcioner zadržava radno vreme firme. Izmenite ga u AI podešavanjima."
   },
   "editor": {
     "editTitle": "Izmena: {{name}}",
     "addTitle": "Dodajte recepcionera",
-    "editDescription": "Njegovo ime, lokacija, stranica, jezik i znanje. Pozdrav, zakazivanje i uputstva su u AI podešavanjima.",
+    "editDescription": "Njegovo ime, lokacija, radno vreme, stranica, jezik i znanje. Pozdrav, zakazivanje i uputstva su u AI podešavanjima.",
     "addDescription": "Novi recepcioner preuzima pozdrav, zakazivanje, preusmeravanje i uputstva drugog recepcionera. Možete ih promeniti u AI podešavanjima.",
     "name": "Ime",
     "nameHint": "Posetioci ga vide kada biraju s kim će razgovarati, na primer Klinika Kitsilano ili Naplata.",
@@ -244,6 +246,17 @@
         "yearBuilt": "Unesite godinu od 1000 do 2100."
       }
     },
+    "hours": {
+      "title": "Radno vreme",
+      "hint": "Njegovi četovi i pozivi daju ovo radno vreme, a pozivaoci zakazuju u okviru njega.",
+      "business": "Isto kao firma",
+      "businessNotSet": "Još nije podešeno",
+      "own": "Sopstveno radno vreme",
+      "default": "Podrazumevani recepcioner odgovara u ime firme, pa zadržava radno vreme firme.",
+      "defaultLink": "Izmenite ga u AI podešavanjima",
+      "invalid": "Proverite dan {{day}}: svako zatvaranje mora biti posle otvaranja, bez preklapanja.",
+      "closed": "Otvorite ga bar jednog dana ili izaberite Isto kao firma. Da prestane da odgovara, pauzirajte ga."
+    },
     "handle": "Adresa stranice",
     "handleDefault": "Podrazumevani recepcioner odgovara na samoj stranici firme.",
     "handleHint": "Mala slova i cifre, spojeni crticama. Ako ostane prazno, adresa se pravi od imena.",
@@ -259,7 +272,7 @@
     "listedDefault": "Podrazumevani recepcioner je uvek naveden.",
     "listedHint": "Posetioci stranice firme mogu da ga izaberu. Njegova stranica, brojevi telefona i QR linkovi rade u svakom slučaju.",
     "copyFrom": "Kopiraj podešavanja od",
-    "copyFromHint": "Njegov pozdrav, zakazivanje, preusmeravanje i uputstva, nikada njegova lokacija.",
+    "copyFromHint": "Njegov pozdrav, zakazivanje, preusmeravanje i uputstva, nikada njegova lokacija ni radno vreme.",
     "saving": "Čuva se…",
     "save": "Sačuvaj izmene",
     "adding": "Dodaje se…",

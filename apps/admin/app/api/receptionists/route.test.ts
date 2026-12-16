@@ -113,12 +113,23 @@ describe("adding a receptionist", () => {
     });
   });
 
+  it("adds it with its own opening hours, sorted, and reads an empty week as the business's", async () => {
+    const sunday = { dayOfWeek: 0, openMinutes: 720, closeMinutes: 960 };
+    const saturday = { dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 };
+    expect((await add({ name: "Gastown store", hours: [saturday, sunday] })).status).toBe(201);
+    expect(fixture.create).toHaveBeenLastCalledWith(tx, { businessId: "business", actorUserId: "owner", receptionist: { name: "Gastown store", hours: [sunday, saturday] } });
+    expect((await add({ name: "Gastown store", hours: [] })).status).toBe(201);
+    expect(fixture.create).toHaveBeenLastCalledWith(tx, { businessId: "business", actorUserId: "owner", receptionist: { name: "Gastown store", hours: null } });
+  });
+
   it.each([
     [{ name: "Gastown", location: "100 Sample Street" }, "invalid_location"],
     [{ name: "Gastown", location: { city: "Vancouver", countryCode: "Canada" } }, "invalid_location"],
     [{ name: "Gastown", location: { streetNumber: "100", countryCode: "CA" } }, "location_street_parts"],
     [{ name: "Gastown", location: { city: "Vancouver", stateOrProvince: "ON", postalCode: "V6C 0A1", countryCode: "US" } }, "location_region"],
-  ])("refuses the location of %j with %s before opening a transaction", async (body, code) => {
+    [{ name: "Gastown", hours: "weekends" }, "invalid_hours"],
+    [{ name: "Gastown", hours: [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 540 }] }, "invalid_hours"],
+  ])("refuses the location or hours of %j with %s before opening a transaction", async (body, code) => {
     const response = await add(body);
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code });

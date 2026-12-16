@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { locationAddressKey, NO_LISTING_DETAILS } from "@lobbystack/shared";
 
+import agentEn from "../../../public/locales/en/agent.json";
 import en from "../../../public/locales/en/receptionists.json";
 import type { ReceptionistOption } from "./receptionist-choices";
 import { ReceptionistEditor, type EditableReceptionist, type ReceptionistEditorValues } from "./receptionist-editor";
@@ -15,7 +16,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const i18n = createInstance();
 beforeAll(async () => {
-  await i18n.init({ lng: "en", defaultNS: "receptionists", interpolation: { escapeValue: false }, resources: { en: { receptionists: en } } });
+  await i18n.init({ lng: "en", defaultNS: "receptionists", interpolation: { escapeValue: false }, resources: { en: { receptionists: en, agent: agentEn } } });
 });
 afterEach(() => {
   cleanup();
@@ -93,7 +94,7 @@ describe("adding a receptionist", () => {
     await userEvent.click(screen.getByRole("combobox", { name: /^Copy settings from/ }));
     await userEvent.click(screen.getByRole("option", { name: /Kitsilano clinic/ }));
     await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
-    expect(save).toHaveBeenCalledExactlyOnceWith({ name: "Gastown store", description: "Our store on Water Street", handle: "", locale: "es", knowledgeScope: "all", listed: false, copyFromId: KITSILANO.id, location: null });
+    expect(save).toHaveBeenCalledExactlyOnceWith({ name: "Gastown store", description: "Our store on Water Street", handle: "", locale: "es", knowledgeScope: "all", listed: false, copyFromId: KITSILANO.id, location: null, hours: null });
   });
 
   it("shows the copy choice with the default receptionist alone", () => {
@@ -120,7 +121,7 @@ describe("editing a receptionist", () => {
     expect((screen.getByRole("switch", { name: "Listed on the business page" }) as HTMLElement).getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByRole("combobox", { name: /^Copy settings from/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(save).toHaveBeenCalledExactlyOnceWith({ name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", locale: "fr", knowledgeScope: "audience", listed: false, copyFromId: null, location: null });
+    expect(save).toHaveBeenCalledExactlyOnceWith({ name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", locale: "fr", knowledgeScope: "audience", listed: false, copyFromId: null, location: null, hours: null });
   });
 
   it("keeps the default receptionist's page, language and listing, and lets its knowledge change", async () => {
@@ -156,6 +157,83 @@ describe("editing a receptionist", () => {
     rerender(editor(false, KITSILANO));
     rerender(editor(true, null));
     expect(field("Name").value).toBe("");
+  });
+});
+
+describe("a receptionist's opening hours", () => {
+  // The business: Monday to Friday, 9:00 to 17:00.
+  const WEEKDAYS = [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 540, closeMinutes: 1020 }));
+  const SATURDAY = [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }];
+  const closeWeekdays = async () => { for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) await userEvent.click(screen.getByRole("switch", { name: `Open on ${day}` })); };
+
+  it("keeps the business's hours unless told otherwise, naming them", async () => {
+    const { save } = renderEditor({ businessHours: WEEKDAYS });
+    expect((screen.getByRole("radio", { name: /^Same as the business/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText("Mon–Fri 09:00–17:00")).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Open on Saturday" })).toBeNull();
+    await userEvent.type(field("Name"), "Harbour desk");
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hours: null }));
+  });
+
+  it("starts its own hours from the business's week, and sends the week chosen", async () => {
+    const { save } = renderEditor({ businessHours: WEEKDAYS });
+    await userEvent.type(field("Name"), "Harbour desk");
+    await userEvent.click(screen.getByRole("radio", { name: "Its own hours" }));
+    expect(screen.getByRole("switch", { name: "Open on Monday" }).getAttribute("aria-checked")).toBe("true");
+    expect(field("Monday closing time").value).toBe("17:00");
+    await closeWeekdays();
+    await userEvent.click(screen.getByRole("switch", { name: "Open on Saturday" }));
+    fireEvent.change(field("Saturday opening time"), { target: { value: "10:00" } });
+    fireEvent.change(field("Saturday closing time"), { target: { value: "14:00" } });
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hours: SATURDAY }));
+  });
+
+  it("marks a day whose times don't work, and a week closed every day, only after Save", async () => {
+    const { save } = renderEditor({ businessHours: WEEKDAYS });
+    await userEvent.type(field("Name"), "Harbour desk");
+    await userEvent.click(screen.getByRole("radio", { name: "Its own hours" }));
+    fireEvent.change(field("Monday closing time"), { target: { value: "08:00" } });
+    expect(screen.queryByText(/^Check Monday/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText("Check Monday: each closing time must come after its opening time, with no overlaps.")).toBeTruthy();
+    // Closed every day is no week of its own: pausing it stops it answering.
+    await closeWeekdays();
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText("Open it on at least one day, or choose Same as the business. To stop it answering, pause it.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("radio", { name: /^Same as the business/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hours: null }));
+  });
+
+  it("starts its own week closed when the business has no hours yet, and says so", async () => {
+    renderEditor({ businessHours: [] });
+    expect(screen.getByText("Not set yet")).toBeTruthy();
+    await userEvent.click(screen.getByRole("radio", { name: "Its own hours" }));
+    expect(screen.getByRole("switch", { name: "Open on Monday" }).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("opens with the receptionist's own hours, and gives it the business's again", async () => {
+    const { save } = renderEditor({ editing: { ...KITSILANO, hours: SATURDAY }, businessHours: WEEKDAYS });
+    expect((screen.getByRole("radio", { name: "Its own hours" }) as HTMLInputElement).checked).toBe(true);
+    expect(field("Saturday opening time").value).toBe("10:00");
+    expect(screen.getByRole("switch", { name: "Open on Monday" }).getAttribute("aria-checked")).toBe("false");
+    await userEvent.click(screen.getByRole("radio", { name: /^Same as the business/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hours: null }));
+  });
+
+  it("tells the default receptionist's editor where the business's hours change, and sends none", async () => {
+    const { save } = renderEditor({ editing: FRONT_DESK, businessHours: WEEKDAYS });
+    expect(screen.queryByRole("radio", { name: "Its own hours" })).toBeNull();
+    expect(screen.getByText("The default receptionist answers for the business, so it keeps the business's opening hours.")).toBeTruthy();
+    expect(screen.getByText("Mon–Fri 09:00–17:00")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Change them in AI settings" }).getAttribute("href")).toBe("/agent/basic-settings#opening-hours");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save.mock.calls[0]![0]).not.toHaveProperty("hours");
   });
 });
 

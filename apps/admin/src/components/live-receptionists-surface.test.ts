@@ -67,6 +67,27 @@ describe("what an edit sends about the location", () => {
   });
 });
 
+describe("what an edit sends about the opening hours", () => {
+  const SATURDAY = [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }];
+
+  it("sends nothing when they are as saved, or still the business's", () => {
+    expect(receptionistIdentityPatch({ ...KITSILANO, hours: SATURDAY }, values({ hours: SATURDAY.map((window) => ({ ...window })) }))).toEqual({});
+    expect(receptionistIdentityPatch({ ...KITSILANO, hours: null }, values({ hours: null }))).toEqual({});
+    expect(receptionistIdentityPatch(KITSILANO, values({ hours: null }))).toEqual({});
+  });
+
+  it("sends the whole week when it changed, and null for the business's again", () => {
+    expect(receptionistIdentityPatch(KITSILANO, values({ hours: SATURDAY }))).toEqual({ hours: SATURDAY });
+    const later = [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 900 }];
+    expect(receptionistIdentityPatch({ ...KITSILANO, hours: SATURDAY }, values({ hours: later }))).toEqual({ hours: later });
+    expect(receptionistIdentityPatch({ ...KITSILANO, hours: SATURDAY }, values({ hours: null }))).toEqual({ hours: null });
+  });
+
+  it("never sends the default receptionist's, which keeps the business's", () => {
+    expect(receptionistIdentityPatch(FRONT_DESK, values({ name: "Front desk", description: "", knowledgeScope: "all", hours: SATURDAY }))).toEqual({});
+  });
+});
+
 describe("the order", () => {
   const all = [FRONT_DESK, KITSILANO, ECLAIR, STORE_2];
 

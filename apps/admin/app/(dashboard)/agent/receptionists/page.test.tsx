@@ -53,6 +53,7 @@ function row(id: string, name: string, values: Partial<ReceptionistRow> = {}): R
     widgetKeys: 0,
     entryLinks: 0,
     location: null,
+    hours: null,
     ...values,
   };
 }

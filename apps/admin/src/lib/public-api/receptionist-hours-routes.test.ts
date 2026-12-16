@@ -87,7 +87,7 @@ describe("v1 receptionist opening hours", () => {
 
   it("passes the API's refusals on as they come", async () => {
     const { PublicApiError } = await import("../../../../../packages/domain/src/server/publicApi/errors");
-    const message = "The default receptionist answers for the business, so it keeps the business's opening hours. Change those in Basic settings.";
+    const message = "The default receptionist answers for the business, so it keeps the business's opening hours. Change those in AI settings.";
     domain.replaceReceptionistHoursForApi.mockRejectedValue(new PublicApiError(409, "conflict", message));
     const refused = await receptionistHoursRoutes.replaceReceptionistHours(request("PATCH", { hours: [saturday] }), at());
     expect(refused.status).toBe(409);

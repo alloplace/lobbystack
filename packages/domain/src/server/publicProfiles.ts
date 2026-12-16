@@ -8,6 +8,7 @@ import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
 import type { DomainContext } from "./context";
 import { candidateStartTimes } from "./receptionistActions";
+import { loadReceptionistHoursInTransaction } from "./receptionistHours";
 import { loadReceptionistLocationInTransaction, loadReceptionistLocationsInTransaction } from "./receptionistLocations";
 import { schedulerRoute } from "./schedulers/access";
 import { schedulerOpenings } from "./schedulers/booking";
@@ -262,7 +263,9 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   // The business page belongs to the default receptionist, a receptionist's page to it; the summary is the business's.
   const answering = receptionists.find((row) => (pageReceptionistId ? row.id === pageReceptionistId : row.isDefault));
   const receptionist = answering ? { bookingMode: answering.bookingMode, transferMode: answering.transferMode, transferNumber: answering.transferNumber } : null;
-  const hours = await tx.select({ dayOfWeek: businessHours.dayOfWeek, openMinutes: businessHours.openMinutes, closeMinutes: businessHours.closeMinutes }).from(businessHours).where(eq(businessHours.businessId, businessId)).orderBy(asc(businessHours.dayOfWeek), asc(businessHours.openMinutes));
+  // A receptionist's page shows its own opening hours when it has them, as its calls and chats answer by them; else the business's.
+  const ownHours = pageReceptionistId ? (await loadReceptionistHoursInTransaction(tx, { businessId, receptionistIds: [pageReceptionistId] })).get(pageReceptionistId) : undefined;
+  const hours = ownHours ?? await tx.select({ dayOfWeek: businessHours.dayOfWeek, openMinutes: businessHours.openMinutes, closeMinutes: businessHours.closeMinutes }).from(businessHours).where(eq(businessHours.businessId, businessId)).orderBy(asc(businessHours.dayOfWeek), asc(businessHours.openMinutes));
   const closureRows = await tx.select({ startsAt: closures.startsAt, endsAt: closures.endsAt, reason: closures.reason }).from(closures).where(and(eq(closures.businessId, businessId), gt(closures.endsAt, sql`now()`), lt(closures.startsAt, sql`now() + make_interval(days => ${CLOSURE_LOOKAHEAD_DAYS})`))).orderBy(asc(closures.startsAt)).limit(MAX_CLOSURES);
   const serviceRows = await tx.select({ id: services.id, name: services.name, localizedNames: services.localizedNames, description: services.description, durationMinutes: services.durationMinutes }).from(services).where(and(eq(services.businessId, businessId), eq(services.active, true), isNull(services.deletedAt))).orderBy(asc(services.name), asc(services.id)).limit(MAX_SERVICES);
   // The receptionist's own number, newest first as the business snapshot chooses it.
@@ -356,7 +359,7 @@ export async function getPublicProfilePage(context: DomainContext, input: { slug
   if (!preview && !rows.profile.published) return null;
   const firstService = rows.services[0];
   const nextOpening = normalizeBookingMode(rows.receptionist?.bookingMode) === "instant" && firstService && rows.hours.length
-    ? await cachedNextOpening(context, { businessId: id, serviceId: firstService.id, durationMinutes: firstService.durationMinutes, timezone: rows.business.timezone, hours: rows.hours, now })
+    ? await cachedNextOpening(context, { businessId: id, serviceId: firstService.id, durationMinutes: firstService.durationMinutes, timezone: rows.business.timezone, hours: rows.hours, now, receptionistId: rows.pageReceptionistId ?? undefined })
       .then((startsAt) => {
         if (!startsAt) return null;
         const serviceLocalizedNames = localizedNamesOf(firstService.localizedNames);
@@ -412,8 +415,10 @@ const NEXT_OPENING_CACHE_LIMIT = 2_000;
  * The earliest start in the next 14 days that the receptionist could book for
  * the service, checked start by start from now as the availability API does.
  * Null when nothing is free, or when nobody can take the service at all.
+ * receptionistId: a receptionist's page, whose own opening hours its bookings
+ * keep to; hours must be those it answers by.
  */
-export async function findNextOpening(context: DomainContext, input: { businessId: string; serviceId: string; durationMinutes: number; timezone: string; hours: HoursWindow[]; now?: Date }): Promise<string | null> {
+export async function findNextOpening(context: DomainContext, input: { businessId: string; serviceId: string; durationMinutes: number; timezone: string; hours: HoursWindow[]; now?: Date; receptionistId?: string | undefined }): Promise<string | null> {
   const now = input.now ?? new Date();
   const today = DateTime.fromJSDate(now, { zone: input.timezone });
   if (!today.isValid) return null;
@@ -425,7 +430,7 @@ export async function findNextOpening(context: DomainContext, input: { businessI
     const candidates = candidateStartTimes({ date, timezone: input.timezone, hours: input.hours, durationMinutes: input.durationMinutes, now });
     for (let index = 0; index < candidates.length; index += NEXT_OPENING_BATCH) {
       const batch = candidates.slice(index, index + NEXT_OPENING_BATCH);
-      const checks = await Promise.all(batch.map(async (startsAt) => await checkAvailability(context, { businessId: input.businessId, serviceId: input.serviceId, startsAt, timezone: input.timezone })));
+      const checks = await Promise.all(batch.map(async (startsAt) => await checkAvailability(context, { businessId: input.businessId, serviceId: input.serviceId, startsAt, timezone: input.timezone, receptionistId: input.receptionistId })));
       const open = checks.findIndex((check) => check.slots.length > 0);
       if (open >= 0) return new Date(batch[open]!).toISOString();
       // No staff member can take the service, or the calendar isn't synced:
@@ -438,9 +443,9 @@ export async function findNextOpening(context: DomainContext, input: { businessI
 
 const nextOpenings = new Map<string, { expiresAt: number; startsAt: Promise<string | null> }>();
 
-/** findNextOpening, kept for five minutes per business and service, since it can take dozens of checks. */
+/** findNextOpening, kept for five minutes per business, page and service, since it can take dozens of checks. */
 export async function cachedNextOpening(context: DomainContext, input: Parameters<typeof findNextOpening>[1]): Promise<string | null> {
-  const key = `${input.businessId}:${input.serviceId}:${input.durationMinutes}`;
+  const key = `${input.businessId}:${input.receptionistId ?? "business"}:${input.serviceId}:${input.durationMinutes}`;
   const nowMs = Date.now();
   const cached = nextOpenings.get(key);
   if (cached && cached.expiresAt > nowMs) {

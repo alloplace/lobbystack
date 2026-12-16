@@ -154,12 +154,14 @@
     "generic": "That didn't work. Try again in a moment.",
     "withErrorId": "{{message}} Error ID: {{errorId}}",
     "locationPriceCurrency": "Choose the asking price's currency.",
-    "locationAreaUnits": "Choose square feet or square metres for the living area."
+    "locationAreaUnits": "Choose square feet or square metres for the living area.",
+    "invalidHours": "Check the opening hours: each closing time must come after its opening time, with no overlaps.",
+    "defaultHours": "The default receptionist keeps the business's opening hours. Change those in AI settings."
   },
   "editor": {
     "editTitle": "Edit {{name}}",
     "addTitle": "Add a receptionist",
-    "editDescription": "Its name, location, page, language and knowledge. Greeting, booking and instructions are in AI settings.",
+    "editDescription": "Its name, location, opening hours, page, language and knowledge. Greeting, booking and instructions are in AI settings.",
     "addDescription": "A new receptionist starts with another one's greeting, booking, transfer and instructions. AI settings changes them.",
     "name": "Name",
     "nameHint": "Visitors see it when they choose who to talk to, such as Kitsilano clinic or Billing.",
@@ -238,6 +240,17 @@
         "yearBuilt": "Use a year from 1000 to 2100."
       }
     },
+    "hours": {
+      "title": "Opening hours",
+      "hint": "Its chats and calls give these hours, and its callers book inside them.",
+      "business": "Same as the business",
+      "businessNotSet": "Not set yet",
+      "own": "Its own hours",
+      "default": "The default receptionist answers for the business, so it keeps the business's opening hours.",
+      "defaultLink": "Change them in AI settings",
+      "invalid": "Check {{day}}: each closing time must come after its opening time, with no overlaps.",
+      "closed": "Open it on at least one day, or choose Same as the business. To stop it answering, pause it."
+    },
     "handle": "Page address",
     "handleDefault": "The default receptionist answers the business page itself.",
     "handleHint": "Lower-case letters and digits, joined by dashes. Left empty, it's made from the name.",
@@ -253,7 +266,7 @@
     "listedDefault": "The default receptionist is always listed.",
     "listedHint": "Visitors to the business page can choose it. Its own page, phone numbers and QR links work either way.",
     "copyFrom": "Copy settings from",
-    "copyFromHint": "Its greeting, booking, transfer and instructions, never its location.",
+    "copyFromHint": "Its greeting, booking, transfer and instructions, never its location or opening hours.",
     "saving": "Saving…",
     "save": "Save changes",
     "adding": "Adding…",

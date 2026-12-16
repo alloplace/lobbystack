@@ -7,6 +7,7 @@ import { countKnowledgeTokens } from "../knowledgeRanking";
 import {
   readListedReceptionists,
   readReceptionistCreateInput,
+  readReceptionistHours,
   readReceptionistIdentityPatch,
   readReceptionistLocation,
   readReceptionistLocationPatch,
@@ -163,6 +164,46 @@ describe("receptionistLocationIssues", () => {
     expect(readReceptionistIdentityPatch({ location: null })).toEqual({ location: null });
     expect(readReceptionistIdentityPatch({ location: section })).toEqual({ location: stored });
     expect(refusal(() => readReceptionistIdentityPatch({ location: { streetNumber: "100", countryCode: "CA" } }))).toMatchObject({ status: 400, code: "location_street_parts" });
+  });
+});
+
+describe("readReceptionistHours", () => {
+  const saturday = { dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 };
+  const sunday = { dayOfWeek: 0, openMinutes: 720, closeMinutes: 960 };
+  const windowShape = "Each opening window needs dayOfWeek, openMinutes and closeMinutes as whole numbers.";
+  const listShape = "hours must be a list of up to 28 opening windows.";
+
+  it("reads a week sorted by day and opening time, and null or an empty week as the business's hours", () => {
+    expect(readReceptionistHours([saturday, sunday])).toEqual([sunday, saturday]);
+    expect(readReceptionistHours(null)).toBeNull();
+    expect(readReceptionistHours([])).toBeNull();
+  });
+
+  it("keeps only a window's own fields", () => {
+    expect(readReceptionistHours([{ ...saturday, label: "Open house" }])).toEqual([saturday]);
+  });
+
+  it.each([
+    ["a week that isn't a list", { saturday }, listShape],
+    ["more than 28 windows", Array.from({ length: 29 }, (_, index) => ({ dayOfWeek: index % 7, openMinutes: Math.floor(index / 7) * 60, closeMinutes: Math.floor(index / 7) * 60 + 30 })), listShape],
+    ["a window that isn't an object", [7], windowShape],
+    ["a time as text", [{ ...saturday, openMinutes: "10:00" }], windowShape],
+    ["a time with a fraction", [{ ...saturday, closeMinutes: 840.5 }], windowShape],
+    ["a day outside the week", [{ ...saturday, dayOfWeek: 7 }], "Each day must be a weekday."],
+    ["a window that closes before it opens", [{ ...saturday, closeMinutes: 540 }], "Closing time must be after opening time."],
+    ["overlapping windows", [saturday, { dayOfWeek: 6, openMinutes: 780, closeMinutes: 900 }], "Opening windows on the same day can't overlap."],
+    ["five windows on a day", Array.from({ length: 5 }, (_, index) => ({ dayOfWeek: 1, openMinutes: index * 60, closeMinutes: index * 60 + 30 })), "Each day can have up to 4 opening windows."],
+  ])("refuses %s", (_case, value, message) => {
+    expect(refusal(() => readReceptionistHours(value))).toMatchObject({ status: 400, code: "invalid_hours", message });
+  });
+
+  it("reads a create or a change with its hours", () => {
+    expect(readReceptionistCreateInput({ name: "Harbour desk", hours: [saturday] })).toEqual({ name: "Harbour desk", hours: [saturday] });
+    expect(readReceptionistCreateInput({ name: "Harbour desk", hours: [] })).toEqual({ name: "Harbour desk", hours: null });
+    // Hours alone are a change, and null gives it the business's again.
+    expect(readReceptionistIdentityPatch({ hours: null })).toEqual({ hours: null });
+    expect(readReceptionistIdentityPatch({ hours: [saturday] })).toEqual({ hours: [saturday] });
+    expect(refusal(() => readReceptionistIdentityPatch({ hours: "weekends" }))).toMatchObject({ status: 400, code: "invalid_hours", message: listShape });
   });
 });
 

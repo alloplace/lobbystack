@@ -60,7 +60,16 @@ describe("changing a receptionist", () => {
     expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: null } });
   });
 
-  it.each([null, {}, { name: "" }, { handle: "two words" }, { knowledgeScope: "some" }, { status: "paused" }, { location: [] }, { location: { postalCode: "12345", countryCode: "CA" } }])("refuses %j before opening a transaction", async (body) => {
+  it("saves its own opening hours, sorted, or gives it the business's with null", async () => {
+    const sunday = { dayOfWeek: 0, openMinutes: 720, closeMinutes: 960 };
+    const saturday = { dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 };
+    expect((await send("PATCH", { hours: [saturday, sunday] })).status).toBe(200);
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { hours: [sunday, saturday] } });
+    expect((await send("PATCH", { hours: null })).status).toBe(200);
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { hours: null } });
+  });
+
+  it.each([null, {}, { name: "" }, { handle: "two words" }, { knowledgeScope: "some" }, { status: "paused" }, { location: [] }, { location: { postalCode: "12345", countryCode: "CA" } }, { hours: "weekends" }, { hours: [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 540 }] }])("refuses %j before opening a transaction", async (body) => {
     expect((await send("PATCH", body)).status).toBe(400);
     expect(fixture.options).not.toHaveBeenCalled();
   });

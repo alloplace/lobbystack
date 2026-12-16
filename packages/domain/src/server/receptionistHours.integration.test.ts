@@ -25,7 +25,7 @@ import { bookAppointment, checkAvailability, rescheduleAppointmentInTransaction 
 import { refreshBusinessSnapshot } from "./knowledge";
 import { findOpenings } from "./receptionistActions";
 import { loadReceptionistHoursInTransaction, receptionistBookingHoursInTransaction, saveReceptionistHoursInTransaction } from "./receptionistHours";
-import { archiveReceptionistInTransaction, createReceptionistInTransaction, makeDefaultReceptionistInTransaction, setReceptionistStatusInTransaction } from "./receptionists";
+import { archiveReceptionistInTransaction, createReceptionistInTransaction, makeDefaultReceptionistInTransaction, setReceptionistStatusInTransaction, updateReceptionistInTransaction } from "./receptionists";
 import { createBusiness } from "./tenancy";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
@@ -105,11 +105,11 @@ async function auditRows(tx: DatabaseTransaction, businessId: string, eventType:
     .where(and(eq(auditLogs.businessId, businessId), eq(auditLogs.eventType, eventType)));
 }
 
-async function snapshotRefreshes(tx: DatabaseTransaction, businessId: string) {
+async function snapshotRefreshes(tx: DatabaseTransaction, businessId: string, prefix = "receptionist_hours") {
   await as(tx, null);
   return (await tx.select({ payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "snapshot.refresh"))))
     .map((row) => (row.payload as { reason?: string }).reason)
-    .filter((reason) => reason?.startsWith("receptionist_hours"));
+    .filter((reason) => reason?.startsWith(prefix));
 }
 
 describe.skipIf(!testUrl)("receptionist hours against PostgreSQL under RLS", () => {
@@ -137,6 +137,45 @@ describe.skipIf(!testUrl)("receptionist hours against PostgreSQL under RLS", () 
       expect(saved.every((row) => row.entityId === store.id && row.actorUserId === userId)).toBe(true);
       expect(await auditRows(tx, businessId, "receptionist.hours_removed")).toEqual([{ actorUserId: userId, entityId: store.id, payload: {} }]);
       expect((await snapshotRefreshes(tx, businessId)).sort()).toEqual(["receptionist_hours_removed", "receptionist_hours_saved", "receptionist_hours_saved"]);
+    });
+  });
+
+  it("saves hours with the dialog's add and change, refreshing once with the rest, clears them with null, and refuses the default's", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      await asOwner(tx, { userId, businessId });
+      const store = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "Harbour desk", hours: saturday } });
+      expect((await loadReceptionistHoursInTransaction(tx, { businessId })).get(store.id)).toEqual(saturday);
+      expect(await auditRows(tx, businessId, "receptionist.hours_saved")).toEqual([expect.objectContaining({ actorUserId: userId, entityId: store.id })]);
+
+      await asOwner(tx, { userId, businessId });
+      const week = [sundayNoon, ...saturday];
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: store.id, patch: { hours: week } });
+      expect((await loadReceptionistHoursInTransaction(tx, { businessId })).get(store.id)).toEqual(week);
+      // Hours alone are a change the snapshot hears of, as the save's own refresh, never a second one.
+      expect(await snapshotRefreshes(tx, businessId, "receptionist_updated")).toHaveLength(1);
+      expect(await snapshotRefreshes(tx, businessId)).toEqual([]);
+
+      // The same week writes nothing.
+      await asOwner(tx, { userId, businessId });
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: store.id, patch: { hours: [...week] } });
+      expect(await auditRows(tx, businessId, "receptionist.hours_saved")).toHaveLength(2);
+
+      await asOwner(tx, { userId, businessId });
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: store.id, patch: { hours: null } });
+      expect((await loadReceptionistHoursInTransaction(tx, { businessId })).has(store.id)).toBe(false);
+      expect(await auditRows(tx, businessId, "receptionist.hours_removed")).toHaveLength(1);
+
+      // The default answers for the business: its own hours are refused, and the rest of the save with them.
+      await asOwner(tx, { userId, businessId });
+      expect(await refusal(tx, async (inner) => await updateReceptionistInTransaction(inner, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { name: "Main desk", hours: saturday } })))
+        .toMatchObject({ status: 409, code: "receptionist_default_hours" });
+      await as(tx, null);
+      expect((await tx.select({ name: receptionistProfiles.name }).from(receptionistProfiles).where(eq(receptionistProfiles.id, frontDeskId)))[0]?.name).not.toBe("Main desk");
+      // Null, which the dialog never sends for it, changes nothing.
+      await asOwner(tx, { userId, businessId });
+      await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { hours: null } });
+      expect((await loadReceptionistHoursInTransaction(tx, { businessId })).has(frontDeskId)).toBe(false);
     });
   });
 

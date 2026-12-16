@@ -87,7 +87,7 @@ export async function saveReceptionistHoursInTransaction(
     } catch (error) {
       throw failure(error instanceof Error ? error.message : "Those opening hours aren't a week.", 400, "invalid_hours");
     }
-    if (receptionist.isDefault) throw failure("The default receptionist answers for the business, so it keeps the business's opening hours. Change those in Basic settings.", 409, "receptionist_default_hours");
+    if (receptionist.isDefault) throw failure("The default receptionist answers for the business, so it keeps the business's opening hours. Change those in AI settings.", 409, "receptionist_default_hours");
   }
   const current = (await loadReceptionistHoursInTransaction(tx, { businessId, receptionistIds: [receptionist.id] })).get(receptionist.id) ?? [];
   if (sameHoursWindows(current, hours ?? [])) return { hours, changed: false };

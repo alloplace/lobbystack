@@ -91,7 +91,7 @@ describe.skipIf(!client)("a receptionist's own opening hours in the v1 API", () 
       const caller = keyOf(maple);
 
       expect(await refused(tx, (context) => replaceReceptionistHoursForApi(context, caller, maple.mainId, { hours: [saturday] }))).toEqual({
-        status: 409, code: "conflict", message: "The default receptionist answers for the business, so it keeps the business's opening hours. Change those in Basic settings.", details: undefined,
+        status: 409, code: "conflict", message: "The default receptionist answers for the business, so it keeps the business's opening hours. Change those in AI settings.", details: undefined,
       });
       // The default keeps the business's hours, so it never says it has its own.
       expect(await api(tx, (context) => getReceptionistHoursForApi(context, caller, maple.mainId))).toEqual({ own: false, hours: [] });

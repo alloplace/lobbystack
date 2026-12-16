@@ -33,6 +33,8 @@ const keysByCode: Record<string, string> = {
   location_listing_address: "errors.locationListingAddress",
   location_price_currency: "errors.locationPriceCurrency",
   location_area_units: "errors.locationAreaUnits",
+  invalid_hours: "errors.invalidHours",
+  receptionist_default_hours: "errors.defaultHours",
 };
 
 const defaultReceptionistKeys: Partial<Record<ReceptionistAction, string>> = {

@@ -160,12 +160,14 @@
     "generic": "Cela n'a pas fonctionné. Réessayez dans un instant.",
     "withErrorId": "{{message}} ID d'erreur : {{errorId}}",
     "locationPriceCurrency": "Choisissez la devise du prix demandé.",
-    "locationAreaUnits": "Choisissez pieds carrés ou mètres carrés pour la surface habitable."
+    "locationAreaUnits": "Choisissez pieds carrés ou mètres carrés pour la surface habitable.",
+    "invalidHours": "Vérifiez les heures d'ouverture : chaque fermeture doit suivre son ouverture, sans chevauchement.",
+    "defaultHours": "La réceptionniste par défaut garde les heures d'ouverture de l'entreprise. Modifiez-les dans Paramètres IA."
   },
   "editor": {
     "editTitle": "Modifier {{name}}",
     "addTitle": "Ajouter une réceptionniste",
-    "editDescription": "Son nom, son emplacement, sa page, sa langue et ses connaissances. L'accueil, la réservation et les instructions se trouvent dans les paramètres IA.",
+    "editDescription": "Son nom, son emplacement, ses heures d'ouverture, sa page, sa langue et ses connaissances. L'accueil, la réservation et les instructions se trouvent dans les paramètres IA.",
     "addDescription": "Une nouvelle réceptionniste reprend l'accueil, la réservation, le transfert et les instructions d'une autre. Les paramètres IA permettent de les modifier.",
     "name": "Nom",
     "nameHint": "Les visiteurs le voient quand ils choisissent à qui parler, par exemple Clinique Kitsilano ou Facturation.",
@@ -244,6 +246,17 @@
         "yearBuilt": "Utilisez une année de 1000 à 2100."
       }
     },
+    "hours": {
+      "title": "Heures d'ouverture",
+      "hint": "Ses chats et ses appels donnent ces heures, et ses appelants réservent pendant celles-ci.",
+      "business": "Les mêmes que l'entreprise",
+      "businessNotSet": "Pas encore définies",
+      "own": "Ses propres heures",
+      "default": "La réceptionniste par défaut répond pour l'entreprise, elle garde donc les heures d'ouverture de l'entreprise.",
+      "defaultLink": "Les modifier dans Paramètres IA",
+      "invalid": "Vérifiez le {{day}} : chaque fermeture doit suivre son ouverture, sans chevauchement.",
+      "closed": "Ouvrez-la au moins un jour, ou choisissez Les mêmes que l'entreprise. Pour qu'elle ne réponde plus, mettez-la en pause."
+    },
     "handle": "Adresse de la page",
     "handleDefault": "La réceptionniste par défaut répond sur la page de l'entreprise elle-même.",
     "handleHint": "Lettres minuscules et chiffres, reliés par des tirets. Laissée vide, l'adresse est créée à partir du nom.",
@@ -259,7 +272,7 @@
     "listedDefault": "La réceptionniste par défaut est toujours affichée.",
     "listedHint": "Les visiteurs de la page de l'entreprise peuvent la choisir. Sa propre page, ses numéros de téléphone et ses liens QR fonctionnent dans tous les cas.",
     "copyFrom": "Copier les paramètres de",
-    "copyFromHint": "Son accueil, sa réservation, son transfert et ses instructions, jamais son emplacement.",
+    "copyFromHint": "Son accueil, sa réservation, son transfert et ses instructions, jamais son emplacement ni ses heures d'ouverture.",
     "saving": "Enregistrement…",
     "save": "Enregistrer les modifications",
     "adding": "Ajout…",
