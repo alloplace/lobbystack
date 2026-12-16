@@ -756,12 +756,18 @@ describe("a receptionist's location", () => {
     expect(instructions).toContain("When you give the address, say it as the Location line has it, the unit before the street, and say a postal code one letter or digit at a time.");
   });
 
-  it("gives one without a location of its own the business page's address, without a summary or another's", () => {
-    for (const instructions of [buildAgentInstructions(frontDesk, "web_chat"), buildLiveInstructions(frontDesk, callStart)]) {
-      expect(instructions).toContain("Location: 1 Head Office Way, Toronto, ON M5V 2T6, Canada.");
-      expect(instructions).not.toContain("About this location (");
+  it("gives one without a location of its own the business page's address as the business's, without a summary, another's or the location's precedence", () => {
+    // A store whose receptionist has no location yet: its own address in a knowledge passage must not lose to the head office's.
+    for (const instructions of [buildAgentInstructions(frontDesk, "web_chat"), buildAgentInstructions(frontDesk, "voice"), buildLiveInstructions(frontDesk, callStart)]) {
+      expect(instructions).toContain("Business address: 1 Head Office Way, Toronto, ON M5V 2T6, Canada.");
+      expect(instructions).not.toMatch(/Location:|Where you are:|About this location \(|never give one/);
       expect(instructions).not.toContain("asking $1,299,000");
     }
+    const live = buildLiveInstructions(frontDesk, callStart);
+    expect(live).toContain("- The Business address line answers it, such as where the business is.");
+    expect(live).toContain("When you give the address, say it as the Business address line has it, the unit before the street, and say a postal code one letter or digit at a time.");
+    const cityOnly = { ...frontDesk, location: { address: { line1: null, line2: null, city: "Toronto", region: "ON", postalCode: null, countryCode: "CA" }, fromBusiness: true as const } };
+    expect(buildAgentInstructions(cityOnly, "web_chat")).toContain("Business address: Toronto, ON, Canada.\n");
   });
 
   it("says where the other receptionists are, never their summaries", () => {

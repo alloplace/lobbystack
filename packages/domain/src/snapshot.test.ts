@@ -231,9 +231,9 @@ describe("snapshotForReceptionist", () => {
       expect(view).not.toHaveProperty("businessAddress");
     });
 
-    it("gives one without a location the business page's address, never a summary", () => {
+    it("gives one without a location the business page's address, marked as the business's, never a summary", () => {
       const view = snapshotForReceptionist(located([front, { ...gastown, location: gastownPlace }]), ids.front);
-      expect(view.location).toEqual({ address: businessAddress });
+      expect(view.location).toEqual({ address: businessAddress, fromBusiness: true });
       // Nor another receptionist's summary.
       expect(JSON.stringify(view)).not.toContain("side door");
     });
@@ -262,7 +262,7 @@ describe("snapshotForReceptionist", () => {
         businessId: "00000000-0000-4000-8000-0000000000b1", version: "v0", generatedAt: "2026-10-01T12:00:00.000Z", ...base, defaultLocale: "en", businessType: "other",
         greeting: "Hi", bookingPolicy: "Book.", summary: "", hours: [], closures: [], services: [], transferPolicy: { mode: "never" }, snippets: [], businessAddress,
       });
-      expect(snapshotForReceptionist(old).location).toEqual({ address: businessAddress });
+      expect(snapshotForReceptionist(old).location).toEqual({ address: businessAddress, fromBusiness: true });
     });
   });
 
@@ -321,7 +321,7 @@ describe("snapshotForReceptionist", () => {
       expect(view.location).toEqual(home);
       for (const id of [ids.front, ids.catering]) expect(snapshotForReceptionist(snapshot, id, listings)).not.toHaveProperty("location");
       // Other brands keep phase 1's fallback, and no mark.
-      expect(snapshotForReceptionist(snapshot, ids.front, { listings: false }).location).toEqual({ address: businessAddress });
+      expect(snapshotForReceptionist(snapshot, ids.front, { listings: false }).location).toEqual({ address: businessAddress, fromBusiness: true });
       expect(snapshotForReceptionist(snapshot, ids.gastown, { listings: false })).not.toHaveProperty("listing");
     });
 

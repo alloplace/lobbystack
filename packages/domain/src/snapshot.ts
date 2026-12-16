@@ -182,7 +182,9 @@ export function buildBusinessContextSnapshot(
  * other calls. The default receptionist never runs one.
  *
  * Its `location` is its own, with its summary, or else the business page's
- * address while the page is published, without one; the other receptionists
+ * address while the page is published, without one and marked
+ * `fromBusiness`, so its prompts give it as the business's address rather
+ * than as where this receptionist is; the other receptionists
  * it lists say where they are only when they have a location of their own.
  * Its `hours` are its own when it has them, marked `ownHours`, so its prompts,
  * getBusinessHours, openings, transfers and live chat follow them, and its
@@ -200,8 +202,8 @@ export function buildBusinessContextSnapshot(
 export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, receptionistId?: string | null, options: ReceptionistViewOptions = {}): BusinessContextSnapshot {
   const { receptionists, extraKnowledgeSnippets, knowledgeDocuments, surveys, infoPackages, businessAddress, archivedReceptionists, listing: viewListing, inactiveListing: viewInactive, location: viewLocation, ownHours: viewOwnHours, receptionist: _receptionist, otherReceptionists: _others, moreReceptionists: _more, survey: _survey, packagesOffered: _offered, ...base } = snapshot;
   const listings = options.listings ?? receptionistsAreListings();
-  // A listing never borrows the business's address.
-  const businessLocation = businessAddress && !listings ? { address: businessAddress } : undefined;
+  // A listing never borrows the business's address. A borrowed one is marked, so the prompts call it the business's.
+  const businessLocation = businessAddress && !listings ? { address: businessAddress, fromBusiness: true as const } : undefined;
   const marks = listings ? { listing: true } : {};
   const fallback = receptionists?.find((entry) => entry.isDefault) ?? receptionists?.[0];
   if (!receptionists || !fallback) {

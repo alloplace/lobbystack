@@ -405,6 +405,8 @@ export type SnapshotLocation = {
   summary?: string;
   /** Listing details. Only a receptionist's own location has them, when any is set. */
   listing?: SnapshotListingDetails;
+  /** In a cut view: true when this is the business page's address, given to a receptionist without a location of its own, so its prompts call it the business's address and don't let it win over a knowledge passage about where the receptionist is. */
+  fromBusiness?: true;
 };
 
 /** A location's listing details for the snapshot: the ones set, a price only with its currency and an area only with its units; undefined when none is. */

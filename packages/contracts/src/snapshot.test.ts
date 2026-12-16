@@ -60,6 +60,9 @@ describe("receptionists in the snapshot contract", () => {
     expect(snapshotSchema.parse(withLocations)).toEqual(withLocations);
     const view = { ...snapshot, location: { address }, otherReceptionists: [{ name: "Gastown", description: "", place: "100 Sample Street, Vancouver" }] };
     expect(snapshotSchema.parse(view)).toEqual(view);
+    // A view that borrows the business page's address says so, or its prompts would give it the location's precedence.
+    const borrowed = { ...snapshot, location: { address, fromBusiness: true } };
+    expect(snapshotSchema.parse(borrowed)).toEqual(borrowed);
     expect(snapshotSchema.safeParse({ ...view, location: { address, summary: "x".repeat(2_001) } }).success).toBe(false);
   });
 

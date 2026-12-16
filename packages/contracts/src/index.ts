@@ -190,11 +190,13 @@ const snapshotListingDetailsSchema = z.object({
   listingId: z.string().optional(),
 });
 
-// Where a receptionist is (SnapshotLocation in @lobbystack/shared): its own location carries a summary and its listing details.
+// Where a receptionist is (SnapshotLocation in @lobbystack/shared): its own location carries a summary and its listing details;
+// a cut view's borrowed business page address is marked fromBusiness.
 const snapshotLocationSchema = z.object({
   address: snapshotAddressSchema,
   summary: z.string().max(2_000).optional(),
   listing: snapshotListingDetailsSchema.optional(),
+  fromBusiness: z.literal(true).optional(),
 });
 
 /** How many archived receptionists a stored snapshot keeps to name, newest first (archivedReceptionists). */
