@@ -176,6 +176,13 @@ describe("an article chosen only for archived receptionists", () => {
     expect(titles()).toEqual(["Opening hours and holidays", "northsidebikes.ca"]);
   });
 
+  it("names a listing that reads every article, as the filter has it, where receptionists are listings", async () => {
+    setup({ listings: true });
+    expect(availableTo("Spring sale.pdf")).toBe("Front desk");
+    await choose(filter(), "Front desk");
+    expect(titles()).toContain("Spring sale.pdf");
+  });
+
   it("goes to the default receptionist elsewhere", async () => {
     setup({ receptionists: OWN_ARTICLES });
     expect(availableTo("Spring sale.pdf")).toBe("Default receptionist only");

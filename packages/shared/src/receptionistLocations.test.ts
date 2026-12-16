@@ -171,6 +171,14 @@ describe("two receptionists at the same address", () => {
     expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, postalCode: null }));
   });
 
+  it("match a postal code typed with a hyphen, or without one, to the one saved", () => {
+    const street = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Seattle", postalCode: "98101-1234" };
+    expect(locationAddressKey(street)).toBe(locationAddressKey({ ...street, postalCode: "981011234" }));
+    expect(locationAddressKey(street)).toBe(locationAddressKey({ ...street, postalCode: "98101 1234" }));
+    expect(locationAddressKey({ ...street, city: "Vancouver", postalCode: "V6C 0A1" })).toBe(locationAddressKey({ ...street, city: "Vancouver", postalCode: "V6C-0A1" }));
+    expect(locationAddressKey(street)).not.toBe(locationAddressKey({ ...street, postalCode: "98101" }));
+  });
+
   it("never match without a street: a city or a postal code alone is an area, not an address", () => {
     expect(locationAddressKey({ unitNumber: null, streetNumber: null, streetName: null, city: "Vancouver", postalCode: "V6C 0A1" })).toBeNull();
     expect(locationAddressKey({ unitNumber: null, streetNumber: null, streetName: "   ", city: "Vancouver", postalCode: null })).toBeNull();

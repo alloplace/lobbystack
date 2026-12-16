@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
+import { MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT } from "@lobbystack/contracts";
 import { auditLogs, businessPublicProfiles, enqueueOutbox, receptionistLocations, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
 import { isUuid, listingAddressIssue, locationAddress, locationAddressKey, locationFromSignUpAddress, locationPlace, RECEPTIONIST_LOCATION_FIELDS, receptionistsAreListings, type ArchivedReceptionist, type ReceptionistLocationFields, type ReceptionistLocationPatch } from "@lobbystack/shared";
 
@@ -246,9 +247,6 @@ export async function copySignUpAddressToFirstListingInTransaction(
   return true;
 }
 
-/** How many archived listings a snapshot keeps to name, newest first: the snapshot contract's limit. */
-export const MAX_ARCHIVED_LISTINGS_IN_SNAPSHOT = 100;
-
 /**
  * The business's archived receptionists, newest first, by name and where they
  * were, for a view to name the listing an old sign, page or number brought
@@ -259,7 +257,7 @@ export async function loadArchivedListings(tx: DatabaseTransaction, businessId: 
   const rows = await tx.select({ id: receptionistProfiles.id, name: receptionistProfiles.name }).from(receptionistProfiles)
     .where(and(eq(receptionistProfiles.businessId, businessId), isNotNull(receptionistProfiles.archivedAt)))
     .orderBy(desc(receptionistProfiles.archivedAt), asc(receptionistProfiles.id))
-    .limit(MAX_ARCHIVED_LISTINGS_IN_SNAPSHOT);
+    .limit(MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT);
   const locations = await loadReceptionistLocationsInTransaction(tx, { businessId, receptionistIds: rows.map((row) => row.id) });
   return rows.map((row) => {
     const location = locations.get(row.id);

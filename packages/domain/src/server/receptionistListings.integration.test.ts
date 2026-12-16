@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
@@ -6,6 +7,10 @@ import {
   billingAccounts,
   businessContextSnapshots,
   createDatabaseClient,
+  knowledgeDocuments,
+  knowledgeSnippetReceptionists,
+  knowledgeSnippets,
+  outboxMessages,
   receptionistProfiles,
   rlsContextStatement,
   users,
@@ -109,6 +114,22 @@ describe.skipIf(!client)("listings against PostgreSQL under RLS", () => {
     });
   });
 
+  it("asks for a listing's address only on a listing the business has: any other id is a 404", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId } = await seedBusiness(tx, true);
+      const elsewhere = await seedBusiness(tx, true);
+      await asOwner(tx, { userId, businessId });
+      const sold = await createReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionist: { name: "22 Other Road", location: otherHome }, env, listings: true });
+      await asOwner(tx, { userId, businessId });
+      await archiveReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: sold.id });
+      await asOwner(tx, { userId, businessId });
+      for (const receptionistId of [randomUUID(), sold.id, elsewhere.frontDeskId]) {
+        expect(await refusal(tx, (inner) => updateReceptionistInTransaction(inner, { businessId, actorUserId: userId, receptionistId, patch: { location: null }, listings: true })))
+          .toMatchObject({ status: 404 });
+      }
+    });
+  });
+
   it("leaves the rules as they were where receptionists aren't listings", async () => {
     await rollbackTest(async (tx) => {
       const { userId, businessId, frontDeskId, frontDeskScope } = await seedBusiness(tx, false);
@@ -166,6 +187,46 @@ describe.skipIf(!client)("listings against PostgreSQL under RLS", () => {
         { id: first.id, name: "100 Sample Street", place: "100 Sample Street, Vancouver" },
       ]);
       expect(await snapshot(false)).not.toHaveProperty("archivedReceptionists");
+    });
+  });
+});
+
+describe.skipIf(!client)("the listings snapshot refresh (migration 0180)", () => {
+  it("queues a refresh, a quarter of an hour out, for each business with an archived receptionist or an article chosen for no receptionist that answers", async () => {
+    await rollbackTest(async (tx) => {
+      const migration = readFileSync(new URL("../../../db/migrations/0180_listings_snapshot_refresh.sql", import.meta.url), "utf8");
+      // A listing archived before the deploy: the snapshot must name it.
+      const archived = await seedBusiness(tx, true);
+      await asOwner(tx, archived);
+      const sold = await createReceptionistInTransaction(tx, { businessId: archived.businessId, actorUserId: archived.userId, receptionist: { name: "22 Other Road", location: otherHome }, env, listings: true });
+      await asOwner(tx, archived);
+      await archiveReceptionistInTransaction(tx, { businessId: archived.businessId, actorUserId: archived.userId, receptionistId: sold.id });
+      await as(tx, null);
+      // A text entry and a document chosen for nobody: the default reads them no more.
+      const orphanEntry = await seedBusiness(tx, true);
+      await tx.insert(knowledgeSnippets).values({ businessId: orphanEntry.businessId, title: "Open house", content: "Saturday, 2 to 4 pm.", audience: "chosen" });
+      const orphanDocument = await seedBusiness(tx, true);
+      await tx.insert(knowledgeDocuments).values({ businessId: orphanDocument.businessId, sourceType: "upload", title: "Spring sale.pdf", audience: "chosen" });
+      // Chosen for a receptionist that answers, and an article for everyone: nothing changes.
+      const settled = await seedBusiness(tx, true);
+      const [entry] = await tx.insert(knowledgeSnippets).values({ businessId: settled.businessId, title: "Parking", content: "One stall.", audience: "chosen" }).returning({ id: knowledgeSnippets.id });
+      await tx.insert(knowledgeSnippetReceptionists).values({ businessId: settled.businessId, snippetId: entry!.id, receptionistId: settled.frontDeskId });
+      await tx.insert(knowledgeDocuments).values({ businessId: settled.businessId, sourceType: "upload", title: "Strata minutes.pdf" });
+
+      const startedAt = (await tx.execute(sql`select now() as now`)).rows[0] as { now: Date | string };
+      await tx.execute(sql.raw(migration));
+      // A second run queues nothing new.
+      await tx.execute(sql.raw(migration));
+      const queued = async (businessId: string) => (await tx.select({ payload: outboxMessages.payload, availableAt: outboxMessages.availableAt }).from(outboxMessages)
+        .where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.dedupeKey, `business:${businessId}:snapshot:listings-backfill`))));
+      for (const { businessId } of [archived, orphanEntry, orphanDocument]) {
+        const [row, ...others] = await queued(businessId);
+        expect(others).toEqual([]);
+        expect(row?.payload).toEqual({ businessId, reason: "listings_backfill" });
+        // The release being replaced is gone by then, so its worker can't build the snapshot the old way.
+        expect(row!.availableAt.getTime() - new Date(startedAt.now).getTime()).toBeGreaterThanOrEqual(15 * 60_000 - 1_000);
+      }
+      expect(await queued(settled.businessId)).toEqual([]);
     });
   });
 });

@@ -1206,12 +1206,6 @@ export async function reorderRulesForApi(context: DomainContext, caller: ApiCall
   });
 }
 
-/**
- * The dashboard's refusals as the v1 API words them, with the dashboard's own
- * message: the plan's receptionists all in use is plan_limit_reached, since a
- * plan with more fixes it; any other 409, such as an archived receptionist, a
- * conflict; a 404 not_found; and a 400 invalid_request.
- */
 /** A dashboard refusal as the v1 API words it, by its status; any other error as it is. */
 export function apiErrorOf(error: unknown): unknown {
   const { status, code } = error instanceof Error ? (error as { status?: unknown; code?: unknown }) : { status: undefined, code: undefined };
@@ -1222,6 +1216,12 @@ export function apiErrorOf(error: unknown): unknown {
   return error;
 }
 
+/**
+ * The dashboard's refusals as the v1 API words them, with the dashboard's own
+ * message: the plan's receptionists all in use is plan_limit_reached, since a
+ * plan with more fixes it; any other 409, such as an archived receptionist, a
+ * conflict; a 404 not_found; and a 400 invalid_request.
+ */
 async function asApiErrors<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();

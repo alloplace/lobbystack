@@ -396,7 +396,8 @@ async function lockReceptionist(tx: DatabaseTransaction, input: { businessId: st
  * the business page, so it stays listed. Where receptionists are listings
  * (`listings`, the brand's by default), a location of null, the dialog's empty
  * Location section, is refused with a 400 coded location_listing_address,
- * whether or not the listing has an address yet.
+ * whether or not the listing has an address yet, once the receptionist is
+ * found: one the business doesn't have, or has archived, is a 404 first.
  */
 export async function updateReceptionistInTransaction(
   tx: DatabaseTransaction,
@@ -405,10 +406,11 @@ export async function updateReceptionistInTransaction(
   const { businessId } = input;
   const { location, ...patch } = input.patch;
   const listings = input.listings ?? receptionistsAreListings();
-  if (location === null && listings) throw listingAddressRefusal();
   // A new name can move it in a list that goes by name, and a new page address must be free: both need every receptionist held.
   if (patch.handle !== undefined || patch.name !== undefined) await lockReceptionistsInTransaction(tx, businessId);
   const current = await lockReceptionist(tx, input);
+  // Only for a listing the business has: any other id is the 404 above.
+  if (location === null && listings) throw listingAddressRefusal();
   if (current.isDefault && patch.listed === false) throw failure("The default receptionist answers the business page, so it stays listed.", 409, "default_receptionist");
   // AI settings changes the business's language instead, and clears a language
   // the default brought along, which is why null passes.

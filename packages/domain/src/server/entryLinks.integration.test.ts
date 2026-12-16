@@ -397,6 +397,10 @@ describe.skipIf(!testUrl)("receptionist pages, against PostgreSQL under RLS", ()
 
       await owner(tx, chain, () => archiveReceptionistInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, receptionistId: chain.storeId }));
       expect(await scan(tx, store.code, { listings: true })).toMatchObject({ receptionistId: chain.mainId, inactiveReceptionistId: chain.storeId });
+      // A sold listing's sign, paused too, still names it: the person who scanned it asks about that home.
+      await owner(tx, chain, () => updateEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, linkId: store.id, patch: { status: "paused" } }));
+      expect(await scan(tx, store.code, { listings: true })).toMatchObject({ receptionistId: chain.mainId, path: businessPage, inactiveReceptionistId: chain.storeId });
+      expect(await scan(tx, store.code, { listings: false })).toMatchObject({ receptionistId: chain.mainId, inactiveReceptionistId: null });
       expect(await page(tx, { slug: chain.slug, handle: "gastown", listings: true })).toEqual({ kind: "businessPage", slug: chain.slug, fromHandle: "gastown" });
       expect(await inactive("gastown")).toBe(chain.storeId);
       // The default's own address is the business page by another name: it names nothing.

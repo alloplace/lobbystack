@@ -172,6 +172,7 @@
   "0175_info_package_send_again.sql": "e0dc3e524daedc25e6559022e912223b62fdcfb25e187bfd5234256f6c3cc387",
   "0178_receptionist_locations.sql": "a943cf704f95e4c5f3dd26f49442eb0be1f42adb669d46b847ff01e610321105",
   "0179_business_address_snapshot_refresh.sql": "d84bebf5ff33b9e1c4d0caf97352ab0d603ea879d7220fc965564648ad577f80",
+  "0180_listings_snapshot_refresh.sql": "95cef2c8bce0d75ac0d9136368aaf03729dcb56fec595ccc2f407271be5abc79",
   "generated/0000_noisy_weapon_omega.sql": "faf67061a09ff1ea18aa3f660e71d4e00e3ba6fb4ef97c91d5881b44df4a7af9",
   "generated/0001_wet_mauler.sql": "02548b98bde85f9358272d1a996b5523d708c5899468e50ba906e8dc7c1a3886"
 }

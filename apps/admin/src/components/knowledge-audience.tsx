@@ -113,18 +113,22 @@ export function receptionistList(names: string[], language: string, t: Translate
 /**
  * The Available to cell: "Everyone", up to 2 names and "+N", and "by rule"
  * for a page a website rule chose. An article chosen only for archived
- * receptionists says "Default receptionist only", or where receptionists are
- * listings "No receptionist", since it goes to nobody.
+ * receptionists says "Default receptionist only"; where receptionists are
+ * listings it goes to the ones that read every article, which it names, or
+ * says "No receptionist" when none does.
  */
 export function KnowledgeAvailableTo({ article, links, receptionists, listings = false }: { article: KnowledgeArticle; links: KnowledgeAudienceLinks | undefined; receptionists: ReceptionistOption[]; listings?: boolean }) {
   const { t } = useTranslation("receptionists");
   const chosen = article.audience === "chosen";
   const receptionistIds = articleReceptionistIds(links, article);
+  const orphan = chosen && listings && !receptionists.some((receptionist) => receptionistIds.includes(receptionist.id));
+  // The ones that still read it, by the rule the filter and its calls and chats follow.
+  const readers = orphan ? receptionists.filter((receptionist) => receptionistUsesArticle(receptionist, article, { links, receptionists, listings })).map((receptionist) => receptionist.id) : [];
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-sm">
-      {chosen && listings && !receptionists.some((receptionist) => receptionistIds.includes(receptionist.id))
+      {orphan && !readers.length
         ? <span className="min-w-0 truncate">{t("names.nobody")}</span>
-        : <ReceptionistNames className="min-w-0 truncate" everyone={!chosen} receptionistIds={receptionistIds} receptionists={receptionists} />}
+        : <ReceptionistNames className="min-w-0 truncate" everyone={!chosen} receptionistIds={orphan ? readers : receptionistIds} receptionists={receptionists} />}
       {chosen && chosenByRule(links, article, receptionists) ? <span className="shrink-0 text-xs text-muted-foreground">{t("audience.byRule")}</span> : null}
     </span>
   );

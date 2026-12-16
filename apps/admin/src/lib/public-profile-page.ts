@@ -21,7 +21,6 @@ export function receptionistPageUrl(slug: string, handle: string | null, environ
   return new URL(receptionistPagePath(slug, handle), environment.APP_BASE_URL || "http://localhost:3000").toString();
 }
 
-/** The page's address on this deployment. */
 /**
  * Where the address of a receptionist that no longer has its own page goes:
  * the business page. Where receptionists are listings, a paused or archived
@@ -38,6 +37,7 @@ export function languageLinkQuery(locale: SupportedLocale, keep: { via?: string 
   return `?lng=${locale}${keep.via ? `&via=${encodeURIComponent(keep.via)}` : ""}${keep.from ? `&from=${encodeURIComponent(keep.from)}` : ""}`;
 }
 
+/** The page's address on this deployment. */
 export function publicProfileUrl(slug: string, environment: Readonly<Record<string, string | undefined>> = process.env): string {
   return receptionistPageUrl(slug, null, environment);
 }

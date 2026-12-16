@@ -199,7 +199,12 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
     }
     if (matches("PATCH /receptionists/*/location", route) || matches("DELETE /receptionists/*/location", route)) {
       const receptionist = world.receptionists.find((row) => path.includes(String(row.id)))!;
-      if (method === "DELETE") { receptionist.location = null; return ok({ id: receptionist.id, deleted: true }); }
+      if (method === "DELETE") {
+        // A listing keeps its address.
+        if (world.listings && receptionist.location) return error(409, "conflict", "A listing needs its address: give its street, city or postal code.", [{ path: "street_name", message: "A listing needs its address: give its street, city or postal code.", code: "listing_address" }]);
+        receptionist.location = null;
+        return ok({ id: receptionist.id, deleted: true });
+      }
       const saved = savedLocation(receptionist.location as Row | null, body!);
       if ("refusal" in saved) return saved.refusal;
       receptionist.location = saved.location;
@@ -650,6 +655,19 @@ describe("lobbystack onboard", () => {
 
     await writeFile(manifest, `${manifestYaml}receptionists:\n  - { name: Emergency line, location: { street: Sample Street } }\n`);
     expect(await readManifest(manifest).then(() => null, (value: Error) => value.message)).toContain("receptionists[0].location: Unrecognized key: \"street\"");
+  });
+
+  it("reports a listing's address it can't remove, and goes on with the run", async () => {
+    const { world, fetch } = fakeWorld();
+    world.listings = true;
+    await writeFile(manifest, manifestYaml.replace("  booking_mode: request\n", "  booking_mode: request\n  location: { street_number: \"22\", street_name: Other Road, city: Toronto, country_code: ca }\n"));
+    expect((await onboard(["--yes"], fetch)).code).toBe(exitCodes.ok);
+    await writeFile(manifest, `${manifestYaml.replace("  booking_mode: request\n", "  booking_mode: request\n  location: null\n")}receptionists:\n  - name: Harbour desk\n    location: { street_name: Sample Street, city: Vancouver, country_code: CA }\n`);
+    const run = await onboard(["--yes"], fetch);
+    expect(run.code).toBe(exitCodes.failed);
+    expect(run.out).toContain("Some steps failed:\n- Receptionist's location: A listing needs its address: give its street, city or postal code.");
+    expect(run.out).toMatch(/receptionists\s+added\s+Harbour desk/);
+    expect(world.receptionists[0]!.location).toMatchObject({ street_name: "Other Road" });
   });
 
   it("refuses an entry named like the default receptionist, and a page address that's taken even while a plan is on its way", async () => {

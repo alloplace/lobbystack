@@ -154,16 +154,16 @@ export type SnapshotKnowledgeDocument = {
   receptionistIds?: Array<string>;
 };
 
-/**
- * A receptionist as the stored snapshot keeps it: its own settings, ready for
- * the prompt. The settings every receptionist shares stay on the snapshot.
- */
 /** A listing that isn't taking questions now, by its name and where it is: its street and city, its city or its postal code. */
 export type InactiveListing = { name: string; place?: string };
 
 /** An archived receptionist as a stored snapshot keeps it: enough to name it. */
 export type ArchivedReceptionist = { id: string; name: string; place?: string };
 
+/**
+ * A receptionist as the stored snapshot keeps it: its own settings, ready for
+ * the prompt. The settings every receptionist shares stay on the snapshot.
+ */
 export type SnapshotReceptionist = {
   id: string;
   name: string;

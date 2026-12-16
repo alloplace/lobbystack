@@ -132,7 +132,13 @@ async function syncLocation(run: Run, name: string, receptionist: Row | undefine
   if (wanted === null) {
     if (!current) return run.log({ step, action: "unchanged", detail: "" });
     if (run.plan) return run.log({ step, action: "would remove", detail: "" });
-    await run.client.call("deleteReceptionistLocation", { params: { receptionist_id: String(receptionist!.id) } });
+    try {
+      await run.client.call("deleteReceptionistLocation", { params: { receptionist_id: String(receptionist!.id) } });
+    } catch (error) {
+      // Where receptionists are listings, a listing keeps its address: a 409.
+      if (error instanceof ApiError && (error.status === 400 || error.status === 409)) return fail(run, `${name}'s location: ${error.message}`);
+      throw error;
+    }
     return run.log({ step, action: "removed", detail: "" });
   }
   const changes = locationChanges(current, wanted);
