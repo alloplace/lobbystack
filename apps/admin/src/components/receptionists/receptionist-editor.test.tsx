@@ -364,3 +364,80 @@ describe("two receptionists at one address", () => {
     expect(screen.queryByText(warning)).toBeNull();
   });
 });
+
+describe("a listing's details", () => {
+  const sampleStreet = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null, ...NO_LISTING_DETAILS, updatedAt: "2026-12-01T18:30:00.000Z" };
+  const located: EditableReceptionist = { ...KITSILANO, location: sampleStreet };
+  const select = (name: string) => screen.getByLabelText(name) as HTMLSelectElement;
+  const details = () => screen.queryByRole("group", { name: "Listing details" });
+
+  it("shows them on a listing, and elsewhere only for a receptionist that has some", () => {
+    renderEditor({ listings: true, editing: located });
+    expect(details()).toBeTruthy();
+    for (const name of ["Status", "Asking price", "Currency", "Bedrooms", "Bathrooms", "Living area", "Area units", "Year built", "MLS® number"]) expect(screen.getByLabelText(name)).toBeTruthy();
+    cleanup();
+    renderEditor({ listings: false, editing: located });
+    expect(details()).toBeNull();
+    expect(screen.queryByLabelText("Asking price")).toBeNull();
+    cleanup();
+    renderEditor({ listings: false, editing: { ...located, location: { ...sampleStreet, bedroomsTotal: 2 } } });
+    expect(details()).toBeTruthy();
+    expect(field("Bedrooms").value).toBe("2");
+  });
+
+  it("takes the currency and area units from the country until one is chosen, and sends numbers", async () => {
+    const { save } = renderEditor({ listings: true, editing: located });
+    expect(select("Currency").value).toBe("CAD");
+    expect(select("Area units").value).toBe("square_feet");
+    await userEvent.selectOptions(select("Status"), "Active");
+    await userEvent.type(field("Asking price"), "1250000");
+    await userEvent.type(field("Bedrooms"), "2");
+    await userEvent.type(field("Bathrooms"), "1");
+    await userEvent.type(field("Living area"), "812.5");
+    await userEvent.type(field("Year built"), "2016");
+    await userEvent.type(field("MLS® number"), " R0000001 ");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: expect.objectContaining({ listPrice: 1_250_000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 2, bathroomsTotalInteger: 1, livingArea: 812.5, livingAreaUnits: "square_feet", yearBuilt: 2016, listingId: "R0000001" }) }));
+
+    await userEvent.selectOptions(select("Country"), "US");
+    expect(select("Currency").value).toBe("USD");
+    await userEvent.selectOptions(select("Currency"), "EUR");
+    await userEvent.selectOptions(select("Area units"), "square_meters");
+    await userEvent.selectOptions(select("Country"), "CA");
+    // A currency and units chosen stay when the country changes.
+    expect(select("Currency").value).toBe("EUR");
+    expect(select("Area units").value).toBe("square_meters");
+  });
+
+  it("sends no currency or units without a price or an area", async () => {
+    const { save } = renderEditor({ listings: true, editing: located });
+    await userEvent.type(field("Bedrooms"), "3");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: expect.objectContaining({ bedroomsTotal: 3, listPrice: null, listPriceCurrency: null, livingArea: null, livingAreaUnits: null }) }));
+  });
+
+  it("marks a price without a currency and numbers out of range, and saves nothing", async () => {
+    const { save } = renderEditor({ listings: true, editing: { ...located, location: { ...sampleStreet, countryCode: "JP", stateOrProvince: null, postalCode: null } } });
+    expect(select("Currency").value).toBe("");
+    await userEvent.type(field("Asking price"), "0");
+    await userEvent.type(field("Bedrooms"), "1.5");
+    await userEvent.type(field("Year built"), "202");
+    await userEvent.type(field("Living area"), "60");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText("Give an asking price above 0.")).toBeTruthy();
+    expect(screen.getByText("Use a whole number from 0 to 99.")).toBeTruthy();
+    expect(screen.getByText("Use a year from 1000 to 2100.")).toBeTruthy();
+    expect(field("Asking price").getAttribute("aria-invalid")).toBe("true");
+
+    await userEvent.clear(field("Asking price"));
+    await userEvent.type(field("Asking price"), "45000000");
+    await userEvent.clear(field("Bedrooms"));
+    await userEvent.clear(field("Year built"));
+    expect(screen.getByText("Choose the asking price's currency.")).toBeTruthy();
+    expect(select("Currency").getAttribute("aria-invalid")).toBe("true");
+    await userEvent.selectOptions(select("Currency"), "JPY");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: expect.objectContaining({ listPrice: 45_000_000, listPriceCurrency: "JPY", livingArea: 60, livingAreaUnits: "square_meters" }) }));
+  });
+});

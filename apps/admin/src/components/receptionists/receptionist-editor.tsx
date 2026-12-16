@@ -25,6 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReceptionistOption } from "./receptionist-choices";
 import type { ReceptionistLocationRefusal } from "./receptionist-errors";
+import { hasListingDetails } from "./receptionist-listing-details";
 import { locationFormFrom, locationFormIssues, locationPayload, ReceptionistLocationSection, type LocationFormValues, type ReceptionistLocationRow } from "./receptionist-location-section";
 import { ReceptionistSelect } from "./receptionist-select";
 
@@ -147,6 +148,7 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
               onChange={setLocation}
               showIssues={submitted}
               listings={listings}
+              listingDetails={listings || hasListingDetails(editing?.location)}
               duplicateOf={duplicate?.name ?? null}
               updatedAt={editing?.location?.updatedAt}
               // The refused field stays marked while it holds the value the server refused.

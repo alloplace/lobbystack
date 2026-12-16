@@ -152,7 +152,9 @@
     "listingSummaryTokens": "About this listing is too long for calls. Shorten it and save again.",
     "invalid": "Check the fields and try again.",
     "generic": "That didn't work. Try again in a moment.",
-    "withErrorId": "{{message}} Error ID: {{errorId}}"
+    "withErrorId": "{{message}} Error ID: {{errorId}}",
+    "locationPriceCurrency": "Choose the asking price's currency.",
+    "locationAreaUnits": "Choose square feet or square metres for the living area."
   },
   "editor": {
     "editTitle": "Edit {{name}}",
@@ -184,7 +186,37 @@
       "summaryHint": "Its chats and calls read this before anything else, and may repeat any of it to callers and visitors.",
       "summaryCount": "{{used}} of {{max}} characters",
       "updated": "updated {{date}}",
-      "duplicate": "{{name}} already has this address. You can still save."
+      "duplicate": "{{name}} already has this address. You can still save.",
+      "listing": {
+        "title": "Listing details",
+        "hint": "What buyers ask first. Its chats and calls give these as typed, and its page shows them.",
+        "standardStatus": "Status",
+        "noStatus": "Not set",
+        "listPrice": "Asking price",
+        "listPriceCurrency": "Currency",
+        "chooseCurrency": "Choose a currency",
+        "bedroomsTotal": "Bedrooms",
+        "bathroomsTotalInteger": "Bathrooms",
+        "livingArea": "Living area",
+        "livingAreaUnits": "Area units",
+        "yearBuilt": "Year built",
+        "listingId": "MLS® number"
+      },
+      "statuses": {
+        "coming_soon": "Coming soon",
+        "active": "Active",
+        "active_under_contract": "Under contract",
+        "pending": "Pending",
+        "closed": "Sold",
+        "hold": "On hold",
+        "withdrawn": "Withdrawn",
+        "expired": "Expired",
+        "canceled": "Cancelled"
+      },
+      "areaUnits": {
+        "square_feet": "Square feet",
+        "square_meters": "Square metres"
+      }
     },
     "locationIssues": {
       "country": "Choose the country it's in.",
@@ -195,7 +227,16 @@
       "postalCode": "Use a Canadian postal code, such as V6C 0A1.",
       "zipCode": "Use a ZIP code, such as 98101 or 98101-1234.",
       "summaryTokens": "This is too long for calls. Shorten it.",
-      "listingAddress": "A listing needs its address: give its street, city or postal code."
+      "listingAddress": "A listing needs its address: give its street, city or postal code.",
+      "priceCurrency": "Choose the asking price's currency.",
+      "areaUnits": "Choose square feet or square metres.",
+      "ranges": {
+        "listPrice": "Give an asking price above 0.",
+        "bedroomsTotal": "Use a whole number from 0 to 99.",
+        "bathroomsTotalInteger": "Use a whole number from 0 to 99.",
+        "livingArea": "Give a living area above 0.",
+        "yearBuilt": "Use a year from 1000 to 2100."
+      }
     },
     "handle": "Page address",
     "handleDefault": "The default receptionist answers the business page itself.",

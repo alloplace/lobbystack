@@ -158,7 +158,9 @@
     "listingSummaryTokens": "«Acerca de este anuncio» es demasiado largo para las llamadas. Acórtelo y guarde de nuevo.",
     "invalid": "Revise los campos e inténtelo de nuevo.",
     "generic": "No funcionó. Inténtelo de nuevo en un momento.",
-    "withErrorId": "{{message}} ID del error: {{errorId}}"
+    "withErrorId": "{{message}} ID del error: {{errorId}}",
+    "locationPriceCurrency": "Elija la moneda del precio solicitado.",
+    "locationAreaUnits": "Elija pies cuadrados o metros cuadrados para la superficie habitable."
   },
   "editor": {
     "editTitle": "Editar {{name}}",
@@ -190,7 +192,37 @@
       "summaryHint": "Sus chats y llamadas leen esto antes que todo lo demás, y puede repetir cualquier parte a quienes llaman y a los visitantes.",
       "summaryCount": "{{used}} de {{max}} caracteres",
       "updated": "actualizado el {{date}}",
-      "duplicate": "{{name}} ya tiene esta dirección. Puede guardar de todos modos."
+      "duplicate": "{{name}} ya tiene esta dirección. Puede guardar de todos modos.",
+      "listing": {
+        "title": "Detalles del anuncio",
+        "hint": "Lo primero que preguntan los compradores. Sus chats y llamadas los dan tal como se escriben, y su página los muestra.",
+        "standardStatus": "Estado",
+        "noStatus": "Sin definir",
+        "listPrice": "Precio solicitado",
+        "listPriceCurrency": "Moneda",
+        "chooseCurrency": "Elija una moneda",
+        "bedroomsTotal": "Dormitorios",
+        "bathroomsTotalInteger": "Baños",
+        "livingArea": "Superficie habitable",
+        "livingAreaUnits": "Unidad de superficie",
+        "yearBuilt": "Año de construcción",
+        "listingId": "Número MLS®"
+      },
+      "statuses": {
+        "coming_soon": "Próximamente",
+        "active": "En venta",
+        "active_under_contract": "Bajo contrato",
+        "pending": "Venta pendiente",
+        "closed": "Vendido",
+        "hold": "En pausa",
+        "withdrawn": "Retirado del mercado",
+        "expired": "Vencido",
+        "canceled": "Cancelado"
+      },
+      "areaUnits": {
+        "square_feet": "Pies cuadrados",
+        "square_meters": "Metros cuadrados"
+      }
     },
     "locationIssues": {
       "country": "Elija el país donde está.",
@@ -201,7 +233,16 @@
       "postalCode": "Use un código postal canadiense, como V6C 0A1.",
       "zipCode": "Use un código ZIP, como 98101 o 98101-1234.",
       "summaryTokens": "Es demasiado largo para las llamadas. Acórtelo.",
-      "listingAddress": "Un anuncio necesita su dirección: indique la calle, la ciudad o el código postal."
+      "listingAddress": "Un anuncio necesita su dirección: indique la calle, la ciudad o el código postal.",
+      "priceCurrency": "Elija la moneda del precio solicitado.",
+      "areaUnits": "Elija pies cuadrados o metros cuadrados.",
+      "ranges": {
+        "listPrice": "Indique un precio solicitado mayor que 0.",
+        "bedroomsTotal": "Use un número entero de 0 a 99.",
+        "bathroomsTotalInteger": "Use un número entero de 0 a 99.",
+        "livingArea": "Indique una superficie habitable mayor que 0.",
+        "yearBuilt": "Use un año de 1000 a 2100."
+      }
     },
     "handle": "Dirección de la página",
     "handleDefault": "La recepcionista predeterminada responde en la propia página del negocio.",

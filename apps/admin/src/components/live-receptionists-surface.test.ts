@@ -134,6 +134,13 @@ describe("a refused change, in the dashboard's language", () => {
     expect(receptionistLocationRefusal(refusal("location_listing_address"), null)).toEqual({ field: "streetName", code: "listing_address", value: null });
   });
 
+  it("explains a listing's price without its currency and an area without its units, and marks the field", () => {
+    expect(receptionistErrorMessage(refusal("location_price_currency"), t, "edit")).toBe(en.errors.locationPriceCurrency);
+    expect(receptionistErrorMessage(refusal("location_area_units"), t, "edit")).toBe(en.errors.locationAreaUnits);
+    const sent = { ...SAMPLE_STREET, listPrice: 900_000 };
+    expect(receptionistLocationRefusal(refusal("location_price_currency"), sent)).toEqual({ field: "listPriceCurrency", code: "price_currency", value: null });
+  });
+
   it("names the Location field a refusal is about, with the value that was refused, so the dialog marks it", () => {
     const sent = { unitNumber: null, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "A long note.", ...NO_LISTING_DETAILS };
     expect(receptionistLocationRefusal(refusal("location_summary_tokens"), sent)).toEqual({ field: "summary", code: "summary_tokens", value: "A long note." });

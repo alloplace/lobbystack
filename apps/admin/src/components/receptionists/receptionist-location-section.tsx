@@ -10,8 +10,6 @@ import {
   listingAddressIssue,
   RECEPTIONIST_LOCATION_LIMITS,
   regionCodesFor,
-  type ListingStandardStatus,
-  type LivingAreaUnits,
   type ReceptionistListingDetails,
   type ReceptionistLocationFields,
   type ReceptionistLocationIssueCode,
@@ -23,6 +21,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/locale";
 import { getPhoneCountryOptions } from "@/lib/phone";
+import { listingDetailRanges, listingDetailsFormFrom, listingDetailsPayload, ListingDetailsGroup } from "./receptionist-listing-details";
 
 // The Location section of the receptionist dialog: where the receptionist is,
 // as a listing writes an address, and "About this location", which its chats
@@ -33,7 +32,9 @@ import { getPhoneCountryOptions } from "@/lib/phone";
 //
 // Where receptionists are listings (receptionistsAreListings), the same
 // section is Listing address and About this listing, required: a listing
-// never gives the business page's address, so it needs its own.
+// never gives the business page's address, so it needs its own. Its Listing
+// details group (receptionist-listing-details.tsx) sits between the address
+// and About this listing, as the prompts read them.
 
 /** A receptionist's location as GET /api/receptionists gives it. */
 export type ReceptionistLocationRow = ReceptionistLocationFields & { updatedAt: string };
@@ -43,14 +44,8 @@ export type LocationFormValues = { [Field in keyof ReceptionistLocationFields]: 
 
 type TextField = Exclude<keyof LocationFormValues, "countryCode" | "stateOrProvince" | "summary" | keyof ReceptionistListingDetails>;
 
-/** A number as the form holds it: empty for none. */
-const numberText = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
-
-/** A typed number, or null when left empty. */
-function numberOrNull(value: string): number | null {
-  const typed = value.trim();
-  return typed ? Number(typed) : null;
-}
+/** What the section marks on a field: the server's checks, and a listing's number outside its rules. */
+export type LocationFormIssueCode = ReceptionistLocationIssueCode | "range";
 
 /** The section for a receptionist's location, or empty in the business page's country. */
 export function locationFormFrom(location: ReceptionistLocationRow | null | undefined, defaultCountry: string | null): LocationFormValues {
@@ -63,15 +58,7 @@ export function locationFormFrom(location: ReceptionistLocationRow | null | unde
     postalCode: location?.postalCode ?? "",
     countryCode: location?.countryCode ?? defaultCountry ?? "",
     summary: location?.summary ?? "",
-    listPrice: numberText(location?.listPrice),
-    listPriceCurrency: location?.listPriceCurrency ?? "",
-    standardStatus: location?.standardStatus ?? "",
-    bedroomsTotal: numberText(location?.bedroomsTotal),
-    bathroomsTotalInteger: numberText(location?.bathroomsTotalInteger),
-    livingArea: numberText(location?.livingArea),
-    livingAreaUnits: location?.livingAreaUnits ?? "",
-    yearBuilt: numberText(location?.yearBuilt),
-    listingId: location?.listingId ?? "",
+    ...listingDetailsFormFrom(location),
   };
 }
 
@@ -87,27 +74,19 @@ export function locationPayload(form: LocationFormValues): ReceptionistLocationF
     postalCode: text(form.postalCode),
     countryCode: form.countryCode.trim().toUpperCase(),
     summary: form.summary.trim() || null,
-    listPrice: numberOrNull(form.listPrice),
-    listPriceCurrency: text(form.listPriceCurrency)?.toUpperCase() ?? null,
-    standardStatus: (text(form.standardStatus) as ListingStandardStatus | null),
-    bedroomsTotal: numberOrNull(form.bedroomsTotal),
-    bathroomsTotalInteger: numberOrNull(form.bathroomsTotalInteger),
-    livingArea: numberOrNull(form.livingArea),
-    livingAreaUnits: (text(form.livingAreaUnits) as LivingAreaUnits | null),
-    yearBuilt: numberOrNull(form.yearBuilt),
-    listingId: text(form.listingId),
+    ...listingDetailsPayload(form, form.countryCode),
   };
   return isEmptyLocation(fields) ? null : fields;
 }
 
 /** What keeps the section from being saved, by field: the server's checks but the summary's token count, which it alone makes; on a listing, no address. */
-export function locationFormIssues(form: LocationFormValues, options: { listings?: boolean } = {}): Partial<Record<keyof LocationFormValues, ReceptionistLocationIssueCode>> {
+export function locationFormIssues(form: LocationFormValues, options: { listings?: boolean } = {}): Partial<Record<keyof LocationFormValues, LocationFormIssueCode>> {
   const location = locationPayload(form);
   if (!location) {
     const listing = options.listings ? listingAddressIssue(null) : null;
     return listing ? { [listing.field]: listing.code } : {};
   }
-  const issues: Partial<Record<keyof LocationFormValues, ReceptionistLocationIssueCode>> = {};
+  const issues: Partial<Record<keyof LocationFormValues, LocationFormIssueCode>> = listingDetailRanges(form);
   for (const issue of checkReceptionistLocation(location).issues) issues[issue.field] ??= issue.code;
   return issues;
 }
@@ -131,9 +110,11 @@ type Props = {
   listings?: boolean | undefined;
   /** The name of another receptionist that isn't archived at the address typed, which a warning names; saving still works. */
   duplicateOf?: string | null | undefined;
+  /** Show the Listing details group: where receptionists are listings, or for a receptionist that has details. */
+  listingDetails?: boolean | undefined;
 };
 
-export function ReceptionistLocationSection({ value, onChange, showIssues, updatedAt, refusal, listings = false, duplicateOf }: Props) {
+export function ReceptionistLocationSection({ value, onChange, showIssues, updatedAt, refusal, listings = false, duplicateOf, listingDetails = listings }: Props) {
   const { i18n, t } = useTranslation("receptionists");
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const countries = useMemo(() => getPhoneCountryOptions(locale), [locale]);
@@ -147,7 +128,8 @@ export function ReceptionistLocationSection({ value, onChange, showIssues, updat
     if (!code) return null;
     if (code === "region") return t(value.countryCode === "US" ? "editor.locationIssues.state" : "editor.locationIssues.province");
     if (code === "postal_code") return t(value.countryCode === "US" ? "editor.locationIssues.zipCode" : "editor.locationIssues.postalCode");
-    return t(`editor.locationIssues.${code === "street_parts" ? "streetParts" : code === "summary_tokens" ? "summaryTokens" : code === "listing_address" ? "listingAddress" : code}`);
+    if (code === "range") return t(`editor.locationIssues.ranges.${field}`);
+    return t(`editor.locationIssues.${code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`);
   };
   const id = (field: keyof LocationFormValues) => `receptionist-location-${field}`;
   const errorOf = (field: keyof LocationFormValues) => {
@@ -212,6 +194,7 @@ export function ReceptionistLocationSection({ value, onChange, showIssues, updat
           {errorOf("countryCode")}
         </Field>
         {duplicateOf ? <p role="status" className="text-sm text-amber-700 sm:col-span-4 dark:text-amber-400">{t("editor.location.duplicate", { name: duplicateOf })}</p> : null}
+        {listingDetails ? <ListingDetailsGroup value={value} countryCode={value.countryCode} onChange={(details) => onChange({ ...value, ...details })} issueMessage={issueMessage} /> : null}
         <Field className="sm:col-span-4" data-invalid={summaryInvalid}>
           <FieldLabel htmlFor={id("summary")}>{t(listings ? "editor.location.listingSummary" : "editor.location.summary")}</FieldLabel>
           <FieldDescription>{t("editor.location.summaryHint")}</FieldDescription>

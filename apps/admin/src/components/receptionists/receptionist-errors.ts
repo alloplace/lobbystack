@@ -31,6 +31,8 @@ const keysByCode: Record<string, string> = {
   location_postal_code: "errors.locationPostalCode",
   location_summary_tokens: "errors.locationSummaryTokens",
   location_listing_address: "errors.locationListingAddress",
+  location_price_currency: "errors.locationPriceCurrency",
+  location_area_units: "errors.locationAreaUnits",
 };
 
 const defaultReceptionistKeys: Partial<Record<ReceptionistAction, string>> = {
