@@ -45,6 +45,12 @@ const env = { MAX_RECEPTIONISTS_PER_BUSINESS: "50" };
 async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
   await expect(client!.db.transaction(async (tx) => {
+    // Each business gets a billing account, and its snapshot reads the plans.
+    // The billing tests that change those tables hold this lock alone, so wait
+    // for them first rather than meet them halfway (a deadlock with
+    // billingStorage's migration test on PostgreSQL 16, 12-19). Shared, so
+    // these tests still run beside each other.
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext('lobbystack.billing_catalog'))`);
     await run(tx);
     throw rollback;
   })).rejects.toBe(rollback);
