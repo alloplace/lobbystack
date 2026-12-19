@@ -2,7 +2,7 @@
 
 Print signs and download QR codes that open your business page or a page on another website, make a link for each sign to count its scans and, with several receptionists, choose who answers each one.
 
-- Where to find it: Sidebar > Manage > Settings > QR code
+- Where to find it: Sidebar > Manage > QR codes
 - Who can use it: Everyone on the team can open **QR code**, copy addresses, print signs and download codes. Only owners and admins can make, edit, pause and resume links.
 - Address: https://ca.realinfobot.com/settings/qrcode
 
@@ -68,7 +68,7 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 
 ## How to print a sign for your business page, on the QR code screen
 
-1. Open **Settings** in the sidebar and select the **QR code** tab.
+1. Open **QR codes** in the sidebar.
 2. In the sign card, choose a **Template**, change the **Message** if you like and choose a **Size**.
 3. Choose what goes **Inside the code** and the sign's **Language**.
 4. Select **Print**. In the print window, print at actual size (100%), not Fit to page, on A4 paper.

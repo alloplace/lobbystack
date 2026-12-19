@@ -19,6 +19,7 @@ import {
   MessageSquareMore,
   PackageOpen,
   Phone,
+  QrCode,
   Settings,
   Users,
   Workflow,
@@ -69,8 +70,11 @@ type NavigationItem = {
   icon: LucideIcon;
 };
 
-function isWidgetSettingsPath(pathname: string): boolean {
-  return pathname === "/settings/widget" || pathname.startsWith("/settings/widget/");
+/** Settings pages with a sidebar link of their own: on them that link is highlighted, not Settings. Each keeps its Settings tab too. */
+const settingsPagesWithOwnLink = ["/settings/qrcode", "/settings/widget"];
+
+function isPageOrBelow(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function getSidebarDefaultOpen(): boolean {
@@ -153,8 +157,9 @@ function ReplacementSidebar({ packages, surveys, user }: Pick<DashboardShellProp
   ];
   const other: NavigationItem[] = [
     { label: t("nav:items.analytics"), href: "/analytics", icon: ChartColumnIncreasing },
-    { label: t("settings:sections.integrations"), href: "/integrations", icon: Blocks },
+    { label: t("nav:items.qrCodes"), href: "/settings/qrcode", icon: QrCode },
     { label: t("settings:sections.widget"), href: "/settings/widget", icon: AppWindow },
+    { label: t("settings:sections.integrations"), href: "/integrations", icon: Blocks },
     { label: t("nav:items.settings"), href: "/settings/usage", icon: Settings },
   ];
 
@@ -189,9 +194,9 @@ function NavigationGroup({ items, pathname, title }: { items: NavigationItem[]; 
           const active = item.href === "/"
             ? pathname === "/"
             : item.href === "/settings/usage"
-              ? pathname.startsWith("/settings") && !isWidgetSettingsPath(pathname)
-              : item.href === "/settings/widget"
-                ? isWidgetSettingsPath(pathname)
+              ? pathname.startsWith("/settings") && !settingsPagesWithOwnLink.some((href) => isPageOrBelow(pathname, href))
+              : settingsPagesWithOwnLink.includes(item.href)
+                ? isPageOrBelow(pathname, item.href)
                 : pathname === item.href;
           return (
             <SidebarMenuItem key={item.href}>
