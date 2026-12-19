@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, billingAccounts, billingCheckoutRequests, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, feedbackSubmissions, oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens, onboardingNumberClaimEvents, outboxMessages, phoneNumbers, productEvents, providerEvents, receptionistContextSnapshots, receptionistHours, receptionistLocations, receptionistProfiles, rlsContextStatement, services, storageObjects, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, billingAccounts, billingCheckoutRequests, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, feedbackSubmissions, messages, oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens, onboardingNumberClaimEvents, outboxMessages, phoneNumbers, productEvents, providerEvents, receptionistContextSnapshots, receptionistHours, receptionistLocations, receptionistProfiles, rlsContextStatement, services, storageObjects, textReplyRuns, textReplySettings, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
 import { deleteBusiness, isBusinessDeleted, recordDeletedBusinessPlanEnded } from "./businessDeletion";
 import { listUserBusinesses } from "./tenancy";
@@ -346,11 +346,15 @@ describe.skipIf(!client)("deleting a business", () => {
       await tx.insert(receptionistLocations).values({ businessId: studioId, receptionistId: store!.id, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", countryCode: "CA" });
       await tx.insert(receptionistHours).values({ businessId: studioId, receptionistId: store!.id, dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 });
       await tx.insert(receptionistContextSnapshots).values([frontDesk!.id, store!.id].map((receptionistId) => ({ businessId: studioId, receptionistId, version: "1", snapshot: {}, generatedAt: new Date() })));
+      // Its Answer texts setting, and a text the receptionist answered (migration 0186).
+      await tx.insert(textReplySettings).values({ businessId: studioId, mode: "always", updatedByUserId: ownerId });
+      const [text] = await tx.insert(messages).values({ businessId: studioId, conversationId, direction: "inbound", channel: "sms", body: "Open Saturday?", status: "received" }).returning({ id: messages.id });
+      await tx.insert(textReplyRuns).values({ businessId: studioId, conversationId, inboundMessageId: text!.id, receptionistId: store!.id, outcome: "answered", segments: 1 });
 
       expect(await remove(ownerId, studioId, "Studio")).toEqual({ releasedNumbers: 2, storedFiles: 2 });
       expect(await exists(studioId)).toBe(false);
 
-      for (const table of [businessMemberships, services, contacts, conversations, calls, phoneNumbers, storageObjects, providerEvents, productEvents, feedbackSubmissions, receptionistProfiles, receptionistLocations, receptionistHours, receptionistContextSnapshots]) {
+      for (const table of [businessMemberships, services, contacts, conversations, calls, phoneNumbers, storageObjects, providerEvents, productEvents, feedbackSubmissions, receptionistProfiles, receptionistLocations, receptionistHours, receptionistContextSnapshots, textReplySettings, textReplyRuns, messages]) {
         expect(await tx.select({ businessId: table.businessId }).from(table).where(eq(table.businessId, studioId))).toEqual([]);
       }
       // Its audit log stays under its ID, ending with who deleted it and what it was called.

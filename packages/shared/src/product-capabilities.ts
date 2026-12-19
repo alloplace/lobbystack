@@ -105,3 +105,17 @@ export function isWidgetKeyIssuanceEnabled(
   if (!isProductCapabilityRestricted("website_chat")) return true;
   return envFlag(source, "WIDGET_KEY_ISSUANCE_ENABLED");
 }
+
+/**
+ * Whether this deployment lets businesses turn on the receptionist's replies
+ * to texts (docs/roadmap/sms-ai-replies.md). AI SMS is restricted, so they are
+ * off by default. An operator opts in deliberately with
+ * `AI_TEXT_REPLIES_ENABLED=true` on the admin and the worker. Off, every text
+ * takes the path it always took, and each business's setting is kept.
+ */
+export function isTextRepliesEnabled(
+  source: Record<string, string | undefined> = {},
+): boolean {
+  if (!isProductCapabilityRestricted("ai_sms")) return true;
+  return envFlag(source, "AI_TEXT_REPLIES_ENABLED");
+}
