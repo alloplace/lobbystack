@@ -1608,7 +1608,8 @@
       },
       "pausedSms": {
         "title": "New text message",
-        "description": "When a customer texts your business number."
+        "description": "When a customer texts your business number.",
+        "answeredDescription": "When a customer texts your business number: once a day for each conversation your receptionist answers, and whenever a text needs a reply from your team."
       },
       "surveyCohort": {
         "title": "Survey response joined a cohort",
@@ -1629,6 +1630,10 @@
       "transferFailed": {
         "title": "Live call transfer failed",
         "description": "When the AI tried to transfer a caller to a human, but the transfer did not complete."
+      },
+      "aiReplyFailed": {
+        "title": "AI text reply failed",
+        "description": "When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent. You get the new text's alert too."
       },
       "widgetChat": {
         "title": "New website chat message",
