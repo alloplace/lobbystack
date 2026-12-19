@@ -83,7 +83,11 @@
     "create": "Créer et continuer",
     "continue": "Continuer",
     "submitting": "Enregistrement...",
-    "submitFailed": "Impossible d'enregistrer cette entreprise pour le moment. Réessayez."
+    "submitFailed": "Impossible d'enregistrer cette entreprise pour le moment. Réessayez.",
+    "ownerNameInvalid": "Le nom du propriétaire contient des caractères invisibles, souvent apportés par un texte collé. Tapez-le au lieu de le coller.",
+    "streetInvalid": "L'adresse municipale contient des caractères invisibles, souvent apportés par un texte collé. Tapez-la au lieu de la coller.",
+    "postalCodeInvalid": "Le code postal contient des caractères invisibles, souvent apportés par un texte collé. Tapez-le au lieu de le coller.",
+    "detailsInvalid": "Vérifiez le nom du propriétaire et l'adresse, puis réessayez."
   },
   "website": {
     "title": "Quel est le site web de votre entreprise ?",

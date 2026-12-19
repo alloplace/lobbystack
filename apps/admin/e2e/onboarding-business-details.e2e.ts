@@ -74,6 +74,21 @@ test("the first step keeps the owner's name and the address, with the country fr
     expect(await saved(businessId)).toEqual({ ownerName: "Jordan Lee", page: { published: false, settingsSaved: false, line1: "418 Larkspur Street", postalCode: "M5V 2T6", countryCode: "CA" } });
     await expect(page).toHaveURL(/\/onboarding\/(plan|website)$/);
 
+    // The browser's Back draws the step as it was before the business was made.
+    // The saved details still show, once the server sends them, and Continue keeps them.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/onboarding\/business$/);
+    await expect(page.getByLabel(copy.ownerLabel, { exact: true })).toHaveValue("Jordan Lee");
+    await expect(page.getByLabel(copy.streetLabel, { exact: true })).toHaveValue("418 Larkspur Street");
+    await expect(page.getByLabel(copy.postalCodeLabel, { exact: true })).toHaveValue("M5V 2T6");
+    const updatedAfterBack = page.waitForResponse((response) => response.url().includes("/api/businesses?") && response.request().method() === "PATCH");
+    const movedAfterBack = page.waitForResponse((response) => response.url().includes("/api/onboarding/stage?") && response.request().method() === "POST");
+    await page.getByRole("button", { name: copy.continue }).click();
+    expect((await updatedAfterBack).ok()).toBe(true);
+    expect((await movedAfterBack).ok()).toBe(true);
+    await expect(page).toHaveURL(/\/onboarding\/(plan|website)$/);
+    expect(await saved(businessId)).toEqual({ ownerName: "Jordan Lee", page: { published: false, settingsSaved: false, line1: "418 Larkspur Street", postalCode: "M5V 2T6", countryCode: "CA" } });
+
     // Back on the step, the details show again, and Continue saves what changed with the name.
     await page.goto("/onboarding/business");
     await expect(page.getByLabel(copy.ownerLabel, { exact: true })).toHaveValue("Jordan Lee");

@@ -58,9 +58,19 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const { session, businessId } = await requireOperatorBusiness(request);
-    const { ownerName, address, ...body } = (await readJson(request) ?? {}) as { name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; ownerName?: unknown; address?: unknown };
-    const details = detailsFrom({ ownerName, address });
-    await updateBusiness(createDomainContext(), { ...body, ...(details ? { details } : {}), userId: session.user.id, businessId });
+    const body = (await readJson(request) ?? {}) as { name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; ownerName?: unknown; address?: unknown };
+    const details = detailsFrom(body);
+    // Only the fields named here go on, so details or a listing flag sent as they are never skip requireBusinessDetails.
+    await updateBusiness(createDomainContext(), {
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
+      ...(body.businessType !== undefined ? { businessType: body.businessType } : {}),
+      ...(body.defaultLocale !== undefined ? { defaultLocale: body.defaultLocale } : {}),
+      ...(body.websiteUrl !== undefined ? { websiteUrl: body.websiteUrl } : {}),
+      ...(details ? { details } : {}),
+      userId: session.user.id,
+      businessId,
+    });
     return NextResponse.json({ ok: true });
   } catch (error) { return asApiResponse(error); }
 }

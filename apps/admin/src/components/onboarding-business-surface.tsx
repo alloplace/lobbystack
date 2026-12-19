@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { requestJson } from "@/lib/request-json";
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { useStepNavigation } from "@/lib/use-step-navigation";
@@ -30,7 +30,7 @@ import { BusinessDetailsFields, useBusinessDetails, type SavedBusinessDetails } 
  */
 export function OnboardingBusinessSurface({ createNew = false, planStep = false, saved = null, listings }: { createNew?: boolean; planStep?: boolean; saved?: SavedBusinessDetails | null; listings?: boolean }) {
   const { t } = useTranslation("onboarding");
-  const { navigate, navigating, prefetch } = useStepNavigation();
+  const { navigate, navigating, prefetch, router } = useStepNavigation();
   const telemetry = useTelemetry();
   const queryClient = useQueryClient();
   // Hydration resets the field, so keep what someone typed before the page finished loading.
@@ -66,12 +66,24 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false,
   useEffect(() => {
     if (existing && !createNew) setName(existing.name);
   }, [createNew, existing]);
+  // Back after the business was made draws the step as it was before, without
+  // the details saved since. So when the step opens over a business that
+  // already exists and shows none of its details, it asks the server for them
+  // again, once; they fill the fields the owner hasn't touched when they
+  // arrive (useBusinessDetails). Decided when the list first loads, so a
+  // business this step makes never asks.
+  const checkedSaved = useRef(false);
+  useEffect(() => {
+    if (checkedSaved.current || !businesses.data) return;
+    checkedSaved.current = true;
+    if (!createNew && saved === null && existing) router.refresh();
+  }, [businesses.data, createNew, existing, router, saved]);
   const update = useMutation({
     mutationFn: async () => {
       const businessId = encodeURIComponent(existing!.businessId);
       await requestJson(`/api/businesses?businessId=${businessId}`, {
         method: "PATCH",
-        body: JSON.stringify({ name: name.trim(), ...details.details }),
+        body: JSON.stringify({ name: name.trim(), ...details.changes }),
       });
       // A claimed prospect demo starts on this step, unlike a new signup. The
       // next step redirects back here until the stage moves on, and the

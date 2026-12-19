@@ -39,7 +39,15 @@ export function guessedCountry(offered: ReadonlySet<string>, timeZone: string | 
   return country && offered.has(country) ? country : DEFAULT_BUSINESS_COUNTRY;
 }
 
-/** The form's state, the details as the routes take them, and the fields that draw it. */
+/**
+ * The form's state, the details as the routes take them, and the fields that
+ * draw it. `details` holds every field, for a new business. `changes` is what
+ * to send over an existing one: every field once the form shows its saved
+ * details, and before that only the parts the owner changed, so fields left
+ * empty never erase what was saved. Back after the business was made draws the
+ * step as it was before (saved null); saved details that arrive later fill the
+ * fields the owner hasn't touched.
+ */
 export function useBusinessDetails(saved: SavedBusinessDetails | null) {
   const { i18n } = useTranslation("onboarding");
   const locale = i18n.resolvedLanguage ?? i18n.language;
@@ -51,21 +59,37 @@ export function useBusinessDetails(saved: SavedBusinessDetails | null) {
     // The server draws Canada; the browser's guess replaces it once the page has loaded.
     countryCode: saved?.address.countryCode ?? DEFAULT_BUSINESS_COUNTRY,
   }));
+  // What was typed before the page finished loading counts as the owner's change.
+  const [touched, setTouched] = useState<ReadonlySet<keyof DetailsForm>>(() => new Set((["ownerName", "line1", "postalCode"] as const).filter((key) => typedBeforeHydration(IDS[key]) !== undefined)));
+  const [shown, setShown] = useState(saved !== null);
   const countryChosen = useRef(Boolean(saved?.address.countryCode));
   useEffect(() => {
     if (countryChosen.current) return;
     const guess = guessedCountry(new Set(countries.map((country) => country.code)));
     setForm((current) => ({ ...current, countryCode: guess }));
   }, [countries]);
+  useEffect(() => {
+    if (!saved || shown) return;
+    setShown(true);
+    if (saved.address.countryCode) countryChosen.current = true;
+    setForm((current) => ({
+      ownerName: touched.has("ownerName") ? current.ownerName : saved.ownerName ?? "",
+      line1: touched.has("line1") ? current.line1 : saved.address.line1 ?? "",
+      postalCode: touched.has("postalCode") ? current.postalCode : saved.address.postalCode ?? "",
+      countryCode: touched.has("countryCode") ? current.countryCode : saved.address.countryCode ?? current.countryCode,
+    }));
+  }, [saved, shown, touched]);
   const update = (key: keyof DetailsForm, value: string) => {
     if (key === "countryCode") countryChosen.current = true;
+    setTouched((current) => current.has(key) ? current : new Set(current).add(key));
     setForm((current) => ({ ...current, [key]: value }));
   };
-  const details: BusinessDetails = {
-    ownerName: form.ownerName.trim() || null,
-    address: { line1: form.line1.trim() || null, postalCode: form.postalCode.trim() || null, countryCode: form.countryCode || null },
-  };
-  return { form, update, countries, details };
+  const ownerName = form.ownerName.trim() || null;
+  const address = { line1: form.line1.trim() || null, postalCode: form.postalCode.trim() || null, countryCode: form.countryCode || null };
+  const details: BusinessDetails = { ownerName, address };
+  const addressTouched = touched.has("line1") || touched.has("postalCode") || touched.has("countryCode");
+  const changes: BusinessDetails = shown ? details : { ...(touched.has("ownerName") ? { ownerName } : {}), ...(addressTouched ? { address } : {}) };
+  return { form, update, countries, details, changes };
 }
 
 /** The owner's name and the address, under the business name; `listings` is the brand's setting unless a test sets it. */

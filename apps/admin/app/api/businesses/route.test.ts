@@ -112,6 +112,15 @@ describe("business settings API", () => {
     expect(response.status).toBe(200);
     expect(fixture.update).toHaveBeenCalledWith({ db: "app" }, { userId: "user_1", businessId: "business_1", timezone: "Asia/Tokyo" });
   });
+
+  it("passes on only the fields it knows, so details or a listing flag sent as they are never skip the check", async () => {
+    const response = await PATCH(new Request("http://localhost:3000/api/businesses?businessId=business_1", {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Acme", details: { ownerName: "\u202Eevil", address: { line1: "1 Main Street", postalCode: null, countryCode: "CA" } }, listings: true }),
+    }));
+    expect(response.status).toBe(200);
+    expect(fixture.update).toHaveBeenCalledWith({ db: "app" }, { userId: "user_1", businessId: "business_1", name: "Acme" });
+  });
 });
 
 function deleteRequest(body: unknown, query = "?businessId=business_2") {
