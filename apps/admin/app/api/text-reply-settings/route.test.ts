@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   requireBusinessMembership: vi.fn(),
   loadTextReplyModeInTransaction: vi.fn(),
   saveTextReplyModeInTransaction: vi.fn(),
+  textsFromCanadianNumberInTransaction: vi.fn(),
 }));
 
 vi.mock("@/lib/api-helpers", () => ({
@@ -19,6 +20,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   requireBusinessMembership: mocks.requireBusinessMembership,
   loadTextReplyModeInTransaction: mocks.loadTextReplyModeInTransaction,
   saveTextReplyModeInTransaction: mocks.saveTextReplyModeInTransaction,
+  textsFromCanadianNumberInTransaction: mocks.textsFromCanadianNumberInTransaction,
 }));
 
 import { GET, PUT } from "./route";
@@ -30,6 +32,7 @@ beforeEach(() => {
   vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
   mocks.withOperatorTransaction.mockImplementation(async (_request, callback) => callback({ session: { user: { id: "operator" } }, businessId: "business", tx }));
   mocks.loadTextReplyModeInTransaction.mockResolvedValue("off");
+  mocks.textsFromCanadianNumberInTransaction.mockResolvedValue(true);
   mocks.saveTextReplyModeInTransaction.mockImplementation(async (_tx, input) => ({ mode: input.mode, keptWithTeam: input.mode === "always" ? 2 : 0 }));
 });
 
@@ -42,12 +45,19 @@ const put = (body: unknown) => new Request(url, { method: "PUT", body: JSON.stri
 
 it("gives every member the business's Answer texts setting, and says who can change it", async () => {
   mocks.requireBusinessMembership.mockResolvedValue({ role: "business_admin" });
-  expect(await (await GET(new Request(url))).json()).toEqual({ mode: "off", canEdit: true });
+  expect(await (await GET(new Request(url))).json()).toEqual({ mode: "off", canEdit: true, canadianNumber: true });
   expect(mocks.loadTextReplyModeInTransaction).toHaveBeenCalledWith(tx, { businessId: "business" });
 
   mocks.requireBusinessMembership.mockResolvedValue({ role: "scheduler" });
   mocks.loadTextReplyModeInTransaction.mockResolvedValue("always");
-  expect(await (await GET(new Request(url))).json()).toEqual({ mode: "always", canEdit: false });
+  expect(await (await GET(new Request(url))).json()).toEqual({ mode: "always", canEdit: false, canadianNumber: true });
+});
+
+it("says when the business doesn't text from a Canadian local number, which the receptionist answers only on for now", async () => {
+  mocks.requireBusinessMembership.mockResolvedValue({ role: "business_owner" });
+  mocks.textsFromCanadianNumberInTransaction.mockResolvedValue(false);
+  expect(await (await GET(new Request(url))).json()).toMatchObject({ canadianNumber: false });
+  expect(mocks.textsFromCanadianNumberInTransaction).toHaveBeenCalledWith(tx, { businessId: "business" });
 });
 
 it("saves always or off as an owner or admin, records who did and says how many conversations stay with the team", async () => {

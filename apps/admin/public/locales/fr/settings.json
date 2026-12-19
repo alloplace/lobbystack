@@ -1637,7 +1637,8 @@
       },
       "pausedSms": {
         "title": "Nouveau SMS",
-        "description": "Quand un client envoie un SMS à votre numéro d’entreprise."
+        "description": "Quand un client envoie un SMS à votre numéro d’entreprise.",
+        "answeredDescription": "Quand un client envoie un SMS à votre numéro d’entreprise : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et chaque fois qu'un SMS attend une réponse de votre équipe."
       },
       "surveyCohort": {
         "title": "Réponse de sondage entrée dans une cohorte",
@@ -1658,6 +1659,10 @@
       "transferFailed": {
         "title": "Transfert d'appel échoué",
         "description": "Quand l'IA a essayé de transférer un appelant à un humain, mais que le transfert n'a pas abouti."
+      },
+      "aiReplyFailed": {
+        "title": "Réponse IA à un SMS échouée",
+        "description": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS d'un client, si bien qu'aucune n'est envoyée. Vous recevez aussi l'alerte du nouveau SMS."
       },
       "widgetChat": {
         "title": "Nouveau message sur le clavardage du site",

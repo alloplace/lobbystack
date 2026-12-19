@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { appendMessage, findNewerWidgetChatInTransaction, listConversationsInTransaction, loadSmsReachInTransaction, loadThreadTranslationStateInTransaction, readConversationThreadInTransaction, requestConversationTranslation, setAutomationState, setConversationArchived, type ConversationChannelFilter } from "@lobbystack/domain";
+import { appendMessage, findNewerWidgetChatInTransaction, listConversationsInTransaction, loadSmsReachInTransaction, loadThreadTranslationStateInTransaction, readConversationThreadInTransaction, requestConversationTranslation, setAutomationState, setConversationArchived, textRepliesOnInTransaction, type ConversationChannelFilter } from "@lobbystack/domain";
 import { isUuid, smsFailureReason } from "@lobbystack/shared";
 import { asApiResponse, businessIdFromRequest, jsonError, readJson, withOperatorTransaction } from "@/lib/api-helpers";
 import { createDomainContext } from "@/lib/domain-context";
@@ -15,7 +15,9 @@ export const dynamic = "force-dynamic";
  * each text with why it failed when it never went out, and where a reply goes: for a website chat that closed, the
  * visitor's newer chat; for any other conversation, which takes replies by text, why a text can't reach the contact.
  * Each message carries its translation and whether one is on its way, and translation says the business's
- * language and whether Translate is worth offering (docs/features/translations.md).
+ * language and whether Translate is worth offering (docs/features/translations.md). textReplies says whether the
+ * receptionist answers a text conversation now, both switches on (docs/roadmap/sms-ai-replies.md), so Messages
+ * offers Take over and Resume AI there.
  */
 export async function GET(request: Request) {
   try {
@@ -34,6 +36,7 @@ export async function GET(request: Request) {
           messages: thread.map(({ providerStatus, contentExpiresAt: _expiresAt, ...message }) => ({ ...message, failureReason: message.status === "failed" ? smsFailureReason(providerStatus) : null, translationPending: translation.translating.has(message.id) })),
           newerConversationId: closedChat ? await findNewerWidgetChatInTransaction(tx, { businessId, conversationId }) : null,
           smsReplyHold: smsReach && !smsReach.ok ? smsReach.reason : null,
+          textReplies: conversation?.channel === "sms" && await textRepliesOnInTransaction(tx, businessId),
           translation: { locale: translation.locale, requestable: translation.requestable },
         };
       }

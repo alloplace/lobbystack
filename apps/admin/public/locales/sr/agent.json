@@ -411,7 +411,20 @@
       "label": "Uputstva za pozive"
     },
     "smsInstructions": {
-      "label": "Uputstva za SMS"
+      "label": "Uputstva za SMS",
+      "hint": "Ono čega se vaš recepcioner drži kada odgovara na SMS poruke, uz ono što zna o vašoj firmi.",
+      "default": "Podrazumevano: jasne, kratke poruke sa jednim dodatnim pitanjem odjednom.",
+      "placeholder": "Na primer: Potpiši svaku poruku imenom klinike.",
+      "emptyHint": "Ostavite prazno za podrazumevana uputstva: jasne, kratke poruke sa jednim dodatnim pitanjem odjednom."
+    },
+    "answerTexts": {
+      "label": "Odgovaraj na SMS poruke",
+      "hint": "Vaš recepcioner odgovara na SMS poruke koje klijenti šalju na broj vaše firme, kao što odgovara na četove sa sajta. Poruka vašeg tima preuzima razgovor. Nastavi AI u Porukama ga vraća recepcioneru, kao i poruka klijenta posle 12 sati bez poruke vašeg tima u tom razgovoru.",
+      "noCanadianNumber": "Vaš recepcioner odgovara na SMS poruke samo sa sopstvenog lokalnog kanadskog broja, a vaša firma još ne šalje poruke sa takvog broja.",
+      "phoneNumberLink": "Nabavite broj",
+      "keptWithTeam_one": "Sačuvano. {{count}} razgovor u kome je vaš tim pisao u poslednjih 12 sati ostaje kod vašeg tima.",
+      "keptWithTeam_few": "Sačuvano. {{count}} razgovora u kojima je vaš tim pisao u poslednjih 12 sati ostaju kod vašeg tima.",
+      "keptWithTeam_other": "Sačuvano. {{count}} razgovora u kojima je vaš tim pisao u poslednjih 12 sati ostaje kod vašeg tima."
     },
     "greeting": {
       "label": "Pozdrav",
@@ -581,5 +594,8 @@
       "defaultHint": "Podrazumevani AI agent govori jezikom firme, koji se podešava niže, u delu Zajedničko za sve AI agente.",
       "business": "Jezik firme ({{language}})"
     }
+  },
+  "texts": {
+    "title": "SMS poruke"
   }
 }

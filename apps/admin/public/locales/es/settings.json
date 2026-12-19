@@ -1637,7 +1637,8 @@
       },
       "pausedSms": {
         "title": "Nuevo mensaje de texto",
-        "description": "Cuando un cliente envía un mensaje de texto al número de su negocio."
+        "description": "Cuando un cliente envía un mensaje de texto al número de su negocio.",
+        "answeredDescription": "Cuando un cliente envía un mensaje de texto al número de su negocio: una vez al día por cada conversación que responde su recepcionista, y cada vez que un mensaje necesita respuesta de su equipo."
       },
       "surveyCohort": {
         "title": "Respuesta de encuesta que entra en una cohorte",
@@ -1658,6 +1659,10 @@
       "transferFailed": {
         "title": "Falló la transferencia de una llamada en vivo",
         "description": "Cuando la IA intentó transferir una llamada a una persona, pero la transferencia no se completó."
+      },
+      "aiReplyFailed": {
+        "title": "Falló una respuesta de IA a un SMS",
+        "description": "Cuando algo falla mientras su recepcionista escribe la respuesta al mensaje de texto de un cliente, y no se envía ninguna. También recibe la alerta del nuevo mensaje."
       },
       "widgetChat": {
         "title": "Nuevo mensaje del chat del sitio web",

@@ -1637,7 +1637,8 @@
       },
       "pausedSms": {
         "title": "Nova SMS poruka",
-        "description": "Kada klijent pošalje SMS na Vaš poslovni broj."
+        "description": "Kada klijent pošalje SMS na Vaš poslovni broj.",
+        "answeredDescription": "Kada klijent pošalje SMS na Vaš poslovni broj: jednom dnevno za svaki razgovor na koji Vaš recepcioner odgovara, i svaki put kada poruka čeka odgovor Vašeg tima."
       },
       "surveyCohort": {
         "title": "Odgovor na anketu je ušao u kohortu",
@@ -1658,6 +1659,10 @@
       "transferFailed": {
         "title": "Preusmeravanje poziva nije uspelo",
         "description": "Kada je AI pokušao da preusmeri pozivaoca na osobu, ali preusmeravanje nije uspelo."
+      },
+      "aiReplyFailed": {
+        "title": "AI odgovor na SMS nije uspeo",
+        "description": "Kada nešto pođe naopako dok Vaš recepcioner piše odgovor na SMS klijenta, pa odgovor nije poslat. Dobijate i upozorenje o novoj poruci."
       },
       "widgetChat": {
         "title": "Nova poruka u ćaskanju na sajtu",
