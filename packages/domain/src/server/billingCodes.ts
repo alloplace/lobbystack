@@ -100,6 +100,8 @@ export async function findBillingCodeOffer(tx: DatabaseTransaction, code: string
       businessNumbers: numberOrNull(first.numbers),
       // Null on a row from before migration 0134 filled it: the tier's number then.
       receptionists: numberOrNull(first.receptionists) ?? builtInBillingPlanLimits[first.tier].includedReceptionists,
+      // Likewise on a row from before migration 0187.
+      aiSmsSegments: numberOrNull(first.ai_sms_seg) ?? builtInBillingPlanLimits[first.tier].aiSmsSegmentsIncluded,
     },
   };
 }
