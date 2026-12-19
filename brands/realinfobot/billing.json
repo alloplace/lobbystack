@@ -83,6 +83,7 @@
           { "en": "Your sign answers every inquiry, day or night", "fr": "Votre affiche répond à chaque demande, jour et nuit", "es": "Su letrero responde cada consulta, de día o de noche", "sr": "Vaša tabla odgovara na svaki upit, danju i noću" },
           "voiceMinutes",
           "businessNumbers",
+          "aiSmsSegments",
           { "en": "Active {{days}} days, then it expires", "fr": "Actif {{days}} jours, puis il expire", "es": "Activo {{days}} días, luego vence", "sr": "Aktivan {{days}} dana, zatim ističe" }
         ]
       },

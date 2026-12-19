@@ -154,6 +154,9 @@ export type BillingUsageViewModel = {
     voiceBlocked: boolean;
     alertSmsBlocked: boolean;
     outboundCallAttemptsBlocked: boolean;
+    /** The segments of the receptionist's replies to texts this month, and whether they stopped at the allowance; absent from answers before migration 0187. */
+    aiSmsSegmentsUsed?: number;
+    aiSmsBlocked?: boolean;
     overageSpendCents: number;
     overageSpendingCapCents: number | null;
     overageSpendingCapReached: boolean;
@@ -165,6 +168,8 @@ export type BillingUsageViewModel = {
   } | null;
   /** The top-ups on sale, each saying whether the viewer may buy it now; absent from answers before top-ups were sold. */
   topUpOffers?: BillingTopUpOffer[];
+  /** Whether the deployment's receptionist answers texts (AI_TEXT_REPLIES_ENABLED), so the screens show the replies' allowance. */
+  textRepliesEnabled?: boolean;
 };
 
 /** What a business's live top-ups hold of each allowance, as GET /api/billing's usage status reports it. */
@@ -190,6 +195,8 @@ export type PackUsageViewModel = {
   alertSmsSegments: PackAllowanceViewModel;
   outboundCallAttempts: PackAllowanceViewModel;
   chatAiUnits: PackAllowanceViewModel;
+  /** The receptionist's replies to texts the live packs give; absent from answers before migration 0187. */
+  aiSmsSegments?: PackAllowanceViewModel;
   /** When the live pack that ends first ends; null when none ends. */
   nextEndsAt: string | null;
   /** When the last live pack ends; null when one never ends. */
@@ -212,6 +219,8 @@ export type BillingPackOfferViewModel = {
   smsSegments: number;
   outboundCalls: number;
   chatUnits: number;
+  /** Segments of the receptionist's replies to texts; absent from answers before migration 0187. */
+  aiSmsSegments?: number;
   /** Its limits while it lasts. */
   knowledgeStorageBytes: number;
   numbers: number;

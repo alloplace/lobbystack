@@ -143,6 +143,7 @@ export function planDisplayValues(offer: BillingPlanOffer | undefined, currency:
     outboundCallAttempts: count(included?.outboundCallAttempts),
     chatAiUnits: count(included?.chatAiUnits),
     knowledgeStorage: size ? t(`common:planDisplay.storage.${size.unit === "GB" ? "gigabytes" : "megabytes"}`, { amount: size.amount }) : custom,
+    aiSmsSegments: count(included?.aiSmsSegments),
     voiceMinuteRate: rate(offer?.overageRates.voiceMinuteCents),
     alertSmsSegmentRate: rate(offer?.overageRates.alertSmsSegmentCents),
     outboundCallAttemptRate: rate(offer?.overageRates.outboundCallAttemptCents),
@@ -252,6 +253,7 @@ export function packDisplayValues(offer: BillingPackOfferViewModel, locale: stri
     outboundCallAttempts: count(offer.outboundCalls),
     chatAiUnits: count(offer.chatUnits),
     knowledgeStorage: t(`common:planDisplay.storage.${size.unit === "GB" ? "gigabytes" : "megabytes"}`, { amount: size.amount }),
+    aiSmsSegments: count(offer.aiSmsSegments ?? 0),
   };
 }
 
@@ -260,8 +262,21 @@ export function packTextValues(offer: BillingPackOfferViewModel, locale: string,
   return { ...packDisplayValues(offer, locale, t), appName };
 }
 
-/** The bullets a pack's card shows when the section gives it none, as a plan's card shows its allowances. */
-export const builtInPackBullets: PlanDisplayAllowance[] = ["voiceMinutes", "receptionists", "businessNumbers", "alertSmsSegments", "outboundCallAttempts"];
+/**
+ * The bullets a pack's card shows when the section gives it none, as a plan's
+ * card shows its allowances. The receptionist's replies to texts show only
+ * for a pack that gives some, where the deployment answers texts.
+ */
+export const builtInPackBullets: PlanDisplayAllowance[] = ["voiceMinutes", "receptionists", "businessNumbers", "alertSmsSegments", "aiSmsSegments", "outboundCallAttempts"];
+
+/**
+ * Whether a card shows a bullet: the receptionist's replies to texts only
+ * where the deployment answers texts (GET /api/billing's textRepliesEnabled),
+ * as the Usage screen shows them, even when the section names them.
+ */
+function showsBullet(bullet: PlanDisplayAllowance | PlanDisplayText, textReplies: boolean): boolean {
+  return bullet !== "aiSmsSegments" || textReplies;
+}
 
 /**
  * What a pack card's bullet that names an allowance says: the pack's own
@@ -290,12 +305,20 @@ export function packAllowanceBullet(allowance: PlanDisplayAllowance, offer: Bill
       return say("outboundCallAttempts", amount(offer.outboundCalls));
     case "chatAiUnits":
       return say("chatAiUnits", amount(offer.chatUnits));
+    case "aiSmsSegments":
+      return say("aiSmsSegments", amount(offer.aiSmsSegments ?? 0));
   }
 }
 
-/** A pack card's bullets: the section's, else the built-in ones, each an allowance's own words or the section's text with the pack's values. card is null for a card the section doesn't word. */
-export function packCardBullets(card: PlanDisplayPackCard | null, offer: BillingPackOfferViewModel, locale: string, t: PlanDisplayTranslate, values: Readonly<Record<string, string>>): string[] {
-  return (card?.bullets ?? builtInPackBullets).map((bullet) => (isPlanDisplayText(bullet) ? displayText(bullet, locale, values) : packAllowanceBullet(bullet, offer, locale, t)));
+/**
+ * A pack card's bullets: the section's, else the built-in ones, each an
+ * allowance's own words or the section's text with the pack's values. card is
+ * null for a card the section doesn't word; textReplies is whether the
+ * deployment answers texts, which shows the replies' bullet.
+ */
+export function packCardBullets(card: PlanDisplayPackCard | null, offer: BillingPackOfferViewModel, locale: string, t: PlanDisplayTranslate, values: Readonly<Record<string, string>>, textReplies = false): string[] {
+  const builtIn = builtInPackBullets.filter((bullet) => bullet !== "aiSmsSegments" || (offer.aiSmsSegments ?? 0) > 0);
+  return (card?.bullets ?? builtIn).filter((bullet) => showsBullet(bullet, textReplies)).map((bullet) => (isPlanDisplayText(bullet) ? displayText(bullet, locale, values) : packAllowanceBullet(bullet, offer, locale, t)));
 }
 
 /** The section's text in the visitor's language, with its values filled in. */
@@ -340,7 +363,20 @@ export function allowanceBullet(allowance: PlanDisplayAllowance, offer: BillingP
   }
 }
 
-/** A card's bullets from the section: an allowance's own words, or the section's text with the plan's values. */
-export function cardBullets(bullets: NonNullable<PlanDisplayCard["bullets"]>, offer: BillingPlanOffer | undefined, currency: string, locale: string, t: PlanDisplayTranslate, values: Readonly<Record<string, string>>): string[] {
-  return bullets.map((bullet) => (isPlanDisplayText(bullet) ? displayText(bullet, locale, values) : allowanceBullet(bullet, offer, currency, locale, t)));
+/** A card's bullets from the section: an allowance's own words, or the section's text with the plan's values. textReplies is whether the deployment answers texts, which shows the replies' bullet. */
+export function cardBullets(bullets: NonNullable<PlanDisplayCard["bullets"]>, offer: BillingPlanOffer | undefined, currency: string, locale: string, t: PlanDisplayTranslate, values: Readonly<Record<string, string>>, textReplies = false): string[] {
+  return bullets.filter((bullet) => showsBullet(bullet, textReplies)).map((bullet) => (isPlanDisplayText(bullet) ? displayText(bullet, locale, values) : allowanceBullet(bullet, offer, currency, locale, t)));
+}
+
+/**
+ * A plan card's built-in bullets with the receptionist's replies to texts
+ * before the last one, which names support, in the words a section's
+ * aiSmsSegments bullet uses: where the deployment answers texts (textReplies)
+ * and the plan includes some. Free includes none, and a custom allowance
+ * names none, as Enterprise's card names no other.
+ */
+export function withTextRepliesBullet(bullets: string[], offer: BillingPlanOffer | undefined, currency: string, locale: string, t: PlanDisplayTranslate, textReplies: boolean): string[] {
+  const segments = offer?.included.aiSmsSegments;
+  if (!textReplies || segments === null || segments === undefined || segments <= 0) return bullets;
+  return [...bullets.slice(0, -1), allowanceBullet("aiSmsSegments", offer, currency, locale, t), ...bullets.slice(-1)];
 }
