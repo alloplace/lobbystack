@@ -1,6 +1,6 @@
 ---
 title: "Suivre l'utilisation et les limites"
-description: "Suivez les minutes vocales, les segments SMS d'alerte, les tentatives de transfert, le stockage des connaissances et les dépassements des forfaits payants."
+description: "Suivez les minutes vocales, les segments SMS d'alerte, les réponses IA aux SMS, les tentatives de transfert, le stockage des connaissances et les dépassements des forfaits payants."
 sidebarTitle: "Utilisation et limites"
 contentType: "Reference"
 ---
@@ -13,6 +13,7 @@ La page **Réglages** > **Utilisation** affiche l'utilisation hébergée du mois
 | --- | --- |
 | Minutes vocales | Temps passé en appel vocal en direct. Les appels de moins de 10 secondes et les appels que le réceptionniste termine comme pourriels ne sont pas comptés. |
 | Segments SMS d'alerte | Segments de notification SMS envoyés par le système. |
+| Réponses IA aux SMS | Segments SMS des réponses de la réceptionniste aux textos. Affiché seulement là où votre réceptionniste répond aux textos. |
 | Tentatives de transfert | Appels sortants vers votre équipe quand le réceptionniste transfère un appelant en direct. LobbyStack ne passe aucun autre appel sortant. |
 | Base de connaissances | Texte que la réceptionniste consulte, extrait de vos documents et imports de sites web. La taille des fichiers ne compte pas. |
 
@@ -22,14 +23,19 @@ La page **Réglages** > **Utilisation** affiche l'utilisation hébergée du mois
 | --- | --- | --- | --- |
 | Minutes vocales | 30 min dans le navigateur | 150 min | 500 min |
 | Segments SMS d'alerte | - | 50 | 200 |
+| Segments SMS de réponse IA | - | 150 | 500 |
 | Tentatives de transfert | - | 20 tentatives | 100 tentatives |
 | Base de connaissances | 1 Mo | 5 Mo | 20 Mo |
+
+Les segments SMS de réponse IA s'appliquent seulement là où votre réceptionniste répond aux textos ([Réponses IA aux textos](/fr/integrations/sms#réponses-ia-aux-textos)).
 
 ## Fonctionnement des limites
 
 Le forfait Free n'a pas de numéro de téléphone, il ne peut donc ni envoyer de textos ni transférer d'appels. Les espaces de travail hébergés Free incluent une réserve d'utilisation fixe pour chaque période de facturation. Quand une réserve incluse est épuisée, ce type d'utilisation est suspendu jusqu'à la période suivante ou jusqu'à la mise à niveau de l'espace de travail.
 
-Avec un [pack de minutes prépayé](/fr/billing/plans#packs-de-minutes-prépayés), les indicateurs **Minutes vocales**, **Tentatives de transfert** et **Segments SMS d'alerte** affichent ce que vous avez utilisé sur le total de vos packs. Ils ne sont pas remis à zéro chaque mois : ils durent jusqu'à la fin de chaque pack. Quand il ne reste plus de minutes, les appels téléphoniques sonnent occupé jusqu'à ce que vous achetiez un autre pack, et les SMS ou les transferts sont suspendus de la même façon une fois les leurs épuisés.
+Avec un [pack de minutes prépayé](/fr/billing/plans#packs-de-minutes-prépayés), les indicateurs **Minutes vocales**, **Tentatives de transfert**, **Segments SMS d'alerte** et **Réponses IA aux SMS** affichent ce que vous avez utilisé sur le total de vos packs. Ils ne sont pas remis à zéro chaque mois : ils durent jusqu'à la fin de chaque pack. Quand il ne reste plus de minutes, les appels téléphoniques sonnent occupé jusqu'à ce que vous achetiez un autre pack, et les SMS ou les transferts sont suspendus de la même façon une fois les leurs épuisés.
+
+Les réponses IA aux SMS sont comptées à part des SMS d'alerte. Une fois épuisées, la réceptionniste cesse de répondre aux textos et votre équipe y répond, jusqu'au mois suivant ou jusqu'à un autre pack. Aucun forfait ne facture de réponses au-delà de l'allocation.
 
 Starter et Pro permettent des dépassements facturables pour la voix, les SMS d'alerte et les tentatives de transfert. La base de connaissances a une allocation fixe selon le forfait. Une fois l'allocation atteinte, supprimez d'anciens contenus ou passez à un forfait supérieur avant d'en ajouter.
 
@@ -42,6 +48,8 @@ Avec Starter et Pro, vous pouvez définir un **Plafond mensuel de dépenses** da
 | Voix | 0,20 $ par minute supplémentaire | 0,18 $ par minute supplémentaire |
 | SMS d'alerte | 0,02 $ par segment supplémentaire | 0,02 $ par segment supplémentaire |
 | Tentatives de transfert | 0,02 $ par tentative supplémentaire | 0,02 $ par tentative supplémentaire |
+
+Les réponses IA aux SMS n'ont pas de tarif de dépassement : elles s'arrêtent à l'allocation.
 
 Les abonnements mensuels et annuels remettent tous deux l'utilisation incluse à zéro le premier jour de chaque mois (UTC), et seule l'utilisation au-delà est facturée. Les minutes incluses inutilisées ne sont pas reportées.
 

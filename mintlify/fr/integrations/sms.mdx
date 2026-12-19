@@ -27,7 +27,37 @@ Sur LobbyStack cloud, une entreprise qui n'a pas encore choisi de numéro envoie
 
 Un numéro sans frais peut seulement envoyer des textos aux numéros des États-Unis et du Canada. Quand vos textos viennent d'un tel numéro, le réceptionniste IA ne propose pas de textos aux appelants qui ont un autre numéro.
 
-Quand un client envoie un texto à votre numéro d'entreprise, LobbyStack enregistre le message dans **Messages** et alerte votre équipe. L'IA ne répond pas, mais votre équipe peut répondre depuis **Messages**. `STOP` et les autres mots de désabonnement arrêtent les textos de votre entreprise, et `HELP` et `START` reçoivent des réponses fixes. LobbyStack lit aussi `ARRÊT` et `AIDE`, le `STOP` et le `HELP` en français, et y répond en français. Le numéro sans frais partagé ne tient aucune conversation et répond seulement à ces mots.
+Quand un client envoie un texto à votre numéro d'entreprise, LobbyStack enregistre le message dans **Messages** et alerte votre équipe, qui peut répondre depuis **Messages**. Là où votre réceptionniste répond aux textos, elle répond la première ([Réponses IA aux textos](#réponses-ia-aux-textos)). `STOP` et les autres mots de désabonnement arrêtent les textos de votre entreprise, et `HELP` et `START` reçoivent des réponses fixes. LobbyStack lit aussi `ARRÊT` et `AIDE`, le `STOP` et le `HELP` en français, et y répond en français. Le numéro sans frais partagé ne tient aucune conversation et répond seulement à ces mots.
+
+## Réponses IA aux textos
+
+Votre réceptionniste peut répondre aux clients qui envoient un texto à votre numéro d'entreprise, comme elle répond sur le clavardage de votre site Web. Elle ne répond que si deux réglages sont activés : la variable `AI_TEXT_REPLIES_ENABLED` de votre déploiement ([variables d'environnement](/fr/self-hosting/environment-variables#réponses-ia-aux-textos)) et le réglage **Répondre aux SMS** de votre entreprise, dans **Agent** > **Paramètres IA** ([Répondre aux SMS](/fr/agent/ai-settings/overview#répondre-aux-sms)). Les deux restent désactivés tant que vous ne les activez pas.
+
+Elle répond seulement sur un numéro local canadien qui appartient à votre entreprise, et seulement aux textos envoyés depuis des téléphones canadiens. Les textos envoyés au numéro sans frais partagé, et ceux qui viennent d'un numéro hors du Canada, d'un numéro sans frais ou d'un code court, vont à votre équipe comme avant.
+
+Comment elle répond :
+
+- Environ 8 secondes après un texto, si bien que deux textos à la suite reçoivent une seule réponse.
+- En texte brut d'au plus 4 segments SMS, dans la langue du dernier texto du client. Sa première réponse dans une conversation précise qu'il s'agit de l'assistant IA de votre entreprise, et elle le redit chaque fois qu'on le lui demande.
+- En suivant vos règles, vos connaissances et les **Instructions SMS** de la réceptionniste. Elle n'envoie que les adresses Web que votre entreprise lui a données.
+- Elle prend des rendez-vous comme pendant un appel, et sa réponse confirme la réservation. Seul un appel demande au client s'il veut des textos au sujet de ses rendez-vous.
+- Elle ne modifie ou n'annule un rendez-vous que si le réglage **Vérification de l'appelant** est sur **Numéro de téléphone et détails du rendez-vous** ([modifications de rendez-vous](/fr/agent/ai-settings/appointment-changes)). Sinon, elle transmet la demande à votre équipe.
+
+Votre équipe garde la main :
+
+- **Prendre en charge** dans **Messages**, ou un texto de votre équipe, arrête les réponses dans cette conversation. La réceptionniste la reprend après **Réactiver l'IA**, ou quand le client écrit après 12 heures pendant lesquelles personne de votre équipe n'y a écrit ni ne l'a prise en charge ([Messages](/fr/dashboard/messages)).
+- Un client qui demande une personne reste avec votre équipe jusqu'à ce que quelqu'un lui écrive ou clique sur **Réactiver l'IA**, aussi longtemps qu'il le faut.
+- Un client qui demande dans ses propres mots qu'on cesse de lui écrire, par exemple « arrêtez de m'écrire », est désabonné comme s'il avait répondu `STOP`, et reçoit une seule confirmation, en anglais ou en français.
+- Chaque conversation reçoit au plus 20 réponses par heure et 50 par jour, et chaque entreprise 300 par jour. Une conversation où le client répond comme un autre robot passe à votre équipe.
+- La réceptionniste ne lit pas les images : une image envoyée sans texte va à votre équipe, tout comme un texto qu'elle ne peut traiter que plus de 10 minutes après son arrivée.
+
+Votre équipe reçoit l'alerte **Nouveau SMS** une fois par jour pour chaque conversation à laquelle la réceptionniste répond, et pour chaque texto qu'elle laisse à votre équipe, par exemple quand un client demande une personne. Une réponse qui échoue envoie l'alerte **Réponse IA à un SMS échouée** ([notifications](/fr/settings/notifications)).
+
+Les réponses ont leur propre allocation, distincte des SMS d'alerte : aucune avec Free, 150 segments SMS par mois avec Starter et 500 avec Pro. Une fois l'allocation épuisée, votre équipe répond aux nouveaux textos jusqu'à sa remise à zéro. Aucun forfait ne facture de réponses au-delà ([utilisation et limites](/fr/billing/usage)).
+
+<Warning>
+  Avant d'activer les réponses, vérifiez l'enregistrement de chaque numéro canadien dans la console Twilio, et ajoutez à votre politique de confidentialité une ligne indiquant qu'un fournisseur d'IA répond aux textos.
+</Warning>
 
 ## Modèle de consentement
 

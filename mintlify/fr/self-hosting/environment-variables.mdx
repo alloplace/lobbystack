@@ -81,6 +81,14 @@ Le modèle GPT-Live d'OpenAI répond aux appels dans le navigateur et aux appels
 | `WEB_CALL_PUBLIC_BUSINESS_SLUG` | Entreprise qui répond à l'appel de démo public sur votre site marketing. |
 | `WEB_CALL_ALLOWED_ORIGINS` | Sites, séparés par des virgules, autorisés à lancer cet appel de démo public. Les appels du widget du site Web utilisent plutôt les origines autorisées de chaque clé de widget. |
 
+## Réponses IA aux textos
+
+La réceptionniste répond aux textos seulement si vous définissez cette variable, et seulement sur des numéros locaux canadiens ([Réponses IA aux textos](/fr/integrations/sms#réponses-ia-aux-textos)).
+
+| Variable | Rôle |
+| --- | --- |
+| `AI_TEXT_REPLIES_ENABLED` | Définissez-la à `true` sur l'admin et le worker pour permettre à chaque entreprise d'activer **Répondre aux SMS** dans **Paramètres IA**. Désactivée par défaut : chaque texto va à l'équipe comme avant. Le worker rédige les réponses avec le modèle `AI_CHAT_*`, il lui faut donc `AI_CHAT_API_KEY` ou `OPENAI_API_KEY` : sans l'une d'elles, chaque texto va à l'équipe. Remettez-la à `false` pour arrêter toutes les réponses. Le réglage de chaque entreprise est conservé. |
+
 ## Redis et stockage de fichiers
 
 | Variable | Rôle |
@@ -123,7 +131,7 @@ Un point de terminaison OTLP vide ne désactive ni les journaux stdout des conte
 | --- | --- |
 | `TWILIO_*` | Voix, vérification, provisionnement des numéros et authentification des webhooks. |
 | `OPENAI_API_KEY` | Appels GPT-Live et clé de repli pour `AI_CHAT_*` et `AI_EMBEDDING_*`. |
-| `AI_CHAT_API_KEY`, `AI_CHAT_BASE_URL`, `AI_CHAT_MODEL`, `AI_CHAT_PROVIDER_NAME` | L'agent réceptionniste pour le clavardage du site Web et les appels. Laissez `AI_CHAT_MODEL` vide sur OpenAI pour utiliser `gpt-6-luna`. Définissez-la pour tout autre point de terminaison compatible OpenAI. |
+| `AI_CHAT_API_KEY`, `AI_CHAT_BASE_URL`, `AI_CHAT_MODEL`, `AI_CHAT_PROVIDER_NAME` | L'agent réceptionniste pour le clavardage du site Web, les appels et les textos. Laissez `AI_CHAT_MODEL` vide sur OpenAI pour utiliser `gpt-6-luna`. Définissez-la pour tout autre point de terminaison compatible OpenAI. |
 | `AI_CHAT_REASONING_EFFORT` | OpenAI seulement : `none`, `minimal`, `low`, `medium`, `high` ou `xhigh`. Vaut `high` par défaut. |
 | `AI_SUMMARY_MODEL` | Le modèle que le worker utilise sur le point de terminaison `AI_CHAT_*` pour écrire le résumé d'une ligne de chaque appel terminé et relever le nom de l'appelant. Laissez-la vide pour utiliser `AI_CHAT_MODEL`. Avec un modèle différent, le coût IA du résumé d'appel reste inconnu, car les prix `AI_CHAT_*` décrivent le modèle de clavardage. Sans aucun modèle de texte, les appels reçoivent un résumé tiré de la transcription. |
 | `AI_SUMMARY_REASONING_EFFORT` | OpenAI seulement : effort de raisonnement pour les résumés d'appel. Vaut `low` par défaut. |

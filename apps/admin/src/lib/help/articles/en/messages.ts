@@ -7,10 +7,10 @@ const article: HelpArticle = {
   summary: "Read and answer texts, website chats and the messages your AI receptionist took on calls, and join a website chat when a visitor asks for a person.",
   screenPaths: ["/messages"],
   location: ["Sidebar", "General", "Messages"],
-  access: "Everyone on the team can read conversations. Owners, admins and schedulers can reply, take over a website chat, hand it back to the receptionist and select **Translate**. Viewers see the reply box and the chat buttons, but their replies and take-overs are refused. Only owners and admins can archive and restore conversations.",
+  access: "Everyone on the team can read conversations. Owners, admins and schedulers can reply, take over a website chat or a text conversation the receptionist answers, hand it back to the receptionist and select **Translate**. Viewers see the reply box and the chat buttons, but their replies and take-overs are refused. Only owners and admins can archive and restore conversations.",
   purpose: [
     "Messages is your team's inbox. Each row is one conversation with one person: a text thread with your business number, a chat from the website widget, or a call on which the receptionist took a message for your team, such as a callback, an appointment request or a request to cancel an appointment. The conversation with the newest message is at the top.",
-    "Your AI receptionist answers website chats, but it never answers texts. When someone texts your business number, a person on your team reads the text here and replies by hand. Replies to texts, and to messages the receptionist took on calls, go out as texts from your business number.",
+    "Your AI receptionist answers website chats. Where the app lets it answer texts and **Answer texts** is on in **AI settings**, it answers the texts customers send your business number too, and your team can step in at any time. Otherwise, when someone texts your business number, a person on your team reads the text here and replies by hand. Replies to texts, and to messages the receptionist took on calls, go out as texts from your business number.",
     "Your team can step into any open website chat. When **Let visitors chat with your team** is turned on for the website widget, a visitor can also ask for a person, and the chat waits here for someone to join.",
     "When the business has several AI agents, each conversation names its receptionist: the one that answered the chat or call, or the one whose phone number was texted. You can filter the list by receptionist.",
   ],
@@ -18,11 +18,11 @@ const article: HelpArticle = {
     { name: "Filters", description: "Above the list. **All** shows every conversation that isn't archived. **Web** shows website chats. **SMS** shows texts and the calls on which the receptionist took a message. **Archived** shows the archived conversations of every kind, or **No archived conversations** when there are none." },
     { name: "Receptionist filter", description: "Shows only the conversations of one receptionist, or **All receptionists**. You see it only when the business has several AI agents, and with eight or more receptionists its list of choices starts with a search box. The choice stays in the page's address, so a reload or a shared link keeps it." },
     { name: "Search conversations...", description: "Finds conversations by the person's name or phone number, the email a website visitor gave, or words in the latest message. It searches within the filters you chose." },
-    { name: "Conversation list", description: "Each row shows the person's name or, when no name is known, their phone number, the email a website visitor gave, or a label such as **Website visitor** or **Phone caller**. It also shows when the latest message came (the time for today, **Yesterday**, or the date) and the start of that message. A small robot icon marks a website chat, **Closed** marks a website chat that has ended, and **Wants a person** marks a visitor waiting for your team. With several AI agents and **All receptionists** chosen, the row also names the receptionist. **Load more** at the bottom shows the next 50 conversations." },
-    { name: "Conversation header", description: "The person's name and, under it, their phone number, the email a website visitor gave, or **No contact channel saved**. With several AI agents, it also shows **Receptionist:** followed by its name. In an open website chat, a badge shows who is answering, beside the buttons that apply. **AI Active** means the receptionist answers, and **Take over** lets you step in. **Visitor waiting** means a visitor asked for a person: **Join chat** gives you the chat, and **Resume AI** hands it back to the receptionist without joining. **Pause AI** is a status, not a button: your team has the chat and the receptionist stays quiet there, and **Resume AI** hands it back. A website chat that has ended shows **Closed** instead, without these buttons. Owners and admins also see **Archive**, or **Restore** in an archived conversation." },
-    { name: "Notice line", description: "A line under the header explains anything that affects replies: the chat is closed, with **Open new chat** when the visitor has started another one, a visitor is waiting for a person, or the person can't get texts, with the reason. An archived conversation also says **Archived on** and the date, and that a new message brings it back." },
+    { name: "Conversation list", description: "Each row shows the person's name or, when no name is known, their phone number, the email a website visitor gave, or a label such as **Website visitor** or **Phone caller**. It also shows when the latest message came (the time for today, **Yesterday**, or the date) and the start of that message. A small robot icon marks a website chat, **Closed** marks a website chat that has ended, and **Wants a person** marks a website visitor, or a customer texting, who is waiting for your team. With several AI agents and **All receptionists** chosen, the row also names the receptionist. **Load more** at the bottom shows the next 50 conversations." },
+    { name: "Conversation header", description: "The person's name and, under it, their phone number, the email a website visitor gave, or **No contact channel saved**. With several AI agents, it also shows **Receptionist:** followed by its name. In an open website chat, a badge shows who is answering, beside the buttons that apply. **AI Active** means the receptionist answers, and **Take over** lets you step in. **Visitor waiting** means a visitor asked for a person: **Join chat** gives you the chat, and **Resume AI** hands it back to the receptionist without joining. **Pause AI** is a status, not a button: your team has the chat and the receptionist stays quiet there, and **Resume AI** hands it back. A website chat that has ended shows **Closed** instead, without these buttons. Where your receptionist answers texts, a text conversation has the same badge, **Take over** and **Resume AI**, without **Join chat**: **Customer waiting** means the customer asked for a person, and texting them gives you the conversation. Owners and admins also see **Archive**, or **Restore** in an archived conversation." },
+    { name: "Notice line", description: "A line under the header explains anything that affects replies: the chat is closed, with **Open new chat** when the visitor has started another one, a visitor or a customer texting is waiting for a person, the person can't get texts, with the reason, or your team has a text conversation the receptionist otherwise answers, with when it answers again. An archived conversation also says **Archived on** and the date, and that a new message brings it back." },
     { name: "Translation line", description: "A line above the thread when the conversation is in another language than the one your team reads: which language it was translated from and into, **Show translations** to show or hide the translations, and **Translate** when some messages still wait for a translation." },
-    { name: "Thread", description: "The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**." },
+    { name: "Thread", description: "The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right, and each reply the receptionist wrote is marked **AI receptionist**. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**." },
     { name: "Reply box", description: "At the bottom of an open conversation. Type your reply and select **Send**, the arrow button. The box reads **Reply via SMS...** in a text conversation or a call, and **Reply via Web...** in a website chat. When a reply can't reach the person, the box is turned off and reads **This chat is closed** or **You can't text this contact**." },
   ],
   fields: [
@@ -30,7 +30,7 @@ const article: HelpArticle = {
       title: "Reply box",
       description: "At the bottom of an open conversation. The box you see depends on the kind of conversation.",
       fields: [
-        { name: "Reply via SMS...", requirement: "required", description: "Your reply in a text conversation, or to a message the receptionist took on a call. It goes to the person as a text from your business number. **Send** stays off until you type something, and the box is turned off when the person can't get texts." },
+        { name: "Reply via SMS...", requirement: "required", description: "Your reply in a text conversation, or to a message the receptionist took on a call. It goes to the person as a text from your business number. **Send** stays off until you type something, and the box is turned off when the person can't get texts. Where your receptionist answers texts, sending it takes the conversation over, so the receptionist stops answering there." },
         { name: "Reply via Web...", requirement: "required", description: "Your reply in a website chat. The visitor sees it in the chat on your website with the first name on your account, never your email. Sending it takes the chat over, so the receptionist stops answering there. The box is turned off once the chat is closed." },
       ],
     },
@@ -73,6 +73,22 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "Take over a text conversation",
+      steps: [
+        "Open the conversation. Where your receptionist answers texts, the badge reads **AI Active** while it answers.",
+        "Select **Take over**, or type a reply in **Reply via SMS...** and select **Send**. Either one gives your team the conversation, the badge changes to **Pause AI**, and the receptionist stops answering there.",
+        "Select **Resume AI** when the receptionist should answer again. It also answers again when the customer texts after your team has said nothing in the conversation for 12 hours.",
+      ],
+    },
+    {
+      title: "Answer a customer who asked by text for a person",
+      steps: [
+        "Look for **Wants a person** in the list and open the conversation. The badge reads **Customer waiting**, and the receptionist has told the customer that someone will text them back.",
+        "Type your reply in **Reply via SMS...** and select **Send**. The conversation is your team's from then on, and the badge changes to **Pause AI**.",
+        "To let the receptionist answer instead, select **Resume AI**.",
+      ],
+    },
+    {
       title: "Read a conversation in another language",
       steps: [
         "Open the conversation. Each message's translation shows under it, marked **AI translation**.",
@@ -98,9 +114,11 @@ const article: HelpArticle = {
     },
   ],
   notes: [
-    "Every text waits for your team, because the receptionist never answers texts. Each person chooses the alerts they get for this screen: **New text message** and **Voice message captured** on the **Notifications** screen, and **New website chat message** and **Visitor asking for a person** on the **Website widget** screen. **New website chat message** comes at most once per chat each day.",
+    "Unless your receptionist answers texts, every text waits for your team. Each person chooses the alerts they get for this screen: **New text message** and **Voice message captured** on the **Notifications** screen, and **New website chat message** and **Visitor asking for a person** on the **Website widget** screen. **New website chat message** comes at most once per chat each day.",
     "A reply by text only goes out when the person can get texts from you: they agreed to texts or texted this conversation themselves, they haven't texted STOP, they aren't blocked, and your business has a number that can send texts. When one of these is missing, the reply box is turned off and the notice line says why.",
     "When your business has more than one phone number, replies by text go out from its newest number that can send texts, which may not be the number the person texted.",
+    "Where your receptionist answers texts, a text from your team takes the conversation over, and the receptionist stops answering there. It answers again when someone selects **Resume AI**, or when the customer texts after your team has said nothing in the conversation for 12 hours. A customer who asked for a person stays with your team until someone texts them or selects **Resume AI**.",
+    "A customer who asks the receptionist by text, in their own words, to stop getting texts gets one confirmation, in English or French, and no more texts from your business, as if they had texted STOP.",
     "Writing in a website chat takes it over, and the receptionist stops answering there. It answers again when someone selects **Resume AI**, or when the visitor writes after your team has said nothing for 10 minutes.",
     "When a visitor asks for a person, the receptionist stops answering and your team has 3 minutes to reply or select **Join chat**. After that, the receptionist takes the chat back and offers to take a message. The first person to join keeps the chat.",
     "Visitors can ask for a person only during the **Opening hours** set on **AI settings**, or at any time when none are set, and only on a website widget with **Let visitors chat with your team** turned on. **Take over** works in any open website chat.",
@@ -153,15 +171,19 @@ const article: HelpArticle = {
     },
     {
       question: "Why didn't the receptionist answer a text?",
-      answer: "The receptionist answers phone calls and website chats only. Texts to your business number wait here for your team to reply.",
+      answer: "Unless the app lets your receptionist answer texts and **Answer texts** is on in **AI settings**, texts wait here for your team. While it's on, the receptionist leaves a text to your team when your team has the conversation or the customer asked for a person, when the text came to a number that isn't a Canadian local number of yours or from a phone outside Canada, when it's only a picture, or when the receptionist reached it more than 10 minutes late. It also stops for a while after 20 replies in a conversation in an hour, 50 in a day or 300 for the business in a day, when a conversation looks like another automated system answering, when the business has used the replies to texts its plan includes, and when something goes wrong while it writes a reply. Each time, the text waits here, and the alerts you chose on the **Notifications** screen tell your team.",
+    },
+    {
+      question: "Why don't I see Take over in a text conversation?",
+      answer: "**Take over** and **Resume AI** show in text conversations only where your receptionist answers texts, while **Answer texts** is on in **AI settings**. Otherwise your team answers every text, so there is nothing to take over.",
     },
     {
       question: "I can't find a conversation.",
       answer: "Check the filters: **Web** and **SMS** each show one kind of conversation, and archived conversations only show under **Archived**. With several AI agents, set the receptionist filter to **All receptionists**. Search looks only at names, phone numbers, the emails website visitors gave and the latest message of each conversation. A call shows here only when the receptionist took a message on it: find other calls on the **Calls** screen. The list stays empty until the first text, website chat or message taken on a call.",
     },
   ],
-  related: ["contacts", "contact-details", "website-widget", "notifications", "home", "calls", "call-details", "ai-settings", "plan"],
-  keywords: ["inbox", "texts", "SMS", "text messages", "website chat", "live chat", "conversations", "reply to customers", "take over chat", "human handoff", "archive conversation", "voice messages", "callback requests", "opt out", "unsubscribe", "translation", "translate messages"],
+  related: ["contacts", "contact-details", "website-widget", "notifications", "home", "calls", "call-details", "ai-settings", "usage", "plan"],
+  keywords: ["inbox", "texts", "SMS", "text messages", "website chat", "live chat", "conversations", "reply to customers", "take over chat", "human handoff", "archive conversation", "voice messages", "callback requests", "opt out", "unsubscribe", "translation", "translate messages", "AI text replies", "answer texts", "take over text", "resume AI"],
 };
 
 export default article;

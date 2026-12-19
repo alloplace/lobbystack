@@ -27,7 +27,37 @@ En LobbyStack cloud, un negocio que todavía no eligió un número envía sus SM
 
 Un número gratuito solo puede enviar SMS a números de Estados Unidos y Canadá. Cuando sus SMS salen de uno, la recepcionista con IA no ofrece SMS a quienes llaman desde otros números.
 
-Cuando un cliente envía un mensaje de texto al número de su negocio, LobbyStack guarda el mensaje en **Mensajes** y avisa a su equipo. La IA no responde, pero su equipo puede responder desde **Mensajes**. `STOP` y las demás palabras de baja detienen los SMS de su negocio, y `HELP` y `START` reciben respuestas fijas. LobbyStack también lee `ARRÊT` y `AIDE`, el `STOP` y el `HELP` en francés, y responde en francés. El número gratuito compartido no mantiene conversaciones y solo responde a estas palabras.
+Cuando un cliente envía un mensaje de texto al número de su negocio, LobbyStack guarda el mensaje en **Mensajes** y avisa a su equipo, que puede responder desde **Mensajes**. Donde su recepcionista responde a los SMS, responde ella primero ([Respuestas de IA a los SMS](#respuestas-de-ia-a-los-sms)). `STOP` y las demás palabras de baja detienen los SMS de su negocio, y `HELP` y `START` reciben respuestas fijas. LobbyStack también lee `ARRÊT` y `AIDE`, el `STOP` y el `HELP` en francés, y responde en francés. El número gratuito compartido no mantiene conversaciones y solo responde a estas palabras.
+
+## Respuestas de IA a los SMS
+
+Su recepcionista puede responder a los clientes que envían un SMS al número de su negocio, como responde en el chat de su sitio web. Solo responde si dos ajustes están activados: la variable `AI_TEXT_REPLIES_ENABLED` de su instalación ([variables de entorno](/es/self-hosting/environment-variables#respuestas-de-ia-a-los-sms)) y el ajuste **Responder a los SMS** de su negocio, en **Agente** > **Ajustes de IA** ([Responder a los SMS](/es/agent/ai-settings/overview#responder-a-los-sms)). Los dos siguen desactivados hasta que usted los active.
+
+Solo responde desde un número local canadiense propio de su negocio, y solo a los SMS enviados desde teléfonos canadienses. Los SMS enviados al número gratuito compartido, y los que llegan de un número fuera de Canadá, de un número gratuito o de un código corto, van a su equipo como antes.
+
+Cómo responde:
+
+- Unos 8 segundos después de un SMS, así que dos SMS seguidos reciben una sola respuesta.
+- En texto sin formato de 4 segmentos SMS como máximo, en el idioma del último SMS del cliente. Su primera respuesta en una conversación se presenta como el asistente de IA de su negocio, y lo repite cada vez que se lo preguntan.
+- Siguiendo sus reglas, su conocimiento y las **Instrucciones de SMS** de la recepcionista. Solo envía las direcciones web que su negocio le dio.
+- Reserva citas como en una llamada, y su respuesta confirma la reserva. Solo una llamada le pregunta al cliente si quiere recibir SMS sobre sus citas.
+- Solo modifica o cancela una cita cuando el ajuste **Verificación de quien llama** está en **Número de teléfono y datos de la cita** ([cambios de citas](/es/agent/ai-settings/appointment-changes#elegir-cómo-se-verifica-a-quien-llama)). Si no, pasa la solicitud a su equipo.
+
+Su equipo sigue al mando:
+
+- **Tomar el control** en **Mensajes**, o un SMS de su equipo, detiene las respuestas en esa conversación. La recepcionista la retoma después de **Reanudar IA**, o cuando el cliente escribe después de 12 horas en las que nadie de su equipo escribió en ella ni tomó el control ([Mensajes](/es/dashboard/messages#tomar-el-control-o-reanudar-la-ia)).
+- Un cliente que pide hablar con una persona sigue con su equipo hasta que alguien le escriba o haga clic en **Reanudar IA**, el tiempo que haga falta.
+- Un cliente que pide con sus propias palabras que dejen de escribirle, por ejemplo "por favor, dejen de enviarme mensajes", queda dado de baja como si hubiera respondido `STOP`, y recibe una sola confirmación, en inglés o en francés.
+- Cada conversación recibe como máximo 20 respuestas por hora y 50 por día, y cada negocio 300 por día. Una conversación en la que el cliente responde como otro bot pasa a su equipo.
+- La recepcionista no lee imágenes: una imagen enviada sin texto va a su equipo, igual que un SMS que atiende con más de 10 minutos de retraso.
+
+Su equipo recibe la alerta **Nuevo mensaje de texto** una vez al día por cada conversación que responde la recepcionista, y por cada SMS que deja a su equipo, por ejemplo cuando un cliente pide una persona. Una respuesta que falla envía la alerta **Falló una respuesta de IA a un SMS** ([notificaciones](/es/settings/notifications)).
+
+Las respuestas tienen su propia asignación, aparte de los SMS de alerta: ninguna en Free, 150 segmentos de SMS al mes en Starter y 500 en Pro. Cuando se agota, su equipo responde los nuevos SMS hasta que se reinicie. Ningún plan factura respuestas por encima de ella ([uso y límites](/es/billing/usage)).
+
+<Warning>
+  Antes de activar las respuestas, revise el registro de cada número canadiense en la consola de Twilio, y añada a su política de privacidad una línea que diga que un proveedor de IA responde a los SMS.
+</Warning>
 
 ## Modelo de consentimiento
 

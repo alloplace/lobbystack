@@ -101,15 +101,15 @@ Shows only when the step asks for it.
 ## Good to know about the setup step "Choose your plan"
 
 - Looking at the plans changes nothing. Nothing is charged until you pay on the payment page, and leaving that page without paying brings you back to this step to choose again.
-- A card lists what the plan includes, such as voice minutes, receptionists, a phone number and alert texts. Where a plan charges for use beyond what's included, the card shows the rate after the included amount.
+- A card lists what the plan includes, such as voice minutes, receptionists, a phone number and alert texts. Where a plan charges for use beyond what's included, the card shows the rate after the included amount. Where the app lets your receptionist answer texts, the cards and the comparison also show the **AI reply SMS segments** each plan includes for the receptionist's replies to texts, which stop at that allowance.
 - A plan without a phone number can't take phone calls. Its voice minutes, if it has any, are for calls made from a web browser, such as a test call to your receptionist from the dashboard. You can get a number later by moving to a plan that includes one.
 - A prepaid plan is paid once, for the number of days its card shows or with no end date. It doesn't renew, and everything it includes lasts that whole time.
 - If you signed up from a link that carries a promo code, the box opens with the code filled in and checked when you reach this step, as long as you use the same browser.
 - Purchases for a business go one at a time. While the payment page for one purchase is being prepared, another purchase for the same business is refused. Wait a minute and try again.
-- Only owners and admins can buy a plan or a prepaid plan, or use a promo code. If plans can't be bought here for your account, their buttons are turned off and the promo code link doesn't show.
 
 ## Good to know about the setup step "Choose your plan" (continued)
 
+- Only owners and admins can buy a plan or a prepaid plan, or use a promo code. If plans can't be bought here for your account, their buttons are turned off and the promo code link doesn't show.
 - Setup has this step only where plans can be bought in the app. Where they can't, setup goes from the business's name straight to the website step, and has seven dots instead of eight.
 - A free plan is on offer only where its card shows. Where it isn't, setup goes on once you've bought a plan or a prepaid plan.
 - After setup, see your plan, change it or buy another on the **Plan** screen under **Settings**.
