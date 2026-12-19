@@ -1359,6 +1359,10 @@ describe.skipIf(!testUrl)("public API against PostgreSQL with RLS", () => {
     const generated = generateApiKey();
     const [key] = await admin!.db.insert(apiKeys).values({ businessId, name: "billing", prefix: generated.prefix, keyHash: generated.keyHash, scopes: ["billing:manage"], createdByUserId: ownerId }).returning({ id: apiKeys.id });
     const caller: ApiKeyCaller = { businessId, apiKeyId: key!.id };
+    // The catalog tests empty the catalog and apply theirs under the catalog lock. Hold it, shared,
+    // on a connection of its own while this test's pack is in the tables, so they never see it.
+    const catalogLock = await admin!.pool.connect();
+    await catalogLock.query("select pg_advisory_lock_shared(hashtext('lobbystack.billing_catalog'))");
     try {
       // A business that never bought one reads as before, with an empty list.
       const none = await getBillingForApi(context, caller);
@@ -1377,6 +1381,8 @@ describe.skipIf(!testUrl)("public API against PostgreSQL with RLS", () => {
       await admin!.db.delete(businesses).where(eq(businesses.id, businessId));
       // The catalog tests read every pack on sale, so the test's own goes once its business took its packs with it.
       await admin!.db.delete(billingPackPlans).where(eq(billingPackPlans.code, "pack_api_test"));
+      await catalogLock.query("select pg_advisory_unlock_shared(hashtext('lobbystack.billing_catalog'))");
+      catalogLock.release();
     }
   });
 

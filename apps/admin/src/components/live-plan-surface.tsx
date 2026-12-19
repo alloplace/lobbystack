@@ -62,6 +62,8 @@ type Billing = {
   topUps?: BillingTopUpHolding[];
   /** The top-ups on sale, each saying whether the caller may buy it now; absent from answers before top-ups were sold. */
   topUpOffers?: BillingTopUpOffer[];
+  /** Whether the deployment's receptionist answers texts (AI_TEXT_REPLIES_ENABLED), which lists the replies' allowance. */
+  textRepliesEnabled?: boolean;
 };
 
 /** The plan a waiting change moves to: its own name, its tier's, or its code when the business can't read it. */
@@ -202,9 +204,9 @@ export function LivePlanSurface() {
   // What the plan includes as the server enforces it, so a promo plan shows its own allowances. On packs, it is what
   // the live packs hold for their whole length, as a plan's is for its month; their limits are the server's.
   const limitsIncluded = billingPlanIncluded(billing.data.limits);
-  const packIncluded = packUsage ? { ...limitsIncluded, voiceSeconds: packUsage.secondsTotal, alertSmsSegments: packUsage.alertSmsSegments.total, outboundCallAttempts: packUsage.outboundCallAttempts.total } : null;
-  const packCounted = new Set(["voiceSeconds", "alertSmsSegments", "outboundCallAttempts"]);
-  const included = includedLines(packIncluded ?? limitsIncluded, (key, options) => options ? t(key, options) : t(key), locale).filter((line) => plan !== "prepaid" || packIncluded !== null || !packCounted.has(line.key)).map((line) => line.text);
+  const packIncluded = packUsage ? { ...limitsIncluded, voiceSeconds: packUsage.secondsTotal, alertSmsSegments: packUsage.alertSmsSegments.total, outboundCallAttempts: packUsage.outboundCallAttempts.total, aiSmsSegments: packUsage.aiSmsSegments?.total ?? 0 } : null;
+  const packCounted = new Set(["voiceSeconds", "alertSmsSegments", "outboundCallAttempts", "aiSmsSegments"]);
+  const included = includedLines(packIncluded ?? limitsIncluded, (key, options) => options ? t(key, options) : t(key), locale, billing.data.textRepliesEnabled === true).filter((line) => plan !== "prepaid" || packIncluded !== null || !packCounted.has(line.key)).map((line) => line.text);
   const permissions = billing.data?.permissions;
   // A business on a pack can buy Starter or Pro, which ends its packs.
   const canUpgradePlan = permissions?.hasCheckoutAccess === true && billing.data.availableCheckoutPlans.some(target =>
@@ -328,7 +330,7 @@ export function LivePlanSurface() {
               differs from the promo code field's beside it: two siblings with one key made React leave the old section in
               the page each time the screen drew again, so the top-ups showed twice, then more. */}
           <TopUpOffers key={`top-ups:${business.businessId}`} businessId={business.businessId} locale={locale} offers={billing.data.topUpOffers ?? []} />
-          {canEnterCode ? <PromoCodeEntry key={business.businessId} businessId={business.businessId} changesPlan={plan === "starter" || plan === "pro"} leavesPacks={packMinutesLeft > 0 ? { minutesLeft: packMinutesLeft } : null} /> : null}
+          {canEnterCode ? <PromoCodeEntry key={business.businessId} businessId={business.businessId} changesPlan={plan === "starter" || plan === "pro"} textReplies={billing.data.textRepliesEnabled === true} leavesPacks={packMinutesLeft > 0 ? { minutesLeft: packMinutesLeft } : null} /> : null}
           {(canUpgrade || canManage || paymentActionUrl || planActions) && (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               {paymentActionUrl && (

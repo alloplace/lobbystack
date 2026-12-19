@@ -1,4 +1,4 @@
-import { billingIntervals, billingPlanPrice, billingProviderNames, billingProviderOf, hostedCheckoutPlanSlugs, inAppPlanActions, isWidgetKeyIssuanceEnabled, type HostedCheckoutPlanIntervals } from "@lobbystack/shared";
+import { billingIntervals, billingPlanPrice, billingProviderNames, billingProviderOf, hostedCheckoutPlanSlugs, inAppPlanActions, isTextRepliesEnabled, isWidgetKeyIssuanceEnabled, type HostedCheckoutPlanIntervals } from "@lobbystack/shared";
 import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 
@@ -69,7 +69,7 @@ export async function GET(request: Request) {
       const provider = billingProviderOf(process.env);
       // Cancel plan, Resume and Keep my plan, where the provider lets the app do them, for those who can buy plans.
       const planActions = permissions.hasCheckoutAccess && inAppPlanActions(provider);
-      return { provider, providerName: billingProviderNames[provider], planActions, cancelsAt, nextChange, paymentActionUrl, availableCheckoutPlans, availableCheckoutIntervals, plans, planDisplay, promoPlan, account: account[0] ?? null, effectivePlan, limits, knowledgeStorageBytesUsed, permissions, checkoutAvailable: permissions.hasCheckoutAccess, widgetIssuanceEnabled: isWidgetKeyIssuanceEnabled(process.env), usage, usageStatus, transactions: permissions.hasBillingManagementAccess ? transactions : [], packOffers, packs, packCheckout, topUps, topUpOffers };
+      return { provider, providerName: billingProviderNames[provider], planActions, cancelsAt, nextChange, paymentActionUrl, availableCheckoutPlans, availableCheckoutIntervals, plans, planDisplay, promoPlan, account: account[0] ?? null, effectivePlan, limits, knowledgeStorageBytesUsed, permissions, checkoutAvailable: permissions.hasCheckoutAccess, widgetIssuanceEnabled: isWidgetKeyIssuanceEnabled(process.env), textRepliesEnabled: isTextRepliesEnabled(process.env), usage, usageStatus, transactions: permissions.hasBillingManagementAccess ? transactions : [], packOffers, packs, packCheckout, topUps, topUpOffers };
     }));
   } catch (error) {
     return asApiResponse(error);

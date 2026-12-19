@@ -73,25 +73,29 @@ export function storageSize(bytes: number, locale = "en"): { amount: string; uni
 }
 
 /** The allowances "What's included" lists, in its order. */
-const includedLineKeys = ["voiceSeconds", "receptionists", "outboundCallAttempts", "alertSmsSegments", "knowledgeStorageBytes"] as const;
+const includedLineKeys = ["voiceSeconds", "receptionists", "outboundCallAttempts", "alertSmsSegments", "aiSmsSegments", "knowledgeStorageBytes"] as const;
 
 /**
  * What a plan includes as "What's included" lists it: voice minutes,
  * receptionists active at once, transfers, texts and storage. No limit reads
- * as custom.
+ * as custom. The receptionist's replies to texts show only where the
+ * deployment answers texts (textReplies, GET /api/billing's
+ * textRepliesEnabled), and only for a plan that includes some.
  */
-export function includedLines(included: BillingPlanOffer["included"] | undefined, t: (key: string, options?: Record<string, unknown>) => string, locale = "en"): Array<{ key: typeof includedLineKeys[number]; text: string }> {
+export function includedLines(included: BillingPlanOffer["included"] | undefined, t: (key: string, options?: Record<string, unknown>) => string, locale = "en", textReplies = false): Array<{ key: typeof includedLineKeys[number]; text: string }> {
   const count = (value: number | null | undefined, key: string) => value === null || value === undefined ? t(`billing.currentPlan.${key}Custom`) : t(`billing.currentPlan.${key}`, { count: value });
   const voice = included?.voiceSeconds;
   const storage = included?.knowledgeStorageBytes;
-  const text = {
-    voiceSeconds: count(voice === null || voice === undefined ? null : Math.floor(voice / 60), "includedVoice"),
-    receptionists: count(included?.receptionists, "includedReceptionists"),
-    outboundCallAttempts: count(included?.outboundCallAttempts, "includedOutbound"),
-    alertSmsSegments: count(included?.alertSmsSegments, "includedSms"),
-    knowledgeStorageBytes: storage === null || storage === undefined ? t("billing.currentPlan.includedStorageCustom") : t("billing.currentPlan.includedStorage", storageSize(storage, locale)),
+  const text: Record<typeof includedLineKeys[number], () => string> = {
+    voiceSeconds: () => count(voice === null || voice === undefined ? null : Math.floor(voice / 60), "includedVoice"),
+    receptionists: () => count(included?.receptionists, "includedReceptionists"),
+    outboundCallAttempts: () => count(included?.outboundCallAttempts, "includedOutbound"),
+    alertSmsSegments: () => count(included?.alertSmsSegments, "includedSms"),
+    aiSmsSegments: () => count(included?.aiSmsSegments, "includedAiSms"),
+    knowledgeStorageBytes: () => storage === null || storage === undefined ? t("billing.currentPlan.includedStorageCustom") : t("billing.currentPlan.includedStorage", storageSize(storage, locale)),
   };
-  return includedLineKeys.map((key) => ({ key, text: text[key] }));
+  const shown = (key: typeof includedLineKeys[number]) => key !== "aiSmsSegments" || (textReplies && included?.aiSmsSegments !== 0);
+  return includedLineKeys.filter(shown).map((key) => ({ key, text: text[key]() }));
 }
 
 /**
@@ -105,6 +109,7 @@ export function planValues(plan: BillingPlanOffer | undefined, currency: string,
   return {
     minutes: Math.floor((plan?.included.voiceSeconds ?? 0) / 60),
     alertSmsSegments: plan?.included.alertSmsSegments ?? 0,
+    aiSmsSegments: plan?.included.aiSmsSegments ?? 0,
     outboundCallAttempts: plan?.included.outboundCallAttempts ?? 0,
     businessNumbers: plan?.included.businessNumbers ?? 0,
     receptionists: plan?.included.receptionists ?? 0,

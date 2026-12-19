@@ -15,8 +15,12 @@ import { normalizeInterfaceLocale, type InterfaceLocale } from "./locales";
 // sale. Every field is optional, and a screen uses its built-in words for
 // whatever the section leaves out.
 
-/** The allowances a card bullet or a comparison row can name, as billing.json names them. */
-export const planDisplayAllowances = ["voiceMinutes", "receptionists", "businessNumbers", "alertSmsSegments", "outboundCallAttempts", "chatAiUnits", "knowledgeStorage"] as const;
+/**
+ * The allowances a card bullet or a comparison row can name, as billing.json
+ * names them. aiSmsSegments, the segments of the receptionist's replies to
+ * texts, shows only where the deployment answers texts (AI_TEXT_REPLIES_ENABLED).
+ */
+export const planDisplayAllowances = ["voiceMinutes", "receptionists", "businessNumbers", "alertSmsSegments", "outboundCallAttempts", "chatAiUnits", "knowledgeStorage", "aiSmsSegments"] as const;
 export type PlanDisplayAllowance = (typeof planDisplayAllowances)[number];
 
 /**
@@ -47,7 +51,7 @@ export type PlanDisplayValueName = (typeof planDisplayValueNames)[number];
  * price, paid once, and its limits while it lasts, formatted in the visitor's
  * language. A pack that never ends prints a dash for its days.
  */
-export const packDisplayValueNames = ["voiceMinutes", "days", "price", "receptionists", "businessNumbers", "alertSmsSegments", "outboundCallAttempts", "chatAiUnits", "knowledgeStorage"] as const;
+export const packDisplayValueNames = ["voiceMinutes", "days", "price", "receptionists", "businessNumbers", "alertSmsSegments", "outboundCallAttempts", "chatAiUnits", "knowledgeStorage", "aiSmsSegments"] as const;
 export type PackDisplayValueName = (typeof packDisplayValueNames)[number];
 
 /** The most cards a plan screen shows: the four plans' and some packs'. */

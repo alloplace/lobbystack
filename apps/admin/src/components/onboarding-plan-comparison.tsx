@@ -39,9 +39,11 @@ type ComparisonGroup = {
 
 /**
  * The usage rows come from the deployment's plan list, so a catalog change
- * shows here in its currency. A custom allowance reads as custom.
+ * shows here in its currency. A custom allowance reads as custom. The
+ * receptionist's replies to texts have a row only where the deployment
+ * answers texts (textReplies).
  */
-function usageRows(plans: BillingPlanList, locale: string): ComparisonRow[] {
+function usageRows(plans: BillingPlanList, locale: string, textReplies: boolean): ComparisonRow[] {
   const custom = { key: "common.custom" };
   const storage = (bytes: number | null | undefined): ComparisonValue => {
     if (bytes === null || bytes === undefined) return custom;
@@ -72,6 +74,11 @@ function usageRows(plans: BillingPlanList, locale: string): ComparisonRow[] {
         : { includedKey: "usage.phoneNumbers.dedicated", params: { count: values.businessNumbers } },
     };
   };
+  // Replies to texts stop at their allowance on every plan, so their cells name no rate; a plan without any has none.
+  const aiReplies = (offer: BillingPlanOffer | undefined): ComparisonValue => {
+    const segments = offer?.included.aiSmsSegments;
+    return segments === null || segments === undefined ? custom : segments === 0 ? false : { includedKey: "usage.aiSmsReplies.included", params: { count: segments } };
+  };
   const free = findPlan(plans, "free_cloud");
   const starter = paid("starter");
   const pro = paid("pro");
@@ -86,6 +93,7 @@ function usageRows(plans: BillingPlanList, locale: string): ComparisonRow[] {
     { key: "receptionists", free: receptionists(free?.included.receptionists), starter: starter.receptionists, pro: pro.receptionists, enterprise: custom },
     { key: "outboundCalls", free: false, starter: starter.outboundCalls, pro: pro.outboundCalls, enterprise: custom },
     { key: "alertSms", free: false, starter: starter.alertSms, pro: pro.alertSms, enterprise: custom },
+    ...(textReplies ? [{ key: "aiSmsReplies", free: aiReplies(free), starter: aiReplies(findPlan(plans, "starter")), pro: aiReplies(findPlan(plans, "pro")), enterprise: custom }] : []),
     { key: "knowledgeStorage", free: storage(free?.included.knowledgeStorageBytes), starter: starter.knowledgeStorage, pro: pro.knowledgeStorage, enterprise: custom },
     { key: "phoneNumbers", free: false, starter: starter.phoneNumbers, pro: pro.phoneNumbers, enterprise: { key: "common.multiple" } },
   ];
@@ -293,6 +301,7 @@ const rowFeatures: Record<PlanDisplayRowName, string> = {
   outboundCallAttempts: "outboundCalls",
   chatAiUnits: "chatAiUnits",
   knowledgeStorage: "knowledgeStorage",
+  aiSmsSegments: "aiSmsReplies",
   contentRetention: "contentRetention",
   shortCalls: "shortCalls",
 };
@@ -302,8 +311,8 @@ function featureLabel(t: OnboardingT, feature: string): string {
   return t(`plan.comparison.features.${feature}`, feature === "shortCalls" ? { seconds: MIN_BILLABLE_VOICE_DURATION_SECONDS } : {});
 }
 
-function builtInGroups(plans: BillingPlanList, locale: string, t: OnboardingT): TableGroup[] {
-  return [{ key: "usage", rows: usageRows(plans, locale) }, ...otherGroups].map((group) => ({
+function builtInGroups(plans: BillingPlanList, locale: string, t: OnboardingT, textReplies: boolean): TableGroup[] {
+  return [{ key: "usage", rows: usageRows(plans, locale, textReplies) }, ...otherGroups].map((group) => ({
     id: group.key,
     title: t(`plan.comparison.groups.${group.key}`),
     // Starter shares Pro's value wherever the row gives it none.
@@ -341,6 +350,8 @@ function filledCell(row: PlanDisplayRowName, plan: CloudBillingPlanSlug, offer: 
       return counted(included?.outboundCallAttempts, "usage.outboundCalls.included", { key: "usage.outboundCalls.then", rate: values.outboundCallRate });
     case "chatAiUnits":
       return counted(included?.chatAiUnits, "usage.chatAiUnits.included");
+    case "aiSmsSegments":
+      return counted(included?.aiSmsSegments, "usage.aiSmsReplies.included");
     case "knowledgeStorage": {
       const bytes = included?.knowledgeStorageBytes;
       if (bytes === null || bytes === undefined) return custom;
@@ -354,8 +365,17 @@ function filledCell(row: PlanDisplayRowName, plan: CloudBillingPlanSlug, offer: 
   }
 }
 
-/** The comparison as billing.json's display section lays it out, in its order. */
-function displayGroups(comparison: NonNullable<BillingDisplay["comparison"]>, plans: BillingPlanList, locale: string, t: OnboardingT, appName: string): TableGroup[] {
+/** The name of the row the page fills, if a row names one. */
+function filledRowName(row: NonNullable<BillingDisplay["comparison"]>[number]["rows"][number]): PlanDisplayRowName | null {
+  return typeof row === "string" ? row : "row" in row ? row.row : null;
+}
+
+/**
+ * The comparison as billing.json's display section lays it out, in its order.
+ * Its row of the receptionist's replies to texts shows only where the
+ * deployment answers texts (textReplies), and a group left without rows goes.
+ */
+function displayGroups(comparison: NonNullable<BillingDisplay["comparison"]>, plans: BillingPlanList, locale: string, t: OnboardingT, appName: string, textReplies: boolean): TableGroup[] {
   const translate: PlanDisplayTranslate = (key, options) => t(key, options ?? {});
   const page = pageTextValues(plans, locale, translate, appName);
   const offers = Object.fromEntries(cloudBillingPlanSlugs.map((plan) => [plan, findPlan(plans, plan)])) as Record<CloudBillingPlanSlug, BillingPlanOffer | undefined>;
@@ -366,8 +386,8 @@ function displayGroups(comparison: NonNullable<BillingDisplay["comparison"]>, pl
   return comparison.map((group, groupIndex) => ({
     id: String(groupIndex),
     title: displayText(group.group, locale, page),
-    rows: group.rows.map((row, rowIndex) => {
-      const name = typeof row === "string" ? row : "row" in row ? row.row : null;
+    rows: group.rows.filter((row) => textReplies || filledRowName(row) !== "aiSmsSegments").map((row, rowIndex) => {
+      const name = filledRowName(row);
       const label = typeof row !== "string" && row.label ? displayText(row.label, locale, page) : name ? featureLabel(t, rowFeatures[name]) : "";
       const given = typeof row === "string" ? {} : row.values ?? {};
       const cells: TableRow["cells"] = {};
@@ -378,7 +398,7 @@ function displayGroups(comparison: NonNullable<BillingDisplay["comparison"]>, pl
       }
       return { id: `${groupIndex}.${rowIndex}`, label, cells };
     }),
-  }));
+  })).filter((group) => group.rows.length > 0);
 }
 
 function ComparisonCell({ t, value }: { t: OnboardingT; value: ComparisonValue }) {
@@ -424,7 +444,7 @@ const tableWidths = ["min-w-[360px]", "min-w-[360px]", "min-w-[480px]", "min-w-[
  * empty comparison in the section shows none, and so does a section whose
  * cards are all packs'.
  */
-export function OnboardingPlanComparison({ display = null, locale, plans, t }: { display?: BillingDisplay | null; locale: string; plans: BillingPlanList; t: OnboardingT }) {
+export function OnboardingPlanComparison({ display = null, locale, plans, t, textReplies = false }: { display?: BillingDisplay | null; locale: string; plans: BillingPlanList; t: OnboardingT; textReplies?: boolean }) {
   const { appName } = useBranding();
   if (display?.comparison?.length === 0) return null;
   const cards = planCards(display);
@@ -435,7 +455,7 @@ export function OnboardingPlanComparison({ display = null, locale, plans, t }: {
   const popular = popularCard?.plan ?? null;
   // The popular column's badge: its card's, where the section words one.
   const badge = popularCard?.display?.badge ? displayText(popularCard.display.badge, locale, planTextValues(findPlan(plans, popularCard.plan), plans.currency, locale, (key, options) => t(key, options ?? {}), appName)) : t("plan.popular");
-  const groups = display?.comparison ? displayGroups(display.comparison, plans, locale, t, appName) : builtInGroups(plans, locale, t);
+  const groups = display?.comparison ? displayGroups(display.comparison, plans, locale, t, appName, textReplies) : builtInGroups(plans, locale, t, textReplies);
   const page = display ? pageTextValues(plans, locale, (key, options) => t(key, options ?? {}), appName) : {};
   const freeMinutes = planValues(findPlan(plans, "free_cloud"), plans.currency, locale).minutes;
   return (

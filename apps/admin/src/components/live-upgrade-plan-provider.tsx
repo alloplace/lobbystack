@@ -33,6 +33,8 @@ type Billing = {
   /** The packs on sale, which billing.json can give cards of their own, and whether the business may buy one now. */
   packOffers?: BillingPackOfferViewModel[];
   packCheckout?: PackCheckoutViewModel | null;
+  /** Whether the deployment's receptionist answers texts, so the cards name the replies' allowance. */
+  textRepliesEnabled?: boolean;
 };
 type CheckoutInput = { businessId: string; target: HostedUpgradePlan; billingInterval: BillingInterval; billingEmail?: string };
 type Checkout = { businessId: string; requestId: string; target: HostedUpgradePlan; billingInterval: BillingInterval; billingEmail: string | null };
@@ -189,6 +191,7 @@ export function LiveUpgradePlanProvider({ children }: { children: ReactNode }) {
       packOffers={packOffers}
       packUnavailable={packRefusal ? t(`billing.packs.refusals.${packRefusal}`) : t("billing.packs.unavailable")}
       plans={billing.data.plans}
+      textReplies={billing.data.textRepliesEnabled === true}
       prompt={emailPrompt
         ? <BillingEmailForm key={`${emailPrompt.target}:${emailPrompt.billingInterval}`} onCancel={() => setEmailPrompt(null)} onSubmit={(billingEmail) => mutation.mutate({ businessId, target: emailPrompt.target, billingInterval: emailPrompt.billingInterval, billingEmail })} pending={pending} refusal={emailPrompt.refusal} refusedEmail={emailPrompt.email} />
         : packPrompt ? <BillingEmailForm key={`pack:${packPrompt.pack}`} onCancel={packCheckout.dismissEmailPrompt} onSubmit={(billingEmail) => packCheckout.start(packPrompt.pack, billingEmail)} pending={packCheckout.pending} refusal={packPrompt.refusal} refusedEmail={packPrompt.email} /> : null}

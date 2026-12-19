@@ -329,6 +329,7 @@
         "knowledgeStorage": "Knowledge base",
         "phoneNumbers": "Phone numbers",
         "chatAiUnits": "Website chats",
+        "aiSmsReplies": "AI reply SMS segments",
         "callAnswering": "24/7 call answering",
         "callerDetails": "Caller details and message capture",
         "knowledgeAnswers": "Knowledge base answers",
@@ -394,6 +395,10 @@
             "dedicated_other": "{{count}} dedicated"
           },
           "chatAiUnits": {
+            "included_one": "{{count}} included",
+            "included_other": "{{count}} included"
+          },
+          "aiSmsReplies": {
             "included_one": "{{count}} included",
             "included_other": "{{count}} included"
           }

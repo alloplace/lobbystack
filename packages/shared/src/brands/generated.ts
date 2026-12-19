@@ -414,6 +414,7 @@ export const BRAND_PLAN_DISPLAYS: Record<string, BrandPlanDisplay> = {
           },
           "voiceMinutes",
           "businessNumbers",
+          "aiSmsSegments",
           {
             "en": "Active {{days}} days, then it expires",
             "fr": "Actif {{days}} jours, puis il expire",

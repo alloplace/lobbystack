@@ -196,6 +196,18 @@ describe("the billing summary's top-ups", () => {
   });
 });
 
+describe("the replies to texts on the plan screens", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("answers whether the deployment answers texts, so the screens show the replies' allowance only then", async () => {
+    vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "");
+    expect(await get()).toMatchObject({ textRepliesEnabled: false });
+    vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+    fixture.admin = false;
+    expect(await get()).toMatchObject({ textRepliesEnabled: true });
+  });
+});
+
 describe("the plan screens' words", () => {
   it("answers the brand's display section for every member, and null for a brand without one", async () => {
     expect(await get()).toMatchObject({ planDisplay: null });

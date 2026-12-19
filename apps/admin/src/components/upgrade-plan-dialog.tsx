@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { annualBadge, findPlan, formatMoney, monthlyPriceCents, planStringValues, planValues } from "@/lib/billing-plans";
 import { intlLocale } from "@/lib/locale";
-import { cardBullets, displayText, hasPackCards, openingInterval, packCardBullets, packLengthKey, packLengthName, packLengths, packName, packPrice, packPriceSuffix, packSectionText, packTextValues, pageTextValues, planCardColumns, planCards, planTextValues, pricedIntervals, screenCards, shownInterval, type PlanCardView, type PlanDisplayTranslate } from "@/lib/plan-display";
+import { cardBullets, displayText, hasPackCards, openingInterval, packCardBullets, packLengthKey, packLengthName, packLengths, packName, packPrice, packPriceSuffix, packSectionText, packTextValues, pageTextValues, planCardColumns, planCards, planTextValues, pricedIntervals, screenCards, shownInterval, withTextRepliesBullet, type PlanCardView, type PlanDisplayTranslate } from "@/lib/plan-display";
 import type { BillingPackOfferViewModel } from "@/lib/page-view-models";
 import { cn } from "@/lib/utils";
 import {
@@ -147,6 +147,7 @@ export function UpgradePlanDialog({
   plans,
   prompt = null,
   t,
+  textReplies = false,
 }: {
   availableCheckoutPlans: Array<"starter" | "pro">;
   availableCheckoutIntervals: HostedCheckoutPlanIntervals;
@@ -182,6 +183,8 @@ export function UpgradePlanDialog({
   /** Shown above the plans, such as the request for a billing email. */
   prompt?: ReactNode;
   t: BillingTranslation;
+  /** The deployment answers texts (GET /api/billing's textRepliesEnabled), so the cards name the replies' allowance. */
+  textReplies?: boolean;
 }) {
   const { appName } = useBranding();
   // The length of the prepaid plans the person picked, while the packs show under a heading of their own.
@@ -249,8 +252,8 @@ export function UpgradePlanDialog({
       priceSuffix: monthly !== undefined ? t("billing.upgradeDialog.perMonth") : null,
       description: t(`billing.upgradeDialog.plans.${slug}.description.${selectedBillingInterval}`),
       bullets: card?.bullets
-        ? cardBullets(card.bullets, offer, plans.currency, locale, translate, textValues)
-        : builtInHighlights[slug].map((highlight) => t(`billing.upgradeDialog.plans.${slug}.highlights.${highlight}`, planStringValues(highlight, values))),
+        ? cardBullets(card.bullets, offer, plans.currency, locale, translate, textValues, textReplies)
+        : withTextRepliesBullet(builtInHighlights[slug].map((highlight) => t(`billing.upgradeDialog.plans.${slug}.highlights.${highlight}`, planStringValues(highlight, values))), offer, plans.currency, locale, translate, textReplies),
       popular,
       badge: popular && card?.badge ? displayText(card.badge, locale, textValues) : null,
       action: {
@@ -279,7 +282,7 @@ export function UpgradePlanDialog({
       price: packPrice(offer, locale),
       priceSuffix: packPriceSuffix(offer.days, locale, translate),
       description: card?.description ? displayText(card.description, locale, textValues) : days === null ? t("billing.packs.cardDescriptionNoEnd") : t("billing.packs.cardDescription", { days }),
-      bullets: packCardBullets(card, offer, locale, translate, textValues),
+      bullets: packCardBullets(card, offer, locale, translate, textValues, textReplies),
       popular,
       badge: popular && card?.badge ? displayText(card.badge, locale, textValues) : null,
       action: {

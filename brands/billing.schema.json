@@ -1304,7 +1304,8 @@
                         "alertSmsSegments",
                         "outboundCallAttempts",
                         "chatAiUnits",
-                        "knowledgeStorage"
+                        "knowledgeStorage",
+                        "aiSmsSegments"
                       ]
                     },
                     {
@@ -1348,6 +1349,7 @@
                         "outboundCallAttempts",
                         "chatAiUnits",
                         "knowledgeStorage",
+                        "aiSmsSegments",
                         "contentRetention",
                         "shortCalls"
                       ]
@@ -1365,6 +1367,7 @@
                             "outboundCallAttempts",
                             "chatAiUnits",
                             "knowledgeStorage",
+                            "aiSmsSegments",
                             "contentRetention",
                             "shortCalls"
                           ]

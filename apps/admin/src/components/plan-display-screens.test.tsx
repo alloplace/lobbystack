@@ -257,7 +257,7 @@ describe("RealInfoBot's listing packs", () => {
   const plans = brandPlanList("realinfobot");
   const display = brandPlanDisplay("realinfobot");
   // The packs as GET /api/billing lists them once the brand's file is applied, in their order.
-  const packOffers = resolveBillingPacks(billingProfileSchema.parse(realInfoBotFile)).map((pack) => ({ code: pack.code, names: pack.names, minutes: pack.voice_sec / 60, voiceSeconds: pack.voice_sec, days: pack.days, amountCents: pack.price.cents, currency: pack.price.currency, smsSegments: pack.sms_seg, outboundCalls: pack.calls_out, chatUnits: pack.chat_units, knowledgeStorageBytes: pack.kb_bytes, numbers: pack.numbers, receptionists: pack.receptionists, checkoutAvailable: true }));
+  const packOffers = resolveBillingPacks(billingProfileSchema.parse(realInfoBotFile)).map((pack) => ({ code: pack.code, names: pack.names, minutes: pack.voice_sec / 60, voiceSeconds: pack.voice_sec, days: pack.days, amountCents: pack.price.cents, currency: pack.price.currency, smsSegments: pack.sms_seg, outboundCalls: pack.calls_out, chatUnits: pack.chat_units, knowledgeStorageBytes: pack.kb_bytes, numbers: pack.numbers, receptionists: pack.receptionists, aiSmsSegments: pack.ai_sms_seg, checkoutAvailable: true }));
   const onSale = { packOffers, packCheckout: { refusal: null, endsSubscription: null } };
   const packCards: Array<[string, string[]]> = [
     ["Try it: 1 listing, 180 days", ["Your sign answers every inquiry, day or night", "250 voice minutes included", "1 dedicated business number", "Active 180 days, then it expires"]],
@@ -334,5 +334,97 @@ describe("RealInfoBot's listing packs", () => {
     expect(cardOf("Best value")).toBe("3 listings, 365 days");
     await userEvent.click(within(dialog).getByRole("button", { name: "Get 3 listings" }));
     expect(onBuyPack).toHaveBeenCalledWith("listings_3_365");
+  });
+});
+
+describe("the receptionist's replies to texts on the plan screens", () => {
+  const plans = examplePlans();
+  const words = (text: string) => ({ en: text, fr: `${text} (fr)`, es: `${text} (es)`, sr: `${text} (sr)` });
+  /** The replies' bullet in a language's own words, for 150 or more. */
+  const repliesBullet = (locale: SupportedLocale, amount: string) => ((localeResources[locale] as Record<string, Bundle>).common!.planDisplay.bullets.aiSmsSegments_other as string).replace("{{amount}}", amount);
+  const pack = { code: "pack_500_180", names: { en: "500 minutes" }, minutes: 500, voiceSeconds: 30_000, days: 180, amountCents: 11_900, currency: "cad", smsSegments: 50, outboundCalls: 20, chatUnits: 50, aiSmsSegments: 300, knowledgeStorageBytes: 20_971_520, numbers: 1, receptionists: 1, checkoutAvailable: true };
+  const packCheckout = { refusal: null, endsSubscription: null };
+
+  it.each(locales)("names Starter's and Pro's replies before support on the built-in cards in %s, only where the deployment answers texts", (locale) => {
+    const off = renderPlanStep(locale, { plans, planDisplay: null });
+    const before = cardBullets(off.container);
+    off.unmount();
+    const { container } = renderPlanStep(locale, { plans, planDisplay: null, textRepliesEnabled: true });
+    const after = cardBullets(container);
+    // Free includes none and Enterprise's allowance is custom, so their cards stay as they were.
+    expect(after[0]).toEqual(before[0]);
+    expect(after[3]).toEqual(before[3]);
+    for (const [index, amount] of [[1, "150"], [2, "500"]] as const) {
+      const [name, bullets] = before[index]!;
+      expect(after[index]).toEqual([name, [...bullets.slice(0, -1), repliesBullet(locale, amount), bullets.at(-1)!]]);
+    }
+  });
+
+  it("gives the upgrade dialog's built-in cards the same line, and none where the deployment doesn't answer texts", () => {
+    const off = renderDialog("en", plans, null);
+    expect(screen.getByRole("dialog").textContent).not.toContain("AI reply SMS segments");
+    off.unmount();
+    renderDialog("en", plans, null, { textReplies: true });
+    const cards = Object.fromEntries(cardBullets(screen.getByRole("dialog")));
+    expect(cards.Starter!.slice(-2)).toEqual(["150 AI reply SMS segments", "Email support"]);
+    expect(cards.Pro!.slice(-2)).toEqual(["500 AI reply SMS segments", "Priority email support"]);
+    expect(cards.Free!.join()).not.toContain("AI reply");
+  });
+
+  it("shows a section's replies bullet only where the deployment answers texts", () => {
+    const section: BillingDisplay = { plans: [{ plan: "pro", bullets: ["voiceMinutes", "aiSmsSegments"] }] };
+    const off = renderPlanStep("en", { plans, planDisplay: section });
+    expect(cardBullets(off.container)).toEqual([["Pro", ["500 voice minutes included\nThen CA$0.18/min"]]]);
+    off.unmount();
+    const { container } = renderPlanStep("en", { plans, planDisplay: section, textRepliesEnabled: true });
+    expect(cardBullets(container)).toEqual([["Pro", ["500 voice minutes included\nThen CA$0.18/min", "500 AI reply SMS segments"]]]);
+  });
+
+  it("names a pack's replies on its built-in card where it gives some and the deployment answers texts", () => {
+    const bulletsOf = (billing: Record<string, unknown>) => {
+      const view = renderPlanStep("en", { plans, planDisplay: null, packCheckout, ...billing });
+      const bullets = Object.fromEntries(cardBullets(view.container))["500 minutes"];
+      view.unmount();
+      return bullets;
+    };
+    const without = ["500 voice minutes included", "1 receptionist", "1 dedicated business number", "50 alert SMS segments", "20 transfer attempts"];
+    expect(bulletsOf({ packOffers: [pack], textRepliesEnabled: true })).toEqual([...without.slice(0, 4), "300 AI reply SMS segments", without[4]]);
+    expect(bulletsOf({ packOffers: [pack] })).toEqual(without);
+    expect(bulletsOf({ packOffers: [{ ...pack, aiSmsSegments: 0 }], textRepliesEnabled: true })).toEqual(without);
+  });
+
+  it.each(locales)("adds a row of replies with no rate to the built-in comparison in %s, only where the deployment answers texts", (locale) => {
+    const comparison = onboardingWords(locale).comparison;
+    const off = renderPlanStep(locale, { plans, planDisplay: null });
+    expect(within(screen.getByRole("table")).queryByText(comparison.features.aiSmsReplies)).toBeNull();
+    off.unmount();
+    renderPlanStep(locale, { plans, planDisplay: null, textRepliesEnabled: true });
+    const row = within(screen.getByRole("table")).getByText(comparison.features.aiSmsReplies).closest("tr")!;
+    // It follows the alert texts' row.
+    expect(row.previousElementSibling!.textContent).toContain(comparison.features.alertSms);
+    const included = (count: number) => (comparison.values.usage.aiSmsReplies.included_other as string).replace("{{count}}", String(count));
+    expect(within(row).getAllByRole("cell").slice(1).map((cell) => cell.textContent)).toEqual([comparison.values.common.notIncluded, included(150), included(500), comparison.values.common.custom]);
+  });
+
+  it("drops a section's replies row where the deployment doesn't answer texts, and a group left with none", () => {
+    const section: BillingDisplay = { comparison: [{ group: words("Texts"), rows: ["alertSmsSegments", "aiSmsSegments"] }, { group: words("Replies"), rows: ["aiSmsSegments"] }] };
+    const rowLabels = () => within(screen.getByRole("table")).getAllByRole("row").map((row) => row.textContent);
+    const off = renderPlanStep("en", { plans, planDisplay: section });
+    expect(rowLabels().some((text) => text?.includes("AI reply SMS segments"))).toBe(false);
+    expect(screen.queryByText("Replies")).toBeNull();
+    off.unmount();
+    renderPlanStep("en", { plans, planDisplay: section, textRepliesEnabled: true });
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByText("AI reply SMS segments")).toHaveLength(2);
+    expect(within(table).getByText("Replies")).toBeTruthy();
+    const cells = within(within(table).getAllByText("AI reply SMS segments")[0]!.closest("tr")!).getAllByRole("cell").slice(1).map((cell) => cell.textContent);
+    expect(cells).toEqual(["Not included", "150 included", "500 included", "Custom"]);
+  });
+
+  it("names the replies on RealInfoBot's single-listing card where its deployment answers texts", () => {
+    const realInfoBot = brandPlanDisplay("realinfobot");
+    const offers = resolveBillingPacks(billingProfileSchema.parse(realInfoBotFile)).map((entry) => ({ code: entry.code, names: entry.names, minutes: entry.voice_sec / 60, voiceSeconds: entry.voice_sec, days: entry.days, amountCents: entry.price.cents, currency: entry.price.currency, smsSegments: entry.sms_seg, outboundCalls: entry.calls_out, chatUnits: entry.chat_units, knowledgeStorageBytes: entry.kb_bytes, numbers: entry.numbers, receptionists: entry.receptionists, aiSmsSegments: entry.ai_sms_seg, checkoutAvailable: true }));
+    renderPlanStep("en", { plans: brandPlanList("realinfobot"), planDisplay: realInfoBot, packOffers: offers, packCheckout, textRepliesEnabled: true });
+    expect(cardBullets(document.body)[0]).toEqual(["Try it: 1 listing, 180 days", ["Your sign answers every inquiry, day or night", "250 voice minutes included", "1 dedicated business number", "1,000 AI reply SMS segments", "Active 180 days, then it expires"]]);
   });
 });

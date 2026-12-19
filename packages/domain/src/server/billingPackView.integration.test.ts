@@ -64,7 +64,7 @@ async function business(tx: DatabaseTransaction, input: { deploymentMode?: strin
 /** A pack in the catalog, with a price unless price is false. */
 async function catalogPack(tx: DatabaseTransaction, input: { code: string; status?: "draft" | "active" | "retired"; sort?: number; voiceSec?: number; days?: number | null; cents?: number; providerRef?: string | null; price?: boolean; priceRetired?: boolean }) {
   const status = input.status ?? "active";
-  await tx.insert(billingPackPlans).values({ code: input.code, status, names, voiceSec: input.voiceSec ?? 30_000, days: input.days === undefined ? 180 : input.days, smsSeg: 50, callsOut: 20, chatUnits: 50, kbBytes: 20 * 1_048_576, numbers: 1, receptionists: 1, termsHash: "0".repeat(64), sort: input.sort ?? 100, retiredAt: status === "retired" ? new Date() : null });
+  await tx.insert(billingPackPlans).values({ code: input.code, status, names, voiceSec: input.voiceSec ?? 30_000, days: input.days === undefined ? 180 : input.days, smsSeg: 50, callsOut: 20, chatUnits: 50, aiSmsSeg: 300, kbBytes: 20 * 1_048_576, numbers: 1, receptionists: 1, termsHash: "0".repeat(64), sort: input.sort ?? 100, retiredAt: status === "retired" ? new Date() : null });
   if (input.price === false) return;
   await tx.insert(billingPackPrices).values({ pack: input.code, currency: "cad", cents: input.cents ?? 9_900, providerRef: input.providerRef === undefined ? `price_${randomUUID()}` : input.providerRef, retiredAt: input.priceRetired ? new Date() : null });
 }
@@ -106,7 +106,7 @@ describe.skipIf(!testUrl)("what the plan screens read about prepaid packs", () =
 
       const offers = mine(await asMember(tx, member, (scoped) => loadPackOffers(scoped, { checkout: true })));
       expect(offers.map((offer) => offer.code)).toEqual([`view-b-${tag}`, `view-c-${tag}`, `view-a-${tag}`]);
-      expect(offers[0]).toEqual({ code: `view-b-${tag}`, names, minutes: 250, voiceSeconds: 15_000, days: 90, amountCents: 4_900, currency: "cad", smsSegments: 50, outboundCalls: 20, chatUnits: 50, knowledgeStorageBytes: 20 * 1_048_576, numbers: 1, receptionists: 1, checkoutAvailable: true });
+      expect(offers[0]).toEqual({ code: `view-b-${tag}`, names, minutes: 250, voiceSeconds: 15_000, days: 90, amountCents: 4_900, currency: "cad", smsSegments: 50, outboundCalls: 20, chatUnits: 50, aiSmsSegments: 300, knowledgeStorageBytes: 20 * 1_048_576, numbers: 1, receptionists: 1, checkoutAvailable: true });
       // A pack that never ends, which no link recorded at the provider yet, shows but can't be bought.
       expect(offers[1]).toMatchObject({ days: null, minutes: 500, checkoutAvailable: false });
       // Nothing is for sale to a caller who may not buy.

@@ -175,3 +175,56 @@ describe("info package emails on the usage page", () => {
     expect(screen.queryByText("billing.usage.packageEmailsTitle")).toBeNull();
   });
 });
+
+describe("the receptionist's replies to texts on the usage page", () => {
+  const allowance = (total: number, used: number) => ({ total, used, left: Math.max(0, total - used) });
+  function setupReplies(plan: "free_cloud" | "starter" | "enterprise" | "prepaid", usageStatus: Record<string, unknown>, textRepliesEnabled = true) {
+    language.value = "en";
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    clients.push(client);
+    client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true }] });
+    client.setQueryData(["billing", "business"], { effectivePlan: plan, limits: builtInBillingPlanLimits[plan], account: null, usageStatus: { voiceSecondsUsed: 0, outboundCallAttemptsUsed: 0, alertSmsSegmentsUsed: 0, voiceBlocked: false, ...usageStatus }, knowledgeStorageBytesUsed: 0, textRepliesEnabled });
+    render(<QueryClientProvider client={client}><LiveUsageSurface /></QueryClientProvider>);
+  }
+  const meter = (used: string, included: string) => screen.queryByText((text) => text === `${used} / ${included} billing.usage.units.segments`);
+
+  it("meters the month's replies against the plan's own allowance where the deployment answers texts", () => {
+    setupReplies("starter", { aiSmsSegmentsUsed: 37, aiSmsBlocked: false });
+    expect(screen.getByText("billing.usage.aiSmsTitle")).toBeTruthy();
+    expect(meter("37", "150")).toBeTruthy();
+    expect(screen.queryByText("billing.usage.aiSmsBlockedDescription")).toBeNull();
+  });
+
+  it("says the team answers new texts once the month's replies are used, rather than that usage pauses", () => {
+    setupReplies("starter", { aiSmsSegmentsUsed: 152, aiSmsBlocked: true });
+    expect(meter("152", "150")).toBeTruthy();
+    expect(screen.getByText("billing.usage.aiSmsBlockedDescription")).toBeTruthy();
+    expect(screen.queryByText("billing.usage.blockedDescription")).toBeNull();
+  });
+
+  it("shows no line where the deployment doesn't answer texts, or on a plan that includes none, and a custom one as custom", () => {
+    setupReplies("starter", { aiSmsSegmentsUsed: 37 }, false);
+    expect(screen.queryByText("billing.usage.aiSmsTitle")).toBeNull();
+    cleanup();
+    setupReplies("free_cloud", { aiSmsSegmentsUsed: 0 });
+    expect(screen.queryByText("billing.usage.aiSmsTitle")).toBeNull();
+    cleanup();
+    setupReplies("enterprise", { aiSmsSegmentsUsed: 12 });
+    const line = screen.getByText("billing.usage.aiSmsTitle").parentElement!;
+    expect(line.textContent).toContain("billing.usage.customAllowance");
+  });
+
+  it("meters a pack's replies for its whole length, and says another pack brings more once none are left", () => {
+    const pack = (aiSmsSegments: ReturnType<typeof allowance>) => ({ secondsTotal: 30_000, secondsUsed: 0, secondsLeft: 30_000, alertSmsSegments: allowance(300, 5), outboundCallAttempts: allowance(120, 0), chatAiUnits: allowance(300, 0), aiSmsSegments, nextEndsAt: null, lastEndsAt: null });
+    setupReplies("prepaid", { pack: pack(allowance(1_000, 12)) });
+    expect(meter("12", "1,000")).toBeTruthy();
+    expect(screen.queryByText("billing.usage.packAiSmsBlockedDescription")).toBeNull();
+    cleanup();
+    setupReplies("prepaid", { pack: pack(allowance(1_000, 1_000)) });
+    expect(screen.getByText("billing.usage.packAiSmsBlockedDescription")).toBeTruthy();
+    cleanup();
+    // A pack that gives none shows no line.
+    setupReplies("prepaid", { pack: pack(allowance(0, 0)) });
+    expect(screen.queryByText("billing.usage.aiSmsTitle")).toBeNull();
+  });
+});

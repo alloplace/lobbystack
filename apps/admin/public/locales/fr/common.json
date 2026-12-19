@@ -245,6 +245,10 @@
       "chatAiUnits_many": "{{amount}} conversations de clavardage du site",
       "chatAiUnits_other": "{{amount}} conversations de clavardage du site",
       "chatAiUnitsCustom": "Clavardage du site sur mesure",
+      "aiSmsSegments_one": "{{amount}} segment SMS de réponse IA",
+      "aiSmsSegments_many": "{{amount}} segments SMS de réponse IA",
+      "aiSmsSegments_other": "{{amount}} segments SMS de réponse IA",
+      "aiSmsSegmentsCustom": "Segments SMS de réponse IA sur mesure",
       "knowledgeStorageMegabytes": "{{amount}} Mo de stockage des connaissances",
       "knowledgeStorageGigabytes": "{{amount}} Go de stockage des connaissances",
       "knowledgeStorageCustom": "Stockage des connaissances sur mesure"

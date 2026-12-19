@@ -63,7 +63,7 @@ export function promoDiscountText(discount: ResolvedBillingDiscount, currency: s
  * top-up it adds instead, which Add puts on top of the plan at once, without a
  * payment and without changing the plan.
  */
-export function PromoCodeEntry({ businessId, changesPlan = false, leavesPacks = null }: { businessId: string; changesPlan?: boolean; leavesPacks?: { minutesLeft: number } | null }) {
+export function PromoCodeEntry({ businessId, changesPlan = false, leavesPacks = null, textReplies = false }: { businessId: string; changesPlan?: boolean; leavesPacks?: { minutesLeft: number } | null; textReplies?: boolean }) {
   const { i18n, t } = useTranslation("settings");
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -207,16 +207,16 @@ export function PromoCodeEntry({ businessId, changesPlan = false, leavesPacks = 
     </form>
     {error ? <FieldError>{error}</FieldError> : null}
     {view && isTopUpView(view) ? <TopUpCodeOffer busy={busy} locale={locale} onAdd={() => addTopUp.mutate(view.code)} pending={addTopUp.isPending} view={view} /> : null}
-    {view && !isTopUpView(view) ? <PromoOffer busy={busy} changesPlan={changesPlan} leavesPacks={leavesPacks} locale={locale} onChoose={(interval) => { setEmailPrompt(null); start.mutate({ code: view, interval }); }} pendingInterval={start.isPending ? start.variables.interval : checkout?.interval ?? null} t={t} view={view} /> : null}
+    {view && !isTopUpView(view) ? <PromoOffer busy={busy} changesPlan={changesPlan} leavesPacks={leavesPacks} locale={locale} textReplies={textReplies} onChoose={(interval) => { setEmailPrompt(null); start.mutate({ code: view, interval }); }} pendingInterval={start.isPending ? start.variables.interval : checkout?.interval ?? null} t={t} view={view} /> : null}
     {view && !isTopUpView(view) && emailPrompt ? <BillingEmailForm key={emailPrompt.interval} onCancel={() => setEmailPrompt(null)} onSubmit={(billingEmail) => start.mutate({ code: view, interval: emailPrompt.interval, billingEmail })} pending={busy} refusal={emailPrompt.refusal} refusedEmail={emailPrompt.email} /> : null}
   </div>;
 }
 
-function PromoOffer({ view, locale, t, busy, changesPlan, leavesPacks, pendingInterval, onChoose }: { view: BillingCodeView; locale: string; t: Translate; busy: boolean; changesPlan: boolean; leavesPacks: { minutesLeft: number } | null; pendingInterval: BillingInterval | null; onChoose: (interval: BillingInterval) => void }) {
+function PromoOffer({ view, locale, t, busy, changesPlan, leavesPacks, textReplies, pendingInterval, onChoose }: { view: BillingCodeView; locale: string; t: Translate; busy: boolean; changesPlan: boolean; leavesPacks: { minutesLeft: number } | null; textReplies: boolean; pendingInterval: BillingInterval | null; onChoose: (interval: BillingInterval) => void }) {
   const name = billingPlanName(view.names, locale) ?? t(`billing.planLabels.${view.tier}`);
   const tier = t(`billing.planLabels.${view.tier}`);
   // The plan's own allowances, each one it has more of than its tier marked.
-  const included = includedLines(view.included, (key, options) => options ? t(key, options) : t(key), locale);
+  const included = includedLines(view.included, (key, options) => options ? t(key, options) : t(key), locale, textReplies);
   return <section aria-label={name} className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-background p-5">
     <div className="flex flex-col gap-1">
       <span className="text-base font-medium text-foreground">{t("billing.promo.unlocks", { plan: name })}</span>
