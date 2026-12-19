@@ -13,6 +13,8 @@ A caller can cancel or reschedule an appointment on a call. Before it acts, the 
 
 The website widget never offers the PIN or the text code, since a browser has no keypad and no verified number. Website visitors who want a change get a message taken for the team.
 
+Texts, once the receptionist answers them ([let the receptionist answer texts](../roadmap/sms-ai-replies.md), being built on `develop/sms`), change an appointment only in `phone_match_and_facts`: the text comes from the number on the appointment, and the texter gives its time or service. In the other modes the receptionist passes the change to the team, since each reply starts fresh and a code sent in one couldn't be checked in the next (fork PR #331).
+
 ## Know why a PIN and not a spoken passcode
 
 The caller's number alone is weak: the admin reads it from the call's SIP `From` header and trusts it, and nothing checks the carrier's STIR/SHAKEN rating (`X-Twilio-VerStat`) or that the call came through Twilio. Hardening that is about 2 days of work and wasn't chosen.
