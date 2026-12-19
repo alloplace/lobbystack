@@ -47,6 +47,28 @@ describe("v1 contract", () => {
     expect(JSON.stringify(document)).not.toContain("\"pattern\":\"^([0-9a-fA-F]{8}");
   });
 
+  it("resolves every reference from the document's root, as strict OpenAPI tools do", () => {
+    const document = buildOpenApiDocument({ serverUrl: "https://app.lobbystack.com/api/v1" }) as { components: { schemas: Record<string, Record<string, unknown>> } };
+    const references = new Set<string>();
+    const collect = (value: unknown): void => {
+      if (Array.isArray(value)) return value.forEach(collect);
+      if (!value || typeof value !== "object") return;
+      for (const [key, entry] of Object.entries(value)) {
+        if (key === "$ref" && typeof entry === "string") references.add(entry);
+        else collect(entry);
+      }
+    };
+    collect(document);
+    // A local reference is a JSON pointer from the root of the whole document, not of the schema it sits in.
+    const resolve = (reference: string): unknown => reference.slice(2).split("/").map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"))
+      .reduce<unknown>((target, segment) => (target && typeof target === "object" ? (target as Record<string, unknown>)[segment] : undefined), document);
+    expect(references.size).toBeGreaterThan(0);
+    expect([...references].filter((reference) => !reference.startsWith("#/") || resolve(reference) === undefined)).toEqual([]);
+    // The plan wording, which zod defines once per schema that uses it, is a component of its own.
+    expect(document.components.schemas.BillingCatalogApply).not.toHaveProperty("$defs");
+    expect(document.components.schemas.PlanDisplayText).toMatchObject({ type: "object", required: ["en", "fr", "es", "sr"] });
+  });
+
   it("documents the LobbyStack-Business header on every operation that acts on a business", () => {
     const document = buildOpenApiDocument({ serverUrl: "https://app.lobbystack.com/api/v1" }) as { paths: Record<string, Record<string, { parameters?: Array<{ name: string; in: string; required?: boolean; description: string }> }>> };
     for (const operation of Object.values(apiOperations) as ApiOperation[]) {

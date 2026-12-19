@@ -28034,21 +28034,21 @@
                           "type": "boolean"
                         },
                         "badge": {
-                          "$ref": "#/$defs/PlanDisplayText"
+                          "$ref": "#/components/schemas/PlanDisplayText"
                         },
                         "description": {
                           "anyOf": [
                             {
-                              "$ref": "#/$defs/PlanDisplayText"
+                              "$ref": "#/components/schemas/PlanDisplayText"
                             },
                             {
                               "type": "object",
                               "properties": {
                                 "monthly": {
-                                  "$ref": "#/$defs/PlanDisplayText"
+                                  "$ref": "#/components/schemas/PlanDisplayText"
                                 },
                                 "annual": {
-                                  "$ref": "#/$defs/PlanDisplayText"
+                                  "$ref": "#/components/schemas/PlanDisplayText"
                                 }
                               },
                               "required": [
@@ -28062,16 +28062,16 @@
                         "button": {
                           "anyOf": [
                             {
-                              "$ref": "#/$defs/PlanDisplayText"
+                              "$ref": "#/components/schemas/PlanDisplayText"
                             },
                             {
                               "type": "object",
                               "properties": {
                                 "monthly": {
-                                  "$ref": "#/$defs/PlanDisplayText"
+                                  "$ref": "#/components/schemas/PlanDisplayText"
                                 },
                                 "annual": {
-                                  "$ref": "#/$defs/PlanDisplayText"
+                                  "$ref": "#/components/schemas/PlanDisplayText"
                                 }
                               },
                               "required": [
@@ -28101,7 +28101,7 @@
                                 ]
                               },
                               {
-                                "$ref": "#/$defs/PlanDisplayText"
+                                "$ref": "#/components/schemas/PlanDisplayText"
                               }
                             ]
                           }
@@ -28111,10 +28111,10 @@
                     }
                   },
                   "comparisonTitle": {
-                    "$ref": "#/$defs/PlanDisplayText"
+                    "$ref": "#/components/schemas/PlanDisplayText"
                   },
                   "comparisonIntro": {
-                    "$ref": "#/$defs/PlanDisplayText"
+                    "$ref": "#/components/schemas/PlanDisplayText"
                   },
                   "comparison": {
                     "maxItems": 12,
@@ -28123,7 +28123,7 @@
                       "type": "object",
                       "properties": {
                         "group": {
-                          "$ref": "#/$defs/PlanDisplayText"
+                          "$ref": "#/components/schemas/PlanDisplayText"
                         },
                         "rows": {
                           "minItems": 1,
@@ -28163,7 +28163,7 @@
                                     ]
                                   },
                                   "label": {
-                                    "$ref": "#/$defs/PlanDisplayText"
+                                    "$ref": "#/components/schemas/PlanDisplayText"
                                   },
                                   "values": {
                                     "type": "object",
@@ -28182,7 +28182,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -28200,7 +28200,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -28218,7 +28218,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -28236,7 +28236,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       }
@@ -28253,7 +28253,7 @@
                                 "type": "object",
                                 "properties": {
                                   "label": {
-                                    "$ref": "#/$defs/PlanDisplayText"
+                                    "$ref": "#/components/schemas/PlanDisplayText"
                                   },
                                   "values": {
                                     "type": "object",
@@ -28272,7 +28272,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -28290,7 +28290,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -28308,7 +28308,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -28326,7 +28326,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       }
@@ -28355,13 +28355,13 @@
                     "type": "object",
                     "properties": {
                       "title": {
-                        "$ref": "#/$defs/PlanDisplayText"
+                        "$ref": "#/components/schemas/PlanDisplayText"
                       },
                       "description": {
-                        "$ref": "#/$defs/PlanDisplayText"
+                        "$ref": "#/components/schemas/PlanDisplayText"
                       },
                       "button": {
-                        "$ref": "#/$defs/PlanDisplayText"
+                        "$ref": "#/components/schemas/PlanDisplayText"
                       }
                     },
                     "additionalProperties": false
@@ -28404,42 +28404,7 @@
           "brand",
           "billing_file"
         ],
-        "additionalProperties": false,
-        "$defs": {
-          "PlanDisplayText": {
-            "type": "object",
-            "properties": {
-              "en": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              },
-              "fr": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              },
-              "es": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              },
-              "sr": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              }
-            },
-            "required": [
-              "en",
-              "fr",
-              "es",
-              "sr"
-            ],
-            "additionalProperties": false,
-            "description": "Words in every interface language: en, fr, es and sr."
-          }
-        }
+        "additionalProperties": false
       },
       "BillingCatalogLink": {
         "type": "object",
@@ -41090,6 +41055,39 @@
           "data"
         ],
         "additionalProperties": false
+      },
+      "PlanDisplayText": {
+        "type": "object",
+        "properties": {
+          "en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "fr": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "es": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "sr": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "en",
+          "fr",
+          "es",
+          "sr"
+        ],
+        "additionalProperties": false,
+        "description": "Words in every interface language: en, fr, es and sr."
       }
     }
   }
