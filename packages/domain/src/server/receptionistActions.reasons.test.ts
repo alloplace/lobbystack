@@ -22,7 +22,7 @@ vi.mock("./callOutcome", () => ({ recordCallSchedulingProgress: vi.fn() }));
 vi.mock("./schedulers/access", async (original) => ({ ...(await original<typeof import("./schedulers/access")>()), schedulerRoute: vi.fn(async () => undefined) }));
 import { BookingUnavailableError } from "../availability";
 import { SchedulerEmailRequiredError } from "./schedulers/booking";
-import { bookForCaller, bookingFailureReason, checkOpening, findOpenings, rescheduleForCaller } from "./receptionistActions";
+import { bookForCaller, bookingFailureReason, checkOpening, findOpenings, openingDisplayTime, rescheduleForCaller, schedulerBookingConfirmation, schedulerEmailReason } from "./receptionistActions";
 
 const context = { db: {} as never };
 const weekdayHours = [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 9 * 60, closeMinutes: 17 * 60 }));
@@ -60,6 +60,14 @@ describe("findOpenings reasons", () => {
     expect(result).not.toHaveProperty("reason");
     expect(mocks.checkAvailability).not.toHaveBeenCalled();
   });
+
+  // The text eval's stand-in scheduler words its times the same way (scripts/text/scheduler.ts).
+  it("words each opening's time in the business's timezone", async () => {
+    mocks.findAvailability.mockImplementation(async (_context, input: { startsAt: string }) => [{ startsAt: input.startsAt }]);
+    const result = await openings({ preferredHour24: 10 });
+    expect(result).toMatchObject({ openings: [{ startsAt: "2030-01-08T14:30:00.000Z", displayTime: "Tuesday Jan 8, 9:30 AM" }, { startsAt: "2030-01-08T15:00:00.000Z", displayTime: "Tuesday Jan 8, 10:00 AM" }, { startsAt: "2030-01-08T15:30:00.000Z", displayTime: "Tuesday Jan 8, 10:30 AM" }] });
+    expect(openingDisplayTime("2030-01-08T19:00:00.000Z", "America/Toronto")).toBe("Tuesday Jan 8, 2:00 PM");
+  });
 });
 
 describe("checkOpening", () => {
@@ -88,6 +96,16 @@ describe("refused bookings and reschedules", () => {
     await expect(bookForCaller(context, input)).resolves.toEqual({ ok: false, reason: "Calendly needs the caller's email address to book this service. Ask for it, spell it back to confirm it, then book again with contactEmail." });
     expect(mocks.recordProductEvent).toHaveBeenCalledWith(context, expect.objectContaining({ name: "appointment.booking_failed", properties: expect.objectContaining({ reason: "email_required" }) }));
     expect(bookingFailureReason(new BookingUnavailableError("scheduler_unavailable"))).toBe("scheduler_unavailable");
+  });
+
+  // The text eval's stand-in scheduler answers with the same words (scripts/text/scheduler.ts).
+  it("words a scheduler's booking, and an address it can't book with, the same way everywhere", async () => {
+    expect(schedulerBookingConfirmation("calcom")).toBe("Cal.com emails the confirmation and reminders. Don't offer or promise texts for this booking.");
+    const incomplete = new SchedulerEmailRequiredError("calendly", "incomplete");
+    expect(schedulerEmailReason(incomplete)).toBe("That email address isn't complete, so Calendly can't book with it. Ask for it again, spell it back to confirm it, then book again with contactEmail.");
+    mocks.bookAppointment.mockRejectedValue(incomplete);
+    await expect(bookForCaller(context, input)).resolves.toEqual({ ok: false, reason: schedulerEmailReason(incomplete) });
+    expect(mocks.recordProductEvent).toHaveBeenCalledWith(context, expect.objectContaining({ properties: expect.objectContaining({ reason: "email_incomplete" }) }));
   });
 
   it("keeps the earlier telemetry names for taken and no-staff refusals", () => {

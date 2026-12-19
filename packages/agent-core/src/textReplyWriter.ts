@@ -29,8 +29,12 @@ export const TEXT_MEDIA_NOTE = "The customer's latest text came with a picture o
 export type TextTurn = { role: "user" | "assistant"; content: string };
 
 export type TextReplyWritingInput = {
-  /** What the receptionist's tools work with: the business's view for the conversation's receptionist, the conversation and the texter's number. */
-  context: Pick<AgentToolContext, "domain" | "snapshot" | "conversationId" | "callerPhone">;
+  /**
+   * What the receptionist's tools work with: the business's view for the
+   * conversation's receptionist, the conversation and the texter's number,
+   * and a stand-in that books instead of the database, as the text eval has.
+   */
+  context: Pick<AgentToolContext, "domain" | "snapshot" | "conversationId" | "callerPhone" | "booking">;
   /** The conversation's texts, oldest first, ending with the one to answer. */
   history: ReadonlyArray<TextTurn>;
   /** The conversation's first reply, which says it's the business's AI assistant. */

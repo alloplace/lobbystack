@@ -130,7 +130,36 @@ export type AgentToolContext = {
    * customer asked for (textTools.ts).
    */
   textReply?: TextReplyHooks;
+  /**
+   * Finds openings, checks and books instead of the database, as the text
+   * eval does with a scenario's scheduler (scripts/text/scheduler.ts).
+   */
+  booking?: BookingHooks;
 };
+
+/**
+ * What findAvailability and bookAppointment ask the database for: a day's
+ * openings, a booking the caller already has, whether a time is open, and
+ * the booking. Each takes the domain function's input and gives its answer.
+ */
+export type BookingHooks = {
+  findOpenings(input: Parameters<typeof findOpenings>[1]): ReturnType<typeof findOpenings>;
+  findCallerBooking(input: Parameters<typeof findCallerBooking>[1]): ReturnType<typeof findCallerBooking>;
+  findCallBooking(input: Parameters<typeof findCallBooking>[1]): ReturnType<typeof findCallBooking>;
+  checkOpening(input: Parameters<typeof checkOpening>[1]): ReturnType<typeof checkOpening>;
+  bookForCaller(input: Parameters<typeof bookForCaller>[1]): ReturnType<typeof bookForCaller>;
+};
+
+/** The database's answers, through the business's calendar or the scheduler its service books in. */
+function databaseBooking(domain: DomainContext): BookingHooks {
+  return {
+    findOpenings: async (input) => await findOpenings(domain, input),
+    findCallerBooking: async (input) => await findCallerBooking(domain, input),
+    findCallBooking: async (input) => await findCallBooking(domain, input),
+    checkOpening: async (input) => await checkOpening(domain, input),
+    bookForCaller: async (input) => await bookForCaller(domain, input),
+  };
+}
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");
 
@@ -246,6 +275,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // A receptionist with opening hours of its own answers and books by them, and getBusinessHours says so (directAnswer).
   const ownHours = hasOwnHours(snapshot);
   const bookingMode = context.intakeOnly ? "off" : normalizeBookingMode(snapshot.bookingMode);
+  const booking = context.booking ?? databaseBooking(domain);
   const channel = context.channel;
   // Texts about the caller's appointments are offered only on phone calls the
   // business can text back. Their answer on file belongs to the call's own
@@ -368,7 +398,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         const [hour, minute] = (preferredTime ?? "").split(":").map(Number);
         const callerPhone = callerTextable ? context.callerPhone : undefined;
         const [result, smsConsentOnFile] = await Promise.all([
-          findOpenings(domain, {
+          booking.findOpenings({
             businessId,
             serviceName,
             date,
@@ -410,13 +440,13 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         // anyone learn whose appointment a time holds. Without it, only this
         // call's own booking counts.
         const existing = context.callerPhone && contactPhone === context.callerPhone
-          ? await findCallerBooking(domain, { businessId, serviceName: input.serviceName, startsAt, contactPhone })
-          : context.callId ? await findCallBooking(domain, { businessId, callId: context.callId, serviceName: input.serviceName, startsAt }) : undefined;
+          ? await booking.findCallerBooking({ businessId, serviceName: input.serviceName, startsAt, contactPhone })
+          : context.callId ? await booking.findCallBooking({ businessId, callId: context.callId, serviceName: input.serviceName, startsAt }) : undefined;
         if (existing) return existing;
-        const opening = await checkOpening(domain, { businessId, serviceName: input.serviceName, startsAt, timezone, ...answeredBy, ...(context.callId ? { callId: context.callId } : {}) });
+        const opening = await booking.checkOpening({ businessId, serviceName: input.serviceName, startsAt, timezone, ...answeredBy, ...(context.callId ? { callId: context.callId } : {}) });
         if (!opening.ok) return { ok: false, reason: `${opening.reason} Check the service name with getBusinessServices.` };
         if (!opening.available) return { ok: false, reason: unavailableMessage(isReason(opening.reason) ? opening.reason : "taken", ownHours) };
-        const booked = await bookForCaller(domain, {
+        const booked = await booking.bookForCaller({
           businessId,
           serviceName: input.serviceName,
           startsAt,
