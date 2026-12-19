@@ -27,7 +27,37 @@ On LobbyStack cloud, a business that hasn't picked a number yet texts from one t
 
 A toll-free number can text only numbers in the United States and Canada. When your texts come from one, the AI receptionist doesn't offer texts to callers with other numbers.
 
-When a customer texts your business number, LobbyStack saves the message in **Messages** and alerts your team. The AI doesn't reply, but your team can reply from **Messages**. `STOP` and the other opt-out words stop your business's texts, and `HELP` and `START` get fixed replies. LobbyStack also reads `ARRÊT` and `AIDE`, the French `STOP` and `HELP`, and answers them in French. The shared toll-free number takes no conversations and answers only these words.
+When a customer texts your business number, LobbyStack saves the message in **Messages** and alerts your team, and your team can reply from **Messages**. Where your receptionist answers texts, it replies first ([AI replies to texts](#ai-replies-to-texts)). `STOP` and the other opt-out words stop your business's texts, and `HELP` and `START` get fixed replies. LobbyStack also reads `ARRÊT` and `AIDE`, the French `STOP` and `HELP`, and answers them in French. The shared toll-free number takes no conversations and answers only these words.
+
+## AI replies to texts
+
+Your receptionist can answer the customers who text your business number, as it answers on your website chat. It answers only where two switches are on: your deployment's `AI_TEXT_REPLIES_ENABLED` ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)) and your business's **Answer texts**, in **Agent** > **AI settings** ([Answer texts](/agent/ai-settings/overview#answer-texts)). Both are off until you turn them on.
+
+It answers only on a Canadian local number of your business's own, and only texts from Canadian phones. Texts to the shared toll-free number, and texts from a number outside Canada, a toll-free number or a short code, go to your team as before.
+
+How it answers:
+
+- About 8 seconds after a text, so two texts in a row get one reply.
+- In plain text of at most 4 SMS segments, in the language of the customer's latest text. Its first reply in a conversation says it's your business's AI assistant, and it says so again whenever asked.
+- With your rules, your knowledge and the receptionist's **SMS instructions**. It sends only the web addresses your business gave it.
+- It books appointments as on a call, and its reply confirms the booking. Only a call asks whether the customer wants appointment texts.
+- It changes or cancels an appointment only when **Caller verification** is **Phone number and booking details** ([appointment changes](/agent/ai-settings/appointment-changes#choose-how-callers-are-verified)). Otherwise it passes the request to your team.
+
+Your team stays in charge:
+
+- **Take over** in **Messages**, or a text from your team, stops the replies in that conversation. The receptionist has it again after **Resume AI**, or when the customer texts after 12 hours in which nobody on your team wrote in it or took it over ([Messages](/dashboard/messages#take-over-or-resume-ai)).
+- A customer who asks for a person stays with your team until someone texts them or clicks **Resume AI**, however long that takes.
+- A customer who asks in their own words to stop the texts, such as "please stop texting me", is opted out as if they replied `STOP`, and gets one confirmation, in English or French.
+- Each conversation gets at most 20 replies an hour and 50 a day, and each business 300 a day. A conversation in which the texter answers like another bot goes to your team.
+- The receptionist doesn't read pictures: a picture sent with no words goes to your team, and so does a text it reaches more than 10 minutes late.
+
+Your team gets the **New text message** alert once a day for each conversation the receptionist answers, and for each text it leaves to your team, such as a customer asking for a person. A reply that fails sends the **AI text reply failed** alert ([notifications](/settings/notifications)).
+
+Replies have an allowance of their own, apart from alert texts: none on Free, 150 SMS segments a month on Starter and 500 on Pro. Once it's used up, your team answers new texts until it resets. No plan bills replies past it ([usage and limits](/billing/usage)).
+
+<Warning>
+  Before you switch replies on, check each Canadian number's registration in Twilio's console, and add a line to your privacy policy saying that an AI provider answers texts.
+</Warning>
 
 ## Consent model
 

@@ -1,6 +1,6 @@
 ---
 title: "Track usage and limits"
-description: "Track voice minutes, alert SMS segments, transfer attempts, knowledge storage, and paid-plan overages."
+description: "Track voice minutes, alert SMS segments, AI SMS replies, transfer attempts, knowledge storage, and paid-plan overages."
 sidebarTitle: "Usage and limits"
 contentType: "Reference"
 ---
@@ -13,6 +13,7 @@ The **Settings** > **Usage** page shows hosted usage for the current month. Usag
 | --- | --- |
 | Voice minutes | Time spent on live voice calls. Calls under 10 seconds and calls the receptionist ends as spam are excluded. |
 | Alert SMS segments | SMS notification segments sent by the system. |
+| AI SMS replies | SMS segments of the receptionist's replies to texts. Shown only where your receptionist answers texts. |
 | Transfer attempts | Outgoing call legs to your team when the receptionist transfers a live caller. LobbyStack makes no other outgoing calls. |
 | Knowledge base | Text the receptionist searches, extracted from your documents and website imports. File sizes don't count. |
 
@@ -22,14 +23,19 @@ The **Settings** > **Usage** page shows hosted usage for the current month. Usag
 | --- | --- | --- | --- |
 | Voice minutes | 30 browser min | 150 min | 500 min |
 | Alert SMS segments | - | 50 | 200 |
+| AI SMS reply segments | - | 150 | 500 |
 | Transfer attempts | - | 20 attempts | 100 attempts |
 | Knowledge base | 1 MB | 5 MB | 20 MB |
+
+AI SMS reply segments apply only where your receptionist answers texts ([AI replies to texts](/integrations/sms#ai-replies-to-texts)).
 
 ## How limits work
 
 Free has no phone number, so it can't send texts or transfer calls. Free hosted workspaces include a set usage pool for each billing period. When an included pool is used up, that usage type pauses until the next period or until the workspace upgrades.
 
-On a [prepaid pack](/billing/plans#prepaid-minute-packs), the **Voice minutes**, **Transfer attempts** and **SMS alerts** meters show what you've used out of what your packs hold. They don't reset each month: they last until each pack ends. Once no minutes are left, phone calls get a busy signal until you buy another pack, and texts or transfers pause the same way when theirs run out.
+On a [prepaid pack](/billing/plans#prepaid-minute-packs), the **Voice minutes**, **Transfer attempts**, **SMS alerts** and **AI SMS replies** meters show what you've used out of what your packs hold. They don't reset each month: they last until each pack ends. Once no minutes are left, phone calls get a busy signal until you buy another pack, and texts or transfers pause the same way when theirs run out.
+
+AI SMS replies count apart from alert texts. When they're used up, the receptionist stops answering texts and your team answers them, until the next month or another pack. No plan bills replies past the allowance.
 
 Starter and Pro support billable overages for voice, alert SMS, and transfer attempts. Knowledge base has a fixed plan allowance; remove old content or upgrade before adding more after the allowance is full.
 
@@ -42,6 +48,8 @@ On Starter and Pro, you can set a **Monthly spending cap** under **Settings** > 
 | Voice | $0.20 per extra minute | $0.18 per extra minute |
 | Alert SMS | $0.02 per extra segment | $0.02 per extra segment |
 | Transfer attempts | $0.02 per extra attempt | $0.02 per extra attempt |
+
+AI SMS replies have no overage rate: they stop at the allowance.
 
 Monthly and annual subscriptions both reset included usage on the first of each month (UTC), and only usage past it is billed. Unused included minutes do not roll over.
 

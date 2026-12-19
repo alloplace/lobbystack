@@ -81,6 +81,14 @@ El modelo GPT-Live de OpenAI contesta las llamadas desde el navegador y las llam
 | `WEB_CALL_PUBLIC_BUSINESS_SLUG` | Negocio que contesta la llamada de demostración pública en su sitio de marketing. |
 | `WEB_CALL_ALLOWED_ORIGINS` | Sitios, separados por comas, autorizados a iniciar esa llamada de demostración pública. Las llamadas del widget del sitio web usan en su lugar los orígenes permitidos de cada clave de widget. |
 
+## Respuestas de IA a los SMS
+
+La recepcionista responde a los SMS solo si usted define esta variable, y solo en números locales canadienses ([Respuestas de IA a los SMS](/es/integrations/sms#respuestas-de-ia-a-los-sms)).
+
+| Variable | Función |
+| --- | --- |
+| `AI_TEXT_REPLIES_ENABLED` | Defínala como `true` en el servicio de administración y en el worker para que cada negocio pueda activar **Responder a los SMS** en **Ajustes de IA**. Desactivada de forma predeterminada: cada SMS va al equipo como antes. El worker escribe las respuestas con el modelo `AI_CHAT_*`, así que necesita `AI_CHAT_API_KEY` u `OPENAI_API_KEY`: sin una de ellas, cada SMS va al equipo. Vuelva a ponerla en `false` para detener todas las respuestas. Se conserva el ajuste de cada negocio. |
+
 ## Redis y almacenamiento de archivos
 
 | Variable | Función |
@@ -123,7 +131,7 @@ Un endpoint OTLP vacío no desactiva los registros stdout de los contenedores, l
 | --- | --- |
 | `TWILIO_*` | Voz, verificación, aprovisionamiento de números y autenticación de webhooks. |
 | `OPENAI_API_KEY` | Llamadas de GPT-Live y clave de respaldo para `AI_CHAT_*` y `AI_EMBEDDING_*`. |
-| `AI_CHAT_API_KEY`, `AI_CHAT_BASE_URL`, `AI_CHAT_MODEL`, `AI_CHAT_PROVIDER_NAME` | El agente de la recepcionista para el chat del sitio web y las llamadas. Deje `AI_CHAT_MODEL` en blanco con OpenAI para usar `gpt-6-luna`. Configúrela para cualquier otro endpoint compatible con OpenAI. |
+| `AI_CHAT_API_KEY`, `AI_CHAT_BASE_URL`, `AI_CHAT_MODEL`, `AI_CHAT_PROVIDER_NAME` | El agente de la recepcionista para el chat del sitio web, las llamadas y los SMS. Deje `AI_CHAT_MODEL` en blanco con OpenAI para usar `gpt-6-luna`. Configúrela para cualquier otro endpoint compatible con OpenAI. |
 | `AI_CHAT_REASONING_EFFORT` | Solo OpenAI: `none`, `minimal`, `low`, `medium`, `high` o `xhigh`. El valor predeterminado es `high`. |
 | `AI_SUMMARY_MODEL` | El modelo que el worker usa en el endpoint `AI_CHAT_*` para escribir el resumen de una línea de cada llamada terminada y obtener el nombre de la persona que llama. Déjela en blanco para usar `AI_CHAT_MODEL`. Con un modelo distinto, el costo de IA del resumen de la llamada queda desconocido, porque los precios de `AI_CHAT_*` corresponden al modelo de chat. Sin ningún modelo de texto, las llamadas recurren a un resumen tomado de la transcripción. |
 | `AI_SUMMARY_REASONING_EFFORT` | Solo OpenAI: esfuerzo de razonamiento para los resúmenes de llamadas. El valor predeterminado es `low`. |

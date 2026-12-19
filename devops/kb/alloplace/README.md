@@ -91,6 +91,7 @@ A keyword-only run of the 129 questions in `questions.yaml`, with the app's own 
 - **A fact changed,** such as a price: edit the guides that give it and the FAQ answers, in `alloplace-kb.yaml` and `dev3-kb.yaml`, then run the import again. Prices are in `guides/05-plans-and-pricing.md`, `guides/06-billing-and-payments.md`, `guides/19-quick-answers.md`, `guides/21-affiliate-program.md` and the first FAQ.
 - **A document left the manifest:** the import never deletes, so delete the document on the **Knowledge** screen. `pnpm help:kb` says so when it removes a screen guide.
 - **Carrier steps changed:** `guides/22-call-forwarding.md` gives carriers' forwarding codes as their help pages showed them in November 2026.
+- **The receptionist starts answering texts:** it can, where the deployment sets `AI_TEXT_REPLIES_ENABLED` and a business turns on **Answer texts** ([let the receptionist answer texts](../../../docs/roadmap/sms-ai-replies.md#switch-it-on-once-its-built)). AlloPlace's deployments don't, so the guides still say the AI never replies to texts. Before AlloPlace turns it on, rewrite the texts parts of `guides/01-about-alloplace.md`, `guides/09-texts-alerts-and-notifications.md` and `guides/20-terms-and-policies.md`, the **Texts** line below, and the sales guides ([AlloPlace's sales knowledge base](../alloplace-sales/README.md#keep-it-current)), once the SMS Terms and the privacy policy say so too. The screen guides already say what happens where the app lets the receptionist answer texts.
 
 ## Where the website and the app differ
 
