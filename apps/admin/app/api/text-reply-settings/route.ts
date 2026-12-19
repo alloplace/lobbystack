@@ -30,7 +30,8 @@ export async function PUT(request: Request) {
     const { mode, ...rest } = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
     if (Object.keys(rest).length || !isTextReplyMode(mode)) return jsonError("Send mode: off or always.", 400, "text_reply_settings_invalid");
     return NextResponse.json(await withOperatorTransaction(request, async ({ session, businessId, tx }) => ({
-      mode: await saveTextReplyModeInTransaction(tx, { businessId, mode, audit: { actorUserId: session.user.id } }),
+      // keptWithTeam: the text conversations the team was answering, which stay with it.
+      ...await saveTextReplyModeInTransaction(tx, { businessId, mode, audit: { actorUserId: session.user.id } }),
       canEdit: true,
     }), { minimumRole: "business_admin" }));
   } catch (error) { return asApiResponse(error); }

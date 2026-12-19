@@ -22538,11 +22538,11 @@
               "voice_session",
               "voice_delegation"
             ],
-            "description": "chat_reply: one website chat reply. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."
+            "description": "chat_reply: one written reply, to a website chat or, with the channel sms, to a text. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."
           },
           "channel": {
             "type": "string",
-            "description": "web_chat, web_voice or voice."
+            "description": "web_chat, web_voice, voice or sms."
           },
           "call_id": {
             "anyOf": [
@@ -22579,7 +22579,7 @@
                 "type": "null"
               }
             ],
-            "description": "The reply message, for a website chat reply."
+            "description": "The reply message, for a website chat's or a text's reply."
           },
           "delegation_id": {
             "type": [
@@ -22705,11 +22705,11 @@
               "voice_session",
               "voice_delegation"
             ],
-            "description": "chat_reply: one website chat reply. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."
+            "description": "chat_reply: one written reply, to a website chat or, with the channel sms, to a text. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."
           },
           "channel": {
             "type": "string",
-            "description": "web_chat, web_voice or voice."
+            "description": "web_chat, web_voice, voice or sms."
           },
           "call_id": {
             "anyOf": [
@@ -22746,7 +22746,7 @@
                 "type": "null"
               }
             ],
-            "description": "The reply message, for a website chat reply."
+            "description": "The reply message, for a website chat's or a text's reply."
           },
           "delegation_id": {
             "type": [

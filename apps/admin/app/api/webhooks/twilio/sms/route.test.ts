@@ -41,8 +41,19 @@ it("sends no reply to a STOP, and ignores a number no business owns that isn't t
 it("keeps a business's own number on its conversation path", async () => {
   mocks.execute.mockResolvedValue({ rows: [{ business_id: "business" }] });
   await POST(request({ To: "+14165550123", Body: "Hi" }));
-  expect(mocks.inbound).toHaveBeenCalledWith({}, expect.objectContaining({ businessId: "business", to: "+14165550123", body: "Hi" }));
+  expect(mocks.inbound).toHaveBeenCalledWith({}, expect.objectContaining({ businessId: "business", to: "+14165550123", body: "Hi", textReplies: false }));
   expect(mocks.shared).not.toHaveBeenCalled();
+});
+
+it("lets the receptionist answer a business's texts only with AI_TEXT_REPLIES_ENABLED on", async () => {
+  mocks.execute.mockResolvedValue({ rows: [{ business_id: "business" }] });
+  vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+  try {
+    await POST(request({ To: "+14165550123", Body: "Are you open Sunday?", NumMedia: "1" }));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect(mocks.inbound).toHaveBeenCalledWith({}, expect.objectContaining({ businessId: "business", textReplies: true, payload: expect.objectContaining({ NumMedia: 1 }) }));
 });
 
 it("answers 503 with an error ID when the opt-out can't be saved, so the number's fallback tries again, and reports it by message SID", async () => {

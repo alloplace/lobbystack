@@ -1,5 +1,5 @@
 import { assertDatabaseRole, businesses, createDatabaseClient, databaseHealthCheck, enqueueOutbox, listReembedBusinesses, listSchedulerBusinesses, listSummaryBackfillBusinesses, registerPoolMetrics, withBusinessTransaction, withDispatcherTransaction } from "@lobbystack/db";
-import { createBusinessHoursExtractor, createBusinessSummarizer, createCallSummarizer, createConversationTranslator, createSurveyAnswerReader, recordedGreetingEnabled } from "@lobbystack/agent-core";
+import { createBusinessHoursExtractor, createBusinessSummarizer, createCallSummarizer, createConversationTranslator, createSurveyAnswerReader, createTextReplyWriter, recordedGreetingEnabled } from "@lobbystack/agent-core";
 import { assertProductionSecrets, booleanSettingErrors, brandEmailLogo, brandStartupReport, currentBrand, emailSender, envFlag, isMaintenanceMode, liveModelSettingErrors } from "@lobbystack/shared";
 import type { OnboardingFollowupSender } from "@lobbystack/domain";
 import { createQueue, createRedisConnection, createWorkerOptions, enqueueJob, jobQueues, type FleetQueueCounts, type JobEnvelope, type JobQueue } from "@lobbystack/jobs";
@@ -171,6 +171,7 @@ async function main(): Promise<void> {
   const surveyAnswerReader = createSurveyAnswerReader();
   const businessSummarizer = createBusinessSummarizer();
   const businessHoursExtractor = createBusinessHoursExtractor();
+  const textReplyWriter = createTextReplyWriter();
   await storage.ensureReady();
   // The recording copy schedules its own retries, so the client doesn't retry a 409.
   const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY, maxRetries: 0 }) : undefined;
@@ -185,6 +186,7 @@ async function main(): Promise<void> {
     ...(surveyAnswerReader ? { surveyAnswerReader } : {}),
     ...(businessSummarizer ? { businessSummarizer } : {}),
     ...(businessHoursExtractor ? { businessHoursExtractor } : {}),
+    ...(textReplyWriter ? { textReplyWriter } : {}),
     ...(email ? { email } : {}),
     ...(packageMailer ? { packageMailer } : {}),
     ...(onboardingFollowupSender ? { onboardingFollowupSender } : {}),

@@ -881,7 +881,7 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
       if (result.finalized && summarized) await saveCallSummaryFindings(dependencies, { businessId, callId, findings: summarized });
       return { status: result.finalized ? "completed" : "skipped", entityId: result.sessionId ?? callId };
     }
-    case "conversation.translate": case "survey.fill": case "survey.sortCohorts": case "package.send":
+    case "conversation.translate": case "survey.fill": case "survey.sortCohorts": case "package.send": case "sms.answer":
       return await jobModules[job.type](dependencies, job, execution);
     case "conversation.expireTeamRequest": {
       // A website visitor asked for a person: hand the chat back to the receptionist if nobody joined.

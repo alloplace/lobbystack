@@ -333,6 +333,8 @@ export const queueForJobType = {
   "sms.send": "critical",
   "appointment.sendChangeOtp": "critical",
   "sms.syncPrice": "critical",
+  // The receptionist's reply to a text: a model run of up to 45 seconds, beside the other AI jobs.
+  "sms.answer": "default",
   "call.syncPrice": "critical",
   "call.saveRecording": "default",
   "live.recoverOrphans": "critical",

@@ -1080,11 +1080,11 @@ export const apiCallDetailSchema = apiCallSchema.extend({
 // AI debug traces (ADR 0009): what the receptionist's models were given and did.
 export const apiAiTraceSchema = z.object({
   id,
-  kind: z.enum(["chat_reply", "voice_session", "voice_delegation"]).describe("chat_reply: one website chat reply. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."),
-  channel: z.string().describe("web_chat, web_voice or voice."),
+  kind: z.enum(["chat_reply", "voice_session", "voice_delegation"]).describe("chat_reply: one written reply, to a website chat or, with the channel sms, to a text. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."),
+  channel: z.string().describe("web_chat, web_voice, voice or sms."),
   call_id: id.nullable(),
   conversation_id: id.nullable(),
-  message_id: id.nullable().describe("The reply message, for a website chat reply."),
+  message_id: id.nullable().describe("The reply message, for a website chat's or a text's reply."),
   delegation_id: z.string().nullable(),
   model: z.string().nullable(),
   snapshot_version: z.string().nullable().describe("The business snapshot the turn used."),

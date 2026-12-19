@@ -69,9 +69,9 @@ describe.skipIf(!testUrl)("the Answer texts setting and the reply runs, under RL
     await rollbackTest(async (tx) => {
       const shop = await seed(tx);
       expect(await shop.asOperator(shop.owner, async (appTx) => await loadTextReplyModeInTransaction(appTx, { businessId: shop.businessId }))).toBe("off");
-      expect(await shop.asOperator(shop.owner, async (appTx) => await saveTextReplyModeInTransaction(appTx, { businessId: shop.businessId, mode: "always", audit: { actorUserId: shop.owner } }))).toBe("always");
+      expect(await shop.asOperator(shop.owner, async (appTx) => await saveTextReplyModeInTransaction(appTx, { businessId: shop.businessId, mode: "always", audit: { actorUserId: shop.owner } }))).toEqual({ mode: "always", keptWithTeam: 0 });
       // Saving what is already saved changes nothing and records nothing.
-      await shop.asOperator(shop.owner, async (appTx) => await saveTextReplyModeInTransaction(appTx, { businessId: shop.businessId, mode: "always", audit: { actorUserId: shop.owner } }));
+      expect(await shop.asOperator(shop.owner, async (appTx) => await saveTextReplyModeInTransaction(appTx, { businessId: shop.businessId, mode: "always", audit: { actorUserId: shop.owner } }))).toEqual({ mode: "always", keptWithTeam: 0 });
       expect(await shop.asWorkerTx(async (workerTx) => await loadTextReplyModeInTransaction(workerTx, { businessId: shop.businessId }))).toBe("always");
       await shop.asOperator(shop.owner, async (appTx) => await saveTextReplyModeInTransaction(appTx, { businessId: shop.businessId, mode: "off", audit: { actorUserId: shop.owner } }));
 

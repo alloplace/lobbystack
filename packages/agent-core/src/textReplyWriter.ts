@@ -1,0 +1,136 @@
+import type { AiTraceStep } from "@lobbystack/domain";
+import { normalizeInterfaceLocale, type AiUsage } from "@lobbystack/shared";
+import type { LanguageModel, StepResult, ToolSet } from "ai";
+
+import { createReceptionistAgent, receptionistInstructions, toAiTraceSteps } from "./agent";
+import { describeAgentFailure, EmptyReplyError, type AgentFailure } from "./failure";
+import { agentModelId, createAgentModel, describeAgentUsage } from "./model";
+import { toSmsText, type SmsText } from "./textReplies";
+import type { TextReplyHooks } from "./textTools";
+import type { AgentToolContext } from "./tools";
+import { KnownWebAddresses } from "./webAddresses";
+
+// Writing the receptionist's reply to a text (docs/roadmap/sms-ai-replies-design.md,
+// "Write the reply"): the reply job (apps/worker/src/textReplies.ts) gives it
+// the conversation, and it runs the receptionist on the sms channel, hears
+// what the two text tools were asked for and cleans the reply into a text.
+// It never throws: a failure comes back with why, and with whatever the
+// customer asked for before it, which the job still acts on.
+
+type AgentModelEnvironment = Record<string, string | undefined>;
+
+/** How long the model may take on one text, all its steps and tools included. */
+export const TEXT_REPLY_TIMEOUT_MS = 45_000;
+
+/** What the receptionist is told when the text came with a picture or a file, which it can't see. */
+export const TEXT_MEDIA_NOTE = "The customer's latest text came with a picture or a file, which you can't see. When it matters to your answer, say you can't open pictures or files here and ask them to describe it in words.";
+
+/** One text of the conversation, the customer's as `user`, the team's and the receptionist's as `assistant`. */
+export type TextTurn = { role: "user" | "assistant"; content: string };
+
+export type TextReplyWritingInput = {
+  /** What the receptionist's tools work with: the business's view for the conversation's receptionist, the conversation and the texter's number. */
+  context: Pick<AgentToolContext, "domain" | "snapshot" | "conversationId" | "callerPhone">;
+  /** The conversation's texts, oldest first, ending with the one to answer. */
+  history: ReadonlyArray<TextTurn>;
+  /** The conversation's first reply, which says it's the business's AI assistant. */
+  firstReply: boolean;
+  /** Whether the latest text came with a picture or a file. */
+  hasMedia: boolean;
+  /** TEXT_REPLY_TIMEOUT_MS unless set. */
+  timeoutMs?: number;
+};
+
+/** What came of a text's reply. */
+export type TextReplyOutcome =
+  /** A reply to send, cleaned. Its text is empty only when the customer asked for a person and the model wrote nothing: the team takes over without a reply. */
+  | { kind: "reply"; sms: SmsText; passToTeam?: { reason?: string } }
+  /** The customer asked not to get texts any more: the job opts them out and sends the confirmation in this language instead of a reply. */
+  | { kind: "opt_out"; language: "en" | "fr" }
+  /** No reply: the model failed, ran out of time, or wrote nothing to send. */
+  | { kind: "failed"; reason: "generation_failed" | "generation_timeout" | "empty_reply" };
+
+export type TextReplyWriting = {
+  outcome: TextReplyOutcome;
+  /** Why the model failed, when it did. The outcome can still be what the customer asked for before it failed. */
+  failure?: AgentFailure;
+  /** The generation's model, tokens, cost and time, for its generation event. */
+  usage: AiUsage;
+  /** What an AI debug trace keeps of it (ADR 0009). */
+  trace: { instructions: string; input: string; steps: AiTraceStep[]; output?: string };
+  /** The tools the model called, in order, for the job's log line. */
+  toolNames: string[];
+  finishReason?: string;
+};
+
+/** Writes the receptionist's replies to texts with one model. */
+export type TextReplyWriter = {
+  /** The model's provider and name, for the generation event of a reply that failed. */
+  modelId: { provider: string; model: string };
+  write(input: TextReplyWritingInput): Promise<TextReplyWriting>;
+};
+
+/** The writer for the deployment's text model, AI_CHAT_* as the website chat's; undefined without an API key. */
+export function createTextReplyWriter(environment: AgentModelEnvironment = process.env): TextReplyWriter | undefined {
+  const model = createAgentModel(environment);
+  if (!model) return undefined;
+  return { modelId: agentModelId(environment), write: async (input) => await writeTextReply(model, input, environment) };
+}
+
+const toolNames = (steps: ReadonlyArray<StepResult<ToolSet>>): string[] => steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
+
+const turnLine = (turn: TextTurn): string => `${turn.role === "user" ? "Customer" : "Receptionist"}: ${turn.content}`;
+
+/** Whether a failure is the reply's time running out. */
+function timedOut(cause: unknown): boolean {
+  const names = [cause, cause instanceof Error ? cause.cause : undefined].map((error) => error instanceof Error || (error !== null && typeof error === "object" && "name" in error) ? String((error as { name: unknown }).name) : "");
+  return names.some((name) => name === "TimeoutError" || name === "AbortError");
+}
+
+/**
+ * Runs the receptionist on a text conversation and returns what came of it.
+ * The text tools only note what the customer asked for: an opt-out wins over
+ * any reply, and a request for a person goes with the reply. The reply keeps
+ * only the web addresses the business gave, in its snapshot or a tool's
+ * result, starts a first reply with the AI label when the model didn't say
+ * it's an AI, and is cut to four segments.
+ */
+export async function writeTextReply(model: LanguageModel, input: TextReplyWritingInput, environment: AgentModelEnvironment = process.env): Promise<TextReplyWriting> {
+  const startedAt = performance.now();
+  let optOut: "en" | "fr" | undefined;
+  let passToTeam: { reason?: string } | undefined;
+  const textReply: TextReplyHooks = {
+    firstReply: input.firstReply,
+    optOut: (language) => { optOut ??= language; },
+    passToTeam: (reason) => { passToTeam = reason ? { reason } : {}; },
+  };
+  const agentInput = { model, context: { ...input.context, channel: "sms" as const, textReply }, ...(input.hasMedia ? { extraInstructions: TEXT_MEDIA_NOTE } : {}) };
+  const trace = { instructions: receptionistInstructions(agentInput), input: input.history.map(turnLine).join("\n") };
+  const finished: Array<StepResult<ToolSet>> = [];
+  let failure: AgentFailure | undefined;
+  let reason: "generation_failed" | "generation_timeout" | "empty_reply" = "generation_failed";
+  try {
+    const result = await createReceptionistAgent(agentInput).generate({
+      messages: input.history.map((turn) => ({ role: turn.role, content: turn.content })),
+      abortSignal: AbortSignal.timeout(input.timeoutMs ?? TEXT_REPLY_TIMEOUT_MS),
+      onStepEnd: (step) => { finished.push(step); },
+    });
+    const common = { usage: describeAgentUsage(result.totalUsage, performance.now() - startedAt, environment), toolNames: toolNames(result.steps), finishReason: result.finishReason };
+    const steps = toAiTraceSteps(result.steps);
+    if (optOut) return { ...common, outcome: { kind: "opt_out", language: optOut }, trace: { ...trace, steps } };
+    const known = new KnownWebAddresses(input.context.snapshot);
+    for (const step of result.steps) for (const toolResult of step.toolResults) known.addToolResult(toolResult.output);
+    const locale = normalizeInterfaceLocale(input.context.snapshot.defaultLocale) ?? "en";
+    const sms = toSmsText(result.text, { known, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}) });
+    if (sms.text || passToTeam) return { ...common, outcome: { kind: "reply", sms, ...(passToTeam ? { passToTeam } : {}) }, trace: { ...trace, steps, output: sms.text } };
+    return { ...common, outcome: { kind: "failed", reason: "empty_reply" }, failure: describeAgentFailure(new EmptyReplyError(result.finishReason)), trace: { ...trace, steps } };
+  } catch (cause) {
+    failure = describeAgentFailure(cause);
+    if (timedOut(cause)) reason = "generation_timeout";
+  }
+  // What the customer asked for before the model failed still stands.
+  const outcome: TextReplyOutcome = optOut ? { kind: "opt_out", language: optOut }
+    : passToTeam ? { kind: "reply", sms: toSmsText(""), passToTeam }
+    : { kind: "failed", reason };
+  return { outcome, failure, usage: describeAgentUsage(undefined, performance.now() - startedAt, environment), trace: { ...trace, steps: toAiTraceSteps(finished) }, toolNames: toolNames(finished) };
+}

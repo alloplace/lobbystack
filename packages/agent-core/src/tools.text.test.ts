@@ -69,7 +69,14 @@ describe("optOutOfTexts", () => {
     const textReply = hooks();
     expect(await run(text(demoSnapshot, textReply), "optOutOfTexts")).toEqual({ ok: true, status: "The customer won't get texts from the business any more. A confirmation goes out by itself, so don't write a reply." });
     expect(textReply.optOut).toHaveBeenCalledTimes(1);
+    expect(textReply.optOut).toHaveBeenCalledWith("en");
     expect(textReply.passToTeam).not.toHaveBeenCalled();
+  });
+
+  it("names French when the customer writes in French, so the confirmation is in French", async () => {
+    const textReply = hooks();
+    await run(text(demoSnapshot, textReply), "optOutOfTexts", { language: "fr" });
+    expect(textReply.optOut).toHaveBeenCalledWith("fr");
   });
 });
 

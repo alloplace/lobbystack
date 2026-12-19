@@ -18,6 +18,7 @@ import { recordReceptionistJoin } from "./receptionistRecords";
 import { infoPackagesForCallSummaryInTransaction, type InfoPackageForSummary } from "./infoPackages/requests";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { loadSmsReachInTransaction, smsHoldError } from "./sms";
+import { textRepliesOnInTransaction } from "./textReplies/settings";
 
 export { buildConversationSessionSummary, type CallSummaryLocale, type ConversationTranscriptTurn, type GeneratedCallSummary } from "./conversationSummary";
 
@@ -166,7 +167,11 @@ export async function getOrCreateConversation(
   });
 }
 
-type MessageInput = { businessId: string; conversationId: string; body: string; direction: "inbound" | "outbound"; channel: "sms" | "dashboard" | "web_chat"; providerMessageId?: string; aiGenerated?: boolean; userId?: string };
+type MessageInput = {
+  businessId: string; conversationId: string; body: string; direction: "inbound" | "outbound"; channel: "sms" | "dashboard" | "web_chat"; providerMessageId?: string; aiGenerated?: boolean; userId?: string;
+  /** compliance_reply: a confirmation an opt-out still lets through, as a STOP's or HELP's reply. */
+  providerStatus?: "compliance_reply";
+};
 
 /**
  * Saves a message in the caller's transaction and queues its realtime update
@@ -188,6 +193,7 @@ export async function insertMessageInTransaction(tx: DatabaseTransaction, input:
     ...(input.userId ? { sentByUserId: input.userId } : {}),
     aiGenerated: input.aiGenerated ?? false,
     status: input.direction === "outbound" ? "queued" : "received",
+    ...(input.providerStatus ? { providerStatus: input.providerStatus } : {}),
   }).onConflictDoNothing({ target: messages.providerMessageId }).returning({ id: messages.id });
   if (!message) return null;
   // A new message brings an archived conversation back to the Messages list.
@@ -261,8 +267,6 @@ export async function appendMessage(
   input: MessageInput & { operatorAlert?: { eventKind: OperatorAlertEventKey; subject: string; body: string } },
 ): Promise<string> {
   const fromTeam = input.userId !== undefined && input.direction === "outbound";
-  // A team member who writes in a website chat takes it over, so the AI stops answering alongside them.
-  const takesOver = fromTeam && input.channel === "web_chat";
   const { messageId, takeOver } = await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
     if (input.userId) {
       await requireBusinessMembership(tx, { userId: input.userId, businessId: input.businessId, minimumRole: "scheduler" });
@@ -277,6 +281,9 @@ export async function appendMessage(
       throw new Error("Message could not be persisted.");
     }
     if (input.operatorAlert) await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKey: `${input.operatorAlert.eventKind}:${id}`, ...input.operatorAlert });
+    // A team member who writes in a website chat, or in a text conversation
+    // the receptionist may answer, takes it over, so the AI stops answering alongside them.
+    const takesOver = fromTeam && (input.channel === "web_chat" || (input.channel === "sms" && await textRepliesOnInTransaction(tx, input.businessId)));
     const takeOver = takesOver ? await takeOverChatInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, userId: input.userId! }) : null;
     return { messageId: id, takeOver };
   });

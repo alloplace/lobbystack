@@ -1,0 +1,187 @@
+import { randomUUID } from "node:crypto";
+
+import type { TextReplyWriter, TextReplyWriting } from "@lobbystack/agent-core";
+import type { JobEnvelope } from "@lobbystack/contracts";
+import { decideTextReply, getCachedReceptionistSnapshot, loadTextReplyWork, phoneNumberOwnReceptionist, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, type DomainContext, type TextReplyFailure, type TextReplyWork } from "@lobbystack/domain";
+import { isTextRepliesEnabled, isUuid, receptionistsAreListings, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { logEvent, reportError } from "@lobbystack/telemetry/node";
+
+import type { JobExecution, JobResult } from "./handlers";
+import { businessIdOrThrow } from "./jobInput";
+
+// The receptionist's reply to a text (docs/roadmap/sms-ai-replies-design.md,
+// "Follow one text through"): the sms.answer job, which the webhook queued 8
+// seconds after the text instead of the team's alert. It reads the text,
+// decides whether to answer and runs the receptionist. Until the model runs,
+// a failed try is tried again, and the last one alerts the team. The model
+// runs once: its tools may have booked an appointment or taken a message, so
+// what came of it is saved with short retries of its own and the job never
+// runs the model again. Its log lines name the business, the conversation and
+// the text, never the words or the number.
+
+type Dependencies = { domain: DomainContext; textReplyWriter?: TextReplyWriter | undefined; saveRetryDelaysMs?: readonly number[] | undefined };
+
+/** The operation a reply's generation events are recorded under. Not `sms.`, which names the alert texts' operations (productEvents.ts). */
+export const TEXT_REPLY_OPERATION = "text.reply";
+
+/** The waits between tries to save what came of a reply, once the model has run. */
+const SAVE_RETRY_DELAYS_MS = [250, 1000, 4000] as const;
+
+type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null };
+type LogIds = Pick<RunKeys, "businessId" | "conversationId" | "messageId">;
+
+const logIds = (keys: RunKeys): LogIds => ({ businessId: keys.businessId, conversationId: keys.conversationId, messageId: keys.messageId });
+
+const sleep = async (ms: number) => await new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Runs a save, and again after each wait while it throws; the last try's error stands. */
+async function withRetries<T>(save: () => Promise<T>, delaysMs: readonly number[]): Promise<T> {
+  for (const delayMs of delaysMs) {
+    try {
+      return await save();
+    } catch {
+      await sleep(delayMs);
+    }
+  }
+  return await save();
+}
+
+/**
+ * The sms.answer job. Skipped for a text the business doesn't have; anything
+ * else is recorded once on the text, as answered, quiet with why, passed to
+ * the team or failed, and the team gets the alert the outcome calls for.
+ */
+export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelope, execution: JobExecution = {}): Promise<JobResult> {
+  const messageId = String(job.payload.messageId ?? "");
+  if (!isUuid(messageId)) return { status: "skipped" };
+  const businessId = businessIdOrThrow(job);
+  const hasMedia = job.payload.hasMedia === true;
+  const to = typeof job.payload.to === "string" && job.payload.to ? job.payload.to : undefined;
+  const now = new Date();
+  const work = await loadTextReplyWork(dependencies.domain, { businessId, messageId, hasMedia, now });
+  if (!work) return { status: "skipped", entityId: messageId };
+  const keys: RunKeys = { businessId, conversationId: work.conversationId, messageId: work.messageId, receptionistId: work.receptionistId };
+  const writer = dependencies.textReplyWriter;
+  let snapshot: BusinessContextSnapshot | null;
+  try {
+    const decision = decideTextReply({ ...work.decision, enabled: isTextRepliesEnabled(process.env), modelConfigured: writer !== undefined }, now);
+    if (!decision.answer || !writer) {
+      const reason = decision.answer ? "no_model" : decision.reason;
+      const recorded = await recordQuietTextReply(dependencies.domain, { ...keys, outcome: "quiet", reason, alert: decision.answer ? "today" : decision.alert, now });
+      if (recorded) logEvent("info", "text_reply.quiet", { ...logIds(keys), reason });
+      return { status: recorded ? "completed" : "skipped", entityId: work.messageId };
+    }
+    // Where receptionists are listings, the number's own listing, which the
+    // default answering for a sold or paused one names, as on a call.
+    const cameFromReceptionistId = to && receptionistsAreListings() ? phoneNumberOwnReceptionist(dependencies.domain, { businessId, e164: to }).catch(() => null) : null;
+    snapshot = await getCachedReceptionistSnapshot(dependencies.domain, { businessId, receptionistId: work.receptionistId, cameFromReceptionistId });
+    if (!snapshot) return await recordFailure(dependencies, keys, "no_snapshot");
+  } catch (error) {
+    // Nothing has acted on the text yet, so a later try reads it again. The last one tells the team.
+    if (execution.isFinalAttempt !== false) await recordFailure(dependencies, keys, "job_failed").catch(() => undefined);
+    throw error;
+  }
+  return await answerText({ ...dependencies, textReplyWriter: writer }, { keys, work, snapshot, hasMedia });
+}
+
+/** Records a text the receptionist couldn't answer: the team gets today's alert and an aiReplyFailed one. */
+async function recordFailure(dependencies: Dependencies, keys: RunKeys, reason: TextReplyFailure): Promise<JobResult> {
+  const recorded = await recordQuietTextReply(dependencies.domain, { ...keys, outcome: "failed", reason });
+  if (recorded) logEvent("warn", "text_reply.failed", { ...logIds(keys), reason });
+  return { status: recorded ? "completed" : "skipped", entityId: keys.messageId };
+}
+
+/**
+ * Runs the receptionist once and saves what came of it. A save that fails on
+ * every retry is reported and recorded as a failure, which alerts the team:
+ * trying the job again would run the model, and its tools, a second time.
+ */
+async function answerText(dependencies: Dependencies & { textReplyWriter: TextReplyWriter }, input: { keys: RunKeys; work: TextReplyWork; snapshot: BusinessContextSnapshot; hasMedia: boolean }): Promise<JobResult> {
+  const { keys, work, snapshot } = input;
+  const writing = await dependencies.textReplyWriter.write({
+    context: { domain: dependencies.domain, snapshot, conversationId: work.conversationId, ...(work.texterPhone ? { callerPhone: work.texterPhone } : {}) },
+    history: work.history,
+    firstReply: work.firstReply,
+    hasMedia: input.hasMedia,
+  });
+  if (writing.failure) {
+    const { error, ...failure } = writing.failure;
+    void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), ...failure, tools: writing.toolNames.join(",") || undefined, durationMs: Math.round(writing.usage.latencyMs) }).catch(() => undefined);
+  }
+  let replyMessageId: string | null = null;
+  try {
+    replyMessageId = await withRetries(async () => await saveWriting(dependencies.domain, keys, writing), dependencies.saveRetryDelaysMs ?? SAVE_RETRY_DELAYS_MS);
+  } catch (error) {
+    logEvent("error", "text_reply.unsaved", { ...logIds(keys), outcome: writing.outcome.kind, errorType: error instanceof Error ? error.name : typeof error });
+    void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), stage: "save_reply" }).catch(() => undefined);
+    // So the team still hears of the text, unless the database is out altogether.
+    await recordFailure(dependencies, keys, "save_failed").catch(() => undefined);
+  }
+  await recordGeneration(dependencies.domain, { keys, writing, snapshot, replyMessageId });
+  return { status: "completed", entityId: keys.messageId };
+}
+
+/** Saves what came of the reply and logs it. Returns the reply's message, when one was saved. */
+async function saveWriting(domain: DomainContext, keys: RunKeys, writing: TextReplyWriting): Promise<string | null> {
+  const { outcome } = writing;
+  if (outcome.kind === "opt_out") {
+    if (await recordAssistantOptOut(domain, { ...keys, language: outcome.language })) logEvent("info", "text_reply.quiet", { ...logIds(keys), reason: "opted_out" });
+    return null;
+  }
+  if (outcome.kind === "failed") {
+    if (await recordQuietTextReply(domain, { ...keys, outcome: "failed", reason: outcome.reason })) logEvent("warn", "text_reply.failed", { ...logIds(keys), reason: outcome.reason, category: writing.failure?.category });
+    return null;
+  }
+  const saved = await saveTextReply(domain, { ...keys, body: outcome.sms.text, segments: outcome.sms.segments, passToTeam: outcome.passToTeam });
+  if (!saved.saved) {
+    logEvent("info", "text_reply.quiet", { ...logIds(keys), reason: saved.reason });
+    return null;
+  }
+  const { usage } = writing;
+  logEvent("info", "text_reply.answered", {
+    ...logIds(keys),
+    ...(saved.replyMessageId ? { replyMessageId: saved.replyMessageId } : {}),
+    segments: outcome.sms.segments,
+    passedToTeam: outcome.passToTeam !== undefined,
+    labeled: outcome.sms.labeled,
+    cut: outcome.sms.cut,
+    removedAddresses: outcome.sms.removedAddresses,
+    durationMs: Math.round(usage.latencyMs),
+    modelSteps: writing.trace.steps.length,
+    tools: writing.toolNames,
+    finishReason: writing.finishReason,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    reasoningTokens: usage.reasoningTokens,
+  });
+  return saved.replyMessageId;
+}
+
+/** The reply's generation event and, where the business keeps them, its AI debug trace. Neither fails the job. */
+async function recordGeneration(domain: DomainContext, input: { keys: RunKeys; writing: TextReplyWriting; snapshot: BusinessContextSnapshot; replyMessageId: string | null }): Promise<void> {
+  const { keys, writing } = input;
+  const messageId = input.replyMessageId ?? undefined;
+  const failed = writing.failure !== undefined;
+  await recordAiGenerationEvent(domain, {
+    ...writing.usage,
+    businessId: keys.businessId,
+    operation: TEXT_REPLY_OPERATION,
+    conversationId: keys.conversationId,
+    messageId,
+    traceId: randomUUID(),
+    ...(failed ? { isError: true, error: writing.failure?.category } : {}),
+  }).catch(() => logEvent("warn", "text_reply.generation_unrecorded", logIds(keys)));
+  await recordAiTrace(domain, {
+    ...writing.trace,
+    businessId: keys.businessId,
+    kind: "chat_reply",
+    channel: "sms",
+    conversationId: keys.conversationId,
+    messageId,
+    model: writing.usage.model,
+    snapshot: input.snapshot,
+    usage: { inputTokens: writing.usage.inputTokens, outputTokens: writing.usage.outputTokens },
+    durationMs: writing.usage.latencyMs,
+    ...(failed ? { failed: true } : {}),
+  }).catch(() => logEvent("warn", "text_reply.trace_unsaved", logIds(keys)));
+}

@@ -150,6 +150,11 @@ export class KnownWebAddresses {
     return result;
   }
 
+  /** What any other tool returned, which the model may give an address from, as a text's rules say. */
+  addToolResult(output: unknown): void {
+    for (const text of snapshotTexts(output, [])) this.addText(text);
+  }
+
   /** The address to show for one the model gives, as the business wrote it, or undefined when the business gave none like it. */
   find(value: string): string | undefined {
     const url = readAddress(withoutTrailingPunctuation(value));

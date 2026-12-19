@@ -174,11 +174,13 @@ Rows 4 to 6 are `teamChatWentQuiet` (`packages/domain/src/server/widgetLiveChat.
 | 7 | The texter's number isn't a Canadian number, or is a short code, a letters-only sender, a toll-free number or one of the deployment's own numbers | Quiet, today's alert | Phase 1 answers Canadian phones only; machines and other businesses' bots get no answer |
 | 8 | The text has a picture or a file and no words | Quiet, today's alert | Phase 1 doesn't read pictures |
 | 9 | The receptionist answered 8 texts in this conversation in the last hour, 30 in the last 24 hours, or 300 for the whole business in the last 24 hours | Quiet, one alert per conversation per day (`pausedSms:cap:<conversation id>:<day>`) | A flood or a loop stops costing ([decision 14](sms-ai-replies.md#decide-these)) |
-| 10 | The texter sent the same words three times running, or answered each of the last 5 replies within 5 seconds | Quiet, one alert, and the conversation goes to `human_handoff` | Another bot is answering; only a person should restart it |
+| 10 | The texter sent the same words three times running (12 characters or more, as built), or answered each of the last 5 replies within 5 seconds | Quiet, one alert, and the conversation goes to `human_handoff` | Another bot is answering; only a person should restart it |
 | 11 | No model is configured (`AI_CHAT_API_KEY` and `OPENAI_API_KEY` unset), or the business has no number that can text | Quiet, today's alert | It can't answer |
 | 12 | Otherwise | Answer | |
 
 Saving checks more, under the lock: the conversation still `ai_active`, no newer text, no reply since, no reply to this text, reach, and the plan's texts. On Free or a pack whose texts are used up, the reservation is refused (`alert_sms_limit_reached`), so the receptionist stays quiet and the team gets today's alert.
+
+Built in fork PR #334 as `decideTextReply` (`packages/domain/src/server/textReplies/decide.ts`), with these changes: no `outside_hours` row, since the maintainer chose to answer always ([decision 3](sms-ai-replies.md#know-what-was-decided)); caps of 20, 50 and 300 ([decision 14](sms-ai-replies.md#know-what-was-decided)); a STOP or a block in the seconds after the text keeps the receptionist quiet before the model runs, with today's alert, since no reply could go out; and the loop guard counts only repeats of 12 characters or more, since a customer may answer "yes" to three questions running. Every quiet rule's reason is recorded on the text's run in `text_reply_runs`, which replaced `messages.answers_message_id` ([what `develop/locations` changes](#know-what-develop-locations-changes)).
 
 The number checks use `libphonenumber-js`, which only the admin depends on today, so the domain package takes it as a dependency too. A Canadian number is one whose `country` is `CA`, and toll-free means the area codes 800, 833, 844, 855, 866, 877 and 888.
 
@@ -283,7 +285,7 @@ Today (`packages/domain/src/server/sms.ts`), a keyword is the whole text with ev
 
 **Unit economics:**
 
-- The model's cost is recorded with the operation `sms.answer`. `recordAiGenerationEvent` stops skipping operations that start with `sms.`, so it records the event kind `sms_ai`, and `unitEconomics.ts` counts `sms_ai` with the other AI costs.
+- The model's cost is recorded with the operation `text.reply` (fork PR #334), not one that starts with `sms.`, which `recordAiGenerationEvent` leaves out of unit economics (`productEvents.ts`). Until the allowance's pull request maps `text.reply` to the event kind `sms_ai`, it is filed with the dashboard's AI, and `unitEconomics.ts` then counts `sms_ai` with the other AI costs.
 - `recordSmsProviderPricing` records the Twilio cost of AI-written texts as `sms_provider`, as for the team's.
 - `scripts/replacement-unit-economics-check.ts` asserts today that an `sms_ai` cost is left out. It asserts that it's counted instead, and the manifest's `unit_economics.non_sms_ai` becomes `unit_economics.ai`, in the same pull request ([decision 9](sms-ai-replies.md#decide-these)).
 
@@ -449,7 +451,7 @@ export function withAiLabel(text: string, input: { businessName: string; locale:
 export function createTextTools(context: AgentToolContext): ToolSet; // optOutOfTexts, passToTeam
 
 // apps/worker/src/textReplies.ts
-/** sms.answer. The payload is { messageId, conversationId }; the business is on the envelope. */
+/** sms.answer. The payload is { messageId, hasMedia, to } (as built); the business is on the envelope. */
 export async function runTextReplyJob(dependencies: WorkerDependencies, job: JobEnvelope, execution?: JobExecution): Promise<JobResult>;
 ```
 
@@ -458,10 +460,10 @@ The job, end to end:
 1. Read `businessId`, `messageId` and `conversationId`, and skip a job with neither id.
 2. `loadTextReplyInput`, then `decideTextReply`. A quiet decision queues its alert and returns `skipped` with the reason in the log.
 3. Build the model with `createAgentModel`, as `liveCalls.ts` does in the worker, and the receptionist with `createReceptionistAgent`, channel `sms`, with a fresh `textOutcome`.
-4. `generate`, with a 45-second abort. A model error or timeout tries once more after 2 seconds, then gives up: `aiReplyFailed` and today's alert.
+4. `generate`, with a 45-second abort. As built in fork PR #334, the model runs once for a text: its tools may have booked an appointment or taken a message, so a model error or timeout gives up at once, with `aiReplyFailed` and today's alert. Before the model runs, a failed try is tried again by the queue, and the last one records `job_failed` with the same alerts. Saving what the model wrote gets three short retries of its own, then records `save_failed` with the same alerts.
 5. When `textOutcome.optOut` is set, `recordAssistantOptOut` and stop: no reply, no alert.
 6. Otherwise `toSmsText` and `withAiLabel`, then `saveTextReply` with `passToTeam`. A save that returns `saved: false` queues today's alert, except for `duplicate` and `superseded`.
-7. Record the generation (`recordAiGenerationEvent`, operation `sms.answer`), the trace when the business keeps them (`recordAiTrace`, kind `chat_reply`, channel `sms`), and a log line with the outcome, never the words or the number.
+7. Record the generation (`recordAiGenerationEvent`, operation `text.reply`), the trace when the business keeps them (`recordAiTrace`, kind `chat_reply`, channel `sms`), and a log line with the outcome, never the words or the number.
 
 ## Keep everything that works today
 
@@ -506,8 +508,8 @@ The research is in [the rules for AI replies to texts](../research/sms-ai-replie
 
 ## Watch it
 
-- **Logs:** `text_reply.answered`, `text_reply.quiet` with the reason, and `text_reply.failed`, with the business and conversation but never the words or the number.
-- **Generation events and AI traces:** operation `sms.answer`; traces of kind `chat_reply` with channel `sms` when the business keeps traces.
+- **Logs:** `text_reply.answered`, `text_reply.quiet` with the reason, `text_reply.failed`, and `text_reply.unsaved` for a reply that couldn't be saved, with the business and conversation but never the words or the number ([observability](../features/observability.md#follow-one-call)).
+- **Generation events and AI traces:** operation `text.reply`; traces of kind `chat_reply` with channel `sms` when the business keeps traces.
 - **Alerts:** `aiReplyFailed` gets its first sender, and a place in **Settings** > **Notifications**, where it's hidden today because nothing sends it.
 - **Twilio errors** on AI-written texts already raise the `smsFailed` alert: 30034 means an unregistered number, 30007 filtering, and 21610 a contact Twilio has opted out.
 
@@ -515,7 +517,7 @@ The research is in [the rules for AI replies to texts](../research/sms-ai-replie
 
 These are the design's own calls, not the maintainer's. Change them if the code says otherwise:
 
-- The 8-second wait for a burst, the 10-minute limit on late answers, the 45-second model limit and the one retry.
+- The 8-second wait for a burst, the 10-minute limit on late answers and the 45-second model limit. The one retry became none once the model has run (fork PR #334), since its tools may have acted.
 - The 4-segment cut, the 20 messages and 30 days of history, and the loop guard's numbers.
 - Taking over the conversations the team wrote in during the last 12 hours when the mode goes on, rather than storing when it went on.
 - **Answer texts** on **Settings** > **Phone Number**, since texts arrive at the number; per receptionist in phase 2.

@@ -1,0 +1,287 @@
+import { and, desc, eq, gt, sql } from "drizzle-orm";
+
+import { contacts, conversations, enqueueOutbox, messages, smsConsentEvents, textReplyRuns, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import type { TextReplyOutcome, TextReplyQuietReason } from "@lobbystack/shared";
+
+import { deploymentAppName } from "../branding";
+import type { DomainContext } from "../context";
+import { insertMessageInTransaction } from "../conversations";
+import { queueOperatorAlertInTransaction } from "../notifications";
+import { isSharedSmsSender, businessSmsNumber } from "../smsSender";
+import { isSmsKeyword, loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
+import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
+import { isFirstTextReply, textReplyHistory, type TextConversationRow, type TextHistoryMessage } from "./history";
+import { loadTextReplyModeInTransaction } from "./settings";
+
+// The reply job's reads and writes (docs/roadmap/sms-ai-replies-design.md,
+// "Follow one text through"). The worker's sms.answer job loads the text
+// once, decides with decideTextReply, runs the receptionist and saves what
+// came of it here: the reply under a lock, or why there's none, with the
+// team's alerts. Every outcome is one text_reply_runs row, unique on the
+// text, so a job that runs twice never answers twice.
+
+/** How many of the conversation's latest texts the job reads: enough for 20 after keywords and automatic replies are left out. */
+const ROWS_READ = 60;
+
+/** What the reply job needs to know about a text, read in one transaction. */
+export type TextReplyWork = {
+  messageId: string;
+  conversationId: string;
+  /** The conversation's receptionist, which answers it (decision 15). */
+  receptionistId: string | null;
+  texterPhone: string | null;
+  /** What decideTextReply reads, but the deployment's switch and model, which the worker adds. */
+  decision: Omit<TextReplyDecisionInput, "enabled" | "modelConfigured">;
+  /** The texts the receptionist reads, oldest first, ending with this one. */
+  history: TextHistoryMessage[];
+  /** Whether the reply starts the conversation and says it's an AI (decision 7). */
+  firstReply: boolean;
+};
+
+/**
+ * Reads a text the reply job looks at: the conversation, the setting, the
+ * caps' counts, the loop guard's signs and what the receptionist reads. Null
+ * when the business has no such text from a customer.
+ */
+export async function loadTextReplyWork(context: DomainContext, input: { businessId: string; messageId: string; hasMedia: boolean; now?: Date }): Promise<TextReplyWork | null> {
+  const now = input.now ?? new Date();
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
+    const [text] = await tx.select({ id: messages.id, conversationId: messages.conversationId, body: messages.body, createdAt: messages.createdAt })
+      .from(messages)
+      .where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.direction, "inbound"), eq(messages.channel, "sms")))
+      .limit(1);
+    if (!text) return null;
+    const [conversation] = await tx.select({ automationState: conversations.automationState, receptionistId: conversations.receptionistId, phone: contacts.phone })
+      .from(conversations)
+      .leftJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, input.businessId)))
+      .where(and(eq(conversations.id, text.conversationId), eq(conversations.businessId, input.businessId)))
+      .limit(1);
+    if (!conversation) return null;
+    const rows = await conversationRows(tx, { businessId: input.businessId, conversationId: text.conversationId });
+    const texterPhone = conversation.phone ?? null;
+    const later = rows.filter((row) => row.createdAt.getTime() > text.createdAt.getTime());
+    return {
+      messageId: text.id,
+      conversationId: text.conversationId,
+      receptionistId: conversation.receptionistId,
+      texterPhone,
+      decision: {
+        mode: await loadTextReplyModeInTransaction(tx, input),
+        text: { body: text.body, createdAt: text.createdAt, hasMedia: input.hasMedia },
+        newerText: later.some((row) => row.direction === "inbound" && !isSmsKeyword(row.body)),
+        automationState: conversation.automationState,
+        texterPhone,
+        texterIsOwnNumber: await isDeploymentNumber(tx, texterPhone),
+        businessNumber: await businessSmsNumber(tx, input.businessId),
+        reachable: (await loadSmsReachInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId })).ok,
+        answered: await answeredCounts(tx, { businessId: input.businessId, conversationId: text.conversationId, now }),
+        // Keywords and the team's texts are neither a bot's echo nor the receptionist's replies.
+        loop: textLoopSigns(rows.filter((row) => row.direction === "inbound" ? !isSmsKeyword(row.body) : row.aiGenerated)),
+      },
+      history: textReplyHistory(rows.filter((row) => row.createdAt.getTime() <= text.createdAt.getTime()), now),
+      firstReply: isFirstTextReply(rows, now),
+    };
+  });
+}
+
+/** The conversation's latest texts, oldest first. */
+async function conversationRows(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }): Promise<TextConversationRow[]> {
+  const rows = await tx.select({ id: messages.id, direction: messages.direction, channel: messages.channel, body: messages.body, aiGenerated: messages.aiGenerated, sentByUserId: messages.sentByUserId, createdAt: messages.createdAt })
+    .from(messages)
+    .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.channel, "sms")))
+    .orderBy(desc(messages.createdAt), desc(messages.id))
+    .limit(ROWS_READ);
+  return rows.reverse().map((row) => ({ ...row, direction: row.direction === "inbound" ? "inbound" : "outbound" }));
+}
+
+/** Whether a number is one of the deployment's own, so two businesses' receptionists never answer each other. */
+async function isDeploymentNumber(tx: DatabaseTransaction, phone: string | null): Promise<boolean> {
+  if (!phone) return false;
+  if (isSharedSmsSender(phone)) return true;
+  const result = await tx.execute<{ business_id: string | null }>(sql`select app.resolve_business_by_phone(${phone}) as business_id`);
+  return Boolean(result.rows[0]?.business_id);
+}
+
+/** The receptionist's answers in the last hour and day in the conversation, and in the last day across the business. */
+async function answeredCounts(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; now: Date }): Promise<TextReplyDecisionInput["answered"]> {
+  const hourAgo = new Date(input.now.getTime() - 60 * 60_000);
+  const dayAgo = new Date(input.now.getTime() - 24 * 60 * 60_000);
+  const [counts] = await tx.select({
+    conversationHour: sql<number>`count(*) filter (where ${textReplyRuns.conversationId} = ${input.conversationId} and ${textReplyRuns.createdAt} > ${hourAgo})`.mapWith(Number),
+    conversationDay: sql<number>`count(*) filter (where ${textReplyRuns.conversationId} = ${input.conversationId})`.mapWith(Number),
+    businessDay: sql<number>`count(*)`.mapWith(Number),
+  }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), eq(textReplyRuns.outcome, "answered"), gt(textReplyRuns.createdAt, dayAgo)));
+  return { conversationHour: counts?.conversationHour ?? 0, conversationDay: counts?.conversationDay ?? 0, businessDay: counts?.businessDay ?? 0 };
+}
+
+type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null };
+
+/**
+ * Why a reply failed: the model's request failed or ran out of time, it wrote
+ * nothing that could be sent, the business's snapshot couldn't be read, the
+ * job failed on every try before the model ran, or what the model wrote
+ * couldn't be saved.
+ */
+export type TextReplyFailure = "generation_failed" | "generation_timeout" | "empty_reply" | "no_snapshot" | "job_failed" | "save_failed";
+
+/** What a run records as its reason: why the receptionist stayed quiet or failed, or that the customer asked for a person. */
+type TextReplyRunReason = TextReplyQuietReason | TextReplyFailure | "asked_for_person";
+
+/** Records a run, once per text. False when the text already has one: another run of the job decided it. */
+async function recordRunInTransaction(tx: DatabaseTransaction, input: RunKeys & { outcome: TextReplyOutcome; reason?: TextReplyRunReason | undefined; segments?: number | undefined; replyMessageId?: string | undefined }): Promise<boolean> {
+  const [run] = await tx.insert(textReplyRuns).values({
+    businessId: input.businessId,
+    conversationId: input.conversationId,
+    inboundMessageId: input.messageId,
+    receptionistId: input.receptionistId,
+    outcome: input.outcome,
+    ...(input.reason ? { reason: input.reason } : {}),
+    ...(input.segments !== undefined ? { segments: input.segments } : {}),
+    ...(input.replyMessageId ? { replyMessageId: input.replyMessageId } : {}),
+  }).onConflictDoNothing({ target: textReplyRuns.inboundMessageId }).returning({ id: textReplyRuns.id });
+  return Boolean(run);
+}
+
+/** The day, in UTC, that keys an alert sent once a conversation a day. */
+const alertDay = (now: Date) => now.toISOString().slice(0, 10);
+
+const CAP_ALERT_BODY: Partial<Record<TextReplyQuietReason, string>> = {
+  cap_conversation_hour: "The receptionist answered as many texts in one conversation as it may in an hour, so the customer's texts wait for the team until then. Open the inbox to reply.",
+  cap_conversation_day: "The receptionist answered as many texts in one conversation as it may in a day, so the customer's texts wait for the team until tomorrow. Open the inbox to reply.",
+  cap_business_day: "The receptionist answered as many texts as it may in a day for the business, so new texts wait for the team until tomorrow. Open the inbox to reply.",
+};
+
+/** The team's alert for a text the receptionist didn't answer: today's, the cap's once a day, or the loop guard's once. */
+async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunKeys & { alert: TextReplyAlert; reason: TextReplyQuietReason; now: Date }): Promise<void> {
+  if (input.alert === "today") await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
+  if (input.alert === "cap") {
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:cap:${input.conversationId}:${alertDay(input.now)}`, subject: "Text replies paused in a conversation", body: CAP_ALERT_BODY[input.reason] ?? "Open the inbox to reply." });
+  }
+  if (input.alert === "loop") {
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:loop:${input.conversationId}:${input.now.getTime()}`, subject: "Text replies stopped in a conversation", body: "The texts in one conversation look like another automated system answering, so the receptionist stopped replying and the team has the conversation. Open the inbox to read it, and reply if it's a person." });
+  }
+}
+
+/** Hands a text conversation to the team: the receptionist stops answering, and Messages shows it as the team's. */
+async function handToTeamInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; now: Date; requested: boolean }): Promise<void> {
+  await tx.update(conversations).set({ automationState: "human_handoff", automationPausedAt: input.now, automationPausedByUserId: null, teamRequestedAt: input.requested ? input.now : null, updatedAt: input.now })
+    .where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId)));
+  await enqueueOutbox(tx, {
+    topic: "realtime.publish",
+    businessId: input.businessId,
+    aggregateType: "conversation",
+    aggregateId: input.conversationId,
+    dedupeKey: `conversation:${input.conversationId}:automation:human_handoff:${input.now.getTime()}`,
+    payload: { type: "conversation.updated", entityId: input.conversationId },
+  });
+}
+
+/**
+ * Records that the receptionist didn't answer a text, and why, and alerts
+ * the team as the decision says. The loop guard also hands the conversation
+ * to the team. A failed reply alerts as aiReplyFailed too, beside today's
+ * alert. False when another run of the job already recorded the text.
+ */
+export async function recordQuietTextReply(context: DomainContext, input: RunKeys & ({ outcome: "quiet"; reason: TextReplyQuietReason; alert: TextReplyAlert } | { outcome: "failed"; reason: TextReplyFailure }) & { now?: Date }): Promise<boolean> {
+  const now = input.now ?? new Date();
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
+    if (!await recordRunInTransaction(tx, input)) return false;
+    if (input.outcome === "failed") {
+      await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
+      await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "aiReplyFailed", eventKey: `aiReplyFailed:${input.messageId}`, subject: "The receptionist couldn't answer a text", body: "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. Open the inbox to reply." });
+      return true;
+    }
+    if (input.alert === "loop") await handToTeamInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, requested: false });
+    await queueQuietAlertInTransaction(tx, { ...input, now });
+    return true;
+  });
+}
+
+/** What came of saving a reply: sent, or why not, which the run records. A request for a person with no words to send saves no message. */
+export type TextReplySave =
+  | { saved: true; replyMessageId: string | null }
+  | { saved: false; reason: "duplicate" | Extract<TextReplyQuietReason, "team_has_it" | "newer_text" | "replied_since" | "unreachable"> };
+
+/**
+ * Saves the receptionist's reply and queues it to be sent, under a lock on
+ * the conversation, once it is sure it still should: the conversation is
+ * still the receptionist's, no newer text came in, nobody replied since, the
+ * text has no run yet, and the customer can be texted. A reply that passes
+ * the conversation to the team hands it over in the same transaction and
+ * alerts the team, with no message when the model wrote nothing to send; any
+ * other reply alerts once a conversation a day that the receptionist is
+ * answering.
+ */
+export async function saveTextReply(context: DomainContext, input: RunKeys & { body: string; segments: number; passToTeam?: { reason?: string | undefined } | undefined; now?: Date }): Promise<TextReplySave> {
+  const now = input.now ?? new Date();
+  if (!input.body && !input.passToTeam) throw new Error("A text reply needs words to send.");
+  // The run's keys alone: a quiet run records no segments.
+  const keys: RunKeys = { businessId: input.businessId, conversationId: input.conversationId, messageId: input.messageId, receptionistId: input.receptionistId };
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx): Promise<TextReplySave> => {
+    const [conversation] = await tx.select({ automationState: conversations.automationState }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1).for("update");
+    const [run] = await tx.select({ id: textReplyRuns.id }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), eq(textReplyRuns.inboundMessageId, input.messageId))).limit(1);
+    if (run || !conversation) return { saved: false, reason: "duplicate" };
+    const quiet = async (reason: Extract<TextReplyQuietReason, "team_has_it" | "newer_text" | "replied_since" | "unreachable">, alert: TextReplyAlert): Promise<TextReplySave> => {
+      await recordRunInTransaction(tx, { ...keys, outcome: "quiet", reason });
+      await queueQuietAlertInTransaction(tx, { ...keys, alert, reason, now });
+      return { saved: false, reason };
+    };
+    if (conversation.automationState !== "ai_active") return await quiet("team_has_it", "today");
+    const [text] = await tx.select({ createdAt: messages.createdAt }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId))).limit(1);
+    const later = text ? (await conversationRows(tx, input)).filter((row) => row.createdAt.getTime() > text.createdAt.getTime()) : [];
+    if (later.some((row) => row.direction === "inbound" && !isSmsKeyword(row.body))) return await quiet("newer_text", "none");
+    if (later.some((row) => row.direction === "outbound" && (row.aiGenerated || row.sentByUserId !== null))) return await quiet("replied_since", "none");
+    if (!(await loadSmsReachInTransaction(tx, input)).ok) return await quiet("unreachable", "today");
+    const replyMessageId = input.body ? await insertMessageInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, body: input.body, direction: "outbound", channel: "sms", aiGenerated: true }) : null;
+    if (input.body && !replyMessageId) throw new Error("The text reply could not be saved.");
+    await recordRunInTransaction(tx, { ...keys, outcome: input.passToTeam ? "passed_to_team" : "answered", ...(replyMessageId ? { segments: input.segments, replyMessageId } : {}), ...(input.passToTeam ? { reason: "asked_for_person" as const } : {}) });
+    if (input.passToTeam) {
+      await handToTeamInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, requested: true });
+      const reason = input.passToTeam.reason?.replace(/\s+/g, " ").trim().slice(0, 200);
+      await queueOperatorAlertInTransaction(tx, {
+        businessId: input.businessId,
+        eventKind: "pausedSms",
+        eventKey: `pausedSms:person:${input.conversationId}:${now.getTime()}`,
+        subject: "A customer is asking for a person",
+        body: ["Someone texting the business asked to talk with a person. The receptionist told them someone from the team will text them back. Reply from Messages: the receptionist won't answer this conversation until someone does.", reason ? `What they need: ${reason}` : ""].filter(Boolean).join("\n\n"),
+      });
+    } else {
+      await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:ai:${input.conversationId}:${alertDay(now)}`, subject: "New text conversation", body: "Your receptionist is answering a customer's texts. Open the inbox to read the conversation or take it over." });
+    }
+    return { saved: true, replyMessageId };
+  });
+}
+
+/** The confirmation of an opt-out the customer asked for in their own words, in English or French: Canada's languages. */
+export function assistantOptOutReply(appName: string, language: "en" | "fr"): string {
+  return language === "fr" ? smsStopReplyFrench(appName) : `${appName}: You won't get any more texts from this number. Reply START to get them again.`;
+}
+
+/**
+ * The customer asked the receptionist, in their own words, to stop texting
+ * them: they are opted out of the business's texts as a STOP would, with a
+ * consent event, and get one confirmation, which only a compliance reply may
+ * still send. One who was already opted out gets none. Nothing else is said
+ * and nobody is alerted, as for a STOP. False when another run of the job
+ * already recorded the text.
+ */
+export async function recordAssistantOptOut(context: DomainContext, input: RunKeys & { language: "en" | "fr" }): Promise<boolean> {
+  const appName = await deploymentAppName(context.db);
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
+    if (!await recordRunInTransaction(tx, { ...input, outcome: "quiet", reason: "opted_out" })) return false;
+    const [contact] = await tx.select({ id: contacts.id, phone: contacts.phone, consent: contacts.smsConsentStatus, blockedAt: contacts.operatorBlockedAt })
+      .from(conversations)
+      .innerJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, input.businessId)))
+      .where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId)))
+      .limit(1).for("update");
+    if (!contact?.phone || contact.consent === "opted_out") return true;
+    const now = new Date();
+    const source = "assistant:opt_out_request";
+    await tx.update(contacts).set({ smsConsentStatus: "opted_out", smsConsentSource: source, smsConsentUpdatedAt: now, updatedAt: now }).where(and(eq(contacts.id, contact.id), eq(contacts.businessId, input.businessId)));
+    await tx.insert(smsConsentEvents).values({ businessId: input.businessId, contactId: contact.id, phone: contact.phone, recipientType: "contact", action: "opted_out", source });
+    if (contact.blockedAt) return true;
+    // Saved like any automatic reply, which the receptionist never reads back, and sent as a compliance reply.
+    await insertMessageInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, body: assistantOptOutReply(appName, input.language), direction: "outbound", channel: "sms", aiGenerated: false, providerStatus: "compliance_reply" });
+    return true;
+  });
+}

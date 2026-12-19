@@ -41,6 +41,7 @@ It started with a demo web call on 2026-10-19, where the receptionist invented b
 ### Writers
 
 - **Website chat:** `app/api/widget/chat/route.ts` writes a `chat_reply` trace after the reply is sent, or a failed one when generation fails.
+- **Texts** (added on `develop/sms` by fork PR #334): the worker's `sms.answer` job writes a `chat_reply` trace with the channel `sms` once the reply to a customer's text is saved, or a failed one when generation fails. A text's reply is a written turn like a chat's, so it takes no kind of its own.
 - **Browser and phone calls:** the session route and the OpenAI webhook write a `voice_session` trace with the GPT-Live instructions once the call record exists.
 - **Delegations:** the call controller hands each delegation's prompt, steps and what it sent GPT-Live to a new `onDelegationTrace` callback, never to `onDelegation` or logs. The worker writes a `voice_delegation` trace from it.
 - All writes run after the reply or answer is on its way, through `recordAiTrace` in `packages/domain/src/server/aiTraces.ts`. A failed write is logged by error type only and never fails the turn.

@@ -30,7 +30,7 @@ beforeEach(() => {
   vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
   mocks.withOperatorTransaction.mockImplementation(async (_request, callback) => callback({ session: { user: { id: "operator" } }, businessId: "business", tx }));
   mocks.loadTextReplyModeInTransaction.mockResolvedValue("off");
-  mocks.saveTextReplyModeInTransaction.mockImplementation(async (_tx, input) => input.mode);
+  mocks.saveTextReplyModeInTransaction.mockImplementation(async (_tx, input) => ({ mode: input.mode, keptWithTeam: input.mode === "always" ? 2 : 0 }));
 });
 
 afterEach(() => {
@@ -50,14 +50,14 @@ it("gives every member the business's Answer texts setting, and says who can cha
   expect(await (await GET(new Request(url))).json()).toEqual({ mode: "always", canEdit: false });
 });
 
-it("saves always or off as an owner or admin, and records who did", async () => {
+it("saves always or off as an owner or admin, records who did and says how many conversations stay with the team", async () => {
   const on = await PUT(put({ mode: "always" }));
   expect(on.status).toBe(200);
-  expect(await on.json()).toEqual({ mode: "always", canEdit: true });
+  expect(await on.json()).toEqual({ mode: "always", keptWithTeam: 2, canEdit: true });
   expect(mocks.withOperatorTransaction).toHaveBeenCalledWith(expect.any(Request), expect.any(Function), { minimumRole: "business_admin" });
   expect(mocks.saveTextReplyModeInTransaction).toHaveBeenCalledWith(tx, { businessId: "business", mode: "always", audit: { actorUserId: "operator" } });
 
-  expect(await (await PUT(put({ mode: "off" }))).json()).toEqual({ mode: "off", canEdit: true });
+  expect(await (await PUT(put({ mode: "off" }))).json()).toEqual({ mode: "off", keptWithTeam: 0, canEdit: true });
 });
 
 it("refuses a mode it doesn't know, or anything else", async () => {

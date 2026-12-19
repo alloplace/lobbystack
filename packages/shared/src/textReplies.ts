@@ -15,3 +15,43 @@ export function isTextReplyMode(value: unknown): value is TextReplyMode {
 /** What came of a text the reply job looked at, as text_reply_runs records it. */
 export const textReplyOutcomes = ["answered", "quiet", "passed_to_team", "failed"] as const;
 export type TextReplyOutcome = (typeof textReplyOutcomes)[number];
+
+/** How long after a text the reply job looks at it, so a burst of texts gets one reply. */
+export const TEXT_REPLY_DELAY_MS = 8_000;
+
+/** A text the job reaches later than this gets the team's alert instead of a late answer: the worker was behind. */
+export const TEXT_REPLY_MAX_AGE_MS = 10 * 60_000;
+
+/**
+ * How long the team can leave a text conversation it took over without a
+ * word before the receptionist answers the customer's next text (decision 6).
+ */
+export const TEXT_TEAM_QUIET_MS = 12 * 60 * 60_000;
+
+/** The most replies the receptionist sends (decision 14): per conversation in an hour and in a day, and per business in a day. */
+export const TEXT_REPLY_CAPS = { conversationHour: 20, conversationDay: 50, businessDay: 300 } as const;
+
+/** What the receptionist reads of a conversation: its latest messages, from this many days. */
+export const TEXT_REPLY_HISTORY = { messages: 20, days: 30 } as const;
+
+/** Why the receptionist didn't answer a text, as text_reply_runs.reason records it. */
+export const textReplyQuietReasons = [
+  "switched_off",
+  "mode_off",
+  "newer_text",
+  "stale",
+  "team_has_it",
+  "business_number",
+  "texter_number",
+  "media_only",
+  "cap_conversation_hour",
+  "cap_conversation_day",
+  "cap_business_day",
+  "loop_repeated",
+  "loop_fast",
+  "no_model",
+  "unreachable",
+  "replied_since",
+  "opted_out",
+] as const;
+export type TextReplyQuietReason = (typeof textReplyQuietReasons)[number];
