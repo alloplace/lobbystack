@@ -6,7 +6,7 @@ import { auditLogs, businessHours, outboxMessages, receptionistHours, type Datab
 import { apiReceptionistHoursSchema, apiReceptionistProfileSchema } from "@lobbystack/shared";
 
 import { infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, worker, type Seeded } from "../infoPackages/fixtures.testing";
-import { archiveReceptionistInTransaction } from "../receptionists";
+import { archiveReceptionistInTransaction, makeDefaultReceptionistInTransaction } from "../receptionists";
 import { PublicApiError } from "./errors";
 import { getReceptionistProfileForApi, listReceptionistsForApi, type ApiKeyCaller } from "./operations";
 import { deleteReceptionistHoursForApi, getReceptionistHoursForApi, replaceReceptionistHoursForApi } from "./receptionistHours";
@@ -114,6 +114,27 @@ describe.skipIf(!client)("a receptionist's own opening hours in the v1 API", () 
       // An archived receptionist's hours can still be read.
       expect(await api(tx, (context) => getReceptionistHoursForApi(context, caller, maple.leasingId))).toEqual({ own: false, hours: [] });
       expect(await tx.select().from(receptionistHours).where(eq(receptionistHours.businessId, maple.businessId))).toEqual([]);
+    });
+  });
+
+  it("keeps a receptionist's own week when it becomes the default, which answers with the business's hours meanwhile", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      await openWeekdays(tx, maple);
+      const caller = keyOf(maple);
+      await api(tx, (context) => replaceReceptionistHoursForApi(context, caller, maple.leasingId, { hours: [saturday, sunday] }));
+      await owner(tx, maple, (actor) => makeDefaultReceptionistInTransaction(tx, { ...actor, receptionistId: maple.leasingId }));
+
+      // The default answers for the business, so the API reads it the business's week, and shows no week of its own.
+      expect(await api(tx, (context) => getReceptionistHoursForApi(context, caller, maple.leasingId))).toEqual({ own: false, hours: weekdays });
+      expect((await api(tx, (context) => getReceptionistProfileForApi(context, caller, maple.leasingId))).hours).toBeNull();
+      const listed = await api(tx, (context) => listReceptionistsForApi(context, caller));
+      expect(listed.map((row) => apiReceptionistProfileSchema.parse(row).hours)).toEqual([null, null]);
+      expect(await refused(tx, (context) => replaceReceptionistHoursForApi(context, caller, maple.leasingId, { hours: [saturday] }))).toMatchObject({ status: 409, code: "conflict" });
+      // Its week stays saved, for when another receptionist becomes the default.
+      expect(await tx.select({ dayOfWeek: receptionistHours.dayOfWeek }).from(receptionistHours).where(eq(receptionistHours.receptionistId, maple.leasingId)).orderBy(receptionistHours.dayOfWeek)).toEqual([{ dayOfWeek: 0 }, { dayOfWeek: 6 }]);
+      await owner(tx, maple, (actor) => makeDefaultReceptionistInTransaction(tx, { ...actor, receptionistId: maple.mainId }));
+      expect(await api(tx, (context) => getReceptionistHoursForApi(context, caller, maple.leasingId))).toEqual({ own: true, hours: [sunday, saturday] });
     });
   });
 });

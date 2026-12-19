@@ -97,10 +97,11 @@ export function entryLinkUrl(origin: string, code: string): string {
   return `${origin}${entryLinkPath(code)}`;
 }
 
-/** Explains a refused QR link change in the dashboard's language. */
-export function entryLinkErrorMessage(error: unknown, t: Translate, locale: string): string {
+/** Explains a refused QR link change in the dashboard's language; `external` for a change to an external link, whose kind a limit names. */
+export function entryLinkErrorMessage(error: unknown, t: Translate, locale: string, link: { external: boolean } = { external: false }): string {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-  if (code === "entry_link_limit") return t("settings:qrCode.links.errors.limit", { max: new Intl.NumberFormat(intlLocale(resolveLocale(locale))).format(MAX_ENTRY_LINKS_PER_BUSINESS) });
+  // A link stays the kind it was made, so only a paused one of the same kind can take a new one's place.
+  if (code === "entry_link_limit") return t(link.external ? "settings:qrCode.links.errors.limitExternal" : "settings:qrCode.links.errors.limit", { max: new Intl.NumberFormat(intlLocale(resolveLocale(locale))).format(MAX_ENTRY_LINKS_PER_BUSINESS) });
   if (code === "entry_link_code_unavailable") return t("settings:qrCode.links.errors.codeUnavailable", {});
   if (code === "invalid_label") return t("settings:qrCode.links.errors.invalidLabel", { max: String(ENTRY_LINK_LABEL_MAX_LENGTH) });
   if (code === "external_url_own_site") return t("settings:qrCode.links.externalUrl.ownSite", {});
@@ -108,8 +109,16 @@ export function entryLinkErrorMessage(error: unknown, t: Translate, locale: stri
   return entryPointErrorMessage(error, t);
 }
 
+/** The dialog's field a refused change is about, which shows it there: its label, or an external link's web address. */
+export function entryLinkErrorField(error: unknown): "label" | "externalUrl" | undefined {
+  const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+  if (code === "invalid_label") return "label";
+  if (code === "external_url_own_site" || code === "invalid_external_url") return "externalUrl";
+  return undefined;
+}
+
 /** What an edit changes on a link: only the fields whose values differ, a web address once it's tidied as the server tidies it. */
-export function entryLinkPatch(editing: EntryLinkView, values: QrLinkValues): Partial<{ label: string; receptionistId: string; externalUrl: string }> {
+function entryLinkPatch(editing: EntryLinkView, values: QrLinkValues): Partial<{ label: string; receptionistId: string; externalUrl: string }> {
   return {
     ...(values.label !== editing.label ? { label: values.label } : {}),
     ...("receptionistId" in values && values.receptionistId !== editing.receptionistId ? { receptionistId: values.receptionistId } : {}),
@@ -374,7 +383,8 @@ export function QrLinksCard({ businessId, businessPageUrl, canManage, receptioni
 
       <QrLinkDialog
         editing={dialog?.editing ?? null}
-        error={save.error ? entryLinkErrorMessage(save.error, t, locale) : null}
+        error={save.error ? entryLinkErrorMessage(save.error, t, locale, { external: dialog?.external ?? false }) : null}
+        errorField={entryLinkErrorField(save.error)}
         external={dialog?.external ?? false}
         host={address.host}
         initialReceptionistId={filtered}

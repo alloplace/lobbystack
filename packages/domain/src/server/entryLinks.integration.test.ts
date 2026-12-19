@@ -168,7 +168,8 @@ describe.skipIf(!testUrl)("QR links, against PostgreSQL under RLS", () => {
       const chain = await seedChain(tx);
       await tx.execute(sql`insert into public.entry_links (business_id, receptionist_id, code) select ${chain.businessId}::uuid, ${chain.mainId}::uuid, 'zz' || lpad(n::text, 8, '0') from generate_series(1, ${MAX_ENTRY_LINKS_PER_BUSINESS}) as n`);
       const error = await owner(tx, chain, () => failure(tx, (inner) => createEntryLinkInTransaction(inner, { businessId: chain.businessId, actorUserId: chain.userId, link: { receptionistId: chain.mainId, label: "" } })));
-      expect(error).toMatchObject({ status: 409, code: "entry_link_limit" });
+      // A link stays the kind it was made, so the refusal says which paused ones can take its place.
+      expect(error).toMatchObject({ status: 409, code: "entry_link_limit", message: `A business can keep up to ${MAX_ENTRY_LINKS_PER_BUSINESS} QR links. Change a paused one of the same kind instead.` });
     });
   });
 

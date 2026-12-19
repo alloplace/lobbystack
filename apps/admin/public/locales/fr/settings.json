@@ -388,7 +388,8 @@
         "save": "Enregistrer"
       },
       "errors": {
-        "limit": "Votre entreprise a {{max}} liens QR, le maximum permis. Modifiez plutôt un lien en pause.",
+        "limit": "Votre entreprise a {{max}} liens QR, le maximum permis. Modifiez plutôt un lien en pause qui ouvre la page d'une réceptionniste.",
+        "limitExternal": "Votre entreprise a {{max}} liens QR, le maximum permis. Modifiez plutôt un lien externe en pause.",
         "codeUnavailable": "Un nouveau code n'a pas pu être créé pour le moment. Réessayez.",
         "invalidLabel": "Les libellés peuvent compter jusqu'à {{max}} caractères."
       },

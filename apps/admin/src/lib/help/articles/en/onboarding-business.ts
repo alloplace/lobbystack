@@ -82,7 +82,7 @@ const article: HelpArticle = {
   ],
   notes: [
     "The street address, postal code and country become your business's public page address. The page stays private until you publish it on the **Public profile** screen in **Settings**, where you can also add the city, the region and a second address line, and change the address later.",
-    "Where your receptionists are listings, the address also becomes your first listing's, under **Edit details** on the **AI agents** screen, so buyers hear it in that listing's chats and calls. Coming back to this step to fix the address fixes the listing's too, until you change the listing's address there. In Canada, a unit written before the street number with a dash, such as `1504-100 Sample Street`, is read as unit 1504 at number 100.",
+    "Where your receptionists are listings, the address also becomes your first listing's, under **Edit details** on the **AI agents** screen, so buyers hear it in that listing's chats and calls. Coming back to this step to fix the address fixes the listing's too, until someone changes or adds anything to the listing's location there, such as its city, what it says about the listing or its listing details. In Canada, a unit written before the street number with a dash, such as `1504-100 Sample Street`, is read as unit 1504 at number 100.",
     "The owner's name is kept with your business and shows only on this step.",
     "The business takes its time zone from the device you create it on, or UTC when the app doesn't recognize the device's time zone. If it's wrong, change **Business timezone** on the **AI settings** screen, because the receptionist uses it for your opening hours and the appointment times it offers.",
     "The address of your business's public page is made from the name you give the business when you create it, with a few random characters added when another business already uses that address. Renaming the business later doesn't change the address.",
@@ -107,6 +107,10 @@ const article: HelpArticle = {
     {
       question: "The step says \"We couldn't save that business right now. Please try again.\" What should I check?",
       answer: "Check your connection and select **Continue** again. If you joined a business someone else owns and it isn't set up yet, only its owners and admins can finish its setup, so ask one of them.",
+    },
+    {
+      question: "The step says a field \"has hidden characters, which pasted text can bring.\" What should I do?",
+      answer: "Some apps add characters you can't see, such as a direction mark, to text you copy from them, and the owner's name, the street address and the postal code can't keep them. The step marks the field it means. Delete what's in that field, type it again instead of pasting it, and select **Continue**. If the step says \"Check the owner's name and the address, then try again.\", type each of those fields again the same way.",
     },
     {
       question: "Why is the Continue button turned off?",

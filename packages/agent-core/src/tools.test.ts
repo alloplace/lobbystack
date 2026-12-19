@@ -243,6 +243,14 @@ describe("getBusinessHours", () => {
     expect(description(snapshot)).toBe("Get the business's weekly opening hours, upcoming closures, and whether it is open right now.");
   });
 
+  it("marks a receptionist's own hours in its answer, so the answer isn't spoken as the business's", async () => {
+    const at = new Date("2026-10-10T15:00:00Z");
+    expect(await hoursAt({ ...snapshot, ownHours: true }, at)).toMatchObject({ ownHours: true, openNow: true, configured: true });
+    expect(await hoursAt(snapshot, at)).not.toHaveProperty("ownHours");
+    // The mark goes with hours: a view without any keeps the business's wording.
+    expect(await hoursAt({ ...snapshot, ownHours: true, hours: [] }, at)).not.toHaveProperty("ownHours");
+  });
+
   it("keeps the rest of its answer", async () => {
     await expect(hoursAt(snapshot, new Date("2026-10-13T14:30:00Z"))).resolves.toEqual({
       timezone: "America/Toronto",

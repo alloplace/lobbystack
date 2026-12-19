@@ -31,6 +31,16 @@ describe("directToolAnswer", () => {
     ].join("\n"));
   });
 
+  it("states a receptionist's own hours as its own, and whether it is open now", () => {
+    expect(directToolAnswer(step({ toolName: "getBusinessHours", output: { ...hours, ownHours: true, openNow: false } }))).toBe([
+      "Your own opening hours (America/Toronto), not the business's. It is now Wednesday 2:15 PM, and you're closed right now.",
+      "Sunday: closed",
+      "Monday: 9:00 AM to 5:00 PM",
+      "Saturday: closed",
+      "Upcoming closures: Dec 24, 9:00 AM to Dec 27, 9:00 AM (Holidays).",
+    ].join("\n"));
+  });
+
   it("states that the business has no hours or services set", () => {
     expect(directToolAnswer(step({ toolName: "getBusinessHours", output: { ...hours, configured: false } }))).toMatch(/hasn't set its opening hours/);
     expect(directToolAnswer(step({ toolName: "getBusinessServices", output: { services: [] } }))).toMatch(/hasn't listed its services/);

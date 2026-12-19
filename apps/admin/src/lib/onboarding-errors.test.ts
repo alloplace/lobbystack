@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getSafeOnboardingErrorMessage } from "./onboarding-errors";
+import { getSafeOnboardingErrorMessage, refusedBusinessDetail } from "./onboarding-errors";
 
 const t = (key: string, options?: Record<string, unknown>): string => options ? `${key} ${JSON.stringify(options)}` : key;
 
@@ -59,5 +59,24 @@ describe("getSafeOnboardingErrorMessage", () => {
         "number.searchFailed",
       ),
     ).toBe("number.searchFailed");
+  });
+});
+
+// docs/features/onboarding.md#name-the-business: the first step marks the field the server refused.
+describe("refusedBusinessDetail", () => {
+  const refusal = (message: string, code = "invalid_business_details") => Object.assign(new Error(message), { status: 400, code });
+
+  it("names the owner's name, the street or the postal code the server refused", () => {
+    expect(refusedBusinessDetail(refusal("ownerName: Use the owner's real name."))).toBe("ownerName");
+    expect(refusedBusinessDetail(refusal("address.line1: Use a street address."))).toBe("line1");
+    expect(refusedBusinessDetail(refusal("address.postalCode: Use a postal code."))).toBe("postalCode");
+  });
+
+  it("names none for another field, a refusal without one, or another error", () => {
+    expect(refusedBusinessDetail(refusal("address.city: Use a city."))).toBeUndefined();
+    expect(refusedBusinessDetail(refusal("The business details aren't valid."))).toBeUndefined();
+    expect(refusedBusinessDetail(refusal("ownerName: Use the owner's real name.", "forbidden"))).toBeUndefined();
+    expect(refusedBusinessDetail(new Error("ownerName: Use the owner's real name."))).toBeUndefined();
+    expect(refusedBusinessDetail("ownerName: Use the owner's real name.")).toBeUndefined();
   });
 });

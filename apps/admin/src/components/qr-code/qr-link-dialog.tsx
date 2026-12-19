@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ENTRY_LINK_CODE_LENGTH, ENTRY_LINK_EXTERNAL_URL_MAX_LENGTH, ENTRY_LINK_LABEL_MAX_LENGTH, hostnamesOf, readExternalLinkUrl, type ExternalLinkUrlProblem } from "@lobbystack/shared";
@@ -29,18 +29,17 @@ function dashboardHostnames(host: string): string[] {
   return hostnamesOf([`https://${host}`, typeof window === "undefined" ? "" : window.location.origin]);
 }
 
-/** The web address an external link opens, which the owner types. */
-function ExternalUrlField({ id, value, onChange, problem, hint }: { id: string; value: string; onChange: (value: string) => void; problem: ExternalLinkUrlProblem | undefined; hint: string }) {
-  const { t, i18n } = useTranslation("settings");
-  const max = new Intl.NumberFormat(intlLocale(resolveLocale(i18n.resolvedLanguage, i18n.language))).format(ENTRY_LINK_EXTERNAL_URL_MAX_LENGTH);
+/** The web address an external link opens, which the owner types; `error` says why it can't be saved, from the dialog's check or the server's. */
+function ExternalUrlField({ id, value, onChange, error, hint }: { id: string; value: string; onChange: (value: string) => void; error: string | null; hint: string }) {
+  const { t } = useTranslation("settings");
   return (
-    <Field data-invalid={problem ? true : undefined}>
+    <Field data-invalid={error ? true : undefined}>
       <FieldContent>
         <FieldLabel htmlFor={id}>{t("qrCode.links.dialog.address")}</FieldLabel>
       </FieldContent>
       <Input
-        aria-describedby={problem ? `${id}-error ${id}-hint` : `${id}-hint`}
-        aria-invalid={problem ? true : undefined}
+        aria-describedby={error ? `${id}-error ${id}-hint` : `${id}-hint`}
+        aria-invalid={error ? true : undefined}
         autoCapitalize="none"
         autoComplete="off"
         dir="ltr"
@@ -52,7 +51,7 @@ function ExternalUrlField({ id, value, onChange, problem, hint }: { id: string; 
         type="url"
         value={value}
       />
-      {problem ? <FieldError id={`${id}-error`}>{t(`qrCode.links.externalUrl.${problem}`, { max })}</FieldError> : null}
+      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
       <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>
     </Field>
   );
@@ -73,17 +72,26 @@ type Props = {
   pending: boolean;
   /** Why the server refused the last save, in the dashboard's language. */
   error: string | null;
+  /** The field the server's refusal is about, which shows it in place of the form's alert. */
+  errorField?: "label" | "externalUrl" | undefined;
   save: (values: QrLinkValues) => void;
 };
 
-export function QrLinkDialog({ open, onOpenChange, external, editing, receptionists, initialReceptionistId, host, pending, error, save }: Props) {
-  const { t } = useTranslation("settings");
+export function QrLinkDialog({ open, onOpenChange, external, editing, receptionists, initialReceptionistId, host, pending, error, errorField, save }: Props) {
+  const { t, i18n } = useTranslation("settings");
   const ids = { label: useId(), address: useId() };
   const defaultId = receptionists.find((receptionist) => receptionist.isDefault)?.id ?? null;
   const [label, setLabel] = useState("");
   const [receptionistId, setReceptionistId] = useState<string | null>(null);
   const [url, setUrl] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  // Each save the dialog's own checks block, which then moves to the first field they mark, as a refusal of a field by the server does.
+  const [blocked, setBlocked] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  const fieldRefused = Boolean(error) && (errorField === "label" || (errorField === "externalUrl" && external));
+  useEffect(() => {
+    if (blocked || fieldRefused) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [blocked, fieldRefused]);
   // Fill the form afresh each time it opens.
   useEffect(() => {
     if (!open) return;
@@ -96,8 +104,11 @@ export function QrLinkDialog({ open, onOpenChange, external, editing, receptioni
   // A new link starts with the receptionist the list shows, else the default; the choices can arrive after the dialog opens.
   const chosen = receptionistId ?? initialReceptionistId ?? defaultId;
   const labelMissing = submitted && !label.trim();
+  const labelError = labelMissing ? t("qrCode.links.dialog.labelMissing") : errorField === "label" ? error : null;
   // The address is checked as the server checks it, once the form has been sent.
-  const urlProblem = external && submitted ? readExternalLinkUrl(url, { ownHosts: dashboardHostnames(host) }).problem : undefined;
+  const urlProblem: ExternalLinkUrlProblem | undefined = external && submitted ? readExternalLinkUrl(url, { ownHosts: dashboardHostnames(host) }).problem : undefined;
+  const max = new Intl.NumberFormat(intlLocale(resolveLocale(i18n.resolvedLanguage, i18n.language))).format(ENTRY_LINK_EXTERNAL_URL_MAX_LENGTH);
+  const urlError = urlProblem ? t(`qrCode.links.externalUrl.${urlProblem}`, { max }) : external && errorField === "externalUrl" ? error : null;
   const several = receptionists.length > 1;
   const defaultName = receptionists.find((receptionist) => receptionist.isDefault)?.name ?? "";
   const title = external ? (editing ? "editExternalTitle" : "newExternalTitle") : editing ? "editTitle" : "newTitle";
@@ -113,13 +124,18 @@ export function QrLinkDialog({ open, onOpenChange, external, editing, receptioni
         <form
           className="flex flex-col gap-6"
           noValidate
+          ref={form}
           onSubmit={(event) => {
             event.preventDefault();
             setSubmitted(true);
+            if (pending) return;
             const tidyLabel = label.replace(/\s+/g, " ").trim();
-            if (pending || !tidyLabel) return;
+            const urlRefused = external && Boolean(readExternalLinkUrl(url, { ownHosts: dashboardHostnames(host) }).problem);
+            if (!tidyLabel || urlRefused) {
+              setBlocked((count) => count + 1);
+              return;
+            }
             if (external) {
-              if (readExternalLinkUrl(url, { ownHosts: dashboardHostnames(host) }).problem) return;
               save({ label: tidyLabel, externalUrl: url.trim() });
             } else if (chosen) {
               save({ label: tidyLabel, receptionistId: chosen });
@@ -127,13 +143,13 @@ export function QrLinkDialog({ open, onOpenChange, external, editing, receptioni
           }}
         >
           <FieldGroup>
-            <Field data-invalid={labelMissing || undefined}>
+            <Field data-invalid={labelError ? true : undefined}>
               <FieldContent>
                 <FieldLabel htmlFor={ids.label}>{t("qrCode.links.dialog.label")}</FieldLabel>
               </FieldContent>
               <Input
-                aria-describedby={labelMissing ? `${ids.label}-error ${ids.label}-hint` : `${ids.label}-hint`}
-                aria-invalid={labelMissing || undefined}
+                aria-describedby={labelError ? `${ids.label}-error ${ids.label}-hint` : `${ids.label}-hint`}
+                aria-invalid={labelError ? true : undefined}
                 autoComplete="off"
                 id={ids.label}
                 maxLength={ENTRY_LINK_LABEL_MAX_LENGTH}
@@ -141,15 +157,15 @@ export function QrLinkDialog({ open, onOpenChange, external, editing, receptioni
                 placeholder={t("qrCode.links.dialog.labelPlaceholder")}
                 value={label}
               />
-              {labelMissing ? <FieldError id={`${ids.label}-error`}>{t("qrCode.links.dialog.labelMissing")}</FieldError> : null}
+              {labelError ? <FieldError id={`${ids.label}-error`}>{labelError}</FieldError> : null}
               <FieldDescription id={`${ids.label}-hint`}>{t("qrCode.links.dialog.labelHint")}</FieldDescription>
             </Field>
             {external ? (
               <ExternalUrlField
                 hint={editing ? t("qrCode.links.dialog.externalAddressHint", { address: `${host}/q/${editing.code}` }) : t("qrCode.links.dialog.externalAddressNewHint", { host })}
                 id={ids.address}
+                error={urlError}
                 onChange={setUrl}
-                problem={urlProblem}
                 value={url}
               />
             ) : (
@@ -182,7 +198,7 @@ export function QrLinkDialog({ open, onOpenChange, external, editing, receptioni
               </>
             )}
           </FieldGroup>
-          {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+          {error && !fieldRefused ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
           <DialogFooter>
             <Button disabled={pending} onClick={() => onOpenChange(false)} type="button" variant="outline">{t("qrCode.links.dialog.cancel")}</Button>
             <Button loading={pending} type="submit">{editing ? t("qrCode.links.dialog.save") : t("qrCode.links.dialog.create")}</Button>

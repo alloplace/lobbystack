@@ -296,6 +296,12 @@ describe("the owner's name and the address", () => {
     expect(await screen.findByText("businessName.ownerNameInvalid")).toBeTruthy();
     expect(screen.queryByText("businessName.submitFailed")).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
+    // The field it refused is marked, names the message, and takes the focus; the others aren't marked.
+    const owner = screen.getByRole("textbox", { name: "businessName.ownerLabel" });
+    expect(owner.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(owner.getAttribute("aria-describedby")!.split(" ")[0]!)?.textContent).toBe("businessName.ownerNameInvalid");
+    await waitFor(() => expect(document.activeElement).toBe(owner));
+    expect(screen.getByRole("textbox", { name: "businessName.streetLabel" }).getAttribute("aria-invalid")).toBeNull();
   });
 
   it("starts empty for a new business, even with an existing one active", async () => {

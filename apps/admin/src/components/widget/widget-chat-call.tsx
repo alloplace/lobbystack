@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import type { CallWebLink } from "@/lib/widget-call-web-links";
 import type { ChatPackageLink } from "@/lib/widget-package-links";
 
-import { useCallWindowLinks } from "./widget-call-links";
+import { receptionistSpeech, useCallWindowLinks } from "./widget-call-links";
 import { useCallTyping, type TypeIntoCall } from "./widget-call-typing";
 import { PackageLinkCards } from "./widget-message-body";
 import { captionTurns } from "./widget-voice";
@@ -56,7 +56,7 @@ export function VoiceButton({ className, businessSlug, visitorId, sessionToken, 
     if (status === "error") onStatusChange(voiceErrorMessage(errorKey));
   }, [errorKey, onStatusChange, status]);
 
-  const { links, webLinks } = useCallWindowLinks({ linksToken, live: status === "connected", backendAnswers });
+  const { links, webLinks } = useCallWindowLinks({ linksToken, live: status === "connected", backendAnswers, receptionistSpeech: receptionistSpeech(transcript) });
   const typeIntoCall = useCallTyping({ typingToken, live: status === "connected", addTypedTurn });
 
   useEffect(() => {

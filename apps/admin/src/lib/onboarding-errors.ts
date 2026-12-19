@@ -20,6 +20,16 @@ const refusedDetailKeys = new Map([
   ["address.postalCode", "businessName.postalCodeInvalid"],
 ]);
 
+/** The first step's field the server refused, by the name its refusal starts with, such as "ownerName: Use plain text.". */
+export type RefusedBusinessDetail = "ownerName" | "line1" | "postalCode";
+const refusedDetailFields = new Map<string, RefusedBusinessDetail>([["ownerName", "ownerName"], ["address.line1", "line1"], ["address.postalCode", "postalCode"]]);
+
+/** The field a refusal of the first step's details names, for the step to mark; undefined for any other refusal. */
+export function refusedBusinessDetail(error: unknown): RefusedBusinessDetail | undefined {
+  const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+  return code === "invalid_business_details" ? refusedDetailFields.get(getErrorText(error).split(":")[0] ?? "") : undefined;
+}
+
 /** The account's business allowance as GET /api/businesses gives it: the most it may own, and whether a higher plan on one of its businesses allows more. */
 type BusinessAllowance = { max: number; upgrade?: boolean | undefined };
 

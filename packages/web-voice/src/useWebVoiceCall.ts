@@ -161,7 +161,10 @@ export function readSessionClosedReason(data: unknown): string | undefined {
  * Whether a data channel message is GPT-Live's event for an answer the
  * backend added to the call, such as one that showed a package's download
  * link: the website chat then reads the call's links again. Only the event's
- * type is read, never the answer.
+ * type is read, never the answer. The event acknowledges the worker's
+ * command, and on a 12-19 call the window didn't seem to get it, so the
+ * website chat also reads the links as the receptionist speaks
+ * (apps/admin/src/components/widget/widget-call-links.ts).
  */
 export function isBackendAnswer(data: unknown): boolean {
   if (typeof data !== "string" || !data.includes("session.commentary.appended")) return false;

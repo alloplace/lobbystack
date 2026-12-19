@@ -114,6 +114,22 @@ describe("v1 contract", () => {
     expect(committed, "Run pnpm api:openapi to regenerate mintlify/api-reference/openapi.json.").toEqual(JSON.parse(JSON.stringify(generated)));
   });
 
+  // The scope table of mintlify/api/authentication.mdx and its French and Spanish copies.
+  it("lists every operation under its scope in each language's scope table", () => {
+    const expected = new Map<string, string[]>();
+    for (const operation of Object.values(apiOperations) as ApiOperation[]) {
+      if (operation.scope) expected.set(operation.scope, [...(expected.get(operation.scope) ?? []), `${operation.method} ${operation.path}`]);
+    }
+    for (const page of ["mintlify/api/authentication.mdx", "mintlify/fr/api/authentication.mdx", "mintlify/es/api/authentication.mdx"]) {
+      const rows = new Map(readFileSync(`${repositoryRoot}${page}`, "utf8").split("\n").flatMap((line) => {
+        const row = /^\| `([a-z_]+:[a-z]+)` \| (.+) \|$/.exec(line);
+        return row ? [[row[1]!, [...row[2]!.matchAll(/`(GET|POST|PUT|PATCH|DELETE) (\/[^`]*)`/g)].map((match) => `${match[1]} ${match[2]}`).sort()] as const] : [];
+      }));
+      expect([...rows.keys()].sort(), page).toEqual([...expected.keys()].sort());
+      for (const [scope, operations] of expected) expect(rows.get(scope), `${page}: ${scope}`).toEqual([...operations].sort());
+    }
+  });
+
   it("titles the document with the deployment's name and names no product in its descriptions", () => {
     const document = buildOpenApiDocument({ serverUrl: "https://demo.alloplace.com/api/v1", appName: "AlloPlace" }) as { info: { title: string } };
     expect(document.info.title).toBe("AlloPlace API");
