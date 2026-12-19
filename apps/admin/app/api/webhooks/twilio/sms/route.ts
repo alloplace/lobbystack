@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { twilioSmsInboundSchema } from "@lobbystack/contracts";
 import { isSharedSmsSender, receiveInboundSms, receiveSharedSenderSms } from "@lobbystack/domain";
+import { isTextRepliesEnabled } from "@lobbystack/shared";
 import { resolveTwilioWebhookUrl, validateTwilioSignature } from "@lobbystack/providers/twilio/webhookSecurity";
 import { getAppDatabase } from "@/lib/api-helpers";
 import { createWorkerDomainContext } from "@/lib/domain-context";
@@ -58,6 +59,8 @@ export async function POST(request: Request) {
       to: body.To,
       body: body.Body,
       payload: { From: body.From, To: body.To, Body: body.Body, MessageSid: providerMessageId, ...(body.NumMedia !== undefined ? { NumMedia: body.NumMedia } : {}), ...(body.OptOutType ? { OptOutType: body.OptOutType } : {}) },
+      // With AI_TEXT_REPLIES_ENABLED on, a business that answers texts gets the receptionist's reply instead of the alert.
+      textReplies: isTextRepliesEnabled(process.env),
     });
     return twiml();
   } catch (error) {
