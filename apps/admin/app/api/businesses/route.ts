@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { attributeBusiness, createBusiness, deleteBusiness, ianaTimeZone, listUserBusinessesWithAllowance, updateBusiness, type BusinessDeletion } from "@lobbystack/domain";
+import { attributeBusiness, createBusiness, deleteBusiness, ianaTimeZone, listUserBusinessesWithAllowance, requireBusinessDetails, updateBusiness, type BusinessDeletion } from "@lobbystack/domain";
+import type { BusinessDetails } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 import { asApiResponse, businessIdFromRequest, getAppDatabase, jsonError, readJson, requireApiSession, requireOperatorBusiness } from "@/lib/api-helpers";
 import { createDomainContext } from "@/lib/domain-context";
@@ -21,19 +22,28 @@ export async function GET(request: Request) {
   }
 }
 
+/**
+ * The owner's name and the address the first onboarding step sends, checked,
+ * or undefined when it sends neither, as every other caller does.
+ */
+function detailsFrom(body: { ownerName?: unknown; address?: unknown }): BusinessDetails | undefined {
+  return body.ownerName === undefined && body.address === undefined ? undefined : requireBusinessDetails({ ownerName: body.ownerName, address: body.address });
+}
+
 export async function POST(request: Request) {
   try {
     const session = await requireApiSession(request);
-    const body = await readJson(request) as { name?: string; slug?: string; timezone?: string; businessType?: string; referralCode?: unknown };
+    const body = await readJson(request) as { name?: string; slug?: string; timezone?: string; businessType?: string; referralCode?: unknown; ownerName?: unknown; address?: unknown };
     if (!body.name || !body.timezone || !body.businessType) {
       return jsonError("name, timezone, and businessType are required.", 400);
     }
     if (body.slug !== undefined && (typeof body.slug !== "string" || !body.slug.trim())) {
       return jsonError("slug must be a nonempty string when supplied.", 400);
     }
+    const details = detailsFrom(body);
     const context = createDomainContext();
     // The browser names the zone and the server's time zone data may not know it; owners can change it in AI settings.
-    const created = await createBusiness(context, { userId: session.user.id, name: body.name, ...(body.slug !== undefined ? { slug: body.slug } : {}), timezone: ianaTimeZone(body.timezone) ?? "UTC", businessType: body.businessType });
+    const created = await createBusiness(context, { userId: session.user.id, name: body.name, ...(body.slug !== undefined ? { slug: body.slug } : {}), timezone: ianaTimeZone(body.timezone) ?? "UTC", businessType: body.businessType, ...(details ? { details } : {}) });
     // Attribute at creation, before the plan step can take a payment, so the
     // referrer earns commission on the first order too.
     if (typeof body.referralCode === "string" && body.referralCode) {
@@ -48,8 +58,9 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const { session, businessId } = await requireOperatorBusiness(request);
-    const body = await readJson(request) as { name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null };
-    await updateBusiness(createDomainContext(), { ...body, userId: session.user.id, businessId });
+    const { ownerName, address, ...body } = (await readJson(request) ?? {}) as { name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; ownerName?: unknown; address?: unknown };
+    const details = detailsFrom({ ownerName, address });
+    await updateBusiness(createDomainContext(), { ...body, ...(details ? { details } : {}), userId: session.user.id, businessId });
     return NextResponse.json({ ok: true });
   } catch (error) { return asApiResponse(error); }
 }

@@ -4,9 +4,10 @@ import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { enqueueOutbox, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { apiKeys, auditLogs, businessInvitations, businessMemberships, businesses, calendarConnections, receptionistProfiles, staff, users, webhookEndpoints } from "@lobbystack/db";
-import { accountBusinessCap, brandAccountLimits, currentBrand, defaultAppointmentChangePolicy, defaultReceptionistName, highestBusinessCap, isRuntimeLocale, normalizeAuthEmail, parseDeploymentMode, receptionistsAreListings, runtimeLocales, type BillingAccounts, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared";
+import { accountBusinessCap, brandAccountLimits, currentBrand, defaultAppointmentChangePolicy, defaultReceptionistName, highestBusinessCap, isRuntimeLocale, normalizeAuthEmail, parseDeploymentMode, receptionistsAreListings, runtimeLocales, type BillingAccounts, type BusinessDetails, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
+import { saveBusinessDetailsInTransaction } from "./businessDetails";
 import { disconnectCalendarInTransaction } from "./calendar";
 import type { DomainContext } from "./context";
 import { onboardingStageAfterName } from "./onboarding";
@@ -26,6 +27,8 @@ export type CreateBusinessInput = {
   businessCaps?: BillingAccounts;
   /** Whether its receptionists are listings (insertBusinessInTransaction); the brand's when left out. */
   listings?: boolean;
+  /** The owner's name and the address the first onboarding step asks for, checked (requireBusinessDetails). */
+  details?: BusinessDetails | undefined;
 };
 
 function cleanSlug(slug: string): string {
@@ -148,9 +151,10 @@ function requireRuntimeLocale(value: unknown): RuntimeLocale {
 
 /**
  * Creates a business for the person naming it in the dashboard, as its owner,
- * and makes it their active one. Its onboarding goes on from the name: to the
- * plan step where the deployment has one, else to the website step, and the
- * answer says which (onboardingStageAfterName).
+ * with the owner's name and the address they gave, and makes it their active
+ * one. Its onboarding goes on from the name: to the plan step where the
+ * deployment has one, else to the website step, and the answer says which
+ * (onboardingStageAfterName).
  */
 export async function createBusiness(
   context: DomainContext,
@@ -168,6 +172,7 @@ export async function createBusiness(
   }, async (tx) => {
     await assertBusinessAllowanceInTransaction(tx, { userId: input.userId, deploymentMode: input.deploymentMode, caps: input.businessCaps });
     const created = await insertBusinessInTransaction(tx, { businessId, userId: input.userId, name: input.name, slug: input.slug, timezone, businessType: input.businessType, deploymentMode: input.deploymentMode, onboardingStage, listings: input.listings });
+    if (input.details) await saveBusinessDetailsInTransaction(tx, { businessId, details: input.details, actorUserId: input.userId, listings: input.listings });
     await tx.update(users).set({ activeBusinessId: businessId, updatedAt: new Date() }).where(eq(users.id, input.userId));
     return { ...created, onboardingStage };
   });
@@ -296,7 +301,7 @@ export async function listUserBusinessesWithAllowance(db: Database, userId: stri
 
 export async function updateBusiness(
   context: DomainContext,
-  input: { userId: string; businessId: string; name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null },
+  input: { userId: string; businessId: string; name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; details?: BusinessDetails | undefined; listings?: boolean | undefined },
 ): Promise<void> {
   await withBusinessTransaction(context.db, { ...input, actorType: "operator" }, async (tx) => {
     await requireBusinessAdmin(tx, input);
@@ -312,15 +317,25 @@ export function operatorAudit(userId: string): BusinessChangeAudit {
   return { actorUserId: userId, payload: { actor: "operator" } };
 }
 
-/** Updates basic business fields and refreshes the receptionist's snapshot. Callers authorize first. */
+/**
+ * Updates basic business fields and refreshes the receptionist's snapshot, and
+ * saves the first onboarding step's details when they're sent, with the
+ * address as the first listing's where receptionists are listings (`listings`,
+ * the brand's by default; saveBusinessDetailsInTransaction). Callers
+ * authorize first.
+ */
 export async function updateBusinessInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; audit?: BusinessChangeAudit },
+  input: { businessId: string; name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; details?: BusinessDetails | undefined; listings?: boolean | undefined; audit?: BusinessChangeAudit },
 ): Promise<void> {
   const timezone = input.timezone === undefined ? undefined : requireIanaTimeZone(input.timezone);
   const defaultLocale = input.defaultLocale === undefined ? undefined : requireRuntimeLocale(input.defaultLocale);
   const values = { ...(input.name !== undefined ? { name: input.name.trim() } : {}), ...(timezone !== undefined ? { timezone } : {}), ...(input.businessType !== undefined ? { businessType: input.businessType.trim() } : {}), ...(defaultLocale !== undefined ? { defaultLocale } : {}), ...(input.websiteUrl !== undefined ? { websiteUrl: input.websiteUrl } : {}), updatedAt: new Date() };
-  if (Object.keys(values).length === 1) throw new Error("At least one business field is required.");
+  if (Object.keys(values).length === 1 && !input.details) throw new Error("At least one business field is required.");
+  // The receptionist doesn't know the owner's name. The page's address reaches it only while the page is published,
+  // and the listing's location when the step copies it: both saves queue their own snapshot refresh.
+  if (input.details) await saveBusinessDetailsInTransaction(tx, { businessId: input.businessId, details: input.details, actorUserId: input.audit?.actorUserId ?? null, listings: input.listings });
+  if (Object.keys(values).length === 1) return;
   // The language before this change, read under the row's lock, so a change made at the same time reads this one's.
   const before = defaultLocale === undefined ? undefined : (await tx.select({ defaultLocale: businesses.defaultLocale }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1).for("update"))[0];
   const [business] = await tx.update(businesses).set(values).where(eq(businesses.id, input.businessId)).returning({ id: businesses.id });

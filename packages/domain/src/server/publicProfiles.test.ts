@@ -20,7 +20,7 @@ function rows(overrides: Partial<PublicProfileRows> = {}, profile: Partial<Publi
       businessId: "b1", published: true, publishedAt: now, category: "Dental clinic", description: "Family dental clinic.",
       addressLine1: "418 Larkspur Street", addressLine2: null, city: "Vancouver", region: "BC", postalCode: "V5T 1A1", countryCode: "CA",
       publicEmail: "hello@acmedental.example", showPhone: true, showHours: true, showServices: true, showMap: true, widgetKeyId: "k1", widgetMode: "chat",
-      createdAt: now, updatedAt: now, ...profile,
+      settingsSaved: true, createdAt: now, updatedAt: now, ...profile,
     },
     receptionist: { bookingMode: "instant", transferMode: "on_request", transferNumber: "+16045550199" },
     receptionists: [frontDesk],

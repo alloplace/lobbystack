@@ -235,21 +235,38 @@ export async function deleteReceptionistLocationInTransaction(
   return true;
 }
 
+/** The address the first sign-up step saves (fork PR #311): a street line, a postal code and a country. */
+export type SignUpAddress = { line1?: string | null; postalCode?: string | null; countryCode?: string | null };
+
+/**
+ * Whether a location is still just what the sign-up copy made of an address
+ * (locationFromSignUpAddress): no part of it changed since, and nothing was
+ * added to it, such as a city, a summary or a listing's details.
+ */
+function isSignUpCopy(location: ReceptionistLocationFields, address: SignUpAddress | null | undefined): boolean {
+  const copy = address ? locationFromSignUpAddress(address) : null;
+  return copy !== null && RECEPTIONIST_LOCATION_FIELDS.every((field) => (location[field] ?? null) === (copy[field] ?? null));
+}
+
 /**
  * Where receptionists are listings (`listings`, the brand's by default), the
  * address typed on the first sign-up step, which fork PR #311 saves as the
  * business page's (a street line, a postal code and a country), becomes the
  * first listing's own location too (decision 4), so no listing borrows the
  * business address; from then on each is edited on its own. Only into the
- * default receptionist, and only while it has no location. Parts the location
- * rules refuse are left out, and an address with no place left copies
- * nothing, so the step never fails on it (locationFromSignUpAddress). Whether
- * it saved a location. Fork PR #311 calls it after saving the address; until
- * that PR is on this branch, nothing does.
+ * default receptionist, and only while it has no location, or while its
+ * location is still the copy of the address the step saved before
+ * (`previous`), so going back to the step to fix the address fixes the
+ * listing's too; a location someone changed since stays as it is. Parts the
+ * location rules refuse are left out, and an address with no place left
+ * copies nothing, so the step never fails on it (locationFromSignUpAddress):
+ * clearing the step's address leaves the listing's, since a listing keeps
+ * its address. Whether it saved a change. The first step calls it after
+ * saving the address (saveBusinessDetailsInTransaction).
  */
 export async function copySignUpAddressToFirstListingInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; actorUserId: string | null; address: { line1?: string | null; postalCode?: string | null; countryCode?: string | null }; listings?: boolean },
+  input: { businessId: string; actorUserId: string | null; address: SignUpAddress; previous?: SignUpAddress | null | undefined; listings?: boolean },
 ): Promise<boolean> {
   if (!(input.listings ?? receptionistsAreListings())) return false;
   const location = locationFromSignUpAddress(input.address);
@@ -260,12 +277,10 @@ export async function copySignUpAddressToFirstListingInTransaction(
     .limit(1)
     .for("update");
   if (!first) return false;
-  const [kept] = await tx.select({ receptionistId: receptionistLocations.receptionistId }).from(receptionistLocations)
-    .where(and(eq(receptionistLocations.businessId, input.businessId), eq(receptionistLocations.receptionistId, first.id)))
-    .limit(1);
-  if (kept) return false;
-  await saveReceptionistLocationInTransaction(tx, { businessId: input.businessId, actorUserId: input.actorUserId, receptionistId: first.id, patch: location });
-  return true;
+  const kept = await loadReceptionistLocationInTransaction(tx, { businessId: input.businessId, receptionistId: first.id });
+  if (kept && !isSignUpCopy(kept, input.previous)) return false;
+  const saved = await saveReceptionistLocationInTransaction(tx, { businessId: input.businessId, actorUserId: input.actorUserId, receptionistId: first.id, patch: location });
+  return saved.created || saved.fields.length > 0;
 }
 
 /**

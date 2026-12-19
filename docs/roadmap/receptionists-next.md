@@ -17,7 +17,7 @@ Since fork PR #129 a business can have several receptionists, each with its own 
 
 ## Listings on RealInfoBot
 
-Phase 2 of the locations design of 2026-12-16, built on `develop/locations` by fork PR #316 ([listings](../features/receptionists.md#make-each-receptionist-a-listing)); what's left of it is calling the sign-up copy from fork PR #311's step, with its words, once that PR reaches this line ([open items](../project/open-items.md)). One new setting in each brand's `brand.json`, receptionists are listings, on for RealInfoBot and off for every other brand, changes only words and rules, never the table, the API or the screens:
+Phase 2 of the locations design of 2026-12-16, built on `develop/locations` by fork PR #316 ([listings](../features/receptionists.md#make-each-receptionist-a-listing)); its last part, calling the sign-up copy from fork PR #311's step, with the step's listing words, came with that pull request's merge into `develop/locations` on 2026-12-19. One new setting in each brand's `brand.json`, receptionists are listings, on for RealInfoBot and off for every other brand, changes only words and rules, never the table, the API or the screens:
 
 - **Words:** **Listing address** and **About this listing** in the dialog and the help pages, and **No address** in the AI agents table for a listing without one.
 - **A listing needs its address:** it can't be saved without a street, a city or a postal code, and no listing borrows the business page's address, so one without a location gives none and a business page whose default listing has none shows none.

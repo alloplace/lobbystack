@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { auditLogs, businesses, businessHours, businessMemberships, businessPublicProfiles, closures, enqueueOutbox, phoneNumbers, receptionistProfiles, services, widgetKeys, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isReceptionistHandle, listingDetailsOf, locationAddress, locationPlace, normalizeBookingMode, receptionistsAreListings, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale, type SnapshotListingDetails } from "@lobbystack/shared";
+import { isReceptionistHandle, listingDetailsOf, locationAddress, locationPlace, normalizeBookingMode, receptionistsAreListings, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type OnboardingAddress, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale, type SnapshotListingDetails } from "@lobbystack/shared";
 
 import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
@@ -110,7 +110,7 @@ function defaultProfileRow(businessId: string): ProfileRow {
     businessId, published: false, publishedAt: null, category: null, description: null,
     addressLine1: null, addressLine2: null, city: null, region: null, postalCode: null, countryCode: null,
     publicEmail: null, showPhone: true, showHours: true, showServices: true, showMap: true, widgetKeyId: null, widgetMode: "chat",
-    createdAt: now, updatedAt: now,
+    settingsSaved: false, createdAt: now, updatedAt: now,
   };
 }
 
@@ -271,8 +271,9 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   // The receptionist's own number, newest first as the business snapshot chooses it.
   const numbers = await tx.select({ e164: phoneNumbers.e164, receptionistId: phoneNumbers.receptionistId }).from(phoneNumbers).where(and(eq(phoneNumbers.businessId, businessId), eq(phoneNumbers.status, "active"), eq(phoneNumbers.voiceEnabled, true))).orderBy(desc(phoneNumbers.createdAt), asc(phoneNumbers.id));
   const phone = pageNumber(numbers, receptionists, pageReceptionistId);
-  // A page that was never saved previews with the defaults its settings tab offers.
-  const profileRow = profile ?? { ...defaultProfileRow(businessId), description: summaryDescription(business), widgetKeyId: (await profileWidgetKeyOptions(tx, businessId))[0]?.id ?? null };
+  // A page that was never saved previews with the defaults its settings tab
+  // offers, and with the address the first onboarding step kept, if any.
+  const profileRow = profile?.settingsSaved ? profile : { ...(profile ?? defaultProfileRow(businessId)), description: summaryDescription(business), widgetKeyId: (await profileWidgetKeyOptions(tx, businessId))[0]?.id ?? null };
   const widgetKey = profileRow.widgetKeyId
     ? (await tx.select({ keyValue: widgetKeys.keyValue, status: widgetKeys.status }).from(widgetKeys).where(and(eq(widgetKeys.id, profileRow.widgetKeyId), eq(widgetKeys.businessId, businessId))).limit(1))[0] ?? null
     : null;
@@ -500,9 +501,9 @@ async function profileWidgetKeyOptions(tx: DatabaseTransaction, businessId: stri
  * The page settings for the dashboard and the API. A business that never
  * saved them gets the defaults: unpublished, every section shown, the
  * receptionist's summary as the description when AI or a person wrote one,
- * and the most recently used widget. lock holds the business's page saves
- * and its saved row until the transaction ends, for a change made from these
- * settings.
+ * and the most recently used widget, with the address the first onboarding
+ * step kept, if any. lock holds the business's page saves and its saved row
+ * until the transaction ends, for a change made from these settings.
  */
 export async function getBusinessPublicProfileSettings(tx: DatabaseTransaction, input: { businessId: string; lock?: boolean }): Promise<PublicProfileSettingsView> {
   // The save lock comes before the row's, in the order a save takes them.
@@ -518,23 +519,25 @@ export async function getBusinessPublicProfileSettings(tx: DatabaseTransaction, 
     .where(and(eq(receptionistProfiles.businessId, input.businessId), eq(receptionistProfiles.isDefault, true))).limit(1);
   const own = defaultReceptionist ? await loadReceptionistLocationInTransaction(tx, { businessId: input.businessId, receptionistId: defaultReceptionist.id }) : null;
   const ownPlace = own ? locationPlace(locationAddress(own)) : null;
+  // A row the first onboarding step made keeps only the address: the rest is still the defaults.
+  const saved = row.settingsSaved;
   return {
-    saved: Boolean(profile),
+    saved,
     slug: business.slug,
     businessName: business.name,
     publishedAt: row.publishedAt?.toISOString() ?? null,
-    updatedAt: profile ? row.updatedAt.toISOString() : null,
+    updatedAt: saved ? row.updatedAt.toISOString() : null,
     settings: {
       published: row.published,
       category: row.category,
-      description: profile ? row.description : summaryDescription(receptionist),
+      description: saved ? row.description : summaryDescription(receptionist),
       address: addressOf(row),
       publicEmail: row.publicEmail,
       showPhone: row.showPhone,
       showHours: row.showHours,
       showServices: row.showServices,
       showMap: row.showMap,
-      widgetKeyId: profile ? row.widgetKeyId : keys[0]?.id ?? null,
+      widgetKeyId: saved ? row.widgetKeyId : keys[0]?.id ?? null,
       widgetMode: row.widgetMode === "talk" ? "talk" : "chat",
     },
     widgetKeys: keys,
@@ -595,6 +598,7 @@ export async function savePublicProfileInTransaction(tx: DatabaseTransaction, in
     showMap: settings.showMap,
     widgetKeyId: settings.widgetKeyId,
     widgetMode: settings.widgetMode,
+    settingsSaved: true,
     updatedAt: now,
     ...(settings.published && !wasPublished ? { publishedAt: now } : {}),
   };
@@ -618,6 +622,38 @@ type PageAddressColumns = Pick<typeof businessPublicProfiles.$inferSelect, "addr
 /** Whether a save changes any part of the page's address. */
 function addressChanged(before: PageAddressColumns, after: PageAddressColumns): boolean {
   return (["addressLine1", "addressLine2", "city", "region", "postalCode", "countryCode"] as const).some((column) => (before[column] ?? null) !== (after[column] ?? null));
+}
+
+/**
+ * Keeps the street, the postal code and the country the first onboarding step
+ * asks for as the page's address, and leaves the rest of the page as it is.
+ * The page stays unpublished, and a row this makes keeps the defaults of a page
+ * that was never saved (settings_saved false) until an owner or the API saves
+ * its settings. The city, the region and the second line stay as they were.
+ * A page already published gives its address to the receptionists without a
+ * location of their own, so a change to it refreshes the snapshot, as a save
+ * of the page's settings does. The three parts as they were before, or null
+ * when the page had no row. Callers authorize first.
+ */
+export async function saveOnboardingAddressInTransaction(tx: DatabaseTransaction, input: { businessId: string; address: OnboardingAddress }): Promise<OnboardingAddress | null> {
+  await lockPublicProfileSaves(tx, input.businessId);
+  const [previous] = await tx.select({
+    published: businessPublicProfiles.published,
+    addressLine1: businessPublicProfiles.addressLine1,
+    addressLine2: businessPublicProfiles.addressLine2,
+    city: businessPublicProfiles.city,
+    region: businessPublicProfiles.region,
+    postalCode: businessPublicProfiles.postalCode,
+    countryCode: businessPublicProfiles.countryCode,
+  }).from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, input.businessId)).limit(1);
+  const now = new Date();
+  const values = { addressLine1: input.address.line1, postalCode: input.address.postalCode, countryCode: input.address.countryCode, updatedAt: now };
+  await tx.insert(businessPublicProfiles).values({ businessId: input.businessId, ...values, settingsSaved: false }).onConflictDoUpdate({ target: businessPublicProfiles.businessId, set: values });
+  if (previous?.published && addressChanged(previous, { ...previous, ...values })) {
+    const reason = "public_profile_address_changed";
+    await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId: input.businessId, aggregateType: "business", aggregateId: input.businessId, dedupeKey: `snapshot:${input.businessId}:${reason}:${now.getTime()}`, payload: { businessId: input.businessId, reason } });
+  }
+  return previous ? { line1: previous.addressLine1, postalCode: previous.postalCode, countryCode: previous.countryCode } : null;
 }
 
 /** Saves the page settings, for an owner or admin of the business. */
