@@ -27,6 +27,7 @@ export * from "./booking";
 export * from "./businessActivity";
 export * from "./businessCancellation";
 export * from "./businessDeletion";
+export * from "./businessDetails";
 export * from "./businessHours";
 export * from "./businessSummary";
 export * from "./calendar";

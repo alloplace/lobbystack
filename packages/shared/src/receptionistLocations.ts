@@ -319,14 +319,18 @@ export function listingAddressIssue(location: ReceptionistLocationFields | null)
 /**
  * The street line typed on the first sign-up step (fork PR #311) as a
  * location's unit, street number and street name: "100 Sample Street" is
- * number 100 on Sample Street, "100, rue Sample" number 100 on rue Sample, and
- * "1504-100 Sample Street", as Canada Post writes a unit, unit 1504 at number
- * 100. A line without a number in front, or a number alone, is all street name.
+ * number 100 on Sample Street, "100, rue Sample" number 100 on rue Sample.
+ * Two numbers joined by a dash are a unit and its number only in Canada,
+ * where Canada Post writes a unit that way: "1504-100 Sample Street" is unit
+ * 1504 at number 100. Elsewhere they're one street number, as in a Queens
+ * address in New York ("123-45 Main Street" is number 123-45). A line
+ * without a number in front, or a number alone, is all street name.
  */
-export function streetLineParts(line: string): Pick<ReceptionistLocationFields, "unitNumber" | "streetNumber" | "streetName"> {
+export function streetLineParts(line: string, countryCode: string | null): Pick<ReceptionistLocationFields, "unitNumber" | "streetNumber" | "streetName"> {
   const trimmed = line.trim();
   const match = /^(?:(\d+[A-Za-z]?)-)?(\d+[A-Za-z]?),?\s+(\S.*)$/.exec(trimmed);
   if (!match) return { unitNumber: null, streetNumber: null, streetName: trimmed || null };
+  if (match[1] && countryCode?.toUpperCase() !== "CA") return { unitNumber: null, streetNumber: `${match[1]}-${match[2]!}`, streetName: match[3]! };
   return { unitNumber: match[1] ?? null, streetNumber: match[2]!, streetName: match[3]! };
 }
 
@@ -345,7 +349,7 @@ export function locationFromSignUpAddress(address: { line1?: string | null; post
   };
   const country = countryCode.safeParse(address.countryCode ?? "");
   if (!country.success) return null;
-  const street = streetLineParts(address.line1 ?? "");
+  const street = streetLineParts(address.line1 ?? "", country.data);
   const streetName = clean("streetName", street.streetName);
   let fields: ReceptionistLocationFields = {
     unitNumber: streetName ? clean("unitNumber", street.unitNumber) : null,

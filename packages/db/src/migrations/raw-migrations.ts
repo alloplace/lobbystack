@@ -179,6 +179,7 @@ export const SCHEMA_MIGRATIONS = [
   "0173_info_package_chat_links.sql",
   "0174_info_package_call_links.sql",
   "0175_info_package_send_again.sql",
+  "0176_onboarding_business_details.sql",
   "0178_receptionist_locations.sql",
   "0179_business_address_snapshot_refresh.sql",
   "0180_listings_snapshot_refresh.sql",
