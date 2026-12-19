@@ -14,15 +14,20 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useTelemetry } from "@/components/product-analytics";
+import { RequiredMark, RequiredNote } from "@/components/required-mark";
 import { recordPendingOnboardingBusiness } from "@/lib/onboarding-analytics";
 import { onboardingStagePath } from "@/lib/onboarding-steps";
 
+import { BusinessDetailsFields, useBusinessDetails, type SavedBusinessDetails } from "./onboarding-business-details";
+
 /**
- * The name step. The plan step follows it where the deployment has one
- * (planStep), else the website step: the server's answer says which, and
- * planStep is only what to expect while it's awaited.
+ * The name step, with the owner's name and the address under the name. The
+ * plan step follows it where the deployment has one (planStep), else the
+ * website step: the server's answer says which, and planStep is only what to
+ * expect while it's awaited. saved holds the details of the business the step
+ * shows again, and is null for one still to be made.
  */
-export function OnboardingBusinessSurface({ createNew = false, planStep = false }: { createNew?: boolean; planStep?: boolean }) {
+export function OnboardingBusinessSurface({ createNew = false, planStep = false, saved = null }: { createNew?: boolean; planStep?: boolean; saved?: SavedBusinessDetails | null }) {
   const { t } = useTranslation("onboarding");
   const { navigate, navigating, prefetch } = useStepNavigation();
   const telemetry = useTelemetry();
@@ -30,6 +35,7 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false 
   // Hydration resets the field, so keep what someone typed before the page finished loading.
   const [name, setName] = useState(() => typeof document === "undefined" ? "" : (document.getElementById("onboarding-business-name") as HTMLInputElement | null)?.value ?? "");
   const [error, setError] = useState<string | null>(null);
+  const details = useBusinessDetails(createNew ? null : saved);
   const { businesses, business: existing } = useActiveBusiness();
   const limit = businesses.data?.businessLimit;
   // A new business at the account's limit would be refused, so say so before anyone types a name.
@@ -43,6 +49,7 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false 
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
         businessType: "service_company",
         referralCode: getStoredAffiliateReferralCode(),
+        ...details.details,
       }),
     }),
     onSuccess: async (created: { businessId: string; onboardingStage?: string }) => {
@@ -63,7 +70,7 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false 
       const businessId = encodeURIComponent(existing!.businessId);
       await requestJson(`/api/businesses?businessId=${businessId}`, {
         method: "PATCH",
-        body: JSON.stringify({ name: name.trim() }),
+        body: JSON.stringify({ name: name.trim(), ...details.details }),
       });
       // A claimed prospect demo starts on this step, unlike a new signup. The
       // next step redirects back here until the stage moves on, and the
@@ -101,14 +108,16 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false 
 
   return (
     <form className="flex flex-col gap-4" onSubmit={submit}>
+      <RequiredNote text={t("businessName.requiredNote")} />
       <FieldGroup className="gap-4">
         <Field>
-          <FieldLabel htmlFor="onboarding-business-name">{t("businessName.label")}</FieldLabel>
+          <FieldLabel htmlFor="onboarding-business-name">{t("businessName.label")}<RequiredMark className="-ml-1" /></FieldLabel>
           <div className="relative">
             <Building2 aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input autoComplete="organization" autoFocus className="h-11 pl-9" id="onboarding-business-name" onChange={(event) => setName(event.target.value)} placeholder={t("businessName.placeholder")} required type="text" value={name} />
           </div>
         </Field>
+        <BusinessDetailsFields details={details} />
         {error || businesses.isError || atLimit ? <FieldError>{error ?? (atLimit ? businessLimitMessage(t, limit) : t("businessName.unavailable"))}</FieldError> : null}
         <Button className="mt-2 h-11 w-full" disabled={atLimit || businesses.isLoading || create.isPending || update.isPending || navigating || name.trim().length === 0} type="submit">{create.isPending || update.isPending || navigating ? <><LoaderCircle className="size-4 animate-spin" />{t("businessName.submitting")}</> : t("businessName.continue")}</Button>
       </FieldGroup>

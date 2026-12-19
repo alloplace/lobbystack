@@ -11,10 +11,17 @@ const telemetryRef = vi.hoisted(() => ({ current: null as ReturnType<typeof crea
 vi.mock("@/components/product-analytics", () => ({ useTelemetry: () => telemetryRef.current!.telemetry }));
 vi.mock("@/lib/onboarding-analytics", () => ({ recordPendingOnboardingBusiness: pendingAnalytics.record }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => options ? `${key} ${JSON.stringify(options)}` : key }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => options ? `${key} ${JSON.stringify(options)}` : key, i18n: { language: "en", resolvedLanguage: "en" } }) }));
 const clients: QueryClient[] = [];
-beforeEach(() => { telemetryRef.current = createRecordedBrowserTelemetry(); });
-afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
+const realResolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+/** The time zone the browser reports, which the step guesses the country from. */
+function browserTimeZone(timeZone: string) {
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (this: Intl.DateTimeFormat) { return { ...realResolvedOptions.call(this), timeZone }; });
+}
+/** The business name's field: its label ends with the drawn asterisk, which a screen reader skips. */
+const nameInput = () => screen.getByRole("textbox", { name: "businessName.label" });
+beforeEach(() => { telemetryRef.current = createRecordedBrowserTelemetry(); browserTimeZone("America/Vancouver"); });
+afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 describe("business creation onboarding", () => {
   it("waits for the created workspace to be refreshed before continuing", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
@@ -23,7 +30,7 @@ describe("business creation onboarding", () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "POST" ? Response.json({ businessId: "business" }) : new Promise<Response>(resolve => { refresh = resolve; }));
     vi.stubGlobal("fetch", fetchMock);
     render(<QueryClientProvider client={client}><OnboardingBusinessSurface /></QueryClientProvider>);
-    await userEvent.type(screen.getByLabelText("businessName.label"), "Acme");
+    await userEvent.type(nameInput(), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
     await waitFor(() => expect(refresh).toBeTypeOf("function"));
     expect(router.push).not.toHaveBeenCalled();
@@ -43,7 +50,7 @@ describe("business creation onboarding", () => {
     vi.stubGlobal("fetch", fetchMock);
     // The page expects the website step here, and the server's answer wins.
     render(<QueryClientProvider client={client}><OnboardingBusinessSurface /></QueryClientProvider>);
-    await userEvent.type(screen.getByLabelText("businessName.label"), "Acme");
+    await userEvent.type(nameInput(), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
     expect(router.push).toHaveBeenCalledTimes(1);
@@ -59,7 +66,7 @@ describe("business creation onboarding", () => {
     render(<QueryClientProvider client={client}><OnboardingBusinessSurface planStep /></QueryClientProvider>);
     await waitFor(() => expect(router.prefetch).toHaveBeenCalledWith("/onboarding/plan"));
     expect(router.prefetch).not.toHaveBeenCalledWith("/onboarding/website");
-    await userEvent.type(screen.getByLabelText("businessName.label"), "Acme");
+    await userEvent.type(nameInput(), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/website"));
     expect(router.push).toHaveBeenCalledTimes(1);
@@ -72,7 +79,7 @@ describe("business creation onboarding", () => {
       ? Response.json({ businessId: "business" })
       : Response.json({ businesses: [{ businessId: "business", name: "Acme", active: true }] })));
     render(<QueryClientProvider client={client}><OnboardingBusinessSurface planStep /></QueryClientProvider>);
-    await userEvent.type(screen.getByLabelText("businessName.label"), "Acme");
+    await userEvent.type(nameInput(), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
   });
@@ -87,7 +94,7 @@ describe("business creation onboarding", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<QueryClientProvider client={client}><OnboardingBusinessSurface /></QueryClientProvider>);
-    const input = screen.getByLabelText("businessName.label");
+    const input = nameInput();
     await waitFor(() => expect(input).toHaveProperty("value", "Climco"));
     await userEvent.clear(input);
     await userEvent.type(input, "Climco HVAC");
@@ -95,7 +102,7 @@ describe("business creation onboarding", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/website"));
     const writes = fetchMock.mock.calls.filter(([, init]) => init?.method).map(([url, init]) => [url, init!.method, init!.body]);
     expect(writes).toEqual([
-      ["/api/businesses?businessId=demo", "PATCH", JSON.stringify({ name: "Climco HVAC" })],
+      ["/api/businesses?businessId=demo", "PATCH", JSON.stringify({ name: "Climco HVAC", ownerName: null, address: { line1: null, postalCode: null, countryCode: "CA" } })],
       ["/api/onboarding/stage?businessId=demo", "POST", JSON.stringify({ to: "plan" })],
     ]);
     expect(telemetryRef.current!.events).toEqual([expect.objectContaining({ name: "web.onboarding.business_name_submitted" })]);
@@ -110,13 +117,111 @@ describe("business creation onboarding", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<QueryClientProvider client={client}><OnboardingBusinessSurface planStep /></QueryClientProvider>);
-    await waitFor(() => expect(screen.getByLabelText("businessName.label")).toHaveProperty("value", "Climco"));
+    await waitFor(() => expect(nameInput()).toHaveProperty("value", "Climco"));
     await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([url, init]) => [url, init!.body])).toEqual([
       ["/api/onboarding/stage?businessId=demo", JSON.stringify({ to: "plan" })],
     ]);
+  });
+});
+
+describe("the owner's name and the address", () => {
+  const postBody = (fetchMock: ReturnType<typeof vi.fn>) => JSON.parse(String((fetchMock.mock.calls as Array<[string, RequestInit | undefined]>).find(([, init]) => init?.method === "POST")?.[1]?.body));
+  const newBusiness = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
+    client.setQueryData(["businesses"], { businesses: [] });
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "POST"
+      ? Response.json({ businessId: "business", onboardingStage: "plan" })
+      : Response.json({ businesses: [{ businessId: "business", name: "Acme", active: true, onboardingStage: "plan" }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    return { client, fetchMock };
+  };
+
+  it("marks the name as the only field the step needs, and asks for the rest under it", async () => {
+    const { client } = newBusiness();
+    render(<QueryClientProvider client={client}><OnboardingBusinessSurface /></QueryClientProvider>);
+    expect(screen.getByTestId("required-note").textContent).toBe("businessName.requiredNote");
+    expect(nameInput()).toHaveProperty("required", true);
+    for (const label of ["businessName.ownerLabel", "businessName.streetLabel", "businessName.postalCodeLabel"]) {
+      expect(screen.getByRole("textbox", { name: label })).toHaveProperty("required", false);
+    }
+    expect(screen.getByRole("group", { name: "businessName.addressLegend" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "businessName.countryLabel" })).toHaveProperty("required", false);
+  });
+
+  it("guesses the country from the browser's time zone and sends the details with a new business", async () => {
+    browserTimeZone("Europe/London");
+    const { client, fetchMock } = newBusiness();
+    render(<QueryClientProvider client={client}><OnboardingBusinessSurface planStep /></QueryClientProvider>);
+    const country = screen.getByRole("combobox", { name: "businessName.countryLabel" });
+    await waitFor(() => expect(country).toHaveProperty("value", "GB"));
+    await userEvent.type(nameInput(), "Acme");
+    await userEvent.type(screen.getByRole("textbox", { name: "businessName.ownerLabel" }), " Jordan Lee ");
+    await userEvent.type(screen.getByRole("textbox", { name: "businessName.streetLabel" }), "10 Downing Street");
+    await userEvent.type(screen.getByRole("textbox", { name: "businessName.postalCodeLabel" }), "SW1A 2AA");
+    await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
+    expect(postBody(fetchMock)).toMatchObject({ name: "Acme", timezone: "Europe/London", ownerName: "Jordan Lee", address: { line1: "10 Downing Street", postalCode: "SW1A 2AA", countryCode: "GB" } });
+  });
+
+  it("offers Canada when the time zone is in no country, and sends empty fields as empty", async () => {
+    browserTimeZone("UTC");
+    const { client, fetchMock } = newBusiness();
+    render(<QueryClientProvider client={client}><OnboardingBusinessSurface /></QueryClientProvider>);
+    expect(screen.getByRole("combobox", { name: "businessName.countryLabel" })).toHaveProperty("value", "CA");
+    await userEvent.type(nameInput(), "Acme");
+    await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(postBody(fetchMock)).toMatchObject({ ownerName: null, address: { line1: null, postalCode: null, countryCode: "CA" } });
+  });
+
+  it("keeps the country the owner picks", async () => {
+    const { client, fetchMock } = newBusiness();
+    render(<QueryClientProvider client={client}><OnboardingBusinessSurface /></QueryClientProvider>);
+    const country = screen.getByRole("combobox", { name: "businessName.countryLabel" });
+    await userEvent.selectOptions(country, "US");
+    await userEvent.type(nameInput(), "Acme");
+    expect(country).toHaveProperty("value", "US");
+    await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(postBody(fetchMock).address).toEqual({ line1: null, postalCode: null, countryCode: "US" });
+  });
+
+  it("shows the details saved with an existing business, and sends what the owner changed with the name", async () => {
+    browserTimeZone("Europe/London");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
+    client.setQueryData(["businesses"], { businesses: [{ businessId: "demo", name: "Climco", active: true }] });
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => url.startsWith("/api/businesses") && !init?.method
+      ? Response.json({ businesses: [{ businessId: "demo", name: "Climco", active: true }] })
+      : Response.json({ ok: true, stage: "plan" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const saved = { ownerName: "Jordan Lee", address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" } };
+    render(<QueryClientProvider client={client}><OnboardingBusinessSurface planStep saved={saved} /></QueryClientProvider>);
+    const owner = screen.getByRole("textbox", { name: "businessName.ownerLabel" });
+    expect(owner).toHaveProperty("value", "Jordan Lee");
+    expect(screen.getByRole("textbox", { name: "businessName.streetLabel" })).toHaveProperty("value", "418 Larkspur Street");
+    expect(screen.getByRole("textbox", { name: "businessName.postalCodeLabel" })).toHaveProperty("value", "V5T 1A1");
+    // The saved country stays, whatever the time zone says.
+    await waitFor(() => expect(nameInput()).toHaveProperty("value", "Climco"));
+    expect(screen.getByRole("combobox", { name: "businessName.countryLabel" })).toHaveProperty("value", "CA");
+    await userEvent.clear(owner);
+    await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ name: "Climco", ownerName: null, address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" } });
+  });
+
+  it("starts empty for a new business, even with an existing one active", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
+    client.setQueryData(["businesses"], { businesses: [{ businessId: "one", name: "One", active: true, role: "business_owner" }], businessLimit: { owned: 1, max: 3 } });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ businessId: "two" })));
+    const saved = { ownerName: "Jordan Lee", address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "US" } };
+    render(<QueryClientProvider client={client}><OnboardingBusinessSurface createNew saved={saved} /></QueryClientProvider>);
+    expect(screen.getByRole("textbox", { name: "businessName.ownerLabel" })).toHaveProperty("value", "");
+    expect(screen.getByRole("textbox", { name: "businessName.streetLabel" })).toHaveProperty("value", "");
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "businessName.countryLabel" })).toHaveProperty("value", "CA"));
   });
 });
 
@@ -130,7 +235,7 @@ describe("business limit", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<QueryClientProvider client={client}><OnboardingBusinessSurface createNew /></QueryClientProvider>);
     expect(screen.getByText('errors.tooManyBusinesses {"count":2}')).toBeTruthy();
-    await userEvent.type(screen.getByLabelText("businessName.label"), "Three");
+    await userEvent.type(nameInput(), "Three");
     expect(screen.getByRole("button", { name: "businessName.continue" })).toHaveProperty("disabled", true);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -152,7 +257,7 @@ describe("business limit", () => {
       : Response.json({ businesses: owned, businessLimit: { owned: 3, max: 3 } }));
     vi.stubGlobal("fetch", fetchMock);
     render(<QueryClientProvider client={client}><OnboardingBusinessSurface createNew /></QueryClientProvider>);
-    await userEvent.type(screen.getByLabelText("businessName.label"), "Three");
+    await userEvent.type(nameInput(), "Three");
     await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
     expect(await screen.findByText('errors.tooManyBusinesses {"count":3}')).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("button", { name: "businessName.continue" })).toHaveProperty("disabled", true));
@@ -166,7 +271,7 @@ describe("business limit", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ businessId: "three" })));
     render(<QueryClientProvider client={client}><OnboardingBusinessSurface createNew /></QueryClientProvider>);
     expect(screen.queryByText(/errors\.tooManyBusinesses/)).toBeNull();
-    await userEvent.type(screen.getByLabelText("businessName.label"), "Three");
+    await userEvent.type(nameInput(), "Three");
     expect(screen.getByRole("button", { name: "businessName.continue" })).toHaveProperty("disabled", false);
   });
 });

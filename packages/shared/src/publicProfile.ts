@@ -56,7 +56,11 @@ function visibleOrNull(value: string | null): string | null {
   return value && /[^\s\u200C\u200D]/u.test(value) ? value : null;
 }
 
-/** One line of text: whitespace runs become one space; empty becomes null. Receptionist locations use it too. */
+/**
+ * One line of plain text: whitespace runs become one space; empty becomes null.
+ * Receptionist locations use it too, and so does the owner's name the first
+ * onboarding step asks for.
+ */
 export function plainTextLine(max: number) {
   return z.string()
     .overwrite((value) => value.replace(INVISIBLE, "").replace(/\s+/g, " ").trim())
