@@ -118,10 +118,11 @@ type RunKeys = { businessId: string; conversationId: string; messageId: string; 
 
 /**
  * Why a reply failed: the model's request failed or ran out of time, it wrote
- * nothing that could be sent, the business's snapshot couldn't be read, or
- * the job failed on every try before the model ran.
+ * nothing that could be sent, the business's snapshot couldn't be read, the
+ * job failed on every try before the model ran, or what the model wrote
+ * couldn't be saved.
  */
-export type TextReplyFailure = "generation_failed" | "generation_timeout" | "empty_reply" | "no_snapshot" | "job_failed";
+export type TextReplyFailure = "generation_failed" | "generation_timeout" | "empty_reply" | "no_snapshot" | "job_failed" | "save_failed";
 
 /** What a run records as its reason: why the receptionist stayed quiet or failed, or that the customer asked for a person. */
 type TextReplyRunReason = TextReplyQuietReason | TextReplyFailure | "asked_for_person";

@@ -93,8 +93,8 @@ async function recordFailure(dependencies: Dependencies, keys: RunKeys, reason: 
 
 /**
  * Runs the receptionist once and saves what came of it. A save that fails on
- * every retry is reported and dropped: trying the job again would run the
- * model, and its tools, a second time.
+ * every retry is reported and recorded as a failure, which alerts the team:
+ * trying the job again would run the model, and its tools, a second time.
  */
 async function answerText(dependencies: Dependencies & { textReplyWriter: TextReplyWriter }, input: { keys: RunKeys; work: TextReplyWork; snapshot: BusinessContextSnapshot; hasMedia: boolean }): Promise<JobResult> {
   const { keys, work, snapshot } = input;
@@ -114,6 +114,8 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
   } catch (error) {
     logEvent("error", "text_reply.unsaved", { ...logIds(keys), outcome: writing.outcome.kind, errorType: error instanceof Error ? error.name : typeof error });
     void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), stage: "save_reply" }).catch(() => undefined);
+    // So the team still hears of the text, unless the database is out altogether.
+    await recordFailure(dependencies, keys, "save_failed").catch(() => undefined);
   }
   await recordGeneration(dependencies.domain, { keys, writing, snapshot, replyMessageId });
   return { status: "completed", entityId: keys.messageId };

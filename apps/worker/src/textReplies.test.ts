@@ -208,7 +208,7 @@ describe("sms.answer", () => {
     expect(textReplyWriter.write).not.toHaveBeenCalled();
   });
 
-  it("never runs the model twice: a save that keeps failing is retried in the job, then reported and dropped", async () => {
+  it("never runs the model twice: a save that keeps failing is retried in the job, then reported, and the team still hears of the text", async () => {
     const outage = new Error("connection terminated");
     vi.mocked(saveTextReply).mockRejectedValueOnce(outage).mockResolvedValueOnce({ saved: true, replyMessageId });
     const textReplyWriter = writer();
@@ -222,5 +222,8 @@ describe("sms.answer", () => {
     expect(textReplyWriter.write).toHaveBeenCalledTimes(2);
     expect(lines(error)).toContainEqual({ level: "error", message: "text_reply.unsaved", ...ids, outcome: "reply", errorType: "Error" });
     expect(reportError).toHaveBeenCalledWith(outage, { operation: "text.reply", ...ids, stage: "save_reply" });
+    // The failure is recorded on its own, which alerts the team, so the text isn't lost.
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "save_failed" });
+    expect(lines(warn)).toContainEqual({ level: "warn", message: "text_reply.failed", ...ids, reason: "save_failed" });
   });
 });
