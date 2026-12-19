@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
-import { loadReceptionistView, readReceptionistSettingsChange, saveReceptionistProfileInTransaction, updateBusinessInTransaction, updateReceptionistInTransaction } from "@lobbystack/domain";
+import { loadReceptionistHoursInTransaction, loadReceptionistView, readReceptionistSettingsChange, saveReceptionistProfileInTransaction, updateBusinessInTransaction, updateReceptionistInTransaction } from "@lobbystack/domain";
 import { businesses } from "@lobbystack/db";
 import { asApiResponse, jsonError, readJson, withOperatorTransaction } from "@/lib/api-helpers";
 import { receptionistIdFromRequest } from "@/lib/receptionist-filter";
@@ -12,7 +12,9 @@ export const dynamic = "force-dynamic";
 // page shows and saves, the default one without it; the shared settings (the
 // summary, the AI notice and the appointment change rules) and the timezone
 // are the business's. The language is the receptionist's own, except the
-// default receptionist's, which is the business's.
+// default receptionist's, which is the business's. ownHours says whether the
+// receptionist shown has opening hours of its own, which it books by instead
+// of the business's; the default one never has.
 
 export async function GET(request: Request) {
   try {
@@ -21,8 +23,9 @@ export async function GET(request: Request) {
       const business = await tx.select({ id: businesses.id, name: businesses.name, timezone: businesses.timezone, defaultLocale: businesses.defaultLocale }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
       const profile = await loadReceptionistView(tx, { businessId, receptionistId });
       if (receptionistId && !profile) throw jsonError("Receptionist not found.", 404);
+      const ownHours = profile && !profile.isDefault ? (await loadReceptionistHoursInTransaction(tx, { businessId, receptionistIds: [profile.id] })).has(profile.id) : false;
       // The dropdown lists the receptionists from /api/receptionists/choices, as every other one does.
-      return { business: business[0] ?? null, profile };
+      return { business: business[0] ?? null, profile, ownHours };
     }));
   } catch (error) {
     return asApiResponse(error);

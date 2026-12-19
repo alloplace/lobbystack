@@ -17,6 +17,7 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("next/navigation", async () => (await import("@/lib/navigation-testing")).nextNavigationMock);
 vi.mock("@/components/business-hours-section", () => ({
+  HOURS_EDITOR_ANCHOR: "opening-hours",
   BusinessHoursSection: () => <section aria-label="hours" />,
   BookingWithoutHoursAlert: () => null,
   needsHoursForBooking: () => false,

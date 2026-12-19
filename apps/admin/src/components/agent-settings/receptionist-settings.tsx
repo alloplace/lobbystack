@@ -12,6 +12,7 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
+import { SavedText } from "./saved-text";
 import { settingItemClassName, useFlashStatus, useSavedDraft, type SettingProps } from "./settings-kit";
 
 // Each receptionist's own AI settings: its greeting, language, transfer
@@ -69,6 +70,7 @@ export function GreetingItem({ profile, canManage, loading, save }: SettingProps
       <ItemContent>
         <ItemTitle>{t("agent:fields.greeting.label")}</ItemTitle>
         <ItemDescription>{t("agent:fields.greeting.hint")}</ItemDescription>
+        {profile?.greeting ? <SavedText>{profile.greeting}</SavedText> : null}
         {status ? <ItemDescription>{status}</ItemDescription> : null}
       </ItemContent>
       <ItemActions className="w-full justify-end self-center sm:w-auto">
@@ -148,7 +150,7 @@ export function OwnLanguageItem({ profile, canManage, loading, save, isDefault, 
         ) : (
           <NativeSelect
             aria-label={t("agent:receptionists.language.label")}
-            className="w-full sm:w-56"
+            className="w-full sm:w-fit sm:min-w-56"
             disabled={isDefault || saving || !profile || !canManage}
             id="agent-receptionist-language"
             onChange={(event) => void change(normalizeRuntimeLocale(event.target.value))}
@@ -208,37 +210,37 @@ export function TransferNumberItem({ profile, canManage, loading, save }: Settin
       <ItemContent>
         <ItemTitle>{t("agent:fields.transferNumber.label")}</ItemTitle>
         <ItemDescription>{t("agent:fields.transferNumber.hint")}</ItemDescription>
-        <div className="pt-2">
-          {loading ? (
-            <Skeleton className="h-10 w-full rounded-md sm:w-48" />
-          ) : (
-            <PhoneInput
-              className="w-full min-w-0 sm:w-48"
-              containerClassName="w-full sm:w-fit"
-              disabled={!canManage}
-              id="agent-transfer-number"
-              locale={i18n.language}
-              maxLength={18}
-              onChange={(next) => {
-                setNumber(next ?? "");
-                setStatus(null);
-              }}
-              onRawValueChange={(next) => {
-                edited.current = true;
-                setRawInput(next);
-                setStatus(null);
-              }}
-              {...(number ? { value: number } : {})}
-            />
-          )}
-        </div>
         {status ? (
           <ItemDescription className={status.tone === "error" ? "text-destructive" : undefined}>
             {status.text}
           </ItemDescription>
         ) : null}
       </ItemContent>
-      <ItemActions className="w-full justify-end self-center sm:w-auto">
+      {/* The number and its Save sit together, where the other settings have their fields. */}
+      <ItemActions className="w-full sm:w-auto">
+        {loading ? (
+          <Skeleton className="h-10 min-w-0 flex-1 rounded-md sm:w-48 sm:flex-none" />
+        ) : (
+          <PhoneInput
+            aria-label={t("agent:fields.transferNumber.label")}
+            className="w-full min-w-0 sm:w-48"
+            containerClassName="min-w-0 flex-1 sm:w-fit sm:flex-none"
+            disabled={!canManage}
+            id="agent-transfer-number"
+            locale={i18n.language}
+            maxLength={18}
+            onChange={(next) => {
+              setNumber(next ?? "");
+              setStatus(null);
+            }}
+            onRawValueChange={(next) => {
+              edited.current = true;
+              setRawInput(next);
+              setStatus(null);
+            }}
+            {...(number ? { value: number } : {})}
+          />
+        )}
         <Button
           disabled={loading || saving || !profile || !canManage}
           onClick={() => void saveNumber()}
@@ -286,7 +288,7 @@ export function BookingModeItem({ profile, canManage, loading, save, value, onCh
         ) : (
           <NativeSelect
             aria-label={t("agent:booking.mode.label")}
-            className="w-full sm:w-48"
+            className="w-full sm:w-fit sm:min-w-48"
             disabled={saving || !profile || !canManage}
             id="agent-booking-mode"
             onChange={(event) => void change(normalizeBookingMode(event.target.value))}

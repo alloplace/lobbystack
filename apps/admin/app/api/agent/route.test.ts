@@ -11,6 +11,7 @@ const fixture = vi.hoisted(() => ({
   updateBusiness: vi.fn(),
   loadView: vi.fn(),
   updateReceptionist: vi.fn(),
+  loadHours: vi.fn(),
 }));
 const tx = vi.hoisted(() => ({ select: () => ({ from: () => ({ where: () => ({ limit: async () => fixture.business }) }) }) }));
 vi.mock("@/lib/api-helpers", async (original) => ({
@@ -27,6 +28,7 @@ vi.mock("@lobbystack/domain", async (original) => ({
   updateBusinessInTransaction: fixture.updateBusiness,
   loadReceptionistView: fixture.loadView,
   updateReceptionistInTransaction: fixture.updateReceptionist,
+  loadReceptionistHoursInTransaction: fixture.loadHours,
 }));
 import { GET, PATCH } from "./route";
 
@@ -40,6 +42,7 @@ beforeEach(() => {
   fixture.business = [{ name: "Clinic" }];
   fixture.save.mockResolvedValue({ id: "profile", isDefault: true });
   fixture.loadView.mockResolvedValue({ id: "profile", isDefault: true, name: "Front desk" });
+  fixture.loadHours.mockResolvedValue(new Map());
 });
 
 describe("agent settings validation", () => {
@@ -169,8 +172,18 @@ describe("reading the AI settings", () => {
 
   it("returns the business and the default receptionist's settings", async () => {
     const response = await get();
-    expect(await response.json()).toEqual({ business: { name: "Clinic" }, profile: { id: "profile", isDefault: true, name: "Front desk" } });
+    expect(await response.json()).toEqual({ business: { name: "Clinic" }, profile: { id: "profile", isDefault: true, name: "Front desk" }, ownHours: false });
     expect(fixture.loadView).toHaveBeenCalledWith(tx, { businessId: "business", receptionistId: null });
+    // The default receptionist keeps the business's hours.
+    expect(fixture.loadHours).not.toHaveBeenCalled();
+  });
+
+  it("says whether another receptionist has opening hours of its own", async () => {
+    fixture.loadView.mockResolvedValue({ id: kitsilanoId, isDefault: false, name: "Kitsilano store" });
+    expect((await (await get(`?receptionist=${kitsilanoId}`)).json()).ownHours).toBe(false);
+    expect(fixture.loadHours).toHaveBeenCalledWith(tx, { businessId: "business", receptionistIds: [kitsilanoId] });
+    fixture.loadHours.mockResolvedValue(new Map([[kitsilanoId, [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 960 }]]]));
+    expect((await (await get(`?receptionist=${kitsilanoId}`)).json()).ownHours).toBe(true);
   });
 
   it("returns the receptionist the address names, and 404 for one the business doesn't have", async () => {

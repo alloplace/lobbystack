@@ -105,11 +105,12 @@ describe("opening hours editor", () => {
 });
 
 describe("instant booking without opening hours", () => {
-  it("warns in the booking settings and links to the hours editor", async () => {
+  it("warns in the booking settings and links to the hours editor on the same page", async () => {
+    testNavigation.reset("/agent");
     stubFetch({ hoursSource: "none", hours: [] });
     render(<QueryClientProvider client={client()}><AgentBasicSettingsPage businessId="business" canManageTenant /></QueryClientProvider>);
     const alert = (await screen.findByText("hours.noHoursAlert.title")).closest("[role=alert]") as HTMLElement;
-    expect(within(alert).getByText("hours.noHoursAlert.action").closest("a")?.getAttribute("href")).toBe(HOURS_EDITOR_HREF);
+    expect(within(alert).getByText("hours.noHoursAlert.action").closest("a")?.getAttribute("href")).toBe("/agent#opening-hours");
     expect(document.getElementById("opening-hours")).toBeTruthy();
   });
 
@@ -150,6 +151,8 @@ describe("instant booking without opening hours", () => {
     queryClient.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true, role: "business_owner" }] });
     queryClient.setQueryData(["setup", "business"], { steps: [{ id: "fullScan", status: "needs setup" }] });
     render(<QueryClientProvider client={queryClient}><LiveSetupGuideSurface /></QueryClientProvider>);
-    expect(await screen.findByText("hours.noHoursAlert.title")).toBeTruthy();
+    const alert = (await screen.findByText("hours.noHoursAlert.title")).closest("[role=alert]") as HTMLElement;
+    // AI settings has the hours editor.
+    expect(within(alert).getByText("hours.noHoursAlert.action").closest("a")?.getAttribute("href")).toBe(HOURS_EDITOR_HREF);
   });
 });

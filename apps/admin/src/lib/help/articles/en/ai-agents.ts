@@ -104,7 +104,7 @@ const article: HelpArticle = {
       title: "Change a receptionist's greeting, transfer number or booking",
       steps: [
         "Open **More options** at the end of its row and select **AI settings**.",
-        "The **AI settings** screen opens with that receptionist chosen under **Each receptionist's own**. Make your changes there.",
+        "The **AI settings** screen opens with that receptionist chosen under **Each AI agent's own**, at the top. Make your changes there.",
       ],
     },
     {
