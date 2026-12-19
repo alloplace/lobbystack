@@ -20,7 +20,7 @@ import {
   type OpenLiveCall,
 } from "@lobbystack/domain";
 import { renewVoicePresenceGateway, updateVoicePresence, type FixedWindowStore } from "@lobbystack/jobs";
-import { callOpening, envFlag, isUuid, MAX_PHONE_CALL_MS, normalizeAppointmentChangePolicy, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { callOpening, envFlag, isUuid, MAX_PHONE_CALL_MS, normalizeAppointmentChangePolicy, typedCallText, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { logEvent, recordException, reportError, setSpanAttributes, withCallContext, withOpenSpan, type CallContext, type Span } from "@lobbystack/telemetry/node";
 import OpenAI from "openai";
 
@@ -34,6 +34,8 @@ export const LIVE_ATTACH_PATH = "/internal/live/attach";
 export const LIVE_END_PATH = "/internal/live/end";
 /** Starts recording a receptionist's opening, for the dashboard's test call (POST /api/test-call/greeting). */
 export const LIVE_GREETING_PATH = "/internal/live/greeting";
+/** Takes text the caller typed in the website chat's window during a call from it, for the admin (POST /api/voice/live/session/text). */
+export const LIVE_TEXT_PATH = "/internal/live/text";
 const MAX_BODY_BYTES = 16 * 1024;
 
 /**
@@ -190,6 +192,44 @@ async function turnsSaved(writes: ReadonlySet<Promise<unknown>>): Promise<void> 
 }
 
 type InCall = ReturnType<typeof AsyncLocalStorage.snapshot>;
+
+/**
+ * Hands text the caller typed in the website chat's window to their call,
+ * whose receptionist is told it (agent-core's live/typedMessages.ts). Each
+ * copy of the worker holds its own calls, so one that doesn't hold the call
+ * answers 404 and the admin asks the next. A call that doesn't take typed
+ * text, as one from the Talk button, answers 403, and one that has typed more
+ * than any caller would, 429. The line in the log never holds the text.
+ */
+async function takeTypedText(request: IncomingMessage, response: ServerResponse, active: ReadonlyMap<string, { request: AttachRequest; controller: LiveCallController; inCall: InCall }>): Promise<true> {
+  // The call's context once it is known, for a failure's line in the log.
+  let inCall: InCall | undefined;
+  try {
+    const body = JSON.parse(await readBody(request)) as { sessionId?: unknown; text?: unknown };
+    const text = typedCallText(body.text);
+    if (typeof body.sessionId !== "string" || !body.sessionId || !text) {
+      reply(response, 400, { error: "sessionId and text, as the chat's box takes it, are required." });
+      return true;
+    }
+    const call = active.get(body.sessionId);
+    inCall = call?.inCall;
+    if (!call) reply(response, 404, { error: "This worker doesn't hold that call." });
+    else if (!call.request.typing) {
+      call.inCall(() => logEvent("warn", "live.caller_typed", { characters: text.length, outcome: "not_taken" }));
+      reply(response, 403, { error: "That call doesn't take typed text." });
+    } else {
+      const told = call.inCall(() => call.controller.callerTyped(text));
+      call.inCall(() => logEvent("info", "live.caller_typed", { characters: text.length, outcome: told ? "told" : "too_many" }));
+      reply(response, told ? 202 : 429, told ? { ok: true } : { error: "The call has taken all the typed text it takes." });
+    }
+  } catch (error) {
+    const log = logFailure("live.caller_typed_failed");
+    if (inCall) inCall(log, error);
+    else log(error);
+    reply(response, 500, { error: "Typed text failed." });
+  }
+  return true;
+}
 
 // Makes every function in `options` run in the call's context, whatever calls it.
 function inCallContext<T extends object>(inCall: InCall, options: T): T {
@@ -348,6 +388,9 @@ export function createLiveCallHandler(input: { domain: DomainContext; attachLock
         ...(orphan.callerPhone ? { callerPhone: orphan.callerPhone } : {}),
         maxDurationMs: remainingMs,
         ...(orphan.intakeOnly ? { intakeOnly: true } : {}),
+        // Its chat window still sends what the caller types: only the window
+        // that started a call from the chat holds a token to type into it.
+        ...(orphan.channel === "web_voice" && !orphan.intakeOnly ? { typing: true } : {}),
         // The call record says who answered, so the new owner answers as it.
         receptionistId: orphan.receptionistId,
         recovery: orphan,
@@ -643,7 +686,7 @@ export function createLiveCallHandler(input: { domain: DomainContext; attachLock
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<boolean> {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (![LIVE_ATTACH_PATH, LIVE_END_PATH, LIVE_GREETING_PATH].includes(path) || !isLivePrototypeEnabled()) return false;
+    if (![LIVE_ATTACH_PATH, LIVE_END_PATH, LIVE_GREETING_PATH, LIVE_TEXT_PATH].includes(path) || !isLivePrototypeEnabled()) return false;
     if (request.method !== "POST") {
       reply(response, 405, { error: "Method not allowed." });
       return true;
@@ -652,6 +695,7 @@ export function createLiveCallHandler(input: { domain: DomainContext; attachLock
       reply(response, 401, { error: "Unauthorized." });
       return true;
     }
+    if (path === LIVE_TEXT_PATH) return await takeTypedText(request, response, active);
     if (path === LIVE_GREETING_PATH) {
       try {
         const body = JSON.parse(await readBody(request)) as { businessId?: unknown; receptionistId?: unknown };

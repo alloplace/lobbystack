@@ -86,11 +86,11 @@ describe("the scenarios to run", () => {
 
   it("are every package scenario for the name packages, each with packages to offer and the addresses to email", () => {
     const packages = findScenarios(["packages"]);
-    expect(packages.map((scenario) => scenario.name)).toEqual(["package-asked", "package-correction", "package-declined", "package-missing", "package-link", "package-link-email"]);
+    expect(packages.map((scenario) => scenario.name)).toEqual(["package-asked", "package-correction", "package-declined", "package-missing", "package-link", "package-link-email", "package-typed-email"]);
     for (const scenario of packages) expect(scenario.packages?.length && scenario.sends, scenario.name).toBeTruthy();
-    expect(packages.map((scenario) => scenario.sends)).toEqual([["sam.lee@example.com"], ["sam.lea@example.com"], [], [], [], ["sam.lee@example.com"]]);
+    expect(packages.map((scenario) => scenario.sends)).toEqual([["sam.lee@example.com"], ["sam.lea@example.com"], [], [], [], ["sam.lee@example.com"], ["sam.lee@example.com"]]);
     // Only a call from the website chat's call button shows a link (docs/features/info-packages.md#show-a-link-during-a-website-call).
-    expect(packages.map((scenario) => scenario.links)).toEqual([undefined, undefined, undefined, undefined, ["New patient package"], []]);
+    expect(packages.map((scenario) => scenario.links)).toEqual([undefined, undefined, undefined, undefined, ["New patient package"], [], []]);
     expect(SCENARIOS.some((scenario) => scenario.packages)).toBe(false);
   });
 

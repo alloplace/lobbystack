@@ -10,15 +10,21 @@ import { cn } from "@/lib/utils";
 import type { ChatPackageLink } from "@/lib/widget-package-links";
 
 import { useCallPackageLinks } from "./widget-call-links";
+import { useCallTyping, type TypeIntoCall } from "./widget-call-typing";
 import { PackageLinkCards } from "./widget-message-body";
 import { captionTurns } from "./widget-voice";
 
 // The website chat's call: the button under the business name that starts
 // and ends it, and its captions in the chat thread, with the package links
-// the call showed. The Talk button has its own (widget-talk-client.tsx).
+// the call showed and what the caller typed into it. The Talk button has its
+// own (widget-talk-client.tsx).
 
-/** What the voice button shares with the chat: whether a call is live, its captions, and the package links it showed. */
-export type VoiceCaptions = { live: boolean; turns: WebVoiceTranscriptTurn[]; links: ChatPackageLink[] };
+/**
+ * What the voice button shares with the chat: whether a call is live, its
+ * captions, the package links it showed, and, while it takes typed text, the
+ * way to type into it (widget-call-typing.ts).
+ */
+export type VoiceCaptions = { live: boolean; turns: WebVoiceTranscriptTurn[]; links: ChatPackageLink[]; typeIntoCall?: TypeIntoCall };
 
 export const NO_VOICE_CAPTIONS: VoiceCaptions = { live: false, turns: [], links: [] };
 
@@ -35,8 +41,8 @@ export function VoiceButton({ className, businessSlug, visitorId, sessionToken, 
   // The iframe runs on the app's own origin, so the call starts here with the
   // widget session token and the embedding page's origin as proof of access.
   // The chat window can show the call's package links under its captions,
-  // which the Talk button, on the same widget, can't.
-  const { status, errorKey, remoteAudioRef, transcript, linksToken, backendAnswers, startCall, endCall } = useWebVoiceCall({
+  // and its caller can type into the call, which the Talk button, on the same widget, can't.
+  const { status, errorKey, remoteAudioRef, transcript, linksToken, backendAnswers, typingToken, addTypedTurn, startCall, endCall } = useWebVoiceCall({
     businessSlug,
     widgetId: "lobbystack-widget",
     getStartPayload: async () => ({ visitorId, links: "chat" }),
@@ -49,10 +55,11 @@ export function VoiceButton({ className, businessSlug, visitorId, sessionToken, 
   }, [errorKey, onStatusChange, status]);
 
   const links = useCallPackageLinks({ linksToken, live: status === "connected", backendAnswers });
+  const typeIntoCall = useCallTyping({ typingToken, live: status === "connected", addTypedTurn });
 
   useEffect(() => {
-    onCaptions({ live: status === "connected", turns: transcript, links });
-  }, [links, onCaptions, status, transcript]);
+    onCaptions({ live: status === "connected", turns: transcript, links, ...(typeIntoCall ? { typeIntoCall } : {}) });
+  }, [links, onCaptions, status, transcript, typeIntoCall]);
 
   const active = status === "requesting_microphone" || status === "connecting" || status === "connected";
   // A labelled button the width of the chat, under the business name, so calling is as easy to find as typing.

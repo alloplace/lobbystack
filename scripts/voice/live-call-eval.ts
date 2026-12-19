@@ -18,7 +18,7 @@ import OpenAI from "openai";
 import type { SidebandWS } from "openai/resources/live/sideband/ws";
 import { LiveWS } from "openai/resources/live/ws";
 
-import { findScenarios, OPENING, type CallScenario } from "./scenarios";
+import { findScenarios, fromWebsiteChat, OPENING, type CallScenario } from "./scenarios";
 import { describeSurveyReading, readSurveyRun, type SurveyRunReading } from "./survey-reading";
 import { scenarioSnapshot } from "./survey-scenarios";
 
@@ -62,20 +62,21 @@ function chosenModel(name: string | undefined): LiveModel {
 const liveModel = chosenModel(values.model);
 const channel = values.browser ? "web_voice" : "voice";
 // A browser has no keypad, and a browser call takes no key presses. Only a
-// browser call, from the website chat's call button, shows a download link.
+// browser call, from the website chat's call button, shows a download link
+// and has a chat window its caller can type in.
 const scenarios = findScenarios(values.scenario).filter((scenario) => {
   if (values.browser && scenario.lines.some((line) => "keys" in line)) {
     console.log(`SKIP ${scenario.name.padEnd(17)} its caller presses keys, which a browser call doesn't have`);
     return false;
   }
-  if (!values.browser && scenario.links) {
-    console.log(`SKIP ${scenario.name.padEnd(17)} it shows a download link, which only a browser call does: add --browser`);
+  if (!values.browser && fromWebsiteChat(scenario)) {
+    console.log(`SKIP ${scenario.name.padEnd(17)} it shows a download link or its caller types in the chat window, which only a browser call does: add --browser`);
     return false;
   }
   return true;
 });
 // Nothing run is nothing passed: without this the summary would be empty and the exit code 0.
-if (!scenarios.length) throw new Error("No scenario is left to run: each one chosen has a caller who presses keys, which a browser call doesn't have, or shows a download link, which only a browser call does.");
+if (!scenarios.length) throw new Error("No scenario is left to run: each one chosen has a caller who presses keys, which a browser call doesn't have, or shows a download link or has a caller who types, which only a browser call does.");
 // GPT-Live's instructions and the agent's tools offer packages only while the switch is on.
 if (scenarios.some((scenario) => scenario.packages)) process.env.PACKAGES_ENABLED = "true";
 const loaded: BusinessContextSnapshot = values.snapshot ? JSON.parse(readFileSync(values.snapshot, "utf8")) : demoSnapshot;
@@ -143,11 +144,12 @@ async function speak(text: string): Promise<Buffer> {
   return values.browser ? pcm : phoneLine(pcm);
 }
 
-// The call's session, with WebSocket audio instead of SIP or WebRTC. A link
-// scenario's call comes from the website chat's call button, which shows links.
-function sessionConfig(view: BusinessContextSnapshot, greetingRecorded: boolean, links: boolean) {
+// The call's session, with WebSocket audio instead of SIP or WebRTC. A call
+// from the website chat's call button, as the admin starts one, takes typed
+// text, and shows links in a link scenario.
+function sessionConfig(view: BusinessContextSnapshot, greetingRecorded: boolean, scenario: CallScenario) {
   if (values.browser) {
-    const { store: _store, client: _client, ...session } = buildBrowserSessionConfig(view, { greetingRecorded, model: liveModel, ...(links ? { links: true } : {}) });
+    const { store: _store, client: _client, ...session } = buildBrowserSessionConfig(view, { greetingRecorded, model: liveModel, ...(scenario.links ? { links: true } : {}), ...(fromWebsiteChat(scenario) ? { typing: true } : {}) });
     return session;
   }
   const { type: _type, store: _store, ...session } = buildPhoneSessionConfig(view, { greetingRecorded, model: liveModel });
@@ -287,7 +289,7 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
     ws.on("session.started", () => resolve());
     ws.on("error", (error) => reject(new Error(error.error?.error.message ?? error.message)));
   });
-  const session = sessionConfig(view, greetingRecording !== undefined, scenario.links !== undefined);
+  const session = sessionConfig(view, greetingRecording !== undefined, scenario);
   ws.send({ type: "session.start", session: { ...session, audio: { ...session.audio, format: { type: "audio/pcm", rate: RATE } } } as never });
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -353,6 +355,8 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
       if (callClosed) break;
       heard = "";
       if ("keys" in line) await press(line.keys);
+      // As the worker does with what the admin hands it from the chat window.
+      else if ("typed" in line) controller.callerTyped(line.typed);
       else await play(line.text);
     }
     const lastLineAt = sessionMs;

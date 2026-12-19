@@ -48,6 +48,7 @@ const OPEN_PATHS = new Set([
   "/api/voice/live/session", // a call from the website widget
   "/api/voice/live/session/end",
   "/api/voice/live/session/links", // the package links a call from the widget's chat showed, by the call's links token
+  "/api/voice/live/session/text", // what the caller types in the widget's chat during a call from it, by the call's typing token
   "/api/mcp", // MCP clients, by OAuth token or API key
   "/.well-known/oauth-authorization-server", // what an MCP client reads and calls before and after its user signs in
   "/.well-known/oauth-authorization-server/api/auth",

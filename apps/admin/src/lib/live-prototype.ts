@@ -13,7 +13,8 @@ import { envFlag } from "@lobbystack/shared";
 // `model`: the GPT-Live model the session started on, for the worker's logs
 // and the call's cost record. `visitorId` and `ipHash`: a website call's
 // visitor and IP address digest, whose package-email limits it counts.
-type WorkerAttachInput = { sessionId: string; businessId: string; callId: string; channel: "voice" | "web_voice"; conversationId?: string; callerPhone?: string; maxDurationMs?: number; intakeOnly?: boolean; visitorId?: string; ipHash?: string; links?: boolean; resume?: boolean; recordedGreeting?: RecordedGreeting; receptionistId?: string; model?: string };
+// `typing`: a call from the website chat, whose caller can type into it (sendTypedTextToCall).
+type WorkerAttachInput = { sessionId: string; businessId: string; callId: string; channel: "voice" | "web_voice"; conversationId?: string; callerPhone?: string; maxDurationMs?: number; intakeOnly?: boolean; visitorId?: string; ipHash?: string; links?: boolean; typing?: boolean; resume?: boolean; recordedGreeting?: RecordedGreeting; receptionistId?: string; model?: string };
 
 // A draining worker answers a new attach with 503, and the admin tries the
 // worker's other copies at once. When every copy refuses, as when a release
@@ -100,6 +101,12 @@ async function workerAddresses(signal: AbortSignal): Promise<string[]> {
   return ordered.map(({ address, family: kind }) => `http://${kind === 6 ? `[${address}]` : address}${rest}`);
 }
 
+function internalServiceToken(): string {
+  const token = process.env.INTERNAL_SERVICE_TOKEN;
+  if (!token) throw new Error("INTERNAL_SERVICE_TOKEN is not set.");
+  return token;
+}
+
 /**
  * Resolves to the worker's JSON answer, or undefined when it isn't JSON. A
  * copy that refuses with 503 because it's shutting down, or that can't be
@@ -108,8 +115,7 @@ async function workerAddresses(signal: AbortSignal): Promise<string[]> {
  * twice does nothing, and a recording already under way isn't started again.
  */
 async function postToWorker(action: "attach" | "end" | "greeting", body: unknown): Promise<unknown> {
-  const token = process.env.INTERNAL_SERVICE_TOKEN;
-  if (!token) throw new Error("INTERNAL_SERVICE_TOKEN is not set.");
+  const token = internalServiceToken();
   // A sleeping staging worker needs a few seconds to wake. Every try shares this budget.
   const signal = AbortSignal.timeout(10_000);
   const init = {
@@ -175,4 +181,52 @@ export async function endLiveBrowserSession(sessionId: string): Promise<void> {
 export async function requestGreetingRecording(input: { businessId: string; receptionistId?: string }): Promise<boolean> {
   const answer = await postToWorker("greeting", input);
   return typeof answer === "object" && answer !== null && (answer as { recording?: unknown }).recording === true;
+}
+
+/** What became of text a caller typed into their call (sendTypedTextToCall). */
+export type TypedTextOutcome = "told" | "not_live" | "not_taken" | "too_many";
+
+/**
+ * Hands text the caller typed in the website chat's window to the copy of the
+ * worker that holds their call, which tells its receptionist
+ * (docs/features/website-widget.md#type-into-a-call-from-the-chat). Only that copy holds
+ * the call, so each copy is asked in turn: one that doesn't answers 404. None
+ * holding it means the call has ended: "not_live". The copy that holds it
+ * answers 403 for a call that doesn't take typed text ("not_taken") and 429
+ * once the call has taken all it takes ("too_many"). A copy out of reach may
+ * be the one holding the call, so when none took the text its failure is thrown.
+ */
+export async function sendTypedTextToCall(input: { sessionId: string; text: string }): Promise<TypedTextOutcome> {
+  const token = internalServiceToken();
+  // The caller waits for this, so every try shares one budget, as an attach's do.
+  const signal = AbortSignal.timeout(10_000);
+  const init = {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-internal-service-token": token },
+    body: JSON.stringify(input),
+    signal,
+  } satisfies RequestInit;
+  let failure: unknown;
+  for (const address of await workerAddresses(signal)) {
+    let response: Response;
+    try {
+      response = await fetch(`${address}/internal/live/text`, init);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      failure = error;
+      continue;
+    }
+    await response.body?.cancel();
+    if (response.status === 404) continue;
+    if (response.status === 503) {
+      failure = new Error("Worker text failed with status 503.");
+      continue;
+    }
+    if (response.status === 403) return "not_taken";
+    if (response.status === 429) return "too_many";
+    if (!response.ok) throw new Error(`Worker text failed with status ${response.status}.`);
+    return "told";
+  }
+  if (failure) throw failure;
+  return "not_live";
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { attachWorkerToLiveSession, endLiveBrowserSession, requestGreetingRecording } from "./live-prototype";
+import { attachWorkerToLiveSession, endLiveBrowserSession, requestGreetingRecording, sendTypedTextToCall } from "./live-prototype";
 
 const fetchMock = vi.fn();
 // The worker's name, as the admin looks it up to find the worker's copies.
@@ -279,5 +279,77 @@ describe("with several copies of the worker", () => {
       "https://worker.example.com/internal/live/end",
       "http://127.0.0.1:3005/internal/live/end",
     ]);
+  });
+});
+
+// docs/features/website-widget.md#type-into-a-call-from-the-chat
+describe("sendTypedTextToCall", () => {
+  const typed = { sessionId: "live_1", text: "jane@example.com" };
+  const urls = () => fetchMock.mock.calls.map(([url]) => url as string);
+  const answer = (status: number) => new Response(JSON.stringify({}), { status });
+
+  beforeEach(() => {
+    vi.stubEnv("WORKER_INTERNAL_URL", "http://worker.railway.internal:3002");
+    lookupMock.mockResolvedValue([{ address: "10.0.0.1", family: 4 }, { address: "10.0.0.2", family: 4 }, { address: "10.0.0.3", family: 4 }]);
+    // With Math.random at 0.99 the shuffle keeps the order the name lists.
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+  });
+
+  it("asks each copy of the worker in turn until the one holding the call takes the text", async () => {
+    fetchMock.mockResolvedValueOnce(answer(404)).mockResolvedValueOnce(answer(202));
+    await expect(sendTypedTextToCall(typed)).resolves.toBe("told");
+    expect(urls()).toEqual(["http://10.0.0.1:3002/internal/live/text", "http://10.0.0.2:3002/internal/live/text"]);
+    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(init).toMatchObject({ method: "POST", headers: { "x-internal-service-token": "token" } });
+    expect(JSON.parse(String(init.body))).toEqual(typed);
+  });
+
+  it("says the call isn't live when no copy holds it", async () => {
+    fetchMock.mockImplementation(async () => answer(404));
+    await expect(sendTypedTextToCall(typed)).resolves.toBe("not_live");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("says so when the call doesn't take typed text, or has taken all it takes, without asking another copy", async () => {
+    fetchMock.mockResolvedValueOnce(answer(403));
+    await expect(sendTypedTextToCall(typed)).resolves.toBe("not_taken");
+    fetchMock.mockResolvedValueOnce(answer(429));
+    await expect(sendTypedTextToCall(typed)).resolves.toBe("too_many");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks the next copy when one can't be reached or refuses, and fails when none took the text", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed")).mockResolvedValueOnce(answer(503)).mockResolvedValueOnce(answer(202));
+    await expect(sendTypedTextToCall(typed)).resolves.toBe("told");
+    fetchMock.mockReset();
+    // The copy out of reach may hold the call, so its failure isn't read as a call that ended.
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed")).mockResolvedValue(answer(404));
+    await expect(sendTypedTextToCall(typed)).rejects.toThrow("fetch failed");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("fails on any other answer, such as a 500, without asking another copy", async () => {
+    fetchMock.mockResolvedValueOnce(answer(500));
+    await expect(sendTypedTextToCall(typed)).rejects.toThrow("Worker text failed with status 500.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops at once when the shared budget runs out", async () => {
+    const budget = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(budget.signal);
+    const timedOut = new DOMException("The operation timed out.", "TimeoutError");
+    fetchMock.mockImplementationOnce(async () => {
+      budget.abort(timedOut);
+      throw timedOut;
+    });
+    await expect(sendTypedTextToCall(typed)).rejects.toThrow("The operation timed out.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the configured address when the worker has one copy", async () => {
+    lookupMock.mockResolvedValue([{ address: "10.0.0.1", family: 4 }]);
+    fetchMock.mockResolvedValueOnce(answer(202));
+    await expect(sendTypedTextToCall(typed)).resolves.toBe("told");
+    expect(urls()).toEqual(["http://worker.railway.internal:3002/internal/live/text"]);
   });
 });

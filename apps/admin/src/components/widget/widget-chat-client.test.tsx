@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { useCallback, useMemo, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The language the widget shows, which a test can set.
@@ -10,7 +11,8 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { get language(
 vi.mock("@lobbystack/web-voice", () => ({ useWebVoiceCall: vi.fn() }));
 
 import { useWebVoiceCall } from "@lobbystack/web-voice";
-import { readableOn, threadEntries, WidgetChatClient, widgetLocale } from "./widget-chat-client";
+import { readableOn, WidgetChatClient, widgetLocale } from "./widget-chat-client";
+import { threadEntries } from "./widget-chat-thread";
 
 const visitorId = "5ef3b4ef-720d-47a7-8320-e6f4707a64e2";
 const config = { key: "widget-key", business: { id: "business", name: "Acme", defaultLocale: "en" }, config: {}, billing: { chatAllowed: true, plan: "starter" }, snapshotPresent: true };
@@ -330,10 +332,15 @@ describe("a website chat after a day without messages", () => {
   const answer = { id: "m2", role: "assistant", content: "We open at ten on Sundays." };
   const lateReply = { id: "m3", role: "assistant", content: "Sorry for the wait, this is Yuri.", fromTeam: true, teamMemberName: "Yuri" };
 
-  /** Opens the widget with the history the test sets, and live update streams that send events when the test says. */
-  function openChat(firstHistory: object) {
+  /**
+   * Opens the widget with the history the test sets, and live update streams
+   * that send events when the test says. With `call`, the chat has its call
+   * button, and its call is as `call` says when the chat next draws.
+   */
+  function openChat(firstHistory: object, call?: Record<string, unknown>) {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     Element.prototype.scrollTo = () => {};
+    if (call) vi.mocked(useWebVoiceCall).mockImplementation(() => ({ errorKey: null, remoteAudioRef: { current: null }, linksToken: null, typingToken: null, backendAnswers: 0, startCall: vi.fn(), endCall: vi.fn(), ...call }) as unknown as ReturnType<typeof useWebVoiceCall>);
     const chat = { history: firstHistory };
     // As the server does, a chat that went idle comes back only to the page that shows it.
     const history = vi.fn((url: string) => {
@@ -352,7 +359,7 @@ describe("a website chat after a day without messages", () => {
         streams.push({ signal: init?.signal, send: (event) => controller.enqueue(encoder.encode(`event: ${event}\ndata: {}\n\n`)), end: () => controller.close() });
         return new Response(body, { headers: { "content-type": "text/event-stream" } });
       }
-      return Response.json(config);
+      return Response.json(call ? { ...config, businessSlug: "acme", voiceEnabled: true } : config);
     }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>);
@@ -447,6 +454,25 @@ describe("a website chat after a day without messages", () => {
     // The live updates move to the new chat.
     await vi.waitFor(() => expect(streams).toHaveLength(2));
     expect(streams[0]!.signal?.aborted).toBe(true);
+    client.clear();
+  });
+
+  // docs/features/website-widget.md#type-into-a-call-from-the-chat
+  it("shows the new chat the server started below the captions of a call before it", async () => {
+    const call = { status: "connected", transcript: [{ speaker: "assistant", text: "Thanks for calling." }] };
+    const { client, update } = openChat({ conversationId: "c1", automationState: "ai_active", idle: false, messages: [question, answer] }, call);
+    expect(await screen.findByText("Thanks for calling.")).toBeTruthy();
+    // The call ends, which the chat sees when it next draws, as the visitor types.
+    call.status = "ended";
+    const composer = await screen.findByRole("textbox", { name: "chat.composerPlaceholder" });
+    fireEvent.change(composer, { target: { value: "Are you open today?" } });
+    await act(async () => { fireEvent.submit(composer.closest("form")!); });
+    expect(await screen.findByText("We're open until six today.")).toBeTruthy();
+
+    await update("conversation", { conversationId: "c2", automationState: "ai_active", idle: false, messages: [{ id: "n1", role: "user", content: "Are you open today?" }, { id: "n2", role: "assistant", content: "We're open until six today." }] });
+    expect(screen.queryByText(answer.content)).toBeNull();
+    const captions = screen.getByRole("region", { name: "chat.voiceTranscript" });
+    expect(captions.compareDocumentPosition(screen.getByText("Are you open today?")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     client.clear();
   });
 });
@@ -842,6 +868,158 @@ describe("package links on a call", () => {
     update({ status: "connecting", transcript: [], linksToken: "biz.call.signature", backendAnswers: 0 });
     await act(async () => { await Promise.resolve(); });
     expect(reads).toEqual([]);
+    client.clear();
+  });
+});
+
+// docs/features/website-widget.md#type-into-a-call-from-the-chat
+describe("typing during a call from the chat", () => {
+  type Sent = { path: string; body: unknown };
+  const asked = "What's the best email address for it?";
+
+  /**
+   * The chat with a call from its own button, as the call hook gives it: what
+   * the hook adds once the call was told joins its captions. `respond` answers
+   * the typed text route and the chat's.
+   */
+  function chatInCall(call: Record<string, unknown>, respond: (path: string) => Response | Promise<Response> | undefined = () => undefined, history: Record<string, unknown> = { messages: [] }) {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    Element.prototype.scrollTo = () => {};
+    const state = { status: "connected", errorKey: null, remoteAudioRef: { current: null }, transcript: [{ speaker: "assistant", text: asked }], linksToken: null, typingToken: "rtc_1.signature", backendAnswers: 0, startCall: vi.fn(), endCall: vi.fn(), ...call };
+    vi.mocked(useWebVoiceCall).mockImplementation(function useCallStandIn() {
+      const [typed, setTyped] = useState<unknown[]>([]);
+      const addTypedTurn = useCallback((text: string) => setTyped((turns) => [...turns, { speaker: "caller", text, typed: true }]), []);
+      // A new list only when the captions change, as the hook's own.
+      const spoken = state.transcript;
+      const transcript = useMemo(() => [...spoken, ...typed], [spoken, typed]);
+      return { ...state, transcript, addTypedTurn } as unknown as ReturnType<typeof useWebVoiceCall>;
+    });
+    const sent: Sent[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: URL | string, init?: RequestInit) => {
+      const path = new URL(String(url), "https://admin.test").pathname;
+      if (init?.method === "POST") sent.push({ path, body: JSON.parse(String(init.body)) });
+      const answer = respond(path);
+      if (answer) return answer;
+      if (path === "/api/widget/history") return Response.json({ automationState: "ai_active", ...history });
+      if (path === "/api/widget/stream") return new Response(null, { status: 404 });
+      return Response.json({ ...config, businessSlug: "acme", voiceEnabled: true });
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const widget = () => <QueryClientProvider client={client}><WidgetChatClient widgetKey="widget-key" /></QueryClientProvider>;
+    const view = render(widget());
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: "https://business.test", data: { type: "session", token: "token", parentOrigin: "https://business.test", visitorId } }));
+    });
+    const update = (next: Record<string, unknown>) => act(() => {
+      Object.assign(state, next);
+      view.rerender(widget());
+    });
+    return { client, sent, update, sentTo: (route: string) => sent.filter((request) => request.path === route) };
+  }
+
+  async function type(text: string, box = "chat.voiceTypePlaceholder") {
+    const composer = await screen.findByRole("textbox", { name: box }) as HTMLInputElement;
+    await vi.waitFor(() => expect(composer.disabled).toBe(false));
+    fireEvent.change(composer, { target: { value: text } });
+    await act(async () => { fireEvent.submit(composer.closest("form")!); });
+    return composer;
+  }
+
+  const captions = () => screen.getByRole("region", { name: "chat.voiceTranscript" });
+  const follows = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("sends what the visitor types to the call's receptionist, not the chat, and shows it in the call's captions", async () => {
+    const { client, sent, sentTo } = chatInCall({}, (path) => path === "/api/voice/live/session/text" ? Response.json({ ok: true }, { status: 202 }) : undefined);
+    expect(await screen.findByText(asked)).toBeTruthy();
+    const composer = await type("jane@example.com");
+    await vi.waitFor(() => expect(sentTo("/api/voice/live/session/text")).toEqual([{ path: "/api/voice/live/session/text", body: { token: "rtc_1.signature", text: "jane@example.com" } }]));
+    const typed = await within(captions()).findByText("jane@example.com");
+    expect(follows(within(captions()).getByText(asked), typed)).toBe(true);
+    expect(composer.value).toBe("");
+    // Nothing went to the chat's own receptionist, which the call never hears.
+    expect(sent.map((request) => request.path)).toEqual(["/api/voice/live/session/text"]);
+    client.clear();
+  });
+
+  it("shows what the caller typed as they typed it, in a bubble of its own", async () => {
+    const { client } = chatInCall({ transcript: [{ speaker: "assistant", text: asked }, { speaker: "caller", text: "It's" }, { speaker: "caller", text: "jane [at] example.com", typed: true }, { speaker: "caller", text: " that one." }] });
+    expect(await within(await screen.findByRole("region", { name: "chat.voiceTranscript" })).findByText("jane [at] example.com")).toBeTruthy();
+    expect(within(captions()).getByText("It's")).toBeTruthy();
+    expect(within(captions()).getByText("that one.")).toBeTruthy();
+    client.clear();
+  });
+
+  it("keeps the text in the box, and says why, when the call didn't take it", async () => {
+    const answers = [Response.json({ code: "call_typing_limit" }, { status: 429 }), new Response(null, { status: 500 }), Response.json({ code: "call_not_live" }, { status: 409 })];
+    const { client } = chatInCall({}, (path) => path === "/api/voice/live/session/text" ? answers.shift() : undefined);
+    await screen.findByText(asked);
+    const composer = await type("jane@example.com");
+    expect(await screen.findByText("chat.voiceTypingLimit")).toBeTruthy();
+    expect(composer.value).toBe("jane@example.com");
+    await act(async () => { fireEvent.submit(composer.closest("form")!); });
+    expect(await screen.findByText("chat.sendingFailed")).toBeTruthy();
+    // No copy of the worker held the call, though it's still live here, as while another copy takes over from one that died.
+    await act(async () => { fireEvent.submit(composer.closest("form")!); });
+    await vi.waitFor(() => expect(answers).toHaveLength(0));
+    expect(screen.getByText("chat.sendingFailed")).toBeTruthy();
+    expect(screen.queryByText("chat.voiceTypingEnded")).toBeNull();
+    expect(composer.value).toBe("jane@example.com");
+    expect(within(captions()).queryByText("jane@example.com")).toBeNull();
+    client.clear();
+  });
+
+  it("says the call ended when it ended before the receptionist got the text, and sends the text to the chat next", async () => {
+    let refuse = (_answer: Response) => {};
+    const late = new Promise<Response>((resolve) => { refuse = resolve; });
+    const { client, sentTo, update } = chatInCall({}, (path) => path === "/api/voice/live/session/text" ? late : path === "/api/widget/chat" ? streamedReply("Thanks, we'll email it.") : undefined);
+    await screen.findByText(asked);
+    const composer = await type("jane@example.com");
+    update({ status: "ended" });
+    await act(async () => { refuse(Response.json({ code: "call_not_live" }, { status: 409 })); });
+    expect(await screen.findByText("chat.voiceTypingEnded")).toBeTruthy();
+    expect(composer.value).toBe("jane@example.com");
+    await type("jane@example.com", "chat.composerPlaceholder");
+    expect(await screen.findByText("Thanks, we'll email it.")).toBeTruthy();
+    expect(sentTo("/api/voice/live/session/text")).toHaveLength(1);
+    expect(sentTo("/api/widget/chat")).toHaveLength(1);
+    client.clear();
+  });
+
+  it("sends to the chat once the call ends, and shows those messages below the call's captions", async () => {
+    const { client, sentTo, update } = chatInCall({}, (path) => path === "/api/widget/chat" ? streamedReply("Sure, what is it?") : undefined, { messages: [{ id: "m1", role: "user", content: "Hi there" }, { id: "m2", role: "assistant", content: "Hello! How can I help?" }] });
+    await screen.findByText(asked);
+    update({ status: "ended" });
+    await type("One more thing", "chat.composerPlaceholder");
+    expect(await screen.findByText("Sure, what is it?")).toBeTruthy();
+    expect(sentTo("/api/voice/live/session/text")).toEqual([]);
+    expect(sentTo("/api/widget/chat")).toHaveLength(1);
+    // In the order it happened: the chat before the call, the call, then the chat after it.
+    expect(follows(screen.getByText("Hello! How can I help?"), captions())).toBe(true);
+    expect(follows(captions(), screen.getByText("One more thing"))).toBe(true);
+    expect(follows(screen.getByText("One more thing"), screen.getByText("Sure, what is it?"))).toBe(true);
+    client.clear();
+  });
+
+  it("shows a new chat that a message after the call starts below the call's captions", async () => {
+    // A chat that went a day without messages: the visitor's next message starts a new one, which the thread shows from there.
+    const { client, update } = chatInCall({}, (path) => path === "/api/widget/chat" ? streamedReply("Happy to help again.") : undefined, { conversationId: "chat_1", idle: true, messages: [{ id: "m1", role: "user", content: "Hi there" }, { id: "m2", role: "assistant", content: "Hello! How can I help?" }] });
+    await screen.findByText(asked);
+    update({ status: "ended" });
+    await type("Back again", "chat.composerPlaceholder");
+    expect(await screen.findByText("Happy to help again.")).toBeTruthy();
+    expect(screen.queryByText("Hello! How can I help?")).toBeNull();
+    expect(follows(captions(), screen.getByText("Back again"))).toBe(true);
+    client.clear();
+  });
+
+  // As on a call from an older server, which gives the window no typing token.
+  it("sends to the chat during a call that takes no typed text, and shows the messages below the call's captions", async () => {
+    const { client, sentTo } = chatInCall({ typingToken: null }, (path) => path === "/api/widget/chat" ? streamedReply("We'll email it.") : undefined);
+    await screen.findByText(asked);
+    await type("jane@example.com", "chat.composerPlaceholder");
+    expect(await screen.findByText("We'll email it.")).toBeTruthy();
+    expect(sentTo("/api/widget/chat")).toHaveLength(1);
+    expect(follows(captions(), screen.getByText("jane@example.com"))).toBe(true);
     client.clear();
   });
 });

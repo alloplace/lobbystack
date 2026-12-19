@@ -14,8 +14,10 @@ import { CALL_ENDING, DIRECT_ANSWER_TOOLS, directToolAnswer, fitToAppend, type D
 import { saysGoodbye } from "./goodbye";
 import { greetingCommand, openingAfterCallerCommand } from "./greeting";
 import { recordingMs } from "./greetingRecording";
-import { KeypadAnswers, type KeypadAnswerRules } from "./keypadAnswers";
+import { KeypadAnswers, type KeypadAnswerCall, type KeypadAnswerRules } from "./keypadAnswers";
 import { LiveLatencyTracker, type LiveCallLatency } from "./latency";
+import { passcodeCommand, PASSCODE_STOPPED, PASSCODE_STOPPED_RESULT, PASSCODE_TOO_SHORT } from "./passcodeWords";
+import { TypedMessages, typedTranscriptNote } from "./typedMessages";
 
 type Turn = { role: "caller" | "receptionist"; text: string; endMs: number };
 
@@ -386,26 +388,6 @@ const WRAP_UP_FACT: Record<LiveCallWrapUp, string> = {
 const LIMIT_WARNING = "The call reaches its time limit in about a minute. In the language of the conversation, tell the caller briefly, then carry on where you left off.";
 const TRANSFER_FAILED = "The transfer to a person didn't go through. In the language of the conversation, tell the caller briefly and offer to take a message so the team can call them back.";
 
-// What GPT-Live hears once the caller has typed a PIN, since it never hears key presses.
-function passcodeCommand(outcome: KeypadPasscodeOutcome): string {
-  if (outcome.status === "accepted") return "The caller typed their PIN on the keypad and it was accepted. In the language of the conversation, tell them briefly, then ask whether to go ahead with the change they asked for.";
-  if (outcome.status === "retry") {
-    const left = outcome.attemptsLeft;
-    return `The PIN the caller typed on the keypad didn't match${left ? `, and they have ${left} more ${left === 1 ? "try" : "tries"}` : ""}. In the language of the conversation, tell them briefly and ask them to type it again, then press the pound key.`;
-  }
-  return ["The PIN the caller typed on the keypad wasn't accepted.", outcome.reason ?? "", "In the language of the conversation, tell them briefly and offer to pass their request to the team."].filter(Boolean).join(" ");
-}
-
-// What GPT-Live hears, and the next request sees, when the keypad stops taking
-// a PIN the caller didn't finish. GPT-Live was told to wait quietly, so without
-// it the call would sit silent. The conversation may have moved on meanwhile.
-// Another try needs the backend to start the keypad again.
-const PASSCODE_STOPPED = "The keypad stopped taking the PIN after a minute without a key press. If you're still waiting for the caller to type it, tell them briefly in the language of the conversation and ask whether they want to try again; if they do, delegate to the backend to start the keypad again before you ask for the PIN. If the conversation has moved on, don't bring it up.";
-// What GPT-Live hears when the caller presses the pound key before typing as
-// many digits as the shortest PIN has. It isn't checked, so it uses no try.
-const PASSCODE_TOO_SHORT = `The caller pressed the pound key after fewer than ${CONTACT_PASSCODE_MIN_LENGTH} digits, and every PIN is at least that long, so it wasn't checked and used none of their tries. In the language of the conversation, ask them briefly to type their whole PIN again, then press the pound key.`;
-const PASSCODE_STOPPED_RESULT = { ok: false, reason: "The keypad stopped taking the PIN after a minute without a key press. If the caller wants to try again, verify the appointment again, then start the check again with requestKeypadPasscode." };
-
 // Tools that change something. The next request on the call sees their results,
 // so a changed request reschedules instead of booking twice. endCall isn't one:
 // a call that goes on after it was cancelled, and the next request may end it again.
@@ -552,6 +534,8 @@ export class LiveCallController {
   private latestPasscode: string | undefined;
   private maskKeypad: boolean;
   private keypadAnswers: KeypadAnswers | undefined;
+  // Text the caller types in the website chat's window during the call (typedMessages.ts).
+  private readonly typedMessages: TypedMessages;
   private callerDoneMaxMs = CALLER_DONE_MAX_MS;
   // The session timeline, to tell when the receptionist's audio has played out.
   private timelineOrigin: number | undefined;
@@ -588,12 +572,17 @@ export class LiveCallController {
     // Keys a caller presses while the business is still loading may be a PIN,
     // so a phone call leaves them out of the transcript until it knows.
     this.maskKeypad = options.phone;
+    // GPT-Live is told of a key pressed as an answer, or of text typed, once the
+    // receptionist has stopped speaking, and never while the call is ending,
+    // being transferred or waiting to hang up.
+    const notices: KeypadAnswerCall = { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 };
+    this.typedMessages = new TypedMessages(notices);
     // A failed setup ends the call; the worker reports it.
     this.ready.then((setup) => {
       this.callerDone = setup.callerDone;
       this.maskKeypad = setup.maskKeypad === true;
       this.callerDoneMaxMs = Math.max(CALLER_DONE_MAX_MS, setup.lastWordsMaxMs ?? 0);
-      if (setup.keypadAnswers) this.keypadAnswers = new KeypadAnswers(setup.keypadAnswers, { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 });
+      if (setup.keypadAnswers) this.keypadAnswers = new KeypadAnswers(setup.keypadAnswers, notices);
     }, () => this.endSession());
   }
 
@@ -1302,6 +1291,19 @@ export class LiveCallController {
   }
 
   /**
+   * Text the caller typed in the website chat's window during the call. GPT-Live
+   * never sees the window, so it is told (typedMessages.ts), and the transcript
+   * keeps the text among the caller's words. False once the call has typed more
+   * than any caller would: the text is then left out of both.
+   */
+  callerTyped(text: string): boolean {
+    if (!this.typedMessages.type(text)) return false;
+    const now = this.timelineNow();
+    this.appendTranscript("caller", typedTranscriptNote(text), now, now);
+    return true;
+  }
+
+  /**
    * Takes the next PIN the caller types on the keypad for `check`. The digits
    * stay out of the transcript and the next request, and GPT-Live, which never
    * hears key presses, is told the outcome. Once a PIN is as long as the
@@ -1772,6 +1774,7 @@ export class LiveCallController {
     for (const timer of [this.silenceTimer, this.durationTimer, this.topUpTimer, this.limitWarningTimer, this.greetingTimer, this.recordingTimer, this.lateAttachTimer, this.finalizeTimer, this.firstEventTimer, this.transferTimer, this.passcode?.timer]) clearTimeout(timer);
     this.passcode = undefined;
     this.keypadAnswers?.stop();
+    this.typedMessages.stop();
     this.abort.abort();
     this.socket?.close({ code: 1000, reason: "session finished" });
     // The new owner saves the transcript from here, under its own numbering.

@@ -21,7 +21,7 @@ vi.mock("./widget-keys", async (original) => ({
   verifyWidgetSessionToken: mocks.verifyWidgetSessionToken,
 }));
 
-import { callLinksToken, readCallLinksToken, resolveLiveWebCallAccess } from "./live-web-call";
+import { callLinksToken, callTypingToken, readCallLinksToken, readCallTypingToken, resolveLiveWebCallAccess } from "./live-web-call";
 
 const app = "https://admin.lobbystack.test";
 function request(headers: Record<string, string> = {}) {
@@ -195,5 +195,30 @@ describe("a call's links token", () => {
     expect(readCallLinksToken("..")).toBeUndefined();
     vi.stubEnv("INTERNAL_SERVICE_SECRET", "another-secret");
     expect(readCallLinksToken(token)).toBeUndefined();
+  });
+});
+
+// The chat window that started a call types into it (docs/features/website-widget.md#type-into-a-call-from-the-chat).
+describe("a call's typing token", () => {
+  beforeEach(() => { vi.stubEnv("INTERNAL_SERVICE_SECRET", "a-secret-for-the-tests"); });
+
+  it("names the session it was signed for, whatever the session's ID holds", () => {
+    expect(readCallTypingToken(callTypingToken("rtc_abc123"))).toBe("rtc_abc123");
+    expect(readCallTypingToken(callTypingToken("sess.with.dots"))).toBe("sess.with.dots");
+  });
+
+  it("names no session when anything in it changed, another secret signed it, or it is another token", () => {
+    const token = callTypingToken("rtc_abc123");
+    const signature = token.slice(token.lastIndexOf(".") + 1);
+    expect(readCallTypingToken(`rtc_abc124.${signature}`)).toBeUndefined();
+    expect(readCallTypingToken(`${token}A`)).toBeUndefined();
+    expect(readCallTypingToken(`${token}.more`)).toBeUndefined();
+    expect(readCallTypingToken(signature)).toBeUndefined();
+    expect(readCallTypingToken(`.${signature}`)).toBeUndefined();
+    expect(readCallTypingToken("")).toBeUndefined();
+    // A links token or an end token never lets a window type into a call.
+    expect(readCallTypingToken(callLinksToken({ businessId: "00000000-0000-4000-8000-000000000001", callId: "00000000-0000-4000-8000-000000000002" }))).toBeUndefined();
+    vi.stubEnv("INTERNAL_SERVICE_SECRET", "another-secret");
+    expect(readCallTypingToken(token)).toBeUndefined();
   });
 });

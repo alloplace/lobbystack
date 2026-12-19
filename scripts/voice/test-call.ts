@@ -10,7 +10,7 @@ import { parseArgs } from "node:util";
 
 import twilio from "twilio";
 
-import { findScenarios, OPENING } from "./scenarios";
+import { findScenarios, fromWebsiteChat, OPENING } from "./scenarios";
 
 // A voice for each caller language. The shared opening is always English.
 const VOICES = { en: "Polly.Joanna-Neural", es: "Polly.Mia-Neural" } as const;
@@ -44,9 +44,9 @@ for (const scenario of findScenarios(values.scenario)) {
     console.log(`SKIP ${scenario.name.padEnd(17)} only pnpm voice:eval can set the call's time limit`);
     continue;
   }
-  // A phone call shows no download link: only a call from the website chat's call button does.
-  if (scenario.links) {
-    console.log(`SKIP ${scenario.name.padEnd(17)} it shows a download link, which only pnpm voice:eval --browser can try`);
+  // A phone call shows no download link and has no chat window to type in: only a call from the website chat's call button does.
+  if (fromWebsiteChat(scenario)) {
+    console.log(`SKIP ${scenario.name.padEnd(17)} it shows a download link or its caller types in the chat window, which only pnpm voice:eval --browser can try`);
     continue;
   }
   // The script can't give a number a survey, so its receptionist must already run one with the scenario's questions.
@@ -69,7 +69,7 @@ for (const scenario of findScenarios(values.scenario)) {
     pausesS += pauseS;
     // Keys go out as the tones a phone's keypad makes.
     if ("keys" in line) twiml.play({ digits: line.keys });
-    else twiml.say({ voice }, line.text);
+    else if ("text" in line) twiml.say({ voice }, line.text);
   }
   twiml.pause({ length: finalSilenceS });
 
