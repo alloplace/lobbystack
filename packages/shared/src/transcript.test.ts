@@ -21,6 +21,13 @@ describe("withoutSoundTags", () => {
     expect(withoutSoundTags("Hi, [pressed 1] [laughs] bye")).toBe("Hi, [pressed 1] bye");
   });
 
+  // Text the caller typed in the website chat's window during a call (agent-core's live/typedMessages.ts).
+  it("keeps the worker's note on text the caller typed", () => {
+    const typed = "What's the address? [typed] \"jane@example.com\" Did you get it?";
+    expect(withoutSoundTags(typed)).toBe(typed);
+    expect(withoutSoundTags(" [typed] \"jane@example.com\" [laughs]")).toBe(" [typed] \"jane@example.com\"");
+  });
+
   it("leaves text without tags, and a long bracketed passage, as it is", () => {
     expect(withoutSoundTags(" Are you open Sunday?")).toBe(" Are you open Sunday?");
     const long = `Note [${"a".repeat(61)}] end`;

@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   callerIsDone: vi.fn(async (..._args: unknown[]) => true),
   createReceptionistAgent: vi.fn((..._args: unknown[]) => ({})),
   closeLiveSession: vi.fn(async (..._args: unknown[]) => undefined),
-  controllers_: [] as Array<{ endSession: ReturnType<typeof vi.fn>; endAfterGoodbye: ReturnType<typeof vi.fn>; endWhenCallerDone: ReturnType<typeof vi.fn>; wrapUp: ReturnType<typeof vi.fn>; transferAfterAnnouncement: ReturnType<typeof vi.fn>; canTransfer: ReturnType<typeof vi.fn>; collectPasscode: ReturnType<typeof vi.fn>; detach: ReturnType<typeof vi.fn>; options: Record<string, unknown> }>,
+  controllers_: [] as Array<{ endSession: ReturnType<typeof vi.fn>; endAfterGoodbye: ReturnType<typeof vi.fn>; endWhenCallerDone: ReturnType<typeof vi.fn>; wrapUp: ReturnType<typeof vi.fn>; transferAfterAnnouncement: ReturnType<typeof vi.fn>; canTransfer: ReturnType<typeof vi.fn>; collectPasscode: ReturnType<typeof vi.fn>; callerTyped: ReturnType<typeof vi.fn>; detach: ReturnType<typeof vi.fn>; options: Record<string, unknown> }>,
   prepareLiveCallTransfer: vi.fn(async (..._args: unknown[]) => true),
   recordLiveCallTransferResult: vi.fn(async (..._args: unknown[]) => undefined),
   saveLiveCallTurn: vi.fn(async (..._args: unknown[]) => undefined),
@@ -57,11 +57,12 @@ vi.mock("@lobbystack/agent-core", () => ({
     transferAfterAnnouncement = vi.fn((_targetUri: string) => true);
     canTransfer = vi.fn(() => true);
     collectPasscode = vi.fn((_check: unknown) => true);
+    callerTyped = vi.fn((_text: string) => true);
     detach = vi.fn();
     constructor(options: Record<string, (...args: never[]) => unknown>) {
       mocks.controllers += 1;
       mocks.controllerOptions.push(options);
-      mocks.controllers_.push({ endSession: this.endSession, endAfterGoodbye: this.endAfterGoodbye, endWhenCallerDone: this.endWhenCallerDone, wrapUp: this.wrapUp, transferAfterAnnouncement: this.transferAfterAnnouncement, canTransfer: this.canTransfer, collectPasscode: this.collectPasscode, detach: this.detach, options });
+      mocks.controllers_.push({ endSession: this.endSession, endAfterGoodbye: this.endAfterGoodbye, endWhenCallerDone: this.endWhenCallerDone, wrapUp: this.wrapUp, transferAfterAnnouncement: this.transferAfterAnnouncement, canTransfer: this.canTransfer, collectPasscode: this.collectPasscode, callerTyped: this.callerTyped, detach: this.detach, options });
     }
     start() {}
   },
@@ -235,6 +236,99 @@ describe("createLiveCallHandler", () => {
     expect(mocks.controllers_.at(-1)!.endSession).toHaveBeenCalled();
     await handler.handle(attachRequest({ sessionId: "live_elsewhere" }, "/internal/live/end"), response());
     expect(mocks.closeLiveSession).toHaveBeenCalledWith(expect.anything(), "live_elsewhere");
+  });
+
+  // The admin's /api/voice/live/session/text hands over what the caller typed in the website chat's window (agent-core's live/typedMessages.ts).
+  describe("text the caller typed during a call from the website chat", () => {
+    const status = (reply: ServerResponse) => (reply.writeHead as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    async function chatCall(sessionId: string, more: Record<string, unknown> = { typing: true }) {
+      vi.stubEnv("LIVE_PROTOTYPE_ENABLED", "true");
+      vi.stubEnv("INTERNAL_SERVICE_TOKEN", "token");
+      vi.stubEnv("OPENAI_API_KEY", "sk-test");
+      mocks.snapshot.mockResolvedValue({ businessId: "biz_1", greeting: "Hi" });
+      const handler = createLiveCallHandler({ domain: { db: {} as never } });
+      await handler.handle(attachRequest({ sessionId, businessId: "biz_1", callId: "call_1", channel: "web_voice", ...more }), response());
+      return { handler, controller: mocks.controllers_.at(-1)! };
+    }
+    const typed = async (handler: ReturnType<typeof createLiveCallHandler>, body: Record<string, unknown>) => {
+      const reply = response();
+      expect(await handler.handle(attachRequest(body, "/internal/live/text"), reply)).toBe(true);
+      return reply;
+    };
+
+    it("hands the text to the call, with its spaces tidied, and logs how long it was, never what it said", async () => {
+      const { handler, controller } = await chatCall("live_typing");
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+      const reply = await typed(handler, { sessionId: "live_typing", text: "  jane@example.com \n " });
+      expect(status(reply)).toBe(202);
+      expect(controller.callerTyped).toHaveBeenCalledExactlyOnceWith("jane@example.com");
+      expect(logLines(info).filter((line) => line.message === "live.caller_typed")).toEqual([{ level: "info", message: "live.caller_typed", sessionId: "live_typing", callId: "call_1", businessId: "biz_1", characters: 16, outcome: "told" }]);
+      expect(JSON.stringify(info.mock.calls)).not.toContain("jane@example.com");
+      info.mockRestore();
+    });
+
+    // Each copy of the worker holds its own calls, so the admin asks the next copy on a 404.
+    it("answers 404 for a call another copy holds", async () => {
+      const { handler, controller } = await chatCall("live_here");
+      expect(status(await typed(handler, { sessionId: "live_elsewhere", text: "hello" }))).toBe(404);
+      expect(controller.callerTyped).not.toHaveBeenCalled();
+    });
+
+    it("refuses text for a call that takes none, as a phone call or a call from elsewhere on the website", async () => {
+      const { handler, controller } = await chatCall("live_talk", {});
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      expect(status(await typed(handler, { sessionId: "live_talk", text: "hello" }))).toBe(403);
+      expect(controller.callerTyped).not.toHaveBeenCalled();
+      expect(logLines(warn).find((line) => line.message === "live.caller_typed")).toMatchObject({ sessionId: "live_talk", outcome: "not_taken" });
+      warn.mockRestore();
+    });
+
+    it("refuses an empty text, one longer than the chat's box takes, and a request without a session", async () => {
+      const { handler, controller } = await chatCall("live_checks");
+      for (const body of [{ sessionId: "live_checks", text: "   " }, { sessionId: "live_checks", text: "a".repeat(1_001) }, { sessionId: "live_checks", text: 7 }, { text: "hello" }]) {
+        expect(status(await typed(handler, body))).toBe(400);
+      }
+      expect(controller.callerTyped).not.toHaveBeenCalled();
+      expect(status(await typed(handler, { sessionId: "live_checks", text: "a".repeat(1_000) }))).toBe(202);
+    });
+
+    // A drain waits for its calls to end, and the callers are still on them.
+    it("still hands text to its calls while the worker drains", async () => {
+      const { handler, controller } = await chatCall("live_draining");
+      const drain = handler.drain(60_000);
+      expect(status(await typed(handler, { sessionId: "live_draining", text: "hello" }))).toBe(202);
+      expect(controller.callerTyped).toHaveBeenCalledExactlyOnceWith("hello");
+      (controller.options.onClose as (summary: unknown) => void)({ sessionId: "live_draining", durationMs: 1_000, delegations: [], usageConfirmed: true, billedSeconds: 1, lateAttach: false, outputAudio: { deltas: 0, coveredMs: 0, payloadBytes: 0 }, inputAudio: { chunks: 0, coveredMs: 0, loudMs: 0, payloadBytes: 0 } });
+      await drain;
+    });
+
+    it("answers 429 once the call has typed more than any caller would", async () => {
+      const { handler, controller } = await chatCall("live_flood");
+      controller.callerTyped.mockReturnValue(false);
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+      expect(status(await typed(handler, { sessionId: "live_flood", text: "hello" }))).toBe(429);
+      expect(logLines(info).find((line) => line.message === "live.caller_typed")).toMatchObject({ sessionId: "live_flood", outcome: "too_many" });
+      info.mockRestore();
+    });
+
+    it("answers 500 and logs the failure in the call's context when the call can't take the text", async () => {
+      const { handler, controller } = await chatCall("live_broken");
+      controller.callerTyped.mockImplementation(() => { throw new Error("the controller broke"); });
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      expect(status(await typed(handler, { sessionId: "live_broken", text: "hello" }))).toBe(500);
+      expect(logLines(error).find((line) => line.message === "live.caller_typed_failed")).toMatchObject({ level: "error", sessionId: "live_broken", callId: "call_1", businessId: "biz_1" });
+      error.mockRestore();
+    });
+
+    it("needs the worker's own token", async () => {
+      const { handler, controller } = await chatCall("live_token");
+      const request = attachRequest({ sessionId: "live_token", text: "hello" }, "/internal/live/text");
+      request.headers["x-internal-service-token"] = "wrong";
+      const reply = response();
+      await handler.handle(request, reply);
+      expect(status(reply)).toBe(401);
+      expect(controller.callerTyped).not.toHaveBeenCalled();
+    });
   });
 
   it("ends the call after the goodbye when the agent hangs up or a limit is reached", async () => {
@@ -1060,6 +1154,24 @@ describe("recovering a call whose worker died", () => {
     expect(mocks.hangup).not.toHaveBeenCalled();
   });
 
+  // The chat window still sends what its caller types to a call another copy took over.
+  it("lets a recovered browser call take what its caller types, but not a phone call or a prospect demo", async () => {
+    vi.stubEnv("INTERNAL_SERVICE_TOKEN", "token");
+    const handler = recoveringWorker();
+    const typed = async (sessionId: string) => {
+      const reply = response();
+      await handler.handle(attachRequest({ sessionId, text: "jane@example.com" }, "/internal/live/text"), reply);
+      return (reply.writeHead as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (const [sessionId, overrides, answer] of [["live_recovered_chat", { channel: "web_voice", slicedReservation: false, callerPhone: undefined }, 202], ["live_recovered_phone", {}, 403], ["live_recovered_demo", { channel: "web_voice", slicedReservation: false, callerPhone: undefined, intakeOnly: true }, 403]] as const) {
+      await expect(handler.recover(orphan(sessionId, overrides))).resolves.toBe("attached");
+      expect(await typed(sessionId)).toBe(answer);
+      expect(mocks.controllers_.at(-1)!.callerTyped).toHaveBeenCalledTimes(answer === 202 ? 1 : 0);
+    }
+    warn.mockRestore();
+  });
+
   it("re-attaches an orphan as the receptionist that answered it", async () => {
     const kitsilano = "00000000-0000-4000-8000-0000000000a2";
     await expect(recoveringWorker().recover(orphan("live_orphan_kits", { receptionistId: kitsilano }))).resolves.toBe("attached");
@@ -1449,6 +1561,10 @@ describe("parseAttachRequest", () => {
     expect(parseAttachRequest(JSON.stringify({ ...call, links: true }))).toEqual({ ...call, links: true });
     expect(parseAttachRequest(JSON.stringify({ ...call, links: "yes" }))).toEqual(call);
     expect(parseAttachRequest(JSON.stringify({ ...call, channel: "voice", links: true }))).toEqual({ ...call, channel: "voice" });
+    // Only a browser call has the website chat's window to type in.
+    expect(parseAttachRequest(JSON.stringify({ ...call, typing: true }))).toEqual({ ...call, typing: true });
+    expect(parseAttachRequest(JSON.stringify({ ...call, typing: "yes" }))).toEqual(call);
+    expect(parseAttachRequest(JSON.stringify({ ...call, channel: "voice", typing: true }))).toEqual({ ...call, channel: "voice" });
   });
 
   it("keeps the session's GPT-Live model only when it is one the worker knows", () => {

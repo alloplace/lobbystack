@@ -67,5 +67,18 @@ export const WIDGET_APPEARANCE_GLOBAL = "__lobbyStackWidgetAppearance";
  */
 export const WIDGET_CHAT_MESSAGE_MAX_LENGTH = 1_000;
 
+/**
+ * Text a caller typed in the chat's box during a call they started from the
+ * chat, as the call's receptionist is told it: runs of spaces and line breaks
+ * become one space, and the ends are trimmed. Undefined when nothing is left,
+ * or more than the box takes. The admin's /api/voice/live/session/text and the
+ * worker that holds the call both read it this way.
+ */
+export function typedCallText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.replace(/\s+/g, " ").trim();
+  return text && text.length <= WIDGET_CHAT_MESSAGE_MAX_LENGTH ? text : undefined;
+}
+
 /** The most characters each box of the chat's contact form takes, as /api/widget/lead checks them. */
 export const WIDGET_LEAD_MAX_LENGTHS = { name: 160, email: 320, phone: 32 } as const;

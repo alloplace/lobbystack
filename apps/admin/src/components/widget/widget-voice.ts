@@ -20,15 +20,16 @@ export function readableOn(hex: string): string {
 
 // The chat's captions of a call leave out the sounds GPT-Live marks, such as
 // "[tongue click]". A turn that was only a sound goes, and the other
-// speaker's words on either side of it join up again. The Talk button shows
-// no captions.
+// speaker's words on either side of it join up again. What the caller typed
+// into the call shows as they typed it, in a bubble of its own. The Talk
+// button shows no captions.
 export function captionTurns(turns: readonly WebVoiceTranscriptTurn[]): WebVoiceTranscriptTurn[] {
   const shown: WebVoiceTranscriptTurn[] = [];
   for (const turn of turns) {
-    const text = withoutSoundTags(turn.text);
+    const text = turn.typed ? turn.text : withoutSoundTags(turn.text);
     if (!text.trim()) continue;
     const last = shown.at(-1);
-    if (last?.speaker === turn.speaker) shown[shown.length - 1] = { ...last, text: last.text + text };
+    if (last?.speaker === turn.speaker && !last.typed && !turn.typed) shown[shown.length - 1] = { ...last, text: last.text + text };
     else shown.push({ ...turn, text });
   }
   return shown;

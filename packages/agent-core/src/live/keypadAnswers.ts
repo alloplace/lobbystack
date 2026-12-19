@@ -59,7 +59,7 @@ export const NOTICES = 3;
 // A notice waits this long at most for the receptionist to stop speaking, and
 // goes out then whatever it is saying: a held notice must not be lost.
 export const HOLD_MAX_MS = 20_000;
-const HOLD_POLL_MS = 200;
+export const HOLD_POLL_MS = 200;
 // No answer has more keys than this, so a caller leaning on the keypad can't grow one without end.
 const MAX_KEYS = 12;
 // Each notice stays in GPT-Live's context for the rest of the call. A survey
