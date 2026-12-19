@@ -82,8 +82,13 @@ test("the first step keeps the owner's name and the address, with the country fr
     await country.selectOption("US");
     await page.getByLabel(copy.postalCodeLabel, { exact: true }).fill("98101");
     const updated = page.waitForResponse((response) => response.url().includes("/api/businesses?") && response.request().method() === "PATCH");
+    // After the save, Continue moves the stage on and opens the next step. The
+    // business is removed below, so wait for both, or the move finds no business.
+    const moved = page.waitForResponse((response) => response.url().includes("/api/onboarding/stage?") && response.request().method() === "POST");
     await page.getByRole("button", { name: copy.continue }).click();
     expect((await updated).ok()).toBe(true);
+    expect((await moved).ok()).toBe(true);
+    await expect(page).toHaveURL(/\/onboarding\/(plan|website)$/);
     expect(await saved(businessId)).toEqual({ ownerName: "Jordan Lee", page: { published: false, settingsSaved: false, line1: "418 Larkspur Street", postalCode: "98101", countryCode: "US" } });
   } finally {
     await removeFixtures(database, email, businessId);
