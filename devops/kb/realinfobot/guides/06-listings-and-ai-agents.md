@@ -27,9 +27,10 @@ So on the 3-listing pack you have your default agent plus 2 more, or 3 listings 
 1. Open **AI agents** in the sidebar and select **Add receptionist**.
 2. Enter a **Name**, such as the street address, and, if you like, **What it helps with**, such as "4-bedroom family home, open house Saturday 2 to 4".
 3. Leave **Page address** empty to make it from the name, or type your own, such as `42-aspen-crescent`.
-4. Choose its **Language** and **Knowledge**: **Articles for everyone, and the ones chosen for it** keeps other listings' facts out of its answers.
-5. Select **Add receptionist**. It starts active.
-6. Add the listing's facts on the **Knowledge** screen and make them **Available to** this agent only (see below), then make a QR link for it on the **QR code** screen.
+4. Fill in **Listing address (required)**: at least its street, city or postal code. Buyers hear it in the listing's chats and calls, and its page shows it. A listing can't be added without one.
+5. Choose its **Language** and **Knowledge**: **Articles for everyone, and the ones chosen for it** keeps other listings' facts out of its answers.
+6. Select **Add receptionist**. It starts active.
+7. Add the listing's facts on the **Knowledge** screen and make them **Available to** this agent only (see below), then make a QR link for it on the **QR code** screen.
 
 Adding needs room on your plan: when every listing is in use, buy a bigger pack or pause one first.
 

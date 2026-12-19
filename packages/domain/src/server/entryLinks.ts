@@ -283,7 +283,7 @@ export async function createEntryLinkInTransaction(
   await lockEntryLinks(tx, businessId);
   if (opens.receptionistId) await requireLinkableReceptionist(tx, businessId, opens.receptionistId);
   const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(entryLinks).where(eq(entryLinks.businessId, businessId));
-  if ((counted?.total ?? 0) >= MAX_ENTRY_LINKS_PER_BUSINESS) throw failure(`A business can keep up to ${MAX_ENTRY_LINKS_PER_BUSINESS} QR links. Change a paused one instead.`, 409, "entry_link_limit");
+  if ((counted?.total ?? 0) >= MAX_ENTRY_LINKS_PER_BUSINESS) throw failure(`A business can keep up to ${MAX_ENTRY_LINKS_PER_BUSINESS} QR links. Change a paused one of the same kind instead.`, 409, "entry_link_limit");
   const randomIndex = input.randomIndex ?? ((size: number) => randomInt(size));
   for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt += 1) {
     const code = entryLinkCode(randomIndex);

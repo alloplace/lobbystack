@@ -11,7 +11,8 @@ import { weeklyHours } from "./businessFacts";
 
 type HoursView = Pick<BusinessContextSnapshot, "hours" | "ownHours" | "timezone">;
 
-function hasOwnHours(snapshot: HoursView): boolean {
+/** Whether the view's hours are the receptionist's own: marked so, with at least one window. */
+export function hasOwnHours(snapshot: HoursView): boolean {
   return snapshot.ownHours === true && snapshot.hours.length > 0;
 }
 

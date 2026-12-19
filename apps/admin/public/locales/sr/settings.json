@@ -388,7 +388,8 @@
         "save": "Sačuvaj"
       },
       "errors": {
-        "limit": "Vaša firma ima {{max}} QR linkova, najviše koliko može da ima. Umesto toga izmenite neki pauziran link.",
+        "limit": "Vaša firma ima {{max}} QR linkova, najviše koliko može da ima. Umesto toga izmenite neki pauziran link koji otvara stranicu recepcionera.",
+        "limitExternal": "Vaša firma ima {{max}} QR linkova, najviše koliko može da ima. Umesto toga izmenite neki pauziran spoljni link.",
         "codeUnavailable": "Novi kod trenutno ne može da se napravi. Pokušajte ponovo.",
         "invalidLabel": "Naziv može imati najviše {{max}} znakova."
       },

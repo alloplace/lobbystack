@@ -47,6 +47,22 @@ describe("bookAppointment refusals", () => {
     expect(bookForCaller).not.toHaveBeenCalled();
   });
 
+  // A receptionist with hours of its own books by them, so a day or a time outside them is its own, not the business's.
+  it.each([
+    ["closed_day", "You're closed that day. Offer a day you're open; getBusinessHours lists your opening hours."],
+    ["outside_hours", "That time is outside your opening hours. Offer a time inside them; getBusinessHours lists your opening hours."],
+  ])("words %s by a receptionist's own hours when it has them", async (reason, message) => {
+    const own = { ownHours: true, hours: [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }] };
+    vi.mocked(checkOpening).mockResolvedValueOnce({ ok: true, serviceName: "General Checkup", available: false, reason } as never);
+    await expect(tools(own).run("bookAppointment", booking)).resolves.toEqual({ ok: false, reason: message });
+    vi.mocked(rescheduleForCaller).mockResolvedValueOnce({ ok: false, reason: "Refused.", unavailableReason: reason } as never);
+    await expect(tools(own).run("rescheduleAppointment", { appointmentId: "apt_1", verificationId: "ver_1", startsAt: "2026-10-06T22:00:00.000Z", finalConfirmation: true })).resolves.toEqual({ ok: false, reason: message });
+    vi.mocked(findOpenings).mockResolvedValueOnce({ ok: true, serviceName: "General Checkup", date: "2026-10-06", timezone: "America/Toronto", openings: [], reason } as never);
+    await expect(tools(own).run("findAvailability", { serviceName: "General Checkup", date: "2026-10-06" })).resolves.toMatchObject({
+      reason: reason === "outside_hours" ? "The service doesn't fit inside your opening hours that day. Offer another day." : message,
+    });
+  });
+
   it("calls a time taken only when it is", () => {
     for (const [reason, message] of Object.entries(UNAVAILABLE_TOOL_MESSAGES)) {
       if (reason !== "taken") expect(message).not.toMatch(/already booked/);

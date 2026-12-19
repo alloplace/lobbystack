@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { DEFAULT_BUSINESS_COUNTRY, OWNER_NAME_MAX_LENGTH, PUBLIC_PROFILE_LIMITS, receptionistsAreListings, type BusinessDetails, type OnboardingAddress } from "@lobbystack/shared";
 
+import type { RefusedBusinessDetail } from "@/lib/onboarding-errors";
 import { getPhoneCountryOptions } from "@/lib/phone";
 import { countryOfTimeZone } from "@/lib/time-zone-country";
 
@@ -34,7 +35,7 @@ function typedBeforeHydration(id: string): string | undefined {
 }
 
 /** The country the browser's time zone is in, when the list offers it, else Canada. */
-export function guessedCountry(offered: ReadonlySet<string>, timeZone: string | undefined = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
+function guessedCountry(offered: ReadonlySet<string>, timeZone: string | undefined = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
   const country = countryOfTimeZone(timeZone);
   return country && offered.has(country) ? country : DEFAULT_BUSINESS_COUNTRY;
 }
@@ -92,35 +93,43 @@ export function useBusinessDetails(saved: SavedBusinessDetails | null) {
   return { form, update, countries, details, changes };
 }
 
-/** The owner's name and the address, under the business name; `listings` is the brand's setting unless a test sets it. */
-export function BusinessDetailsFields({ details, listings = receptionistsAreListings() }: { details: ReturnType<typeof useBusinessDetails>; listings?: boolean }) {
+/**
+ * The owner's name and the address, under the business name; `listings` is
+ * the brand's setting unless a test sets it. A field the server refused
+ * (`refused`) is marked, names the step's message (`errorId`) and takes the focus.
+ */
+export function BusinessDetailsFields({ details, listings = receptionistsAreListings(), refused, errorId }: { details: ReturnType<typeof useBusinessDetails>; listings?: boolean; refused?: RefusedBusinessDetail | undefined; errorId?: string }) {
   const { t } = useTranslation("onboarding");
   const { form, update, countries } = details;
+  useEffect(() => {
+    if (refused) document.getElementById(IDS[refused])?.focus();
+  }, [refused]);
+  const marked = (key: RefusedBusinessDetail) => (refused === key ? { "aria-invalid": true as const, ...(errorId ? { "aria-describedby": errorId } : {}) } : {});
   const icon = "pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground";
   return (
     <>
-      <Field>
+      <Field data-invalid={refused === "ownerName" || undefined}>
         <FieldLabel htmlFor={IDS.ownerName}>{t("businessName.ownerLabel")}</FieldLabel>
         <div className="relative">
           <UserRound aria-hidden="true" className={icon} />
-          <Input autoComplete="name" className="h-11 pl-9" id={IDS.ownerName} maxLength={OWNER_NAME_MAX_LENGTH} onChange={(event) => update("ownerName", event.target.value)} type="text" value={form.ownerName} />
+          <Input autoComplete="name" className="h-11 pl-9" id={IDS.ownerName} maxLength={OWNER_NAME_MAX_LENGTH} onChange={(event) => update("ownerName", event.target.value)} type="text" value={form.ownerName} {...marked("ownerName")} />
         </div>
         <FieldDescription>{t("businessName.ownerHint")}</FieldDescription>
       </Field>
       <FieldSet className="gap-4">
         <FieldLegend className="mb-1" variant="label">{t(listings ? "businessName.listingAddressLegend" : "businessName.addressLegend")}</FieldLegend>
         <FieldDescription>{t(listings ? "businessName.listingAddressHint" : "businessName.addressHint")}</FieldDescription>
-        <Field>
+        <Field data-invalid={refused === "line1" || undefined}>
           <FieldLabel htmlFor={IDS.line1}>{t("businessName.streetLabel")}</FieldLabel>
           <div className="relative">
             <MapPin aria-hidden="true" className={icon} />
-            <Input autoComplete="address-line1" className="h-11 pl-9" id={IDS.line1} maxLength={PUBLIC_PROFILE_LIMITS.addressLine} onChange={(event) => update("line1", event.target.value)} type="text" value={form.line1} />
+            <Input autoComplete="address-line1" className="h-11 pl-9" id={IDS.line1} maxLength={PUBLIC_PROFILE_LIMITS.addressLine} onChange={(event) => update("line1", event.target.value)} type="text" value={form.line1} {...marked("line1")} />
           </div>
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
+          <Field data-invalid={refused === "postalCode" || undefined}>
             <FieldLabel htmlFor={IDS.postalCode}>{t("businessName.postalCodeLabel")}</FieldLabel>
-            <Input autoComplete="postal-code" className="h-11" id={IDS.postalCode} maxLength={PUBLIC_PROFILE_LIMITS.postalCode} onChange={(event) => update("postalCode", event.target.value)} type="text" value={form.postalCode} />
+            <Input autoComplete="postal-code" className="h-11" id={IDS.postalCode} maxLength={PUBLIC_PROFILE_LIMITS.postalCode} onChange={(event) => update("postalCode", event.target.value)} type="text" value={form.postalCode} {...marked("postalCode")} />
           </Field>
           <Field>
             <FieldLabel htmlFor={IDS.countryCode}>{t("businessName.countryLabel")}</FieldLabel>

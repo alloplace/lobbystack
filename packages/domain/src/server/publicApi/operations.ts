@@ -2019,12 +2019,15 @@ export async function createAppointmentForApi(context: DomainContext, caller: Ap
     const { timezone, bookingMode } = await bookingContext(tx, caller.businessId);
     assertInstantBooking(bookingMode);
     let contactPhone = input.contact_phone;
+    let contactEmail = input.contact_email;
     if (input.contact_id) {
-      const [contact] = await tx.select({ phone: contacts.phone }).from(contacts).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, input.contact_id))).limit(1);
+      const [contact] = await tx.select({ phone: contacts.phone, email: contacts.email }).from(contacts).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, input.contact_id))).limit(1);
       if (!contact) throw invalidRequest("contact_id does not match a contact.", [{ path: "contact_id", message: "Unknown contact." }]);
       if (!contact.phone) throw invalidRequest("That contact has no phone number. Send contact_phone instead.", [{ path: "contact_id", message: "Contact has no phone number." }]);
       if (contactPhone && contactPhone !== contact.phone) throw invalidRequest("contact_phone does not match the contact's phone number.");
       contactPhone = contact.phone;
+      // A scheduler such as Calendly needs an email: the contact's own unless the request gives one.
+      contactEmail ||= contact.email ?? undefined;
     }
     if (input.staff_id) await assertBookableStaff(tx, caller.businessId, input.staff_id, input.service_id);
     // The shared number's toll-free verification covers consent the receptionist
@@ -2032,7 +2035,7 @@ export async function createAppointmentForApi(context: DomainContext, caller: Ap
     // A business that texts from the shared number (cloud, without a number of
     // its own) can't opt customers in here.
     const consentCounts = !isSharedSmsSender(await resolveSmsSender(tx, caller.businessId));
-    return { timezone, contactPhone: contactPhone!, consentCounts };
+    return { timezone, contactPhone: contactPhone!, contactEmail, consentCounts };
   });
   let appointmentId: string;
   try {
@@ -2045,7 +2048,7 @@ export async function createAppointmentForApi(context: DomainContext, caller: Ap
       sourceChannel: "api",
       apiAudit: callerAudit(caller),
       ...(input.contact_name ? { contactName: input.contact_name } : {}),
-      ...(input.contact_email ? { contactEmail: input.contact_email } : {}),
+      ...(prepared.contactEmail ? { contactEmail: prepared.contactEmail } : {}),
       ...(input.staff_id ? { preferredStaffId: input.staff_id } : {}),
       ...(input.sms_consent && prepared.consentCounts ? { smsConsent: "agreed" as const } : {}),
     }));

@@ -126,7 +126,7 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 
 ## Good to know about the QR code screen
 
-- Links can't be deleted, so a code you've printed keeps opening a page as long as your business page is published. A business can keep up to 1,000 links. When it has that many, change a paused one instead of making a new one.
+- Links can't be deleted, so a code you've printed keeps opening a page as long as your business page is published. A business can keep up to 1,000 links. When it has that many, change a paused one of the same kind instead of making a new one: a link to a receptionist's page stays one, and so does an external link.
 - Scans are counted for each day and kept for 13 months. Days follow UTC time, which can differ from your own. Scans only count while your business page is published.
 - Checking a link with **Open page** isn't counted as a scan, because it opens the page directly. Opening the link's own address any other way, such as from a copied address, counts like a scan.
 - A paused link opens your business page. With several AI agents, a link whose receptionist is paused or archived opens your page answered by the default receptionist.

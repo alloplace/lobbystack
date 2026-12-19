@@ -388,7 +388,8 @@
         "save": "Guardar"
       },
       "errors": {
-        "limit": "Su negocio tiene {{max}} enlaces QR, el máximo que puede tener. Cambie uno en pausa.",
+        "limit": "Su negocio tiene {{max}} enlaces QR, el máximo que puede tener. Cambie en su lugar un enlace en pausa que abra la página de una recepcionista.",
+        "limitExternal": "Su negocio tiene {{max}} enlaces QR, el máximo que puede tener. Cambie en su lugar un enlace externo en pausa.",
         "codeUnavailable": "No se pudo crear un código nuevo en este momento. Inténtelo de nuevo.",
         "invalidLabel": "Las etiquetas pueden tener hasta {{max}} caracteres."
       },

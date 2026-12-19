@@ -67,11 +67,14 @@ const numberText = (value: number | null | undefined) => (value === null || valu
 // Digits with a decimal point, or thousands set off by commas or by spaces, in groups of three.
 const PLAIN_NUMBER = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/;
 const GROUPED_NUMBER = /^\d{1,3}(?:(?:,\d{3})+|(?:[ \u00A0\u202F]\d{3})+)(?:\.\d+)?$/;
+// A point before exactly three digits, such as 250.000: thousands in Spanish, French or Serbian, a decimal in English.
+const POINT_GROUPED = /^[1-9]\d{0,2}(?:\.\d{3})+$/;
 
-/** A typed number: null when left empty, NaN when it isn't one, such as 812,5 or 1,25,000. */
+/** A typed number: null when left empty, NaN when it isn't one, such as 812,5 or 1,25,000, or may not be the one meant, such as 250.000. */
 function numberOrNull(value: string): number | null {
   const typed = value.trim();
   if (!typed) return null;
+  if (POINT_GROUPED.test(typed)) return Number.NaN;
   if (PLAIN_NUMBER.test(typed)) return Number(typed);
   return GROUPED_NUMBER.test(typed) ? Number(typed.replace(/[, \u00A0\u202F]/g, "")) : Number.NaN;
 }

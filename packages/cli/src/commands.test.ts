@@ -35,6 +35,43 @@ describe("hours", () => {
   });
 });
 
+describe("hours get", () => {
+  it("shows the business's week day by day, a day without hours as closed, and the week itself with --json", async () => {
+    const api = fakeApi({ "GET /api/v1/business": { body: { data: { id: BUSINESS, hours: week } } } });
+    const shown = await runCli(["hours", "get"], { fetch: api.fetch });
+    expect(shown.code).toBe(exitCodes.ok);
+    expect(shown.out).toMatch(/monday\s+09:00-17:00/);
+    expect(shown.out).toMatch(/wednesday\s+closed/);
+    expect(shown.out).toMatch(/saturday\s+10:00-14:00/);
+    expect(JSON.parse((await runCli(["hours", "get", "--json"], { fetch: api.fetch })).out)).toEqual(week);
+  });
+});
+
+// docs/features/public-profile-and-qr.md#point-a-code-at-another-website
+describe("qr-links", () => {
+  const linkId = "7c1d2e3f-4a51-4b62-8c73-9d84e5f6a7b8";
+  const menu = { id: linkId, kind: "external", label: "Menu", status: "active", receptionist_id: null, external_url: "https://example.org/menu", url: "https://app.example.com/q/abc123", scans_last_30_days: 4 };
+
+  it("makes a QR link to a web address on another website, changes its address and lists it", async () => {
+    const api = fakeApi({
+      "POST /api/v1/qr-links": { status: 201, body: { data: menu } },
+      [`PATCH /api/v1/qr-links/${linkId}`]: (request) => ({ body: { data: { ...menu, ...(request.body as object) } } }),
+      "GET /api/v1/qr-links": { body: { data: [menu], next_cursor: null, has_more: false } },
+    });
+    const made = await runCli(["qr-links", "create", "--external-url", "https://example.org/menu", "--label", "Menu"], { fetch: api.fetch });
+    expect(made).toMatchObject({ code: exitCodes.ok, out: expect.stringContaining("Made https://app.example.com/q/abc123. Print its QR code from Settings > QR code.") });
+    expect(api.sent[0]).toMatchObject({ method: "POST", path: "/api/v1/qr-links", body: { external_url: "https://example.org/menu", label: "Menu" } });
+
+    expect((await runCli(["qr-links", "update", linkId, "--external-url", "https://example.org/menu-2"], { fetch: api.fetch })).code).toBe(exitCodes.ok);
+    expect(api.sent[1]).toMatchObject({ method: "PATCH", path: `/api/v1/qr-links/${linkId}`, body: { external_url: "https://example.org/menu-2" } });
+
+    const listed = await runCli(["qr-links", "list"], { fetch: api.fetch });
+    expect(listed.code).toBe(exitCodes.ok);
+    expect(listed.out).toContain("https://example.org/menu");
+    expect(listed.out).toMatch(/Menu\s+active/);
+  });
+});
+
 describe("business use", () => {
   it("checks the key can act on the business, then saves it in the profile", async () => {
     const dir = await tempDir();

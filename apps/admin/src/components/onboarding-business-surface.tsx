@@ -9,7 +9,7 @@ import { Building2, LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { getStoredAffiliateReferralCode } from "@/lib/affiliate-referral";
-import { businessLimitMessage, getSafeOnboardingErrorMessage } from "@/lib/onboarding-errors";
+import { businessLimitMessage, getSafeOnboardingErrorMessage, refusedBusinessDetail, type RefusedBusinessDetail } from "@/lib/onboarding-errors";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,9 @@ import { BusinessDetailsFields, useBusinessDetails, type SavedBusinessDetails } 
  * shows again, and is null for one still to be made. listings, the brand's
  * setting unless a test sets it, words the address as the first listing's.
  */
+// The step's message, which the field it refuses names.
+const ERROR_ID = "onboarding-business-error";
+
 export function OnboardingBusinessSurface({ createNew = false, planStep = false, saved = null, listings }: { createNew?: boolean; planStep?: boolean; saved?: SavedBusinessDetails | null; listings?: boolean }) {
   const { t } = useTranslation("onboarding");
   const { navigate, navigating, prefetch, router } = useStepNavigation();
@@ -36,6 +39,8 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false,
   // Hydration resets the field, so keep what someone typed before the page finished loading.
   const [name, setName] = useState(() => typeof document === "undefined" ? "" : (document.getElementById("onboarding-business-name") as HTMLInputElement | null)?.value ?? "");
   const [error, setError] = useState<string | null>(null);
+  // The detail the server refused, which the step marks and moves to.
+  const [refused, setRefused] = useState<RefusedBusinessDetail | undefined>(undefined);
   const details = useBusinessDetails(createNew ? null : saved);
   const { businesses, business: existing } = useActiveBusiness();
   const limit = businesses.data?.businessLimit;
@@ -106,6 +111,7 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false,
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setRefused(undefined);
     try {
       if (businesses.data?.businesses.length && !createNew) {
         await update.mutateAsync();
@@ -116,6 +122,7 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false,
       // Another tab may have taken the last place, so the count here and in the sidebar catches up.
       if ((cause as { code?: unknown } | null)?.code === "business_limit") void queryClient.invalidateQueries({ queryKey: ["businesses"] });
       setError(getSafeOnboardingErrorMessage(cause, t, "businessName.submitFailed", limit));
+      setRefused(refusedBusinessDetail(cause));
     }
   }
 
@@ -130,8 +137,8 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false,
             <Input autoComplete="organization" autoFocus className="h-11 pl-9" id="onboarding-business-name" onChange={(event) => setName(event.target.value)} placeholder={t("businessName.placeholder")} required type="text" value={name} />
           </div>
         </Field>
-        <BusinessDetailsFields details={details} {...(listings !== undefined ? { listings } : {})} />
-        {error || businesses.isError || atLimit ? <FieldError>{error ?? (atLimit ? businessLimitMessage(t, limit) : t("businessName.unavailable"))}</FieldError> : null}
+        <BusinessDetailsFields details={details} refused={refused} errorId={ERROR_ID} {...(listings !== undefined ? { listings } : {})} />
+        {error || businesses.isError || atLimit ? <FieldError id={ERROR_ID}>{error ?? (atLimit ? businessLimitMessage(t, limit) : t("businessName.unavailable"))}</FieldError> : null}
         <Button className="mt-2 h-11 w-full" disabled={atLimit || businesses.isLoading || create.isPending || update.isPending || navigating || name.trim().length === 0} type="submit">{create.isPending || update.isPending || navigating ? <><LoaderCircle className="size-4 animate-spin" />{t("businessName.submitting")}</> : t("businessName.continue")}</Button>
       </FieldGroup>
     </form>

@@ -33,7 +33,7 @@ import receptionistsEn from "../../public/locales/en/receptionists.json";
 import settingsEn from "../../public/locales/en/settings.json";
 import type { PublicProfileSettingsResponse } from "./live-public-profile-settings-surface";
 import { fileNamePart, linkFileStem, LiveQrCodeSettingsSurface } from "./live-qr-code-settings-surface";
-import { entryLinkErrorMessage, entryLinkListUrl, entryLinkName, type EntryLinkView } from "./qr-code/qr-links";
+import { entryLinkErrorField, entryLinkErrorMessage, entryLinkListUrl, entryLinkName, type EntryLinkView } from "./qr-code/qr-links";
 import { receptionistChoicesQueryKey, type ReceptionistOption } from "./receptionists/receptionist-choices";
 
 // Settings → QR code with QR links: the table of the business page's code and
@@ -349,8 +349,16 @@ describe("making and changing links", () => {
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("Label"), "Patio");
     await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
-    expect((await within(dialog).findByRole("alert")).textContent).toBe("Your business has 1,000 QR links, the most it can keep. Change a paused one instead.");
+    // A link stays the kind it was made, so only a paused one of the same kind can take its place.
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Your business has 1,000 QR links, the most it can keep. Instead, change a paused link that opens a receptionist's page.");
     expect(toasts.success).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(within(linksCard()).getByRole("button", { name: "New external link" }));
+    const external = screen.getByRole("dialog");
+    await userEvent.type(within(external).getByLabelText("Label"), "Menu");
+    await userEvent.type(within(external).getByLabelText("Address"), "https://example.com/menu");
+    await userEvent.click(within(external).getByRole("button", { name: "Create link" }));
+    expect((await within(external).findByRole("alert")).textContent).toBe("Your business has 1,000 QR links, the most it can keep. Instead, change a paused external link.");
   });
 
   it("changes who answers a link, sending only what changed", async () => {
@@ -426,15 +434,17 @@ describe("external links", () => {
     expect(address.placeholder).toBe("https://example.com/menu");
     expect(within(dialog).getByText("The code holds a short address on app.example.com that counts each scan, then opens this one.")).toBeTruthy();
 
-    // A label and an address are needed, and the address is checked before anything is sent.
+    // A label and an address are needed, and the address is checked before anything is sent. Each blocked save moves to the first field it marks.
     await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
     expect(within(dialog).getByText("Give the link a label, such as where its sign hangs.")).toBeTruthy();
     expect(within(dialog).getByText("Give the address the code opens, such as https://example.com/menu.")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByLabelText("Label")));
     await userEvent.type(within(dialog).getByLabelText("Label"), "Menu");
     await userEvent.type(address, "http://example.com/menu");
     await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
     expect(within(dialog).getByText("Use an address that starts with https://.")).toBeTruthy();
     expect(address.getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(address));
     await userEvent.clear(address);
     await userEvent.type(address, "app.example.com/profile/acme-bikes");
     await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
@@ -505,7 +515,14 @@ describe("external links", () => {
     await userEvent.type(within(dialog).getByLabelText("Label"), "Menu");
     await userEvent.type(within(dialog).getByLabelText("Address"), "https://admin.example.com/menu");
     await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
-    expect((await within(dialog).findByRole("alert")).textContent).toBe("That address is on this dashboard. To open one of your own pages, use New link.");
+    // On the address it refuses, as the dialog's own check marks it, and focused.
+    const address = within(dialog).getByLabelText("Address");
+    await waitFor(() => expect(address.getAttribute("aria-invalid")).toBe("true"));
+    const error = document.getElementById(address.getAttribute("aria-describedby")!.split(" ")[0]!);
+    expect(error?.textContent).toBe("That address is on this dashboard. To open one of your own pages, use New link.");
+    // The field's own message is the dialog's only alert.
+    expect(within(dialog).getAllByRole("alert")).toEqual([error]);
+    await waitFor(() => expect(document.activeElement).toBe(address));
   });
 
   it("opens the business page while it's paused, as any paused link", async () => {
@@ -647,13 +664,16 @@ describe("QR link helpers", () => {
   it("explains each refusal in the dashboard's words", () => {
     expect(entryLinkErrorMessage({ code: "entry_link_code_unavailable" }, t, "en")).toBe("A new code couldn't be made just now. Try again.");
     expect(entryLinkErrorMessage({ code: "invalid_label" }, t, "en")).toBe("Labels can be up to 80 characters.");
-    expect(entryLinkErrorMessage({ code: "entry_link_limit" }, t, "en")).toBe("Your business has 1,000 QR links, the most it can keep. Change a paused one instead.");
+    expect(entryLinkErrorMessage({ code: "entry_link_limit" }, t, "en")).toBe("Your business has 1,000 QR links, the most it can keep. Instead, change a paused link that opens a receptionist's page.");
+    expect(entryLinkErrorMessage({ code: "entry_link_limit" }, t, "en", { external: true })).toBe("Your business has 1,000 QR links, the most it can keep. Instead, change a paused external link.");
     expect(entryLinkErrorMessage({ code: "entry_link_limit" }, t, "fr")).toContain(new Intl.NumberFormat(intlLocale("fr")).format(1000));
     expect(entryLinkErrorMessage({ code: "receptionist_archived" }, t, "en")).toBe("That receptionist was archived. Refresh the page and pick another one.");
     expect(entryLinkErrorMessage({ code: "entry_link_not_found" }, t, "en")).toBe("That isn't there any more. Refresh the page.");
     expect(entryLinkErrorMessage({ code: "boom", errorId: "err_1" }, t, "en")).toContain("err_1");
     expect(entryLinkErrorMessage({ code: "external_url_own_site" }, t, "en")).toBe("That address is on this dashboard. To open one of your own pages, use New link.");
     expect(entryLinkErrorMessage({ code: "invalid_external_url" }, t, "en")).toBe("That address can't be used. Use one that starts with https:// on a public website.");
+    // The refusals of one field show on it in the dialog.
+    expect([{ code: "invalid_label" }, { code: "external_url_own_site" }, { code: "invalid_external_url" }, { code: "entry_link_limit" }, null].map(entryLinkErrorField)).toEqual(["label", "externalUrl", "externalUrl", undefined, undefined]);
   });
 
   it("names a link's download after the page, the label in plain letters and the code", () => {

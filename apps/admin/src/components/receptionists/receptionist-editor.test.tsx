@@ -579,6 +579,24 @@ describe("a listing's details", () => {
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: expect.objectContaining({ listPrice: 1_250_000, livingArea: 1812.5 }) }));
   });
 
+  // In Spanish, French or Serbian, "250.000" is two hundred fifty thousand: read as a decimal, it saved a price of 250.
+  it("marks a number with a point before three digits, which may group its thousands, and saves nothing", async () => {
+    const { save } = renderEditor({ listings: true, editing: located });
+    await userEvent.type(field("Asking price"), "250.000");
+    await userEvent.type(field("Living area"), "1.200");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getAllByText("Type a number, such as 1,250,000 or 812.5.")).toHaveLength(2);
+    expect(field("Asking price").getAttribute("aria-invalid")).toBe("true");
+
+    await userEvent.clear(field("Asking price"));
+    await userEvent.type(field("Asking price"), "250000");
+    await userEvent.clear(field("Living area"));
+    await userEvent.type(field("Living area"), "0.125");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ location: expect.objectContaining({ listPrice: 250_000, livingArea: 0.125 }) }));
+  });
+
   it("marks a price without a currency and numbers out of range, and saves nothing", async () => {
     const { save } = renderEditor({ listings: true, editing: { ...located, location: { ...sampleStreet, countryCode: "JP", stateOrProvince: null, postalCode: null } } });
     expect(select("Currency").value).toBe("");

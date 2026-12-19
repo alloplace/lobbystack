@@ -359,6 +359,8 @@ const optionalArguments: Array<{ tool: string; args: Record<string, unknown>; op
   { tool: "list_appointments", args: { contact_id: id }, operation: "listAppointmentsForApi", expected: [{ contactId: id }] },
   { tool: "reschedule_appointment", args: { appointment_id: id, starts_at: later, staff_id: id }, operation: "rescheduleAppointmentForApi", expected: [id, { starts_at: later, staff_id: id }] },
   { tool: "book_appointment", args: { service_id: id, starts_at: at, contact_phone: "+14165550134", staff_id: id }, operation: "createAppointmentForApi", expected: [{ service_id: id, starts_at: at, contact_phone: "+14165550134", staff_id: id }] },
+  // A service that books in Cal.com or Calendly may need the person's email (docs/features/calendar-integrations.md).
+  { tool: "book_appointment", args: { service_id: id, starts_at: at, contact_phone: "+14165550134", contact_email: "ana@example.com" }, operation: "createAppointmentForApi", expected: [{ service_id: id, starts_at: at, contact_phone: "+14165550134", contact_email: "ana@example.com" }] },
   { tool: "list_calls", args: { receptionist_id: id }, operation: "listCallsForApi", expected: [{ receptionistId: id }] },
   { tool: "list_messages", args: { receptionist_id: id }, operation: "listMessagesForApi", expected: [{ receptionistId: id }] },
   { tool: "list_questions", args: { receptionist_id: id }, operation: "listUnansweredQuestionsForApi", expected: [{ receptionistId: id }] },

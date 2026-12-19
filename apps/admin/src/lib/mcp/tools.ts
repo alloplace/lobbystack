@@ -189,7 +189,7 @@ const knowledgeTypes = ["faq", "text"] as const;
 type Args = Record<string, unknown>;
 const pick = (input: Args, keys: string[]) => defined(Object.fromEntries(keys.map((key) => [key, input[key]])));
 const contactBody = (input: Args) => pick(input, ["name", "phone", "email", "locale", "timezone"]);
-const bookingBody = (input: Args) => pick(input, ["service_id", "starts_at", "contact_id", "contact_phone", "contact_name", "staff_id", "sms_consent"]);
+const bookingBody = (input: Args) => pick(input, ["service_id", "starts_at", "contact_id", "contact_phone", "contact_name", "contact_email", "staff_id", "sms_consent"]);
 // Receptionists chosen for an entry make it theirs alone; none leaves it for every receptionist.
 const audienceBody = (input: Args) => (Array.isArray(input.receptionist_ids) && input.receptionist_ids.length ? { audience: "chosen", receptionist_ids: input.receptionist_ids } : {});
 const knowledgeBody = (input: Args) => ({ ...(input.type === "faq" ? pick(input, ["type", "question", "answer"]) : pick(input, ["type", "title", "content"])), ...audienceBody(input) });
@@ -478,6 +478,7 @@ export const mcpTools: McpTool[] = [
       contact_id: z.uuid().optional().describe("An existing contact that has a phone number. Give contact_id or contact_phone."),
       contact_phone: z.string().optional().describe("Customer phone in E.164 format. A new contact is created if none has this number."),
       contact_name: z.string().optional().describe("Customer name, used when a new contact is created."),
+      contact_email: z.string().optional().describe("Customer email. A service that books in Cal.com or Calendly may need it; with contact_id, the contact's saved email is used when this is left out."),
       staff_id: z.uuid().optional().describe("Preferred staff member, if the customer asked for one."),
       sms_consent: z.boolean().optional().describe("True only if the customer agreed to confirmation and reminder texts. Never assume it. Has no effect in cloud mode, where only the receptionist collects text consent, on a call."),
       idempotency_key: idempotencyKeyInput,
