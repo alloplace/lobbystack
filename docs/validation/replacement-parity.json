@@ -44,9 +44,10 @@
     },
     {
       "id": "billing.ai_sms",
-      "status": "excluded",
-      "reason": "AI-generated SMS and AI-SMS add-on billing or metering are intentionally excluded.",
-      "forbiddenPatterns": ["ai_sms", "sms_ai", "sms.processInbound", "sms.reply"]
+      "status": "required",
+      "implementation": ["packages/db/migrations/0187_ai_text_reply_allowances.sql", "packages/domain/src/server/usageTerms.ts", "packages/domain/src/server/usage.ts", "packages/domain/src/server/billingPacks.ts", "packages/domain/src/server/billingPlans.ts", "packages/domain/src/server/billingCatalog.ts", "packages/domain/src/server/textReplies/usage.ts"],
+      "tests": ["packages/domain/src/server/usageTerms.test.ts", "packages/domain/src/server/textReplies/usage.integration.test.ts", "packages/shared/src/billingProfile.test.ts"],
+      "certification": ["scripts/replacement-ai-sms-check.ts"]
     },
     {
       "id": "compliance.twilio_a2p",

@@ -690,9 +690,9 @@ function stable(value: unknown): unknown {
     .replace(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/, "<time>"));
 }
 
-/** An answer without the fields the Stripe plan's step 6 added, to compare with what was recorded before them. */
+/** An answer without the fields the Stripe plan's step 6 and the AI reply allowances (0187) added, to compare with what was recorded before them. */
 function withoutAdded(value: unknown): unknown {
-  const added = new Set(["provider", "provider_env", "provider_account", "provider_ref", "provider_disc"]);
+  const added = new Set(["provider", "provider_env", "provider_account", "provider_ref", "provider_disc", "ai_sms_seg", "ai_sms_rate", "aiSmsSegments", "aiSmsSegment"]);
   return JSON.parse(JSON.stringify(value), (key, entry: unknown) => (added.has(key) ? undefined : entry));
 }
 

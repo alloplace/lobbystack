@@ -275,7 +275,7 @@ describe("a business on prepaid packs", () => {
 
   it("can enter a promo code, whose plan it is warned ends its packs and the minutes left on them", async () => {
     const fetchMock = setup({ plan: "prepaid", extra: { usageStatus: usageStatus(packUsage), packs: [held({ id: "live" }), held({ id: "disputed", status: "frozen", secondsLeft: 6_000 })] } });
-    const view: BillingCodeView = { code: "SALONS-2026", plan: "salons-half-off", tier: "starter", names: { en: "Salons half off" }, discount: null, currency: "cad", current: false, prices: [{ interval: "monthly", cents: 2900, discountedCents: 2900, checkoutAvailable: true }], included: { voiceSeconds: 18_000, alertSmsSegments: 50, outboundCallAttempts: 20, chatAiUnits: 50, knowledgeStorageBytes: 10 * 1024 ** 2, businessNumbers: 1, receptionists: 1 }, moreThanTier: [] };
+    const view: BillingCodeView = { code: "SALONS-2026", plan: "salons-half-off", tier: "starter", names: { en: "Salons half off" }, discount: null, currency: "cad", current: false, prices: [{ interval: "monthly", cents: 2900, discountedCents: 2900, checkoutAvailable: true }], included: { voiceSeconds: 18_000, alertSmsSegments: 50, outboundCallAttempts: 20, chatAiUnits: 50, aiSmsSegments: 150, knowledgeStorageBytes: 10 * 1024 ** 2, businessNumbers: 1, receptionists: 1 }, moreThanTier: [] };
     fetchMock.mockImplementation(async (url: string) => url.startsWith("/api/billing/promo?") ? Response.json(view) : Response.json({}));
     await userEvent.click(screen.getByRole("button", { name: "billing.promo.link" }));
     await userEvent.type(screen.getByLabelText("billing.promo.label"), "salons-2026");

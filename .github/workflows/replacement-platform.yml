@@ -108,6 +108,7 @@ jobs:
       - run: pnpm replacement:recovery
       - run: pnpm replacement:notifications
       - run: pnpm replacement:billing
+      - run: pnpm replacement:ai-sms
       # Requires a live admin; run it only when a target environment is set
       # (e.g. the replacement-staging environment), not on plain PR validation.
       - name: Verify legacy password rehash against a live admin

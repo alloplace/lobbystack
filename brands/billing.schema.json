@@ -155,6 +155,11 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 1000000
+                },
+                "aiSmsSegments": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
                 }
               },
               "required": [
@@ -245,6 +250,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 1000000
+                    },
+                    "aiSmsSegments": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
                     }
                   },
                   "required": [
@@ -294,6 +304,11 @@
                       "maximum": 1000
                     },
                     "outboundCallAttempt": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "aiSmsSegment": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 1000
@@ -345,6 +360,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 1000000
+                    },
+                    "aiSmsSegments": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
                     }
                   },
                   "required": [
@@ -394,6 +414,11 @@
                       "maximum": 1000
                     },
                     "outboundCallAttempt": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "aiSmsSegment": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 1000
@@ -464,6 +489,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 1000000
+                    },
+                    "aiSmsSegments": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
                     }
                   },
                   "required": [
@@ -513,6 +543,11 @@
                       "maximum": 1000
                     },
                     "outboundCallAttempt": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "aiSmsSegment": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 1000
@@ -564,6 +599,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 1000000
+                    },
+                    "aiSmsSegments": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
                     }
                   },
                   "required": [
@@ -613,6 +653,11 @@
                       "maximum": 1000
                     },
                     "outboundCallAttempt": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "aiSmsSegment": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 1000
@@ -753,6 +798,11 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000
+              },
+              "aiSmsSegments": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
               }
             },
             "additionalProperties": false
@@ -792,6 +842,11 @@
                 "maximum": 1000
               },
               "outboundCallAttempt": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "aiSmsSegment": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000
@@ -979,6 +1034,11 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000
+              },
+              "aiSmsSegments": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
               }
             },
             "required": [

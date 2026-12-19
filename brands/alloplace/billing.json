@@ -24,22 +24,22 @@
   "plans": {
     "free_cloud": {
       "sold": false,
-      "included": { "voiceMinutes": 30, "alertSmsSegments": 10, "outboundCallAttempts": 2, "chatAiUnits": 5 },
+      "included": { "voiceMinutes": 30, "alertSmsSegments": 10, "outboundCallAttempts": 2, "chatAiUnits": 5, "aiSmsSegments": 0 },
       "limits": { "knowledgeStorageMb": 1, "businessNumbers": 0, "receptionists": 1 }
     },
     "starter": {
       "sold": true,
       "prices": { "monthlyCents": 3700, "annualCents": 37000 },
-      "included": { "voiceMinutes": 150, "alertSmsSegments": 50, "outboundCallAttempts": 20, "chatAiUnits": 50 },
+      "included": { "voiceMinutes": 150, "alertSmsSegments": 50, "outboundCallAttempts": 20, "chatAiUnits": 50, "aiSmsSegments": 150 },
       "limits": { "knowledgeStorageMb": 5, "businessNumbers": 1, "receptionists": 1 },
-      "overageCents": { "voiceMinute": 20, "alertSmsSegment": 2, "outboundCallAttempt": 2 }
+      "overageCents": { "voiceMinute": 20, "alertSmsSegment": 2, "outboundCallAttempt": 2, "aiSmsSegment": 5 }
     },
     "pro": {
       "sold": true,
       "prices": { "monthlyCents": 8700, "annualCents": 87000 },
-      "included": { "voiceMinutes": 500, "alertSmsSegments": 200, "outboundCallAttempts": 100, "chatAiUnits": 200 },
+      "included": { "voiceMinutes": 500, "alertSmsSegments": 200, "outboundCallAttempts": 100, "chatAiUnits": 200, "aiSmsSegments": 500 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 5 },
-      "overageCents": { "voiceMinute": 18, "alertSmsSegment": 2, "outboundCallAttempt": 2 }
+      "overageCents": { "voiceMinute": 18, "alertSmsSegment": 2, "outboundCallAttempt": 2, "aiSmsSegment": 5 }
     },
     "enterprise": { "sold": false, "custom": true }
   },
@@ -48,63 +48,63 @@
       "names": { "en": "250 minutes, 90 days", "fr": "250 minutes, 90 jours", "es": "250 minutos, 90 días", "sr": "250 minuta, 90 dana" },
       "days": 90,
       "prices": { "onceCents": 5500 },
-      "included": { "voiceMinutes": 250, "alertSmsSegments": 150, "outboundCallAttempts": 60, "chatAiUnits": 150 },
+      "included": { "voiceMinutes": 250, "alertSmsSegments": 150, "outboundCallAttempts": 60, "chatAiUnits": 150, "aiSmsSegments": 150 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 1 }
     },
     "pack_250_180": {
       "names": { "en": "250 minutes, 180 days", "fr": "250 minutes, 180 jours", "es": "250 minutos, 180 días", "sr": "250 minuta, 180 dana" },
       "days": 180,
       "prices": { "onceCents": 5900 },
-      "included": { "voiceMinutes": 250, "alertSmsSegments": 300, "outboundCallAttempts": 120, "chatAiUnits": 300 },
+      "included": { "voiceMinutes": 250, "alertSmsSegments": 300, "outboundCallAttempts": 120, "chatAiUnits": 300, "aiSmsSegments": 300 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 1 }
     },
     "pack_250_365": {
       "names": { "en": "250 minutes, 365 days", "fr": "250 minutes, 365 jours", "es": "250 minutos, 365 días", "sr": "250 minuta, 365 dana" },
       "days": 365,
       "prices": { "onceCents": 6500 },
-      "included": { "voiceMinutes": 250, "alertSmsSegments": 600, "outboundCallAttempts": 240, "chatAiUnits": 600 },
+      "included": { "voiceMinutes": 250, "alertSmsSegments": 600, "outboundCallAttempts": 240, "chatAiUnits": 600, "aiSmsSegments": 600 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 1 }
     },
     "pack_500_90": {
       "names": { "en": "500 minutes, 90 days", "fr": "500 minutes, 90 jours", "es": "500 minutos, 90 días", "sr": "500 minuta, 90 dana" },
       "days": 90,
       "prices": { "onceCents": 9500 },
-      "included": { "voiceMinutes": 500, "alertSmsSegments": 150, "outboundCallAttempts": 60, "chatAiUnits": 150 },
+      "included": { "voiceMinutes": 500, "alertSmsSegments": 150, "outboundCallAttempts": 60, "chatAiUnits": 150, "aiSmsSegments": 150 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 1 }
     },
     "pack_500_180": {
       "names": { "en": "500 minutes, 180 days", "fr": "500 minutes, 180 jours", "es": "500 minutos, 180 días", "sr": "500 minuta, 180 dana" },
       "days": 180,
       "prices": { "onceCents": 9900 },
-      "included": { "voiceMinutes": 500, "alertSmsSegments": 300, "outboundCallAttempts": 120, "chatAiUnits": 300 },
+      "included": { "voiceMinutes": 500, "alertSmsSegments": 300, "outboundCallAttempts": 120, "chatAiUnits": 300, "aiSmsSegments": 300 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 1 }
     },
     "pack_500_365": {
       "names": { "en": "500 minutes, 365 days", "fr": "500 minutes, 365 jours", "es": "500 minutos, 365 días", "sr": "500 minuta, 365 dana" },
       "days": 365,
       "prices": { "onceCents": 10900 },
-      "included": { "voiceMinutes": 500, "alertSmsSegments": 600, "outboundCallAttempts": 240, "chatAiUnits": 600 },
+      "included": { "voiceMinutes": 500, "alertSmsSegments": 600, "outboundCallAttempts": 240, "chatAiUnits": 600, "aiSmsSegments": 600 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 1 }
     },
     "pack_1000_90": {
       "names": { "en": "1,000 minutes, 90 days", "fr": "1 000 minutes, 90 jours", "es": "1.000 minutos, 90 días", "sr": "1.000 minuta, 90 dana" },
       "days": 90,
       "prices": { "onceCents": 17900 },
-      "included": { "voiceMinutes": 1000, "alertSmsSegments": 150, "outboundCallAttempts": 60, "chatAiUnits": 150 },
+      "included": { "voiceMinutes": 1000, "alertSmsSegments": 150, "outboundCallAttempts": 60, "chatAiUnits": 150, "aiSmsSegments": 150 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 1 }
     },
     "pack_1000_180": {
       "names": { "en": "1,000 minutes, 180 days", "fr": "1 000 minutes, 180 jours", "es": "1.000 minutos, 180 días", "sr": "1.000 minuta, 180 dana" },
       "days": 180,
       "prices": { "onceCents": 18900 },
-      "included": { "voiceMinutes": 1000, "alertSmsSegments": 300, "outboundCallAttempts": 120, "chatAiUnits": 300 },
+      "included": { "voiceMinutes": 1000, "alertSmsSegments": 300, "outboundCallAttempts": 120, "chatAiUnits": 300, "aiSmsSegments": 300 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 1 }
     },
     "pack_1000_365": {
       "names": { "en": "1,000 minutes, 365 days", "fr": "1 000 minutes, 365 jours", "es": "1.000 minutos, 365 días", "sr": "1.000 minuta, 365 dana" },
       "days": 365,
       "prices": { "onceCents": 19900 },
-      "included": { "voiceMinutes": 1000, "alertSmsSegments": 600, "outboundCallAttempts": 240, "chatAiUnits": 600 },
+      "included": { "voiceMinutes": 1000, "alertSmsSegments": 600, "outboundCallAttempts": 240, "chatAiUnits": 600, "aiSmsSegments": 600 },
       "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 1 }
     }
   },

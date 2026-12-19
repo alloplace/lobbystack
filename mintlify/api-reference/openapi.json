@@ -25418,6 +25418,32 @@
                   ],
                   "description": "Overage cents per outbound call attempt."
                 },
+                "ai_sms_seg": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Segments of AI replies to texts included a month. Null on a custom plan, which has no limit, and on a row applied before AI replies, which gives its tier's built-in number until the next apply. Outside terms_hash: a plan with subscribers can't lower it."
+                },
+                "ai_sms_rate": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Overage cents per AI reply segment, where the billing provider bills them. Null on Free and on a custom plan. Outside terms_hash: a plan with subscribers can't raise it."
+                },
                 "months": {
                   "anyOf": [
                     {
@@ -25637,6 +25663,8 @@
                 "voice_rate",
                 "sms_rate",
                 "call_rate",
+                "ai_sms_seg",
+                "ai_sms_rate",
                 "months",
                 "ends",
                 "offer_end",
@@ -25745,6 +25773,12 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "Receptionists active at once, the default included."
+                },
+                "ai_sms_seg": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Segments of AI replies to texts included for the pack's whole length; 0 on a top-up. Outside terms_hash: packs already bought hold this number now, so once bought it can't go down."
                 },
                 "terms_hash": {
                   "type": "string",
@@ -25868,6 +25902,7 @@
                 "kb_bytes",
                 "numbers",
                 "receptionists",
+                "ai_sms_seg",
                 "terms_hash",
                 "frozen_at",
                 "sort",
@@ -27009,6 +27044,11 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 1000000
+                          },
+                          "aiSmsSegments": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100000
                           }
                         },
                         "required": [
@@ -27099,6 +27139,11 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000000
+                              },
+                              "aiSmsSegments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
                               }
                             },
                             "required": [
@@ -27148,6 +27193,11 @@
                                 "maximum": 1000
                               },
                               "outboundCallAttempt": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              "aiSmsSegment": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000
@@ -27199,6 +27249,11 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000000
+                              },
+                              "aiSmsSegments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
                               }
                             },
                             "required": [
@@ -27248,6 +27303,11 @@
                                 "maximum": 1000
                               },
                               "outboundCallAttempt": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              "aiSmsSegment": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000
@@ -27318,6 +27378,11 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000000
+                              },
+                              "aiSmsSegments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
                               }
                             },
                             "required": [
@@ -27367,6 +27432,11 @@
                                 "maximum": 1000
                               },
                               "outboundCallAttempt": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              "aiSmsSegment": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000
@@ -27418,6 +27488,11 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000000
+                              },
+                              "aiSmsSegments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
                               }
                             },
                             "required": [
@@ -27467,6 +27542,11 @@
                                 "maximum": 1000
                               },
                               "outboundCallAttempt": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              "aiSmsSegment": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000
@@ -27607,6 +27687,11 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 1000000
+                        },
+                        "aiSmsSegments": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
                         }
                       },
                       "additionalProperties": false
@@ -27646,6 +27731,11 @@
                           "maximum": 1000
                         },
                         "outboundCallAttempt": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        "aiSmsSegment": {
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 1000
@@ -27832,6 +27922,11 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 1000000
+                        },
+                        "aiSmsSegments": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
                         }
                       },
                       "required": [

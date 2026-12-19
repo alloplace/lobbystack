@@ -190,6 +190,8 @@ export const billingErrorCodes = {
   alertSmsLimitReached: "alert_sms_limit_reached",
   outboundCallAttemptLimitReached: "outbound_call_attempt_limit_reached",
   aiSmsNotEnabled: "ai_sms_not_enabled",
+  /** The receptionist's replies to texts used up their allowance (migration 0187). */
+  aiSmsLimitReached: "ai_sms_limit_reached",
   dedicatedNumberRequiresPaidPlan: "dedicated_number_requires_paid_plan",
   chatAiLimitReached: "chat_ai_limit_reached",
   /** The receptionist started as many website chats today as one day allows (AUDIT-004). */
@@ -338,12 +340,14 @@ export const billingPlanCatalog = {
     alertSmsSegmentsIncluded: null,
     outboundCallAttemptsIncluded: null,
     chatAiTokensIncluded: null,
+    aiSmsSegmentsIncluded: null,
     includedBusinessNumbers: null,
     includedReceptionists: null,
     overagesBillable: false,
     voiceOverageRatePerMinuteCents: null,
     alertSmsOverageRatePerSegmentCents: null,
     outboundCallAttemptOverageRateCents: null,
+    aiSmsOverageRatePerSegmentCents: null,
   },
   free_cloud: {
     hostedBilling: true,
@@ -354,12 +358,14 @@ export const billingPlanCatalog = {
     alertSmsSegmentsIncluded: 10,
     outboundCallAttemptsIncluded: 2,
     chatAiTokensIncluded: 5,
+    aiSmsSegmentsIncluded: 0,
     includedBusinessNumbers: 0,
     includedReceptionists: 1,
     overagesBillable: false,
     voiceOverageRatePerMinuteCents: null,
     alertSmsOverageRatePerSegmentCents: null,
     outboundCallAttemptOverageRateCents: null,
+    aiSmsOverageRatePerSegmentCents: null,
   },
   starter: {
     hostedBilling: true,
@@ -370,12 +376,14 @@ export const billingPlanCatalog = {
     alertSmsSegmentsIncluded: 50,
     outboundCallAttemptsIncluded: 20,
     chatAiTokensIncluded: 50,
+    aiSmsSegmentsIncluded: 150,
     includedBusinessNumbers: 1,
     includedReceptionists: 1,
     overagesBillable: true,
     voiceOverageRatePerMinuteCents: 20,
     alertSmsOverageRatePerSegmentCents: 2,
     outboundCallAttemptOverageRateCents: 2,
+    aiSmsOverageRatePerSegmentCents: 5,
   },
   pro: {
     hostedBilling: true,
@@ -386,12 +394,14 @@ export const billingPlanCatalog = {
     alertSmsSegmentsIncluded: 200,
     outboundCallAttemptsIncluded: 100,
     chatAiTokensIncluded: 200,
+    aiSmsSegmentsIncluded: 500,
     includedBusinessNumbers: 1,
     includedReceptionists: 5,
     overagesBillable: true,
     voiceOverageRatePerMinuteCents: 18,
     alertSmsOverageRatePerSegmentCents: 2,
     outboundCallAttemptOverageRateCents: 2,
+    aiSmsOverageRatePerSegmentCents: 5,
   },
   enterprise: {
     hostedBilling: true,
@@ -402,12 +412,14 @@ export const billingPlanCatalog = {
     alertSmsSegmentsIncluded: null,
     outboundCallAttemptsIncluded: null,
     chatAiTokensIncluded: null,
+    aiSmsSegmentsIncluded: null,
     includedBusinessNumbers: null,
     includedReceptionists: null,
     overagesBillable: true,
     voiceOverageRatePerMinuteCents: null,
     alertSmsOverageRatePerSegmentCents: null,
     outboundCallAttemptOverageRateCents: null,
+    aiSmsOverageRatePerSegmentCents: null,
   },
   // Only a fallback: a business on a pack gets the limits copied onto its live
   // packs, and every allowance is the packs' balance for their whole length,
@@ -423,32 +435,16 @@ export const billingPlanCatalog = {
     alertSmsSegmentsIncluded: null,
     outboundCallAttemptsIncluded: null,
     chatAiTokensIncluded: null,
+    aiSmsSegmentsIncluded: null,
     includedBusinessNumbers: 1,
     includedReceptionists: 1,
     overagesBillable: false,
     voiceOverageRatePerMinuteCents: null,
     alertSmsOverageRatePerSegmentCents: null,
     outboundCallAttemptOverageRateCents: null,
+    aiSmsOverageRatePerSegmentCents: null,
   },
-} as const satisfies Record<
-  BillingPlanSlug,
-  {
-    hostedBilling: boolean;
-    monthlyChargeCents: number | null;
-    annualChargeCents: number | null;
-    knowledgeStorageBytes: number | null;
-    voiceSecondsIncluded: number | null;
-    alertSmsSegmentsIncluded: number | null;
-    outboundCallAttemptsIncluded: number | null;
-    chatAiTokensIncluded: number | null;
-    includedBusinessNumbers: number | null;
-    includedReceptionists: number | null;
-    overagesBillable: boolean;
-    voiceOverageRatePerMinuteCents: number | null;
-    alertSmsOverageRatePerSegmentCents: number | null;
-    outboundCallAttemptOverageRateCents: number | null;
-  }
->;
+} as const satisfies Record<BillingPlanSlug, BillingPlanLimits & { hostedBilling: boolean; monthlyChargeCents: number | null; annualChargeCents: number | null }>;
 
 /** What a plan includes each month and what usage past that costs: the terms usage limits enforce. Null means no limit. */
 export type BillingPlanLimits = {
@@ -457,6 +453,12 @@ export type BillingPlanLimits = {
   alertSmsSegmentsIncluded: number | null;
   outboundCallAttemptsIncluded: number | null;
   chatAiTokensIncluded: number | null;
+  /**
+   * Segments of AI replies to texts a month (docs/features/sms.md). 0 means
+   * none, as on Free, which has no number to text from; null means no limit.
+   * A pack gives its own for its whole length instead.
+   */
+  aiSmsSegmentsIncluded: number | null;
   includedBusinessNumbers: number | null;
   /**
    * Receptionists a business may have active at once. Null means the
@@ -469,6 +471,8 @@ export type BillingPlanLimits = {
   voiceOverageRatePerMinuteCents: number | null;
   alertSmsOverageRatePerSegmentCents: number | null;
   outboundCallAttemptOverageRateCents: number | null;
+  /** Cents for each AI reply segment past the allowance, where the billing provider bills them; else replies stop there. */
+  aiSmsOverageRatePerSegmentCents: number | null;
 };
 
 export type BillingPlanLimitTable = Record<BillingPlanSlug, BillingPlanLimits>;
@@ -479,12 +483,14 @@ const limitsOf = (plan: BillingPlanLimits): BillingPlanLimits => ({
   alertSmsSegmentsIncluded: plan.alertSmsSegmentsIncluded,
   outboundCallAttemptsIncluded: plan.outboundCallAttemptsIncluded,
   chatAiTokensIncluded: plan.chatAiTokensIncluded,
+  aiSmsSegmentsIncluded: plan.aiSmsSegmentsIncluded,
   includedBusinessNumbers: plan.includedBusinessNumbers,
   includedReceptionists: plan.includedReceptionists,
   overagesBillable: plan.overagesBillable,
   voiceOverageRatePerMinuteCents: plan.voiceOverageRatePerMinuteCents,
   alertSmsOverageRatePerSegmentCents: plan.alertSmsOverageRatePerSegmentCents,
   outboundCallAttemptOverageRateCents: plan.outboundCallAttemptOverageRateCents,
+  aiSmsOverageRatePerSegmentCents: plan.aiSmsOverageRatePerSegmentCents,
 });
 
 /** The limits this code ships with, which a deployment whose brand has no billing.json enforces until its first catalog apply. */
@@ -515,6 +521,8 @@ export type BillingPlanOffer = {
     alertSmsSegments: number | null;
     outboundCallAttempts: number | null;
     chatAiUnits: number | null;
+    /** Segments of AI replies to texts. */
+    aiSmsSegments: number | null;
     knowledgeStorageBytes: number | null;
     businessNumbers: number | null;
     /** Receptionists active at once; null means the deployment's cap. */
@@ -525,6 +533,7 @@ export type BillingPlanOffer = {
     voiceMinuteCents: number | null;
     alertSmsSegmentCents: number | null;
     outboundCallAttemptCents: number | null;
+    aiSmsSegmentCents: number | null;
   };
   sortOrder: number;
   /** None for a plan Polar doesn't sell, such as Free. */
@@ -538,6 +547,7 @@ export function billingPlanIncluded(limits: BillingPlanLimits): BillingPlanOffer
     alertSmsSegments: limits.alertSmsSegmentsIncluded,
     outboundCallAttempts: limits.outboundCallAttemptsIncluded,
     chatAiUnits: limits.chatAiTokensIncluded,
+    aiSmsSegments: limits.aiSmsSegmentsIncluded,
     knowledgeStorageBytes: limits.knowledgeStorageBytes,
     businessNumbers: limits.includedBusinessNumbers,
     receptionists: limits.includedReceptionists,
@@ -574,19 +584,12 @@ export function builtInBillingPlanList(checkoutAvailable: (plan: HostedCheckoutP
         slug,
         custom: slug === "enterprise",
         overagesBillable: plan.overagesBillable,
-        included: {
-          voiceSeconds: plan.voiceSecondsIncluded,
-          alertSmsSegments: plan.alertSmsSegmentsIncluded,
-          outboundCallAttempts: plan.outboundCallAttemptsIncluded,
-          chatAiUnits: plan.chatAiTokensIncluded,
-          knowledgeStorageBytes: plan.knowledgeStorageBytes,
-          businessNumbers: plan.includedBusinessNumbers,
-          receptionists: plan.includedReceptionists,
-        },
+        included: billingPlanIncluded(plan),
         overageRates: {
           voiceMinuteCents: plan.voiceOverageRatePerMinuteCents,
           alertSmsSegmentCents: plan.alertSmsOverageRatePerSegmentCents,
           outboundCallAttemptCents: plan.outboundCallAttemptOverageRateCents,
+          aiSmsSegmentCents: plan.aiSmsOverageRatePerSegmentCents,
         },
         sortOrder: index * 10,
         prices,

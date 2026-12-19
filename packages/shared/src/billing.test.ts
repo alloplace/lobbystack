@@ -85,6 +85,19 @@ describe("knowledge storage limits", () => {
   });
 });
 
+describe("AI text reply allowances", () => {
+  it("seed each plan's AI reply segments and their overage until a catalog apply", () => {
+    const ai = (slug: keyof typeof builtInBillingPlanLimits) => [builtInBillingPlanLimits[slug].aiSmsSegmentsIncluded, builtInBillingPlanLimits[slug].aiSmsOverageRatePerSegmentCents];
+    // Free has no number of its own, so it gets none; a pack gives its own; custom plans and self-hosting have no limit.
+    expect(ai("free_cloud")).toEqual([0, null]);
+    expect(ai("starter")).toEqual([150, 5]);
+    expect(ai("pro")).toEqual([500, 5]);
+    expect(ai("enterprise")).toEqual([null, null]);
+    expect(ai("self_host")).toEqual([null, null]);
+    expect(ai("prepaid")).toEqual([null, null]);
+  });
+});
+
 describe("content retention by plan", () => {
   it("keeps free content at 30 days across every category", () => {
     for (const category of contentRetentionCategories) {
@@ -243,8 +256,9 @@ describe("built-in plan list", () => {
     expect(list).toMatchObject({ currency: "usd", source: "built_in" });
     expect(list.plans.map((plan) => [plan.slug, plan.custom, plan.prices.length])).toEqual([["free_cloud", false, 0], ["starter", false, 2], ["pro", false, 2], ["enterprise", true, 0]]);
     const starter = list.plans[1]!;
-    expect(starter.included).toEqual({ voiceSeconds: 9_000, alertSmsSegments: 50, outboundCallAttempts: 20, chatAiUnits: 50, knowledgeStorageBytes: 5 * 1024 * 1024, businessNumbers: 1, receptionists: 1 });
-    expect(starter.overageRates).toEqual({ voiceMinuteCents: 20, alertSmsSegmentCents: 2, outboundCallAttemptCents: 2 });
+    expect(starter.included).toEqual({ voiceSeconds: 9_000, alertSmsSegments: 50, outboundCallAttempts: 20, chatAiUnits: 50, aiSmsSegments: 150, knowledgeStorageBytes: 5 * 1024 * 1024, businessNumbers: 1, receptionists: 1 });
+    expect(starter.overageRates).toEqual({ voiceMinuteCents: 20, alertSmsSegmentCents: 2, outboundCallAttemptCents: 2, aiSmsSegmentCents: 5 });
+    expect(list.plans[0]!.included.aiSmsSegments).toBe(0);
     expect(billingPlanPrice(starter, "annual")).toEqual({ interval: "annual", currency: "usd", amountCents: 28_800, monthlyAmountCents: 2_400, checkoutAvailable: false });
     expect(billingPlanPrice(list.plans[2], "annual")?.checkoutAvailable).toBe(true);
     expect(list.plans[3]!.included.voiceSeconds).toBeNull();

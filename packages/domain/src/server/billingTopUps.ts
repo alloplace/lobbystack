@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 
 import { auditLogs, billingPackPlans, billingTopUpDraws, billingTopUps, enqueueOutbox, type DatabaseTransaction } from "@lobbystack/db";
-import { billingTopUpStatus, isBillingCode, normalizeBillingCode, packCapacity, topUpEndsAt, type ApiBillingTopUp, type BillingTopUpAmounts, type BillingTopUpCodeView, type BillingTopUpHolding, type BillingTopUpSource } from "@lobbystack/shared";
+import { billingTopUpStatus, isBillingCode, normalizeBillingCode, packCapacity, topUpEndsAt, type ApiBillingTopUp, type BillingTopUpAmounts, type BillingTopUpCodeView, type BillingTopUpHolding, type BillingTopUpSource, type BillingUsageKind } from "@lobbystack/shared";
 
-import { packUsageKinds, type PackAllowance, type PackUsageKind } from "./billingPacks";
+import type { PackAllowance, PackUsageKind } from "./billingPacks";
 
 // The top-up ledger (migrations 0154 and 0155, docs/features/top-ups.md). A
 // top-up is extra voice seconds, alert texts, transfers and website chats on
@@ -20,9 +20,19 @@ import { packUsageKinds, type PackAllowance, type PackUsageKind } from "./billin
 // the usage period's lock and the pack lock when the use holds those too, so a
 // balance that spans months is never drawn twice.
 
-/** The usage kinds a top-up gives: a call's seconds, a text's segments, a transfer's attempts and a website chat's units, as a pack does. */
-export const topUpUsageKinds = packUsageKinds;
-export type TopUpUsageKind = PackUsageKind;
+/**
+ * The usage kinds a top-up gives: a call's seconds, a text's segments, a
+ * transfer's attempts and a website chat's units, as a pack does. A pack
+ * also gives the segments of the receptionist's replies to texts (0187); a
+ * top-up never does, so those stop at the plan's allowance.
+ */
+export const topUpUsageKinds = ["voice_seconds", "alert_sms_segments", "outbound_call_attempts", "chat_ai_tokens"] as const satisfies readonly PackUsageKind[];
+export type TopUpUsageKind = (typeof topUpUsageKinds)[number];
+
+/** Whether a top-up gives a usage kind: every kind but the receptionist's replies to texts. */
+export function isTopUpUsageKind(kind: string): kind is TopUpUsageKind {
+  return (topUpUsageKinds as readonly string[]).includes(kind);
+}
 
 /** One allowance of the live top-ups: what they give, what uses drew, and what is left. */
 export type TopUpAllowance = PackAllowance;
@@ -155,9 +165,9 @@ export function topUpUsage(balance: TopUpBalance | null): TopUpUsage | null {
   return balance ? { voiceSeconds: balance.allowances.voice_seconds, alertSmsSegments: balance.allowances.alert_sms_segments, outboundCallAttempts: balance.allowances.outbound_call_attempts, chatAiUnits: balance.allowances.chat_ai_tokens, nextEndsAt: balance.nextEndsAt, lastEndsAt: balance.lastEndsAt } : null;
 }
 
-/** What the business's live top-ups still hold of a kind. */
-export function topUpLeft(balance: TopUpBalance | null | undefined, kind: TopUpUsageKind): number {
-  return balance?.allowances[kind].left ?? 0;
+/** What the business's live top-ups still hold of a kind: none of a kind no top-up gives. */
+export function topUpLeft(balance: TopUpBalance | null | undefined, kind: BillingUsageKind): number {
+  return isTopUpUsageKind(kind) ? balance?.allowances[kind].left ?? 0 : 0;
 }
 
 /**
@@ -245,10 +255,10 @@ export async function setTopUpDraw(tx: DatabaseTransaction, input: { businessId:
  * business's top-ups when that is more than nothing or the row drew before
  * (`drew`), which gives back what it no longer needs. What the row draws then,
  * never more than its share, and the balance after; `balance` as it is when
- * the row neither draws nor drew.
+ * the row neither draws nor drew, as for a kind no top-up gives.
  */
-export async function drawTopUpShare(tx: DatabaseTransaction, input: { businessId: string; sourceKey: string; usageKind: TopUpUsageKind; units: number; drew: boolean; balance: TopUpBalance | null }): Promise<{ topUpQuantity: number; after: TopUpBalance | null }> {
-  if (input.units <= 0 && !input.drew) return { topUpQuantity: 0, after: input.balance };
+export async function drawTopUpShare(tx: DatabaseTransaction, input: { businessId: string; sourceKey: string; usageKind: BillingUsageKind; units: number; drew: boolean; balance: TopUpBalance | null }): Promise<{ topUpQuantity: number; after: TopUpBalance | null }> {
+  if (!isTopUpUsageKind(input.usageKind) || (input.units <= 0 && !input.drew)) return { topUpQuantity: 0, after: input.balance };
   const drawn = await setTopUpDraw(tx, { businessId: input.businessId, sourceKey: input.sourceKey, usageKind: input.usageKind, units: input.units });
   return { topUpQuantity: Math.min(input.units, drawn.drawn), after: drawn.after };
 }

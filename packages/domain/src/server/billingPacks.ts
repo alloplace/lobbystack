@@ -14,7 +14,10 @@ import { isSharedSmsSender } from "./smsSender";
 // has time left the business is on the prepaid tier: the limits copied onto
 // its packs apply, and its calls, texts, transfers and website chats draw on
 // the packs' allowances for their whole length, earliest end first, until
-// none is left of a kind, when that use is refused as on Free.
+// none is left of a kind, when that use is refused as on Free. The
+// receptionist's replies to texts (migration 0187) are the one allowance not
+// copied: a pack gives what its catalog row gives now, which the catalog
+// never lowers once the pack was bought (billingCatalog.ts).
 //
 // Every write to a business's packs takes the business's pack lock, after the
 // usage period's lock when a call holds that one too, so a balance that spans
@@ -39,24 +42,29 @@ export type LivePack = {
   kbBytes: number;
   numbers: number;
   receptionists: number;
+  /** The segments of the receptionist's replies to texts it gives, from its catalog row (0187), and what replies drew. */
+  aiSmsSeg: number;
+  aiSmsUsed: number;
 };
 
-/** The usage kinds a pack gives an allowance of for its whole length: a call's seconds, a text's segments, a transfer's attempts and a website chat's units. */
-export const packUsageKinds = ["voice_seconds", "alert_sms_segments", "outbound_call_attempts", "chat_ai_tokens"] as const;
+/** The usage kinds a pack gives an allowance of for its whole length: a call's seconds, a text's segments, a transfer's attempts, a website chat's units and the receptionist's reply segments. */
+export const packUsageKinds = ["voice_seconds", "alert_sms_segments", "outbound_call_attempts", "chat_ai_tokens", "ai_sms_segments"] as const;
 export type PackUsageKind = (typeof packUsageKinds)[number];
 
 /** One allowance of the live packs: what they hold after refunds, what uses drew, and what is left. */
 export type PackAllowance = { total: number; used: number; left: number };
 
-// Each kind's columns on a pack: what it bought and what uses drew.
+// Each kind's fields on a pack: what it bought and what uses drew, which is
+// also the column a draw writes.
 const kindFields = {
   voice_seconds: { total: "secondsTotal", used: "secondsUsed" },
   alert_sms_segments: { total: "smsSeg", used: "smsUsed" },
   outbound_call_attempts: { total: "callsOut", used: "callsUsed" },
   chat_ai_tokens: { total: "chatUnits", used: "chatUsed" },
-} as const satisfies Record<PackUsageKind, { total: keyof LivePack; used: keyof LivePack }>;
+  ai_sms_segments: { total: "aiSmsSeg", used: "aiSmsUsed" },
+} as const satisfies Record<PackUsageKind, { total: keyof LivePack; used: keyof LivePack & keyof typeof billingPacks.$inferInsert }>;
 
-const usedColumns = { voice_seconds: billingPacks.secondsUsed, alert_sms_segments: billingPacks.smsUsed, outbound_call_attempts: billingPacks.callsUsed, chat_ai_tokens: billingPacks.chatUsed } as const satisfies Record<PackUsageKind, unknown>;
+const usedColumns = { voice_seconds: billingPacks.secondsUsed, alert_sms_segments: billingPacks.smsUsed, outbound_call_attempts: billingPacks.callsUsed, chat_ai_tokens: billingPacks.chatUsed, ai_sms_segments: billingPacks.aiSmsUsed } as const satisfies Record<PackUsageKind, unknown>;
 
 /** Whether a usage row's kind is one a pack gives. */
 export function isPackUsageKind(kind: string): kind is PackUsageKind {
@@ -64,7 +72,7 @@ export function isPackUsageKind(kind: string): kind is PackUsageKind {
 }
 
 /** What a pack holds of a kind after refunds (packCapacity). */
-export function packKindTotal(pack: Pick<LivePack, "secondsTotal" | "smsSeg" | "callsOut" | "chatUnits" | "amountCents" | "refundedCents">, kind: PackUsageKind): number {
+export function packKindTotal(pack: Pick<LivePack, "secondsTotal" | "smsSeg" | "callsOut" | "chatUnits" | "aiSmsSeg" | "amountCents" | "refundedCents">, kind: PackUsageKind): number {
   return packCapacity(pack[kindFields[kind].total], pack);
 }
 
@@ -107,6 +115,9 @@ const livePackColumns = {
   kbBytes: billingPacks.kbBytes,
   numbers: billingPacks.numbers,
   receptionists: billingPacks.receptionists,
+  // Read from the pack's catalog row, which a pack bought before 0187 has too; a code no longer in the catalog gives none.
+  aiSmsSeg: sql<number>`coalesce((select plans.ai_sms_seg from public.billing_pack_plans plans where plans.code = ${billingPacks.pack}), 0)`.mapWith(Number),
+  aiSmsUsed: billingPacks.aiSmsUsed,
 };
 
 /** Why a pack checkout a plan's start closed: a pack paid after the plan started would end at once (billingPackEvents.ts). */
@@ -198,9 +209,9 @@ export async function listBusinessPacks(tx: DatabaseTransaction, businessId: str
 /**
  * The prepaid tier's limits from the live packs: the most any of them gives,
  * which is every pack's own when, as usual, they give the same. A pack has no
- * monthly allowance: its minutes, texts, transfers and chats last its whole
- * length, as the balance counts them (PackBalance.allowances), so none has a
- * monthly number here, and nothing past an allowance is billed.
+ * monthly allowance: its minutes, texts, transfers, chats and replies last
+ * its whole length, as the balance counts them (PackBalance.allowances), so
+ * none has a monthly number here, and nothing past an allowance is billed.
  */
 export function packLimits(packs: readonly LivePack[]): BillingPlanLimits {
   const most = (pick: (pack: LivePack) => number) => Math.max(...packs.map(pick));
@@ -210,12 +221,14 @@ export function packLimits(packs: readonly LivePack[]): BillingPlanLimits {
     alertSmsSegmentsIncluded: null,
     outboundCallAttemptsIncluded: null,
     chatAiTokensIncluded: null,
+    aiSmsSegmentsIncluded: null,
     includedBusinessNumbers: most((pack) => pack.numbers),
     includedReceptionists: most((pack) => pack.receptionists),
     overagesBillable: false,
     voiceOverageRatePerMinuteCents: null,
     alertSmsOverageRatePerSegmentCents: null,
     outboundCallAttemptOverageRateCents: null,
+    aiSmsOverageRatePerSegmentCents: null,
   };
 }
 
