@@ -46,11 +46,14 @@ function openingHistory(snapshot: BusinessContextSnapshot, greetingRecorded: boo
 // the fallback when OpenAI refuses it, or the voice eval's `--model`.
 // `intakeOnly`: a prospect demo, whose receptionist offers no info package.
 // `links`: a call from the website chat, whose chat window shows a package's
-// download link, so GPT-Live offers the link before an email.
-export function buildBrowserSessionConfig(snapshot: BusinessContextSnapshot, options: { greetingRecorded?: boolean; model?: LiveModel; intakeOnly?: boolean; links?: boolean } = {}): MediaSessionConfig {
+// download link, so GPT-Live offers the link before an email. `typing`: a call
+// from the website chat, whose caller may type in its window instead of
+// speaking, as an email address; the worker tells GPT-Live what they typed
+// (typedMessages.ts), since the browser may only hang up on the data channel.
+export function buildBrowserSessionConfig(snapshot: BusinessContextSnapshot, options: { greetingRecorded?: boolean; model?: LiveModel; intakeOnly?: boolean; links?: boolean; typing?: boolean } = {}): MediaSessionConfig {
   return {
     model: options.model ?? LIVE_MODEL,
-    instructions: buildLiveInstructions(snapshot, DateTime.now(), "web_voice", { intakeOnly: options.intakeOnly, links: options.links }),
+    instructions: buildLiveInstructions(snapshot, DateTime.now(), "web_voice", { intakeOnly: options.intakeOnly, links: options.links, typing: options.typing }),
     ...openingHistory(snapshot, options.greetingRecorded === true),
     audio: { output: { voice: LIVE_VOICE } },
     delegation: { type: "client" },

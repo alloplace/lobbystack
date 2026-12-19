@@ -3,7 +3,7 @@ import { demoSnapshot } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
 import { OTHER_LISTINGS } from "./listing-scenarios";
-import { findScenarios, OPENING, withScenarioReceptionist } from "./scenarios";
+import { findScenarios, fromWebsiteChat, OPENING, SCENARIOS, withScenarioReceptionist } from "./scenarios";
 
 /** The view a scenario's call opens with, as the eval builds it. */
 const viewFor = (name: string) => withScenarioReceptionist(demoSnapshot, findScenarios([name])[0]!);
@@ -41,5 +41,22 @@ describe("a scenario's receptionist", () => {
 
   it("leaves a scenario without a location, hours or listings as the business has it", () => {
     expect(viewFor("thanks-bye")).toBe(demoSnapshot);
+  });
+});
+
+// docs/features/website-widget.md#type-into-a-call-from-the-chat
+describe("calls from the website chat's call button", () => {
+  it("are the scenarios that show a download link or whose caller types in the chat window", () => {
+    const chat = findScenarios(["package-link", "package-link-email", "package-typed-email", "typed-question"]);
+    expect(chat.every(fromWebsiteChat)).toBe(true);
+    expect(findScenarios(["package-asked", "web-address"]).some(fromWebsiteChat)).toBe(false);
+    expect(SCENARIOS.some(fromWebsiteChat)).toBe(false);
+  });
+
+  it("have a caller who types the address the receptionist emails, and reads back", () => {
+    const [scenario] = findScenarios(["package-typed-email"]);
+    expect(scenario!.lines[0]).toMatchObject({ typed: "sam.lee@example.com" });
+    expect(scenario!.sends).toEqual(["sam.lee@example.com"]);
+    expect(scenario!.lines[1]).toMatchObject({ after: /right|correct/i });
   });
 });

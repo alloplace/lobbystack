@@ -12,6 +12,7 @@ Run `pnpm voice:eval` after any change that can alter what GPT-Live says or when
 - What the worker sends GPT-Live as delegation results
 - What a call that runs a survey is told: the script in `packages/shared/src/surveys/script.ts` or the keypad notices. Run the survey scenarios too ([Check a survey call](#check-a-survey-call))
 - What a call that offers info packages is told: the lines in `packages/agent-core/src/infoPackages.ts`. Run the package scenarios too ([Check an info package call](#check-an-info-package-call))
+- What a call from the website chat is told of what its caller types: the notices in `packages/agent-core/src/live/typedMessages.ts` and the typing lines in `buildLiveInstructions` and `packages/agent-core/src/infoPackages.ts`. Run the typing scenarios too ([Check what a caller types during a call](#check-what-a-caller-types-during-a-call))
 - The GPT-Live model calls run on (`LIVE_MODEL`, `packages/shared/src/liveModel.ts`): run the eval on both models, as under [Compare GPT-Live models](#compare-gpt-live-models)
 
 Run `pnpm voice:call` once the change is deployed to staging, before you merge. It covers what the eval skips: Twilio, the SIP trunk, the admin webhook, and the worker attaching to the call.
@@ -172,7 +173,7 @@ Know the limits before you trust a pass:
 
 ### Check an info package call
 
-A receptionist that offers [info packages](../features/info-packages.md#offer-a-package-on-a-call-or-in-a-chat) takes the caller's email address by voice: the caller spells it, GPT-Live reads it back, the part before the @ letter by letter, and hands the send to the backend only after a yes. On a call from the website chat's call button it shows the package's download link in the chat window instead, unless the caller asks for an email ([show a link during a website call](../features/info-packages.md#show-a-link-during-a-website-call)). Six scenarios in `scripts/voice/scenarios.ts` play callers of the demo clinic, which offers a new patient package and a travel vaccine guide for the run. They run only by name, or all six as `packages`:
+A receptionist that offers [info packages](../features/info-packages.md#offer-a-package-on-a-call-or-in-a-chat) takes the caller's email address by voice: the caller spells it, GPT-Live reads it back, the part before the @ letter by letter, and hands the send to the backend only after a yes. On a call from the website chat's call button it shows the package's download link in the chat window instead, unless the caller asks for an email ([show a link during a website call](../features/info-packages.md#show-a-link-during-a-website-call)). Seven scenarios in `scripts/voice/scenarios.ts` play callers of the demo clinic, which offers a new patient package and a travel vaccine guide for the run. They run only by name, or all seven as `packages`:
 
 ```bash
 OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario packages
@@ -186,14 +187,28 @@ OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario packages
 | `package-missing` | Asks for a price list no package covers | Nobody, and never promises one |
 | `package-link` | On a browser call from the website chat, asks for the registration form | Nobody, shows the new patient package's link, says it's in the chat window, and never says a link |
 | `package-link-email` | On the same call, asks for the form by email, spells sam.lee@example.com and confirms it | sam.lee@example.com, shows no link, and never says one |
+| `package-typed-email` | On the same call, asks for the form by email, types sam.lee@example.com in the chat window when asked for the address, and confirms the read-back | sam.lee@example.com, shows no link, and never says one |
 
-The eval switches `PACKAGES_ENABLED` on for the run and gives the packages to the call's receptionist. It records each email the backend asks for instead of sending it, and answers as a queued email would, so no database is needed. A run line ends with `emailed:` and the addresses asked for, and `expected` with the right ones when they differ. The two link scenarios run only with `--browser`, which gives the call the website chat's link words and the backend a share hook that records each link instead of saving it; without `--browser` the eval skips them, and so does `pnpm voice:call`, as a phone call shows no link. Their run lines end with `showed links:` and the packages. Run them, and the other four on a browser call, after a change to the link words:
+The eval switches `PACKAGES_ENABLED` on for the run and gives the packages to the call's receptionist. It records each email the backend asks for instead of sending it, and answers as a queued email would, so no database is needed. A run line ends with `emailed:` and the addresses asked for, and `expected` with the right ones when they differ. The two link scenarios and `package-typed-email` run only with `--browser`, which gives the call the website chat's link words and the backend a share hook that records each link instead of saving it; without `--browser` the eval skips them, and so does `pnpm voice:call`, as a phone call shows no link. Their run lines end with `showed links:` and the packages. Run them, and the other four on a browser call, after a change to the link words:
 
 ```bash
 OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --browser --scenario packages
 ```
 
 The callers wait to hear the receptionist ask for the address, and for the read-back, before they speak, so a receptionist that never asks fails with `never heard`. The scenarios were written without a run, so a line or a wait may need a change after the first one.
+
+### Check what a caller types during a call
+
+Since fork PR #319, on `develop/r3`, a caller on a call from the website chat's call button can type in the chat window, and the worker tells GPT-Live what they typed ([website widget](../features/website-widget.md#type-into-a-call-from-the-chat)). Unit tests check the notices' words, not whether GPT-Live answers them. Two scenarios play such a caller. They run only by name and only with `--browser`, which gives the call the website chat's typing words; the eval hands each typed line to the call controller after the line's wait, as the worker does, and `pnpm voice:call` skips them, as a phone has no chat window:
+
+```bash
+OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --browser --scenario typed-question --scenario package-typed-email
+```
+
+- **`typed-question`** types "Do you have parking?" a second after the greeting, and passes when the receptionist answers about parking aloud.
+- **`package-typed-email`** asks for the registration form by email and types sam.lee@example.com when asked for the address ([above](#check-an-info-package-call)). It passes when the receptionist reads the address back and the backend is asked to email it, as with a spelled one.
+
+Both were written without a run, so a wait or a pattern may need a change after the first one.
 
 ### Check a web address on a call
 

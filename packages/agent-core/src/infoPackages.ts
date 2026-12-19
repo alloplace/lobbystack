@@ -189,7 +189,12 @@ export function infoPackageGuidance(offer: ChatOffer): string {
  * call from the website chat whose chat window shows links, which GPT-Live
  * offers when a package can show one (websiteCallShowsPackageLinks).
  */
-export type LiveOffer = { intakeOnly?: boolean | undefined; links?: boolean | undefined };
+/**
+ * What a browser call offers besides its voice: `links`, a package's download
+ * link in the website chat's window, and `typing`, text the caller types in
+ * that window, which the worker tells GPT-Live of (live/typedMessages.ts).
+ */
+export type LiveOffer = { intakeOnly?: boolean | undefined; links?: boolean | undefined; typing?: boolean | undefined };
 
 /** Whether GPT-Live offers packages as links on this call: a call from the website chat with a package that can show one. */
 function offersLinks(snapshot: BusinessContextSnapshot, call: LiveOffer): boolean {
@@ -211,7 +216,12 @@ export function infoPackageDelegateWhen(snapshot: BusinessContextSnapshot, call:
   return ["- The caller asks for one of the info packages, or says yes when you offer one, and has confirmed their email address as the info package rules say."];
 }
 
-const SPELL_ADDRESS = "- Ask the caller to spell the address. Then read it back in two parts: the part before the @ letter by letter, then the part after the @. Use the caller's corrections, and read back the part they corrected.";
+// A caller on a call from the website chat can type the address in its window
+// instead. A typed address is read back too: the backend sends only to one the
+// caller confirmed after the read-back.
+const spellAddress = (call: LiveOffer) => call.typing
+  ? "- Ask the caller to spell the address, or to type it in the chat window on their screen if that's easier. Then read it back in two parts, even when they typed it: the part before the @ letter by letter, then the part after the @. Use the caller's corrections, and read back the part they corrected."
+  : "- Ask the caller to spell the address. Then read it back in two parts: the part before the @ letter by letter, then the part after the @. Use the caller's corrections, and read back the part they corrected.";
 const DELEGATE_SEND = "- Only after the caller says the address is right, delegate the send with the package's name, the address written out as an email address (such as jane.doe@example.com), the caller's first name if they gave it, and that the caller confirmed the address after you read it back.";
 const UNCLEAR_ADDRESS = "- If the address is still unclear after two tries, don't send anything: offer to take a message so the team can follow up.";
 
@@ -230,7 +240,7 @@ export function infoPackageLiveRules(snapshot: BusinessContextSnapshot, call: Li
       `- When the caller asks about something one of the info packages covers, offer to show it on their screen: "I can put the download link for our [package name] in the chat window on your screen. Would you like that?" ${CHOOSING}`,
       "- When they ask for it or say yes, delegate showing its link, with the package's name. No email address is needed for the link.",
       "- Offer to email it instead only when the caller asks for an email, or for both, or when the package is marked by email only. Then ask for the address, saying what it's for: \"What's the best email address for it? We'll only use it to send this package.\"",
-      SPELL_ADDRESS,
+      spellAddress(call),
       DELEGATE_SEND,
       UNCLEAR_ADDRESS,
       "- Never read out, spell or make up a package's link. When a backend result says the link is in the chat window, tell the caller it's there and until when it works.",
@@ -240,7 +250,7 @@ export function infoPackageLiveRules(snapshot: BusinessContextSnapshot, call: Li
   return [
     "Info package rules:",
     `- When the caller asks about something one of the info packages covers, offer to email it, saying what the address is for: "I can email you our [package name]. What's the best email address for it? We'll only use it to send this package." ${CHOOSING}`,
-    SPELL_ADDRESS,
+    spellAddress(call),
     DELEGATE_SEND,
     UNCLEAR_ADDRESS,
     neverEarly,

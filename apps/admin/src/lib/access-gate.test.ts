@@ -53,6 +53,7 @@ describe("the routes that stay open", () => {
     "/api/voice/live/session",
     "/api/voice/live/session/end",
     "/api/voice/live/session/links",
+    "/api/voice/live/session/text",
     "/api/v1/businesses",
     "/api/v1/openapi.json",
     "/api/mcp",

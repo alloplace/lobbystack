@@ -1,10 +1,10 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { SendHorizontal } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import { DefaultChatTransport } from "ai";
 import { useTranslation } from "react-i18next";
 import type { SurveyChatCard } from "@lobbystack/shared";
 import { normalizeInterfaceLocale, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared/locales";
@@ -16,9 +16,9 @@ import { cn } from "@/lib/utils";
 
 import { useWidgetChallenge } from "./widget-challenge";
 import { WidgetChatClose } from "./widget-chat-close";
-import { NO_VOICE_CAPTIONS, VoiceButton, VoiceTranscript, type VoiceCaptions } from "./widget-chat-call";
+import { NO_VOICE_CAPTIONS, VoiceButton, type VoiceCaptions } from "./widget-chat-call";
 import { WidgetChatStart } from "./widget-chat-start";
-import { WidgetMessageBody } from "./widget-message-body";
+import { ChatThread, messageText, type WidgetMessage } from "./widget-chat-thread";
 import { MessageLimitAnnouncement, messageLimitLabel, MessageLimitNote, useMessageLimit, withinMessageLimit } from "./widget-message-limit";
 import { readableOn } from "./widget-voice";
 
@@ -44,16 +44,6 @@ type WidgetConfigPayload = {
   survey?: SurveyChatCard;
 };
 
-type WidgetMessageMetadata = {
-  automationState?: "ai_active" | "human_handoff";
-  /** The receptionist asked the team to join, and the chat waits for them. */
-  waitingForTeam?: boolean;
-  /** A team member wrote this message, with their first name when they have one. */
-  fromTeam?: boolean;
-  teamMemberName?: string | null;
-};
-type WidgetMessage = UIMessage<WidgetMessageMetadata>;
-
 /** Who answers the chat: the receptionist, or the team, which was asked to join or is in the chat. */
 type ChatHandling = { handoff: boolean; waitingForTeam: boolean; teamMemberName: string | null };
 const RECEPTIONIST_HANDLING: ChatHandling = { handoff: false, waitingForTeam: false, teamMemberName: null };
@@ -67,10 +57,6 @@ type HistoryPayload = {
   idle?: boolean;
   messages?: Array<{ id: string; role: "user" | "assistant"; content: string; fromTeam?: boolean; teamMemberName?: string | null }>;
 };
-
-function messageText(message: WidgetMessage): string {
-  return message.parts.filter((part): part is Extract<WidgetMessage["parts"][number], { type: "text" }> => part.type === "text").map((part) => part.text).join("");
-}
 
 /**
  * What to show for a message the server didn't answer: a translation key, or,
@@ -240,6 +226,8 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
   // count that reopens the live updates when the server starts a new chat.
   const shownChatRef = useRef<string | null>(null);
   const [streamGeneration, setStreamGeneration] = useState(0);
+  // Counts the new chats the visitor's messages start; each puts a thread with all its messages after any call's captions.
+  const [chatsStarted, setChatsStarted] = useState(0);
 
   const visitorId = useMemo(() => (parentVisitorId ?? visitorIdRef.current) || "", [parentVisitorId]);
 
@@ -310,7 +298,6 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
   const sending = status === "submitted" || status === "streaming";
   const lastMessage = messages.at(-1);
   const streamingMessageId = status === "streaming" && lastMessage?.role === "assistant" ? lastMessage.id : null;
-  const thread = useMemo(() => threadEntries(messages, streamingMessageId), [messages, streamingMessageId]);
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -548,6 +535,17 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
     if (!content || sending || checking) return;
     if (!visitorIdRef.current) return;
     setSubmitError(null);
+    // During a call from this window, the call's receptionist reads what the
+    // visitor types and answers aloud. The text stays in the box until it has.
+    const typeIntoCall = voiceCaptions.typeIntoCall;
+    if (typeIntoCall) {
+      setChecking(true);
+      const failed = await typeIntoCall(content);
+      setChecking(false);
+      if (failed) return setSubmitError(failed);
+      followThreadRef.current = true;
+      return setDraft("");
+    }
     // The receptionist answers only a session that passed the check, which
     // has usually finished while the visitor typed. The message stays in the
     // box until it has.
@@ -569,6 +567,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
       shownChatRef.current = null;
       setChatSaved(false);
       setMessages([]);
+      setChatsStarted((count) => count + 1);
     }
     try {
       clearError();
@@ -673,20 +672,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
           </div>
         ) : null}
         {chatLoaded && !showLeadBeforeChat ? <WidgetChatStart empty={messages.length === 0} greeting={configState?.config?.greeting} survey={configState?.survey} voice={voiceEnabled} inCall={voiceTranscriptShown} /> : null}
-        {chatLoaded ? thread.map(({ message, teamMemberName, joined, showName }) => (
-          <Fragment key={message.id}>
-            {joined ? <p className="text-center text-xs text-zinc-500">{teamMemberName ? t("chat.teamJoined", { name: teamMemberName }) : t("chat.teamJoinedNoName")}</p> : null}
-            <div className={cn("flex flex-col gap-1", message.role === "user" ? "items-end" : "items-start")}>
-              {showName ? <span className="px-1 text-xs font-medium text-zinc-500">{teamMemberName ?? t("chat.teamLabel")}</span> : null}
-              {/* A long web address wraps instead of pushing the thread sideways. */}
-              <div className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm wrap-anywhere", message.role === "user" ? "rounded-br-sm" : "rounded-bl-sm bg-zinc-100")} style={message.role === "user" ? { backgroundColor: color, color: onColor } : undefined}>
-                <WidgetMessageBody content={messageText(message)} pending={streamingMessageId === message.id} reply={message.role === "assistant"} />
-              </div>
-            </div>
-          </Fragment>
-        )) : null}
-        {sending && !handoff && messages.at(-1)?.role === "user" ? <div className="flex justify-start"><div className="rounded-2xl rounded-bl-sm bg-zinc-100 px-3 py-2 text-sm text-zinc-400">{t("chat.pendingLabel")}</div></div> : null}
-        {voiceTranscriptShown ? <VoiceTranscript captions={voiceCaptions} color={color} onColor={onColor} t={t} /> : null}
+        {chatLoaded ? <ChatThread key={`${chatsStarted}.${streamGeneration}`} messages={messages} streamingMessageId={streamingMessageId} captions={voiceTranscriptShown ? voiceCaptions : null} replyPending={sending && !handoff && messages.at(-1)?.role === "user"} color={color} onColor={onColor} /> : null}
         {submitErrorKey ? <p className="text-center text-xs text-red-600">{t(submitErrorKey, { max: messageLimitLabel(i18n.language) })}{submitErrorId ? <span className="block select-all text-zinc-400 tabular-nums">{t("chat.errorId", { id: submitErrorId })}</span> : null}</p> : null}
       </div>
 
@@ -706,12 +692,12 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
         <div className="flex items-end gap-2">
           <Input
             className="min-h-11 min-w-0 flex-1"
-            placeholder={t("chat.composerPlaceholder")}
+            placeholder={t(voiceCaptions.typeIntoCall ? "chat.voiceTypePlaceholder" : "chat.composerPlaceholder")}
             value={draft}
             maxLength={WIDGET_CHAT_MESSAGE_MAX_LENGTH}
             onChange={(event) => setDraft(withinMessageLimit(event.target.value))}
             disabled={!chatLoaded || sending || leadOpen}
-            aria-label={t("chat.composerPlaceholder")}
+            aria-label={t(voiceCaptions.typeIntoCall ? "chat.voiceTypePlaceholder" : "chat.composerPlaceholder")}
             aria-describedby={messageLimit.describedBy}
           />
           <Button aria-label={t("chat.send")} disabled={!draft.trim() || sending || checking || leadOpen} loading={sending || checking} size="icon-lg" type="submit" style={{ backgroundColor: color, color: onColor }}><SendHorizontal /></Button>
@@ -727,36 +713,6 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
       {leadOpen && !showLeadBeforeChat ? <LeadOverlay lead={lead} setLead={setLead} onSubmit={submitLead} submitting={leadSubmitting} onClose={() => setLeadOpen(false)} t={t} /> : null}
     </main>
   );
-}
-
-type ThreadEntry = {
-  message: WidgetMessage;
-  /** The first name of the team member who wrote the message, when they have one. */
-  teamMemberName: string | null;
-  /** The first team message after the receptionist's: someone from the team joined the chat. */
-  joined: boolean;
-  /** Where the speaker changes to a team member, their name goes above the message. */
-  showName: boolean;
-};
-
-/**
- * The messages the thread shows, with who from the team wrote them. A reply
- * with no text, which is all the chat sends back while the team has it, isn't
- * shown, unless it's still streaming.
- */
-export function threadEntries(messages: WidgetMessage[], streamingMessageId: string | null): ThreadEntry[] {
-  let teamHasChat = false;
-  let previousSpeaker: string | null = null;
-  return messages.flatMap((message) => {
-    if (message.role === "assistant" && !messageText(message).trim() && message.id !== streamingMessageId) return [];
-    const fromTeam = message.role === "assistant" && message.metadata?.fromTeam === true;
-    const name = fromTeam ? message.metadata?.teamMemberName ?? null : null;
-    const speaker = fromTeam ? `team:${name ?? ""}` : message.role;
-    const entry = { message, teamMemberName: name, joined: fromTeam && !teamHasChat, showName: fromTeam && speaker !== previousSpeaker };
-    if (message.role === "assistant") teamHasChat = fromTeam;
-    previousSpeaker = speaker;
-    return [entry];
-  });
 }
 
 function LeadOverlay({ lead, setLead, onSubmit, submitting, onClose, t }: { lead: { name: string; email: string; phone: string }; setLead: (value: { name: string; email: string; phone: string }) => void; onSubmit: (event: FormEvent) => void; submitting: boolean; onClose: () => void; t: (key: string) => string }) {

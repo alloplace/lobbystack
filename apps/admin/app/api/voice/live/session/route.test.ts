@@ -58,7 +58,7 @@ vi.mock("@/lib/live-prototype", () => ({
 vi.mock("@lobbystack/agent-core/live/session", () => ({ buildBrowserSessionConfig: mocks.sessionConfig }));
 vi.mock("@/lib/live-greeting", () => ({ recordedGreetingFor: mocks.recordedGreeting }));
 
-import { readCallLinksToken } from "@/lib/live-web-call";
+import { readCallLinksToken, readCallTypingToken } from "@/lib/live-web-call";
 
 import { POST } from "./route";
 
@@ -454,7 +454,7 @@ describe("POST /api/voice/live/session", () => {
       mocks.access.mockResolvedValue(chatWidget);
       const response = await start("lobbystack-widget", { links: "chat" });
       expect(response.status).toBe(201);
-      expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.objectContaining({ packagesOffered: [brochure] }), { greetingRecorded: false, links: true });
+      expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.objectContaining({ packagesOffered: [brochure] }), { greetingRecorded: false, links: true, typing: true });
       expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ callId: "call_1", channel: "web_voice", visitorId: "visitor_1", links: true }));
       const body = await response.json() as { linksToken?: string };
       expect(readCallLinksToken(body.linksToken ?? "")).toEqual({ businessId: "biz_1", callId: "call_1" });
@@ -507,6 +507,54 @@ describe("POST /api/voice/live/session", () => {
       mocks.access.mockResolvedValue(chatWidget);
       const response = await start("lobbystack-widget", { links: "everywhere" });
       expectNoLinks(response, await response.json() as Record<string, unknown>);
+    });
+  });
+
+  // docs/features/website-widget.md#type-into-a-call-from-the-chat
+  describe("typing during a call from the website chat", () => {
+    const chatWidget = { ...widget, visitorId: "visitor_1", widgetSession: true };
+
+    beforeEach(() => { vi.stubEnv("INTERNAL_SERVICE_SECRET", "a-secret-for-the-tests"); });
+    afterEach(() => { vi.unstubAllEnvs(); });
+
+    it("tells GPT-Live and the worker the caller can type, and gives the chat window the call's typing token", async () => {
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+      mocks.access.mockResolvedValue(chatWidget);
+      const response = await start("lobbystack-widget", { links: "chat" });
+      expect(response.status).toBe(201);
+      expect(info.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)).toContainEqual(expect.objectContaining({ message: "live.browser_start", sessionId: "live_1", typing: true }));
+      info.mockRestore();
+      // No package to link, so no links, but the caller can still type.
+      expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.anything(), { greetingRecorded: false, typing: true });
+      expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "live_1", channel: "web_voice", typing: true }));
+      const body = await response.json() as { typingToken?: string; linksToken?: string };
+      expect(readCallTypingToken(body.typingToken ?? "")).toBe("live_1");
+      expect(body).not.toHaveProperty("linksToken");
+    });
+
+    // Typed text isn't counted per visitor or IP address, as a call's links are.
+    it("lets the caller type on a call with neither a visitor nor an IP address", async () => {
+      mocks.access.mockResolvedValue({ ...widget, widgetSession: true });
+      const response = await start("lobbystack-widget", { links: "chat" });
+      expect(await response.json()).toHaveProperty("typingToken");
+      expect(mocks.attach.mock.lastCall![0]).toMatchObject({ typing: true });
+    });
+
+    it("doesn't on a call from the Talk button, a call without the widget's session, a test call or a demo", async () => {
+      const calls: Array<[Record<string, unknown>, Record<string, string>]> = [
+        [chatWidget, {}],
+        [{ ...widget, visitorId: "visitor_1" }, { links: "chat" }],
+        [{ businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-dashboard-test-call", dashboardTestCall: true, visitorId: "visitor_1" }, { links: "chat" }],
+        [{ businessId: "biz_1", origin: "https://admin.lobbystack.test", widgetId: "lobbystack-prospect-demo", prospectDemoId: "demo_1", dashboardTestCall: false, visitorId: "visitor_1" }, { links: "chat", businessSlug: "acme", prospectDemoToken: "secret" }],
+      ];
+      for (const [access, extra] of calls) {
+        mocks.access.mockResolvedValue(access);
+        const response = await start(access.widgetId as string, extra);
+        expect(response.status).toBe(201);
+        expect(mocks.sessionConfig.mock.lastCall![1]).not.toHaveProperty("typing");
+        expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("typing");
+        expect(await response.json()).not.toHaveProperty("typingToken");
+      }
     });
   });
 

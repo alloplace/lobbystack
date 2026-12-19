@@ -2228,6 +2228,90 @@ describe("LiveCallController keypad answers", () => {
   });
 });
 
+// GPT-Live never sees the website chat's window. Text the caller types there
+// during a call from the chat reaches the controller from the worker, which
+// hands it to typedMessages.ts, whose own tests cover when GPT-Live is told.
+describe("LiveCallController typed text", () => {
+  const typedAppends = (socket: FakeSocket) => sentOfType(socket, "session.instructions.append").filter((event) => event.event_id.startsWith("typed_"));
+  const browserCall = () => setup({ phone: false, setup: Promise.resolve({ agent: { generate: vi.fn<Generate>(async () => reply("Got it.")) } as never, greeting: "Hi." }) });
+
+  it("tells GPT-Live what the caller typed, and writes it into the transcript as the caller's", async () => {
+    fakeTimers();
+    const { socket, controller, turns } = browserCall();
+    await vi.advanceTimersByTimeAsync(0);
+    socket.emit("session.output_transcript.delta", { delta: "What's the best email address for it?", start_ms: 500, end_ms: 2_000 });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(controller.callerTyped("jane@example.com")).toBe(true);
+    expect(typedAppends(socket)).toEqual([expect.objectContaining({ delegation_id: null, event_id: "typed_1", content: expect.stringContaining("\"jane@example.com\"") })]);
+    socket.emit("session.closed", { reason: "remote_hangup" });
+    expect(turns).toEqual([
+      { sequence: 1, speaker: "assistant", text: "What's the best email address for it?" },
+      { sequence: 2, speaker: "caller", text: " [typed] \"jane@example.com\"" },
+    ]);
+  });
+
+  it("shows the next request's agent what the caller typed, as their words", async () => {
+    fakeTimers();
+    const generate = vi.fn<Generate>(async () => reply("Sent."));
+    const { socket, controller } = setup({ phone: false, setup: Promise.resolve({ agent: { generate } as never, greeting: "Hi." }) });
+    await vi.advanceTimersByTimeAsync(0);
+    socket.emit("session.output_transcript.delta", { delta: "What's the best email address for it?", start_ms: 500, end_ms: 2_000 });
+    await vi.advanceTimersByTimeAsync(3_000);
+    controller.callerTyped("jane@example.com");
+    socket.emit("session.delegation.created", { delegation: { id: "dlg_1" }, offset_ms: 5_000 });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(generate.mock.calls[0]![0].prompt).toContain("Receptionist: What's the best email address for it?\nCaller: [typed] \"jane@example.com\"");
+  });
+
+  it("counts as the caller's turn, so a call waiting to hang up goes on", async () => {
+    fakeTimers();
+    const callerDone = vi.fn(async () => false);
+    const { socket, controller, hangup } = setup({ phone: false, setup: Promise.resolve({ agent: { generate: vi.fn<Generate>(async () => reply("Sure.")) } as never, greeting: "Hi.", callerDone }) });
+    await vi.advanceTimersByTimeAsync(0);
+    socket.emit("session.input_transcript.delta", { delta: "That's all.", start_ms: 500, end_ms: 1_000 });
+    controller.endWhenCallerDone();
+    await vi.advanceTimersByTimeAsync(500);
+    controller.callerTyped("Actually, one more thing");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(callerDone).toHaveBeenCalledOnce();
+    expect(hangup).not.toHaveBeenCalled();
+  });
+
+  it("tells GPT-Live nothing once the call is ending, and still keeps the text", async () => {
+    fakeTimers();
+    const { socket, controller, turns } = browserCall();
+    await vi.advanceTimersByTimeAsync(0);
+    void controller.wrapUp("silence_timeout");
+    expect(controller.callerTyped("jane@example.com")).toBe(true);
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(typedAppends(socket)).toEqual([]);
+    socket.emit("session.closed", { reason: "remote_hangup" });
+    expect(turns.map((turn) => turn.text)).toContain(" [typed] \"jane@example.com\"");
+  });
+
+  it("leaves text out of the transcript too, once the call has typed more than any caller would", async () => {
+    fakeTimers();
+    const { socket, controller, turns } = browserCall();
+    await vi.advanceTimersByTimeAsync(0);
+    for (let index = 1; index <= 60; index += 1) controller.callerTyped(`message ${index}`);
+    expect(controller.callerTyped("one more")).toBe(false);
+    socket.emit("session.closed", { reason: "remote_hangup" });
+    expect(turns.map((turn) => turn.text).join("")).not.toContain("one more");
+  });
+
+  it("stops with the call", async () => {
+    fakeTimers();
+    const { socket, controller } = browserCall();
+    await vi.advanceTimersByTimeAsync(0);
+    socket.emit("session.output_transcript.delta", { delta: "Let me read that back.", start_ms: 500, end_ms: 2_000 });
+    controller.callerTyped("jane@example.com");
+    socket.emit("session.closed", { reason: "remote_hangup" });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(typedAppends(socket)).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("LiveCallController sounds in the transcript", () => {
   it("leaves the sounds GPT-Live marks out of the saved turns and the next request, and keeps key presses", async () => {
     fakeTimers();
