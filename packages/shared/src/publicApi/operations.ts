@@ -606,12 +606,41 @@ function stripFormatPatterns(value: unknown): unknown {
   return Object.fromEntries(entries.map(([key, entry]) => [key, stripFormatPatterns(entry)]));
 }
 
+// zod defines a schema registered with a meta id, such as PlanDisplayText, in the $defs of each schema that uses it,
+// and points at it with #/$defs/<id>. Inside the OpenAPI document that pointer starts at the document's root, which
+// has no $defs, so the definitions move to components/schemas and their pointers follow. The MCP tools publish each
+// schema whole, where #/$defs resolves, so apiJsonSchemaFor keeps them.
+function withDefinitionsAsComponents(schemas: Record<string, Record<string, unknown>>): Record<string, Record<string, unknown>> {
+  const components: Record<string, Record<string, unknown>> = {};
+  const definitions: Record<string, Record<string, unknown>> = {};
+  for (const [name, schema] of Object.entries(schemas)) {
+    const { $defs, ...rest } = schema;
+    for (const [id, definition] of Object.entries(($defs ?? {}) as Record<string, unknown>)) {
+      const moved = pointDefinitionsAtComponents(definition) as Record<string, unknown>;
+      const existing = definitions[id] ?? (id in schemas ? pointDefinitionsAtComponents(schemas[id]) : undefined);
+      if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(moved)) throw new Error(`OpenAPI: ${name} defines ${id}, which another schema defines differently.`);
+      definitions[id] = moved;
+    }
+    components[name] = pointDefinitionsAtComponents(rest) as Record<string, unknown>;
+  }
+  return { ...components, ...definitions };
+}
+
+function pointDefinitionsAtComponents(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(pointDefinitionsAtComponents);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+    key,
+    key === "$ref" && typeof entry === "string" && entry.startsWith("#/$defs/") ? `#/components/schemas/${entry.slice("#/$defs/".length)}` : pointDefinitionsAtComponents(entry),
+  ]));
+}
+
 const errorResponse = (description: string) => ({ description, content: { "application/json": { schema: ref("Error") } } });
 
 /** The OpenAPI 3.1 document for /api/v1, generated from the zod schemas above, titled with the deployment's name. */
 export function buildOpenApiDocument(input: { serverUrl: string; appName?: string }): Record<string, unknown> {
   const inputs = new Set<string>((Object.values(apiOperations) as ApiOperation[]).flatMap((operation) => ("request" in operation ? [operation.request] : [])));
-  const schemas = Object.fromEntries(Object.entries(componentSchemas).map(([name, schema]) => [name, apiJsonSchemaFor(schema, inputs.has(name) ? "input" : "output")]));
+  const schemas = withDefinitionsAsComponents(Object.fromEntries(Object.entries(componentSchemas).map(([name, schema]) => [name, apiJsonSchemaFor(schema, inputs.has(name) ? "input" : "output")])));
   const paths: Record<string, Record<string, unknown>> = {};
   for (const [operationId, operation] of Object.entries(apiOperations) as Array<[string, ApiOperation]>) {
     const data = operation.list ? { type: "array", items: ref(operation.response) } : ref(operation.response);
