@@ -73,6 +73,14 @@ describe("which conversations offer info packages", () => {
     }
   });
 
+  it("offers none on a text, whose deliveries can't be recorded yet, and says nothing of them", () => {
+    const text: AgentToolContext = { domain: { db: {} as never }, channel: "sms", callerPhone: "+14165550134", conversationId: "00000000-0000-4000-8000-0000000000c5", snapshot, infoPackages: { onLinkShared: () => undefined } };
+    const tools = createReceptionistTools(text);
+    expect(tools.sendInfoPackage).toBeUndefined();
+    expect(tools.shareInfoPackageLink).toBeUndefined();
+    expect(receptionistInstructions({ context: text })).not.toContain("package");
+  });
+
   it("offers none on a demo, a survey, without packages, or while PACKAGES_ENABLED is off", () => {
     const surveyed = { ...snapshot, survey: { id: "s", versionId: "v", version: 1, definition: { questions: [] } } } as unknown as BusinessContextSnapshot;
     expect(offeredInfoPackages({ snapshot, intakeOnly: true })).toEqual([]);

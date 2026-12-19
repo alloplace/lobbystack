@@ -25,15 +25,19 @@ import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
-import { createAppointmentChangeTools } from "./appointmentChangeTools";
+import { createAppointmentChangeTools, textsVerifyChanges } from "./appointmentChangeTools";
 import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
 import { hasOwnHours } from "./ownHours";
 import { createReceptionistSearchTools } from "./receptionistSearch";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
+import { createTextTools, type TextReplyHooks } from "./textTools";
 import { createWebAddressTools, type WebAddressHooks } from "./webAddresses";
 
-/** Where the conversation happens. Phone calls know the caller's number. */
-export type AgentChannel = "voice" | "web_voice" | "web_chat";
+/**
+ * Where the conversation happens. Phone calls know the caller's number, and
+ * texts (`sms`, answered by the reply job) the number the customer texts from.
+ */
+export type AgentChannel = "voice" | "web_voice" | "web_chat" | "sms";
 
 /**
  * Where a GPT-Live call comes from: a phone line, or a web browser (the
@@ -82,7 +86,7 @@ export type AgentToolContext = {
   domain: DomainContext;
   snapshot: BusinessContextSnapshot;
   channel: AgentChannel;
-  /** Verified caller ID on phone calls. Never set from what a visitor types. */
+  /** Verified caller ID on phone calls, and the number a text came from. Never set from what a visitor types. */
   callerPhone?: string;
   callId?: string;
   conversationId?: string;
@@ -120,6 +124,12 @@ export type AgentToolContext = {
    * hands it here (webAddresses.ts).
    */
   webAddresses?: WebAddressHooks;
+  /**
+   * A text conversation the reply job answers: whether this is its first
+   * reply, and where optOutOfTexts and passToTeam tell the job what the
+   * customer asked for (textTools.ts).
+   */
+  textReply?: TextReplyHooks;
 };
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");
@@ -191,14 +201,17 @@ const OFFERINGS_QUERY = "What does the business do and offer: services, products
  * Whether the agent can cancel on this conversation itself. Cancelling
  * identifies the caller by a trusted phone number, which browser calls and
  * website chats don't have, and the business can turn it off. A business that
- * requires a keypad PIN also needs a call that takes one. Otherwise, and when
- * it can't find or verify the appointment, the agent passes the request to the
- * team with requestAppointmentCancellation.
+ * requires a keypad PIN also needs a call that takes one, and a text
+ * conversation (`text`) only verifies where no code is asked for
+ * (textsVerifyChanges). Otherwise, and when it can't find or verify the
+ * appointment, the agent passes the request to the team with
+ * requestAppointmentCancellation.
  */
-export function cancelsDirectly(snapshot: BusinessContextSnapshot, context: { callerPhone?: string; intakeOnly?: boolean; keypad?: boolean }): boolean {
+export function cancelsDirectly(snapshot: BusinessContextSnapshot, context: { callerPhone?: string; intakeOnly?: boolean; keypad?: boolean; text?: boolean }): boolean {
   if (context.intakeOnly || normalizeBookingMode(snapshot.bookingMode) === "off") return false;
   const policy = normalizeAppointmentChangePolicy(snapshot.appointmentChangePolicy);
   if (policy.verificationMode === "passcode_required" && !context.keypad) return false;
+  if (context.text && !textsVerifyChanges(policy)) return false;
   return Boolean(context.callerPhone && policy.enabled && policy.allowCancel && policy.verificationMode !== "operator_only");
 }
 
@@ -480,7 +493,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // theirs from the call summary instead (the worker's finalizeSession job),
   // since GPT-Live can say it doesn't know without asking this agent. Prospect
   // demos aren't the business's visitors, so they're skipped.
-  if (channel === "web_chat" && !context.intakeOnly) {
+  if ((channel === "web_chat" || channel === "sms") && !context.intakeOnly) {
     tools.noteUnansweredQuestion = tool({
       description: "Save a visitor's question about the business that your tools and the business facts can't answer, so the team can add the answer. Call it before you tell them you don't have that information. Give the question as one short, self-contained sentence.",
       inputSchema: z.object({ question: z.string() }),
@@ -520,6 +533,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // More listed receptionists than the prompt names: the rest are found when someone asks for one.
   Object.assign(tools, createReceptionistSearchTools(context));
   Object.assign(tools, createWebAddressTools(context, searchKnowledge));
+  Object.assign(tools, createTextTools(context));
 
   const callControl = context.callControl;
   const transfer = context.intakeOnly ? undefined : callControl?.transfer?.bind(callControl);

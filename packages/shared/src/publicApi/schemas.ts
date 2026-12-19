@@ -1348,9 +1348,9 @@ export const apiUnansweredQuestionSchema = z.object({
   times_asked: z.number().int().describe("How many times it was asked: case, punctuation and spacing don't make it another question."),
   first_asked_at: timestamp,
   last_asked_at: timestamp,
-  last_channel: z.enum(["voice", "web_voice", "web_chat"]).describe("Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat."),
+  last_channel: z.enum(["voice", "web_voice", "web_chat", "sms"]).describe("Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat. sms: a text to the business's number, once the receptionist answers texts."),
   last_call_id: id.nullable().describe("The call it was last asked on, for GET /calls/{call_id}, while the business keeps it."),
-  last_conversation_id: id.nullable().describe("The chat it was last asked in, while the business keeps it."),
+  last_conversation_id: id.nullable().describe("The chat or text conversation it was last asked in, while the business keeps it."),
   asked_of: z.array(z.object({
     receptionist_id: id,
     name: z.string().describe("The receptionist's name."),

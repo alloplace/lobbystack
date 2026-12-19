@@ -701,7 +701,8 @@ export async function createVoiceFollowUpTask(
       // The call says who answered it, even for a follow-up saved after the call.
       receptionistId = call.receptionistId;
     }
-    const title = `Voice message from ${input.callerName?.trim() || input.callbackPhone?.trim() || "unknown caller"}`;
+    // A text's message says so; a call's and a website chat's keep the title they always had.
+    const title = `${input.channel === "sms" ? "Text message" : "Voice message"} from ${input.callerName?.trim() || input.callbackPhone?.trim() || "unknown caller"}`;
     const body = [
       input.callbackPhone?.trim() ? `Callback: ${input.callbackPhone.trim()}` : null,
       input.urgency?.trim() ? `Urgency: ${input.urgency.trim()}` : null,

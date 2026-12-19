@@ -362,10 +362,13 @@ export async function takeMessageForStaff(
     receptionistId?: string | undefined;
   },
 ) {
-  const alert = { eventKind: "voiceMessage" as const, subject: "New voice message", body: "A caller left a voice message. Open the inbox to review it." };
-  // A website chat's conversation is the visitor's own thread: a staff note
-  // there would show up to them, and to the agent, as if they had written it.
-  const inVisitorThread = input.channel === "web_chat" && input.conversationId !== undefined;
+  const alert = input.channel === "sms"
+    ? { eventKind: "voiceMessage" as const, subject: "New message from a text conversation", body: "Someone texting the business left a message for the team. Open the inbox to review it." }
+    : { eventKind: "voiceMessage" as const, subject: "New voice message", body: "A caller left a voice message. Open the inbox to review it." };
+  // A website chat's or a text's conversation is the customer's own thread: a
+  // staff note there would show up to them, and to the agent, as if they had
+  // written it.
+  const inVisitorThread = (input.channel === "web_chat" || input.channel === "sms") && input.conversationId !== undefined;
   if (!inVisitorThread) {
     const conversationId = input.conversationId ?? (await getOrCreateConversation(context, { businessId: input.businessId, contactPhone: input.callbackPhone ?? "unknown", channel: input.channel === "web_chat" ? "web_chat" : "voice", ...(input.receptionistId ? { receptionistId: input.receptionistId } : {}) })).conversationId;
     await appendMessage(context, {

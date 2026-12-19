@@ -95,6 +95,11 @@ describe("finding another receptionist", () => {
     await expect(find(desk, { query: "wing" }, "voice")).resolves.toMatchObject({ note: FOUND_NOTE });
   });
 
+  it("gives a text each one's page, which the customer opens from the text", async () => {
+    const result = await find(listing, { query: "Other Road" }, "sms") as { found: Array<{ link?: string }> };
+    expect(result.found[0]?.link).toBe("https://app.example.com/profile/sample-realty/kitsilano");
+  });
+
   it("gives a call each one's name and place, never a link", async () => {
     const result = await find(listing, { query: "Other Road" }, "voice") as { found: object[] };
     expect(result.found).toEqual([

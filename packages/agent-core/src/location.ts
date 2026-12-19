@@ -185,12 +185,13 @@ export function listingRules(snapshot: LocationView, prompt: "agent" | "live"): 
  * speak; the backend behind a call answers it when asked. Empty when nobody
  * came from another listing.
  */
-export function inactiveListingNote(snapshot: Pick<BusinessContextSnapshot, "inactiveListing">, prompt: "chat" | "backend" | "live"): string {
+export function inactiveListingNote(snapshot: Pick<BusinessContextSnapshot, "inactiveListing">, prompt: "chat" | "text" | "backend" | "live"): string {
   const other = snapshot.inactiveListing;
   if (!other) return "";
   const quoted = (text: string) => `"${text.trim().replace(/\s+/g, " ").replace(/"/g, "'")}"`;
   const when = {
     chat: "In your first reply, tell the visitor",
+    text: "In your first reply, tell the customer",
     backend: "When the caller asks about it, tell them",
     live: "In your first reply, tell the caller",
   }[prompt];
