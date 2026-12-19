@@ -621,11 +621,12 @@ export async function listConversationsInTransaction(tx: DatabaseTransaction, fi
 
 /**
  * One thread, archived or not, oldest message first, each message with its
- * translation (docs/features/translations.md) and when retention blanks it.
+ * translation (docs/features/translations.md), when retention blanks it, and
+ * whether the receptionist wrote it.
  * shortcut: returns the newest 500 messages; add "load older" paging if threads grow past that.
  */
 export async function readConversationThreadInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }) {
-  const thread = await tx.select({ id: messages.id, ...conversationFields, messageChannel: messages.channel, body: messages.body, direction: messages.direction, status: messages.status, providerStatus: messages.providerStatus, createdAt: messages.createdAt, contentExpiresAt: messages.contentExpiresAt, translation: messages.translation, translationLocale: messages.translationLocale, sourceLocale: messages.sourceLocale })
+  const thread = await tx.select({ id: messages.id, ...conversationFields, messageChannel: messages.channel, body: messages.body, direction: messages.direction, status: messages.status, providerStatus: messages.providerStatus, aiGenerated: messages.aiGenerated, createdAt: messages.createdAt, contentExpiresAt: messages.contentExpiresAt, translation: messages.translation, translationLocale: messages.translationLocale, sourceLocale: messages.sourceLocale })
     .from(messages).innerJoin(conversations, eq(messages.conversationId, conversations.id))
     .leftJoin(contacts, eq(conversations.contactId, contacts.id))
     .leftJoin(widgetVisitors, eq(conversations.widgetVisitorId, widgetVisitors.id))

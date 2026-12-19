@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   findNewerWidgetChatInTransaction: vi.fn(),
   loadSmsReachInTransaction: vi.fn(),
   requestConversationTranslation: vi.fn(),
+  textRepliesOnInTransaction: vi.fn(),
   /** What the thread query returns, newest first as the database does. */
   rows: [] as Array<Record<string, unknown>>,
   /** The business's translation language, which its one-row query returns: Off unless a test sets one. */
@@ -57,7 +58,7 @@ vi.mock("@/lib/domain-context", () => ({ createDomainContext: () => ({ db: "app"
 vi.mock("@lobbystack/domain", async (importOriginal) => {
   const domain = await importOriginal<typeof import("@lobbystack/domain")>();
   // The list and thread queries live in the domain (AUDIT-014), so the real ones run here and these tests still read the SQL they build.
-  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation };
+  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation, textRepliesOnInTransaction: mocks.textRepliesOnInTransaction };
 });
 
 import { GET, PATCH, POST } from "./route";
@@ -79,6 +80,7 @@ beforeEach(() => {
   mocks.transaction = undefined;
   mocks.conditions = [];
   mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: true, to: "+14165550134", from: "+14375550100" });
+  mocks.textRepliesOnInTransaction.mockResolvedValue(false);
 });
 
 describe("POST /api/messages", () => {
@@ -228,7 +230,7 @@ describe("GET /api/messages?conversationId=", () => {
 
     const response = await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`));
 
-    expect(await response.json()).toEqual({ messages: [expect.objectContaining({ conversationStatus: "closed", translationPending: false })], newerConversationId, smsReplyHold: null, translation: { locale: null, requestable: false } });
+    expect(await response.json()).toEqual({ messages: [expect.objectContaining({ conversationStatus: "closed", translationPending: false })], newerConversationId, smsReplyHold: null, textReplies: false, translation: { locale: null, requestable: false } });
     expect(mocks.findNewerWidgetChatInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId, conversationId });
     expect(mocks.loadSmsReachInTransaction).not.toHaveBeenCalled();
   });
@@ -276,6 +278,29 @@ describe("GET /api/messages?conversationId=", () => {
     const late = await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json() as { messages: Array<Record<string, unknown>>; translation: unknown };
     expect(late.messages.map(({ id, translationPending }) => ({ id, translationPending }))).toEqual([{ id: "m1", translationPending: false }, { id: "m2", translationPending: false }]);
     expect(late.translation).toEqual({ locale: "en", requestable: true });
+  });
+
+  it("says whether the receptionist answers a text conversation now, and which messages it wrote", async () => {
+    const text = { channel: "sms", messageChannel: "sms", visitorName: null, contactPhone: "+14165550134" };
+    mocks.rows = [
+      row({ ...text, id: "m2", direction: "outbound", status: "sent", aiGenerated: true, body: "Maple Dental's AI assistant: Yes, Saturday 9 to 1." }),
+      row({ ...text, id: "m1", aiGenerated: false, body: "Are you open Saturday?" }),
+    ];
+    mocks.textRepliesOnInTransaction.mockResolvedValue(true);
+
+    const body = await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json() as { messages: Array<Record<string, unknown>>; textReplies: boolean };
+
+    expect(body.textReplies).toBe(true);
+    expect(body.messages.map(({ id, aiGenerated }) => ({ id, aiGenerated }))).toEqual([{ id: "m1", aiGenerated: false }, { id: "m2", aiGenerated: true }]);
+    expect(mocks.textRepliesOnInTransaction).toHaveBeenCalledWith(expect.anything(), businessId);
+
+    // A website chat, or a call's texts, never reads the setting: the receptionist answers only text conversations.
+    mocks.textRepliesOnInTransaction.mockClear();
+    for (const thread of [row({}), row({ channel: "voice", messageChannel: "sms" })]) {
+      mocks.rows = [thread];
+      expect(await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json()).toMatchObject({ textReplies: false });
+    }
+    expect(mocks.textRepliesOnInTransaction).not.toHaveBeenCalled();
   });
 
   it("looks for no newer chat while a chat is open, or for a conversation that isn't a website chat", async () => {
