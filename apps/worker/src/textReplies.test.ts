@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TextReplyWriter, TextReplyWriting } from "@lobbystack/agent-core";
 import type { JobEnvelope } from "@lobbystack/contracts";
-import { getCachedReceptionistSnapshot, loadTextReplyWork, phoneNumberOwnReceptionist, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, type TextReplyWork } from "@lobbystack/domain";
+import { getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, type TextReplyWork } from "@lobbystack/domain";
 import { demoSnapshot, receptionistsAreListings } from "@lobbystack/shared";
 import { reportError } from "@lobbystack/telemetry/node";
 
@@ -13,6 +13,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   loadTextReplyWork: vi.fn(),
   getCachedReceptionistSnapshot: vi.fn(),
   phoneNumberOwnReceptionist: vi.fn(),
+  holdTextReplyUsage: vi.fn(),
   recordQuietTextReply: vi.fn(async () => true),
   saveTextReply: vi.fn(),
   recordAssistantOptOut: vi.fn(async () => true),
@@ -90,6 +91,7 @@ beforeEach(() => {
   vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
   vi.mocked(loadTextReplyWork).mockResolvedValue(work());
   vi.mocked(getCachedReceptionistSnapshot).mockResolvedValue(demoSnapshot);
+  vi.mocked(holdTextReplyUsage).mockResolvedValue({ allowed: true, errorCode: null, usageEventId: randomUUID(), syncNeeded: false, periodKey: "2026-12", plan: "starter", quantity: 1 });
   vi.mocked(saveTextReply).mockResolvedValue({ saved: true, replyMessageId });
   vi.mocked(recordQuietTextReply).mockResolvedValue(true);
   vi.mocked(recordAssistantOptOut).mockResolvedValue(true);
@@ -109,6 +111,7 @@ describe("sms.answer", () => {
   it("answers the text with the conversation's receptionist and saves the reply, its generation event and its trace", async () => {
     const textReplyWriter = writer();
     await expect(handleJob(job(), { domain, textReplyWriter })).resolves.toEqual({ status: "completed", entityId: messageId });
+    expect(holdTextReplyUsage).toHaveBeenCalledExactlyOnceWith(domain, { businessId, messageId, recordedAt: expect.any(Date) });
     expect(getCachedReceptionistSnapshot).toHaveBeenCalledWith(domain, { businessId, receptionistId, cameFromReceptionistId: null });
     expect(textReplyWriter.write).toHaveBeenCalledExactlyOnceWith({ context: { domain, snapshot: demoSnapshot, conversationId, callerPhone: texter }, history: [{ role: "user", content: "Are you open Saturday?" }], firstReply: true, hasMedia: false });
     expect(saveTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, body: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", segments: 1, passToTeam: undefined });
@@ -128,6 +131,22 @@ describe("sms.answer", () => {
     expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "quiet", reason: "switched_off", alert: "today", now: expect.any(Date) });
     expect(textReplyWriter.write).not.toHaveBeenCalled();
     expect(lines(info)).toEqual([{ level: "info", message: "text_reply.quiet", ...ids, reason: "switched_off" }]);
+  });
+
+  it("stays quiet with the allowance's alert, never running the model, once the business's replies are used up", async () => {
+    vi.mocked(holdTextReplyUsage).mockResolvedValue({ allowed: false, errorCode: "ai_sms_limit_reached", syncNeeded: false, periodKey: "2026-12", plan: "free_cloud" });
+    const textReplyWriter = writer();
+    await expect(handleJob(job(), { domain, textReplyWriter })).resolves.toEqual({ status: "completed", entityId: messageId });
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", now: expect.any(Date) });
+    expect(getCachedReceptionistSnapshot).not.toHaveBeenCalled();
+    expect(textReplyWriter.write).not.toHaveBeenCalled();
+    expect(lines(info)).toEqual([{ level: "info", message: "text_reply.quiet", ...ids, reason: "allowance_used" }]);
+  });
+
+  it("holds nothing for a text it doesn't answer", async () => {
+    vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "false");
+    await handleJob(job(), { domain, textReplyWriter: writer() });
+    expect(holdTextReplyUsage).not.toHaveBeenCalled();
   });
 
   it("stays quiet without a text model, and over a cap with the cap's alert", async () => {

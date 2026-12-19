@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { TextReplyWriter, TextReplyWriting } from "@lobbystack/agent-core";
 import type { JobEnvelope } from "@lobbystack/contracts";
-import { decideTextReply, getCachedReceptionistSnapshot, loadTextReplyWork, phoneNumberOwnReceptionist, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, type DomainContext, type TextReplyFailure, type TextReplyWork } from "@lobbystack/domain";
+import { decideTextReply, getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, type DomainContext, type TextReplyFailure, type TextReplyWork } from "@lobbystack/domain";
 import { isTextRepliesEnabled, isUuid, receptionistsAreListings, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { logEvent, reportError } from "@lobbystack/telemetry/node";
 
@@ -12,12 +12,13 @@ import { businessIdOrThrow } from "./jobInput";
 // The receptionist's reply to a text (docs/roadmap/sms-ai-replies-design.md,
 // "Follow one text through"): the sms.answer job, which the webhook queued 8
 // seconds after the text instead of the team's alert. It reads the text,
-// decides whether to answer and runs the receptionist. Until the model runs,
-// a failed try is tried again, and the last one alerts the team. The model
-// runs once: its tools may have booked an appointment or taken a message, so
-// what came of it is saved with short retries of its own and the job never
-// runs the model again. Its log lines name the business, the conversation and
-// the text, never the words or the number.
+// decides whether to answer, holds one segment of the business's replies to
+// texts and runs the receptionist. Until the model runs, a failed try is
+// tried again, and the last one alerts the team and gives the segment back.
+// The model runs once: its tools may have booked an appointment or taken a
+// message, so what came of it is saved with short retries of its own and the
+// job never runs the model again. Its log lines name the business, the
+// conversation and the text, never the words or the number.
 
 type Dependencies = { domain: DomainContext; textReplyWriter?: TextReplyWriter | undefined; saveRetryDelaysMs?: readonly number[] | undefined };
 
@@ -47,9 +48,10 @@ async function withRetries<T>(save: () => Promise<T>, delaysMs: readonly number[
 }
 
 /**
- * The sms.answer job. Skipped for a text the business doesn't have; anything
- * else is recorded once on the text, as answered, quiet with why, passed to
- * the team or failed, and the team gets the alert the outcome calls for.
+ * The sms.answer job. Skipped for a text the business doesn't have or one
+ * already decided; anything else is recorded once on the text, as answered,
+ * quiet with why, passed to the team or failed, and the team gets the alert
+ * the outcome calls for.
  */
 export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelope, execution: JobExecution = {}): Promise<JobResult> {
   const messageId = String(job.payload.messageId ?? "");
@@ -69,6 +71,13 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
       const reason = decision.answer ? "no_model" : decision.reason;
       const recorded = await recordQuietTextReply(dependencies.domain, { ...keys, outcome: "quiet", reason, alert: decision.answer ? "today" : decision.alert, now });
       if (recorded) logEvent("info", "text_reply.quiet", { ...logIds(keys), reason });
+      return { status: recorded ? "completed" : "skipped", entityId: work.messageId };
+    }
+    // The allowance of replies, held before the model runs: with none left the team answers, and the model never runs.
+    const hold = await holdTextReplyUsage(dependencies.domain, { businessId, messageId: work.messageId, recordedAt: now });
+    if (!hold.allowed) {
+      const recorded = await recordQuietTextReply(dependencies.domain, { ...keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", now });
+      if (recorded) logEvent("info", "text_reply.quiet", { ...logIds(keys), reason: "allowance_used" });
       return { status: recorded ? "completed" : "skipped", entityId: work.messageId };
     }
     // Where receptionists are listings, the number's own listing, which the

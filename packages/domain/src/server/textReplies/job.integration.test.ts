@@ -2,12 +2,13 @@ import { randomInt, randomUUID } from "node:crypto";
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, smsConsentEvents, textReplyRuns, textReplySettings, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, billingAccounts, billingUsageEvents, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, smsConsentEvents, textReplyRuns, textReplySettings, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
 import { appendMessage } from "../conversations";
-import { receiveInboundSms } from "../sms";
+import { markSmsFailed, receiveInboundSms, recordSmsProviderPricing, updateSmsDeliveryStatus } from "../sms";
 import { loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply } from "./job";
 import { saveTextReplyModeInTransaction, textsFromCanadianNumberInTransaction } from "./settings";
+import { holdTextReplyUsage, textReplyUsageKey } from "./usage";
 
 // The reply job's reads and writes, the webhook's step and the team's
 // take-over, against PostgreSQL with the worker's and the app's roles.
@@ -437,6 +438,154 @@ describe.skipIf(!client)("an opt-out the customer asks for in their own words", 
       expect(await recordAssistantOptOut({ db: shop.db }, { ...shop.keys, language: "en" })).toBe(true);
       expect(await shop.contact()).toEqual({ consent: "opted_out", source: "STOP" });
       expect(await shop.outbox("sms.send")).toEqual([]);
+    });
+  });
+});
+
+describe.skipIf(!client)("the reply's share of the allowance", () => {
+  type Shop = Awaited<ReturnType<typeof seed>>;
+  /** The business on Starter, which includes replies to texts each month. */
+  const onStarter = async (tx: DatabaseTransaction, shop: Shop) => {
+    await asOwner(tx);
+    await tx.insert(billingAccounts).values({ businessId: shop.businessId, billingKey: `business:${shop.businessId}`, plan: "starter", billingInterval: "monthly", subscriptionState: "active" });
+  };
+  /** The usage row of the reply to a text, or null when it has none. */
+  const usageOf = async (tx: DatabaseTransaction, shop: Shop, textId: string = shop.textId) => {
+    await asOwner(tx);
+    const [row] = await tx.select({ usageKind: billingUsageEvents.usageKind, quantity: billingUsageEvents.quantity, isFinal: billingUsageEvents.isFinal, syncStatus: billingUsageEvents.syncStatus }).from(billingUsageEvents).where(and(eq(billingUsageEvents.businessId, shop.businessId), eq(billingUsageEvents.sourceKey, textReplyUsageKey(textId))));
+    return row ?? null;
+  };
+  const hold = async (tx: DatabaseTransaction, shop: Shop, textId: string = shop.textId) => {
+    await asWorker(tx);
+    return await holdTextReplyUsage({ db: shop.db }, { businessId: shop.businessId, messageId: textId });
+  };
+  /** Holds, then saves a reply of 2 segments, as the job does; returns the reply's message. */
+  const answer = async (tx: DatabaseTransaction, shop: Shop) => {
+    expect((await hold(tx, shop)).allowed).toBe(true);
+    await asWorker(tx);
+    const saved = await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, Saturday 9 to 1. We're at 12 King St.", segments: 2 });
+    if (!saved.saved || !saved.replyMessageId) throw new Error("The reply wasn't saved.");
+    return saved.replyMessageId;
+  };
+  /** The reply as the sms.send job leaves it: still sending, or sent with Twilio's SID. */
+  const sendAs = async (tx: DatabaseTransaction, replyId: string, status: "sending" | "sent") => {
+    const sid = `SM${randomUUID().replace(/-/g, "")}`;
+    await asOwner(tx);
+    await tx.update(messages).set({ status, ...(status === "sent" ? { providerMessageId: sid, providerStatus: "sent" } : {}) }).where(eq(messages.id, replyId));
+    return sid;
+  };
+
+  it("holds a segment before the receptionist writes, then settles on the reply's segments and on Twilio's count", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await onStarter(tx, shop);
+      const held = await hold(tx, shop);
+      expect(held).toMatchObject({ allowed: true, plan: "starter", quantity: 1, syncNeeded: false });
+      expect(await usageOf(tx, shop)).toEqual({ usageKind: "ai_sms_segments", quantity: 1, isFinal: false, syncStatus: "skipped" });
+      // The job ran again before the receptionist wrote: nothing more is held.
+      expect((await hold(tx, shop)).usageEventId).toBe(held.usageEventId);
+
+      await asWorker(tx);
+      const saved = await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, Saturday 9 to 1. We're at 12 King St.", segments: 2 });
+      if (!saved.saved || !saved.replyMessageId) throw new Error("The reply wasn't saved.");
+      expect(await usageOf(tx, shop)).toEqual({ usageKind: "ai_sms_segments", quantity: 2, isFinal: true, syncStatus: "skipped" });
+      // The text is decided: a job run again reads nothing, so it neither holds nor answers.
+      await asWorker(tx);
+      expect(await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false })).toBeNull();
+
+      const sid = await sendAs(tx, saved.replyMessageId, "sent");
+      await asWorker(tx);
+      expect(await recordSmsProviderPricing({ db: shop.db }, { businessId: shop.businessId, providerMessageId: sid, providerNumSegments: 3, providerCostUsd: 0.0249 })).toBe(true);
+      expect(await usageOf(tx, shop)).toMatchObject({ quantity: 3, isFinal: true });
+    });
+  });
+
+  it("gives back the segment it held when the receptionist stays quiet, fails or the customer opts out", async () => {
+    await rollbackTest(async (tx) => {
+      const tookOver = await seed(tx);
+      await onStarter(tx, tookOver);
+      await hold(tx, tookOver);
+      await tookOver.handOver(minutesAgo(1), { by: tookOver.owner });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: tookOver.db }, { ...tookOver.keys, body: "Yes.", segments: 1 })).toEqual({ saved: false, reason: "team_has_it" });
+      expect(await usageOf(tx, tookOver)).toMatchObject({ quantity: 0, isFinal: true });
+
+      const failed = await seed(tx);
+      await onStarter(tx, failed);
+      await hold(tx, failed);
+      await asWorker(tx);
+      await recordQuietTextReply({ db: failed.db }, { ...failed.keys, outcome: "failed", reason: "generation_timeout" });
+      expect(await usageOf(tx, failed)).toMatchObject({ quantity: 0 });
+
+      const optedOut = await seed(tx);
+      await onStarter(tx, optedOut);
+      await hold(tx, optedOut);
+      await asWorker(tx);
+      expect(await recordAssistantOptOut({ db: optedOut.db }, { ...optedOut.keys, language: "en" })).toBe(true);
+      expect(await usageOf(tx, optedOut)).toMatchObject({ quantity: 0 });
+
+      // Passed to the team without words: nothing was sent.
+      const silent = await seed(tx);
+      await onStarter(tx, silent);
+      await hold(tx, silent);
+      await asWorker(tx);
+      expect(await saveTextReply({ db: silent.db }, { ...silent.keys, body: "", segments: 0, passToTeam: {} })).toEqual({ saved: true, replyMessageId: null });
+      expect(await usageOf(tx, silent)).toMatchObject({ quantity: 0 });
+
+      // A text the receptionist never wrote for, such as one past a cap, holds nothing and records nothing.
+      const capped = await seed(tx);
+      await onStarter(tx, capped);
+      await asWorker(tx);
+      await recordQuietTextReply({ db: capped.db }, { ...capped.keys, outcome: "quiet", reason: "cap_conversation_hour", alert: "cap" });
+      expect(await usageOf(tx, capped)).toBeNull();
+    });
+  });
+
+  it("gives back a reply that never left or that Twilio failed to send, and keeps one it couldn't deliver", async () => {
+    await rollbackTest(async (tx) => {
+      const unsent = await seed(tx);
+      await onStarter(tx, unsent);
+      const unsentReply = await answer(tx, unsent);
+      await sendAs(tx, unsentReply, "sending");
+      await asWorker(tx);
+      await markSmsFailed({ db: unsent.db }, { businessId: unsent.businessId, messageId: unsentReply, failure: { unsent: 30001 } });
+      expect(await usageOf(tx, unsent)).toMatchObject({ quantity: 0 });
+
+      const failed = await seed(tx);
+      await onStarter(tx, failed);
+      const failedSid = await sendAs(tx, await answer(tx, failed), "sent");
+      await asWorker(tx);
+      expect(await updateSmsDeliveryStatus({ db: failed.db }, { businessId: failed.businessId, providerMessageId: failedSid, providerStatus: "failed" })).toBe(true);
+      expect(await usageOf(tx, failed)).toMatchObject({ quantity: 0 });
+      // Its price check comes after: it stays at none.
+      await asWorker(tx);
+      await recordSmsProviderPricing({ db: failed.db }, { businessId: failed.businessId, providerMessageId: failedSid, providerNumSegments: 2, providerCostUsd: 0 });
+      expect(await usageOf(tx, failed)).toMatchObject({ quantity: 0 });
+
+      // Twilio bills a text the carrier didn't deliver, so its segments stay.
+      const undelivered = await seed(tx);
+      await onStarter(tx, undelivered);
+      const undeliveredSid = await sendAs(tx, await answer(tx, undelivered), "sent");
+      await asWorker(tx);
+      expect(await updateSmsDeliveryStatus({ db: undelivered.db }, { businessId: undelivered.businessId, providerMessageId: undeliveredSid, providerStatus: "undelivered" })).toBe(true);
+      expect(await usageOf(tx, undelivered)).toMatchObject({ quantity: 2 });
+    });
+  });
+
+  it("leaves texts to the team once the allowance is used, telling it why once a day", async () => {
+    await rollbackTest(async (tx) => {
+      // Free includes no replies to texts.
+      const shop = await seed(tx);
+      const second = await shop.insert({ body: "Hello?", direction: "inbound", at: minutesAgo(4) });
+      expect(await hold(tx, shop)).toMatchObject({ allowed: false, errorCode: "ai_sms_limit_reached" });
+      await asWorker(tx);
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "allowance_used", alert: "allowance" })).toBe(true);
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, messageId: second, outcome: "quiet", reason: "allowance_used", alert: "allowance" })).toBe(true);
+      const alerts = await shop.alerts();
+      expect(alerts).toHaveLength(3);
+      expect(alerts).toEqual(expect.arrayContaining([todaysAlert(shop.textId), todaysAlert(second), { eventKey: `pausedSms:allowance:${today()}`, subject: "Text replies paused for the business", body: expect.stringContaining("used all the replies to texts") }]));
+      expect(await shop.runs()).toMatchObject([{ outcome: "quiet", reason: "allowance_used" }, { outcome: "quiet", reason: "allowance_used" }]);
+      expect(await usageOf(tx, shop)).toBeNull();
     });
   });
 });
