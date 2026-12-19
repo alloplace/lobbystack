@@ -14,15 +14,28 @@ import { businessSmsNumber } from "./smsSender";
 import { recordUnitEconomicsEventInTransaction } from "./unitEconomics";
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 
-const SMS_STOP_KEYWORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "END", "QUIT", "CANCEL"]);
+// The FCC's seven opt-out words (STOP, QUIT, END, REVOKE, OPT OUT, CANCEL,
+// UNSUBSCRIBE; rules in force since 2026-11-25), Twilio's STOPALL, and ARRÊT,
+// the French STOP that Canadian texters use. "OPT OUT" and "opt-out" read as
+// OPTOUT, and accents fold, so ARRÊT, arrêt and ARRET are one word.
+const SMS_STOP_KEYWORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "END", "QUIT", "CANCEL", "REVOKE", "OPTOUT", "ARRET"]);
 const SMS_START_KEYWORDS = new Set(["START", "UNSTOP", "SUBSCRIBE"]);
-const SMS_HELP_KEYWORDS = new Set(["HELP"]);
+/** HELP, and AIDE, the French HELP. */
+const SMS_HELP_KEYWORDS = new Set(["HELP", "AIDE"]);
+/**
+ * The French words, answered in French. Twilio's own opt-out knows only the
+ * English words, so it neither blocks nor confirms ARRÊT: LobbyStack opts the
+ * texter out and sends the one confirmation itself.
+ */
+const SMS_FRENCH_KEYWORDS = new Set(["ARRET", "AIDE"]);
 
 export type SmsConsentUpdate = { status: "subscribed" | "opted_out"; source: string };
-export type SmsKeywordReply = { body: string; kind: "help" | "start" };
+/** A fixed reply to a keyword; "stop" confirms an opt-out Twilio doesn't confirm (ARRÊT). */
+export type SmsKeywordReply = { body: string; kind: "help" | "start" | "stop" };
 
+/** A text as one keyword: accents folded, uppercase, letters and digits only ("Arrêt !" is ARRET). */
 export function normalizeSmsKeyword(value: string): string {
-  return value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return value.normalize("NFD").replace(/\p{M}/gu, "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
 export function classifySmsConsentUpdate(input: { body: string; optOutType?: string }): SmsConsentUpdate | null {
@@ -51,13 +64,39 @@ export function smsStartReply(appName: string): string {
   return `${appName}: You are subscribed again. Reply HELP for help or STOP to opt out.`;
 }
 
+// The French replies spell ARRET without its accent and avoid letters such as
+// ê, so they stay in the cheaper GSM-7 encoding like the English ones.
+
+/** The HELP reply in French, for AIDE. */
+export function smsHelpReplyFrench(appName: string): string {
+  const links = brandLinks();
+  return `${appName} : Pour de l'aide, écrivez à ${contactEmailFor(links, "sms")} ou visitez ${links.siteUrl}. Répondez ARRET pour ne plus recevoir de textos.`;
+}
+
+/** The one confirmation of ARRÊT, which Twilio doesn't send. */
+export function smsStopReplyFrench(appName: string): string {
+  return `${appName} : Vous ne recevrez plus de textos de ce numéro. Répondez START pour les recevoir de nouveau.`;
+}
+
+/** Whether a text is a French keyword, so its reply goes out in French. */
+function isFrenchKeyword(keyword: string): boolean {
+  return SMS_FRENCH_KEYWORDS.has(keyword);
+}
+
 export function classifySmsKeywordReply(input: { body: string; optOutType?: string }, appName: string): SmsKeywordReply | null {
   const normalizedOptOutType = input.optOutType?.trim().toUpperCase();
   const normalizedBody = normalizeSmsKeyword(input.body ?? "");
   const keyword = normalizedOptOutType || normalizedBody;
-  if (SMS_HELP_KEYWORDS.has(keyword)) return { body: smsHelpReply(appName), kind: "help" };
+  if (SMS_HELP_KEYWORDS.has(keyword)) return { body: isFrenchKeyword(keyword) ? smsHelpReplyFrench(appName) : smsHelpReply(appName), kind: "help" };
   if (SMS_START_KEYWORDS.has(keyword)) return { body: smsStartReply(appName), kind: "start" };
+  if (isFrenchKeyword(keyword) && SMS_STOP_KEYWORDS.has(keyword)) return { body: smsStopReplyFrench(appName), kind: "stop" };
   return null;
+}
+
+/** Whether a text is only a keyword (STOP, HELP, START, ARRÊT and the rest), which nothing but the fixed replies answers. */
+export function isSmsKeyword(body: string): boolean {
+  const keyword = normalizeSmsKeyword(body);
+  return SMS_STOP_KEYWORDS.has(keyword) || SMS_START_KEYWORDS.has(keyword) || SMS_HELP_KEYWORDS.has(keyword);
 }
 
 /** Marks a contact's consent status as set by a text to the shared sender: "shared_sender:STOP". */
@@ -68,6 +107,10 @@ export function sharedSenderHelpReply(appName: string): string {
 }
 export function sharedSenderStartReply(appName: string): string {
   return `${appName}: You can get texts from this number again. Reply HELP for help or STOP to opt out.`;
+}
+/** The shared sender's HELP reply in French, for AIDE. */
+export function sharedSenderHelpReplyFrench(appName: string): string {
+  return `${appName} : Pour de l'aide avec un rendez-vous, appelez l'entreprise qui l'a pris. Pour toute autre question, écrivez à ${contactEmailFor(brandLinks(), "sms")}. Répondez ARRET pour ne plus recevoir de textos.`;
 }
 
 /**
@@ -91,7 +134,8 @@ export async function receiveSharedSenderSms(
   const consentUpdate = classifySmsConsentUpdate(input);
   const appName = await deploymentAppName(context.db);
   const keywordReply = classifySmsKeywordReply(input, appName);
-  const reply = keywordReply?.kind === "help" ? sharedSenderHelpReply(appName) : keywordReply?.kind === "start" ? sharedSenderStartReply(appName) : null;
+  const french = isFrenchKeyword(normalizeSmsKeyword(input.body ?? ""));
+  const reply = keywordReply?.kind === "help" ? (french ? sharedSenderHelpReplyFrench(appName) : sharedSenderHelpReply(appName)) : keywordReply?.kind === "start" ? sharedSenderStartReply(appName) : null;
   if (!consentUpdate) return { reply, contactsChanged: 0 };
   // "keyword:STOP" or "twilio_opt_out:STOP" becomes "shared_sender:STOP".
   const source = `${SHARED_SENDER_SOURCE}:${consentUpdate.source.slice(consentUpdate.source.indexOf(":") + 1)}`;
@@ -105,6 +149,9 @@ export async function receiveSharedSenderSms(
       ? await optOutForSharedSender(tx, { businessId, phone: input.from, source })
       : await restoreAfterSharedSenderOptOut(tx, { businessId, phone: input.from, source }));
   }
+  // ARRÊT gets one confirmation: when it opted out a contact, or when no
+  // business has the phone at all. A repeated ARRÊT changes nothing and gets none.
+  if (keywordReply?.kind === "stop") return { reply: contactsChanged > 0 || listed.rows.length === 0 ? keywordReply.body : null, contactsChanged };
   return { reply, contactsChanged };
 }
 
@@ -179,7 +226,10 @@ export async function receiveInboundSms(
       await tx.insert(smsConsentEvents).values({ businessId: input.businessId, contactId: contact.id, phone: input.from, recipientType: "contact", action: consentUpdate.status === "opted_out" ? "opted_out" : "resubscribed", source: consentUpdate.source });
     }
     const optedOut = Boolean(contact.operatorBlockedAt) || consentUpdate?.status === "opted_out" || (contact.smsConsentStatus === "opted_out" && !consentUpdate);
-    if (keywordReply && !optedOut) {
+    // ARRÊT gets one confirmation, when it opts the texter out; a repeated
+    // ARRÊT, or one from a blocked contact, gets none.
+    const confirmsOptOut = keywordReply?.kind === "stop" && consentUpdate?.status === "opted_out" && contact.smsConsentStatus !== "opted_out" && !contact.operatorBlockedAt;
+    if (keywordReply && (!optedOut || confirmsOptOut)) {
       const [replyMessage] = await tx.insert(messages).values({ businessId: input.businessId, conversationId: conversation.id, conversationSessionId: session.id, direction: "outbound", channel: "sms", body: keywordReply.body, contentExpiresAt, aiGenerated: false, status: "queued", providerStatus: "compliance_reply" }).returning({ id: messages.id });
       if (replyMessage) {
         await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "message", aggregateId: replyMessage.id, dedupeKey: `message:${replyMessage.id}:created`, payload: { type: "message.upserted", entityId: replyMessage.id, conversationId: conversation.id } });
