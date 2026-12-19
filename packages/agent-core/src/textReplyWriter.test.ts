@@ -7,6 +7,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOrigin
 
 import { searchKnowledgeEvidence } from "@lobbystack/domain";
 import { createTextReplyWriter, TEXT_MEDIA_NOTE, writeTextReply, type TextReplyWritingInput } from "./textReplyWriter";
+import type { BookingHooks } from "./tools";
 
 // The receptionist writing a text's reply, with a scripted model: what it is
 // given, what the text tools tell the reply job, and how the reply is cleaned.
@@ -132,6 +133,16 @@ describe("writeTextReply", () => {
 
     const person = await writeTextReply(scriptedModel([toolCall("passToTeam", { reason: "Billing" }), failure]).model, input());
     expect(person.outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text: "" }), passToTeam: { reason: "Billing" } });
+  });
+
+  // The text eval books a scenario's scheduler this way (scripts/text/scheduler.ts).
+  it("finds openings with the booking hooks it's given instead of the database", async () => {
+    const day = { ok: true as const, serviceName: "General Checkup", date: "2026-10-06", timezone: "America/Toronto", openings: [], reason: "taken" as const };
+    const booking: BookingHooks = { findOpenings: vi.fn(async () => day), findCallerBooking: vi.fn(), findCallBooking: vi.fn(), checkOpening: vi.fn(), bookForCaller: vi.fn() };
+    const { model } = scriptedModel([toolCall("findAvailability", { serviceName: "General Checkup", date: "2026-10-06" }), reply("No times are free that day. Would Wednesday work?")]);
+    const writing = await writeTextReply(model, input({ context: { ...input().context, booking } }));
+    expect(booking.findOpenings).toHaveBeenCalledWith(expect.objectContaining({ serviceName: "General Checkup", date: "2026-10-06" }));
+    expect(writing.toolNames).toEqual(["findAvailability"]);
   });
 });
 

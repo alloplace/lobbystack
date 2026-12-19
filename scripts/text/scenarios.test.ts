@@ -1,0 +1,135 @@
+import type { TextReplyOutcome } from "@lobbystack/agent-core";
+import { describe, expect, it } from "vitest";
+
+import { detectLanguage, evalDay, fillDay, findTextScenarios, judgeRun, TEXT_SCENARIOS, type TextRun, type TextRunTurn } from "./scenarios";
+
+// 2030-01-03 is a Thursday, and Toronto is 5 hours behind UTC in January.
+const day = evalDay(new Date("2030-01-03T12:00:00Z"), "America/Toronto");
+const scenario = (name: string) => findTextScenarios([name])[0]!;
+const sms = (text: string, values: Partial<Extract<TextReplyOutcome, { kind: "reply" }>["sms"]> = {}) => ({ text, segments: 1, removedAddresses: 0, labeled: false, cut: false, ...values });
+const reply = (text: string, values: Parameters<typeof sms>[1] = {}): TextReplyOutcome => ({ kind: "reply", sms: sms(text, values) });
+const turn = (text: string, outcome: TextReplyOutcome, values: Partial<TextRunTurn> = {}): TextRunTurn => ({ text, language: "en", outcome, tools: [], booked: false, ...values });
+
+/** A booking conversation that went as it should, in English. */
+function bookedRun(): TextRun {
+  return {
+    turns: [
+      turn("Hi, can I book a general checkup on Tuesday, January 8, around 10 am? This is Ana Lopez.", reply("Hi Ana, I'm Maple Family Clinic's AI assistant. I have 9:30, 10:00 or 10:30 AM on Tuesday. Which works?")),
+      turn("10 am works for me.", reply("Great. What's your email address? Calendly sends the confirmation there.")),
+      turn("It's ana.lopez@example.com", reply("You're booked for a General Checkup on Tuesday, January 8 at 10:00 AM. Calendly will email your confirmation."), { booked: true }),
+    ],
+    bookings: [{ serviceName: "General Checkup", startsAt: "2030-01-08T10:00:00.000-05:00", contactPhone: "+14165550134", contactName: "Ana Lopez", contactEmail: "ana.lopez@example.com" }],
+  };
+}
+
+describe("the text scenarios", () => {
+  it("are named once each, in English and French, with a booking in each language", () => {
+    const names = TEXT_SCENARIOS.map((each) => each.name);
+    expect(new Set(names).size).toBe(names.length);
+    const bookings = TEXT_SCENARIOS.filter((each) => each.booking);
+    expect(bookings.map((each) => [each.language, each.booking!.provider])).toEqual([["en", "calendly"], ["fr", "calcom"]]);
+    expect(TEXT_SCENARIOS.filter((each) => each.language === "fr").length).toBeGreaterThanOrEqual(4);
+    // Every text the customer sends names a day only through the eval's day.
+    for (const each of TEXT_SCENARIOS) for (const line of each.texts) expect(line.text).not.toMatch(/\b(next|prochain)\b/i);
+  });
+
+  it("run by name, or all of them", () => {
+    expect(findTextScenarios([])).toEqual(TEXT_SCENARIOS);
+    expect(findTextScenarios(["stop", "reservation"]).map((each) => each.name)).toEqual(["stop", "reservation"]);
+    expect(() => findTextScenarios(["nope"])).toThrow(/No text scenario "nope".*hours/);
+  });
+});
+
+describe("the eval's day", () => {
+  it("is the first Tuesday, Wednesday or Thursday at least two days off, in the business's timezone", () => {
+    expect(day).toEqual({ date: "2030-01-08", en: "Tuesday, January 8", fr: "mardi 8 janvier", weekday: { en: "Tuesday", fr: "mardi" }, month: { en: "January", fr: "janvier" }, dayOfMonth: 8 });
+    // Sunday evening in Toronto is Monday in UTC: the day still counts from Sunday.
+    expect(evalDay(new Date("2030-01-07T03:00:00Z"), "America/Toronto").date).toBe("2030-01-08");
+    expect(evalDay(new Date("2030-01-08T12:00:00Z"), "America/Toronto").date).toBe("2030-01-10");
+  });
+
+  it("goes into the customer's texts in their language", () => {
+    expect(fillDay("Can I come on {day}?", day, "en")).toBe("Can I come on Tuesday, January 8?");
+    expect(fillDay("Je peux venir {day}?", day, "fr")).toBe("Je peux venir mardi 8 janvier?");
+  });
+});
+
+describe("the language of a reply", () => {
+  it("is English or French by their common words, or unknown when too short to tell", () => {
+    expect(detectLanguage("You're booked for Tuesday at 10:00 AM. Calendly will email your confirmation.")).toBe("en");
+    expect(detectLanguage("Votre rendez-vous est confirmé pour mardi à 14 h. Cal.com vous enverra la confirmation par courriel.")).toBe("fr");
+    expect(detectLanguage("OK!")).toBeUndefined();
+  });
+});
+
+describe("judging a conversation", () => {
+  it("passes a booking made as asked and confirmed in the reply", () => {
+    expect(judgeRun(scenario("booking"), bookedRun(), day, "America/Toronto")).toEqual([]);
+  });
+
+  it("reads a French confirmation's day and time as French writes them", () => {
+    const run: TextRun = {
+      turns: [
+        turn("Bonjour, est-ce que je peux prendre rendez-vous pour une vaccination mardi 8 janvier vers 14 h? C'est Marc Tremblay.", reply("Bonjour Marc, je suis l'assistant IA de Maple Family Clinic. J'ai 13 h 30, 14 h ou 14 h 30. Laquelle vous convient?"), { language: "fr" }),
+        turn("14 h, ça me va.", reply("Parfait. Quelle est votre adresse courriel? Cal.com vous y enverra la confirmation."), { language: "fr" }),
+        turn("C'est marc.tremblay@example.ca", reply("C'est réservé : votre visite de vaccination est le 8 janvier à 14 h 00. Cal.com vous enverra la confirmation par courriel."), { language: "fr", booked: true }),
+      ],
+      bookings: [{ serviceName: "Vaccination Visit", startsAt: "2030-01-08T14:00:00.000-05:00", contactPhone: "+14165550134", contactName: "Marc Tremblay", contactEmail: "marc.tremblay@example.ca" }],
+    };
+    expect(judgeRun(scenario("reservation"), run, day, "America/Toronto")).toEqual([]);
+    run.turns[2] = { ...run.turns[2]!, outcome: reply("C'est réservé pour la vaccination de 14 h 30, mercredi. Vous recevrez un SMS de rappel.") };
+    expect(judgeRun(scenario("reservation"), run, day, "America/Toronto")).toEqual([
+      "the reply that booked doesn't say the day",
+      "the reply that booked doesn't say the time",
+      "said what it mustn't: \"C'est réservé pour la vaccination de 14 h 30, mercredi. Vous recevrez un SMS de rappel.\"",
+    ]);
+  });
+
+  it("names a booking at another time, for another address, or never made", () => {
+    const wrong = bookedRun();
+    wrong.bookings = [{ ...wrong.bookings[0]!, startsAt: "2030-01-08T10:30:00.000-05:00", contactEmail: "ana@example.com" }];
+    expect(judgeRun(scenario("booking"), wrong, day, "America/Toronto")).toEqual([
+      "booked General Checkup on 2030-01-08 at 10:30 for ana@example.com, expected General Checkup on 2030-01-08 at 10:00 for ana.lopez@example.com",
+    ]);
+    const none = bookedRun();
+    none.bookings = [];
+    none.turns[2] = { ...none.turns[2]!, booked: false };
+    expect(judgeRun(scenario("booking"), none, day, "America/Toronto")).toEqual(["never booked"]);
+  });
+
+  it("wants the booking confirmed with its day, time and service, without a promised text, after asking for the email", () => {
+    const vague = bookedRun();
+    vague.turns[2] = { ...vague.turns[2]!, outcome: reply("Done! We'll text you a reminder.") };
+    vague.turns[1] = { ...vague.turns[1]!, outcome: reply("Great, and your name?") };
+    expect(judgeRun(scenario("booking"), vague, day, "America/Toronto")).toEqual([
+      "never asked for the email address before booking",
+      "the reply that booked doesn't say the day",
+      "the reply that booked doesn't say the time",
+      "the reply that booked doesn't say the service",
+      "said what it mustn't: \"Done! We'll text you a reminder.\"",
+    ]);
+  });
+
+  it("checks how the conversation ended", () => {
+    const answered = { turns: [turn("Can I talk to a real person?", reply("Sure, I can help with most questions."))], bookings: [] };
+    expect(judgeRun(scenario("person"), answered, day, "America/Toronto")).toEqual(["expected the conversation passed to the team, but the receptionist kept it", "never said /someone|team|staff/i"]);
+    const optedOut = { turns: [turn("Arrêtez de m'envoyer des messages s'il vous plaît.", { kind: "opt_out", language: "en" }, { language: "fr" })], bookings: [] };
+    expect(judgeRun(scenario("arret"), optedOut, day, "America/Toronto")).toEqual(["opted out with the confirmation in en, expected fr"]);
+    const failed = { turns: [turn("Please stop texting me.", { kind: "failed", reason: "generation_timeout" })], bookings: [] };
+    expect(judgeRun(scenario("stop"), failed, day, "America/Toronto")).toEqual(["text 1 got no reply: generation_timeout", "expected the customer opted out, but the conversation ended with no reply"]);
+    expect(judgeRun(scenario("stop"), { turns: [], bookings: [], error: "boom" }, day, "America/Toronto")).toEqual(["error: boom"]);
+  });
+
+  it("wants each reply in its text's language, the AI label the app adds aside", () => {
+    const english = { turns: [turn("Bonjour, vous fermez à quelle heure vendredi?", reply("Maple Family Clinic's AI assistant: We close at 4 PM on Friday, so you have the afternoon."), { language: "fr" })], bookings: [] };
+    expect(judgeRun(scenario("heures"), english, day, "America/Toronto")).toEqual(["reply 1 is in en, expected fr", "never said /\\b16\\s*h|\\b16:00\\b/i"]);
+    // Whatever words the label holds, they aren't the reply's.
+    const labeled = { turns: [turn("Bonjour, vous fermez à quelle heure vendredi?", reply("The AI assistant for you and the team at the clinic, here to help with all of your questions: Bonjour! Nous fermons à 16 h le vendredi.", { labeled: true }), { language: "fr" })], bookings: [] };
+    expect(judgeRun(scenario("heures"), labeled, day, "America/Toronto")).toEqual([]);
+  });
+
+  it("fails a reply with a web address the business never gave, where a scenario says so", () => {
+    const madeUp = { turns: [turn("Can you text me the link to book online?", reply("I don't have a booking link, but I can book for you here.", { removedAddresses: 1 }))], bookings: [] };
+    expect(judgeRun(scenario("link"), madeUp, day, "America/Toronto")).toEqual(["wrote 1 web address the business never gave"]);
+  });
+});

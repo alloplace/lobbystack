@@ -14,6 +14,7 @@
     "./operations/**/*.ts",
     "./lib/**/*.ts",
     "./voice/**/*.ts",
+    "./text/**/*.ts",
     "./ai/**/*.ts"
   ]
 }

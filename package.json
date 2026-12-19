@@ -112,6 +112,7 @@
     "replacement:calendar": "tsx --tsconfig scripts/tsconfig.json scripts/replacement-calendar-check.ts",
     "replacement:contacts": "tsx --tsconfig scripts/tsconfig.json scripts/replacement-contact-pagination-check.ts",
     "voice:eval": "tsx --tsconfig scripts/tsconfig.json scripts/voice/live-call-eval.ts",
+    "text:eval": "tsx --tsconfig scripts/tsconfig.json scripts/text/text-eval.ts",
     "ai:replay": "tsx --tsconfig scripts/tsconfig.json scripts/ai/replay-trace.ts",
     "voice:call": "tsx --tsconfig scripts/tsconfig.json scripts/voice/test-call.ts"
   },

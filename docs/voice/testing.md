@@ -2,6 +2,8 @@
 
 Unit tests replace GPT-Live with a fake, so they can't tell you how the model reacts to a new prompt or a new call flow. Two scripts play scripted callers against the real model: `pnpm voice:eval` talks to GPT-Live through the API, and `pnpm voice:call` places real phone calls through Twilio. Run the eval while you change the code, then confirm on staging with real calls.
 
+The receptionist's replies to texts have an eval of their own, `pnpm text:eval` ([testing text replies](../features/sms-replies-testing.md)).
+
 ## When to run them
 
 Run `pnpm voice:eval` after any change that can alter what GPT-Live says or when it hands a request to the backend:

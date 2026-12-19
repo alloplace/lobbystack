@@ -2,7 +2,7 @@ export { createReceptionistAgent, createTraceReplayAgent, receptionistInstructio
 export { describeAgentFailure, EmptyReplyError, type AgentFailure, type AgentFailureCategory } from "./failure";
 export { buildAgentInstructions, buildLiveInstructions, liveLanguage } from "./instructions";
 export { agentModelId, callSummaryEnvironment, createAgentModel, describeAgentUsage, liveDelegationEnvironment, translationEnvironment } from "./model";
-export { createReceptionistTools, type AgentChannel, type AgentToolContext, type CallControl, type KeypadPasscodeCheck, type KeypadPasscodeOutcome, type LiveChannel } from "./tools";
+export { createReceptionistTools, type AgentChannel, type AgentToolContext, type BookingHooks, type CallControl, type KeypadPasscodeCheck, type KeypadPasscodeOutcome, type LiveChannel } from "./tools";
 export { TEXT_REPLY_MAX_SEGMENTS, toSmsText, type SmsText, type SmsTextOptions } from "./textReplies";
 export type { TextReplyHooks } from "./textTools";
 export { createTextReplyWriter, TEXT_MEDIA_NOTE, TEXT_REPLY_TIMEOUT_MS, writeTextReply, type TextReplyOutcome, type TextReplyWriter, type TextReplyWriting, type TextReplyWritingInput, type TextTurn } from "./textReplyWriter";

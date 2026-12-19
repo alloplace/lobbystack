@@ -94,6 +94,11 @@ export function candidateStartTimes(input: { date: string; timezone: string; hou
     .map((start) => start.toUTC().toISO()!);
 }
 
+/** How an opening's time reads to the agent, in the business's timezone, such as "Tuesday Jan 8, 10:00 AM". */
+export function openingDisplayTime(startsAt: string, timezone: string): string {
+  return DateTime.fromISO(startsAt).setZone(timezone).toFormat("cccc LLL d, h:mm a");
+}
+
 /**
  * A day's open times for a service, nearest the preferred time first. A
  * service linked to a scheduler takes the scheduler's times, whatever
@@ -120,7 +125,7 @@ export async function findOpenings(
     serviceName: service.name,
     date: input.date,
     timezone: input.timezone,
-    openings: [...openings].sort().map((startsAt) => ({ startsAt, displayTime: DateTime.fromISO(startsAt).setZone(input.timezone).toFormat("cccc LLL d, h:mm a") })),
+    openings: [...openings].sort().map((startsAt) => ({ startsAt, displayTime: openingDisplayTime(startsAt, input.timezone) })),
     ...(reason ? { reason } : {}),
     ...(route ? { bookedIn: schedulerLabel(route.provider), ...(route.needsEmail ? { needsEmail: true as const } : {}) } : {}),
   };
@@ -207,6 +212,18 @@ export async function findCallBooking(context: DomainContext, input: { businessI
   return { ok: true as const, serviceName, startsAt: input.startsAt, alreadyBooked: true as const };
 }
 
+/** What the agent is told of a booking a scheduler made: it confirms and reminds by email, so no text goes for it. */
+export function schedulerBookingConfirmation(provider: string): string {
+  return `${schedulerLabel(provider)} emails the confirmation and reminders. Don't offer or promise texts for this booking.`;
+}
+
+/** Why a scheduler can't book without an email address, or with the one given, and what the agent does next. */
+export function schedulerEmailReason(error: SchedulerEmailRequiredError): string {
+  return error.problem === "incomplete"
+    ? `That email address isn't complete, so ${schedulerLabel(error.provider)} can't book with it. Ask for it again, spell it back to confirm it, then book again with contactEmail.`
+    : `${schedulerLabel(error.provider)} needs the caller's email address to book this service. Ask for it, spell it back to confirm it, then book again with contactEmail.`;
+}
+
 export async function bookForCaller(
   context: DomainContext,
   input: { businessId: string; serviceName: string; startsAt: string; timezone: string; contactPhone: string; contactName?: string; contactEmail?: string; channel: ReceptionistChannel; callId?: string; receptionistId?: string | undefined },
@@ -234,13 +251,12 @@ export async function bookForCaller(
     });
     await recordProductEventBestEffort(context, { name: "appointment.booked", businessId: input.businessId, distinctId, properties: { appointmentId: appointment.appointmentId, channel: input.channel, serviceId: service.id, sourceChannel: input.channel, ...call } });
     // The scheduler confirms and reminds by email; LobbyStack texts nothing for it.
-    const confirmation = appointment.bookedIn ? { confirmation: `${schedulerLabel(appointment.bookedIn)} emails the confirmation and reminders. Don't offer or promise texts for this booking.` } : {};
+    const confirmation = appointment.bookedIn ? { confirmation: schedulerBookingConfirmation(appointment.bookedIn) } : {};
     return { ok: true as const, appointmentId: appointment.appointmentId, serviceName: service.name, startsAt: input.startsAt, ...confirmation };
   } catch (error) {
     const reason = bookingFailureReason(error);
     await recordProductEventBestEffort(context, { name: "appointment.booking_failed", businessId: input.businessId, distinctId, properties: { reason, serviceId: service.id, requestedServiceName: input.serviceName, channel: input.channel, sourceChannel: input.channel, ...call } });
-    if (error instanceof SchedulerEmailRequiredError && error.problem === "incomplete") return { ok: false as const, reason: `That email address isn't complete, so ${schedulerLabel(error.provider)} can't book with it. Ask for it again, spell it back to confirm it, then book again with contactEmail.` };
-    if (error instanceof SchedulerEmailRequiredError) return { ok: false as const, reason: `${schedulerLabel(error.provider)} needs the caller's email address to book this service. Ask for it, spell it back to confirm it, then book again with contactEmail.` };
+    if (error instanceof SchedulerEmailRequiredError) return { ok: false as const, reason: schedulerEmailReason(error) };
     const unavailable = unavailableReasonOf(error);
     return unavailable
       ? { ok: false as const, reason: UNAVAILABLE_REASON_TEXT[unavailable], unavailableReason: unavailable }
