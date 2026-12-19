@@ -269,14 +269,22 @@ describe("two receptionists at the same address", () => {
 });
 
 describe("the address typed at sign-up, as the first listing's location", () => {
-  it("splits the street number from the street name, and a unit written before it with a dash", () => {
-    expect(streetLineParts("100 Sample Street")).toEqual({ unitNumber: null, streetNumber: "100", streetName: "Sample Street" });
-    expect(streetLineParts("1504-100 Sample Street")).toEqual({ unitNumber: "1504", streetNumber: "100", streetName: "Sample Street" });
-    expect(streetLineParts(" 22A Other Road ")).toEqual({ unitNumber: null, streetNumber: "22A", streetName: "Other Road" });
-    expect(streetLineParts("100, rue Sample")).toEqual({ unitNumber: null, streetNumber: "100", streetName: "rue Sample" });
+  it("splits the street number from the street name, and in Canada a unit written before it with a dash", () => {
+    expect(streetLineParts("100 Sample Street", "CA")).toEqual({ unitNumber: null, streetNumber: "100", streetName: "Sample Street" });
+    expect(streetLineParts("1504-100 Sample Street", "CA")).toEqual({ unitNumber: "1504", streetNumber: "100", streetName: "Sample Street" });
+    expect(streetLineParts(" 22A Other Road ", "CA")).toEqual({ unitNumber: null, streetNumber: "22A", streetName: "Other Road" });
+    expect(streetLineParts("100, rue Sample", "CA")).toEqual({ unitNumber: null, streetNumber: "100", streetName: "rue Sample" });
     // A line without a number in front, or a number alone, is all street.
-    expect(streetLineParts("Sample Street")).toEqual({ unitNumber: null, streetNumber: null, streetName: "Sample Street" });
-    expect(streetLineParts("100")).toEqual({ unitNumber: null, streetNumber: null, streetName: "100" });
+    expect(streetLineParts("Sample Street", "CA")).toEqual({ unitNumber: null, streetNumber: null, streetName: "Sample Street" });
+    expect(streetLineParts("100", "CA")).toEqual({ unitNumber: null, streetNumber: null, streetName: "100" });
+  });
+
+  it("keeps two numbers joined by a dash as one street number outside Canada, as Queens writes its addresses", () => {
+    expect(streetLineParts("123-45 Main Street", "US")).toEqual({ unitNumber: null, streetNumber: "123-45", streetName: "Main Street" });
+    expect(streetLineParts("123-45 Main Street", null)).toEqual({ unitNumber: null, streetNumber: "123-45", streetName: "Main Street" });
+    expect(streetLineParts("1504-100 Sample Street", "ca")).toEqual({ unitNumber: "1504", streetNumber: "100", streetName: "Sample Street" });
+    expect(streetLineParts("22 Other Road", "US")).toEqual({ unitNumber: null, streetNumber: "22", streetName: "Other Road" });
+    expect(locationFromSignUpAddress({ line1: "123-45 Main Street", postalCode: "11415", countryCode: "us" })).toEqual({ ...blank, streetNumber: "123-45", streetName: "Main Street", postalCode: "11415", countryCode: "US" });
   });
 
   it("takes the street line, the postal code and the country, cleaned as the dashboard saves them", () => {

@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { businessMemberships, businessPublicProfiles, businesses, createDatabaseClient, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { businessMemberships, businessPublicProfiles, businesses, createDatabaseClient, outboxMessages, receptionistLocations, receptionistProfiles, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import type { PublicProfileSettings } from "@lobbystack/shared";
 
 import { getBusinessDetails } from "./businessDetails";
+import { savePublicProfileInTransaction } from "./publicProfiles";
+import { loadReceptionistLocationInTransaction, saveReceptionistLocationInTransaction } from "./receptionistLocations";
 import { createBusiness, updateBusiness } from "./tenancy";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
@@ -110,6 +113,96 @@ describe.skipIf(!client)("the first onboarding step's details", () => {
       }
       await tx.update(businesses).set({ ownerName: "a".repeat(120) }).where(eq(businesses.id, businessId));
       expect((await savedRows(tx, businessId)).ownerName).toHaveLength(120);
+    });
+  });
+});
+
+describe.skipIf(!client)("the first step's address as the first listing's (receptionists are listings)", () => {
+  /** The business's default receptionist, its first listing at sign-up. */
+  async function firstListing(tx: DatabaseTransaction, businessId: string): Promise<string> {
+    const [row] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, businessId), eq(receptionistProfiles.isDefault, true)));
+    return row!.id;
+  }
+  const listingOf = async (tx: DatabaseTransaction, businessId: string) => await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: await firstListing(tx, businessId) });
+  const blankListing = { unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null, listPrice: null, standardStatus: null, bedroomsTotal: null, listingId: null };
+
+  it("makes the address the first listing's own location when the business is made, and leaves the page unpublished", async () => {
+    await rollbackTest(async (tx) => {
+      const userId = await addUser(tx);
+      const { businessId } = await asApp(tx, (db) => createBusiness({ db }, { userId, name: "Sample Street Condo", timezone: "America/Vancouver", businessType: "service_company", listings: true, details: { ownerName: "Jordan Lee", address: { line1: "1504-100 Sample Street", postalCode: "v6c0a1", countryCode: "CA" } } }));
+      expect(await listingOf(tx, businessId)).toMatchObject({ ...blankListing, unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", postalCode: "V6C 0A1" });
+      // The page keeps the address as it was typed; the listing's is in its own fields' form.
+      expect((await savedRows(tx, businessId)).pages).toEqual([expect.objectContaining({ published: false, settingsSaved: false, addressLine1: "1504-100 Sample Street", postalCode: "v6c0a1", countryCode: "CA" })]);
+    });
+  });
+
+  it("follows a fix made on the step while the listing still holds the step's copy, and keeps a location someone changed since", async () => {
+    await rollbackTest(async (tx) => {
+      const userId = await addUser(tx);
+      const { businessId } = await asApp(tx, (db) => createBusiness({ db }, { userId, name: "Sample Street Condo", timezone: "America/Vancouver", businessType: "service_company", listings: true, details: { address: { line1: "1504-100 Sample Street", postalCode: "V6C 0A1", countryCode: "CA" } } }));
+      // Back on the step, the owner fixes the street number: the listing's copy is fixed with it.
+      await asApp(tx, (db) => updateBusiness({ db }, { userId, businessId, listings: true, details: { address: { line1: "1504-110 Sample Street", postalCode: "V6C 0A1", countryCode: "CA" } } }));
+      expect(await listingOf(tx, businessId)).toMatchObject({ unitNumber: "1504", streetNumber: "110", streetName: "Sample Street", postalCode: "V6C 0A1", city: null });
+
+      // Once someone changes the listing's location, the step leaves it alone.
+      const receptionistId = await firstListing(tx, businessId);
+      await asApp(tx, (db) => withBusinessTransaction(db, { userId, businessId, actorType: "operator" }, async (inner) => await saveReceptionistLocationInTransaction(inner, { businessId, actorUserId: userId, receptionistId, patch: { city: "Vancouver" } })));
+      await asApp(tx, (db) => updateBusiness({ db }, { userId, businessId, listings: true, details: { address: { line1: "22 Other Road", postalCode: "V5T 1A1", countryCode: "CA" } } }));
+      expect(await listingOf(tx, businessId)).toMatchObject({ streetNumber: "110", streetName: "Sample Street", city: "Vancouver", postalCode: "V6C 0A1" });
+      expect((await savedRows(tx, businessId)).pages).toEqual([expect.objectContaining({ addressLine1: "22 Other Road", postalCode: "V5T 1A1" })]);
+    });
+  });
+
+  it("gives the listing the address the step adds later, and keeps it when the step's address is cleared", async () => {
+    await rollbackTest(async (tx) => {
+      const userId = await addUser(tx);
+      const { businessId } = await asApp(tx, (db) => createBusiness({ db }, { userId, name: "Sample Street Condo", timezone: "America/Vancouver", businessType: "service_company", listings: true, details: { ownerName: "Jordan Lee", address: { line1: null, postalCode: null, countryCode: "CA" } } }));
+      expect(await listingOf(tx, businessId)).toBeNull();
+      await asApp(tx, (db) => updateBusiness({ db }, { userId, businessId, listings: true, details: { address: { line1: "100 Sample Street", postalCode: null, countryCode: "CA" } } }));
+      expect(await listingOf(tx, businessId)).toMatchObject({ streetNumber: "100", streetName: "Sample Street", postalCode: null });
+      // A listing keeps its address: clearing the step's clears only the page's.
+      await asApp(tx, (db) => updateBusiness({ db }, { userId, businessId, listings: true, details: { address: { line1: null, postalCode: null, countryCode: "CA" } } }));
+      expect(await listingOf(tx, businessId)).toMatchObject({ streetNumber: "100", streetName: "Sample Street" });
+      expect((await savedRows(tx, businessId)).pages).toEqual([expect.objectContaining({ addressLine1: null, postalCode: null, countryCode: "CA" })]);
+    });
+  });
+
+  it("keeps the address to the page where receptionists aren't listings", async () => {
+    await rollbackTest(async (tx) => {
+      const userId = await addUser(tx);
+      const { businessId } = await asApp(tx, (db) => createBusiness({ db }, { userId, name: "Northside Plumbing", timezone: "America/Vancouver", businessType: "service_company", listings: false, details: { address } }));
+      await asApp(tx, (db) => updateBusiness({ db }, { userId, businessId, listings: false, details: { address: { ...address, line1: "500 Main Street" } } }));
+      expect(await tx.select().from(receptionistLocations).where(eq(receptionistLocations.businessId, businessId))).toEqual([]);
+      expect((await savedRows(tx, businessId)).pages).toEqual([expect.objectContaining({ addressLine1: "500 Main Street" })]);
+    });
+  });
+});
+
+describe.skipIf(!client)("the first step's address on a published page", () => {
+  const refreshes = async (tx: DatabaseTransaction, businessId: string) => (await tx.select({ payload: outboxMessages.payload }).from(outboxMessages)
+    .where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "snapshot.refresh"))))
+    .map((row) => (row.payload as { reason?: string }).reason)
+    .filter((reason) => reason === "public_profile_address_changed");
+  const settings = (overrides: Partial<PublicProfileSettings> = {}): PublicProfileSettings => ({
+    published: true, category: null, description: null, address: { line1: "418 Larkspur Street", line2: null, city: "Vancouver", region: "BC", postalCode: "V5T 1A1", countryCode: "CA" },
+    publicEmail: null, showPhone: true, showHours: true, showServices: true, showMap: true, widgetKeyId: null, widgetMode: "chat", ...overrides,
+  });
+
+  it("refreshes the snapshot when the step changes a published page's address, which receptionists without their own give", async () => {
+    await rollbackTest(async (tx) => {
+      const userId = await addUser(tx);
+      const { businessId } = await asApp(tx, (db) => createBusiness({ db }, { userId, name: "Northside Plumbing", timezone: "America/Vancouver", businessType: "service_company", listings: false, details: { address } }));
+      // Unpublished, the page's address reaches no receptionist, so nothing is refreshed for it.
+      await asApp(tx, (db) => updateBusiness({ db }, { userId, businessId, listings: false, details: { address: { ...address, postalCode: "V6B 1A1" } } }));
+      expect(await refreshes(tx, businessId)).toEqual([]);
+
+      await asApp(tx, (db) => withBusinessTransaction(db, { userId, businessId, actorType: "operator" }, async (inner) => await savePublicProfileInTransaction(inner, { businessId, settings: settings(), audit: { actorUserId: userId } })));
+      await asApp(tx, (db) => updateBusiness({ db }, { userId, businessId, listings: false, details: { address: { line1: "500 Main Street", postalCode: "V5T 1A1", countryCode: "CA" } } }));
+      expect(await refreshes(tx, businessId)).toEqual(["public_profile_address_changed"]);
+      // The same address again changes nothing, so nothing more is queued.
+      await asApp(tx, (db) => updateBusiness({ db }, { userId, businessId, listings: false, details: { address: { line1: "500 Main Street", postalCode: "V5T 1A1", countryCode: "CA" } } }));
+      expect(await refreshes(tx, businessId)).toEqual(["public_profile_address_changed"]);
+      expect((await savedRows(tx, businessId)).pages).toEqual([expect.objectContaining({ published: true, settingsSaved: true, addressLine1: "500 Main Street", city: "Vancouver", region: "BC" })]);
     });
   });
 });

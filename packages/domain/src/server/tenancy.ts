@@ -172,7 +172,7 @@ export async function createBusiness(
   }, async (tx) => {
     await assertBusinessAllowanceInTransaction(tx, { userId: input.userId, deploymentMode: input.deploymentMode, caps: input.businessCaps });
     const created = await insertBusinessInTransaction(tx, { businessId, userId: input.userId, name: input.name, slug: input.slug, timezone, businessType: input.businessType, deploymentMode: input.deploymentMode, onboardingStage, listings: input.listings });
-    if (input.details) await saveBusinessDetailsInTransaction(tx, { businessId, details: input.details });
+    if (input.details) await saveBusinessDetailsInTransaction(tx, { businessId, details: input.details, actorUserId: input.userId, listings: input.listings });
     await tx.update(users).set({ activeBusinessId: businessId, updatedAt: new Date() }).where(eq(users.id, input.userId));
     return { ...created, onboardingStage };
   });
@@ -301,7 +301,7 @@ export async function listUserBusinessesWithAllowance(db: Database, userId: stri
 
 export async function updateBusiness(
   context: DomainContext,
-  input: { userId: string; businessId: string; name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; details?: BusinessDetails | undefined },
+  input: { userId: string; businessId: string; name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; details?: BusinessDetails | undefined; listings?: boolean | undefined },
 ): Promise<void> {
   await withBusinessTransaction(context.db, { ...input, actorType: "operator" }, async (tx) => {
     await requireBusinessAdmin(tx, input);
@@ -319,19 +319,22 @@ export function operatorAudit(userId: string): BusinessChangeAudit {
 
 /**
  * Updates basic business fields and refreshes the receptionist's snapshot, and
- * saves the first onboarding step's details when they're sent. Callers
+ * saves the first onboarding step's details when they're sent, with the
+ * address as the first listing's where receptionists are listings (`listings`,
+ * the brand's by default; saveBusinessDetailsInTransaction). Callers
  * authorize first.
  */
 export async function updateBusinessInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; details?: BusinessDetails | undefined; audit?: BusinessChangeAudit },
+  input: { businessId: string; name?: string; timezone?: string; businessType?: string; defaultLocale?: string; websiteUrl?: string | null; details?: BusinessDetails | undefined; listings?: boolean | undefined; audit?: BusinessChangeAudit },
 ): Promise<void> {
   const timezone = input.timezone === undefined ? undefined : requireIanaTimeZone(input.timezone);
   const defaultLocale = input.defaultLocale === undefined ? undefined : requireRuntimeLocale(input.defaultLocale);
   const values = { ...(input.name !== undefined ? { name: input.name.trim() } : {}), ...(timezone !== undefined ? { timezone } : {}), ...(input.businessType !== undefined ? { businessType: input.businessType.trim() } : {}), ...(defaultLocale !== undefined ? { defaultLocale } : {}), ...(input.websiteUrl !== undefined ? { websiteUrl: input.websiteUrl } : {}), updatedAt: new Date() };
   if (Object.keys(values).length === 1 && !input.details) throw new Error("At least one business field is required.");
-  // The receptionist knows neither the owner's name nor the page's address, so they need no new snapshot.
-  if (input.details) await saveBusinessDetailsInTransaction(tx, { businessId: input.businessId, details: input.details });
+  // The receptionist doesn't know the owner's name. The page's address reaches it only while the page is published,
+  // and the listing's location when the step copies it: both saves queue their own snapshot refresh.
+  if (input.details) await saveBusinessDetailsInTransaction(tx, { businessId: input.businessId, details: input.details, actorUserId: input.audit?.actorUserId ?? null, listings: input.listings });
   if (Object.keys(values).length === 1) return;
   // The language before this change, read under the row's lock, so a change made at the same time reads this one's.
   const before = defaultLocale === undefined ? undefined : (await tx.select({ defaultLocale: businesses.defaultLocale }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1).for("update"))[0];

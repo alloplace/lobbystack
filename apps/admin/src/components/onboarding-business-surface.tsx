@@ -25,9 +25,10 @@ import { BusinessDetailsFields, useBusinessDetails, type SavedBusinessDetails } 
  * plan step follows it where the deployment has one (planStep), else the
  * website step: the server's answer says which, and planStep is only what to
  * expect while it's awaited. saved holds the details of the business the step
- * shows again, and is null for one still to be made.
+ * shows again, and is null for one still to be made. listings, the brand's
+ * setting unless a test sets it, words the address as the first listing's.
  */
-export function OnboardingBusinessSurface({ createNew = false, planStep = false, saved = null }: { createNew?: boolean; planStep?: boolean; saved?: SavedBusinessDetails | null }) {
+export function OnboardingBusinessSurface({ createNew = false, planStep = false, saved = null, listings }: { createNew?: boolean; planStep?: boolean; saved?: SavedBusinessDetails | null; listings?: boolean }) {
   const { t } = useTranslation("onboarding");
   const { navigate, navigating, prefetch } = useStepNavigation();
   const telemetry = useTelemetry();
@@ -117,7 +118,7 @@ export function OnboardingBusinessSurface({ createNew = false, planStep = false,
             <Input autoComplete="organization" autoFocus className="h-11 pl-9" id="onboarding-business-name" onChange={(event) => setName(event.target.value)} placeholder={t("businessName.placeholder")} required type="text" value={name} />
           </div>
         </Field>
-        <BusinessDetailsFields details={details} />
+        <BusinessDetailsFields details={details} {...(listings !== undefined ? { listings } : {})} />
         {error || businesses.isError || atLimit ? <FieldError>{error ?? (atLimit ? businessLimitMessage(t, limit) : t("businessName.unavailable"))}</FieldError> : null}
         <Button className="mt-2 h-11 w-full" disabled={atLimit || businesses.isLoading || create.isPending || update.isPending || navigating || name.trim().length === 0} type="submit">{create.isPending || update.isPending || navigating ? <><LoaderCircle className="size-4 animate-spin" />{t("businessName.submitting")}</> : t("businessName.continue")}</Button>
       </FieldGroup>

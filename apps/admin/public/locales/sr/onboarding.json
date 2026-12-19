@@ -63,6 +63,8 @@
     "ownerHint": "Vlasnik, ili osoba koju ovaj profil firme predstavlja.",
     "addressLegend": "Adresa firme",
     "addressHint": "Ostaje privatna dok ne objavite javnu stranicu Vaše firme.",
+    "listingAddressLegend": "Adresa oglasa",
+    "listingAddressHint": "Adresa Vašeg prvog oglasa. Kupci će je čuti u njegovim četovima i pozivima.",
     "streetLabel": "Ulica i broj",
     "postalCodeLabel": "Poštanski broj",
     "countryLabel": "Zemlja",

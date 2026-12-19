@@ -24,11 +24,11 @@ You also come here to add another business to your account. **Create Business** 
 - **Required fields line**: The line at the top says that a red asterisk marks a box you must fill in. On this step, only **Business name** has one.
 - **Business name**: The first box on this step, and the only one you must fill in. For a new business it's empty, with an example name as a hint. When the business already exists, for example when you come back to this step or your business started as a demo, it shows the current name.
 - **Owner's name**: Under the business name, the name of the business's owner, or of the person the business is for. When you come back to this step, it shows the name you gave.
-- **Business address**: Under the owner's name, the street address, the postal code and the country. It stays private until you publish your business's public page. When you come back to this step, it shows the address you gave.
-- **Continue**: Creates the business, or saves the new name of the existing one, and opens the next step: the plan step, or the website step where setup has no plan step. It stays off until you type a name, while the page is loading, and when your account can't own another business. It says **Saving...** while it works, and a problem shows just above it.
+- **Business address**: Under the owner's name, the street address, the postal code and the country. It stays private until you publish your business's public page. When you come back to this step, it shows the address you gave. Where your receptionists are listings, it's headed **Listing address**: it's your first listing's address, which buyers hear in its chats and calls.
 
 ## What you see on the setup step "First, what is the name of your business?" (continued)
 
+- **Continue**: Creates the business, or saves the new name of the existing one, and opens the next step: the plan step, or the website step where setup has no plan step. It stays off until you type a name, while the page is loading, and when your account can't own another business. It says **Saving...** while it works, and a problem shows just above it.
 - **Progress dots**: The dots at the bottom show where you are in setup: the first is sign-up, and this step is the second. There are eight, or seven where setup has no plan step. From the second dot on, the dot of a step your business has already reached opens that step.
 - **All businesses**: At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it.
 - **Sign out**: At the top right, signs you out. When you sign in again, setup opens at the step your business is on.
@@ -41,7 +41,7 @@ You also come here to add another business to your account. **Create Business** 
 
 ## Business address, on the setup step "First, what is the name of your business?"
 
-It becomes the address on your business's public page, which stays private until you publish it.
+It becomes the address on your business's public page, which stays private until you publish it. Where your receptionists are listings, it's headed **Listing address** and becomes your first listing's address too.
 
 - **Street address** (Optional): The street and number of your business, such as `418 Main Street`.
 - **Postal code** (Optional): Your business's postal code or ZIP code.
@@ -76,14 +76,15 @@ It becomes the address on your business's public page, which stays private until
 ## Good to know about the setup step "First, what is the name of your business?"
 
 - The street address, postal code and country become your business's public page address. The page stays private until you publish it on the **Public profile** screen in **Settings**, where you can also add the city, the region and a second address line, and change the address later.
+- Where your receptionists are listings, the address also becomes your first listing's, under **Edit details** on the **AI agents** screen, so buyers hear it in that listing's chats and calls. Coming back to this step to fix the address fixes the listing's too, until you change the listing's address there. In Canada, a unit written before the street number with a dash, such as `1504-100 Sample Street`, is read as unit 1504 at number 100.
 - The owner's name is kept with your business and shows only on this step.
 - The business takes its time zone from the device you create it on, or UTC when the app doesn't recognize the device's time zone. If it's wrong, change **Business timezone** on the **AI settings** screen, because the receptionist uses it for your opening hours and the appointment times it offers.
 - The address of your business's public page is made from the name you give the business when you create it, with a few random characters added when another business already uses that address. Renaming the business later doesn't change the address.
-- The greeting suggested on a later step uses the name the business had when you created it. Renaming the business afterwards doesn't change the greeting, so check it on the greeting step or on the **AI settings** screen.
-- Each account can own only a certain number of businesses, and the number can depend on the plans your businesses are on. When you reach it, **Create Business** in the business menu is turned off with a short explanation, and this step says so too.
 
 ## Good to know about the setup step "First, what is the name of your business?" (continued)
 
+- The greeting suggested on a later step uses the name the business had when you created it. Renaming the business afterwards doesn't change the greeting, so check it on the greeting step or on the **AI settings** screen.
+- Each account can own only a certain number of businesses, and the number can depend on the plans your businesses are on. When you reach it, **Create Business** in the business menu is turned off with a short explanation, and this step says so too.
 - While you're adding another business, the progress dots lead to the setup steps of the business you were working in, because the new one doesn't exist until you select **Continue**.
 - If you opened the app from a referral link, the person who shared it is credited with the business you create here, as long as you create it in the same browser.
 - If you claimed a demo that was made for your business, this step shows the demo's business name. Keep it or change it, then select **Continue**.

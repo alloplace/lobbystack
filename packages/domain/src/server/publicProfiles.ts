@@ -630,12 +630,30 @@ function addressChanged(before: PageAddressColumns, after: PageAddressColumns): 
  * The page stays unpublished, and a row this makes keeps the defaults of a page
  * that was never saved (settings_saved false) until an owner or the API saves
  * its settings. The city, the region and the second line stay as they were.
- * Callers authorize first.
+ * A page already published gives its address to the receptionists without a
+ * location of their own, so a change to it refreshes the snapshot, as a save
+ * of the page's settings does. The three parts as they were before, or null
+ * when the page had no row. Callers authorize first.
  */
-export async function saveOnboardingAddressInTransaction(tx: DatabaseTransaction, input: { businessId: string; address: OnboardingAddress }): Promise<void> {
+export async function saveOnboardingAddressInTransaction(tx: DatabaseTransaction, input: { businessId: string; address: OnboardingAddress }): Promise<OnboardingAddress | null> {
   await lockPublicProfileSaves(tx, input.businessId);
-  const values = { addressLine1: input.address.line1, postalCode: input.address.postalCode, countryCode: input.address.countryCode, updatedAt: new Date() };
+  const [previous] = await tx.select({
+    published: businessPublicProfiles.published,
+    addressLine1: businessPublicProfiles.addressLine1,
+    addressLine2: businessPublicProfiles.addressLine2,
+    city: businessPublicProfiles.city,
+    region: businessPublicProfiles.region,
+    postalCode: businessPublicProfiles.postalCode,
+    countryCode: businessPublicProfiles.countryCode,
+  }).from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, input.businessId)).limit(1);
+  const now = new Date();
+  const values = { addressLine1: input.address.line1, postalCode: input.address.postalCode, countryCode: input.address.countryCode, updatedAt: now };
   await tx.insert(businessPublicProfiles).values({ businessId: input.businessId, ...values, settingsSaved: false }).onConflictDoUpdate({ target: businessPublicProfiles.businessId, set: values });
+  if (previous?.published && addressChanged(previous, { ...previous, ...values })) {
+    const reason = "public_profile_address_changed";
+    await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId: input.businessId, aggregateType: "business", aggregateId: input.businessId, dedupeKey: `snapshot:${input.businessId}:${reason}:${now.getTime()}`, payload: { businessId: input.businessId, reason } });
+  }
+  return previous ? { line1: previous.addressLine1, postalCode: previous.postalCode, countryCode: previous.countryCode } : null;
 }
 
 /** Saves the page settings, for an owner or admin of the business. */

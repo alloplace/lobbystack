@@ -471,6 +471,31 @@ describe.skipIf(!client)("the sign-up address copied into the first listing (for
     });
   });
 
+  it("replaces the copy of the step's previous address with the new one, but not a location changed since", async () => {
+    await rollbackTest(async (tx) => {
+      const { userId, businessId, frontDeskId } = await seedBusiness(tx);
+      const first = { line1: "1504-100 Sample Street", postalCode: "V6C 0A1", countryCode: "CA" };
+      await asOwner(tx, { userId, businessId });
+      expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: first, listings: true })).toBe(true);
+      // The owner went back to the step and fixed the number: the copy follows.
+      const fixed = { ...first, line1: "1504-110 Sample Street" };
+      expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: fixed, previous: first, listings: true })).toBe(true);
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId })).toMatchObject({ unitNumber: "1504", streetNumber: "110", streetName: "Sample Street" });
+      // Saving the same address again changes nothing.
+      expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: fixed, previous: fixed, listings: true })).toBe(false);
+      // A previous address that isn't what the listing holds means someone changed it: it stays.
+      expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: { ...first, line1: "22 Other Road" }, previous: first, listings: true })).toBe(false);
+      await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { summary: "Two bedrooms, a view of the water." } });
+      expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: { ...first, line1: "22 Other Road" }, previous: fixed, listings: true })).toBe(false);
+      expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId })).toMatchObject({ streetNumber: "110", streetName: "Sample Street", summary: "Two bedrooms, a view of the water." });
+      expect((await auditRows(tx, businessId, "receptionist.location_saved")).map((row) => (row.payload as { fields: string[] }).fields)).toEqual([
+        ["countryCode", "postalCode", "streetName", "streetNumber", "unitNumber"],
+        ["streetNumber"],
+        ["summary"],
+      ]);
+    });
+  });
+
   it("copies nothing where receptionists aren't listings, or when the step gave no place", async () => {
     await rollbackTest(async (tx) => {
       const { userId, businessId, frontDeskId } = await seedBusiness(tx);

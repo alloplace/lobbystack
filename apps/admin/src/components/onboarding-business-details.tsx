@@ -4,7 +4,7 @@ import { MapPin, UserRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DEFAULT_BUSINESS_COUNTRY, OWNER_NAME_MAX_LENGTH, PUBLIC_PROFILE_LIMITS, type BusinessDetails, type OnboardingAddress } from "@lobbystack/shared";
+import { DEFAULT_BUSINESS_COUNTRY, OWNER_NAME_MAX_LENGTH, PUBLIC_PROFILE_LIMITS, receptionistsAreListings, type BusinessDetails, type OnboardingAddress } from "@lobbystack/shared";
 
 import { getPhoneCountryOptions } from "@/lib/phone";
 import { countryOfTimeZone } from "@/lib/time-zone-country";
@@ -16,7 +16,9 @@ import { NativeSelect, NativeSelectOption } from "./ui/native-select";
 // The first step's details under the business name
 // (docs/features/onboarding.md#name-the-business): the owner's name, the
 // street, the postal code and the country. Every one may be left out, and the
-// country starts as the one the browser's time zone is in, or Canada.
+// country starts as the one the browser's time zone is in, or Canada. Where
+// receptionists are listings, the address is the first listing's, which buyers
+// hear, so the step says so.
 
 /** The details as saved, for the step to show again; null for a business still to be made. */
 export type SavedBusinessDetails = { ownerName: string | null; address: OnboardingAddress };
@@ -66,8 +68,8 @@ export function useBusinessDetails(saved: SavedBusinessDetails | null) {
   return { form, update, countries, details };
 }
 
-/** The owner's name and the address, under the business name. */
-export function BusinessDetailsFields({ details }: { details: ReturnType<typeof useBusinessDetails> }) {
+/** The owner's name and the address, under the business name; `listings` is the brand's setting unless a test sets it. */
+export function BusinessDetailsFields({ details, listings = receptionistsAreListings() }: { details: ReturnType<typeof useBusinessDetails>; listings?: boolean }) {
   const { t } = useTranslation("onboarding");
   const { form, update, countries } = details;
   const icon = "pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground";
@@ -82,8 +84,8 @@ export function BusinessDetailsFields({ details }: { details: ReturnType<typeof 
         <FieldDescription>{t("businessName.ownerHint")}</FieldDescription>
       </Field>
       <FieldSet className="gap-4">
-        <FieldLegend className="mb-1" variant="label">{t("businessName.addressLegend")}</FieldLegend>
-        <FieldDescription>{t("businessName.addressHint")}</FieldDescription>
+        <FieldLegend className="mb-1" variant="label">{t(listings ? "businessName.listingAddressLegend" : "businessName.addressLegend")}</FieldLegend>
+        <FieldDescription>{t(listings ? "businessName.listingAddressHint" : "businessName.addressHint")}</FieldDescription>
         <Field>
           <FieldLabel htmlFor={IDS.line1}>{t("businessName.streetLabel")}</FieldLabel>
           <div className="relative">

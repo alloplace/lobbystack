@@ -63,6 +63,8 @@
     "ownerHint": "Le propriétaire, ou la personne que représente ce profil d'entreprise.",
     "addressLegend": "Adresse de l'entreprise",
     "addressHint": "Elle reste privée tant que vous n'avez pas publié la page publique de votre entreprise.",
+    "listingAddressLegend": "Adresse de l'annonce",
+    "listingAddressHint": "L'adresse de votre première annonce. Les acheteurs l'entendront dans ses chats et ses appels.",
     "streetLabel": "Adresse municipale",
     "postalCodeLabel": "Code postal",
     "countryLabel": "Pays",

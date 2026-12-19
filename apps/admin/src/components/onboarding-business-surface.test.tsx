@@ -151,6 +151,20 @@ describe("the owner's name and the address", () => {
     expect(screen.getByRole("combobox", { name: "businessName.countryLabel" })).toHaveProperty("required", false);
   });
 
+  it("words the address as the first listing's, which buyers hear, where receptionists are listings", () => {
+    const { client } = newBusiness();
+    const { unmount } = render(<QueryClientProvider client={client}><OnboardingBusinessSurface listings /></QueryClientProvider>);
+    expect(screen.getByRole("group", { name: "businessName.listingAddressLegend" })).toBeTruthy();
+    expect(screen.getByText("businessName.listingAddressHint")).toBeTruthy();
+    expect(screen.queryByText("businessName.addressHint")).toBeNull();
+    unmount();
+    // Elsewhere it's the business's address, private until the page is published.
+    render(<QueryClientProvider client={client}><OnboardingBusinessSurface listings={false} /></QueryClientProvider>);
+    expect(screen.getByRole("group", { name: "businessName.addressLegend" })).toBeTruthy();
+    expect(screen.getByText("businessName.addressHint")).toBeTruthy();
+    expect(screen.queryByText("businessName.listingAddressHint")).toBeNull();
+  });
+
   it("guesses the country from the browser's time zone and sends the details with a new business", async () => {
     browserTimeZone("Europe/London");
     const { client, fetchMock } = newBusiness();

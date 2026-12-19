@@ -19,7 +19,7 @@ const article: HelpArticle = {
     { name: "Required fields line", description: "The line at the top says that a red asterisk marks a box you must fill in. On this step, only **Business name** has one." },
     { name: "Business name", description: "The first box on this step, and the only one you must fill in. For a new business it's empty, with an example name as a hint. When the business already exists, for example when you come back to this step or your business started as a demo, it shows the current name." },
     { name: "Owner's name", description: "Under the business name, the name of the business's owner, or of the person the business is for. When you come back to this step, it shows the name you gave." },
-    { name: "Business address", description: "Under the owner's name, the street address, the postal code and the country. It stays private until you publish your business's public page. When you come back to this step, it shows the address you gave." },
+    { name: "Business address", description: "Under the owner's name, the street address, the postal code and the country. It stays private until you publish your business's public page. When you come back to this step, it shows the address you gave. Where your receptionists are listings, it's headed **Listing address**: it's your first listing's address, which buyers hear in its chats and calls." },
     { name: "Continue", description: "Creates the business, or saves the new name of the existing one, and opens the next step: the plan step, or the website step where setup has no plan step. It stays off until you type a name, while the page is loading, and when your account can't own another business. It says **Saving...** while it works, and a problem shows just above it." },
     { name: "Progress dots", description: "The dots at the bottom show where you are in setup: the first is sign-up, and this step is the second. There are eight, or seven where setup has no plan step. From the second dot on, the dot of a step your business has already reached opens that step." },
     { name: "All businesses", description: "At the top right, when your account has other businesses and at least one of them is set up. Opens the **All businesses** screen under one of those, where you can open any business. This one keeps its setup where you left it." },
@@ -36,7 +36,7 @@ const article: HelpArticle = {
     },
     {
       title: "Business address",
-      description: "It becomes the address on your business's public page, which stays private until you publish it.",
+      description: "It becomes the address on your business's public page, which stays private until you publish it. Where your receptionists are listings, it's headed **Listing address** and becomes your first listing's address too.",
       fields: [
         { name: "Street address", requirement: "optional", description: "The street and number of your business, such as `418 Main Street`." },
         { name: "Postal code", requirement: "optional", description: "Your business's postal code or ZIP code." },
@@ -82,6 +82,7 @@ const article: HelpArticle = {
   ],
   notes: [
     "The street address, postal code and country become your business's public page address. The page stays private until you publish it on the **Public profile** screen in **Settings**, where you can also add the city, the region and a second address line, and change the address later.",
+    "Where your receptionists are listings, the address also becomes your first listing's, under **Edit details** on the **AI agents** screen, so buyers hear it in that listing's chats and calls. Coming back to this step to fix the address fixes the listing's too, until you change the listing's address there. In Canada, a unit written before the street number with a dash, such as `1504-100 Sample Street`, is read as unit 1504 at number 100.",
     "The owner's name is kept with your business and shows only on this step.",
     "The business takes its time zone from the device you create it on, or UTC when the app doesn't recognize the device's time zone. If it's wrong, change **Business timezone** on the **AI settings** screen, because the receptionist uses it for your opening hours and the appointment times it offers.",
     "The address of your business's public page is made from the name you give the business when you create it, with a few random characters added when another business already uses that address. Renaming the business later doesn't change the address.",
