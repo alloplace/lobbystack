@@ -470,7 +470,8 @@ export async function recordSmsProviderPricing(
     if (!message) return false;
     // A reply of the receptionist's settles its segments on Twilio's count, or on none when Twilio failed to send it.
     if (message.aiGenerated && input.providerNumSegments !== undefined) await settleTextReplyMessageInTransaction(tx, { businessId: input.businessId, replyMessageId: message.id, segments: message.status === "failed" ? 0 : input.providerNumSegments });
-    if (input.providerCostUsd !== undefined && !message.aiGenerated) {
+    // A reply of the receptionist's costs what any text costs.
+    if (input.providerCostUsd !== undefined) {
       await recordUnitEconomicsEventInTransaction(tx, { businessId: input.businessId, eventKey: `sms_provider:${message.id}`, eventKind: "sms_provider", channel: "sms", costUsd: input.providerCostUsd, occurredAt: message.createdAt, ...(input.providerNumSegments !== undefined ? { quantity: input.providerNumSegments, quantityUnit: "segment" } : {}), provider: "twilio", messageId: message.id, conversationId: message.conversationId });
     }
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "message", aggregateId: message.id, dedupeKey: `message:${message.id}:pricing:${message.revision}`, payload: { type: "message.deliveryUpdated", entityId: message.id, revision: message.revision } });

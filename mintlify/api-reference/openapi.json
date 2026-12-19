@@ -29786,6 +29786,19 @@
                         }
                       ],
                       "description": "Receptionists active at once, the default included. Null means custom: the deployment's cap, MAX_RECEPTIONISTS_PER_BUSINESS."
+                    },
+                    "ai_sms_segments": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "SMS segments of the receptionist's replies to texts included a month, where text_replies_enabled is true. Past them the receptionist stops answering texts and the team answers until the allowance resets; nothing is billed past them."
                     }
                   },
                   "required": [
@@ -29795,7 +29808,8 @@
                     "chat_ai_units",
                     "knowledge_storage_bytes",
                     "business_numbers",
-                    "receptionists"
+                    "receptionists",
+                    "ai_sms_segments"
                   ],
                   "additionalProperties": false,
                   "description": "What the plan includes. Null means custom."
@@ -29911,12 +29925,17 @@
               "additionalProperties": false
             },
             "description": "Free, Starter, Pro and Enterprise, by sort."
+          },
+          "text_replies_enabled": {
+            "type": "boolean",
+            "description": "true where this deployment lets receptionists answer texts (AI_TEXT_REPLIES_ENABLED), so included.ai_sms_segments applies."
           }
         },
         "required": [
           "currency",
           "source",
-          "plans"
+          "plans",
+          "text_replies_enabled"
         ],
         "additionalProperties": false,
         "description": "The standard plans this deployment offers, with their allowances and prices."

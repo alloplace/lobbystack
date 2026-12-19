@@ -156,7 +156,7 @@ function priceText(price: Row): string {
   return `${(Number(price.cents) / 100).toFixed(2)} ${String(price.currency).toUpperCase()} ${price.period === "annual" ? "a year" : "a month"}`;
 }
 
-/** The standard plans with their allowances and prices, and whether checkout can sell each price here. */
+/** The standard plans with their allowances and prices, and whether checkout can sell each price here; the receptionist's replies to texts only where the deployment answers texts. */
 function planTable(data: Row): string {
   const currency = String(data.currency).toUpperCase();
   const amount = (cents: unknown) => cents === null || cents === undefined ? "custom" : (Number(cents) / 100).toFixed(2);
@@ -169,6 +169,7 @@ function planTable(data: Row): string {
       slug: plan.slug,
       voice_minutes: included.voice_seconds === null ? "custom" : String(Math.floor(Number(included.voice_seconds) / 60)),
       alert_sms: count(included.alert_sms_segments),
+      ai_replies: count(included.ai_sms_segments),
       transfers: count(included.outbound_call_attempts),
       numbers: count(included.business_numbers),
       receptionists: count(included.receptionists),
@@ -176,7 +177,8 @@ function planTable(data: Row): string {
       prices: plan.custom ? "custom" : prices.length ? prices.map((price) => `${amount(price.amount_cents)} ${price.interval === "annual" ? "a year" : "a month"}${price.checkout_available ? "" : " (not sold here)"}`).join(", ") : "free",
     };
   });
-  return `${formatTable(plans, columns("slug", "voice_minutes", "alert_sms", "transfers", "numbers", "receptionists", "overage_per_minute", "prices"))}\n\nPrices in ${currency}, ${data.source === "catalog" ? "from the billing catalog" : "built into the running code until a billing.json is applied"}.`;
+  const replies = data.text_replies_enabled === true ? ["ai_replies"] : [];
+  return `${formatTable(plans, columns("slug", "voice_minutes", "alert_sms", ...replies, "transfers", "numbers", "receptionists", "overage_per_minute", "prices"))}\n\nPrices in ${currency}, ${data.source === "catalog" ? "from the billing catalog" : "built into the running code until a billing.json is applied"}.`;
 }
 
 /** The plan in force, then each prepaid pack with its minutes left and when it ends, then each top-up; no table for a business without packs or top-ups, or an older server. */

@@ -384,6 +384,8 @@ export type UsageMonthRow = {
   alert_sms_segments_used: number;
   outbound_call_attempts_used: number;
   chat_ai_tokens_used: number;
+  /** The receptionist's replies to texts (0187, develop/sms): they stop at the allowance, never billed past it. */
+  ai_sms_segments_used: number;
   blocked: string | null;
   overage_spend_cents: number;
 };
@@ -391,12 +393,13 @@ export type UsageMonthRow = {
 /** The business's metered usage as billing counts it, newest month first. */
 export async function businessUsageMonths(db: Queryable, businessId: string): Promise<UsageMonthRow[]> {
   return await all<UsageMonthRow>(db, `
-    select period_key, plan_at_snapshot, voice_seconds_used, alert_sms_segments_used, outbound_call_attempts_used, chat_ai_tokens_used,
+    select period_key, plan_at_snapshot, voice_seconds_used, alert_sms_segments_used, outbound_call_attempts_used, chat_ai_tokens_used, ai_sms_segments_used,
       nullif(concat_ws(', ',
         case when voice_blocked then 'calls' end,
         case when alert_sms_blocked then 'texts' end,
         case when outbound_call_attempts_blocked then 'transfers' end,
-        case when chat_ai_tokens_blocked then 'chat' end), '') as blocked,
+        case when chat_ai_tokens_blocked then 'chat' end,
+        case when ai_sms_blocked then 'AI replies' end), '') as blocked,
       overage_spend_cents
     from billing_usage_months where business_id = $1::uuid
     order by period_key desc limit 12
@@ -594,6 +597,7 @@ export type BusinessUsageRow = {
   alert_sms_segments_used: number | null;
   outbound_call_attempts_used: number | null;
   chat_ai_tokens_used: number | null;
+  ai_sms_segments_used: number | null;
   overage_spend_cents: number | null;
   blocked: boolean;
 };
@@ -611,13 +615,13 @@ export async function usageByBusiness(db: Queryable, month: string, limit = 100)
     w as (select business_id, count(*)::int as n from conversations, bounds where channel = 'web_chat' and created_at >= bounds.start and created_at < bounds.stop group by 1),
     a as (select business_id, count(*)::int as n from appointments, bounds where created_at >= bounds.start and created_at < bounds.stop group by 1),
     um as (
-      select business_id, voice_seconds_used, alert_sms_segments_used, outbound_call_attempts_used, chat_ai_tokens_used, overage_spend_cents,
-        (voice_blocked or alert_sms_blocked or outbound_call_attempts_blocked or chat_ai_tokens_blocked) as blocked
+      select business_id, voice_seconds_used, alert_sms_segments_used, outbound_call_attempts_used, chat_ai_tokens_used, ai_sms_segments_used, overage_spend_cents,
+        (voice_blocked or alert_sms_blocked or outbound_call_attempts_blocked or chat_ai_tokens_blocked or ai_sms_blocked) as blocked
       from billing_usage_months where period_key = $1
     )
     select b.id, b.name, b.status, coalesce(c.calls, 0) as calls, coalesce(c.minutes, 0) as minutes, coalesce(t.n, 0) as texts,
       coalesce(w.n, 0) as chats, coalesce(a.n, 0) as bookings, um.voice_seconds_used, um.alert_sms_segments_used,
-      um.outbound_call_attempts_used, um.chat_ai_tokens_used, um.overage_spend_cents, coalesce(um.blocked, false) as blocked
+      um.outbound_call_attempts_used, um.chat_ai_tokens_used, um.ai_sms_segments_used, um.overage_spend_cents, coalesce(um.blocked, false) as blocked
     from businesses b
     left join c on c.business_id = b.id
     left join t on t.business_id = b.id
@@ -675,7 +679,7 @@ export async function costByMonth(db: Queryable, months = 12): Promise<CostByMon
     ),
     usage as (
       select period_key as month, sum(overage_spend_cents)::float8 as overage_cents,
-        count(*) filter (where voice_blocked or alert_sms_blocked or outbound_call_attempts_blocked or chat_ai_tokens_blocked)::int as blocked_businesses
+        count(*) filter (where voice_blocked or alert_sms_blocked or outbound_call_attempts_blocked or chat_ai_tokens_blocked or ai_sms_blocked)::int as blocked_businesses
       from billing_usage_months, since where period_key >= since.month group by 1
     )
     select coalesce(costs.month, usage.month) as month, coalesce(total_cost_usd, 0) as total_cost_usd, coalesce(voice_cost_usd, 0) as voice_cost_usd,

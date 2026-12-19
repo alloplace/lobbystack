@@ -653,6 +653,10 @@ describe.skipIf(!testUrl)("billing catalog at run time", () => {
       expect(pro).toMatchObject({ custom: false, overage_billable: true, included: { voice_seconds: 30_000, alert_sms_segments: 200, business_numbers: 1, receptionists: 5, knowledge_storage_bytes: 20 * 1024 * 1024 }, overage_rates: { voice_minute_cents: 18 } });
       expect(pro.prices.map((price) => [price.interval, price.currency, price.amount_cents, price.monthly_amount_cents, price.checkout_available])).toEqual([["monthly", "cad", 8_700, 8_700, true], ["annual", "cad", 87_000, 7_300, false]]);
       expect(applied.plans.find((plan) => plan.slug === "enterprise")).toMatchObject({ custom: true, prices: [] });
+      // The receptionist's replies to texts: none on Free, no limit on Enterprise, and whether this deployment answers texts.
+      expect(applied.plans.map((plan) => [plan.slug, plan.included.ai_sms_segments])).toEqual([["free_cloud", 0], ["starter", 150], ["pro", 500], ["enterprise", null]]);
+      expect(applied.text_replies_enabled).toBe(false);
+      expect((await listBillingPlansForApi(context(tx), { ...sells, AI_TEXT_REPLIES_ENABLED: "true" })).text_replies_enabled).toBe(true);
 
       const { plans, packs } = await seededPolar(file());
       await link(tx, { hash: deployedHash, plans, packs });
