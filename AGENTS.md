@@ -75,6 +75,7 @@
 - Run `pnpm typecheck`, `pnpm test`, and `pnpm build` before opening a PR.
 - When changing migrations or RLS, also run `pnpm db:check` and `pnpm db:verify-rls` against the test database.
 - When changing GPT-Live instructions, the call controller, or how calls end, run `pnpm voice:eval` before you open a PR and `pnpm voice:call` against staging before you merge. See `docs/voice/testing.md`.
+- When changing what the receptionist texts (the text rules, the reply writer or cleaner, the text tools, or what the booking tools tell it), run `pnpm text:eval` before you open a PR. See `docs/features/sms-replies-testing.md`.
 
 ## Datastore
 

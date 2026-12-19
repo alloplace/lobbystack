@@ -76,6 +76,7 @@ This folder is the project's source of truth: what the fork is and how it got he
 - [Platform architecture](architecture/overview.md), [the voice runtime](voice/runtime.md) and [knowledge](knowledge/architecture.md).
 - [Telemetry](telemetry/architecture.md): its [events](telemetry/event-taxonomy.md), [KPIs](telemetry/kpi-spec.md) and [data quality checks](telemetry/data-quality-checklist.md).
 - [Test a voice change](voice/testing.md) with `pnpm voice:eval` and `pnpm voice:call`.
+- [Test a change to the receptionist's text replies](features/sms-replies-testing.md) with `pnpm text:eval`, on `develop/sms`.
 - The architecture decisions, [ADR 0001](adr/0001-monorepo.md) to [ADR 0012](adr/0012-book-in-the-business-scheduler.md), listed in [decisions](project/decisions.md#read-the-architecture-decisions).
 
 ## Look things up
