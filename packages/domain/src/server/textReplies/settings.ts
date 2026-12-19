@@ -3,6 +3,9 @@ import { eq, sql } from "drizzle-orm";
 import { auditLogs, enqueueOutbox, textReplySettings, type DatabaseTransaction } from "@lobbystack/db";
 import { isTextRepliesEnabled, isTextReplyMode, TEXT_TEAM_QUIET_MS, type TextReplyMode } from "@lobbystack/shared";
 
+import { businessSmsNumber } from "../smsSender";
+import { isCanadianLocalNumber } from "./numbers";
+
 // A business's Answer texts setting (migration 0186,
 // docs/roadmap/sms-ai-replies.md): off, as every business starts, or always.
 // No row means off. The receptionist answers a text only while this is on and
@@ -17,6 +20,15 @@ export async function loadTextReplyModeInTransaction(tx: DatabaseTransaction, in
 /** Whether the receptionist may answer the business's texts now: the deployment's AI_TEXT_REPLIES_ENABLED and the business's setting are both on. */
 export async function textRepliesOnInTransaction(tx: DatabaseTransaction, businessId: string): Promise<boolean> {
   return isTextRepliesEnabled(process.env) && await loadTextReplyModeInTransaction(tx, { businessId }) !== "off";
+}
+
+/**
+ * Whether the business texts from a Canadian local number of its own, the
+ * number replies go out from: phase 1 answers only there, so AI settings
+ * keeps Answer texts off, and says why, for any other business.
+ */
+export async function textsFromCanadianNumberInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<boolean> {
+  return isCanadianLocalNumber(await businessSmsNumber(tx, input.businessId));
 }
 
 /**

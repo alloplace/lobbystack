@@ -7,7 +7,7 @@ import { auditLogs, businessMemberships, businesses, contacts, conversations, cr
 import { appendMessage } from "../conversations";
 import { receiveInboundSms } from "../sms";
 import { loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply } from "./job";
-import { saveTextReplyModeInTransaction } from "./settings";
+import { saveTextReplyModeInTransaction, textsFromCanadianNumberInTransaction } from "./settings";
 
 // The reply job's reads and writes, the webhook's step and the team's
 // take-over, against PostgreSQL with the worker's and the app's roles.
@@ -280,6 +280,24 @@ describe.skipIf(!client)("what the reply job reads", () => {
       await asWorker(tx);
       expect((await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.texterIsOwnNumber).toBe(true);
       expect(await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: neighbour.textId, hasMedia: false })).toBeNull();
+    });
+  });
+});
+
+describe.skipIf(!client)("the number replies go out from", () => {
+  it("is a Canadian local number of the business's own, which AI settings checks before Answer texts goes on", async () => {
+    await rollbackTest(async (tx) => {
+      const canadian = await seed(tx);
+      const newYork = await seed(tx, { number: "+12125550123" });
+      const tollFree = await seed(tx, { number: "+18445550123" });
+      const none = await seed(tx);
+      await tx.delete(phoneNumbers).where(eq(phoneNumbers.businessId, none.businessId));
+      await asApp(tx);
+      const read = async (shop: Awaited<ReturnType<typeof seed>>) => await withBusinessTransaction(shop.db, { businessId: shop.businessId, userId: shop.owner, actorType: "operator" }, async (appTx) => await textsFromCanadianNumberInTransaction(appTx, { businessId: shop.businessId }));
+      expect(await read(canadian)).toBe(true);
+      expect(await read(newYork)).toBe(false);
+      expect(await read(tollFree)).toBe(false);
+      expect(await read(none)).toBe(false);
     });
   });
 });
