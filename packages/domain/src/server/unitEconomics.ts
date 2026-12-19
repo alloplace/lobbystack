@@ -104,7 +104,7 @@ export async function refreshUnitEconomicsMonth(context: DomainContext, input: {
     const targetMonth = input.monthKey ?? monthKey(new Date());
     const events = await tx.select().from(unitEconomicsEvents).where(and(eq(unitEconomicsEvents.businessId, input.businessId), eq(unitEconomicsEvents.monthKey, targetMonth))).orderBy(asc(unitEconomicsEvents.occurredAt));
     const providerCostUsd = roundUsd(events.filter((event) => event.eventKind === "voice_provider" || event.eventKind === "sms_provider" || event.eventKind === "notification_provider" || event.eventKind === "operator_notification_provider").reduce((sum, event) => sum + (event.costUsd ?? 0), 0));
-    const aiCostUsd = roundUsd(events.filter((event) => event.eventKind === "voice_ai" || event.eventKind === "dashboard_ai").reduce((sum, event) => sum + (event.costUsd ?? 0), 0));
+    const aiCostUsd = roundUsd(events.filter((event) => event.eventKind === "voice_ai" || event.eventKind === "sms_ai" || event.eventKind === "dashboard_ai").reduce((sum, event) => sum + (event.costUsd ?? 0), 0));
     const voiceEvents = events.filter((event) => event.channel === "voice");
     const alertSmsEvents = events.filter((event) => event.eventKind === "notification_provider" || event.eventKind === "operator_notification_provider");
     const smsEvents = events.filter((event) => event.channel === "sms");

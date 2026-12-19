@@ -29,10 +29,10 @@
       "certification": ["scripts/replacement-appointment-audit-check.ts"]
     },
     {
-      "id": "unit_economics.non_sms_ai",
+      "id": "unit_economics.ai",
       "status": "required",
-      "implementation": ["packages/domain/src/server/unitEconomics.ts"],
-      "tests": ["scripts/replacement-unit-economics-check.ts"],
+      "implementation": ["packages/domain/src/server/unitEconomics.ts", "packages/domain/src/server/productEvents.ts", "packages/domain/src/server/sms.ts"],
+      "tests": ["scripts/replacement-unit-economics-check.ts", "packages/domain/src/server/textReplies/job.integration.test.ts"],
       "certification": ["scripts/replacement-unit-economics-check.ts"]
     },
     {

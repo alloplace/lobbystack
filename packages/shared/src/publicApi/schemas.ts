@@ -644,6 +644,7 @@ export const apiBillingPlanSchema = z.object({
     knowledge_storage_bytes: nullableCount.describe("Knowledge storage limit in bytes."),
     business_numbers: nullableCount.describe("Business phone numbers included."),
     receptionists: nullableCount.describe("Receptionists active at once, the default included. Null means custom: the deployment's cap, MAX_RECEPTIONISTS_PER_BUSINESS."),
+    ai_sms_segments: nullableCount.describe("SMS segments of the receptionist's replies to texts included a month, where text_replies_enabled is true. Past them the receptionist stops answering texts and the team answers until the allowance resets; nothing is billed past them."),
   }).describe("What the plan includes. Null means custom."),
   overage_rates: z.object({
     voice_minute_cents: nullableCount,
@@ -658,6 +659,7 @@ export const apiBillingPlansSchema = z.object({
   currency: z.string().describe("The prices' currency, three lowercase letters."),
   source: z.enum(["catalog", "built_in"]).describe("catalog once the deployment applied a billing.json; built_in before that: the plans the running code carries, its brand's billing.json, or for a brand without one the code's own plans in US dollars."),
   plans: z.array(apiBillingPlanSchema).describe("Free, Starter, Pro and Enterprise, by sort."),
+  text_replies_enabled: z.boolean().describe("true where this deployment lets receptionists answer texts (AI_TEXT_REPLIES_ENABLED), so included.ai_sms_segments applies."),
 }).describe("The standard plans this deployment offers, with their allowances and prices.");
 
 const phoneNumberCountries = ["US", "CA", "GB", "AU"] as const;

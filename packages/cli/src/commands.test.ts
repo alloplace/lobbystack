@@ -428,6 +428,24 @@ describe("billing plans", () => {
     expect(result.out).toMatch(/starter\s+150\s+50\s+50\s+1\s+1\s+0\.20\s+30\.00 a month, 288\.00 a year \(not sold here\)/);
     expect(result.out).toMatch(/enterprise\s+custom\s+custom\s+custom\s+custom\s+custom\s+-\s+custom/);
     expect(result.out).toContain("Prices in CAD, from the billing catalog.");
+    // A deployment that doesn't answer texts, or a server from before replies, has no replies to show.
+    expect(result.out).not.toContain("AI REPLIES");
+  });
+
+  it("adds the receptionist's replies to texts where the deployment answers them", async () => {
+    const included = (sms: number | null, replies: number | null) => ({ voice_seconds: 9_000, alert_sms_segments: sms, outbound_call_attempts: 20, chat_ai_units: null, knowledge_storage_bytes: null, business_numbers: 1, receptionists: 1, ai_sms_segments: replies });
+    const rates = { voice_minute_cents: 20, alert_sms_segment_cents: 2, outbound_call_attempt_cents: 2 };
+    const api = fakeApi({ "GET /api/v1/billing/plans": { body: { data: { currency: "cad", source: "catalog", text_replies_enabled: true, plans: [
+      { slug: "free_cloud", custom: false, overage_billable: false, included: included(10, 0), overage_rates: rates, sort: 0, prices: [] },
+      { slug: "starter", custom: false, overage_billable: true, included: included(50, 150), overage_rates: rates, sort: 10, prices: [] },
+      { slug: "enterprise", custom: true, overage_billable: true, included: included(null, null), overage_rates: rates, sort: 30, prices: [] },
+    ] } } } });
+    const result = await runCli(["billing", "plans"], { fetch: api.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(result.out).toMatch(/SLUG\s+VOICE MINUTES\s+ALERT SMS\s+AI REPLIES\s+TRANSFERS/);
+    expect(result.out).toMatch(/free_cloud\s+150\s+10\s+0\s+20\s/);
+    expect(result.out).toMatch(/starter\s+150\s+50\s+150\s+20\s/);
+    expect(result.out).toMatch(/enterprise\s+150\s+custom\s+custom\s+20\s/);
   });
 });
 

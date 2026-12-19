@@ -303,6 +303,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
                 <th className="num">Bookings</th>
                 <th className="num">Billed voice min</th>
                 <th className="num">Alert texts</th>
+                <th className="num">AI replies</th>
                 <th className="num">Transfers</th>
                 <th className="num">Chat units</th>
                 <th className="num">Overage</th>
@@ -324,6 +325,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
                     <td className="num">{count(month.bookings)}</td>
                     <td className="num">{billed ? minutes(billed.voice_seconds_used / 60) : "-"}</td>
                     <td className="num">{billed ? count(billed.alert_sms_segments_used) : "-"}</td>
+                    <td className="num">{billed ? count(billed.ai_sms_segments_used) : "-"}</td>
                     <td className="num">{billed ? count(billed.outbound_call_attempts_used) : "-"}</td>
                     <td className="num">{billed ? count(billed.chat_ai_tokens_used) : "-"}</td>
                     <td className="num">{billed ? money(billed.overage_spend_cents, "USD") : "-"}</td>

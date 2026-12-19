@@ -2,12 +2,14 @@ import { randomInt, randomUUID } from "node:crypto";
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, billingAccounts, billingUsageEvents, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, smsConsentEvents, textReplyRuns, textReplySettings, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, billingAccounts, billingUsageEvents, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, smsConsentEvents, textReplyRuns, textReplySettings, unitEconomicsEvents, unitEconomicsRollups, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
 import { appendMessage } from "../conversations";
+import { recordAiGenerationEvent } from "../productEvents";
 import { markSmsFailed, receiveInboundSms, recordSmsProviderPricing, updateSmsDeliveryStatus } from "../sms";
 import { loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply } from "./job";
 import { saveTextReplyModeInTransaction, textsFromCanadianNumberInTransaction } from "./settings";
+import { refreshUnitEconomicsMonth } from "../unitEconomics";
 import { holdTextReplyUsage, textReplyUsageKey } from "./usage";
 
 // The reply job's reads and writes, the webhook's step and the team's
@@ -586,6 +588,37 @@ describe.skipIf(!client)("the reply's share of the allowance", () => {
       expect(alerts).toEqual(expect.arrayContaining([todaysAlert(shop.textId), todaysAlert(second), { eventKey: `pausedSms:allowance:${today()}`, subject: "Text replies paused for the business", body: expect.stringContaining("used all the replies to texts") }]));
       expect(await shop.runs()).toMatchObject([{ outcome: "quiet", reason: "allowance_used" }, { outcome: "quiet", reason: "allowance_used" }]);
       expect(await usageOf(tx, shop)).toBeNull();
+    });
+  });
+});
+
+describe.skipIf(!client)("what a reply to a text costs", () => {
+  it("counts the receptionist's model and Twilio's price as what texts cost, not the dashboard", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      const saved = await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, Saturday 9 to 1.", segments: 1 });
+      if (!saved.saved || !saved.replyMessageId) throw new Error("The reply wasn't saved.");
+      const replyId = saved.replyMessageId;
+      // What the worker records once the receptionist has written.
+      await recordAiGenerationEvent({ db: shop.db }, { businessId: shop.businessId, operation: "text.reply", provider: "openai", model: "gpt-test", latencyMs: 900, totalCostUsd: 0.0042, conversationId: shop.conversationId, messageId: replyId });
+      const sid = `SM${randomUUID().replace(/-/g, "")}`;
+      await asOwner(tx);
+      await tx.update(messages).set({ status: "sent", providerMessageId: sid, providerStatus: "sent" }).where(eq(messages.id, replyId));
+      await asWorker(tx);
+      expect(await recordSmsProviderPricing({ db: shop.db }, { businessId: shop.businessId, providerMessageId: sid, providerNumSegments: 1, providerCostUsd: 0.0083 })).toBe(true);
+
+      await asOwner(tx);
+      const costs = await tx.select({ kind: unitEconomicsEvents.eventKind, channel: unitEconomicsEvents.channel, costUsd: unitEconomicsEvents.costUsd, operation: unitEconomicsEvents.operation, messageId: unitEconomicsEvents.messageId }).from(unitEconomicsEvents).where(eq(unitEconomicsEvents.businessId, shop.businessId)).orderBy(asc(unitEconomicsEvents.eventKind));
+      expect(costs).toEqual([
+        { kind: "sms_ai", channel: "sms", costUsd: 0.0042, operation: "text.reply", messageId: replyId },
+        { kind: "sms_provider", channel: "sms", costUsd: 0.0083, operation: null, messageId: replyId },
+      ]);
+      await asWorker(tx);
+      await refreshUnitEconomicsMonth({ db: shop.db }, { businessId: shop.businessId });
+      await asOwner(tx);
+      const [month] = await tx.select({ providerCostUsd: unitEconomicsRollups.providerCostUsd, aiCostUsd: unitEconomicsRollups.aiCostUsd, smsCostUsd: unitEconomicsRollups.smsCostUsd, outboundSmsCount: unitEconomicsRollups.outboundSmsCount, smsThreadCount: unitEconomicsRollups.smsThreadCount }).from(unitEconomicsRollups).where(eq(unitEconomicsRollups.businessId, shop.businessId));
+      expect(month).toEqual({ providerCostUsd: 0.0083, aiCostUsd: 0.0042, smsCostUsd: 0.0125, outboundSmsCount: 1, smsThreadCount: 1 });
     });
   });
 });

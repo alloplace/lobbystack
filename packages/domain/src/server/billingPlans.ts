@@ -11,6 +11,7 @@ import {
   cloudBillingPlanSlugs,
   currentBrand,
   hostedCheckoutPlanSlugs,
+  isTextRepliesEnabled,
   perMonthCents,
   type ApiBillingPlans,
   type BillingDisplay,
@@ -437,6 +438,7 @@ export async function listBillingPlansForApi(context: DomainContext, env: Record
         knowledge_storage_bytes: plan.included.knowledgeStorageBytes,
         business_numbers: plan.included.businessNumbers,
         receptionists: plan.included.receptionists,
+        ai_sms_segments: plan.included.aiSmsSegments,
       },
       overage_rates: {
         voice_minute_cents: plan.overageRates.voiceMinuteCents,
@@ -446,5 +448,6 @@ export async function listBillingPlansForApi(context: DomainContext, env: Record
       sort: plan.sortOrder,
       prices: plan.prices.map((price) => ({ interval: price.interval, currency: price.currency, amount_cents: price.amountCents, monthly_amount_cents: price.monthlyAmountCents, checkout_available: price.checkoutAvailable })),
     })),
+    text_replies_enabled: isTextRepliesEnabled(env),
   };
 }
