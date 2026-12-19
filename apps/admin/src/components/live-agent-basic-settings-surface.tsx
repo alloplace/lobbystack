@@ -14,6 +14,7 @@ import { useTelemetry } from "@/components/product-analytics";
 import { BookingWithoutHoursAlert, BusinessHoursSection, HOURS_EDITOR_ANCHOR, needsHoursForBooking, useBusinessHours } from "@/components/business-hours-section";
 import { AppointmentChangesSection, BusinessLanguageItem, RecordingNoticeItem, SummaryItem, TimezoneItem, TranslationLanguageItem } from "@/components/agent-settings/business-settings";
 import { BookingModeItem, GreetingItem, OwnLanguageItem, TransferNumberItem } from "@/components/agent-settings/receptionist-settings";
+import { useTextSettings } from "@/components/agent-settings/text-settings";
 import type { AgentSettings, SaveSetting, SavedSetting, SettingsChange } from "@/components/agent-settings/settings-kit";
 import { receptionistQuery, receptionistsQueryKey, useReceptionistChoices, useReceptionistFilter } from "@/components/receptionists/receptionist-choices";
 import { ReceptionistSelect } from "@/components/receptionists/receptionist-select";
@@ -28,14 +29,20 @@ import { ReceptionistSelect } from "@/components/receptionists/receptionist-sele
 // the time zone, and under them opening hours and appointment changes. The
 // dropdown keeps its choice in the address (?receptionist=<id>), so the AI
 // agents page links to one, and the default receptionist has no id there.
+// Where the deployment answers texts, Answer texts joins the shared settings
+// and the SMS instructions each receptionist's own; with one receptionist
+// both make a Texts section under the defaults.
 //
 // The settings themselves live in agent-settings/: business-settings.tsx for
-// the shared ones and receptionist-settings.tsx for each receptionist's own.
+// the shared ones, receptionist-settings.tsx for each receptionist's own, and
+// text-settings.tsx for the texts ones.
 // This page loads them, saves each change, and lays them out.
 
 type AgentBasicSettingsPageProps = {
   businessId: string;
   canManageTenant: boolean;
+  /** Whether the deployment answers texts (AI_TEXT_REPLIES_ENABLED), which the server reads. */
+  textReplies?: boolean;
 };
 
 /**
@@ -87,10 +94,7 @@ function useTranslationSetting(businessId: string) {
   return { loading: !businessId || query.isLoading, saved: query.data && isTranslationLocale(query.data.locale) ? query.data.locale : undefined, save };
 }
 
-export function AgentBasicSettingsPage({
-  businessId,
-  canManageTenant,
-}: AgentBasicSettingsPageProps) {
+export function AgentBasicSettingsPage({ businessId, canManageTenant, textReplies = false }: AgentBasicSettingsPageProps) {
   const { t } = useTranslation(["agent", "common", "settings"]);
   const telemetry = useTelemetry();
   const queryClient = useQueryClient();
@@ -173,6 +177,7 @@ export function AgentBasicSettingsPage({
   const saveOwn: SaveSetting = (change, setting, options) => saveProfile("own", change, setting, options);
   const shared = { profile, canManage: canManageTenant, loading, save: saveShared };
   const own = { profile, canManage: canManageTenant, loading, save: saveOwn };
+  const texts = useTextSettings({ enabled: textReplies, businessId, settingsOf, canManage: canManageTenant, own });
 
   // Switching business or receptionist keeps the page mounted. The keys
   // start each shared setting afresh for another business, and each
@@ -214,6 +219,8 @@ export function AgentBasicSettingsPage({
             </Surface>
           </section>
 
+          {texts.section}
+
           <section className="flex flex-col gap-3">
             <h2 className="font-heading text-sm leading-snug font-medium">
               {t("agent:booking.title")}
@@ -251,6 +258,7 @@ export function AgentBasicSettingsPage({
           />
           <Surface className="flex flex-col">
             {greetingItem}
+            {texts.instructions}
             {ownLanguageItem}
             {transferItem}
             {bookingItem}
@@ -270,6 +278,7 @@ export function AgentBasicSettingsPage({
               {businessLanguageItem}
               {translationItem}
               {timezoneItem}
+              {texts.answer}
             </Surface>
           </div>
 
@@ -282,7 +291,7 @@ export function AgentBasicSettingsPage({
   );
 }
 
-export function LiveAgentBasicSettingsSurface() {
+export function LiveAgentBasicSettingsSurface({ textReplies = false }: { textReplies?: boolean }) {
   const { business } = useActiveBusiness();
-  return <AgentBasicSettingsPage businessId={business?.businessId ?? ""} canManageTenant={Boolean(business && ["business_owner", "business_admin"].includes(business.role))} />;
+  return <AgentBasicSettingsPage businessId={business?.businessId ?? ""} canManageTenant={Boolean(business && ["business_owner", "business_admin"].includes(business.role))} textReplies={textReplies} />;
 }

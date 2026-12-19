@@ -398,7 +398,19 @@
       "label": "Voice instructions"
     },
     "smsInstructions": {
-      "label": "SMS instructions"
+      "label": "SMS instructions",
+      "hint": "What your receptionist follows when it answers texts, on top of what it knows about your business.",
+      "default": "Default: clear, short texts that ask one follow-up question at a time.",
+      "placeholder": "For example: Sign each text with the clinic's name.",
+      "emptyHint": "Leave it empty to use the default: clear, short texts that ask one follow-up question at a time."
+    },
+    "answerTexts": {
+      "label": "Answer texts",
+      "hint": "Your receptionist answers the texts customers send your business number, the way it answers website chats. A text from your team takes the conversation over. Resume AI in Messages gives it back, and so does a customer's text once your team has been quiet in the conversation for 12 hours.",
+      "noCanadianNumber": "Your receptionist answers texts only from a Canadian local number of your own, and your business doesn't text from one yet.",
+      "phoneNumberLink": "Get a number",
+      "keptWithTeam_one": "Saved. {{count}} conversation your team texted in during the last 12 hours stays with your team.",
+      "keptWithTeam_other": "Saved. The {{count}} conversations your team texted in during the last 12 hours stay with your team."
     },
     "greeting": {
       "label": "Greeting",
@@ -568,5 +580,8 @@
       "defaultHint": "The default AI agent speaks the business's language, set under Shared by every AI agent below.",
       "business": "Business language ({{language}})"
     }
+  },
+  "texts": {
+    "title": "Texts"
   }
 }

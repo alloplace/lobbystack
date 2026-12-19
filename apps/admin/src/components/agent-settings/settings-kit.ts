@@ -20,6 +20,8 @@ export type AgentSettingsProfile = {
   /** Its own language; null speaks the business's. */
   locale?: string | null;
   greeting: string;
+  /** Its own instructions for texts; null follows the default. */
+  smsInstructions?: string | null;
   recordingNotice?: boolean;
   summary: string;
   summarySource: "placeholder" | "generated" | "operator";
@@ -44,6 +46,8 @@ export type SettingsChange = {
   receptionistLocale?: RuntimeLocale | null;
   timezone?: string;
   greeting?: string;
+  /** null goes back to the default. */
+  smsInstructions?: string | null;
   recordingNotice?: boolean;
   summary?: string;
   regenerateSummary?: true;
@@ -54,7 +58,7 @@ export type SettingsChange = {
 };
 
 /** The setting web.agent.settings_saved names. */
-export type SavedSetting = "greeting" | "summary" | "summary_regenerated" | "recording_notice" | "default_locale" | "receptionist_locale" | "translation_locale" | "timezone" | "transfer_number" | "booking_mode" | "appointment_change_policy";
+export type SavedSetting = "greeting" | "summary" | "summary_regenerated" | "recording_notice" | "default_locale" | "receptionist_locale" | "translation_locale" | "timezone" | "transfer_number" | "booking_mode" | "appointment_change_policy" | "text_replies" | "sms_instructions";
 
 /**
  * Saves one change and says whether it saved; a failed save has already

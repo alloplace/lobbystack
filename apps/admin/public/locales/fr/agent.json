@@ -411,7 +411,20 @@
       "label": "Instructions vocales"
     },
     "smsInstructions": {
-      "label": "Instructions SMS"
+      "label": "Instructions SMS",
+      "hint": "Ce que votre réceptionniste suit quand il répond aux SMS, en plus de ce qu'il sait de votre entreprise.",
+      "default": "Par défaut : des SMS clairs et courts, avec une seule question de suivi à la fois.",
+      "placeholder": "Par exemple : Signez chaque SMS avec le nom de la clinique.",
+      "emptyHint": "Laissez vide pour utiliser les instructions par défaut : des SMS clairs et courts, avec une seule question de suivi à la fois."
+    },
+    "answerTexts": {
+      "label": "Répondre aux SMS",
+      "hint": "Votre réceptionniste répond aux SMS que les clients envoient au numéro de votre entreprise, comme aux chats du site web. Un SMS de votre équipe prend la conversation en charge. Réactiver l'IA dans Messages la lui rend, tout comme un SMS du client après 12 heures sans message de votre équipe dans cette conversation.",
+      "noCanadianNumber": "Votre réceptionniste répond aux SMS seulement depuis un numéro local canadien qui vous appartient, et votre entreprise n'envoie pas encore de SMS depuis un tel numéro.",
+      "phoneNumberLink": "Obtenir un numéro",
+      "keptWithTeam_one": "Enregistré. {{count}} conversation où votre équipe a écrit au cours des 12 dernières heures reste avec votre équipe.",
+      "keptWithTeam_many": "Enregistré. Les {{count}} conversations où votre équipe a écrit au cours des 12 dernières heures restent avec votre équipe.",
+      "keptWithTeam_other": "Enregistré. Les {{count}} conversations où votre équipe a écrit au cours des 12 dernières heures restent avec votre équipe."
     },
     "greeting": {
       "label": "Message d'accueil",
@@ -581,5 +594,8 @@
       "defaultHint": "L'agent IA par défaut parle la langue de l'entreprise, définie plus bas, dans Communs à tous les agents IA.",
       "business": "Langue de l'entreprise ({{language}})"
     }
+  },
+  "texts": {
+    "title": "SMS"
   }
 }
