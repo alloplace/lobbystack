@@ -108,7 +108,8 @@ async function pageSign(via: string | undefined, access: PageAccess): Promise<Pa
   if (!code || !access.receptionistId) return null;
   try {
     const link = await followEntryLink(createWorkerDomainContext(), { code, count: false });
-    if (!link || link.businessId !== access.businessId || link.receptionistId !== access.receptionistId) return null;
+    // An external link opens a web address, never this page, while it's active.
+    if (!link || link.kind !== "page" || link.businessId !== access.businessId || link.receptionistId !== access.receptionistId) return null;
     return { code: link.code, entryLinkId: link.entryLinkId, ...(link.inactiveReceptionistId ? { cameFromReceptionistId: link.inactiveReceptionistId } : {}) };
   } catch (error) {
     logEvent("error", "public_profile.entry_link_failed", { businessId: access.businessId, error: error instanceof Error ? error.message : String(error) });

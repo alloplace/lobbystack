@@ -3067,7 +3067,7 @@
           {
             "name": "receptionist_id",
             "in": "query",
-            "description": "Only the links that name this receptionist.",
+            "description": "Only the links that name this receptionist, which leaves out external links.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -3192,7 +3192,7 @@
       "post": {
         "operationId": "createQrLink",
         "summary": "Make a QR link",
-        "description": "Makes a short link to a receptionist's page, for a printed sign. A 404 when the receptionist is unknown or archived; a paused one is fine, and its link opens the default receptionist until it resumes. A 409 once the business keeps 1,000 links.",
+        "description": "Makes a short link, for a printed sign, to a receptionist's page or, with external_url, to a web address on another website; either way each scan is counted. A 404 when the receptionist is unknown or archived; a paused one is fine, and its link opens the default receptionist until it resumes. A 400 for a web address that isn't https, is on a private name or an IP address, or is on this dashboard's own domain. A 409 once the business keeps 1,000 links.",
         "tags": [
           "QR links"
         ],
@@ -3460,7 +3460,7 @@
       "patch": {
         "operationId": "updateQrLink",
         "summary": "Update a QR link",
-        "description": "Changes its receptionist, label or status. Its code never changes, so printed signs keep working. Values it already has change nothing.",
+        "description": "Changes its label or status, and its receptionist or, for an external link, its web address; a link stays the kind it was made, so a 400 for the other one's field. Its code never changes, so printed signs keep working. Values it already has change nothing.",
         "tags": [
           "QR links"
         ],
@@ -33729,17 +33729,40 @@
               "active",
               "paused"
             ],
-            "description": "active opens its receptionist's page. paused opens the business page. Links are paused, never deleted, so a printed sign always reaches someone."
+            "description": "active opens its receptionist's page, or an external link's web address. paused opens the business page. Links are paused, never deleted, so a printed sign always reaches someone."
           },
           "receptionist_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it names."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist it names. Null for an external link."
+          },
+          "external_url": {
+            "description": "The web address an external link opens, as it was saved, https only. Null for a link to a receptionist's page.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "opens_receptionist_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it opens now: the one it names, or the default receptionist while the link or that receptionist is paused or archived."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist it opens now: the one it names, or the default receptionist while the link or that receptionist is paused or archived, or while an external link is paused. Null while an external link is active, since it opens its web address."
           },
           "scans_last_30_days": {
             "type": "integer",
@@ -33778,6 +33801,7 @@
           "label",
           "status",
           "receptionist_id",
+          "external_url",
           "opens_receptionist_id",
           "scans_last_30_days",
           "scans_kept",
@@ -33786,7 +33810,7 @@
           "updated_at"
         ],
         "additionalProperties": false,
-        "description": "A QR short link to one receptionist's page, for a printed sign. Scans are counted per link and UTC day, with nothing about the visitor."
+        "description": "A QR short link, for a printed sign, to one receptionist's page or to a web address on another website. Scans are counted per link and UTC day, with nothing about the visitor."
       },
       "QrLinkDetail": {
         "type": "object",
@@ -33814,17 +33838,40 @@
               "active",
               "paused"
             ],
-            "description": "active opens its receptionist's page. paused opens the business page. Links are paused, never deleted, so a printed sign always reaches someone."
+            "description": "active opens its receptionist's page, or an external link's web address. paused opens the business page. Links are paused, never deleted, so a printed sign always reaches someone."
           },
           "receptionist_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it names."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist it names. Null for an external link."
+          },
+          "external_url": {
+            "description": "The web address an external link opens, as it was saved, https only. Null for a link to a receptionist's page.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "opens_receptionist_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it opens now: the one it names, or the default receptionist while the link or that receptionist is paused or archived."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist it opens now: the one it names, or the default receptionist while the link or that receptionist is paused or archived, or while an external link is paused. Null while an external link is active, since it opens its web address."
           },
           "scans_last_30_days": {
             "type": "integer",
@@ -33886,6 +33933,7 @@
           "label",
           "status",
           "receptionist_id",
+          "external_url",
           "opens_receptionist_id",
           "scans_last_30_days",
           "scans_kept",
@@ -33901,9 +33949,14 @@
         "type": "object",
         "properties": {
           "receptionist_id": {
+            "description": "The receptionist it opens: any that isn't archived. Send this or external_url.",
             "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it opens: any that isn't archived."
+            "format": "uuid"
+          },
+          "external_url": {
+            "description": "A web address on another website, which makes the link an external link: each scan is counted, then opens it. Send this or receptionist_id. https only, up to 2,000 characters; https:// is added when no scheme is given. Not an IP address, a private name such as localhost, an address with a user name or password, or this dashboard's own domain.",
+            "type": "string",
+            "maxLength": 2000
           },
           "label": {
             "description": "Where its sign hangs, such as Front door. Whitespace runs become one space.",
@@ -33911,18 +33964,20 @@
             "maxLength": 80
           }
         },
-        "required": [
-          "receptionist_id"
-        ],
         "additionalProperties": false
       },
       "QrLinkUpdate": {
         "type": "object",
         "properties": {
           "receptionist_id": {
-            "description": "Any receptionist that isn't archived. The code stays, so printed signs keep working.",
+            "description": "Any receptionist that isn't archived, for a link to a receptionist's page. The code stays, so printed signs keep working.",
             "type": "string",
             "format": "uuid"
+          },
+          "external_url": {
+            "description": "An external link's new web address. The code stays, so printed signs open the new address. https only, up to 2,000 characters; https:// is added when no scheme is given. Not an IP address, a private name such as localhost, an address with a user name or password, or this dashboard's own domain.",
+            "type": "string",
+            "maxLength": 2000
           },
           "label": {
             "description": "Where its sign hangs, such as Front door. Whitespace runs become one space.",

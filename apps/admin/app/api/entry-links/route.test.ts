@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // What the route reads and hands to the domain; the queries are covered by
 // entryLinks.integration.test.ts.
@@ -26,9 +26,15 @@ const add = (body: unknown) => POST(new Request("http://localhost:3000/api/entry
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("APP_BASE_URL", "https://dashboard.example.com");
+  vi.stubEnv("AUTH_TRUSTED_ORIGINS", "https://second.example.com, not an origin");
   fixture.denied = false;
   fixture.list.mockResolvedValue({ links: [link], total: 1, page: 1, pageSize: 10 });
   fixture.create.mockResolvedValue(link);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("the QR links list", () => {
@@ -57,11 +63,25 @@ describe("adding a QR link", () => {
     const response = await add({ receptionistId: GASTOWN, label: "  Window   sign " });
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ link });
-    expect(fixture.create).toHaveBeenCalledWith(tx, { businessId: "business", actorUserId: "owner", link: { receptionistId: GASTOWN, label: "Window sign" } });
+    expect(fixture.create).toHaveBeenCalledWith(tx, { businessId: "business", actorUserId: "owner", link: { receptionistId: GASTOWN, label: "Window sign" }, ownHosts: ["dashboard.example.com", "second.example.com", "localhost"] });
     expect(fixture.options).toHaveBeenCalledWith({ minimumRole: "business_admin" });
   });
 
-  it.each([null, [], {}, { receptionistId: "gastown" }, { receptionistId: GASTOWN, label: 5 }, { receptionistId: GASTOWN, label: "x".repeat(81) }])("refuses %j before opening a transaction", async (body) => {
+  it("adds an external link for a web address, which may not be on any of the dashboard's own host names", async () => {
+    const response = await add({ externalUrl: "example.com/menu", label: " Menu " });
+    expect(response.status).toBe(201);
+    expect(fixture.create).toHaveBeenCalledWith(tx, { businessId: "business", actorUserId: "owner", link: { externalUrl: "example.com/menu", label: "Menu" }, ownHosts: ["dashboard.example.com", "second.example.com", "localhost"] });
+    expect(fixture.options).toHaveBeenCalledWith({ minimumRole: "business_admin" });
+  });
+
+  it("passes on why a web address can't be an external link's", async () => {
+    fixture.create.mockRejectedValue(Object.assign(new Error("The web address must start with https://."), { status: 400, code: "invalid_external_url" }));
+    const response = await add({ externalUrl: "http://example.com/" });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "The web address must start with https://.", code: "invalid_external_url" });
+  });
+
+  it.each([null, [], {}, { receptionistId: "gastown" }, { receptionistId: GASTOWN, label: 5 }, { receptionistId: GASTOWN, label: "x".repeat(81) }, { receptionistId: GASTOWN, externalUrl: "https://example.com/" }, { externalUrl: 5 }])("refuses %j before opening a transaction", async (body) => {
     expect((await add(body)).status).toBe(400);
     expect(fixture.options).not.toHaveBeenCalled();
   });

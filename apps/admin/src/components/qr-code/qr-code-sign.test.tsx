@@ -61,6 +61,13 @@ describe("QrSignSheet", () => {
     }
   });
 
+  it.each(QR_SIGN_TEMPLATES)("signs off an external link's %s sign as the code's maker, since no one answers a web address", (template) => {
+    const { container } = render(<QrSignSheet content={content({ credit: "codeBy" })} measures={measures} size="a6" template={template} />);
+    const text = container.querySelector("[data-qr-sheet]")!.textContent;
+    expect(text).toContain("qrCode.sign.codeBy:AlloPlace");
+    expect(text).not.toContain("qrCode.sign.answeredBy");
+  });
+
   it("keeps the message's own line breaks in the headline", () => {
     const { container } = render(<QrSignSheet content={content({ message: "Walk-ins\nwelcome" })} measures={measures} size="a4" template="signal" />);
     const lines = [...container.querySelectorAll("p span[style*='nowrap']")].map((line) => line.textContent);

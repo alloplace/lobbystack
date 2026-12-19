@@ -191,6 +191,7 @@ import {
   isWidgetKeyIssuanceEnabled,
 } from "@lobbystack/shared";
 
+import { ownHostnames } from "../app-origins";
 import { getAuthDatabase } from "../auth";
 import { billingCallLimits, checkBillingCallLimit } from "../billing-limit";
 import { runAfterResponse } from "../after-response";
@@ -555,11 +556,11 @@ export const v1 = {
     return { body: data({ id: ruleId, deleted: true }) };
   }),
   listQrLinks: (request: Request) => handleApiRequest(request, "listQrLinks", async ({ context, caller }) => ({ body: { data: await listQrLinksForApi(context, caller, { receptionistId: receptionistQuery(request), status: enumParam(request, "status", ["active", "paused"] as const) }, { appOrigin: appOrigin(request) }), next_cursor: null, has_more: false } })),
-  createQrLink: (request: Request) => handleApiRequest(request, "createQrLink", async ({ context, caller }) => ({ body: data(await createQrLinkForApi(context, caller, await readApiBody(request, apiQrLinkCreateSchema), { appOrigin: appOrigin(request) })) })),
+  createQrLink: (request: Request) => handleApiRequest(request, "createQrLink", async ({ context, caller }) => ({ body: data(await createQrLinkForApi(context, caller, await readApiBody(request, apiQrLinkCreateSchema), { appOrigin: appOrigin(request), ownHosts: ownHostnames(request) })) })),
   getQrLink: (request: Request, { params }: Params<"qr_link_id">) => handleApiRequest(request, "getQrLink", async ({ context, caller }) => ({ body: data(await getQrLinkForApi(context, caller, uuidParam((await params).qr_link_id, "qr_link_id"), { appOrigin: appOrigin(request), days: integerParam(request, "days", 1, 400) })) })),
   updateQrLink: (request: Request, { params }: Params<"qr_link_id">) => handleApiRequest(request, "updateQrLink", async ({ context, caller }) => {
     const qrLinkId = uuidParam((await params).qr_link_id, "qr_link_id");
-    return { body: data(await updateQrLinkForApi(context, caller, qrLinkId, await readApiBody(request, apiQrLinkUpdateSchema), { appOrigin: appOrigin(request) })) };
+    return { body: data(await updateQrLinkForApi(context, caller, qrLinkId, await readApiBody(request, apiQrLinkUpdateSchema), { appOrigin: appOrigin(request), ownHosts: ownHostnames(request) })) };
   }),
   listReceptionists: (request: Request) => handleApiRequest(request, "listReceptionists", async ({ context, caller }) => ({ body: { data: await listReceptionistsForApi(context, caller, { archived: booleanParam(request, "archived") }), next_cursor: null, has_more: false } })),
   createReceptionist: (request: Request) => handleApiRequest(request, "createReceptionist", async ({ context, caller }) => ({ body: data(await createReceptionistForApi(context, caller, await readApiBody(request, apiReceptionistCreateSchema))) })),

@@ -530,14 +530,16 @@ export const businessPublicProfiles = pgTable("business_public_profiles", {
 });
 
 // QR short links, /q/<code> (migration 0140). Each opens one receptionist's
-// page; a paused link, or one whose receptionist is paused or archived, opens
-// the default receptionist's, so a printed sign always reaches someone.
+// page, or since 0184 an https web address on another website (never both); a
+// paused link, or one whose receptionist is paused or archived, opens the
+// default receptionist's, so a printed sign always reaches someone.
 export const entryLinks = pgTable(
   "entry_links",
   {
     id: uuid("id").defaultRandom().primaryKey(),
     businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
-    receptionistId: uuid("receptionist_id").notNull(),
+    receptionistId: uuid("receptionist_id"),
+    externalUrl: text("external_url"),
     code: varchar("code", { length: 12 }).notNull(),
     label: varchar("label", { length: 80 }).default("").notNull(),
     status: varchar("status", { length: 16 }).$type<"active" | "paused">().default("active").notNull(),

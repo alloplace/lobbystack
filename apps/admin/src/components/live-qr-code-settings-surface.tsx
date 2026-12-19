@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { CircleAlert, Download, ExternalLink, Printer, QrCode } from "lucide-react";
+import { CircleAlert, Download, Printer, QrCode } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -26,10 +26,12 @@ import { PageSurface } from "./page-surface";
 import { QR_SIGN_SHEETS, QR_SIGN_SIZES, QR_SIGN_TEMPLATES, QrSignSheet, qrSheetSize, qrSignCodeWidth, type QrSignContent, type QrSignSize, type QrSignTemplate } from "./qr-code/qr-code-sign";
 import { entryLinkName, entryLinkUrl, QrLinksCard, useEntryLinks, type EntryLinkView } from "./qr-code/qr-links";
 import { ScansChart } from "./qr-code/scans-chart";
+import { SignOpens } from "./qr-code/sign-opens";
+import { linkNoteFor, signWords } from "./qr-code/sign-words";
 import { useDarkLogo } from "./qr-code/use-dark-logo";
 import { QR_SIGN_FONT_FAMILY, useTextMeasure } from "./qr-code/use-text-measure";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
-import { Button, buttonVariants } from "./ui/button";
+import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "./ui/field";
 import { useReceptionistChoices, useReceptionistFilter } from "./receptionists/receptionist-choices";
@@ -39,8 +41,9 @@ import { Textarea } from "./ui/textarea";
 // Settings → QR code: the business's QR codes and a printable sign for each.
 // The business page has its own code, which signs printed before QR links
 // existed carry; each QR link is a short /q/<code> address that opens one
-// receptionist's page and counts its scans. Signs are drawn in the browser
-// from the chosen code's address, and nothing about a sign is saved.
+// receptionist's page, or for an external link a web address on another
+// website, and counts its scans. Signs are drawn in the browser from the
+// chosen code's address, and nothing about a sign is saved.
 
 const PX_PER_MM = 96 / 25.4;
 // The preview's widest sheet, in pixels: portrait and sideways.
@@ -210,25 +213,23 @@ function QrCodeStudio({ view, businessId, canManage, listings }: { view: PublicP
   const opens = link ? receptionists.find((receptionist) => receptionist.id === link.opensReceptionistId) : undefined;
   // A link to a receptionist other than the default one invites visitors to that receptionist by name.
   const personal = named && !named.isDefault ? named : null;
+  // An active external link opens its web address; paused, the business page, as any paused link.
+  const externalUrl = link?.status === "active" ? link.externalUrl : null;
   // "Open page" goes straight to the page the code opens now, so checking it doesn't count as a scan.
-  const destination = link ? `${origin}${receptionistPagePath(view.slug, opens && !opens.isDefault ? opens.handle : null)}` : view.url;
+  const destination = externalUrl ?? (link ? `${origin}${receptionistPagePath(view.slug, opens && !opens.isDefault ? opens.handle : null)}` : view.url);
   const drawing = useMemo(() => drawQrCode(signUrl, { mark: chosenMark, name: branding.appName, nameWidthEm: plate(branding.appName, 1) }), [signUrl, chosenMark, branding.appName, plate]);
   // A receptionist with a street of its own, such as a listing, has the street on its sign. Where
   // receptionists are listings the default one is a listing too, whose address the business page shows.
   const defaultListing = listings && defaultReceptionist?.street && (!link || named?.isDefault) ? defaultReceptionist : null;
   const atStreet = personal?.street ? personal : defaultListing;
-  const message = typed ?? (atStreet?.street ? signT("qrCode.sign.defaultMessageAt", { name: atStreet.name, street: atStreet.street }) : personal ? signT("qrCode.sign.defaultMessageFor", { name: personal.name }) : signT("qrCode.sign.defaultMessage"));
   const chat = Boolean(view.settings.widgetKeyId) && view.widgetKeys.some((key) => key.id === view.settings.widgetKeyId);
-  const scanLine = chat ? (personal ? signT("qrCode.sign.scanChatWith", { name: personal.name }) : signT("qrCode.sign.scanChat")) : signT("qrCode.sign.scanPage");
+  const words = signWords({ link, personal, atStreet, chat, t: signT });
+  const message = typed ?? words.message;
   const sheet = QR_SIGN_SHEETS[size];
   const content: QrSignContent | null = drawing
-    ? { businessName: view.businessName, message, scanLine, url: signUrl, drawing, appName: branding.appName, logoSrc, logoNeedsTile, t: signT }
+    ? { businessName: view.businessName, message, scanLine: words.scanLine, credit: words.credit, url: signUrl, drawing, appName: branding.appName, logoSrc, logoNeedsTile, t: signT }
     : null;
-  const linkNote = !link ? null
-    : link.status === "paused" ? t("qrCode.signCard.linkPaused")
-      : !named && defaultReceptionist ? t("receptionists:entry.archived", { default: defaultReceptionist.name })
-        : named?.status === "paused" && defaultReceptionist && !named.isDefault ? t("receptionists:entry.paused", { name: named.name, default: defaultReceptionist.name })
-          : null;
+  const linkNote = linkNoteFor({ link, named, defaultReceptionist, t });
   // The links the sign's Link dropdown offers: the table's page, and the chosen one wherever it is.
   const linkChoices = [...(links.data?.links ?? [])];
   if (link && !linkChoices.some((entry) => entry.id === link.id)) linkChoices.unshift(link);
@@ -304,14 +305,7 @@ function QrCodeStudio({ view, businessId, canManage, listings }: { view: PublicP
           <CardDescription>{t("qrCode.signCard.description")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">{t("qrCode.opens")}</span>
-              <code className="min-w-0 break-all rounded-xl bg-muted px-3 py-2 text-sm" dir="ltr">{signUrl}</code>
-              <a className={cn(buttonVariants({ size: "sm", variant: "outline" }))} href={destination} rel="noopener noreferrer" target="_blank"><ExternalLink />{view.settings.published ? t("qrCode.open") : t("qrCode.preview")}</a>
-            </div>
-            {linkNote ? <p className="text-xs text-amber-700 dark:text-amber-400">{linkNote}</p> : null}
-          </div>
+          <SignOpens destination={destination} externalUrl={externalUrl} note={linkNote} published={view.settings.published} signUrl={signUrl} />
 
           <div className="flex flex-wrap items-start gap-8">
             <form className="flex min-w-0 flex-[1_1_360px] flex-col gap-6 sm:max-w-[460px]" noValidate onSubmit={(event) => event.preventDefault()}>

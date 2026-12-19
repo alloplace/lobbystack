@@ -8,7 +8,7 @@ vi.mock("@/lib/branding", () => ({ loadBranding: mocks.branding }));
 
 import { GET, HEAD } from "./route";
 
-const destination = { businessId: "b1", entryLinkId: "l1", receptionistId: "r1", path: "/profile/acme-dental/kitsilano" };
+const destination = { kind: "page", businessId: "b1", entryLinkId: "l1", receptionistId: "r1", path: "/profile/acme-dental/kitsilano" };
 
 function scan(code = "a9fp8b", values: { query?: string; headers?: Record<string, string> } = {}) {
   return [new Request(`https://app.example.com/q/${code}${values.query ?? ""}`, { headers: values.headers ?? {} }), { params: Promise.resolve({ code }) }] as const;
@@ -71,6 +71,30 @@ describe("a scan of a QR link", () => {
     const response = await HEAD(...scan());
     expect(response.status).toBe(307);
     expect(mocks.follow).toHaveBeenCalledExactlyOnceWith({ db: "worker" }, { code: "a9fp8b", count: false });
+  });
+});
+
+describe("a scan of an external link", () => {
+  const external = { kind: "external", businessId: "b1", entryLinkId: "l2", code: "k7mq2x", url: "https://example.com/menu?table=4#drinks" };
+  beforeEach(() => mocks.follow.mockResolvedValue(external));
+
+  it("counts the scan and opens the web address as it was saved, never cached and with no referrer", async () => {
+    const response = await GET(...scan("k7mq2x"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("https://example.com/menu?table=4#drinks");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(mocks.follow).toHaveBeenCalledExactlyOnceWith({ db: "worker" }, { code: "k7mq2x", count: true });
+  });
+
+  it("adds nothing from the scan's own address, a language or a sign's code included", async () => {
+    expect((await GET(...scan("k7mq2x", { query: "?lng=fr&via=zzzzzz&utm_source=window" }))).headers.get("location")).toBe("https://example.com/menu?table=4#drinks");
+  });
+
+  it("goes on without counting when a link preview or checker only looks", async () => {
+    const response = await HEAD(...scan("k7mq2x"));
+    expect(response.headers.get("location")).toBe("https://example.com/menu?table=4#drinks");
+    expect(mocks.follow).toHaveBeenCalledExactlyOnceWith({ db: "worker" }, { code: "k7mq2x", count: false });
   });
 });
 

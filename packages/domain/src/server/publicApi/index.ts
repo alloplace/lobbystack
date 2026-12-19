@@ -8,6 +8,7 @@ export * from "./operatorBilling";
 export * from "./packCheckouts";
 export * from "./packageResources";
 export * from "./packages";
+export * from "./qrLinks";
 export * from "./platformKeys";
 export * from "./receptionistCreate";
 export * from "./receptionistHours";
