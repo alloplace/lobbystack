@@ -141,13 +141,15 @@ async function startBrowserCall(request: Request) {
     timing.mark("greeting");
     // A call from the website chat's own call button, whose window stays open
     // under the call's captions. Its caller can type into the call there
-    // (docs/features/website-widget.md#type-into-a-call-from-the-chat), and it shows a
-    // package's download link
+    // (docs/features/website-widget.md#type-into-a-call-from-the-chat), and it shows
+    // a web address the business gave
+    // (docs/features/website-widget.md#show-a-web-link-during-a-call-from-the-chat)
+    // and a package's download link
     // (docs/features/info-packages.md#show-a-link-during-a-website-call).
-    // The worker counts the links per visitor and IP address, as a chat's, so
-    // a call with neither shows none; one with no package to link only emails.
+    // The worker counts the package links per visitor and IP address, as a
+    // chat's, so a call with neither shows no link; one with no package to link only emails.
     const chatCall = body.links === "chat" && access.widgetSession === true && !access.prospectDemoId && !access.dashboardTestCall;
-    const links = chatCall && Boolean(access.visitorId || ipHash) && websiteCallShowsPackageLinks(snapshot);
+    const links = chatCall && Boolean(access.visitorId || ipHash);
 
     const client = getLiveClient();
     // On LIVE_MODEL's model, and on gpt-live-1 when OpenAI refuses that one in
@@ -195,7 +197,7 @@ async function startBrowserCall(request: Request) {
           ...(access.prospectDemoId ? { intakeOnly: true } : {}),
           // A website call counts its package emails against the visitor's and the IP address's hourly limits, as a chat does.
           ...(access.prospectDemoId || access.dashboardTestCall ? {} : { ...(access.visitorId ? { visitorId: access.visitorId } : {}), ...(ipHash ? { ipHash } : {}) }),
-          ...(links ? { links: true } : {}),
+          ...(links ? { links: true, webLinks: true } : {}),
           ...(chatCall ? { typing: true } : {}),
           ...(recordedGreeting ? { recordedGreeting } : {}),
           ...(receptionistId ? { receptionistId } : {}),
@@ -207,10 +209,10 @@ async function startBrowserCall(request: Request) {
       // A call that runs a survey starts its response, which names the version the caller is asked. A call from the dashboard is the team trying it.
       startCallSurveyResponse(domain, { businessId: access.businessId, snapshot, callId, channel: "web_voice", test: access.dashboardTestCall, entryLinkId: access.entryLinkId, visitorId: access.visitorId });
       // Where the wait before the call connects went, for the logs.
-      logEvent("info", "live.browser_start", { widgetId: access.widgetId, model: sessionConfig.model, ...timing.stages(), ...(recordedGreeting ? { greetingRecording: recordedGreeting.play } : {}), ...(links ? { packageLinks: true } : {}), ...(chatCall ? { typing: true } : {}) });
+      logEvent("info", "live.browser_start", { widgetId: access.widgetId, model: sessionConfig.model, ...timing.stages(), ...(recordedGreeting ? { greetingRecording: recordedGreeting.play } : {}), ...(links ? { webLinks: true, ...(websiteCallShowsPackageLinks(snapshot) ? { packageLinks: true } : {}) } : {}), ...(chatCall ? { typing: true } : {}) });
       // GPT-Live writes no transcript for the greeting's recording, so the
       // browser's captions get its words here. The chat window reads the
-      // call's package links with the links token, and types into the call with the typing token.
+      // call's links with the links token, and types into the call with the typing token.
       return NextResponse.json({ sessionId, endToken: liveSessionEndToken(sessionId), sdp: live.transport.sdp, ...(call.maxDurationMs ? { maxDurationMs: call.maxDurationMs } : {}), ...(recordedGreeting?.play ? { greeting: recordedGreeting.text } : {}), ...(links ? { linksToken: callLinksToken({ businessId: access.businessId, callId }) } : {}), ...(chatCall ? { typingToken: callTypingToken(sessionId) } : {}) }, { status: 201, headers: { ...cors, "server-timing": timing.header() } });
     } catch (error) {
       // The session exists at OpenAI; end it so nothing talks or bills without us.

@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const list = vi.hoisted(() => vi.fn());
+const addresses = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/live-prototype", () => ({ requireLivePrototype: vi.fn() }));
 vi.mock("@/lib/domain-context", () => ({ createWorkerDomainContext: () => ({ db: {} }) }));
 vi.mock("@lobbystack/domain", () => ({ listCallInfoPackageLinks: list }));
+vi.mock("@/lib/call-web-addresses", () => ({ readCallWebAddresses: addresses }));
 
 import { callLinksToken } from "@/lib/live-web-call";
 import { POST } from "./route";
@@ -22,6 +24,7 @@ beforeEach(() => {
   vi.stubEnv("PACKAGES_ENABLED", "true");
   vi.stubEnv("APP_BASE_URL", "https://admin.lobbystack.test/");
   list.mockResolvedValue([]);
+  addresses.mockResolvedValue([]);
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -32,8 +35,22 @@ describe("POST /api/voice/live/session/links", () => {
     const response = await read({ token: callLinksToken({ businessId, callId }) });
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    await expect(response.json()).resolves.toEqual({ links: [{ packageName: "Brochure", url: "https://admin.lobbystack.test/d/AbCdEfGhIjKlMnOpQrStUvWxYz_-0123" }] });
+    await expect(response.json()).resolves.toEqual({ links: [{ packageName: "Brochure", url: "https://admin.lobbystack.test/d/AbCdEfGhIjKlMnOpQrStUvWxYz_-0123" }], addresses: [] });
     expect(list).toHaveBeenCalledWith(expect.anything(), { businessId, callId });
+  });
+
+  // docs/features/website-widget.md#show-a-web-link-during-a-call-from-the-chat
+  it("gives the chat window the web addresses its call showed", async () => {
+    addresses.mockResolvedValue([{ label: "Sign-up page", url: "https://example.com/signup" }]);
+    const response = await read({ token: callLinksToken({ businessId, callId }) });
+    await expect(response.json()).resolves.toEqual({ links: [], addresses: [{ label: "Sign-up page", url: "https://example.com/signup" }] });
+    expect(addresses).toHaveBeenCalledWith(callId);
+  });
+
+  it("leaves the addresses out when Redis doesn't answer, so the window keeps those it shows", async () => {
+    addresses.mockResolvedValue(undefined);
+    const response = await read({ token: callLinksToken({ businessId, callId }) });
+    await expect(response.json()).resolves.toEqual({ links: [] });
   });
 
   it("refuses a body without a token, and a token this deployment didn't sign", async () => {
@@ -44,12 +61,14 @@ describe("POST /api/voice/live/session/links", () => {
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toMatchObject({ code: "forbidden" });
     expect(list).not.toHaveBeenCalled();
+    expect(addresses).not.toHaveBeenCalled();
   });
 
-  it("lists none while packages are switched off", async () => {
+  it("lists no package link while packages are switched off, and still the web addresses", async () => {
     vi.stubEnv("PACKAGES_ENABLED", "false");
+    addresses.mockResolvedValue([{ label: "Docs", url: "https://example.com/docs" }]);
     const response = await read({ token: callLinksToken({ businessId, callId }) });
-    await expect(response.json()).resolves.toEqual({ links: [] });
+    await expect(response.json()).resolves.toEqual({ links: [], addresses: [{ label: "Docs", url: "https://example.com/docs" }] });
     expect(list).not.toHaveBeenCalled();
   });
 });
