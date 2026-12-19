@@ -33,6 +33,8 @@ export const CALL_LINKS_ENDPOINT = "/api/voice/live/session/links";
 export const CALL_LINKS_POLL_MS = 10_000;
 /** While the receptionist speaks, the window reads the call's links at most this often. */
 export const CALL_LINKS_SPEECH_MS = 1_500;
+/** A read the network holds up longer than this is given up, so the reads asked for after it run. */
+export const CALL_LINKS_TIMEOUT_MS = 5_000;
 
 /** What a call showed in the chat window: its package links, as cards, and its web links. */
 export type CallWindowLinks = { links: ChatPackageLink[]; webLinks: CallWebLink[] };
@@ -53,9 +55,11 @@ type CallLinkReads = { now: () => void; soon: () => void; stop: () => void };
 
 /**
  * One call's reads of its links, one at a time, so their answers show in the
- * order they were asked: a read asked for while one is under way follows it.
- * `soon` reads now, unless the last read began under 1.5 seconds ago, and
- * then once those 1.5 seconds pass. Nothing shows once it stopped.
+ * order they were asked: a read asked for while one is under way follows it,
+ * and one under way for 5 seconds is given up. `soon` reads now, unless the
+ * last read began under 1.5 seconds ago, and then once those 1.5 seconds
+ * pass, however the device's clock moves meanwhile. Nothing shows once it
+ * stopped, and stopping drops the read under way.
  */
 function callLinkReads(token: string, show: (update: (current: CallWindowLinks) => CallWindowLinks) => void): CallLinkReads {
   let stopped = false;
@@ -63,6 +67,7 @@ function callLinkReads(token: string, show: (update: (current: CallWindowLinks) 
   let again = false;
   let lastRead = Number.NEGATIVE_INFINITY;
   let later: number | undefined;
+  let inFlight: AbortController | undefined;
   const read = async () => {
     if (stopped) return;
     if (reading) {
@@ -71,8 +76,11 @@ function callLinkReads(token: string, show: (update: (current: CallWindowLinks) 
     }
     reading = true;
     lastRead = Date.now();
+    const controller = new AbortController();
+    inFlight = controller;
+    const giveUp = window.setTimeout(() => controller.abort(), CALL_LINKS_TIMEOUT_MS);
     try {
-      const response = await fetch(CALL_LINKS_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }), cache: "no-store" });
+      const response = await fetch(CALL_LINKS_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }), cache: "no-store", signal: controller.signal });
       if (response.ok && !stopped) {
         const body: unknown = await response.json();
         const links = readCallPackageLinks(body, window.location.origin);
@@ -81,8 +89,10 @@ function callLinkReads(token: string, show: (update: (current: CallWindowLinks) 
         if (!stopped && (links || webLinks)) show((current) => ({ links: links ?? current.links, webLinks: webLinks ?? current.webLinks }));
       }
     } catch {
-      // The next read tries again; the links shown stay.
+      // Failed or given up: the next read tries again, and the links shown stay.
     } finally {
+      window.clearTimeout(giveUp);
+      inFlight = undefined;
       reading = false;
       if (again) {
         again = false;
@@ -94,7 +104,8 @@ function callLinkReads(token: string, show: (update: (current: CallWindowLinks) 
     now: () => void read(),
     soon: () => {
       if (stopped || later !== undefined) return;
-      const wait = lastRead + CALL_LINKS_SPEECH_MS - Date.now();
+      // A clock set back never makes the wait longer than 1.5 seconds.
+      const wait = Math.min(CALL_LINKS_SPEECH_MS, lastRead + CALL_LINKS_SPEECH_MS - Date.now());
       if (wait <= 0) return void read();
       later = window.setTimeout(() => {
         later = undefined;
@@ -104,6 +115,7 @@ function callLinkReads(token: string, show: (update: (current: CallWindowLinks) 
     stop: () => {
       stopped = true;
       if (later !== undefined) window.clearTimeout(later);
+      inFlight?.abort();
     },
   };
 }

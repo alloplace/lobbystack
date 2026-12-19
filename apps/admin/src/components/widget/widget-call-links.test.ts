@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CALL_LINKS_ENDPOINT, CALL_LINKS_POLL_MS, CALL_LINKS_SPEECH_MS, receptionistSpeech, useCallWindowLinks } from "./widget-call-links";
+import { CALL_LINKS_ENDPOINT, CALL_LINKS_POLL_MS, CALL_LINKS_SPEECH_MS, CALL_LINKS_TIMEOUT_MS, receptionistSpeech, useCallWindowLinks } from "./widget-call-links";
 
 afterEach(() => {
   cleanup();
@@ -67,7 +67,7 @@ describe("the links a call from the website chat shows in its window", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(result.current.webLinks).toEqual([{ label: "Sign-up page", url: "https://example.com/signup" }]);
 
-    // Her next words, within 1.5 seconds of that read, wait for them to pass: one read follows.
+    // The receptionist's next words, within 1.5 seconds of that read, wait for them to pass: one read follows.
     rerender({ receptionistSpeech: 30 });
     rerender({ receptionistSpeech: 45 });
     await act(async () => { await vi.advanceTimersByTimeAsync(CALL_LINKS_SPEECH_MS - 1); });
@@ -77,6 +77,47 @@ describe("the links a call from the website chat shows in its window", () => {
     // Silence reads nothing more until the 10 seconds pass.
     await act(async () => { await vi.advanceTimersByTimeAsync(CALL_LINKS_SPEECH_MS * 2); });
     expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  // One read at a time keeps the answers in order, so a request the network
+  // holds up mustn't hold up every read after it for the rest of the call.
+  it("gives up on a read after 5 seconds, so the read asked for meanwhile runs, and drops the one in flight when the call goes", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("The read was given up.", "AbortError")));
+    }));
+    vi.stubGlobal("fetch", fetch);
+    const { result, rerender, unmount } = renderHook((props: { receptionistSpeech: number }) => useCallWindowLinks({ linksToken: "token_1", live: true, backendAnswers: 0, ...props }), { initialProps: { receptionistSpeech: 0 } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    rerender({ receptionistSpeech: 12 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(CALL_LINKS_TIMEOUT_MS - 1); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fetch.mockImplementationOnce(async () => answer({ links: [], addresses: [{ label: "Sign-up page", url: "https://example.com/signup" }] }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(result.current.webLinks).toEqual([{ label: "Sign-up page", url: "https://example.com/signup" }]);
+
+    rerender({ receptionistSpeech: 30 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(CALL_LINKS_SPEECH_MS); });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    const inFlight = fetch.mock.calls[2]![1]!.signal!;
+    expect(inFlight.aborted).toBe(false);
+    unmount();
+    expect(inFlight.aborted).toBe(true);
+  });
+
+  it("waits at most 1.5 seconds for the next read when the device's clock goes back", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () => answer({ links: [], addresses: [] }));
+    vi.stubGlobal("fetch", fetch);
+    const { rerender } = renderHook((props: { receptionistSpeech: number }) => useCallWindowLinks({ linksToken: "token_1", live: true, backendAnswers: 0, ...props }), { initialProps: { receptionistSpeech: 0 } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() - 60_000);
+    rerender({ receptionistSpeech: 12 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(CALL_LINKS_SPEECH_MS); });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the answer of a read in flight when the backend answers meanwhile, then reads again", async () => {
