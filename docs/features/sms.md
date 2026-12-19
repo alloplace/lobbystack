@@ -1,33 +1,37 @@
 # Handle text messages
 
-Texts sent to a business's number land in the dashboard's **Messages**, and the team answers them by hand. The receptionist never answers a text; a design for letting it is on the [roadmap](../roadmap/sms-ai-replies.md). LobbyStack also sends texts of its own: alerts to the team, appointment confirmations and reminders, and verification codes. This page covers both directions, who a text comes from, and what the fork changed. Checked against `main` at `da1f548`; the opt-out words and the registrations against `develop/r3` at `3bf403f5`, on 2026-12-06.
+Texts sent to a business's number land in the dashboard's **Messages**, and the team answers them by hand. The receptionist never answers a text; a design for letting it is on the [roadmap](../roadmap/sms-ai-replies.md). LobbyStack also sends texts of its own: alerts to the team, appointment confirmations and reminders, and verification codes. This page covers both directions, who a text comes from, and what the fork changed. Checked against `main` at `da1f548`; the registrations against `develop/r3` at `3bf403f5`, on 2026-12-06; the opt-out words against `develop/sms`, on 2026-12-19, with fork PR #329.
 
 ## Receive texts
 
 1. Twilio posts each incoming text to the admin's `/api/webhooks/twilio/sms`. The route checks Twilio's signature against `TWILIO_SMS_WEBHOOK_URL` and finds the business by the number the text was sent to.
 2. `receiveInboundSms` (`packages/domain/src/server/sms.ts`) saves it in the contact's `sms` conversation and queues an alert for the team. Since fork PR #108, a text in a conversation the team archived puts it back in the **Messages** list ([archiving](messages.md#know-what-brings-one-back-by-itself)).
-3. `STOP` opts the contact out of texts, and `HELP` and `START` get fixed replies. The `HELP` reply carries the brand's name, contact address and website, so a deployment without a brand file sends the original project's ([branding](../branding.md)).
+3. `STOP` and the other [opt-out words](#know-the-opt-out-words) opt the contact out of texts, and `HELP` and `START` get fixed replies, as do `AIDE` and `ARRÊT`, their French forms. The `HELP` reply carries the brand's name, contact address and website, so a deployment without a brand file sends the original project's ([branding](../branding.md)).
 
 AI replies to texts are left out on purpose: `ai_sms` is a restricted capability in `packages/shared/src/product-capabilities.ts`, and the parity check refuses code that adds one. Adding them would need an `sms` channel in the agent core, a worker job, the **Take over** switch for text threads, a usage cap and, for US local numbers, A2P 10DLC registration. The design of 2026-12-06, [let the receptionist answer texts](../roadmap/sms-ai-replies.md), covers each of these behind two switches that are off by default, and waits on the maintainer's decisions.
 
 ## Know the opt-out words
 
-LobbyStack reads a text as a keyword only when it is the whole text, with everything but letters and digits taken out and the rest upper-cased (`normalizeSmsKeyword` in `packages/domain/src/server/sms.ts`):
+LobbyStack reads a text as a keyword only when it is the whole text. Accents are folded, everything but letters and digits is taken out, and the rest is upper-cased, so "Opt out", "opt-out" and `OPTOUT` are one word, and so are "Arrêt !" and `ARRET` (`normalizeSmsKeyword` in `packages/domain/src/server/sms.ts`). Since fork PR #329, phase 0 of [letting the receptionist answer texts](../roadmap/sms-ai-replies.md#follow-the-plan), on `develop/sms`:
 
-- `STOP`, `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT` and `CANCEL` opt the contact out of this business's texts.
+- `STOP`, `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE`, `OPTOUT` and `ARRÊT` opt the contact out of this business's texts. Those are the FCC's seven words, in force since 2026-11-25, Twilio's `STOPALL`, and the French STOP that Canadian texters use.
 - `START`, `UNSTOP` and `SUBSCRIBE` opt them back in, with a reply.
-- `HELP` gets the brand's reply.
+- `HELP` gets the brand's reply, and `AIDE`, the French HELP, gets it in French.
 
-Twilio's own handling runs on every long code as well. It knows the same words plus `REVOKE` and `OPTOUT`, answers STOP, START and HELP itself, and refuses any later text to someone who sent a stop word, with error 21610.
+Twilio's own handling runs on every long code as well. It knows the English stop words, answers STOP, START and HELP itself, and refuses any later text to someone who sent a stop word, with error 21610. It knows neither `ARRÊT` nor `AIDE`, so LobbyStack answers them itself:
 
-A study on 2026-12-06 found four gaps ([catch every opt-out](../research/sms-ai-replies-rules.md#catch-every-opt-out)):
+- **`ARRÊT`** gets one confirmation in French, "Vous ne recevrez plus de textos de ce numéro. Répondez START pour les recevoir de nouveau.", only when it opts the contact out. A second `ARRÊT`, an `ARRÊT` after `STOP` and one from a blocked contact get none. LobbyStack's own checks then hold every later text, since Twilio doesn't.
+- **`AIDE`** gets the help reply in French, with the same address and website.
 
-- **`REVOKE` and `OPTOUT`:** Twilio blocks the texter, but LobbyStack doesn't mark them opted out, so **Messages** still offers replies, and each fails with 21610.
-- **"Opt out" with a space, and "Stop please":** LobbyStack reads "opt out" as `OPTOUT`, which isn't on its list, and Twilio catches neither. The FCC's rule in force since 2026-11-25 names "revoke" and "opt out", and asks for any reasonable request to be honoured within 10 business days.
-- **French:** `ARRÊT` loses its accented letter and reads `ARRT`, so neither it nor `AIDE` is a keyword. Twilio asks for STOP and HELP in the texter's language in Canada.
-- **Two replies:** a texter who sends HELP or START most likely gets Twilio's reply and LobbyStack's (not tried on a deployment).
+Both French replies spell `ARRET` without its accent and avoid letters such as `ê`, so they stay in the cheaper GSM-7 encoding, like the English ones. The shared sender reads the same words: `ARRÊT` there opts the phone out at every business that has it, with the same single confirmation, and `AIDE` gets the shared sender's help reply in French.
 
-Phase 0 of [letting the receptionist answer texts](../roadmap/sms-ai-replies.md#follow-the-plan) adds the missing words for every business, with accents folded before matching. Only a Messaging Service with Twilio's Advanced Opt-Out, in its phase 3, would leave one reply.
+A study on 2026-12-06 found four gaps ([catch every opt-out](../research/sms-ai-replies-rules.md#catch-every-opt-out)). Fork PR #329 closed three:
+
+- **`REVOKE` and `OPTOUT`:** Twilio blocked the texter, but LobbyStack didn't mark them opted out, so **Messages** still offered replies, and each failed with 21610.
+- **"Opt out" with a space:** LobbyStack read it as `OPTOUT`, which wasn't on its list.
+- **French:** `ARRÊT` lost its accented letter and read `ARRT`, so neither it nor `AIDE` was a keyword. Twilio asks for STOP and HELP in the texter's language in Canada.
+
+One is left. A texter who sends HELP or START most likely gets Twilio's reply and LobbyStack's (not tried on a deployment); only a Messaging Service with Twilio's Advanced Opt-Out, in phase 3, would leave one reply. A sentence such as "Please stop texting me" is no keyword either, because words like "stop" come in ordinary texts too ("Can you stop by?"). The team sees it in **Messages** and can block the contact from its page.
 
 ## Know what happens when a text can't be handled
 

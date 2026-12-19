@@ -1,6 +1,6 @@
 # Design the receptionist's replies to texts
 
-This is the technical design for letting a business's receptionist answer the texts people send to its number. It was written on 2026-12-06 at the maintainer's request and kept on the branch `develop/SMS` with no code. [Let the receptionist answer texts](sms-ai-replies.md) is the short version, with the plan and the decisions it waits on, and [the rules for AI replies to texts](../research/sms-ai-replies-rules.md) has the research on carriers, consent, opt-outs, privacy and cost behind it. Checked against `develop/r3` at `3bf403f5`, and read through once by a reviewer as a builder would, whose findings are folded in. Checked again on 2026-12-13 against `develop/autoresponder` at `9a99c5e2`, which is to become the next `develop/r3`; [what it changes](#know-what-the-next-r3-changes) is folded in too.
+This is the technical design for letting a business's receptionist answer the texts people send to its number. It was written on 2026-12-06 at the maintainer's request and kept on the branch `develop/SMS` with no code, then brought to `develop/sms` on 2026-12-19 to be built. [Let the receptionist answer texts](sms-ai-replies.md) is the short version, with the plan and the decisions it waits on, and [the rules for AI replies to texts](../research/sms-ai-replies-rules.md) has the research on carriers, consent, opt-outs, privacy and cost behind it. Checked against `develop/r3` at `3bf403f5`, and read through once by a reviewer as a builder would, whose findings are folded in. Checked again on 2026-12-13 against `develop/autoresponder` at `9a99c5e2`, which is to become the next `develop/r3`; [what it changes](#know-what-the-next-r3-changes) is folded in too. Checked a third time on 2026-12-19 against `develop/locations` at `82c649ad`, and built from that day on `develop/sms`: [what that changes](#know-what-develop-locations-changes) wins over the rest of this page.
 
 Everything here is off until a deployment and then a business switch it on, and with either switch off every text is handled exactly as today. [Keep everything that works today](#keep-everything-that-works-today) lists each behaviour and the test that proves it.
 
@@ -63,6 +63,27 @@ On 2026-12-13 the design was read again against `develop/autoresponder` at `9a99
 | **Migrations end at `0173_info_package_chat_links.sql`,** and the worker's `JobModule` takes the job's `execution` as a third argument | Nothing | The migration is `0174_text_replies.sql`, and `runTextReplyJob` takes `execution` as the other modules do |
 
 The design's docs clash with `develop/autoresponder` only in `docs/roadmap/README.md`, where both add a row in the same place; a merge keeps both rows.
+
+## Know what develop/locations changes
+
+On 2026-12-19 the design was read again against `develop/locations` at `82c649ad`, which holds `develop/autoresponder`'s merge into `develop/r3` and the locations pull requests #315 to #327, and the maintainer answered its decisions the same day ([what was decided](sms-ai-replies.md#know-what-was-decided)). It is built on `develop/sms`, made from `develop/locations` at `add8c8ff`. The flow, the rules and the limits hold. Where the rest of this page and the rows below differ, the rows win:
+
+| Area | On `develop/locations` | What the build does |
+| --- | --- | --- |
+| Where settings and records live | `packages/db/src/schema/index.ts` is at 2,674 of its 2,675 lines. `0174` and `0175` are info packages, the last migration is `0184`, `0177` is never used, and the prefill study earmarks `0185` | Two tables in a schema module of their own, through `featureTables.ts`: `text_reply_settings` (the mode) and `text_reply_runs` (one row per inbound text, unique on it, in place of `messages.answers_message_id`); migration `0185` or `0186`, rechecked when it is built |
+| When it answers | | Off or always ([decision 3](sms-ai-replies.md#know-what-was-decided)); there is no `outside_hours` mode, so row 3 of the job's checks goes |
+| Caps | | 20 replies per conversation an hour and 50 a day, 300 per business a day ([decision 14](sms-ai-replies.md#know-what-was-decided)) |
+| Agent channel | Still `voice`, `web_voice` and `web_chat` (`tools.ts:44`); `voice = channel !== "web_chat"` (`instructions.ts:181`) would give texts the call's rules | Each channel check made explicit; texts get their own rules and read the receptionist's **SMS instructions** |
+| Text tools | `createReceptionistTools` is at 450 of its 450 lines | `optOutOfTexts` and `passToTeam` from a module of their own, after the appointment-change tools move out |
+| Receptionists | Numbers point at a receptionist, with own hours (`0182`), a stored view each (`0183`), paused or archived listings, and a receptionist search that links only in chat (`receptionistSearch.ts:97`) | The job answers as the conversation's receptionist, with the number's own receptionist passed as calls do; texts get other listings' page addresses |
+| Links | Chat links are Markdown (`CHAT_LINKS`, `instructions.ts:76`), knowledge passages carry web addresses (#310), and call windows show links (#326) | A plain-address rule for texts; `toSmsText` also keeps knowledge addresses from tool results and the deployment's `/d/` and profile pages |
+| Text confirmations | Every channel but calls is told texts can only be set up on a phone call (`instructions.ts:228`) | On texts the reply itself confirms; reminder texts still wait for the consent question in phase 2 |
+| Team take-over | Still chat only (`conversations.ts:265`); the 10-minute quiet window is a constant (`widgetLiveChat.ts:23`) | The quiet window becomes an argument: 12 hours for texts |
+| Messages for staff | `takeMessageForStaff` writes into the visitor's thread only for chat (`receptionistActions.ts:368`) | Texts are treated like chat |
+| Info packages | Offered on every channel; a text would be logged as a call (`infoPackages.ts:353`); deliveries accept only `call`, `chat` and `dashboard` (migration `0168`) | Off on texts in phase 1; a text channel and its migration in phase 2 |
+| Billing and records | `billing.ai_sms` and `compliance.twilio_a2p` are excluded in `docs/validation/replacement-parity.json`; AI cost records skip operations named `sms.` (`productEvents.ts:149`); the domain's `billing.ts` is at 1,500 of 1,500 lines | An allowance of its own on the `ai_sms_segments` usage kind ([decision 4](sms-ai-replies.md#know-what-was-decided)), in a new module; the AI operation is named `text.reply` |
+| Opt-out words | `REVOKE`, `OPTOUT`, "opt out", `ARRÊT` and `AIDE` were missing on every branch | Built first, as phase 0 (fork PR #329, [the words](../features/sms.md#know-the-opt-out-words)) |
+| Size budgets elsewhere | `handlers.ts` at 1,327 of 1,350 lines (`dispatchJob` 797 of 800), the chat route's `answerChat` 222 of 225, the v1 operations 2,412 of 2,425 | New jobs through `jobModules.ts`; v1 endpoints in a resource module of their own |
 
 ## Weigh the approaches
 

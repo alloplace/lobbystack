@@ -27,7 +27,7 @@ Sur LobbyStack cloud, une entreprise qui n'a pas encore choisi de numéro envoie
 
 Un numéro sans frais peut seulement envoyer des textos aux numéros des États-Unis et du Canada. Quand vos textos viennent d'un tel numéro, le réceptionniste IA ne propose pas de textos aux appelants qui ont un autre numéro.
 
-Quand un client envoie un texto à votre numéro d'entreprise, LobbyStack enregistre le message dans **Messages** et alerte votre équipe. L'IA ne répond pas, mais votre équipe peut répondre depuis **Messages**. `STOP` et `HELP` reçoivent des réponses fixes. Le numéro sans frais partagé ne tient aucune conversation et répond seulement à `STOP`, `START` et `HELP`.
+Quand un client envoie un texto à votre numéro d'entreprise, LobbyStack enregistre le message dans **Messages** et alerte votre équipe. L'IA ne répond pas, mais votre équipe peut répondre depuis **Messages**. `STOP` et les autres mots de désabonnement arrêtent les textos de votre entreprise, et `HELP` et `START` reçoivent des réponses fixes. LobbyStack lit aussi `ARRÊT` et `AIDE`, le `STOP` et le `HELP` en français, et y répond en français. Le numéro sans frais partagé ne tient aucune conversation et répond seulement à ces mots.
 
 ## Modèle de consentement
 
@@ -93,7 +93,9 @@ Un client qui répond `START` ou `SUBSCRIBE` peut de nouveau recevoir des textos
 
 Un client qui répond `STOP` à votre numéro d'entreprise se désabonne seulement des textos de votre entreprise. `START` à ce numéro le réabonne.
 
-Les destinataires peuvent répondre `HELP` pour obtenir les coordonnées du support.
+LobbyStack lit une réponse comme un mot-clé seulement quand elle forme tout le texto. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` et `OPTOUT` (ou « opt out ») agissent comme `STOP`. `ARRÊT` aussi : LobbyStack le confirme une fois, en français, puisque Twilio n'y répond pas.
+
+Les destinataires peuvent répondre `HELP` pour obtenir les coordonnées du support, ou `AIDE` pour les recevoir en français.
 
 Pour obtenir de l'aide, écrivez à [hello@lobbystack.com](mailto:hello@lobbystack.com) ou consultez [https://lobbystack.com](https://lobbystack.com).
 
