@@ -107,6 +107,14 @@ async function seedBusiness(tx: DatabaseTransaction) {
     async replies(conversationId: string) {
       return await tx.select({ status: messages.status, providerStatus: messages.providerStatus }).from(messages).where(and(eq(messages.businessId, businessId), eq(messages.conversationId, conversationId), eq(messages.direction, "outbound")));
     },
+    /** The fixed replies queued in a conversation, oldest first, with their text. */
+    async keywordReplies(conversationId: string) {
+      return await tx.select({ id: messages.id, body: messages.body }).from(messages).where(and(eq(messages.businessId, businessId), eq(messages.conversationId, conversationId), eq(messages.direction, "outbound"), eq(messages.providerStatus, "compliance_reply"))).orderBy(messages.createdAt);
+    },
+    /** The "New message needs a reply" alerts queued for the team. */
+    async newTextAlerts() {
+      return await tx.select({ eventKey: operatorNotificationDeliveries.eventKey }).from(operatorNotificationDeliveries).where(and(eq(operatorNotificationDeliveries.businessId, businessId), eq(operatorNotificationDeliveries.eventKind, "pausedSms")));
+    },
     async realtime(messageId: string) {
       return (await tx.select({ payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.topic, "realtime.publish"), eq(outboxMessages.aggregateId, messageId)))).map((row) => row.payload.type);
     },
@@ -185,6 +193,58 @@ describe.skipIf(!testUrl)("replies to customer texts", () => {
       // A failed text stays failed: another run of the send changes nothing.
       await shop.fail(messageId, { rejected: 21610 });
       expect(await shop.replies(conversationId)).toEqual([{ status: "failed", providerStatus: "held:opted_out" }]);
+    });
+  });
+});
+
+describe.skipIf(!testUrl)("opt-out and help words", () => {
+  it("opts out a customer who texts REVOKE or OPT OUT, with no reply of its own and no alert", async () => {
+    await rollbackTest(async (shop) => {
+      for (const word of ["REVOKE", "opt out"]) {
+        const customer = phone();
+        const conversationId = await shop.text(customer, word);
+        expect((await shop.contactOf(customer)).smsConsentStatus, word).toBe("opted_out");
+        // Twilio blocks and confirms its own English words.
+        expect(await shop.keywordReplies(conversationId), word).toEqual([]);
+      }
+      expect(await shop.newTextAlerts()).toEqual([]);
+    });
+  });
+
+  it("opts out a customer who texts ARRÊT and confirms it once, in French, though they no longer get texts", async () => {
+    await rollbackTest(async (shop) => {
+      const customer = phone();
+      const conversationId = await shop.text(customer, "Arrêt");
+      expect((await shop.contactOf(customer)).smsConsentStatus).toBe("opted_out");
+      const [confirmation] = await shop.keywordReplies(conversationId);
+      expect(confirmation?.body).toContain(" : Vous ne recevrez plus de textos de ce numéro.");
+      expect(await shop.send(confirmation!.id)).toMatchObject({ ok: true, to: customer });
+      // A team reply still can't reach them.
+      await expect(shop.write(conversationId)).rejects.toMatchObject({ code: "sms_opted_out" });
+      // A second ARRÊT changes nothing and gets no second confirmation.
+      await shop.text(customer, "ARRET");
+      expect(await shop.keywordReplies(conversationId)).toHaveLength(1);
+      expect(await shop.newTextAlerts()).toEqual([]);
+
+      // Nor does ARRÊT after STOP, which Twilio already confirmed.
+      const stopped = phone();
+      const stoppedConversation = await shop.text(stopped, "STOP");
+      await shop.text(stopped, "ARRÊT");
+      expect(await shop.keywordReplies(stoppedConversation)).toEqual([]);
+    });
+  });
+
+  it("answers AIDE with the help reply in French, and sends a blocked contact no confirmation", async () => {
+    await rollbackTest(async (shop) => {
+      const customer = phone();
+      const conversationId = await shop.text(customer, "aide");
+      expect((await shop.keywordReplies(conversationId)).map((reply) => reply.body)).toEqual([expect.stringContaining("Pour de l'aide")]);
+
+      const blocked = phone();
+      const blockedConversation = await shop.text(blocked, "Is the condo still available?");
+      await shop.block(blocked);
+      await shop.text(blocked, "ARRET");
+      expect(await shop.keywordReplies(blockedConversation)).toEqual([]);
     });
   });
 });

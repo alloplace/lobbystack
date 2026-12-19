@@ -1,14 +1,37 @@
 # Handle text messages
 
-Texts sent to a business's number land in the dashboard's **Messages**, and the team answers them by hand. The receptionist never answers a text. LobbyStack also sends texts of its own: alerts to the team, appointment confirmations and reminders, and verification codes. This page covers both directions, who a text comes from, and what the fork changed. Checked against `main` at `da1f548`.
+Texts sent to a business's number land in the dashboard's **Messages**, and the team answers them by hand. The receptionist never answers a text; a design for letting it is on the [roadmap](../roadmap/sms-ai-replies.md). LobbyStack also sends texts of its own: alerts to the team, appointment confirmations and reminders, and verification codes. This page covers both directions, who a text comes from, and what the fork changed. Checked against `main` at `da1f548`; the registrations against `develop/r3` at `3bf403f5`, on 2026-12-06; the opt-out words against `develop/sms`, on 2026-12-19, with fork PR #329.
 
 ## Receive texts
 
 1. Twilio posts each incoming text to the admin's `/api/webhooks/twilio/sms`. The route checks Twilio's signature against `TWILIO_SMS_WEBHOOK_URL` and finds the business by the number the text was sent to.
 2. `receiveInboundSms` (`packages/domain/src/server/sms.ts`) saves it in the contact's `sms` conversation and queues an alert for the team. Since fork PR #108, a text in a conversation the team archived puts it back in the **Messages** list ([archiving](messages.md#know-what-brings-one-back-by-itself)).
-3. `STOP` opts the contact out of texts, and `HELP` and `START` get fixed replies. The `HELP` reply carries the brand's name, contact address and website, so a deployment without a brand file sends the original project's ([branding](../branding.md)).
+3. `STOP` and the other [opt-out words](#know-the-opt-out-words) opt the contact out of texts, and `HELP` and `START` get fixed replies, as do `AIDE` and `ARRÊT`, their French forms. The `HELP` reply carries the brand's name, contact address and website, so a deployment without a brand file sends the original project's ([branding](../branding.md)).
 
-AI replies to texts are left out on purpose: `ai_sms` is a restricted capability in `packages/shared/src/product-capabilities.ts`, and the parity check refuses code that adds one. Adding them would need an `sms` channel in the agent core, a worker job, the **Take over** switch for text threads, a usage cap and, for US local numbers, A2P 10DLC registration.
+AI replies to texts are left out on purpose: `ai_sms` is a restricted capability in `packages/shared/src/product-capabilities.ts`, and the parity check refuses code that adds one. Adding them would need an `sms` channel in the agent core, a worker job, the **Take over** switch for text threads, a usage cap and, for US local numbers, A2P 10DLC registration. The design of 2026-12-06, [let the receptionist answer texts](../roadmap/sms-ai-replies.md), covers each of these behind two switches that are off by default, and waits on the maintainer's decisions.
+
+## Know the opt-out words
+
+LobbyStack reads a text as a keyword only when it is the whole text. Accents are folded, everything but letters and digits is taken out, and the rest is upper-cased, so "Opt out", "opt-out" and `OPTOUT` are one word, and so are "Arrêt !" and `ARRET` (`normalizeSmsKeyword` in `packages/domain/src/server/sms.ts`). Since fork PR #329, phase 0 of [letting the receptionist answer texts](../roadmap/sms-ai-replies.md#follow-the-plan), on `develop/sms`:
+
+- `STOP`, `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE`, `OPTOUT` and `ARRÊT` opt the contact out of this business's texts. Those are the FCC's seven words, in force since 2026-11-25, Twilio's `STOPALL`, and the French STOP that Canadian texters use.
+- `START`, `UNSTOP` and `SUBSCRIBE` opt them back in, with a reply.
+- `HELP` gets the brand's reply, and `AIDE`, the French HELP, gets it in French.
+
+Twilio's own handling runs on every long code as well. It knows the English stop words, answers STOP, START and HELP itself, and refuses any later text to someone who sent a stop word, with error 21610. It knows neither `ARRÊT` nor `AIDE`, so LobbyStack answers them itself:
+
+- **`ARRÊT`** gets one confirmation in French, "Vous ne recevrez plus de textos de ce numéro. Répondez START pour les recevoir de nouveau.", only when it opts the contact out. A second `ARRÊT`, an `ARRÊT` after `STOP` and one from a blocked contact get none. LobbyStack's own checks then hold every later text, since Twilio doesn't.
+- **`AIDE`** gets the help reply in French, with the same address and website.
+
+Both French replies spell `ARRET` without its accent and avoid letters such as `ê`, so they stay in the cheaper GSM-7 encoding, like the English ones. The shared sender reads the same words: `ARRÊT` there opts the phone out at every business that has it, with the same single confirmation, and `AIDE` gets the shared sender's help reply in French.
+
+A study on 2026-12-06 found four gaps ([catch every opt-out](../research/sms-ai-replies-rules.md#catch-every-opt-out)). Fork PR #329 closed three:
+
+- **`REVOKE` and `OPTOUT`:** Twilio blocked the texter, but LobbyStack didn't mark them opted out, so **Messages** still offered replies, and each failed with 21610.
+- **"Opt out" with a space:** LobbyStack read it as `OPTOUT`, which wasn't on its list.
+- **French:** `ARRÊT` lost its accented letter and read `ARRT`, so neither it nor `AIDE` was a keyword. Twilio asks for STOP and HELP in the texter's language in Canada.
+
+One is left. A texter who sends HELP or START most likely gets Twilio's reply and LobbyStack's (not tried on a deployment); only a Messaging Service with Twilio's Advanced Opt-Out, in phase 3, would leave one reply. A sentence such as "Please stop texting me" is no keyword either, because words like "stop" come in ordinary texts too ("Can you stop by?"). The team sees it in **Messages** and can block the contact from its page.
 
 ## Know what happens when a text can't be handled
 
@@ -44,6 +67,8 @@ A text can still be held back, or fail, and Messages shows why (`packages/shared
 
 A Twilio toll-free number can only text numbers in the US and Canada.
 
+**Messages** only replies: the team texts someone only from a conversation already there, one at a time, and nothing in **Messages** or **Contacts** texts a contact first, alone or in a list. Neither the v1 API nor the CLI sends a text. [Send texts to a list of contacts](../roadmap/sms-contact-lists.md) sketches how a business could, with the consent each kind of text needs.
+
 ## Know who a text comes from
 
 Since fork PR #55, `resolveSmsSender` (`packages/domain/src/server/smsSender.ts`) picks the sender for every text LobbyStack sends, alerts and appointment texts included:
@@ -54,7 +79,9 @@ Since fork PR #55, `resolveSmsSender` (`packages/domain/src/server/smsSender.ts`
 
 Before #55, a cloud business always texted from the shared sender and a self-hosted one from its own number, with no fallback. Migration `0107` refreshes each business's saved context snapshot so the receptionist knows its texting number.
 
-Without the `TWILIO_ALERT_*` account variables, the worker sends through the main `TWILIO_ACCOUNT_SID` account. US numbers that text US phones need A2P 10DLC registration; a Canadian number texting Canadian phones needs none.
+Without the `TWILIO_ALERT_*` account variables, the worker sends through the main `TWILIO_ACCOUNT_SID` account. US numbers that text US phones need A2P 10DLC registration, and so do Canadian numbers that text US phones.
+
+A Canadian number texting Canadian phones needed no registration until September 2026. Twilio's help pages of 2026-09-11 describe a Canadian registration for 10-digit long codes, separate from the US one: a **Canada 10DLC registration** task on each Canadian number's checklist under **Numbers & senders** in Twilio's console, which needs the number's approved compliance profile first. No enforcement date was published on 2026-12-06, so check each Canadian number now: once it's enforced, alerts, appointment texts and replies from **Messages** sent from an unregistered number may not arrive ([Canada's new registration](../research/sms-ai-replies-rules.md#know-canadas-new-long-code-registration)).
 
 ## Record what each text cost
 

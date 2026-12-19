@@ -13,7 +13,7 @@ import type { SmsConsentAnswer } from "./contactSmsConsent";
 import { refreshBusinessSnapshot } from "./knowledge";
 import { CANCELLATION_CONFIRMATION, defaultOperatorNotificationEventPreferences, queueOperatorAlert, resolveNotificationDelivery } from "./notifications";
 import { createAppointmentForApi } from "./publicApi/operations";
-import { receiveSharedSenderSms, sharedSenderHelpReply, sharedSenderStartReply } from "./sms";
+import { receiveSharedSenderSms, sharedSenderHelpReply, sharedSenderHelpReplyFrench, sharedSenderStartReply, smsStopReplyFrench } from "./sms";
 
 // A test that names the deployment gives it the AlloPlace brand file.
 const brand = vi.hoisted(() => ({ appBaseUrl: null as string | null }));
@@ -316,6 +316,27 @@ describe.skipIf(!client)("STOP and START to the shared sender", () => {
       expect(await textShared(tx, customer, "help")).toEqual({ reply: sharedSenderHelpReply("AlloPlace"), contactsChanged: 0 });
       expect(await textShared(tx, customer, "Can I move my appointment?")).toEqual({ reply: null, contactsChanged: 0 });
       expect(await business.consent(customer)).toMatchObject({ status: "subscribed" });
+    });
+  });
+
+  it("takes ARRÊT as STOP at every business, confirming it once in French, and answers AIDE in French", async () => {
+    brand.appBaseUrl = "https://demo.alloplace.com";
+    await rollbackTest(async (tx) => {
+      const customer = phone();
+      const first = await seed(tx, { selfHosted: false, ownNumber: false });
+      const second = await seed(tx, { selfHosted: false, ownNumber: false });
+      await first.book(customer, "agreed");
+      await second.book(customer, "agreed");
+      expect(await textShared(tx, customer, "aide")).toEqual({ reply: sharedSenderHelpReplyFrench("AlloPlace"), contactsChanged: 0 });
+      // Twilio knows only the English words, so the confirmation is LobbyStack's.
+      expect(await textShared(tx, customer, "Arrêt")).toEqual({ reply: smsStopReplyFrench("AlloPlace"), contactsChanged: 2 });
+      for (const business of [first, second]) expect(await business.consent(customer)).toMatchObject({ status: "opted_out", source: "shared_sender:ARRET" });
+      expect(await textShared(tx, customer, "ARRET")).toEqual({ reply: null, contactsChanged: 0 });
+      // START brings both back, as after STOP.
+      expect(await textShared(tx, customer, "START")).toEqual({ reply: sharedSenderStartReply("AlloPlace"), contactsChanged: 2 });
+      expect(await first.consent(customer)).toMatchObject({ status: "subscribed", source: "shared_sender:START" });
+      // A phone no business has still gets the one confirmation.
+      expect(await textShared(tx, phone(), "ARRÊT")).toEqual({ reply: smsStopReplyFrench("AlloPlace"), contactsChanged: 0 });
     });
   });
 

@@ -41,7 +41,7 @@ LobbyStack answers inbound calls with a natural voice agent trained on your busi
 
 ### 💬 Text messages
 
-LobbyStack saves texts sent to your business number and alerts your team. You read the thread and reply by hand from the dashboard. The AI doesn't answer texts; STOP and HELP get fixed replies.
+LobbyStack saves texts sent to your business number and alerts your team. You read the thread and reply by hand from the dashboard. The AI doesn't answer texts; STOP and the other opt-out words stop them, HELP and START get fixed replies, and ARRÊT and AIDE, their French forms, are answered in French.
 
 ### 📅 Appointment scheduling
 

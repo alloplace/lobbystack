@@ -27,7 +27,7 @@ On LobbyStack cloud, a business that hasn't picked a number yet texts from one t
 
 A toll-free number can text only numbers in the United States and Canada. When your texts come from one, the AI receptionist doesn't offer texts to callers with other numbers.
 
-When a customer texts your business number, LobbyStack saves the message in **Messages** and alerts your team. The AI doesn't reply, but your team can reply from **Messages**. `STOP` and `HELP` get fixed replies. The shared toll-free number takes no conversations and answers only `STOP`, `START`, and `HELP`.
+When a customer texts your business number, LobbyStack saves the message in **Messages** and alerts your team. The AI doesn't reply, but your team can reply from **Messages**. `STOP` and the other opt-out words stop your business's texts, and `HELP` and `START` get fixed replies. LobbyStack also reads `ARRÊT` and `AIDE`, the French `STOP` and `HELP`, and answers them in French. The shared toll-free number takes no conversations and answers only these words.
 
 ## Consent model
 
@@ -93,7 +93,9 @@ A customer who replies `START` or `SUBSCRIBE` can get texts again. Each business
 
 A customer who replies `STOP` to your business number opts out of your business's texts only. `START` to that number subscribes them again.
 
-Recipients can reply `HELP` for support information.
+LobbyStack reads a reply as a keyword only when it is the whole text. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` and `OPTOUT` (or "opt out") work like `STOP`. So does `ARRÊT`, the French `STOP`, which LobbyStack confirms once, in French, since Twilio doesn't answer it.
+
+Recipients can reply `HELP` for support information, or `AIDE` for the same in French.
 
 For help, contact [hello@lobbystack.com](mailto:hello@lobbystack.com) or visit [https://lobbystack.com](https://lobbystack.com).
 

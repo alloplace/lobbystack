@@ -22,9 +22,9 @@ The same inbox holds website chats and messages the assistant took on calls, suc
 
 ## What do STOP, START and HELP do?
 
-A person who texts STOP gets no more texts from your business until they text START. A text that is only UNSUBSCRIBE, END, QUIT, CANCEL or STOPALL works like STOP, and one that is only UNSTOP or SUBSCRIBE works like START. So someone who texts just the word Cancel also stops getting texts. A person who texts HELP or START gets a standard automatic reply, which shows in the thread.
+A person who texts STOP gets no more texts from your business until they text START. A text that is only UNSUBSCRIBE, END, QUIT, CANCEL, REVOKE, OPT OUT, STOPALL or ARRÊT, the French STOP, works like STOP, and one that is only UNSTOP or SUBSCRIBE works like START. So someone who texts just the word Cancel also stops getting texts. A person who texts HELP or START gets a standard automatic reply, which shows in the thread. AIDE, the French HELP, gets the help reply in French, and ARRÊT gets one reply in French saying no more texts will come.
 
-Also asked as: a buyer replied STOP, unsubscribe from texts, opt out of texts, opt back in.
+Also asked as: a buyer replied STOP, unsubscribe from texts, opt out of texts, opt back in, ARRÊT, AIDE, French STOP.
 
 ## How do I get alerts about new inquiries?
 

@@ -209,9 +209,11 @@ Calls work as soon as a number is bought. Texting needs a registration that take
        | Standard | A business tax number and more texts | $46 once, then $10 a month |
 
     3. **Campaign Registration**, once the first number is bought ([6.4](part-6-first-run.md#64-get-a-phone-number-and-make-the-first-calls)). It needs a Messaging Service with the number in its **Sender Pool**, and each number bought after that must be added there too, by hand ([7.21](part-7-operations.md#721-buy-change-and-release-numbers)). In that service's **Integration** settings, keep incoming messages on **Defer to sender's webhook**, as it starts: any other choice stops texts reaching LobbyStack. Twilio charges $15 to review a campaign and says review takes 10 to 15 days.
-       - The form asks for sample messages and for the replies people get to HELP and START. LobbyStack sends these replies itself, so register its wording, with your brand's name, contact email and website ([3.6](#36-your-brand)) filled in:
+       - The form asks for sample messages and for the replies people get to HELP and START. LobbyStack sends these replies itself, and answers AIDE and ARRÊT, the French HELP and STOP, in French, so register its wording, with your brand's name, contact email and website ([3.6](#36-your-brand)) filled in:
          - HELP: `<app name>: For help, contact <contact email> or visit <website>. Reply STOP to opt out.`
          - START: `<app name>: You are subscribed again. Reply HELP for help or STOP to opt out.`
+         - AIDE: `<app name> : Pour de l'aide, écrivez à <contact email> ou visitez <website>. Répondez ARRET pour ne plus recevoir de textos.`
+         - ARRÊT, which Twilio doesn't confirm itself: `<app name> : Vous ne recevrez plus de textos de ce numéro. Répondez START pour les recevoir de nouveau.`
        - The website must be live, and its privacy policy must say that mobile numbers aren't shared and that "Message and data rates may apply".
 15. **More than one business.** When your instance texts for other businesses, Twilio treats you as a software vendor (an ISV), and each business needs its own profile, brand and campaign. Read Twilio's "ISV A2P 10DLC Onboarding Overview" before a second business texts US phones.
 16. **Toll-free numbers** need Twilio's toll-free verification before they can text US or Canadian phones. The dashboard buys only local numbers; LobbyStack's API can also buy toll-free ones.
@@ -219,17 +221,19 @@ Calls work as soon as a number is bought. Texting needs a registration that take
 
 **Only if the instance sells plans: the shared number**
 
-On an instance that sells plans, cloud businesses send their appointment texts, change codes and team alerts from one number that belongs to the instance ([1.3](part-1-prepare.md#13-decide-these-before-any-data-exists)); replies typed in **Messages** still go from the business's own number, so steps 14 to 17 apply too (`packages/domain/src/server/sms.ts:235-237`). The original LobbyStack used a toll-free number that Twilio verified for account notifications (`mintlify/integrations/sms.mdx:22`), and these steps do the same.
+On an instance that sells plans, cloud businesses send their appointment texts, change codes and team alerts from one number that belongs to the instance ([1.3](part-1-prepare.md#13-decide-these-before-any-data-exists)); replies typed in **Messages** still go from the business's own number, so steps 14 to 17 apply too (`businessSmsNumber`, called from `packages/domain/src/server/sms.ts`). The original LobbyStack used a toll-free number that Twilio verified for account notifications (`mintlify/integrations/sms.mdx:22`), and these steps do the same.
 
 18. In this subaccount, buy one toll-free number that can send texts: **Phone Numbers** > **Manage** > **Buy a number** *(menu path not confirmed)*. A toll-free number texts only US and Canadian phones, so LobbyStack offers these texts only to those phones (`packages/shared/src/smsReach.ts:2-8`).
-19. Send the number for Twilio's toll-free verification, under your own business, with account notifications as the use case *(menu path and field names not confirmed)*. Describe how people agree to texts from the "Consent model" section of `mintlify/integrations/sms.mdx`, and give these replies as sample messages, with your brand's name and contact email ([3.6](#36-your-brand)) filled in (`packages/domain/src/server/sms.ts:64-69`):
+19. Send the number for Twilio's toll-free verification, under your own business, with account notifications as the use case *(menu path and field names not confirmed)*. Describe how people agree to texts from the "Consent model" section of `mintlify/integrations/sms.mdx`, and give these replies as sample messages, with your brand's name and contact email ([3.6](#36-your-brand)) filled in (`sharedSenderHelpReply` and the replies beside it in `packages/domain/src/server/sms.ts`):
     - HELP: `<app name>: For help with an appointment, call the business you booked with. For anything else, email <contact email>. Reply STOP to opt out.`
     - START: `<app name>: You can get texts from this number again. Reply HELP for help or STOP to opt out.`
+    - AIDE: `<app name> : Pour de l'aide avec un rendez-vous, appelez l'entreprise qui l'a pris. Pour toute autre question, écrivez à <contact email>. Répondez ARRET pour ne plus recevoir de textos.`
+    - ARRÊT: `<app name> : Vous ne recevrez plus de textos de ce numéro. Répondez START pour les recevoir de nouveau.`
 
     Until Twilio verifies it, the number can't send texts.
 20. **After [4.7](part-4-test-environment.md#47-use-your-own-domain-optional):** open the number's settings, set **A message comes in** to **Webhook**, `https://<your address>/api/webhooks/twilio/sms`, **HTTP POST**, set **Primary handler fails** to the same, and save *(field names not confirmed)*. LobbyStack didn't buy this number, so it doesn't set these addresses itself, and it needs these texts to record STOP and START and to answer HELP. The second address gives a text whose first request fails one more try ([texts](../../features/sms.md#get-a-second-try-at-a-text)).
 
-The shared number answers only STOP, START and HELP; any other text to it gets no reply and isn't kept. A STOP to it stops texts from every business that has that phone as a contact (`packages/domain/src/server/sms.ts:72-85`).
+The shared number answers only STOP, START and HELP and their French forms, ARRÊT and AIDE; any other text to it gets no reply and isn't kept. A STOP or ARRÊT to it stops texts from every business that has that phone as a contact (`receiveSharedSenderSms` in `packages/domain/src/server/sms.ts`).
 
 **After [4.7](part-4-test-environment.md#47-use-your-own-domain-optional): nothing to do at Twilio for the business numbers**
 
