@@ -152,6 +152,8 @@ const CALL_ADDRESS = "The voice model takes the address: it has the caller spell
  * link unless the caller asks for an email. Empty when it offers none.
  */
 export function infoPackageGuidance(offer: ChatOffer): string {
+  // Texts offer no packages yet: a delivery records a call, a chat or the dashboard (migration 0168).
+  if (offer.channel === "sms") return "";
   const packages = offeredInfoPackages(offer);
   if (!packages.length) return "";
   if (offer.channel !== "web_chat") {
@@ -345,6 +347,7 @@ export function infoPackageQueuedText(packageName: string, to: string, spoken = 
  * request info_package.link_requested.
  */
 export function createInfoPackageTools(context: Pick<AgentToolContext, "domain" | "snapshot" | "channel" | "callId" | "conversationId" | "intakeOnly" | "surveyChat" | "infoPackages">): ToolSet {
+  if (context.channel === "sms") return {};
   const packages = offeredInfoPackages(context);
   const [first, ...rest] = packages.map((entry) => entry.name);
   if (first === undefined) return {};

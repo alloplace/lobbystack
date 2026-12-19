@@ -9,7 +9,7 @@ import {
   verifyCallerForChange,
   type SmsConsentOnFile,
 } from "@lobbystack/domain";
-import { normalizeAppointmentChangePolicy, type BookingMode } from "@lobbystack/shared";
+import { normalizeAppointmentChangePolicy, type AppointmentChangePolicy, type BookingMode } from "@lobbystack/shared";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 
@@ -22,6 +22,17 @@ import type { AgentToolContext } from "./tools";
 // the agent sees its tools in the same order.
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");
+
+/**
+ * Whether a text conversation can verify a change under the business's
+ * policy: only where the number and one fact about the appointment do. A
+ * keypad PIN needs a call, and a texted code can't be checked on a later
+ * text: each reply starts fresh, without the verification the code belongs
+ * to, and verifying again replaces it. Those changes go to the team.
+ */
+export function textsVerifyChanges(policy: AppointmentChangePolicy): boolean {
+  return policy.verificationMode === "phone_match_and_facts";
+}
 
 /** What createReceptionistTools works out once, for these tools to share. */
 export type AppointmentChangeShared = {
@@ -50,13 +61,15 @@ export function createAppointmentChangeTools(context: AgentToolContext, shared: 
   const tools: ToolSet = {};
 
   // Changing an appointment identifies the caller by their phone number, so it
-  // is only offered when the call itself carries a trusted number. A business
-  // that requires a keypad PIN also needs a call that can take one.
+  // is only offered when the call itself carries a trusted number, or a text
+  // came from it. A business that requires a keypad PIN also needs a call that
+  // can take one, and a text conversation can't check a code (textsVerifyChanges).
   const changePolicy = normalizeAppointmentChangePolicy(snapshot.appointmentChangePolicy);
   const callerPhone = context.callerPhone;
   const passcodeRequired = changePolicy.verificationMode === "passcode_required";
   const collectPasscode = context.callControl?.collectPasscode?.bind(context.callControl);
-  if (callerPhone && changePolicy.enabled && changePolicy.verificationMode !== "operator_only" && (!passcodeRequired || collectPasscode) && bookingMode !== "off") {
+  const verifiesHere = channel !== "sms" || textsVerifyChanges(changePolicy);
+  if (callerPhone && changePolicy.enabled && changePolicy.verificationMode !== "operator_only" && (!passcodeRequired || collectPasscode) && verifiesHere && bookingMode !== "off") {
     tools.lookupAppointmentForChange = tool({
       description: "Check whether this caller's number has upcoming appointments before cancelling or rescheduling. It does not reveal appointment details.",
       inputSchema: z.object({}),
@@ -94,7 +107,8 @@ export function createAppointmentChangeTools(context: AgentToolContext, shared: 
           return started ? { ok: true, waitingForKeypad: true } : { ok: false, reason: "The call can't take a PIN right now, so the change can't be verified." };
         },
       });
-    } else {
+    } else if (channel !== "sms") {
+      // A text verifies only where no code is asked for (textsVerifyChanges), so it never sends one.
       tools.sendAppointmentChangeOtp = tool({
         description: "Text the caller a one-time code when verifyAppointmentForChange says a code is required.",
         inputSchema: z.object({ verificationId: z.string() }),

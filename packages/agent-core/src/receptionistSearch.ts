@@ -12,8 +12,8 @@ import type { AgentToolContext } from "./tools";
 // the rest in the database when someone asks for one, by words in its name,
 // what it helps with, its address or its MLS® number, and where receptionists
 // are listings by a highest price and the fewest bedrooms and bathrooms
-// (domain's receptionistSearch.ts). A website chat gets each one's page link;
-// a call gets the names and places, which the caller can't click. GPT-Live
+// (domain's receptionistSearch.ts). A website chat and a text get each one's
+// page link; a call gets the names and places, which the caller can't click. GPT-Live
 // hands the search to the backend, whose capability line names it.
 
 type SearchView = Pick<BusinessContextSnapshot, "moreReceptionists" | "listing">;
@@ -61,8 +61,8 @@ const listingSearch = z.object({
 });
 const receptionistSearch = z.object({ query: z.string().min(1).max(500).describe(WORDS) });
 
-/** What the tool gives the model: each one found, with its link only in a chat, and how to go on (pageUrl: the business page's, only in a chat). */
-function searchResult(result: ReceptionistSearchResult, input: { chat: boolean; listings: boolean; pageUrl: string | undefined }) {
+/** What the tool gives the model: each one found, with its link only in a chat or a text (`links`), and how to go on (pageUrl: the business page's, only there). */
+function searchResult(result: ReceptionistSearchResult, input: { links: boolean; listings: boolean; pageUrl: string | undefined }) {
   const kind = input.listings ? "listing" : "receptionist";
   if (!result.receptionists.length) {
     return {
@@ -79,7 +79,7 @@ function searchResult(result: ReceptionistSearchResult, input: { chat: boolean; 
         ...(found.place ? { place: found.place } : {}),
         ...(helpsWith ? { helpsWith } : {}),
         ...(details ? { details } : {}),
-        ...(input.chat && found.pageUrl ? { link: found.pageUrl } : {}),
+        ...(input.links && found.pageUrl ? { link: found.pageUrl } : {}),
       };
     }),
     // As the prompt marks the other receptionists' descriptions (receptionistGuidance): the business wrote them.
@@ -94,15 +94,15 @@ export function createReceptionistSearchTools(context: Pick<AgentToolContext, "d
   if (!findsReceptionists(snapshot)) return {};
   const find = context.receptionistSearch ?? (async (input: ReceptionistSearch) => await findListedReceptionists(domain, input));
   const listings = snapshot.listing === true;
-  const chat = context.channel === "web_chat";
+  const links = context.channel === "web_chat" || context.channel === "sms";
   // A call can't use a link, and an unpublished business page has none.
-  const pageUrl = chat ? snapshot.publicPageUrl : undefined;
+  const pageUrl = links ? snapshot.publicPageUrl : undefined;
   const businessId = snapshot.businessId;
   const answering = snapshot.receptionist?.id;
   const search = async (input: z.infer<typeof listingSearch>) => {
     try {
       const result = await find({ businessId, listings, ...(answering ? { answeringReceptionistId: answering } : {}), ...input });
-      return searchResult(result, { chat, listings, pageUrl });
+      return searchResult(result, { links, listings, pageUrl });
     } catch (error) {
       logEvent("warn", "receptionists.search_failed", { businessId, error });
       return { ok: false, reason: `The search didn't work. ${fallback(pageUrl).told}` };

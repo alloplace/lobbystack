@@ -8,8 +8,8 @@ import { buildAgentInstructions, buildLiveInstructions } from "./instructions";
 // The prompts, byte for byte, for five receptionists: one alone without a
 // location, one with its own location among fourteen others, the same one as
 // a listing, that listing with its typed details, and a store with opening
-// hours of its own, for chats, the call backend and GPT-Live on a phone and in
-// a browser. A change to any prompt builder shows here as a diff of the
+// hours of its own, for chats, texts, the call backend and GPT-Live on a phone
+// and in a browser. A change to any prompt builder shows here as a diff of the
 // files in __golden__, so a change meant for one kind of receptionist can't
 // reach another's prompt unseen. Run vitest with -u to accept a change, then
 // read the diff.
@@ -88,6 +88,10 @@ describe("prompts, byte for byte", () => {
   for (const [name, view] of Object.entries(views)) {
     it(`keeps the ${name} receptionist's chat prompt`, async () => {
       await expect(buildAgentInstructions(view, "web_chat")).toMatchFileSnapshot(`__golden__/${name}.chat.txt`);
+    });
+
+    it(`keeps the ${name} receptionist's text prompt`, async () => {
+      await expect(buildAgentInstructions(view, "sms", { callerPhone, firstReply: true })).toMatchFileSnapshot(`__golden__/${name}.text.txt`);
     });
 
     it(`keeps the ${name} receptionist's call backend prompt`, async () => {

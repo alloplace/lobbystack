@@ -1057,3 +1057,55 @@ describe("a receptionist's own opening hours", () => {
     expect(buildLiveInstructions(unmarked, callStart)).not.toContain("Your opening hours:");
   });
 });
+
+describe("a text conversation", () => {
+  const callerPhone = "+14165550134";
+  const texting = (snapshot: BusinessContextSnapshot = demoSnapshot, options: { firstReply?: boolean; liveChat?: boolean } = {}) => buildAgentInstructions(snapshot, "sms", { callerPhone, ...options });
+
+  it("gets the written rules and the business's SMS instructions, never a chat's or a call's", () => {
+    const instructions = texting({ ...demoSnapshot, smsInstructions: "Sign every text with the clinic's name.", chatInstructions: "Chat-only rule.", voiceInstructions: "Voice-only rule." });
+    expect(instructions).toContain("You are answering text messages (SMS) that a customer sent to the business's phone number. Write plain text only");
+    expect(instructions).toContain("Sign every text with the clinic's name.");
+    expect(instructions).toContain("save the question with noteUnansweredQuestion");
+    for (const absent of ["Chat-only rule.", "Voice-only rule.", "website visitor", "live voice model", "Markdown link such as", "requestTeamMember", "recordTextPreference", "Texts can only be set up on a phone call"]) expect(instructions).not.toContain(absent);
+  });
+
+  it("says it's the business's AI assistant in its first reply, and whenever asked", () => {
+    expect(texting(demoSnapshot, { firstReply: true })).toContain("This is your first reply in this conversation: begin it by saying you're Maple Family Clinic's AI assistant, in the customer's language.");
+    expect(texting(demoSnapshot, { firstReply: false })).not.toContain("This is your first reply");
+    expect(texting()).toContain("Whenever the customer asks whether they're texting with a person or a machine, say you're Maple Family Clinic's AI assistant.");
+  });
+
+  it("knows the texter's number, hands a person's request to the team, and takes a request to stop texts", () => {
+    const instructions = texting(demoSnapshot, { liveChat: true });
+    expect(instructions).toContain("You already have the customer's phone number: they're texting from it.");
+    expect(instructions).toContain("call passToTeam with what they need in a few words");
+    expect(instructions).toContain("When they'd rather talk to someone now, tell them that for something urgent they can call +14165550000 and ask for a person.");
+    expect(instructions).toContain("use optOutOfTexts and don't write a reply");
+    expect(instructions).toContain("Each of your replies starts fresh");
+  });
+
+  it("confirms a booking or a change in the reply itself", () => {
+    const instructions = texting();
+    expect(instructions).toContain("Once bookAppointment says the appointment is booked, confirm it in your reply with its day, time and service.");
+    expect(instructions).toContain("Once cancelAppointment or rescheduleAppointment says the change is made, confirm it in your reply.");
+    expect(instructions).toContain("or the caller isn't texting from the number it was booked with");
+  });
+
+  it("passes a cancellation to the team where the business asks for a code a text can't check", () => {
+    const coded = { ...demoSnapshot, appointmentChangePolicy: { enabled: true, allowCancel: true, allowReschedule: true, verificationMode: "otp_required" as const } };
+    expect(texting(coded)).toContain("You can't cancel appointments by text. When the caller asks to cancel one, tell them that plainly and that the team will take care of the cancellation.");
+    expect(buildAgentInstructions(coded, "voice", { callerPhone })).not.toContain("You can't cancel appointments");
+  });
+
+  it("gives another receptionist's page as a web address", () => {
+    const desks: BusinessContextSnapshot = {
+      ...demoSnapshot,
+      receptionist: { id: "00000000-0000-4000-8000-0000000000b1", name: "Front desk", description: "General questions", isDefault: true },
+      otherReceptionists: [{ name: "Harbour desk", description: "The harbour office", pageUrl: "https://app.example.com/profile/maple/harbour" }],
+    };
+    const instructions = texting(desks);
+    expect(instructions).toContain("- Harbour desk: The harbour office (https://app.example.com/profile/maple/harbour)");
+    expect(instructions).toContain("When the customer needs something another receptionist helps with, say which one and give its page's web address. You can't move this conversation to another receptionist or bring one into it.");
+  });
+});
