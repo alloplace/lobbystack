@@ -655,6 +655,8 @@ Browser calls also log `live.browser_start`, and `live.browser_refused` when one
 
 The website chat logs `widget.chat_reply` for each answer, with its time to the first word and the tools it used (`noteUnansweredQuestion` among them when it saved a question it couldn't answer, since fork PR #106), `widget.chat_refused` with the `code` when a message is turned away, and `widget.team_request` when a visitor asks for a person. A failed answer logs an `[admin] exception:` line with the Error ID the chat shows, and its `category` says why ([8.7](part-8-troubleshooting.md#87-the-website-chat); `apps/admin/app/api/widget/chat/route.ts`, fork PR #79). None of these lines has the chat's words.
 
+On `develop/sms`, since fork PR #334, the worker's `sms.answer` job logs `text_reply.answered` for each text the receptionist answered, `text_reply.quiet` with a `reason` for each it left to the team, `text_reply.failed` as a warning for a reply that failed, and `text_reply.unsaved` as an error for one it couldn't save. Each carries `businessId`, `conversationId` and the text's `messageId`, never the words or a phone number ([observability](../../features/observability.md#follow-one-call); `apps/worker/src/textReplies.ts`). Many `text_reply.quiet` lines with the reason `switched_off` mean the admin has `AI_TEXT_REPLIES_ENABLED` and the worker doesn't, and `no_model` that the worker has no text model ([Appendix A](appendix-a-variables.md)).
+
 **Lines that mean a setting is missing**
 
 - The worker, when it starts without email: "SMTP_HOST is missing. Authentication email jobs will fail until email delivery is configured." ([7.17](#717-emails-or-texts-not-going-out)).
