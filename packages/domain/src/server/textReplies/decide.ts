@@ -14,6 +14,8 @@ export type TextReplyAlert =
   | "cap"
   /** One alert that the replies look like another bot's, and the team has the conversation. */
   | "loop"
+  /** Today's, and one alert a day for the business that the allowance of replies is used up. */
+  | "allowance"
   /** None: a newer text's job answers both. */
   | "none";
 

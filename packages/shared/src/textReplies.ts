@@ -50,6 +50,8 @@ export const textReplyQuietReasons = [
   "loop_repeated",
   "loop_fast",
   "no_model",
+  /** The plan's or the packs' replies to texts are used up (migration 0187). */
+  "allowance_used",
   "unreachable",
   "replied_since",
   "opted_out",

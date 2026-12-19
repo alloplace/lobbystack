@@ -12,6 +12,7 @@ import { queueOperatorAlertInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { businessSmsNumber } from "./smsSender";
 import { prepareTextReplyInTransaction } from "./textReplies/prepare";
+import { settleTextReplyMessageInTransaction } from "./textReplies/usage";
 import { recordUnitEconomicsEventInTransaction } from "./unitEconomics";
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 
@@ -387,14 +388,16 @@ async function queueSmsFailedAlertInTransaction(tx: DatabaseTransaction, input: 
  * (see failedSmsProviderStatus): the contact can't get texts now, such as
  * after texting STOP, Twilio refused the number, or the last try to send it
  * failed. The thread shows the reason, and the team gets the failed-text alert.
+ * A reply of the receptionist's that never left gives back its segments.
  */
 export async function markSmsFailed(context: DomainContext, input: { businessId: string; messageId: string; failure: SmsFailure }): Promise<void> {
   await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const [failed] = await tx.update(messages)
       .set({ status: "failed", providerStatus: failedSmsProviderStatus(input.failure), revision: sql`${messages.revision} + 1`, updatedAt: new Date() })
       .where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.status, "sending")))
-      .returning({ id: messages.id });
+      .returning({ id: messages.id, aiGenerated: messages.aiGenerated });
     if (!failed) return;
+    if (failed.aiGenerated) await settleTextReplyMessageInTransaction(tx, { businessId: input.businessId, replyMessageId: failed.id, segments: 0 });
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "message", aggregateId: failed.id, dedupeKey: `message:${failed.id}:delivery:failed`, payload: { type: "message.deliveryUpdated", entityId: failed.id } });
     await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: failed.id });
   });
@@ -405,7 +408,7 @@ export async function updateSmsDeliveryStatus(
   input: { businessId: string; providerMessageId: string; providerStatus: string; messageId?: string },
 ): Promise<boolean> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const current = (await tx.select({ id: messages.id, status: messages.status, conversationId: messages.conversationId })
+    const current = (await tx.select({ id: messages.id, status: messages.status, conversationId: messages.conversationId, aiGenerated: messages.aiGenerated })
       .from(messages)
       .where(and(eq(messages.businessId, input.businessId), input.messageId ? eq(messages.id, input.messageId) : eq(messages.providerMessageId, input.providerMessageId)))
       .limit(1))[0];
@@ -444,6 +447,8 @@ export async function updateSmsDeliveryStatus(
       });
     }
     if (nextStatus === "failed" || nextStatus === "undelivered") await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: current.id });
+    // Twilio sends no failed text, so a reply of the receptionist's it failed gives back its segments.
+    if (nextStatus === "failed" && current.aiGenerated) await settleTextReplyMessageInTransaction(tx, { businessId: input.businessId, replyMessageId: current.id, segments: 0 });
     return true;
   });
 }
@@ -461,8 +466,10 @@ export async function recordSmsProviderPricing(
       providerNumSegments: input.providerNumSegments,
       revision: sql`${messages.revision} + 1`,
       updatedAt: new Date(),
-    }).where(and(eq(messages.businessId, input.businessId), eq(messages.providerMessageId, input.providerMessageId))).returning({ id: messages.id, revision: messages.revision, aiGenerated: messages.aiGenerated, conversationId: messages.conversationId, createdAt: messages.createdAt });
+    }).where(and(eq(messages.businessId, input.businessId), eq(messages.providerMessageId, input.providerMessageId))).returning({ id: messages.id, revision: messages.revision, status: messages.status, aiGenerated: messages.aiGenerated, conversationId: messages.conversationId, createdAt: messages.createdAt });
     if (!message) return false;
+    // A reply of the receptionist's settles its segments on Twilio's count, or on none when Twilio failed to send it.
+    if (message.aiGenerated && input.providerNumSegments !== undefined) await settleTextReplyMessageInTransaction(tx, { businessId: input.businessId, replyMessageId: message.id, segments: message.status === "failed" ? 0 : input.providerNumSegments });
     if (input.providerCostUsd !== undefined && !message.aiGenerated) {
       await recordUnitEconomicsEventInTransaction(tx, { businessId: input.businessId, eventKey: `sms_provider:${message.id}`, eventKind: "sms_provider", channel: "sms", costUsd: input.providerCostUsd, occurredAt: message.createdAt, ...(input.providerNumSegments !== undefined ? { quantity: input.providerNumSegments, quantityUnit: "segment" } : {}), provider: "twilio", messageId: message.id, conversationId: message.conversationId });
     }

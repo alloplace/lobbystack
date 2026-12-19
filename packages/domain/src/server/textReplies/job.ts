@@ -12,13 +12,15 @@ import { isSmsKeyword, loadSmsReachInTransaction, smsStopReplyFrench, unanswered
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { isFirstTextReply, textReplyHistory, type TextConversationRow, type TextHistoryMessage } from "./history";
 import { loadTextReplyModeInTransaction } from "./settings";
+import { settleTextReplyUsageInTransaction } from "./usage";
 
 // The reply job's reads and writes (docs/roadmap/sms-ai-replies-design.md,
 // "Follow one text through"). The worker's sms.answer job loads the text
 // once, decides with decideTextReply, runs the receptionist and saves what
 // came of it here: the reply under a lock, or why there's none, with the
 // team's alerts. Every outcome is one text_reply_runs row, unique on the
-// text, so a job that runs twice never answers twice.
+// text, so a job that runs twice never answers twice, and settles the reply's
+// usage row (usage.ts): on the reply's segments, or on none.
 
 /** How many of the conversation's latest texts the job reads: enough for 20 after keywords and automatic replies are left out. */
 const ROWS_READ = 60;
@@ -41,7 +43,8 @@ export type TextReplyWork = {
 /**
  * Reads a text the reply job looks at: the conversation, the setting, the
  * caps' counts, the loop guard's signs and what the receptionist reads. Null
- * when the business has no such text from a customer.
+ * when the business has no such text from a customer, or the text already has
+ * its run.
  */
 export async function loadTextReplyWork(context: DomainContext, input: { businessId: string; messageId: string; hasMedia: boolean; now?: Date }): Promise<TextReplyWork | null> {
   const now = input.now ?? new Date();
@@ -51,6 +54,9 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
       .where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.direction, "inbound"), eq(messages.channel, "sms")))
       .limit(1);
     if (!text) return null;
+    // A text already decided has nothing left to do: a job run again once its run is saved neither holds a segment nor answers.
+    const [decided] = await tx.select({ id: textReplyRuns.id }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), eq(textReplyRuns.inboundMessageId, text.id))).limit(1);
+    if (decided) return null;
     const [conversation] = await tx.select({ automationState: conversations.automationState, receptionistId: conversations.receptionistId, phone: contacts.phone })
       .from(conversations)
       .leftJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, input.businessId)))
@@ -127,7 +133,12 @@ export type TextReplyFailure = "generation_failed" | "generation_timeout" | "emp
 /** What a run records as its reason: why the receptionist stayed quiet or failed, or that the customer asked for a person. */
 type TextReplyRunReason = TextReplyQuietReason | TextReplyFailure | "asked_for_person";
 
-/** Records a run, once per text. False when the text already has one: another run of the job decided it. */
+/**
+ * Records a run, once per text, and settles the reply's usage on its segments
+ * when a reply was saved, or on none, which gives back the segment held before
+ * the receptionist ran. False when the text already has a run: another run of
+ * the job decided it, and settled it.
+ */
 async function recordRunInTransaction(tx: DatabaseTransaction, input: RunKeys & { outcome: TextReplyOutcome; reason?: TextReplyRunReason | undefined; segments?: number | undefined; replyMessageId?: string | undefined }): Promise<boolean> {
   const [run] = await tx.insert(textReplyRuns).values({
     businessId: input.businessId,
@@ -139,7 +150,9 @@ async function recordRunInTransaction(tx: DatabaseTransaction, input: RunKeys & 
     ...(input.segments !== undefined ? { segments: input.segments } : {}),
     ...(input.replyMessageId ? { replyMessageId: input.replyMessageId } : {}),
   }).onConflictDoNothing({ target: textReplyRuns.inboundMessageId }).returning({ id: textReplyRuns.id });
-  return Boolean(run);
+  if (!run) return false;
+  await settleTextReplyUsageInTransaction(tx, { businessId: input.businessId, messageId: input.messageId, segments: input.replyMessageId ? input.segments ?? 0 : 0 });
+  return true;
 }
 
 /** The day, in UTC, that keys an alert sent once a conversation a day. */
@@ -151,9 +164,16 @@ const CAP_ALERT_BODY: Partial<Record<TextReplyQuietReason, string>> = {
   cap_business_day: "The receptionist answered as many texts as it may in a day for the business, so new texts wait for the team until tomorrow. Open the inbox to reply.",
 };
 
-/** The team's alert for a text the receptionist didn't answer: today's, the cap's once a day, or the loop guard's once. */
+/**
+ * The team's alert for a text the receptionist didn't answer: today's, the
+ * cap's once a conversation a day, the loop guard's once, or with the
+ * allowance used up today's beside one a day for the business that says why.
+ */
 async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunKeys & { alert: TextReplyAlert; reason: TextReplyQuietReason; now: Date }): Promise<void> {
-  if (input.alert === "today") await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
+  if (input.alert === "today" || input.alert === "allowance") await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
+  if (input.alert === "allowance") {
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:allowance:${alertDay(input.now)}`, subject: "Text replies paused for the business", body: "The receptionist has used all the replies to texts that the business's plan or pack includes, so new texts wait for the team until more are included: next month, or with another plan or pack. Open the inbox to reply." });
+  }
   if (input.alert === "cap") {
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:cap:${input.conversationId}:${alertDay(input.now)}`, subject: "Text replies paused in a conversation", body: CAP_ALERT_BODY[input.reason] ?? "Open the inbox to reply." });
   }
