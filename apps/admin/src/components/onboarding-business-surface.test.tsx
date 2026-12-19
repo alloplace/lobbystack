@@ -284,6 +284,20 @@ describe("the owner's name and the address", () => {
     });
   });
 
+  it("says which detail to type again when the server refuses it, and keeps the step", async () => {
+    const { client, fetchMock } = newBusiness();
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => init?.method === "POST"
+      ? Response.json({ error: "ownerName: Use plain text.", code: "invalid_business_details" }, { status: 400 })
+      : Response.json({ businesses: [] }));
+    render(<QueryClientProvider client={client}><OnboardingBusinessSurface /></QueryClientProvider>);
+    await userEvent.type(nameInput(), "Acme");
+    await userEvent.type(screen.getByRole("textbox", { name: "businessName.ownerLabel" }), "Jordan Lee");
+    await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
+    expect(await screen.findByText("businessName.ownerNameInvalid")).toBeTruthy();
+    expect(screen.queryByText("businessName.submitFailed")).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("starts empty for a new business, even with an existing one active", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
     client.setQueryData(["businesses"], { businesses: [{ businessId: "one", name: "One", active: true, role: "business_owner" }], businessLimit: { owned: 1, max: 3 } });

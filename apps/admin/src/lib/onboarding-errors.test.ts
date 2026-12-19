@@ -16,6 +16,17 @@ describe("getSafeOnboardingErrorMessage", () => {
     expect(getSafeOnboardingErrorMessage(limitReached, t, "businessName.submitFailed", { max: 1, upgrade: true })).toBe('errors.tooManyBusinessesUpgrade {"count":1}');
   });
 
+  it.each([
+    ["ownerName: Use plain text.", "businessName.ownerNameInvalid"],
+    ["address.line1: Use plain text.", "businessName.streetInvalid"],
+    ["address.postalCode: Use plain text.", "businessName.postalCodeInvalid"],
+    ["address.countryCode: Use a two-letter country code, such as CA.", "businessName.detailsInvalid"],
+    ["The business details aren't valid.", "businessName.detailsInvalid"],
+  ])("names the first step's detail the server refused (%s)", (message, key) => {
+    const refused = Object.assign(new Error(message), { code: "invalid_business_details" });
+    expect(getSafeOnboardingErrorMessage(refused, t, "businessName.submitFailed")).toBe(key);
+  });
+
   it("says the business limit without a number when the page doesn't have it", () => {
     expect(getSafeOnboardingErrorMessage(limitReached, t, "businessName.submitFailed")).toBe("errors.businessLimit");
   });

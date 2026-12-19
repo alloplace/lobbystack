@@ -83,7 +83,11 @@
     "create": "Napravi i nastavi",
     "continue": "Nastavi",
     "submitting": "Čuvanje...",
-    "submitFailed": "Trenutno ne možemo da sačuvamo firmu. Pokušajte ponovo."
+    "submitFailed": "Trenutno ne možemo da sačuvamo firmu. Pokušajte ponovo.",
+    "ownerNameInvalid": "Ime vlasnika sadrži nevidljive znakove, koji često dođu sa nalepljenim tekstom. Otkucajte ga umesto da ga nalepite.",
+    "streetInvalid": "Polje Ulica i broj sadrži nevidljive znakove, koji često dođu sa nalepljenim tekstom. Otkucajte ga umesto da ga nalepite.",
+    "postalCodeInvalid": "Poštanski broj sadrži nevidljive znakove, koji često dođu sa nalepljenim tekstom. Otkucajte ga umesto da ga nalepite.",
+    "detailsInvalid": "Proverite ime vlasnika i adresu, pa pokušajte ponovo."
   },
   "website": {
     "title": "Koji je sajt Vaše firme?",
