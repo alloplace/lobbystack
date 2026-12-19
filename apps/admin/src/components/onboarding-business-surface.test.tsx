@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OnboardingBusinessSurface } from "./onboarding-business-surface";
 import { createRecordedBrowserTelemetry } from "@/lib/telemetry-testing";
-const router = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn() }));
+const router = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }));
 const pendingAnalytics = vi.hoisted(() => ({ record: vi.fn() }));
 const telemetryRef = vi.hoisted(() => ({ current: null as ReturnType<typeof createRecordedBrowserTelemetry> | null }));
 vi.mock("@/components/product-analytics", () => ({ useTelemetry: () => telemetryRef.current!.telemetry }));
@@ -101,8 +101,9 @@ describe("business creation onboarding", () => {
     await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/website"));
     const writes = fetchMock.mock.calls.filter(([, init]) => init?.method).map(([url, init]) => [url, init!.method, init!.body]);
+    // The page drew no saved details here, so the step sends none of the fields it left untouched.
     expect(writes).toEqual([
-      ["/api/businesses?businessId=demo", "PATCH", JSON.stringify({ name: "Climco HVAC", ownerName: null, address: { line1: null, postalCode: null, countryCode: "CA" } })],
+      ["/api/businesses?businessId=demo", "PATCH", JSON.stringify({ name: "Climco HVAC" })],
       ["/api/onboarding/stage?businessId=demo", "POST", JSON.stringify({ to: "plan" })],
     ]);
     expect(telemetryRef.current!.events).toEqual([expect.objectContaining({ name: "web.onboarding.business_name_submitted" })]);
@@ -178,6 +179,8 @@ describe("the owner's name and the address", () => {
     await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
     expect(postBody(fetchMock)).toMatchObject({ name: "Acme", timezone: "Europe/London", ownerName: "Jordan Lee", address: { line1: "10 Downing Street", postalCode: "SW1A 2AA", countryCode: "GB" } });
+    // No business yet, so nothing saved to ask the server for.
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it("offers Canada when the time zone is in no country, and sends empty fields as empty", async () => {
@@ -225,6 +228,60 @@ describe("the owner's name and the address", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
     const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
     expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ name: "Climco", ownerName: null, address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" } });
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  describe("back on the step after the business was made, drawn as it was before (no saved details)", () => {
+    const existingBusiness = () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
+      client.setQueryData(["businesses"], { businesses: [{ businessId: "demo", name: "Climco", active: true, onboardingStage: "plan" }] });
+      const fetchMock = vi.fn(async (url: string, init?: RequestInit) => url.startsWith("/api/businesses") && !init?.method
+        ? Response.json({ businesses: [{ businessId: "demo", name: "Climco", active: true, onboardingStage: "plan" }] })
+        : Response.json({ ok: true, stage: "plan" }));
+      vi.stubGlobal("fetch", fetchMock);
+      return { client, fetchMock };
+    };
+    const patchBody = (fetchMock: ReturnType<typeof vi.fn>) => JSON.parse(String((fetchMock.mock.calls as Array<[string, RequestInit | undefined]>).find(([, init]) => init?.method === "PATCH")?.[1]?.body));
+    const saved = { ownerName: "Jordan Lee", address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" } };
+
+    it("asks the server once for the saved details, and Continue keeps them", async () => {
+      const { client, fetchMock } = existingBusiness();
+      render(<QueryClientProvider client={client}><OnboardingBusinessSurface planStep /></QueryClientProvider>);
+      await waitFor(() => expect(nameInput()).toHaveProperty("value", "Climco"));
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+      await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
+      expect(patchBody(fetchMock)).toEqual({ name: "Climco" });
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows the saved details when they arrive, keeping what the owner typed meanwhile, and sends them all", async () => {
+      browserTimeZone("Europe/London");
+      const { client, fetchMock } = existingBusiness();
+      const { rerender } = render(<QueryClientProvider client={client}><OnboardingBusinessSurface planStep /></QueryClientProvider>);
+      const owner = screen.getByRole("textbox", { name: "businessName.ownerLabel" });
+      await userEvent.type(owner, "Sam Roe");
+      rerender(<QueryClientProvider client={client}><OnboardingBusinessSurface planStep saved={saved} /></QueryClientProvider>);
+      expect(owner).toHaveProperty("value", "Sam Roe");
+      expect(screen.getByRole("textbox", { name: "businessName.streetLabel" })).toHaveProperty("value", "418 Larkspur Street");
+      expect(screen.getByRole("textbox", { name: "businessName.postalCodeLabel" })).toHaveProperty("value", "V5T 1A1");
+      // The saved country, not the one the time zone suggests.
+      expect(screen.getByRole("combobox", { name: "businessName.countryLabel" })).toHaveProperty("value", "CA");
+      await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
+      expect(patchBody(fetchMock)).toEqual({ name: "Climco", ownerName: "Sam Roe", address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" } });
+    });
+
+    it("sends only the part the owner typed before the saved details arrive", async () => {
+      const { client, fetchMock } = existingBusiness();
+      render(<QueryClientProvider client={client}><OnboardingBusinessSurface planStep /></QueryClientProvider>);
+      await waitFor(() => expect(nameInput()).toHaveProperty("value", "Climco"));
+      await userEvent.type(screen.getByRole("textbox", { name: "businessName.streetLabel" }), "500 Main Street");
+      await userEvent.click(screen.getByRole("button", { name: "businessName.continue" }));
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/onboarding/plan"));
+      // The address goes as the step shows it, and the owner's name, untouched, stays as saved.
+      expect(patchBody(fetchMock)).toEqual({ name: "Climco", address: { line1: "500 Main Street", postalCode: null, countryCode: "CA" } });
+    });
   });
 
   it("starts empty for a new business, even with an existing one active", async () => {
@@ -287,5 +344,7 @@ describe("business limit", () => {
     expect(screen.queryByText(/errors\.tooManyBusinesses/)).toBeNull();
     await userEvent.type(nameInput(), "Three");
     expect(screen.getByRole("button", { name: "businessName.continue" })).toHaveProperty("disabled", false);
+    // A new business has no saved details, whatever the active one has.
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
