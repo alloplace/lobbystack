@@ -400,7 +400,7 @@ describe("what the receptionist is told about info packages", () => {
     expect(instructions).toContain("When the request asks for a package or its link and not for an email, share the link with shareInfoPackageLink: no email address is needed.");
     expect(instructions).toContain("Email it with sendInfoPackage when the request asks for an email, or when shareInfoPackageLink says the package only goes by email.");
     expect(instructions).toContain("Set addressConfirmed to true only when the request says the caller confirmed the address after it was read back to them.");
-    expect(instructions).toContain("Never say or spell a package's link: say it's in the chat window.");
+    expect(instructions).toContain("Never say or spell a package's link: once shareInfoPackageLink says it shows, say it's in the chat window.");
     // Without its chat window, the same call only emails.
     expect(receptionistInstructions({ context: { ...linkCall().context, infoPackages: {} } })).not.toContain("shareInfoPackageLink");
   });
@@ -420,8 +420,11 @@ describe("what the receptionist is told about info packages", () => {
     // A call that can't show links, or has no package that can, keeps the email's words.
     for (const words of [buildLiveInstructions(linkSnapshot, undefined, "web_voice"), buildLiveInstructions(linkSnapshot, undefined, "voice", { links: true }), buildLiveInstructions({ ...linkSnapshot, packagesOffered: [emailOnly] }, undefined, "web_voice", { links: true })]) {
       expect(words).toContain("- Info packages: email the caller one of the business's info packages, with links to its documents.");
-      expect(words).not.toContain("chat window");
+      expect(words).not.toContain("download link");
     }
+    // Its chat window still shows a web link (webAddresses.ts); a call without one has none.
+    expect(buildLiveInstructions({ ...linkSnapshot, packagesOffered: [emailOnly] }, undefined, "web_voice", { links: true })).toContain("- Web links: show the caller a link");
+    for (const words of [buildLiveInstructions(linkSnapshot, undefined, "web_voice"), buildLiveInstructions(linkSnapshot, undefined, "voice", { links: true })]) expect(words).not.toContain("chat window");
     expect(buildBrowserSessionConfig(linkSnapshot, { links: true }).instructions).toContain("in the chat window on their screen");
     expect(buildBrowserSessionConfig(linkSnapshot).instructions).not.toContain("chat window");
     expect(buildBrowserSessionConfig(linkSnapshot, { links: true, intakeOnly: true }).instructions).not.toMatch(/info package/i);

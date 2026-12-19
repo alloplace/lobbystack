@@ -24,8 +24,8 @@ import { callOpening, envFlag, isUuid, MAX_PHONE_CALL_MS, normalizeAppointmentCh
 import { logEvent, recordException, reportError, setSpanAttributes, withCallContext, withOpenSpan, type CallContext, type Span } from "@lobbystack/telemetry/node";
 import OpenAI from "openai";
 
+import { websiteCallWindow } from "./callWindow";
 import { createGreetingRecordings, startOpeningRecording, type GreetingRecordingStore } from "./greetingRecordings";
-import { websiteCallInfoPackages } from "./infoPackageGate";
 import { parseAttachRequest, type AttachRequest, type LiveChannel } from "./liveAttachRequest";
 import { recordLiveCallLatency, recordLiveDelegation, recordLiveDelegationGeneration } from "./liveCallTelemetry";
 
@@ -538,7 +538,7 @@ export function createLiveCallHandler(input: { domain: DomainContext; attachLock
         callControl,
         ...(request.callerPhone ? { callerPhone: request.callerPhone } : {}),
         ...(request.intakeOnly ? { intakeOnly: true } : {}),
-        ...websiteCallInfoPackages(input.packageLimits, request),
+        ...websiteCallWindow(input.packageLimits, request),
       };
       const agent = createReceptionistAgent({ model, context: agentContext, directToolAnswers: true });
       traceContext = { snapshot, instructions: receptionistInstructions({ context: agentContext }) };

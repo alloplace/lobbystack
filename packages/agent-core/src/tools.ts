@@ -37,6 +37,7 @@ import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
 import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
 import { createReceptionistSearchTools } from "./receptionistSearch";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
+import { createWebAddressTools, type WebAddressHooks } from "./webAddresses";
 
 /** Where the conversation happens. Phone calls know the caller's number. */
 export type AgentChannel = "voice" | "web_voice" | "web_chat";
@@ -120,6 +121,12 @@ export type AgentToolContext = {
    * listings (receptionistSearch.ts).
    */
   receptionistSearch?: (search: ReceptionistSearch) => Promise<ReceptionistSearchResult>;
+  /**
+   * A call from the website chat's call button, whose chat window shows a web
+   * address the business gave, under the call's captions: showWebAddress
+   * hands it here (webAddresses.ts).
+   */
+  webAddresses?: WebAddressHooks;
 };
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");
@@ -619,6 +626,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   Object.assign(tools, createInfoPackageTools(context));
   // More listed receptionists than the prompt names: the rest are found when someone asks for one.
   Object.assign(tools, createReceptionistSearchTools(context));
+  Object.assign(tools, createWebAddressTools(context, searchKnowledge));
 
   const callControl = context.callControl;
   const transfer = context.intakeOnly ? undefined : callControl?.transfer?.bind(callControl);

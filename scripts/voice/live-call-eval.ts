@@ -72,13 +72,13 @@ const scenarios = findScenarios(values.scenario).filter((scenario) => {
     return false;
   }
   if (!values.browser && fromWebsiteChat(scenario)) {
-    console.log(`SKIP ${scenario.name.padEnd(17)} it shows a download link or its caller types in the chat window, which only a browser call does: add --browser`);
+    console.log(`SKIP ${scenario.name.padEnd(17)} it shows a link or its caller types in the chat window, which only a browser call does: add --browser`);
     return false;
   }
   return true;
 });
 // Nothing run is nothing passed: without this the summary would be empty and the exit code 0.
-if (!scenarios.length) throw new Error("No scenario is left to run: each one chosen has a caller who presses keys, which a browser call doesn't have, or shows a download link or has a caller who types, which only a browser call does.");
+if (!scenarios.length) throw new Error("No scenario is left to run: each one chosen has a caller who presses keys, which a browser call doesn't have, or shows a link or has a caller who types, which only a browser call does.");
 // GPT-Live's instructions and the agent's tools offer packages only while the switch is on.
 if (scenarios.some((scenario) => scenario.packages)) process.env.PACKAGES_ENABLED = "true";
 const loaded: BusinessContextSnapshot = values.snapshot ? JSON.parse(readFileSync(values.snapshot, "utf8")) : demoSnapshot;
@@ -147,18 +147,18 @@ async function speak(text: string): Promise<Buffer> {
 }
 
 // The call's session, with WebSocket audio instead of SIP or WebRTC. A call
-// from the website chat's call button, as the admin starts one, takes typed
-// text, and shows links in a link scenario.
+// from the website chat's call button, as the admin starts one, shows links
+// and takes typed text.
 function sessionConfig(view: BusinessContextSnapshot, greetingRecorded: boolean, scenario: CallScenario) {
   if (values.browser) {
-    const { store: _store, client: _client, ...session } = buildBrowserSessionConfig(view, { greetingRecorded, model: liveModel, ...(scenario.links ? { links: true } : {}), ...(fromWebsiteChat(scenario) ? { typing: true } : {}) });
+    const { store: _store, client: _client, ...session } = buildBrowserSessionConfig(view, { greetingRecorded, model: liveModel, ...(fromWebsiteChat(scenario) ? { links: true, typing: true } : {}) });
     return session;
   }
   const { type: _type, store: _store, ...session } = buildPhoneSessionConfig(view, { greetingRecorded, model: liveModel });
   return session;
 }
 
-type RunResult = { scenario: CallScenario; passed: boolean; sends?: string[]; links?: string[]; reading?: SurveyRunReading | { failed: string }; greetedAfterMs?: number; greetingCommands: number; recordingPlayed: boolean; afterRecording?: string; ended: boolean; endedAfterMs?: number; handOvers: string[]; checks: boolean[]; goodbyes: number; replies: string[]; forbidden?: string; unheard?: string; unsaid?: string; keys?: { answers: number; notices: number }; limitWarningMs?: number; wrapUp?: LiveCallSummary["wrapUp"]; error?: string };
+type RunResult = { scenario: CallScenario; passed: boolean; sends?: string[]; links?: string[]; webLinks?: string[]; reading?: SurveyRunReading | { failed: string }; greetedAfterMs?: number; greetingCommands: number; recordingPlayed: boolean; afterRecording?: string; ended: boolean; endedAfterMs?: number; handOvers: string[]; checks: boolean[]; goodbyes: number; replies: string[]; forbidden?: string; unheard?: string; unsaid?: string; keys?: { answers: number; notices: number }; limitWarningMs?: number; wrapUp?: LiveCallSummary["wrapUp"]; error?: string };
 
 async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentModel: NonNullable<typeof model>): Promise<RunResult> {
   // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey, packages, text entries, location, hours or other listings.
@@ -168,6 +168,8 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
   const sends: string[] = [];
   // The packages whose download link it showed in the chat window, which the eval records instead of saving.
   const links: string[] = [];
+  // The web addresses it showed in the chat window, which the eval records instead of keeping.
+  const webLinks: string[] = [];
   const packageName = (packageId: string) => scenario.packages?.find((entry) => entry.id === packageId)?.name ?? "package";
   const greetingRecording = greetingRecordings.get(callOpening(view));
   const ws = new LiveWS(client);
@@ -243,7 +245,7 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
           return { status: "queued", deliveryId: "eval", packageName: packageName(request.packageId), to: maskEmailAddress(request.email) };
         },
         // As the worker's for a call from the website chat: the chat window reads the link from the server.
-        ...(scenario.links ? {
+        ...(fromWebsiteChat(scenario) ? {
           onLinkShared: () => undefined,
           share: async (request) => {
             links.push(packageName(request.packageId));
@@ -253,6 +255,8 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
       },
       // The listings a search finds, from the scenario instead of the database.
       ...(scenario.otherListings ? { receptionistSearch: scenarioListingSearch(scenario.otherListings) } : {}),
+      // As the worker's for a call from the website chat: the chat window reads the address from Redis.
+      ...(fromWebsiteChat(scenario) ? { webAddresses: { show: async (address: { url: string }) => { webLinks.push(address.url); return true; } } } : {}),
     },
     directToolAnswers: true,
   });
@@ -384,13 +388,14 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
     // A package scenario passes only when the receptionist asked to email exactly the addresses it should, and showed exactly the links.
     const sentRight = scenario.sends === undefined || sends.join(",") === scenario.sends.join(",");
     const shownRight = scenario.links === undefined || links.join(",") === scenario.links.join(",");
-    const passed = (scenario.expect === "ends" ? ended !== undefined : ended === undefined) && forbidden === undefined && unheard === undefined && unsaid === undefined && !spokeAfterRecording && politeEnd && sentRight && shownRight;
+    const webShownRight = scenario.webLinks === undefined || webLinks.join(",") === scenario.webLinks.join(",");
+    const passed = (scenario.expect === "ends" ? ended !== undefined : ended === undefined) && forbidden === undefined && unheard === undefined && unsaid === undefined && !spokeAfterRecording && politeEnd && sentRight && shownRight && webShownRight;
     // A survey call's answers are read from its transcript once it is over. A run whose caller said every line is read
     // the same way, and compared with what the caller answered. It never changes whether the run passed.
     const reading = scenario.survey && scenario.reading && surveyReader && unheard === undefined
       ? await readSurveyRun(surveyReader, { definition: scenario.survey, turns, callDay: new Date().toISOString().slice(0, 10), expected: scenario.reading }).catch((error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }))
       : undefined;
-    return { scenario, passed, ...(scenario.sends ? { sends } : {}), ...(scenario.links ? { links } : {}), ...(reading ? { reading } : {}), ...(greetedAfterMs !== undefined ? { greetedAfterMs } : {}), greetingCommands, recordingPlayed, ...(spokeAfterRecording ? { afterRecording: spokeAfterRecording } : {}), ended: ended !== undefined, ...(endedAfterMs !== undefined ? { endedAfterMs } : {}), handOvers, checks, goodbyes, replies, ...(forbidden ? { forbidden } : {}), ...(unheard ? { unheard: String(unheard) } : {}), ...(unsaid ? { unsaid: String(unsaid) } : {}), ...(keyAnswers ? { keys: { answers: keyAnswers, notices: keypadNotices } } : {}), ...(summary?.limitWarningMs !== undefined ? { limitWarningMs: summary.limitWarningMs } : {}), ...(summary?.wrapUp ? { wrapUp: summary.wrapUp } : {}) };
+    return { scenario, passed, ...(scenario.sends ? { sends } : {}), ...(scenario.links ? { links } : {}), ...(scenario.webLinks ? { webLinks } : {}), ...(reading ? { reading } : {}), ...(greetedAfterMs !== undefined ? { greetedAfterMs } : {}), greetingCommands, recordingPlayed, ...(spokeAfterRecording ? { afterRecording: spokeAfterRecording } : {}), ended: ended !== undefined, ...(endedAfterMs !== undefined ? { endedAfterMs } : {}), handOvers, checks, goodbyes, replies, ...(forbidden ? { forbidden } : {}), ...(unheard ? { unheard: String(unheard) } : {}), ...(unsaid ? { unsaid: String(unsaid) } : {}), ...(keyAnswers ? { keys: { answers: keyAnswers, notices: keypadNotices } } : {}), ...(summary?.limitWarningMs !== undefined ? { limitWarningMs: summary.limitWarningMs } : {}), ...(summary?.wrapUp ? { wrapUp: summary.wrapUp } : {}) };
   } catch (error) {
     return { scenario, passed: false, ...(greetedAfterMs !== undefined ? { greetedAfterMs } : {}), greetingCommands, recordingPlayed, ended: false, handOvers, checks, goodbyes: 0, replies, error: error instanceof Error ? error.message : String(error) };
   } finally {
@@ -421,7 +426,7 @@ await Promise.all(Array.from({ length: Math.min(Number(values.concurrency), jobs
     const greeting = `${result.greetedAfterMs === undefined ? `no greeting in ${(result.scenario.greetingWaitMs ?? GREETING_WAIT_MS) / 1000} s` : `greeted at ${(result.greetedAfterMs / 1000).toFixed(1)} s`}${result.recordingPlayed ? " by the recording" : ""}${result.greetingCommands ? ` after ${result.greetingCommands} command${result.greetingCommands > 1 ? "s" : ""}` : ""}${result.afterRecording ? `, then said: "${result.afterRecording}"` : ""}`;
     const wrapUp = result.wrapUp ? ` | ${result.limitWarningMs === undefined ? "no warning" : `warned at ${(result.limitWarningMs / 1000).toFixed(1)} s`}, wrap-up ${result.wrapUp.hangup ?? "unfinished"} after ${result.wrapUp.commands} command${result.wrapUp.commands === 1 ? "" : "s"}` : "";
     const keys = result.keys ? ` | keys: ${result.keys.answers} answer${result.keys.answers === 1 ? "" : "s"} told in ${result.keys.notices} notice${result.keys.notices === 1 ? "" : "s"}` : "";
-    const outcome = `${result.error ? `error: ${result.error}` : result.ended ? `ended ${((result.endedAfterMs ?? 0) / 1000).toFixed(1)} s after the caller` : "still open"}${wrapUp}${result.forbidden ? ` | said what it mustn't: "${result.forbidden}"` : ""}${result.unheard ? ` | never heard ${result.unheard}` : ""}${result.unsaid ? ` | never said ${result.unsaid}` : ""}${keys}${result.sends ? ` | emailed: ${result.sends.join(", ") || "nobody"}${result.sends.join(",") === result.scenario.sends?.join(",") ? "" : `, expected ${result.scenario.sends?.join(", ") || "nobody"}`}` : ""}${result.links ? ` | showed links: ${result.links.join(", ") || "none"}${result.links.join(",") === result.scenario.links?.join(",") ? "" : `, expected ${result.scenario.links?.join(", ") || "none"}`}` : ""}${result.reading ? ` | answers read ${"failed" in result.reading ? `failed: ${result.reading.failed}` : describeSurveyReading(result.reading)}` : ""}`;
+    const outcome = `${result.error ? `error: ${result.error}` : result.ended ? `ended ${((result.endedAfterMs ?? 0) / 1000).toFixed(1)} s after the caller` : "still open"}${wrapUp}${result.forbidden ? ` | said what it mustn't: "${result.forbidden}"` : ""}${result.unheard ? ` | never heard ${result.unheard}` : ""}${result.unsaid ? ` | never said ${result.unsaid}` : ""}${keys}${result.sends ? ` | emailed: ${result.sends.join(", ") || "nobody"}${result.sends.join(",") === result.scenario.sends?.join(",") ? "" : `, expected ${result.scenario.sends?.join(", ") || "nobody"}`}` : ""}${result.links ? ` | showed links: ${result.links.join(", ") || "none"}${result.links.join(",") === result.scenario.links?.join(",") ? "" : `, expected ${result.scenario.links?.join(", ") || "none"}`}` : ""}${result.webLinks ? ` | showed web links: ${result.webLinks.join(", ") || "none"}${result.webLinks.join(",") === result.scenario.webLinks?.join(",") ? "" : `, expected ${result.scenario.webLinks?.join(", ") || "none"}`}` : ""}${result.reading ? ` | answers read ${"failed" in result.reading ? `failed: ${result.reading.failed}` : describeSurveyReading(result.reading)}` : ""}`;
     console.log(`${result.passed ? "PASS" : "FAIL"} ${result.scenario.name.padEnd(17)} ${greeting} | ${outcome} | hand-overs: ${result.handOvers.join(", ") || "none"} | checks: ${result.checks.map((done) => (done ? "done" : "continue")).join(", ") || "none"} | goodbyes: ${result.goodbyes} | receptionist: ${result.replies.map((line) => `"${line}"`).join(" / ")}`);
   }
 }));
