@@ -125,10 +125,14 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       expect(third).toMatchObject({ created: false, fields: [] });
       expect(third.location.updatedAt).toEqual(second.location.updatedAt);
 
-      expect(await auditRows(tx, businessId, "receptionist.location_saved")).toEqual([
+      // The test's one transaction gives both rows the same time, and the query
+      // has no order, so compare them without one (PostgreSQL 18 swapped them, 12-19).
+      const saves = await auditRows(tx, businessId, "receptionist.location_saved");
+      expect(saves).toHaveLength(2);
+      expect(saves).toEqual(expect.arrayContaining([
         { actorUserId: userId, entityId: frontDeskId, payload: { fields: ["city", "countryCode", "postalCode", "stateOrProvince", "streetName", "streetNumber", "unitNumber"], created: true } },
         { actorUserId: null, entityId: frontDeskId, payload: { fields: ["summary"], created: false } },
-      ]);
+      ]));
       expect(await snapshotRefreshes(tx, businessId)).toEqual(expect.arrayContaining(["receptionist_location_saved"]));
       expect((await snapshotRefreshes(tx, businessId)).filter((reason) => reason === "receptionist_location_saved")).toHaveLength(2);
 
@@ -494,11 +498,14 @@ describe.skipIf(!client)("the sign-up address copied into the first listing (for
       await saveReceptionistLocationInTransaction(tx, { businessId, actorUserId: userId, receptionistId: frontDeskId, patch: { summary: "Two bedrooms, a view of the water." } });
       expect(await copySignUpAddressToFirstListingInTransaction(tx, { businessId, actorUserId: userId, address: { ...first, line1: "22 Other Road" }, previous: fixed, listings: true })).toBe(false);
       expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: frontDeskId })).toMatchObject({ streetNumber: "110", streetName: "Sample Street", summary: "Two bedrooms, a view of the water." });
-      expect((await auditRows(tx, businessId, "receptionist.location_saved")).map((row) => (row.payload as { fields: string[] }).fields)).toEqual([
+      // One transaction gives every row the same time, so compare the saves without an order.
+      const saves = (await auditRows(tx, businessId, "receptionist.location_saved")).map((row) => (row.payload as { fields: string[] }).fields);
+      expect(saves).toHaveLength(3);
+      expect(saves).toEqual(expect.arrayContaining([
         ["countryCode", "postalCode", "streetName", "streetNumber", "unitNumber"],
         ["streetNumber"],
         ["summary"],
-      ]);
+      ]));
     });
   });
 
