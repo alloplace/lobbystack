@@ -80,6 +80,7 @@
     "replacement:demo": "tsx --tsconfig tsconfig.base.json scripts/replacement-demo-check.ts",
     "replacement:notifications": "tsx --tsconfig tsconfig.base.json scripts/replacement-notifications-check.ts",
     "replacement:billing": "tsx --tsconfig tsconfig.base.json scripts/replacement-billing-check.ts",
+    "replacement:ai-sms": "tsx --tsconfig tsconfig.base.json scripts/replacement-ai-sms-check.ts",
     "replacement:phone-onboarding": "tsx --tsconfig tsconfig.base.json scripts/replacement-phone-onboarding-check.ts",
     "replacement:backup": "bash scripts/replacement-backup.sh",
     "replacement:restore": "bash scripts/replacement-restore.sh",

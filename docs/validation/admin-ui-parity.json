@@ -294,7 +294,7 @@
     {
       "id": "billing.ai_sms",
       "status": "excluded",
-      "reason": "AI-generated SMS and AI-SMS add-on billing or metering are intentionally excluded."
+      "reason": "The original project's AI-SMS add-on screens are excluded. The allowance of AI replies to texts that replaced it (docs/roadmap/sms-ai-replies.md) gets its usage and plan screens in its part 4c."
     },
     {
       "id": "compliance.twilio_a2p",
