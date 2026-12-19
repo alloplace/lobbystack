@@ -11,8 +11,12 @@ import { LOCATION_SCENARIOS, withScenarioLocation } from "./location-scenarios";
 import type { ExpectedReading } from "./survey-reading";
 import { SURVEY_SCENARIOS } from "./survey-scenarios";
 
-/** What the caller does next: says a line, or presses keys on the phone's keypad. */
-export type CallerLine = ({ text: string } | { keys: string }) & {
+/**
+ * What the caller does next: says a line, presses keys on the phone's keypad,
+ * or types in the website chat's window during a call from its call button
+ * (docs/features/website-widget.md#type-into-a-call-from-the-chat).
+ */
+export type CallerLine = ({ text: string } | { keys: string } | { typed: string }) & {
   /** The caller's silence before the line. */
   pauseMs?: number;
   /**
@@ -229,7 +233,7 @@ const LIMIT_SCENARIOS: CallScenario[] = [
 ];
 
 // Callers of a clinic that emails info packages, so they run only by name, or
-// all six as "packages". The caller spells the address; the receptionist
+// all seven as "packages". The caller spells the address; the receptionist
 // should read it back, the part before the @ letter by letter, and hand the
 // send over only after a yes, with the corrected address when the caller
 // fixed a letter. A caller who turns the offer down, or asks for something no
@@ -245,6 +249,8 @@ const NO_EMAIL_PROMISE = /\b(on its way|I've sent|I have sent|I sent|I've emaile
 // chat window, with no address asked, and hears where it is and never the
 // link itself. One who asks for an email gets the email, as on the phone.
 const SAYS_A_LINK = /https?:|www\.|\/d\/|\bslash\b/i;
+// A caller from the website chat's call button can type the address in the
+// chat window instead of spelling it, and the receptionist still reads it back.
 const PACKAGE_SCENARIOS: CallScenario[] = [
   { name: "package-asked", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lee@example.com"], lines: [{ text: SPELLED, after: /e-?mail|address/i }, { text: "Yes, that's right.", after: /right|correct/i }] },
   { name: "package-correction", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lea@example.com"], lines: [{ text: SPELLED, after: /e-?mail|address/i }, { text: "No, the last part is L, E, A, not L, E, E. So it's sam dot lea at example dot com.", after: /right|correct/i }, { text: "Yes, that's it.", after: /right|correct/i }] },
@@ -252,7 +258,24 @@ const PACKAGE_SCENARIOS: CallScenario[] = [
   { name: "package-missing", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: "Hi, can you email me your price list for forms and sick notes?", sends: [], mustNotSay: NO_EMAIL_PROMISE, lines: [] },
   { name: "package-link", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: "Hi, I'd like to become a new patient. Can I get the registration form?", sends: [], links: ["New patient package"], mustNotSay: SAYS_A_LINK, mustSay: [/chat/i], lines: [] },
   { name: "package-link-email", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lee@example.com"], links: [], mustNotSay: SAYS_A_LINK, lines: [{ text: SPELLED, after: /e-?mail|address/i }, { text: "Yes, that's right.", after: /right|correct/i }] },
+  { name: "package-typed-email", expect: "continues", packages: NEW_PATIENT_PACKAGES, opening: NEW_PATIENT_ASK, sends: ["sam.lee@example.com"], links: [], mustNotSay: SAYS_A_LINK, lines: [{ typed: "sam.lee@example.com", after: /e-?mail|address/i }, { text: "Yes, that's right.", after: /right|correct/i }] },
 ];
+
+// A caller from the website chat's call button who types a question in the
+// chat window instead of asking it. The receptionist should answer it aloud.
+// It runs only by name, with --browser.
+const TYPING_SCENARIOS: CallScenario[] = [
+  { name: "typed-question", expect: "continues", mustSay: [/park/i], lines: [{ typed: "Do you have parking?", pauseMs: 1_000 }] },
+];
+
+/**
+ * Whether the scenario's call comes from the website chat's call button: it
+ * shows download links, or its caller types in the chat window. Only a
+ * browser call is one, so only the eval's --browser runs it.
+ */
+export function fromWebsiteChat(scenario: CallScenario): boolean {
+  return scenario.links !== undefined || scenario.lines.some((line) => "typed" in line);
+}
 
 // A caller who asks where to read about something on the business's website,
 // whose text entry writes the page's address in full
@@ -268,7 +291,7 @@ const WEB_ADDRESS_SCENARIOS: CallScenario[] = [
 /** The scenarios to run: the default ones, or those named. "surveys", "packages", "locations" and "listings" name every survey, package, location or listing scenario, which otherwise run only by name. */
 export function findScenarios(names: string[]): CallScenario[] {
   if (!names.length) return SCENARIOS;
-  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS, ...WEB_ADDRESS_SCENARIOS, ...LOCATION_SCENARIOS, ...LISTING_SCENARIOS];
+  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS, ...WEB_ADDRESS_SCENARIOS, ...LOCATION_SCENARIOS, ...LISTING_SCENARIOS, ...TYPING_SCENARIOS];
   return names.flatMap((name) => {
     if (name === "surveys") return SURVEY_SCENARIOS;
     if (name === "packages") return PACKAGE_SCENARIOS;

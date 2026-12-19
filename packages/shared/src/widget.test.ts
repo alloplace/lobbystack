@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { widgetChatRequestSchema, widgetLeadRequestSchema } from "./index";
-import { WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS } from "./widget";
+import { typedCallText, WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS } from "./widget";
 
 const visitorId = "5ef3b4ef-720d-47a7-8320-e6f4707a64e2";
 const messageId = "0b8f0b9e-3c43-4f33-9a8e-3f9d4c1f2a10";
@@ -26,5 +26,23 @@ describe("the chat's contact form", () => {
 
     expect(widgetLeadRequestSchema.safeParse({ visitorId, [field]: value(max) }).success).toBe(true);
     expect(widgetLeadRequestSchema.safeParse({ visitorId, [field]: value(max + 1) }).success).toBe(false);
+  });
+});
+
+// What a caller types in the chat's box during a call from the chat, which the call's receptionist is told (agent-core's live/typedMessages.ts).
+describe("text typed during a call from the chat", () => {
+  it("is read with its spaces and line breaks tidied to single spaces", () => {
+    expect(typedCallText("  jane@example.com \n")).toBe("jane@example.com");
+    expect(typedCallText("my\temail\n\nis   jane@example.com")).toBe("my email is jane@example.com");
+  });
+
+  it("holds as many characters as the box takes, counted once tidied", () => {
+    expect(typedCallText("a".repeat(1_000))).toBe("a".repeat(1_000));
+    expect(typedCallText(` ${"a".repeat(1_000)}  `)).toBe("a".repeat(1_000));
+    expect(typedCallText("a".repeat(1_001))).toBeUndefined();
+  });
+
+  it("is nothing when it's blank or not text", () => {
+    for (const value of ["", "  \n ", 7, null, undefined, ["jane@example.com"]]) expect(typedCallText(value)).toBeUndefined();
   });
 });

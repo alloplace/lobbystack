@@ -393,7 +393,7 @@ export const demoSnapshot: BusinessContextSnapshot = {
 };
 
 // Website chat widget contracts.
-export { normalizeWidgetOrigin, WIDGET_APPEARANCE_GLOBAL, WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetEmbedSnippet, widgetPositions, widgetTalkSnippet, type WidgetAppearance, type WidgetPosition } from "./widget";
+export { normalizeWidgetOrigin, typedCallText, WIDGET_APPEARANCE_GLOBAL, WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetEmbedSnippet, widgetPositions, widgetTalkSnippet, type WidgetAppearance, type WidgetPosition } from "./widget";
 
 export type WidgetLeadFormConfig = {
   enabled: boolean;

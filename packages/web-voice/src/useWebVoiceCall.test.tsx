@@ -368,36 +368,44 @@ describe("live captions", () => {
     expect(appendTranscriptDelta(turns, { speaker: "assistant", delta: " at nine." })).toEqual([{ speaker: "assistant", text: "We open at nine." }]);
     expect(appendTranscriptDelta(turns, { speaker: "caller", delta: "Thanks" })).toEqual([{ speaker: "assistant", text: "We open" }, { speaker: "caller", text: "Thanks" }]);
   });
+
+  // docs/features/website-widget.md#type-into-a-call-from-the-chat
+  it("starts a new turn when the caller speaks after typing, so what they typed stays as they typed it", () => {
+    const typed = [{ speaker: "caller" as const, text: "jane@example.com", typed: true as const }];
+    expect(appendTranscriptDelta(typed, { speaker: "caller", delta: "That's it." })).toEqual([...typed, { speaker: "caller", text: "That's it." }]);
+    expect(appendTranscriptDelta(typed, { speaker: "caller", delta: " " })).toEqual(typed);
+  });
 });
+
+/** A call whose start answers with `response`, and whose data channel delivers what the test sends. */
+function stubCall(response: Record<string, unknown>) {
+  const channel = { readyState: "open", send: vi.fn(), onmessage: null as ((event: MessageEvent) => void) | null };
+  const peerConnectionInstance = {
+    addTrack: vi.fn(),
+    close: vi.fn(),
+    connectionState: "new",
+    createDataChannel: vi.fn(() => channel),
+    createOffer: vi.fn(async () => ({ sdp: "offer-sdp" })),
+    iceGatheringState: "complete",
+    localDescription: { sdp: "offer-sdp" },
+    onconnectionstatechange: null as (() => void) | null,
+    ontrack: null,
+    setLocalDescription: vi.fn(async () => undefined),
+    setRemoteDescription: vi.fn(async () => undefined),
+  };
+  const fetchMock = vi.fn(async () => Response.json(response));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("RTCPeerConnection", vi.fn(function () { return peerConnectionInstance; }));
+  vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia: vi.fn(async () => createMockMediaStream(vi.fn())) } });
+  const deliver = (event: Record<string, unknown>) => act(() => channel.onmessage!(new MessageEvent("message", { data: JSON.stringify(event) })));
+  return { deliver, fetchMock };
+}
 
 // docs/features/info-packages.md#show-a-link-during-a-website-call
 describe("package links", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-
-  function stubCall(response: Record<string, unknown>) {
-    const channel = { readyState: "open", send: vi.fn(), onmessage: null as ((event: MessageEvent) => void) | null };
-    const peerConnectionInstance = {
-      addTrack: vi.fn(),
-      close: vi.fn(),
-      connectionState: "new",
-      createDataChannel: vi.fn(() => channel),
-      createOffer: vi.fn(async () => ({ sdp: "offer-sdp" })),
-      iceGatheringState: "complete",
-      localDescription: { sdp: "offer-sdp" },
-      onconnectionstatechange: null as (() => void) | null,
-      ontrack: null,
-      setLocalDescription: vi.fn(async () => undefined),
-      setRemoteDescription: vi.fn(async () => undefined),
-    };
-    const fetchMock = vi.fn(async () => Response.json(response));
-    vi.stubGlobal("fetch", fetchMock);
-    vi.stubGlobal("RTCPeerConnection", vi.fn(function () { return peerConnectionInstance; }));
-    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia: vi.fn(async () => createMockMediaStream(vi.fn())) } });
-    const deliver = (event: Record<string, unknown>) => act(() => channel.onmessage!(new MessageEvent("message", { data: JSON.stringify(event) })));
-    return { deliver, fetchMock };
-  }
 
   it("gives the chat window the call's links token, and counts the backend's answers it reads them by", async () => {
     const { deliver, fetchMock } = stubCall({ sessionId: "session-123", endToken: "end", sdp: "answer-sdp", linksToken: "biz.call.signature" });
@@ -454,6 +462,56 @@ describe("package links", () => {
       await controls!.startCall();
     });
     expect(controls!.linksToken).toBeNull();
+  });
+});
+
+// docs/features/website-widget.md#type-into-a-call-from-the-chat
+describe("typing during a call", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("gives the chat window the call's typing token, and puts what the caller typed in the captions in its place", async () => {
+    const { deliver, fetchMock } = stubCall({ sessionId: "session-123", endToken: "end", sdp: "answer-sdp", typingToken: "session-123.signature" });
+    let controls: HookControls | null = null;
+    render(createElement(HookHarness, { endpoint: "https://app.example.com/api/voice/live/session", onReady: (next) => { controls = next; } }));
+    await waitFor(() => expect(controls).not.toBeNull());
+    expect(controls!.typingToken).toBeNull();
+    await act(async () => {
+      await controls!.startCall();
+    });
+    expect(controls!.typingToken).toBe("session-123.signature");
+
+    deliver({ type: "session.output_transcript.delta", delta: "What's your email?" });
+    act(() => controls!.addTypedTurn("jane@example.com"));
+    // The receptionist reading it back is a turn of its own, after the typed one.
+    deliver({ type: "session.output_transcript.delta", delta: "Thanks, that's j-a-n-e." });
+    expect(controls!.transcript).toEqual([
+      { speaker: "assistant", text: "What's your email?" },
+      { speaker: "caller", text: "jane@example.com", typed: true },
+      { speaker: "assistant", text: "Thanks, that's j-a-n-e." },
+    ]);
+
+    // The next call starts with its own token, or none, and its own captions.
+    deliver({ type: "session.closed", reason: "agent_ended" });
+    fetchMock.mockResolvedValueOnce(Response.json({ sessionId: "session-456", endToken: "end", sdp: "answer-sdp" }));
+    await act(async () => {
+      await controls!.startCall();
+    });
+    expect(controls!.typingToken).toBeNull();
+    expect(controls!.transcript).toEqual([]);
+  });
+
+  // The Talk button shows no captions, and has no box to type in.
+  it("keeps no typing token on a call that shows no captions", async () => {
+    stubCall({ sessionId: "session-123", endToken: "end", sdp: "answer-sdp", typingToken: "session-123.signature" });
+    let controls: HookControls | null = null;
+    render(createElement(HookHarness, { endpoint: "https://app.example.com/api/voice/live/session", captions: false, onReady: (next) => { controls = next; } }));
+    await waitFor(() => expect(controls).not.toBeNull());
+    await act(async () => {
+      await controls!.startCall();
+    });
+    expect(controls!.typingToken).toBeNull();
   });
 });
 

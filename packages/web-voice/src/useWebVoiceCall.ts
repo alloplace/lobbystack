@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type WebVoiceWidgetStatus =
   | "idle"
@@ -175,9 +175,11 @@ export function isBackendAnswer(data: unknown): boolean {
 /**
  * One speaker's stretch of a browser call, as the live captions show it.
  * `recorded` marks the greeting's recording, whose words come from the start
- * response, since GPT-Live writes no transcript for it.
+ * response, since GPT-Live writes no transcript for it. `typed` marks what
+ * the caller typed in the website chat's window during the call, which the
+ * call's receptionist was told (docs/features/website-widget.md#type-into-a-call-from-the-chat).
  */
-export type WebVoiceTranscriptTurn = { speaker: "caller" | "assistant"; text: string; recorded?: boolean };
+export type WebVoiceTranscriptTurn = { speaker: "caller" | "assistant"; text: string; recorded?: boolean; typed?: true };
 
 type TranscriptDelta = { speaker: WebVoiceTranscriptTurn["speaker"]; delta: string };
 
@@ -205,12 +207,12 @@ export function readTranscriptDelta(data: unknown): TranscriptDelta | undefined 
  * the other speaker starts nothing, so it can't split a sentence in two.
  * The receptionist speaking before the caller, as when the greeting's
  * recording didn't play and GPT-Live said it itself, replaces the recording's
- * words with its own.
+ * words with its own. What the caller typed never grows: their words after it start a turn.
  */
 export function appendTranscriptDelta(turns: readonly WebVoiceTranscriptTurn[], { speaker, delta }: TranscriptDelta): WebVoiceTranscriptTurn[] {
   const last = turns.at(-1);
   if (last?.recorded && speaker === "assistant") return delta.trim() ? [...turns.slice(0, -1), { speaker, text: delta }] : [...turns];
-  if (last?.speaker === speaker) return [...turns.slice(0, -1), { speaker, text: last.text + delta }];
+  if (last?.speaker === speaker && !last.typed) return [...turns.slice(0, -1), { speaker, text: last.text + delta }];
   if (!delta.trim()) return [...turns];
   return [...turns, { speaker, text: delta }];
 }
@@ -297,6 +299,9 @@ export function useWebVoiceCall({
   // to the call may be a new one. Kept, like the captions, until the next call.
   const [linksToken, setLinksToken] = useState<string | null>(null);
   const [backendAnswers, setBackendAnswers] = useState(0);
+  // Its caller can type into it there too: the start response's token sends the text, and the window adds it to the captions once told.
+  const [typingToken, setTypingToken] = useState<string | null>(null);
+  const addTypedTurn = useCallback((text: string) => setTranscript((turns) => [...turns, { speaker: "caller", text, typed: true }]), []);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const eventsChannelRef = useRef<RTCDataChannel | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -459,6 +464,7 @@ export function useWebVoiceCall({
     setErrorKey(null);
     setTranscript([]);
     setLinksToken(null);
+    setTypingToken(null);
     setBackendAnswers(0);
     setStatus("requesting_microphone");
     emit("started");
@@ -638,7 +644,7 @@ export function useWebVoiceCall({
 
       if (!response.ok) throw await startRefused(response);
 
-      const payload = (await response.json()) as StartedSession & { sdp: string; greeting?: unknown; linksToken?: unknown };
+      const payload = (await response.json()) as StartedSession & { sdp: string; greeting?: unknown; linksToken?: unknown; typingToken?: unknown };
       const session = { sessionId: payload.sessionId, endToken: payload.endToken };
       if (captions && typeof payload.greeting === "string" && payload.greeting.trim()) recordedGreeting = payload.greeting.trim();
       // The links show under the captions, so a call without captions has nowhere to show one.
@@ -652,6 +658,7 @@ export function useWebVoiceCall({
       }
       sessionRef.current = session;
       if (callLinksToken) setLinksToken(callLinksToken);
+      if (captions && typeof payload.typingToken === "string" && payload.typingToken) setTypingToken(payload.typingToken);
       await connection.setRemoteDescription({
         type: "answer",
         sdp: payload.sdp,
@@ -686,6 +693,8 @@ export function useWebVoiceCall({
     transcript,
     linksToken,
     backendAnswers,
+    typingToken,
+    addTypedTurn,
     startCall,
     endCall,
     forceEndCall,

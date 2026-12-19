@@ -34,6 +34,12 @@ export type AttachRequest = {
    */
   links?: boolean;
   /**
+   * A call from the website chat, whose caller may type in its window: the
+   * admin hands each text to this worker (POST /internal/live/text, liveCalls.ts),
+   * which tells GPT-Live (agent-core's live/typedMessages.ts).
+   */
+  typing?: boolean;
+  /**
    * A retried webhook delivery's re-attach: the call may be under way, so
    * turns are numbered after the saved ones and a call with a transcript gets
    * no greeting.
@@ -86,6 +92,7 @@ export function parseAttachRequest(raw: string): AttachRequest | undefined {
     ...(typeof body.visitorId === "string" && body.visitorId && body.visitorId.length <= 128 ? { visitorId: body.visitorId } : {}),
     ...(typeof body.ipHash === "string" && /^[0-9a-f]{64}$/.test(body.ipHash) ? { ipHash: body.ipHash } : {}),
     ...(body.links === true && body.channel === "web_voice" ? { links: true } : {}),
+    ...(body.typing === true && body.channel === "web_voice" ? { typing: true } : {}),
     ...(body.resume === true ? { resume: true } : {}),
     ...(typeof body.recordedGreeting?.text === "string" && body.recordedGreeting.text.trim() ? { recordedGreeting: { text: body.recordedGreeting.text.trim(), play: body.recordedGreeting.play === true } } : {}),
     ...(typeof body.receptionistId === "string" && isUuid(body.receptionistId) ? { receptionistId: body.receptionistId } : {}),

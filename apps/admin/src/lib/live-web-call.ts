@@ -13,7 +13,7 @@ import { isAllowedWidgetOrigin, isPublicProfileWidgetOrigin, normalizeOrigin, ve
 
 function callTokenSecret(): string {
   const secret = process.env.INTERNAL_SERVICE_SECRET;
-  if (!secret) throw new Error("INTERNAL_SERVICE_SECRET is required to sign a browser call's end and links tokens.");
+  if (!secret) throw new Error("INTERNAL_SERVICE_SECRET is required to sign a browser call's end, links and typing tokens.");
   return secret;
 }
 
@@ -55,6 +55,31 @@ function callLinksSignature(businessId: string, callId: string): string {
   return createHmac("sha256", callTokenSecret()).update(`live-call-links:${businessId}:${callId}`).digest("base64url");
 }
 
+/**
+ * Lets the chat window that started a call send the call what its caller
+ * types in the window's box (docs/features/website-widget.md#type-into-a-call-from-the-chat).
+ * Only the start response of a call from the chat carries it, and it names the
+ * session, whose worker copy takes the text.
+ */
+export function callTypingToken(sessionId: string): string {
+  return `${sessionId}.${callTypingSignature(sessionId)}`;
+}
+
+/** The session a typing token names, or undefined when this deployment didn't sign it. */
+export function readCallTypingToken(token: string): string | undefined {
+  // A signature holds no dot, so the session's ID is everything before the last one.
+  const dot = token.lastIndexOf(".");
+  if (dot < 1) return undefined;
+  const sessionId = token.slice(0, dot);
+  const expected = Buffer.from(callTypingSignature(sessionId));
+  const presented = Buffer.from(token.slice(dot + 1));
+  return presented.length === expected.length && timingSafeEqual(presented, expected) ? sessionId : undefined;
+}
+
+function callTypingSignature(sessionId: string): string {
+  return createHmac("sha256", callTokenSecret()).update(`live-call-typing:${sessionId}`).digest("base64url");
+}
+
 /** Everything a browser can send to start a GPT-Live call. */
 export type LiveWebCallRequest = {
   sdp: string;
@@ -65,7 +90,10 @@ export type LiveWebCallRequest = {
   prospectDemoToken?: string;
   /** Dashboard test calls only: the receptionist to test. Any other caller's comes from its widget or page. */
   receptionistId?: string;
-  /** The website chat's call button: the chat window can show the call's package links under its captions. */
+  /**
+   * The website chat's call button: the chat window can show the call's
+   * package links under its captions, and its caller can type into the call.
+   */
   links?: "chat";
 };
 
