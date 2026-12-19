@@ -7,4 +7,5 @@ export * from "./packageSchemas";
 export * from "./locationSchemas";
 export * from "./receptionistHoursSchemas";
 export * from "./receptionistSchemas";
+export * from "./qrLinkSchemas";
 export * from "./operations";

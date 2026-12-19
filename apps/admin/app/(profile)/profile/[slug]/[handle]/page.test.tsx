@@ -189,7 +189,7 @@ describe("a receptionist's page", () => {
 describe("a page opened from a QR sign of a receptionist that runs a survey", () => {
   const SIGN_ID = "55555555-5555-4555-8555-555555555555";
   // What following the sign's code gives, as /q/<code> gets it.
-  const sign = { businessId: BUSINESS_ID, entryLinkId: SIGN_ID, code: "a9fp8b", receptionistId: KITSILANO_ID, path: "/profile/acme-dental/kitsilano", survey: true };
+  const sign = { kind: "page" as const, businessId: BUSINESS_ID, entryLinkId: SIGN_ID, code: "a9fp8b", receptionistId: KITSILANO_ID, path: "/profile/acme-dental/kitsilano", survey: true, inactiveReceptionistId: null };
 
   /** The page as its address with ?via= renders it. */
   async function open(via: string | string[] | undefined): Promise<string> {
@@ -225,8 +225,10 @@ describe("a page opened from a QR sign of a receptionist that runs a survey", ()
     expect(await open("a9fp8b")).toContain('<a href="/profile/acme-dental"');
   });
 
-  it("names no sign for a code that is no link, another business's, or one that opens another receptionist by now", async () => {
-    for (const found of [null, { ...sign, businessId: "99999999-9999-4999-8999-999999999999" }, { ...sign, receptionistId: "66666666-6666-4666-8666-666666666666" }]) {
+  it("names no sign for a code that is no link, another business's, one that opens another receptionist by now, or an external link's", async () => {
+    // An active external link opens its web address, never this page, so an address that names its code is made up.
+    const external = { kind: "external" as const, businessId: BUSINESS_ID, entryLinkId: SIGN_ID, code: "a9fp8b", url: "https://example.com/menu" };
+    for (const found of [null, { ...sign, businessId: "99999999-9999-4999-8999-999999999999" }, { ...sign, receptionistId: "66666666-6666-4666-8666-666666666666" }, external]) {
       mocks.followEntryLink.mockResolvedValue(found);
       const html = await open("a9fp8b");
       expect(signed(html)).toMatchObject({ receptionistId: KITSILANO_ID });

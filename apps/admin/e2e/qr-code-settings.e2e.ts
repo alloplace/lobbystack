@@ -1,10 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
-import { businesses, createDatabaseClient } from "@lobbystack/db";
+import { businesses, businessPublicProfiles, createDatabaseClient, entryLinkDailyScans } from "@lobbystack/db";
 
 import onboarding from "../public/locales/en/onboarding.json" with { type: "json" };
 import settings from "../public/locales/en/settings.json" with { type: "json" };
@@ -39,6 +39,27 @@ async function removeFixtures(database: ReturnType<typeof migrator>, email: stri
   await database.db.execute(sql`delete from public.outbox_messages where aggregate_id in (select id from public.users where email = ${email})`);
   await database.db.execute(sql`delete from public.verifications where identifier = ${`email-verification-otp-${email}`}`);
   await database.db.execute(sql`delete from public.users where email = ${email}`);
+}
+
+/** Signs up, names the business, and skips the rest of onboarding, which has its own journeys. Gives the business's id. */
+async function signUpWithBusiness(page: Page, testInfo: TestInfo, database: ReturnType<typeof migrator>, email: string, name: string): Promise<string> {
+  await page.addInitScript(() => localStorage.setItem("lobbystack.locale", "en"));
+  await isolateAuthRateLimit(page, email, testInfo);
+  await page.goto("/en/signup");
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill(password);
+  const signedUp = page.waitForResponse((response) => response.url().endsWith("/api/auth/sign-up/email") && response.request().method() === "POST");
+  await page.locator('button[type="submit"]').click();
+  expect((await signedUp).ok()).toBe(true);
+  await completeSignupEmailVerification(page, email, password);
+  await expect(page).toHaveURL(/\/onboarding\/business$/);
+  await page.getByLabel(onboarding.businessName.label).fill(name);
+  const created = page.waitForResponse((response) => response.url().endsWith("/api/businesses") && response.request().method() === "POST");
+  await page.getByRole("button", { name: onboarding.businessName.continue }).click();
+  const businessId = (await (await created).json() as { businessId: string }).businessId;
+  // The rest of onboarding has its own journeys.
+  await database.db.update(businesses).set({ onboardingStage: "complete" }).where(eq(businesses.id, businessId));
+  return businessId;
 }
 
 /** Picks a choice by clicking it, as a person does: the template radios themselves are visually hidden. */
@@ -116,22 +137,7 @@ test("an owner prints the business's QR code signs, which open its public profil
   const name = `Acme Dental ${randomUUID().slice(0, 8)}`;
   let businessId: string | undefined;
   try {
-    await page.addInitScript(() => localStorage.setItem("lobbystack.locale", "en"));
-    await isolateAuthRateLimit(page, email, testInfo);
-    await page.goto("/en/signup");
-    await page.locator('input[type="email"]').fill(email);
-    await page.locator('input[type="password"]').fill(password);
-    const signedUp = page.waitForResponse((response) => response.url().endsWith("/api/auth/sign-up/email") && response.request().method() === "POST");
-    await page.locator('button[type="submit"]').click();
-    expect((await signedUp).ok()).toBe(true);
-    await completeSignupEmailVerification(page, email, password);
-    await expect(page).toHaveURL(/\/onboarding\/business$/);
-    await page.getByLabel(onboarding.businessName.label).fill(name);
-    const created = page.waitForResponse((response) => response.url().endsWith("/api/businesses") && response.request().method() === "POST");
-    await page.getByRole("button", { name: onboarding.businessName.continue }).click();
-    businessId = (await (await created).json() as { businessId: string }).businessId;
-    // The rest of onboarding has its own journeys.
-    await database.db.update(businesses).set({ onboardingStage: "complete" }).where(eq(businesses.id, businessId));
+    businessId = await signUpWithBusiness(page, testInfo, database, email, name);
     const slug = (await database.db.select({ slug: businesses.slug }).from(businesses).where(eq(businesses.id, businessId)))[0]!.slug;
     const profileUrl = new URL(`/profile/${slug}`, page.url()).toString();
 
@@ -204,6 +210,88 @@ test("an owner prints the business's QR code signs, which open its public profil
     // The typed message stays as typed.
     await expect(page.getByLabel(copy.message.label, { exact: true })).toHaveValue("Walk-ins welcome\nAsk at the front desk");
   } finally {
+    await removeFixtures(database, email, businessId);
+    await database.pool.end();
+  }
+});
+
+test("an owner makes an external link, whose printed code counts each scan before it opens the web address", async ({ page, browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const database = migrator();
+  const email = `${prefix}-${randomUUID()}@example.invalid`;
+  let businessId: string | undefined;
+  const visitor = await browser.newContext();
+  try {
+    businessId = await signUpWithBusiness(page, testInfo, database, email, `Harbour Cafe ${randomUUID().slice(0, 8)}`);
+    const slug = (await database.db.select({ slug: businesses.slug }).from(businesses).where(eq(businesses.id, businessId)))[0]!.slug;
+    await page.goto("/settings/qrcode");
+    await expect(page.getByText(copy.links.title, { exact: true })).toBeVisible();
+
+    // New external link, beside New link, maps a label to a web address. One that isn't https is refused before anything is sent.
+    await expect(page.getByRole("button", { name: copy.links.new, exact: true })).toBeVisible();
+    await page.getByRole("button", { name: copy.links.newExternal, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: copy.links.dialog.newExternalTitle });
+    await expect(dialog.getByText(copy.links.dialog.answeredBy, { exact: true })).toHaveCount(0);
+    await dialog.getByLabel(copy.links.dialog.label, { exact: true }).fill("Menu");
+    const address = dialog.getByLabel(copy.links.dialog.address, { exact: true });
+    await address.fill("http://menu.example.com/today");
+    await dialog.getByRole("button", { name: copy.links.dialog.create, exact: true }).click();
+    await expect(dialog.getByText(copy.links.externalUrl.notHttps, { exact: true })).toBeVisible();
+    // Typed without https://, it's saved with it.
+    await address.fill("menu.example.com/today");
+    const created = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/entry-links" && response.request().method() === "POST");
+    await dialog.getByRole("button", { name: copy.links.dialog.create, exact: true }).click();
+    const createdResponse = await created;
+    expect(createdResponse.ok()).toBe(true);
+    const link = (await createdResponse.json() as { link: { id: string; code: string; receptionistId: string | null; externalUrl: string | null } }).link;
+    expect(link).toMatchObject({ receptionistId: null, externalUrl: "https://menu.example.com/today" });
+    const row = page.getByRole("row").filter({ has: page.getByText("Menu", { exact: true }) });
+    await expect(row).toContainText("menu.example.com/today");
+    await expect(row).toContainText(`/q/${link.code}`);
+
+    // Its sign invites a scan without promising a chat, and the printed code holds the short address, not the web address.
+    const preview = page.getByRole("img", { name: /^Preview of the / });
+    await expect(preview.getByText(copy.sign.scanLink, { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: copy.preview, exact: true })).toHaveAttribute("href", "https://menu.example.com/today");
+    await page.emulateMedia({ media: "print" });
+    const printed = page.locator(".qr-print-root [data-qr-sheet] svg[shape-rendering='crispEdges']").first();
+    const linkUrl = new URL(`/q/${link.code}`, page.url()).toString();
+    expect(await readQrCode(page, await printed.screenshot())).toBe(linkUrl);
+    await page.emulateMedia({ media: "screen" });
+    await page.screenshot({ path: testInfo.outputPath("qr-code-external-link.png"), fullPage: true });
+
+    const scans = async () => (await database.db.select({ scans: entryLinkDailyScans.scans }).from(entryLinkDailyScans).where(and(eq(entryLinkDailyScans.entryLinkId, link.id), eq(entryLinkDailyScans.businessId, businessId!))))
+      .reduce((total, day) => total + day.scans, 0);
+    // While the business page isn't published, a scan opens nothing and counts nothing, as every link's.
+    expect((await visitor.request.get(`/q/${link.code}`, { maxRedirects: 0 })).status()).toBe(404);
+    expect(await scans()).toBe(0);
+
+    // Published, a scan is counted, then goes on to the address as it was saved, with nothing added and no referrer.
+    await database.db.insert(businessPublicProfiles).values({ businessId, published: true, publishedAt: new Date() })
+      .onConflictDoUpdate({ target: businessPublicProfiles.businessId, set: { published: true, publishedAt: new Date() } });
+    const looked = await visitor.request.head(`/q/${link.code}`, { maxRedirects: 0 });
+    expect(looked.status()).toBe(307);
+    expect(await scans()).toBe(0);
+    const scanned = await visitor.request.get(`/q/${link.code}`, { maxRedirects: 0 });
+    expect(scanned.status()).toBe(307);
+    expect(scanned.headers().location).toBe("https://menu.example.com/today");
+    expect(scanned.headers()["cache-control"]).toBe("private, no-store");
+    expect(scanned.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(await scans()).toBe(1);
+    // The table counts it: Link, Opens, then Scans.
+    await page.reload();
+    await expect(row.getByRole("cell").nth(2)).toHaveText("1");
+
+    // Paused, the sign opens the business page, as every paused link does.
+    await row.getByRole("button", { name: copy.links.menu.label.replace("{{name}}", "Menu"), exact: true }).click();
+    const paused = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/entry-links/${link.id}` && response.request().method() === "PATCH");
+    await page.getByRole("menuitem", { name: copy.links.menu.pause, exact: true }).click();
+    expect((await paused).ok()).toBe(true);
+    const whilePaused = await visitor.request.get(`/q/${link.code}`, { maxRedirects: 0 });
+    expect(whilePaused.status()).toBe(307);
+    expect(whilePaused.headers().location).toBe(`/profile/${slug}`);
+  } finally {
+    await visitor.close();
     await removeFixtures(database, email, businessId);
     await database.pool.end();
   }

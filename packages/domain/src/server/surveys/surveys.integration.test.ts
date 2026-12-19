@@ -1340,7 +1340,10 @@ describe.skipIf(!testUrl)("a QR sign of a receptionist that runs a survey, again
       ]);
       // As the public /q/<code> route follows it: the worker's role, with no business context.
       const scan = async (code: string) => await asWorker(tx, () => followEntryLink(cafe.context, { code, count: false }));
-      const runsSurvey = async (code: string) => (await scan(code))?.survey;
+      const runsSurvey = async (code: string) => {
+        const destination = await scan(code);
+        return destination?.kind === "page" ? destination.survey : undefined;
+      };
 
       // No survey yet, then one that is published with nobody to ask it.
       expect(await scan("tst2a3")).toMatchObject({ businessId: cafe.businessId, entryLinkId: sign!.id, code: "tst2a3", receptionistId: cafe.visitsId, survey: false });

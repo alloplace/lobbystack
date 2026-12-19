@@ -18,6 +18,11 @@ export const dynamic = "force-dynamic";
 // any time, so the redirect is temporary and never cached. Nothing about the
 // visitor is kept.
 //
+// An external link (migration 0184) counts the scan the same way and then
+// opens its web address as it was saved, on another website, with nothing
+// added to it and no referrer; while it's paused it opens the business page.
+// It answers 404 too while the business page isn't published.
+//
 // A receptionist that runs a survey (docs/features/surveys.md) gets the code
 // in its page's address as ?via=<code>, so a response the visitor starts on
 // that page, in its chat or on a call from it, can name the sign that brought
@@ -53,6 +58,9 @@ async function follow(request: Request, code: string, count: boolean): Promise<R
     return new Response("The page couldn't open. Try again in a moment.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "private, no-store", "retry-after": "5" } });
   }
   if (!destination) return await notFound(request);
+  if (destination.kind === "external") {
+    return new Response(null, { status: 307, headers: { location: destination.url, "cache-control": "private, no-store", "referrer-policy": "no-referrer" } });
+  }
   // A relative address keeps the visitor on the domain the sign named. The page's language choice, if any, goes along,
   // and the sign's code for a receptionist that runs a survey.
   // The proxy and next.config.ts send the same referrer policy (entryLinkSecurityHeaders), since their headers replace a route's.

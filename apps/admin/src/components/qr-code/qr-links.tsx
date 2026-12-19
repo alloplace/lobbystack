@@ -6,32 +6,32 @@ import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { entryLinkPath, ENTRY_LINK_LABEL_MAX_LENGTH, MAX_ENTRY_LINKS_PER_BUSINESS, type EntryLinkStatus } from "@lobbystack/shared";
+import { entryLinkPath, ENTRY_LINK_LABEL_MAX_LENGTH, MAX_ENTRY_LINKS_PER_BUSINESS, readExternalLinkUrl, type EntryLinkStatus } from "@lobbystack/shared";
 
 import { intlLocale, resolveLocale } from "@/lib/locale";
 import { requestJson } from "@/lib/request-json";
 import { cn } from "@/lib/utils";
-import { ReceptionistAvatar } from "../receptionists/receptionist-avatar";
 import { receptionistsQueryKey, type ReceptionistOption } from "../receptionists/receptionist-choices";
 import { entryPointErrorMessage } from "../receptionists/receptionist-errors";
 import { ReceptionistFilter } from "../receptionists/receptionist-filter";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { QrLinkDialog, type QrLinkValues } from "./qr-link-dialog";
-import { ScansSparkline } from "./scans-chart";
+import { QrLinkRow, ReceptionistChip } from "./qr-link-row";
 
 // Settings → QR code, "Your QR codes": the business page's own code, which
 // signs printed before QR links existed carry, then the QR links, newest
 // first, 10 to a page. Each link is a short /q/<code> address with its own
 // scan count, so two signs for the same receptionist can each have one and
-// the owner sees which gets scanned. Choosing a row shows its sign below.
-// Owners and admins add links, change who answers one, rename and pause it;
-// everyone on the team can copy a link's address. Links are paused, never
-// deleted, so a printed sign always opens a page.
+// the owner sees which gets scanned. An external link's short address opens
+// a web address on another website instead, after counting the scan. Choosing
+// a row shows its sign below. Owners and admins add links, change who answers
+// one or the web address it opens, rename and pause it; everyone on the team
+// can copy a link's address. Links are paused, never deleted, so a printed
+// sign always opens a page.
 
 /** A QR link as GET /api/entry-links lists it. */
 export type EntryLinkView = {
@@ -39,10 +39,16 @@ export type EntryLinkView = {
   code: string;
   label: string;
   status: EntryLinkStatus;
-  /** The receptionist the link names. */
-  receptionistId: string;
-  /** The one it opens now: the default receptionist while the link or the one it names is paused or archived. */
-  opensReceptionistId: string;
+  /** The receptionist the link names; null for an external link. */
+  receptionistId: string | null;
+  /** The web address an external link opens, as the server saved it; null for a link to a receptionist's page. */
+  externalUrl: string | null;
+  /**
+   * The one it opens now: the default receptionist while the link or the one
+   * it names is paused or archived, or while an external link is paused; null
+   * while an external link opens its web address.
+   */
+  opensReceptionistId: string | null;
   createdAt: string;
   updatedAt: string;
   scansLast30Days: number;
@@ -97,7 +103,18 @@ export function entryLinkErrorMessage(error: unknown, t: Translate, locale: stri
   if (code === "entry_link_limit") return t("settings:qrCode.links.errors.limit", { max: new Intl.NumberFormat(intlLocale(resolveLocale(locale))).format(MAX_ENTRY_LINKS_PER_BUSINESS) });
   if (code === "entry_link_code_unavailable") return t("settings:qrCode.links.errors.codeUnavailable", {});
   if (code === "invalid_label") return t("settings:qrCode.links.errors.invalidLabel", { max: String(ENTRY_LINK_LABEL_MAX_LENGTH) });
+  if (code === "external_url_own_site") return t("settings:qrCode.links.externalUrl.ownSite", {});
+  if (code === "invalid_external_url") return t("settings:qrCode.links.externalUrl.refused", {});
   return entryPointErrorMessage(error, t);
+}
+
+/** What an edit changes on a link: only the fields whose values differ, a web address once it's tidied as the server tidies it. */
+export function entryLinkPatch(editing: EntryLinkView, values: QrLinkValues): Partial<{ label: string; receptionistId: string; externalUrl: string }> {
+  return {
+    ...(values.label !== editing.label ? { label: values.label } : {}),
+    ...("receptionistId" in values && values.receptionistId !== editing.receptionistId ? { receptionistId: values.receptionistId } : {}),
+    ...("externalUrl" in values && (readExternalLinkUrl(values.externalUrl).url ?? values.externalUrl) !== editing.externalUrl ? { externalUrl: values.externalUrl } : {}),
+  };
 }
 
 /** Where the business page lives: its address, the domain signs carry, and its path. */
@@ -108,17 +125,6 @@ function pageAddress(url: string): { origin: string; host: string; path: string 
   } catch {
     return { origin: "", host: "", path: url };
   }
-}
-
-/** Who answers, as the receptionist's initials and name. */
-function ReceptionistChip({ receptionist, archivedLabel }: { receptionist: ReceptionistOption | undefined; archivedLabel: string }) {
-  if (!receptionist) return <span className="text-xs text-muted-foreground">{archivedLabel}</span>;
-  return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border px-1.5 py-0.5 text-xs" title={receptionist.name}>
-      <ReceptionistAvatar id={receptionist.id} name={receptionist.name} size="sm" />
-      <span className="truncate">{receptionist.name}</span>
-    </span>
-  );
 }
 
 type Props = {
@@ -148,7 +154,8 @@ export function QrLinksCard({ businessId, businessPageUrl, canManage, receptioni
   const searchId = useId();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const numbers = new Intl.NumberFormat(intlLocale(resolveLocale(locale)));
-  const [dialog, setDialog] = useState<{ editing: EntryLinkView | null } | null>(null);
+  // The dialog: the link it changes, or null for a new one, and whether that link opens a web address.
+  const [dialog, setDialog] = useState<{ editing: EntryLinkView | null; external: boolean } | null>(null);
 
   const several = receptionists.length > 1;
   const byId = new Map(receptionists.map((receptionist) => [receptionist.id, receptionist]));
@@ -178,10 +185,7 @@ export function QrLinksCard({ businessId, businessPageUrl, canManage, receptioni
         const { link } = await requestJson<{ link: EntryLinkView }>(`/api/entry-links?businessId=${encodeURIComponent(businessId)}`, { method: "POST", body: JSON.stringify(values) });
         return { link, created: true };
       }
-      const patch = {
-        ...(values.label !== editing.label ? { label: values.label } : {}),
-        ...(values.receptionistId !== editing.receptionistId ? { receptionistId: values.receptionistId } : {}),
-      };
+      const patch = entryLinkPatch(editing, values);
       if (!Object.keys(patch).length) return { link: editing, created: false };
       const { link } = await requestJson<{ link: EntryLinkView }>(`/api/entry-links/${encodeURIComponent(editing.id)}?businessId=${encodeURIComponent(businessId)}`, { method: "PATCH", body: JSON.stringify(patch) });
       return { link, created: false };
@@ -222,9 +226,9 @@ export function QrLinksCard({ businessId, businessPageUrl, canManage, receptioni
     }
   }
 
-  const openDialog = (editing: EntryLinkView | null) => {
+  const openDialog = (editing: EntryLinkView | null, external = Boolean(editing?.externalUrl)) => {
     save.reset();
-    setDialog({ editing });
+    setDialog({ editing, external });
   };
 
   // A new link starts with the receptionist the list is filtered to, when that one can still answer.
@@ -247,8 +251,9 @@ export function QrLinksCard({ businessId, businessPageUrl, canManage, receptioni
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {canManage ? (
-          <div>
-            <Button onClick={() => openDialog(null)} size="sm" variant="outline"><Plus data-icon="inline-start" />{t("qrCode.links.new")}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => openDialog(null, false)} size="sm" variant="outline"><Plus data-icon="inline-start" />{t("qrCode.links.new")}</Button>
+            <Button onClick={() => openDialog(null, true)} size="sm" variant="outline"><Plus data-icon="inline-start" />{t("qrCode.links.newExternal")}</Button>
           </div>
         ) : null}
 
@@ -302,51 +307,33 @@ export function QrLinksCard({ businessId, businessPageUrl, canManage, receptioni
 
               {rows.map((link) => {
                 const name = entryLinkName(link, t);
-                const selected = selectedId === link.id;
                 const busy = setStatus.isPending && setStatus.variables?.link.id === link.id;
-                const opensSomeoneElse = link.opensReceptionistId !== link.receptionistId;
                 return (
-                  <TableRow className="h-14 cursor-pointer" data-link={link.id} data-state={selected ? "selected" : undefined} key={link.id} onClick={() => onSelect(link)}>
-                    <TableCell className="max-w-0">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <button aria-controls={signId} aria-current={selected ? "true" : undefined} className="min-w-0 truncate rounded-sm text-left font-medium outline-none underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={(event) => { event.stopPropagation(); onSelect(link); }} title={name} type="button">
-                          {name}
-                        </button>
-                        {link.status === "paused" ? <Badge className="flex-none" variant="outline">{t("qrCode.links.paused")}</Badge> : null}
-                      </div>
-                    </TableCell>
-                    {several ? (
-                      <TableCell className="max-w-0">
-                        <div className="flex min-w-0 flex-col items-start gap-0.5">
-                          <ReceptionistChip archivedLabel={t("qrCode.links.archivedReceptionist")} receptionist={byId.get(link.receptionistId)} />
-                          {opensSomeoneElse ? <span className="max-w-full truncate text-xs text-muted-foreground">{t("qrCode.links.answersNow", { name: byId.get(link.opensReceptionistId)?.name ?? defaultName })}</span> : null}
-                        </div>
-                      </TableCell>
-                    ) : null}
-                    <TableCell className="max-w-0"><span className="block truncate font-mono text-[13px]" dir="ltr">{entryLinkPath(link.code)}</span></TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-2">
-                        <span className="tabular-nums">{numbers.format(link.scansLast30Days)}</span>
-                        <ScansSparkline counts={link.recentScans?.counts ?? []} />
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right" onClick={(event) => event.stopPropagation()}>
-                      {busy ? <Button aria-label={t("qrCode.links.menu.label", { name })} disabled loading size="icon-sm" variant="ghost" /> : rowMenu(name, (
-                        <>
-                          {canManage ? <DropdownMenuItem onClick={() => openDialog(link)}><Pencil />{t("qrCode.links.menu.edit")}</DropdownMenuItem> : null}
-                          <DropdownMenuItem onClick={() => void copyAddress(entryLinkUrl(address.origin, link.code))}><Copy />{t("qrCode.links.menu.copy")}</DropdownMenuItem>
-                          {canManage ? (
-                            <>
-                              <DropdownMenuSeparator />
-                              {link.status === "active"
-                                ? <DropdownMenuItem onClick={() => setStatus.mutate({ link, status: "paused" })}><Pause />{t("qrCode.links.menu.pause")}</DropdownMenuItem>
-                                : <DropdownMenuItem onClick={() => setStatus.mutate({ link, status: "active" })}><Play />{t("qrCode.links.menu.resume")}</DropdownMenuItem>}
-                            </>
-                          ) : null}
-                        </>
-                      ))}
-                    </TableCell>
-                  </TableRow>
+                  <QrLinkRow
+                    defaultName={defaultName}
+                    key={link.id}
+                    link={link}
+                    menu={busy ? <Button aria-label={t("qrCode.links.menu.label", { name })} disabled loading size="icon-sm" variant="ghost" /> : rowMenu(name, (
+                      <>
+                        {canManage ? <DropdownMenuItem onClick={() => openDialog(link)}><Pencil />{t("qrCode.links.menu.edit")}</DropdownMenuItem> : null}
+                        <DropdownMenuItem onClick={() => void copyAddress(entryLinkUrl(address.origin, link.code))}><Copy />{t("qrCode.links.menu.copy")}</DropdownMenuItem>
+                        {canManage ? (
+                          <>
+                            <DropdownMenuSeparator />
+                            {link.status === "active"
+                              ? <DropdownMenuItem onClick={() => setStatus.mutate({ link, status: "paused" })}><Pause />{t("qrCode.links.menu.pause")}</DropdownMenuItem>
+                              : <DropdownMenuItem onClick={() => setStatus.mutate({ link, status: "active" })}><Play />{t("qrCode.links.menu.resume")}</DropdownMenuItem>}
+                          </>
+                        ) : null}
+                      </>
+                    ))}
+                    name={name}
+                    onSelect={() => onSelect(link)}
+                    receptionists={several ? byId : null}
+                    scans={numbers.format(link.scansLast30Days)}
+                    selected={selectedId === link.id}
+                    signId={signId}
+                  />
                 );
               })}
 
@@ -388,6 +375,7 @@ export function QrLinksCard({ businessId, businessPageUrl, canManage, receptioni
       <QrLinkDialog
         editing={dialog?.editing ?? null}
         error={save.error ? entryLinkErrorMessage(save.error, t, locale) : null}
+        external={dialog?.external ?? false}
         host={address.host}
         initialReceptionistId={filtered}
         onOpenChange={(open) => { if (!open) setDialog(null); }}

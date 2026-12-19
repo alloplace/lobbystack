@@ -14,6 +14,7 @@ import type { SurveyDefinition } from "./surveys";
 import { WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
 export * from "./receptionists";
+export * from "./externalLinks";
 export * from "./surveys";
 export * from "./infoPackages";
 export { csvCell, csvDocument, type CsvCell } from "./csv";
