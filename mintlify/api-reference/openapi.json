@@ -35517,9 +35517,10 @@
             "enum": [
               "voice",
               "web_voice",
-              "web_chat"
+              "web_chat",
+              "sms"
             ],
-            "description": "Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat."
+            "description": "Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat. sms: a text to the business's number, once the receptionist answers texts."
           },
           "last_call_id": {
             "anyOf": [
@@ -35545,7 +35546,7 @@
                 "type": "null"
               }
             ],
-            "description": "The chat it was last asked in, while the business keeps it."
+            "description": "The chat or text conversation it was last asked in, while the business keeps it."
           },
           "asked_of": {
             "type": "array",
