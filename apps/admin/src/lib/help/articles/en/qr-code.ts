@@ -3,10 +3,10 @@ import type { HelpArticle } from "../../types";
 const article: HelpArticle = {
   slug: "qr-code",
   title: "QR code",
-  section: "settings",
+  section: "manage",
   summary: "Print signs and download QR codes that open your business page or a page on another website, make a link for each sign to count its scans and, with several receptionists, choose who answers each one.",
   screenPaths: ["/settings/qrcode"],
-  location: ["Sidebar", "Manage", "Settings", "QR code"],
+  location: ["Sidebar", "Manage", "QR codes"],
   access: "Everyone on the team can open **QR code**, copy addresses, print signs and download codes. Only owners and admins can make, edit, pause and resume links.",
   purpose: [
     "A QR code opens your business page when someone points their phone's camera at it. This screen makes printable signs with the code, in a few designs and sizes, and lets you download the code alone for your own designs, such as flyers or menus.",
@@ -61,7 +61,7 @@ const article: HelpArticle = {
     {
       title: "Print a sign for your business page",
       steps: [
-        "Open **Settings** in the sidebar and select the **QR code** tab.",
+        "Open **QR codes** in the sidebar.",
         "In the sign card, choose a **Template**, change the **Message** if you like and choose a **Size**.",
         "Choose what goes **Inside the code** and the sign's **Language**.",
         "Select **Print**. In the print window, print at actual size (100%), not Fit to page, on A4 paper.",

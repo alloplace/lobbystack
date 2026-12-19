@@ -6,6 +6,7 @@
     "agent": "Agent",
     "contacts": "Contacts",
     "analytics": "Analytics",
+    "qrCodes": "QR codes",
     "affiliate": "Affiliate Program",
     "settings": "Settings"
   },

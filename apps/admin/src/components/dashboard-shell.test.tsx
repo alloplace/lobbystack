@@ -37,8 +37,19 @@ describe("original shared navigation", () => {
     setup();
     // The sidebar header carries the workspace switcher alone; no brand mark.
     expect(screen.queryByRole("img", { name: "LobbyStack" })).toBeNull();
-    expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["#dashboard-main-content", "/", "/calls", "/messages", "/contacts", "/agent", "/agent/receptionists", "/agent/knowledge", "/agent/questions", "/agent/services", "/agent/rules", "/analytics", "/integrations", "/settings/widget", "/settings/usage"]);
+    expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["#dashboard-main-content", "/", "/calls", "/messages", "/contacts", "/agent", "/agent/receptionists", "/agent/knowledge", "/agent/questions", "/agent/services", "/agent/rules", "/analytics", "/settings/qrcode", "/settings/widget", "/integrations", "/settings/usage"]);
     expect(document.getElementById("dashboard-main-content")?.tabIndex).toBe(-1);
+  });
+  it("lists Manage as Analytics, QR codes, Website widget, Integrations and Settings", () => {
+    setup();
+    const manage = screen.getByText("nav:sidebar.other").closest('[data-slot="sidebar-group"]') as HTMLElement;
+    expect(within(manage).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["nav:items.analytics", "/analytics"],
+      ["nav:items.qrCodes", "/settings/qrcode"],
+      ["settings:sections.widget", "/settings/widget"],
+      ["settings:sections.integrations", "/integrations"],
+      ["nav:items.settings", "/settings/usage"],
+    ]);
   });
   it("lists Surveys right below Rules only where SURVEY_ENABLED is on, and marks it active on its pages", () => {
     setup();
@@ -79,6 +90,18 @@ describe("original shared navigation", () => {
     expect(screen.getByRole("link", { name: "nav:items.settings" }).hasAttribute("data-active")).toBe(true);
     expect(screen.getByRole("link", { name: "settings:sections.widget" }).hasAttribute("data-active")).toBe(false);
   });
+  it("marks only the QR codes item active on the QR code page, as the widget's own", () => {
+    const view = setup();
+    const active = (name: string) => screen.getByRole("link", { name }).hasAttribute("data-active");
+    view.navigate("/settings/qrcode");
+    expect([active("nav:items.qrCodes"), active("nav:items.settings"), active("settings:sections.widget")]).toEqual([true, false, false]);
+    view.navigate("/settings/qrcode/print");
+    expect([active("nav:items.qrCodes"), active("nav:items.settings")]).toEqual([true, false]);
+    view.navigate("/settings/profile");
+    expect([active("nav:items.qrCodes"), active("nav:items.settings")]).toEqual([false, true]);
+    view.navigate("/settings/widget");
+    expect([active("nav:items.qrCodes"), active("settings:sections.widget"), active("nav:items.settings")]).toEqual([false, true, false]);
+  });
   it("lists Questions right below Knowledge and marks only the open one active", () => {
     const view = setup();
     const receptionist = screen.getAllByRole("link").map(link => link.textContent);
@@ -102,7 +125,7 @@ describe("original shared navigation", () => {
   it("supports repeated mobile navigation across every original group", async () => {
     window.innerWidth = 390;
     const view = setup();
-    for (const [label, href] of [["nav:items.calls", "/calls"], ["agent:sections.knowledge.title", "/agent/knowledge"], ["agent:sections.questions.title", "/agent/questions"], ["settings:sections.integrations", "/integrations"]]) {
+    for (const [label, href] of [["nav:items.calls", "/calls"], ["agent:sections.knowledge.title", "/agent/knowledge"], ["agent:sections.questions.title", "/agent/questions"], ["nav:items.qrCodes", "/settings/qrcode"], ["settings:sections.integrations", "/integrations"]]) {
       await userEvent.click(screen.getByRole("button", { name: "accessibility.toggleSidebar" }));
       const dialog = await screen.findByRole("dialog");
       await userEvent.click(within(dialog).getByRole("button", { name: label! }));
