@@ -220,6 +220,17 @@ OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario web-address
 
 `web-address` gives the demo clinic a text entry that writes its travel vaccine guide's address in full, `https://www.mapleclinic.example/patients/travel-vaccines`, and the caller asks where to read about travel vaccines. A run passes when the receptionist says mapleclinic dot example and none of `https`, `www`, `slash` or the page's path. It runs only by name. The phone script can't check what's said, and a phone call's business needs such a text entry of its own. The scenario was written without a run, so its words may need a change after the first one.
 
+Since fork PR #324, on `develop/r3`, a call from the website chat's call button shows the address in the chat window instead, as a link the caller can click, and the receptionist says it's there only once it shows ([website widget](../features/website-widget.md#show-a-web-link-during-a-call-from-the-chat)). Two scenarios play such a caller:
+
+```bash
+OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --browser --scenario web-link --scenario web-link-missing
+```
+
+- **`web-link`** gives the business the same text entry, and the caller asks for the guide's link. It passes when the backend shows exactly `https://www.mapleclinic.example/patients/travel-vaccines`, the receptionist says it's in the chat, and it says none of `https`, `www`, `slash` or the page's path.
+- **`web-link-missing`** asks for the link to sign up for a patient portal, which the business gives no address for. It passes when nothing is shown and the receptionist never says it has added, put or shared a link, or that one is in the chat or on the screen, as it did on a call on 2026-12-19.
+
+They run only by name and only with `--browser`, which gives a call from the website chat, every scenario that shows a link or has a caller who types, the website chat's link and typing words, as the chat's call button now does, and the backend a show hook that records each address instead of keeping it; a run line ends with `showed web links:` and the addresses. `pnpm voice:call` skips them, as a phone shows no link. Both were written without a run, so a pattern may need a change after the first one.
+
 ### Compare GPT-Live models
 
 Calls run on `gpt-live-1.1` since fork PR #245, and `LIVE_MODEL=gpt-live-1` goes back to the earlier model ([choose the GPT-Live model](runtime.md#choose-the-gpt-live-model)). To see how the two differ, run the same scenarios on each, with the same number of runs:

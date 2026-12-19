@@ -10,7 +10,7 @@ import { ChatThread, type WidgetMessage } from "./widget-chat-thread";
 afterEach(cleanup);
 
 const message = (id: string, role: "user" | "assistant", text: string): WidgetMessage => ({ id, role, parts: [{ type: "text", text }] });
-const call = (live: boolean): VoiceCaptions => ({ live, turns: [{ speaker: "assistant", text: "You're on the call." }], links: [] });
+const call = (live: boolean): VoiceCaptions => ({ live, turns: [{ speaker: "assistant", text: "You're on the call." }], links: [], webLinks: [] });
 const before = [message("m1", "user", "Hi there"), message("m2", "assistant", "Hello! How can I help?")];
 
 function thread(messages: WidgetMessage[], captions: VoiceCaptions | null, key = "chat") {
@@ -60,5 +60,26 @@ describe("ChatThread", () => {
   it("shows the reply it waits for last", () => {
     render(<ChatThread messages={[before[0]!]} streamingMessageId={null} captions={null} replyPending color="#2563eb" onColor="#ffffff" />);
     expect(follows(screen.getByText("Hi there"), screen.getByText("chat.pendingLabel"))).toBe(true);
+  });
+});
+
+// docs/features/website-widget.md#show-a-web-link-during-a-call-from-the-chat
+describe("a call's web links", () => {
+  it("show under its captions, each with what the page is and its whole address, opening in a new tab", () => {
+    render(thread(before, { ...call(true), webLinks: [{ label: "Sign-up page", url: "https://dev.example.com/signup" }, { label: "docs.example.com", url: "https://docs.example.com/" }] }));
+    const list = screen.getByRole("list", { name: "chat.callWebLinks" });
+    expect(follows(screen.getByText("You're on the call."), list)).toBe(true);
+    const link = screen.getByRole("link", { name: /https:\/\/dev\.example\.com\/signup/ });
+    expect(link.getAttribute("href")).toBe("https://dev.example.com/signup");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer noopener");
+    expect(link.textContent).toBe("https://dev.example.com/signup (chat.opensInNewTab)");
+    expect(screen.getByText("Sign-up page")).toBeTruthy();
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("don't show while the call has none", () => {
+    render(thread(before, call(true)));
+    expect(screen.queryByRole("list", { name: "chat.callWebLinks" })).toBeNull();
   });
 });

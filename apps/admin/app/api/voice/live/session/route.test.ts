@@ -415,19 +415,23 @@ describe("POST /api/voice/live/session", () => {
     afterEach(() => { vi.unstubAllEnvs(); });
 
     it("tells GPT-Live and the worker the call can show links, and gives the chat window the call's links token", async () => {
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
       mocks.access.mockResolvedValue(chatWidget);
       const response = await start("lobbystack-widget", { links: "chat" });
       expect(response.status).toBe(201);
       expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.objectContaining({ packagesOffered: [brochure] }), { greetingRecorded: false, links: true, typing: true });
-      expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ callId: "call_1", channel: "web_voice", visitorId: "visitor_1", links: true }));
+      expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ callId: "call_1", channel: "web_voice", visitorId: "visitor_1", links: true, webLinks: true }));
       const body = await response.json() as { linksToken?: string };
       expect(readCallLinksToken(body.linksToken ?? "")).toEqual({ businessId: "biz_1", callId: "call_1" });
+      expect(info.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)).toContainEqual(expect.objectContaining({ message: "live.browser_start", webLinks: true, packageLinks: true }));
+      info.mockRestore();
     });
 
     function expectNoLinks(response: Response, body: Record<string, unknown>) {
       expect(response.status).toBe(201);
       expect(mocks.sessionConfig.mock.lastCall![1]).not.toHaveProperty("links");
       expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("links");
+      expect(mocks.attach.mock.lastCall![0]).not.toHaveProperty("webLinks");
       expect(body).not.toHaveProperty("linksToken");
     }
 
@@ -449,15 +453,27 @@ describe("POST /api/voice/live/session", () => {
       }
     });
 
-    it("shows none when every package goes by email only, or packages are switched off", async () => {
+    // Its chat window still shows a web address the business gave
+    // (docs/features/website-widget.md#show-a-web-link-during-a-call-from-the-chat).
+    it("still shows web links when every package goes by email only, or packages are switched off", async () => {
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
       mocks.access.mockResolvedValue(chatWidget);
       mocks.snapshot.mockResolvedValue(withPackages({ ...brochure, chatLink: false }));
       let response = await start("lobbystack-widget", { links: "chat" });
-      expectNoLinks(response, await response.json() as Record<string, unknown>);
+      expect(await response.json()).toHaveProperty("linksToken");
       mocks.snapshot.mockResolvedValue(withPackages());
       vi.stubEnv("PACKAGES_ENABLED", "false");
       response = await start("lobbystack-widget", { links: "chat" });
-      expectNoLinks(response, await response.json() as Record<string, unknown>);
+      expect(await response.json()).toHaveProperty("linksToken");
+      expect(mocks.sessionConfig.mock.lastCall![1]).toMatchObject({ links: true });
+      expect(mocks.attach.mock.lastCall![0]).toMatchObject({ links: true, webLinks: true });
+      const starts = info.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>).filter((line) => line.message === "live.browser_start");
+      expect(starts).toHaveLength(2);
+      for (const line of starts) {
+        expect(line).toMatchObject({ webLinks: true });
+        expect(line).not.toHaveProperty("packageLinks");
+      }
+      info.mockRestore();
     });
 
     // The worker counts a call's links per visitor and IP address, so a call it can't count shows none.
@@ -488,12 +504,12 @@ describe("POST /api/voice/live/session", () => {
       expect(response.status).toBe(201);
       expect(info.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)).toContainEqual(expect.objectContaining({ message: "live.browser_start", sessionId: "live_1", typing: true }));
       info.mockRestore();
-      // No package to link, so no links, but the caller can still type.
-      expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.anything(), { greetingRecorded: false, typing: true });
-      expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "live_1", channel: "web_voice", typing: true }));
+      // No package to link, but its window still shows a web link, and the caller can type.
+      expect(mocks.sessionConfig).toHaveBeenCalledWith(expect.anything(), { greetingRecorded: false, links: true, typing: true });
+      expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "live_1", channel: "web_voice", links: true, webLinks: true, typing: true }));
       const body = await response.json() as { typingToken?: string; linksToken?: string };
       expect(readCallTypingToken(body.typingToken ?? "")).toBe("live_1");
-      expect(body).not.toHaveProperty("linksToken");
+      expect(body).toHaveProperty("linksToken");
     });
 
     // Typed text isn't counted per visitor or IP address, as a call's links are.

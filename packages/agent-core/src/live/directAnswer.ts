@@ -153,6 +153,8 @@ const FORMATTERS: Record<string, Formatter> = {
   sendInfoPackage: (_input, output) => (output.ok === true ? text(output.status) : undefined),
   // A link shown in the chat window of a call from the website chat: where it is and until when, never the link itself.
   shareInfoPackageLink: (_input, output) => (output.ok === true ? text(output.status) : undefined),
+  // A web address shown in the same chat window: that it's there and on which site, never the address itself.
+  showWebAddress: (_input, output) => (output.ok === true ? text(output.status) : undefined),
 };
 
 /** Tools whose successful result GPT-Live can speak without the agent rephrasing it. */

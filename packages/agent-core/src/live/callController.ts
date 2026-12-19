@@ -17,6 +17,7 @@ import { recordingMs } from "./greetingRecording";
 import { KeypadAnswers, type KeypadAnswerCall, type KeypadAnswerRules } from "./keypadAnswers";
 import { LiveLatencyTracker, type LiveCallLatency } from "./latency";
 import { passcodeCommand, PASSCODE_STOPPED, PASSCODE_STOPPED_RESULT, PASSCODE_TOO_SHORT } from "./passcodeWords";
+import { PROGRESS } from "./progress";
 import { TypedMessages, typedTranscriptNote } from "./typedMessages";
 
 type Turn = { role: "caller" | "receptionist"; text: string; endMs: number };
@@ -397,23 +398,6 @@ const ACTION_TOOLS = new Set(["bookAppointment", "requestAppointment", "requestA
 const ANSWER_TOOLS = new Set(["recordTextPreference"]);
 // Lookups the next request can reuse instead of repeating.
 const REUSABLE_LOOKUPS = new Set(["findAvailability"]);
-const PROGRESS: Record<string, string> = {
-  findAvailability: "looked up open times",
-  bookAppointment: "tried to book the appointment",
-  requestAppointment: "tried to save the appointment request",
-  requestAppointmentCancellation: "tried to save the cancellation request",
-  lookupAppointmentForChange: "looked up the caller's appointment",
-  verifyAppointmentForChange: "checked the caller's identity",
-  sendAppointmentChangeOtp: "sent a verification code",
-  verifyAppointmentChangeOtp: "checked the verification code",
-  requestKeypadPasscode: "started the keypad PIN check",
-  cancelAppointment: "tried to cancel the appointment",
-  rescheduleAppointment: "tried to reschedule the appointment",
-  recordTextPreference: "tried to save the caller's answer about texts",
-  takeMessage: "tried to save the message",
-  transferCall: "tried to transfer the call",
-  searchKnowledge: "searched the business's documents",
-};
 
 type PendingAppend = { kind: "greeting" | "recording" | "answer" | "update" | "wrap_up"; delegationId?: string };
 // OpenAI's sideband reference documents this command; the SDK's types don't have it yet.

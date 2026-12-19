@@ -13,8 +13,10 @@ import { envFlag } from "@lobbystack/shared";
 // `model`: the GPT-Live model the session started on, for the worker's logs
 // and the call's cost record. `visitorId` and `ipHash`: a website call's
 // visitor and IP address digest, whose package-email limits it counts.
+// `links`: a call from the website chat, whose window shows a package's link,
+// and `webLinks`, a web address the business gave too.
 // `typing`: a call from the website chat, whose caller can type into it (sendTypedTextToCall).
-type WorkerAttachInput = { sessionId: string; businessId: string; callId: string; channel: "voice" | "web_voice"; conversationId?: string; callerPhone?: string; maxDurationMs?: number; intakeOnly?: boolean; visitorId?: string; ipHash?: string; links?: boolean; typing?: boolean; resume?: boolean; recordedGreeting?: RecordedGreeting; receptionistId?: string; model?: string };
+type WorkerAttachInput = { sessionId: string; businessId: string; callId: string; channel: "voice" | "web_voice"; conversationId?: string; callerPhone?: string; maxDurationMs?: number; intakeOnly?: boolean; visitorId?: string; ipHash?: string; links?: boolean; webLinks?: boolean; typing?: boolean; resume?: boolean; recordedGreeting?: RecordedGreeting; receptionistId?: string; model?: string };
 
 // A draining worker answers a new attach with 503, and the admin tries the
 // worker's other copies at once. When every copy refuses, as when a release

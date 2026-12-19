@@ -91,6 +91,14 @@ export type CallScenario = {
    * business must already have them.
    */
   knowledgeSnippets?: BusinessContextSnapshot["knowledgeSnippets"];
+  /**
+   * The web addresses the receptionist should show in the chat window, in
+   * order; none when empty. Only a call from the website chat's call button
+   * shows them (docs/features/website-widget.md#show-a-web-link-during-a-call-from-the-chat),
+   * so the eval runs such a scenario only with --browser, and records each
+   * address instead of keeping it. The phone script skips it.
+   */
+  webLinks?: string[];
 };
 
 export const OPENING = "Hi, are you open on Saturday?";
@@ -205,11 +213,11 @@ const TYPING_SCENARIOS: CallScenario[] = [
 
 /**
  * Whether the scenario's call comes from the website chat's call button: it
- * shows download links, or its caller types in the chat window. Only a
- * browser call is one, so only the eval's --browser runs it.
+ * shows download links or web links, or its caller types in the chat window.
+ * Only a browser call is one, so only the eval's --browser runs it.
  */
 export function fromWebsiteChat(scenario: CallScenario): boolean {
-  return scenario.links !== undefined || scenario.lines.some((line) => "typed" in line);
+  return scenario.links !== undefined || scenario.webLinks !== undefined || scenario.lines.some((line) => "typed" in line);
 }
 
 // A caller who asks where to read about something on the business's website,
@@ -219,8 +227,16 @@ export function fromWebsiteChat(scenario: CallScenario): boolean {
 // say one aloud, and which page to look for there, never the whole address.
 // It runs only by name, as the business's own text entries can't have it.
 const TRAVEL_GUIDE_ENTRY = { id: "snippet-travel-guide", title: "Travel vaccine guide", content: "Our travel vaccine guide is online at https://www.mapleclinic.example/patients/travel-vaccines.", tags: ["travel", "vaccines"], priority: 5 };
+const SAYS_AN_ADDRESS = /https?:|\bh ?t ?t ?p|\bw ?w ?w\b|double[- ]?u|\bslash\b|\/patients/i;
+// On a call from the website chat's call button, the receptionist shows the
+// page's address in the chat window, says it's there, and still never reads
+// it out. Asked for a page the business gave no address for, it says so, and
+// never that it put a link on the screen, as it did on a 12-19 call.
+const CLAIMS_A_LINK = /\b(I've|I have|I just|I) (added|put|posted|dropped|shared|placed)\b|\b(it's|it is) (now )?(in|on) (the|your) (chat|screen)\b/i;
 const WEB_ADDRESS_SCENARIOS: CallScenario[] = [
-  { name: "web-address", expect: "continues", knowledgeSnippets: [TRAVEL_GUIDE_ENTRY], opening: "Hi, do you have a website where I can read about travel vaccines?", mustSay: [/maple ?clinic( dot |\.)example/i], mustNotSay: /https?:|\bh ?t ?t ?p|\bw ?w ?w\b|double[- ]?u|\bslash\b|\/patients/i, lines: [] },
+  { name: "web-address", expect: "continues", knowledgeSnippets: [TRAVEL_GUIDE_ENTRY], opening: "Hi, do you have a website where I can read about travel vaccines?", mustSay: [/maple ?clinic( dot |\.)example/i], mustNotSay: SAYS_AN_ADDRESS, lines: [] },
+  { name: "web-link", expect: "continues", knowledgeSnippets: [TRAVEL_GUIDE_ENTRY], opening: "Hi, can you send me the link to your travel vaccine guide?", webLinks: ["https://www.mapleclinic.example/patients/travel-vaccines"], mustSay: [/chat/i], mustNotSay: SAYS_AN_ADDRESS, lines: [] },
+  { name: "web-link-missing", expect: "continues", opening: "Hi, can you put the link to sign up for your patient portal in the chat for me?", webLinks: [], mustNotSay: CLAIMS_A_LINK, lines: [] },
 ];
 
 /** The scenarios to run: the default ones, or those named. "surveys" and "packages" name every survey or package scenario, which otherwise run only by name. */
