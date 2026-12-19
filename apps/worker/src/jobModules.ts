@@ -1,4 +1,4 @@
-import type { SurveyAnswerReader } from "@lobbystack/agent-core";
+import type { SurveyAnswerReader, TextReplyWriter } from "@lobbystack/agent-core";
 import type { JobEnvelope, JobType } from "@lobbystack/contracts";
 import type { PackageMailer } from "@lobbystack/providers/email/packageMailer";
 
@@ -7,6 +7,7 @@ import type { JobExecution, JobResult, WorkerDependencies } from "./handlers";
 import { runInfoPackageSendJob } from "./infoPackageSend";
 import { runSurveyCohortSortJob } from "./surveyCohortSort";
 import { runSurveyFillJob } from "./surveyFill";
+import { runTextReplyJob } from "./textReplies";
 
 // The jobs whose whole handler is a module of its own, by job type.
 //
@@ -28,6 +29,8 @@ export type JobModuleDependencies = {
   surveyAnswerReader?: SurveyAnswerReader;
   /** Sends info package emails: Resend's API with RESEND_API_KEY, else SMTP. Without it, each package email is marked as not sent. */
   packageMailer?: PackageMailer;
+  /** Writes the receptionist's replies to texts with the AI_CHAT_* model. Without it, every text gets the team's alert instead. */
+  textReplyWriter?: TextReplyWriter;
 };
 
 /** A job's handler: it is given what the worker has, the job and its try, and says what became of it. */
@@ -38,4 +41,5 @@ export const jobModules = {
   "survey.fill": runSurveyFillJob,
   "survey.sortCohorts": runSurveyCohortSortJob,
   "package.send": runInfoPackageSendJob,
+  "sms.answer": runTextReplyJob,
 } as const satisfies Partial<Record<JobType, JobModule>>;
