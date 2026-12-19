@@ -51,7 +51,7 @@ You can change the greeting and the language at any time after setup, on the **A
 ## How to change the greeting after setup, on the setup step "How should we greet your callers?"
 
 1. Open **AI settings** under **Agent** in the sidebar.
-2. With several AI agents, choose the receptionist in the **Receptionist** dropdown under **Each receptionist's own**.
+2. With several AI agents, choose the AI agent in the **AI agent** dropdown under **Each AI agent's own**, at the top.
 3. Beside **Greeting**, select **Edit**.
 4. Change the text and select **Save**. **Changes saved** shows under the setting.
 

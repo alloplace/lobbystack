@@ -29,7 +29,12 @@ export type AgentSettingsProfile = {
   bookingMode: BookingMode;
 };
 
-export type AgentSettings = { business: { defaultLocale: RuntimeLocale; timezone: string } | null; profile: AgentSettingsProfile | null };
+export type AgentSettings = {
+  business: { defaultLocale: RuntimeLocale; timezone: string } | null;
+  profile: AgentSettingsProfile | null;
+  /** Whether a receptionist other than the default has opening hours of its own, which it books by instead of the business's. */
+  ownHours?: boolean;
+};
 
 /** One change, as PATCH /api/agent takes it once the page adds the business. */
 export type SettingsChange = {
@@ -67,7 +72,13 @@ export type SettingProps = {
   save: SaveSetting;
 };
 
-export const settingItemClassName = "rounded-none border-x-0 border-t-0 border-b border-border last:border-b-0";
+/**
+ * A setting's row in its card. Its title and hint show whole, where a list's
+ * item cuts them to a line or two: a hint here says what a setting does, such
+ * as the words calls say about AI, and a phone has no room to show it on one
+ * line.
+ */
+export const settingItemClassName = "rounded-none border-x-0 border-t-0 border-b border-border last:border-b-0 [&_[data-slot=item-description]]:line-clamp-none [&_[data-slot=item-title]]:line-clamp-none";
 
 /** A status line, such as "Saved", that clears itself 3 seconds after it shows. */
 export function useFlashStatus<T>() {

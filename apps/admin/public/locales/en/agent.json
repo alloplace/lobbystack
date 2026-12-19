@@ -528,6 +528,7 @@
   "hours": {
     "title": "Opening hours",
     "description": "The agent offers appointments only inside these hours.",
+    "sharedDescription": "The agent offers appointments only inside these hours. An AI agent with hours of its own, set on the AI agents page, uses those instead.",
     "generated": "We filled these in from your website and documents. Check them.",
     "empty": "Add your hours so the agent can book appointments.",
     "closed": "Closed",
@@ -549,14 +550,14 @@
   },
   "receptionists": {
     "shared": {
-      "title": "Shared by every receptionist",
+      "title": "Shared by every AI agent",
       "description": "The business summary, what callers hear about AI and recording, the business's language and time zone, opening hours and appointment rules."
     },
     "own": {
-      "title": "Each receptionist's own",
-      "description": "Its greeting, language, transfer number and booking. Choose the receptionist to change."
+      "title": "Each AI agent's own",
+      "description": "Its greeting, language, transfer number and booking. Choose the AI agent to change."
     },
-    "picker": "Receptionist",
+    "picker": "AI agent",
     "businessLanguage": {
       "label": "Business language",
       "hint": "The default receptionist speaks it, and so does each receptionist without a language of its own. Calls switch when a caller speaks another one, and call summaries are written in it."
@@ -564,7 +565,7 @@
     "language": {
       "label": "Language",
       "hint": "Its calls start in this language, and switch when a caller speaks another one.",
-      "defaultHint": "The default receptionist speaks the business's language, which the shared settings above set.",
+      "defaultHint": "The default AI agent speaks the business's language, set under Shared by every AI agent below.",
       "business": "Business language ({{language}})"
     }
   }

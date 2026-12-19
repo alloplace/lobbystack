@@ -14,41 +14,41 @@ AI settings decides how your AI receptionist handles calls and chats: the first 
 
 What the receptionist knows is set on other screens. Facts such as prices and policies go on the **Knowledge** screen, instructions for particular situations on the **Rules** screen, and what you offer on the **Services** screen.
 
-With one receptionist, the screen shows **Defaults**, **Booking**, **Opening hours** and **Appointment changes**, in that order. When the business has more than one receptionist that isn't archived, paused ones included, the screen is arranged in two parts. **Shared by every receptionist** comes first, followed by **Opening hours**, which every receptionist answers by unless it has hours of its own, and **Appointment changes**, which every receptionist shares. **Each receptionist's own** comes last and holds the greeting, language, transfer number and booking of the receptionist you choose in the **Receptionist** dropdown.
+With one receptionist, the screen shows **Defaults**, **Booking**, **Opening hours** and **Appointment changes**, in that order. When the business has more than one receptionist that isn't archived, paused ones included, the screen is arranged in two parts. **Each AI agent's own** comes first and holds the greeting, language, transfer number and booking of the AI agent you choose in the **AI agent** dropdown. Below a line, **Shared by every AI agent** holds what the business's AI agents share, followed by **Opening hours**, which every AI agent answers by unless it has hours of its own, and **Appointment changes**.
 
 ## What you see on the AI settings screen
 
 - **Defaults**: With one receptionist, the first card: **Greeting**, **Tell callers about AI and recording**, **Business summary**, **Default customer language**, **Translate conversations into**, **Business timezone** and **Default transfer number**.
 - **Booking**: With one receptionist, the **Appointments** setting, which decides whether the receptionist books appointments, takes requests or doesn't book. When it books but the business has no opening hours, a notice below it says **Add opening hours to book appointments**. Its **Add opening hours** button opens the hours editor for owners and admins.
-- **Shared by every receptionist**: With several AI agents, the first card: **Business summary**, **Tell callers about AI and recording**, **Business language**, **Translate conversations into** and **Business timezone**. These belong to the business, so a change here applies to every receptionist.
-- **Opening hours**: One line with your weekly hours, or **Not set**, and **Edit** to change them. The receptionist offers appointments only inside these hours. A note above the line says when the hours were filled in from your website and documents and need checking, or that no hours are set yet. The hours are the business's, which every receptionist answers by unless it has hours of its own, set in **Edit details** on the **AI agents** screen.
+- **Each AI agent's own**: With several AI agents, the first part of the screen: the **AI agent** dropdown and the chosen AI agent's **Greeting**, **Language**, **Default transfer number** and **Appointments**. The notice about opening hours shows below it when that AI agent books appointments and has no hours to book in. Its **Add opening hours** button opens the business's hours editor further down, with the same AI agent still chosen.
+- **Shared by every AI agent**: With several AI agents, the part below a line, after **Each AI agent's own**: a card with **Business summary**, **Tell callers about AI and recording**, **Business language**, **Translate conversations into** and **Business timezone**, then **Opening hours** and **Appointment changes**. These belong to the business, so a change here applies to every AI agent.
 
 ## What you see on the AI settings screen (continued)
 
+- **Opening hours**: One line with your weekly hours, or **Not set**, and **Edit** to change them. The receptionist offers appointments only inside these hours. A note above the line says when the hours were filled in from your website and documents and need checking, or that no hours are set yet. The hours are the business's, which every receptionist answers by unless it has hours of its own, set in **Edit details** on the **AI agents** screen.
 - **Appointment changes**: Whether callers can cancel or reschedule an appointment with the receptionist, and how they prove it's theirs. These rules are shared by every receptionist.
-- **Each receptionist's own**: With several AI agents, the **Receptionist** dropdown and the chosen receptionist's **Greeting**, **Language**, **Default transfer number** and **Appointments**. The notice about opening hours shows below it when that receptionist books appointments and no hours are set.
 
 ## Defaults, on the AI settings screen
 
-The first card when the business has one receptionist. With several AI agents, the same settings are split between **Shared by every receptionist** and **Each receptionist's own**, as each one says below.
+The first card when the business has one receptionist. With several AI agents, the same settings are split between **Each AI agent's own** and **Shared by every AI agent**, as each one says below.
 
-- **Greeting** (Required): The first thing the receptionist says when it answers a call, such as "Thank you for calling. How can I help you today?" Select **Edit**, write it in the box and select **Save**. It can't be saved empty and can be up to 2,000 characters. It plays as written, so write it in the language calls start in. Calls made from a browser, such as from the website widget, open with it too, but website chats don't show it. With several AI agents, each receptionist has its own.
-- **Tell callers about AI and recording**: On unless you turn it off. Right after the greeting, calls say that the caller is speaking with an AI assistant and that the call is recorded and transcribed, in the language the call starts in. The screen quotes the words callers hear in the business's language. Many places require telling callers that a call is recorded, so turn this off only if you tell them another way. While it's on, a website widget that offers calls also says, under its call button, that calls are answered by an AI assistant and are recorded and transcribed. Shared by every receptionist.
+- **Greeting** (Required): The first thing the receptionist says when it answers a call, such as "Thank you for calling. How can I help you today?" Select **Edit**, write it in the box and select **Save**. It can't be saved empty and can be up to 2,000 characters. It plays as written, so write it in the language calls start in. Calls made from a browser, such as from the website widget, open with it too, but website chats don't show it. Its row shows the greeting as saved. With several AI agents, each receptionist has its own.
+- **Tell callers about AI and recording**: On unless you turn it off. Right after the greeting, calls say that the caller is speaking with an AI assistant and that the call is recorded and transcribed, in the language the call starts in. The screen quotes the words callers hear in the business's language. Many places require telling callers that a call is recorded, so turn this off only if you tell them another way. While it's on, a website widget that offers calls also says, under its call button, that calls are answered by an AI assistant and are recorded and transcribed. Shared by every AI agent.
 
 ## Defaults, on the AI settings screen (continued)
 
-- **Business summary** (Optional): What the receptionist tells callers about your business, in a few sentences. You don't have to write it: until someone does, the AI writes it from the articles available to every receptionist and rewrites it as they change. Select **Edit** to write your own: the box can't be saved empty, takes up to 2,000 characters, and from then on the summary stays as you wrote it. Shared by every receptionist.
+- **Business summary** (Optional): What the receptionist tells callers about your business, in a few sentences. You don't have to write it: until someone does, the AI writes it from the articles available to every receptionist and rewrites it as they change. Select **Edit** to write your own: the box can't be saved empty, takes up to 2,000 characters, and from then on the summary stays as you wrote it. Its row shows the summary, up to three lines of it: **Edit** shows it whole. Shared by every AI agent.
 - **Default customer language**: The language calls start in. When a caller speaks another language, the receptionist switches to it. Call summaries are written in this language. The list has English, Spanish, French, German, Hindi, Japanese, Korean, Portuguese, Mandarin Chinese, Italian, Ukrainian, Russian and Arabic, each shown in its own language. With several AI agents it's called **Business language**: the default receptionist speaks it, and so does each receptionist without a language of its own.
 
 ## Defaults, on the AI settings screen (continued)
 
-- **Translate conversations into**: The language your team reads conversations in. A call, website chat or text in another language shows a translation by the AI under each message, on the call's **Transcript** tab and on the **Messages** screen, and in the email after each call when it holds the whole conversation. Only your team sees translations, never your customers. The list has the languages calls can start in, each shown in its own language, then **Off**. It starts on English, whatever language calls start in, and the change saves as soon as you choose. Shared by every receptionist.
-- **Business timezone**: The time zone of your opening hours and of the appointment times the receptionist offers. Zones are grouped by region and listed by city with their current offset from GMT, such as Tokyo (GMT+09:00). Shared by every receptionist.
+- **Translate conversations into**: The language your team reads conversations in. A call, website chat or text in another language shows a translation by the AI under each message, on the call's **Transcript** tab and on the **Messages** screen, and in the email after each call when it holds the whole conversation. Only your team sees translations, never your customers. The list has the languages calls can start in, each shown in its own language, then **Off**. It starts on English, whatever language calls start in, and the change saves as soon as you choose. Shared by every AI agent.
+- **Business timezone**: The time zone of your opening hours and of the appointment times the receptionist offers. Zones are grouped by region and listed by city with their current offset from GMT, such as Tokyo (GMT+09:00). Shared by every AI agent.
 - **Default transfer number** (Optional): The phone number the receptionist puts a phone call through to when a caller asks to speak with a person, such as your front desk or a manager's mobile. Type the full number, starting with + and the country code, and select **Save** beside it. Leave it empty and select **Save** to stop transfers: the receptionist then offers to take a message. With several AI agents, each receptionist has its own.
 
 ## Booking, on the AI settings screen
 
-With several AI agents, **Appointments** is under **Each receptionist's own**, so each receptionist can handle bookings differently.
+With several AI agents, **Appointments** is under **Each AI agent's own**, so each AI agent can handle bookings differently.
 
 - **Appointments**: **Books appointments**: the receptionist checks your open times and books the appointment. **Takes requests**: it notes the service and the caller's preferred time, and the request reaches your team as a **Callback** under **Action required** on **Home**, so you can confirm the time. **Doesn't book**: it takes a message instead of booking. The change saves as soon as you choose.
 
@@ -62,37 +62,37 @@ The box that opens from **Edit** under **Opening hours**, with one row for each 
 
 ## Appointment changes, on the AI settings screen
 
-Shared by every receptionist. Each setting saves as soon as you change it.
+Shared by every AI agent. Each setting saves as soon as you change it.
 
 - **Allow AI cancellations**: On to start with. Lets the receptionist cancel a future appointment once the caller has passed the check in **Caller verification**.
 - **Allow AI rescheduling**: On to start with. Lets the receptionist move a future appointment to another open time once the caller has passed the check. Only a receptionist set to **Books appointments** can reschedule, because it has to check open times.
 - **Caller verification**: How callers prove an appointment is theirs. **Phone number and booking details**, the choice to start with: they call from the number the appointment was booked with and say its time or service. **Texted one-time code**: they also read back a code texted to that number. **Keypad PIN**: they also type the PIN saved on their contact on the phone keypad, and callers without a PIN are passed to your team. A fourth choice, **Your team makes changes**, shows only when the business already has it saved: the receptionist then doesn't change appointments and passes requests to your team.
 
-## Each receptionist's own, on the AI settings screen
+## Each AI agent's own, on the AI settings screen
 
-Shows only when the business has several AI agents. The greeting, transfer number and appointments in this part are described above.
+Shows only when the business has several AI agents, at the top of the screen. The greeting, transfer number and appointments in this part are described above.
 
-- **Receptionist**: Chooses whose settings the card below shows. It lists every receptionist that isn't archived: the default receptionist is marked **Default** and a paused one **Paused**. From 8 receptionists, the list has a search box. Owners and admins also see **Add receptionist**, which opens the **AI agents** screen ready to add one, and **Manage receptionists**, which opens that screen. **AI settings** in a receptionist's menu on that screen opens this page with the receptionist already chosen.
-- **Language**: The language this receptionist's calls start in. **Business language** follows the language set under **Shared by every receptionist**. The default receptionist always speaks the business's language, so its language can't be changed here.
+- **AI agent**: Chooses whose settings the card below shows. It lists every receptionist that isn't archived: the default receptionist is marked **Default** and a paused one **Paused**. From 8 receptionists, the list has a search box. Owners and admins also see **Add receptionist**, which opens the **AI agents** screen ready to add one, and **Manage receptionists**, which opens that screen. **AI settings** in a receptionist's menu on that screen opens this page with the receptionist already chosen.
+- **Language**: The language this receptionist's calls start in. **Business language** follows the language set under **Shared by every AI agent**. The default receptionist always speaks the business's language, so its language can't be changed here.
 
 ## How to change the greeting, on the AI settings screen
 
 1. Open **AI settings** in the sidebar.
-2. With several AI agents, choose the receptionist in the **Receptionist** dropdown under **Each receptionist's own**.
+2. With several AI agents, choose the AI agent in the **AI agent** dropdown under **Each AI agent's own**, at the top.
 3. Beside **Greeting**, select **Edit**.
 4. Write what the receptionist should say first, in the language its calls start in.
 5. Select **Save**. **Changes saved** shows under the setting.
 
 ## How to set the number calls are transferred to, on the AI settings screen
 
-1. With several AI agents, choose the receptionist in the **Receptionist** dropdown first.
+1. With several AI agents, choose the AI agent in the **AI agent** dropdown first.
 2. Under **Default transfer number**, type the full phone number, starting with + and the country code.
 3. Select **Save** beside the number.
 4. To stop transfers, clear the field and select **Save** again.
 
 ## How to choose how the receptionist handles appointments, on the AI settings screen
 
-1. With several AI agents, choose the receptionist in the **Receptionist** dropdown first.
+1. With several AI agents, choose the AI agent in the **AI agent** dropdown first.
 2. In **Appointments**, choose **Books appointments**, **Takes requests** or **Doesn't book**. The change saves at once.
 3. If you chose **Books appointments**, set your opening hours on this screen and make sure at least one service is bookable on the **Services** screen.
 
@@ -113,8 +113,8 @@ Shows only when the business has several AI agents. The greeting, transfer numbe
 ## How to change the language calls start in, on the AI settings screen
 
 1. With one receptionist, choose the language in **Default customer language**. It saves at once.
-2. With several AI agents, choose **Business language** under **Shared by every receptionist**. The default receptionist speaks it, and so does each receptionist set to **Business language**.
-3. To give one receptionist a language of its own, choose it in the **Receptionist** dropdown under **Each receptionist's own**, then choose its **Language**.
+2. With several AI agents, choose **Business language** under **Shared by every AI agent**. The default receptionist speaks it, and so does each receptionist set to **Business language**.
+3. To give one AI agent a language of its own, choose it in the **AI agent** dropdown under **Each AI agent's own**, then choose its **Language**.
 4. Rewrite the greeting in the new language, because it plays exactly as written.
 
 ## How to choose the language your team reads conversations in, on the AI settings screen
@@ -129,11 +129,11 @@ Shows only when the business has several AI agents. The greeting, transfer numbe
 2. Change the text and select **Save**. From then on, it stays as you wrote it.
 3. To have the AI write it again from your knowledge, open the same box and select **Rewrite with AI**. The line under the summary says the AI is rewriting it, so check back in a minute.
 
-## How to change one receptionist's settings, on the AI settings screen
+## How to change one AI agent's settings, on the AI settings screen
 
-1. Under **Each receptionist's own**, open the **Receptionist** dropdown and choose the receptionist.
-2. Change its **Greeting**, **Language**, **Default transfer number** or **Appointments**. These changes apply to that receptionist only.
-3. To change what every receptionist shares, use the cards above the dropdown.
+1. Under **Each AI agent's own**, at the top of the screen, open the **AI agent** dropdown and choose the AI agent.
+2. Change its **Greeting**, **Language**, **Default transfer number** or **Appointments**. These changes apply to that AI agent only.
+3. To change what every AI agent shares, use **Shared by every AI agent**, below them.
 
 ## Good to know about the AI settings screen
 
@@ -176,7 +176,7 @@ A change reaches calls shortly after you save it, and a call already in progress
 
 ## Calls start in the wrong language. What can I check? (AI settings screen)
 
-With one receptionist, check **Default customer language**. With several AI agents, check the **Language** of the receptionist answering, under **Each receptionist's own**: **Business language** there means the one set under **Shared by every receptionist**. Then make sure the greeting is written in that language, because it plays exactly as written. The receptionist still switches when a caller speaks another language.
+With one receptionist, check **Default customer language**. With several AI agents, check the **Language** of the AI agent answering, under **Each AI agent's own**: **Business language** there means the one set under **Shared by every AI agent**. Then make sure the greeting is written in that language, because it plays exactly as written. The receptionist still switches when a caller speaks another language.
 
 ## The receptionist takes messages instead of booking appointments. What can I check? (AI settings screen)
 
@@ -184,7 +184,7 @@ Make sure **Appointments** is set to **Books appointments** for the receptionist
 
 ## What does **Add opening hours to book appointments** mean? (AI settings screen)
 
-The receptionist is set to book appointments, but the business has no opening hours, so there are no times to offer. Until you add them, it takes a message instead. Select **Add opening hours** and set your week.
+The receptionist is set to book appointments, but the business has no opening hours, so there are no times to offer. Until you add them, it takes a message instead. Select **Add opening hours** and set your week. With several AI agents, one with hours of its own, set in **Edit details** on the **AI agents** screen, books by them, so the notice doesn't show for it.
 
 ## Why does saving my hours say each closing time must come after its opening time? (AI settings screen)
 
@@ -206,13 +206,13 @@ It shows in the summary's box only after someone has written the summary. While 
 
 The AI writes the summary a few minutes after the business has articles available to every receptionist on the **Knowledge** screen, such as your website or documents. You can also write it yourself with **Edit**.
 
-## Where is the **Receptionist** dropdown? (AI settings screen)
+## Where is the **AI agent** dropdown? (AI settings screen)
 
-It shows only when the business has more than one receptionist that isn't archived. You can add one on the **AI agents** screen.
+It shows only when the business has more than one receptionist that isn't archived, at the top of the screen under **Each AI agent's own**. You can add one on the **AI agents** screen.
 
 ## Why can't I choose a language for the default receptionist? (AI settings screen)
 
-The default receptionist always speaks the business's language. Change **Business language** under **Shared by every receptionist**, or make another receptionist the default on the **AI agents** screen.
+The default receptionist always speaks the business's language. Change **Business language** under **Shared by every AI agent**, or make another receptionist the default on the **AI agents** screen.
 
 ## Appointment times look a few hours off. What should I check? (AI settings screen)
 

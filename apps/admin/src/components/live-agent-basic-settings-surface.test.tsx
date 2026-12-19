@@ -12,15 +12,18 @@ import { testNavigation } from "@/lib/navigation-testing";
 vi.mock("@/components/product-analytics", () => ({ useTelemetry: () => ({ track: vi.fn() }) }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en" }, t: (key: string, options?: Record<string, unknown>) => options?.language ? `${key} (${String(options.language)})` : key }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+// The business has no opening hours while a test sets noHours.
+const hoursFixture = vi.hoisted(() => ({ noHours: false }));
 vi.mock("@/components/business-hours-section", () => ({
-  BusinessHoursSection: () => <section aria-label="hours" />,
-  BookingWithoutHoursAlert: () => null,
-  needsHoursForBooking: () => false,
-  useBusinessHours: () => ({ data: undefined }),
+  HOURS_EDITOR_ANCHOR: "opening-hours",
+  BusinessHoursSection: ({ headingLevel = 2, shared = false }: { headingLevel?: number; shared?: boolean }) => <section aria-label="hours" data-heading-level={headingLevel} data-shared={String(shared)} />,
+  BookingWithoutHoursAlert: ({ href }: { href?: string }) => <a data-testid="booking-without-hours" href={href}>hours.noHoursAlert.action</a>,
+  needsHoursForBooking: (state?: { bookingMode?: string; hours?: unknown[] }) => Boolean(state && state.bookingMode === "instant" && state.hours?.length === 0),
+  useBusinessHours: () => ({ data: hoursFixture.noHours ? { timezone: "America/Vancouver", hoursSource: "none", bookingMode: "instant", hours: [] } : undefined }),
 }));
 vi.mock("next/navigation", async () => (await import("@/lib/navigation-testing")).nextNavigationMock);
 
-beforeEach(() => { testNavigation.reset("/agent"); });
+beforeEach(() => { testNavigation.reset("/agent"); hoursFixture.noHours = false; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe("resolveTransferNumberForSave", () => {
@@ -254,6 +257,40 @@ describe("AgentBasicSettingsPage saves", () => {
     client.clear();
   });
 
+  it("shows the saved greeting and summary in their rows, but not the summary sign-up leaves as a placeholder", async () => {
+    let summarySource = "operator";
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      business: { defaultLocale: "en" },
+      profile: { greeting: "Thanks for calling Maple Clinic.", summary: "Maple Clinic offers checkups in Toronto.", summarySource, transferNumber: null, transferMode: "on_request", appointmentChangePolicy: null, bookingMode: "instant" },
+    })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount } = render(<QueryClientProvider client={client}><AgentBasicSettingsPage businessId="business" canManageTenant /></QueryClientProvider>);
+
+    await waitFor(() => expect(screen.getAllByTestId("saved-text").map((text) => text.textContent)).toEqual(["Thanks for calling Maple Clinic.", "Maple Clinic offers checkups in Toronto."]));
+    unmount();
+    client.clear();
+
+    summarySource = "placeholder";
+    render(<QueryClientProvider client={client}><AgentBasicSettingsPage businessId="business" canManageTenant /></QueryClientProvider>);
+    await waitFor(() => expect(screen.getAllByTestId("saved-text").map((text) => text.textContent)).toEqual(["Thanks for calling Maple Clinic."]));
+    expect(screen.queryByText("Maple Clinic offers checkups in Toronto.")).toBeNull();
+    client.clear();
+  });
+
+  it("names the transfer number's field, which sits beside its Save", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      business: { defaultLocale: "en" },
+      profile: { greeting: "Thanks for calling.", summary: "Clinic", summarySource: "operator", transferNumber: "+15145550123", transferMode: "on_request", appointmentChangePolicy: null, bookingMode: "instant" },
+    })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><AgentBasicSettingsPage businessId="business" canManageTenant /></QueryClientProvider>);
+
+    const field = await screen.findByRole("textbox", { name: "agent:fields.transferNumber.label" });
+    await waitFor(() => expect((field as HTMLInputElement).value.replace(/\D/g, "")).toBe("5145550123"));
+    expect(field.closest("[data-slot=item-actions]")?.contains(screen.getByRole("button", { name: "agent:actions.save" }))).toBe(true);
+    client.clear();
+  });
+
   it("keeps showing operator-only checks set through the API", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
       business: { defaultLocale: "en" },
@@ -372,7 +409,7 @@ describe("AgentBasicSettingsPage with several receptionists", () => {
   };
   type Request = { url: string; body?: unknown };
 
-  function renderPage({ receptionists = RECEPTIONISTS, address = "", canManageTenant = true }: { receptionists?: unknown[]; address?: string; canManageTenant?: boolean } = {}) {
+  function renderPage({ receptionists = RECEPTIONISTS, address = "", canManageTenant = true, profiles = PROFILES, withOwnHours = [] }: { receptionists?: unknown[]; address?: string; canManageTenant?: boolean; profiles?: typeof PROFILES; withOwnHours?: string[] } = {}) {
     testNavigation.search = address;
     const reads: Request[] = [];
     const patches: Request[] = [];
@@ -385,9 +422,10 @@ describe("AgentBasicSettingsPage with several receptionists", () => {
       }
       reads.push({ url: path });
       if (url.pathname === "/api/receptionists/choices") return Response.json({ receptionists });
-      const profile = PROFILES[url.searchParams.get("receptionist") ?? FRONT_DESK_ID];
+      const receptionistId = url.searchParams.get("receptionist") ?? FRONT_DESK_ID;
+      const profile = profiles[receptionistId];
       if (!profile) return Response.json({ error: "Receptionist not found." }, { status: 404 });
-      return Response.json({ business: { defaultLocale: "en", timezone: "America/Vancouver" }, profile });
+      return Response.json({ business: { defaultLocale: "en", timezone: "America/Vancouver" }, profile, ownHours: withOwnHours.includes(receptionistId) });
     }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><AgentBasicSettingsPage businessId="business" canManageTenant={canManageTenant} /></QueryClientProvider>);
@@ -410,30 +448,44 @@ describe("AgentBasicSettingsPage with several receptionists", () => {
     expect(screen.queryByRole("heading", { name: "agent:receptionists.shared.title" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: /^agent:receptionists\.picker/ })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "agent:receptionists.language.label" })).toBeNull();
+    const hours = screen.getByRole("region", { name: "hours" });
+    expect([hours.dataset.headingLevel, hours.dataset.shared]).toEqual(["2", "false"]);
+    expect(screen.getByRole("heading", { name: "agent:appointmentChanges.title", level: 2 })).toBeTruthy();
   });
 
-  it("puts the shared settings first, then the dropdown and the default receptionist's own", async () => {
+  it("puts the dropdown and the chosen receptionist's own settings first, and the shared ones below them", async () => {
     const { reads } = renderPage();
     await waitFor(() => expect(picker().textContent).toContain("Front desk"));
     expect(screen.queryByRole("heading", { name: "agent:fields.defaults.title" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "agent:booking.title" })).toBeNull();
 
-    const sharedSection = section("agent:receptionists.shared.title");
-    const ownSection = section("agent:receptionists.own.title");
-    expect(within(sharedSection).getByText("agent:receptionists.shared.description")).toBeTruthy();
-    for (const label of ["agent:fields.summary.label", "agent:fields.recordingNotice.label", "agent:receptionists.businessLanguage.label", "agent:fields.timezone.label"]) {
-      expect(within(sharedSection).getAllByText(label).length).toBeGreaterThan(0);
-    }
-    expect(within(sharedSection).queryByText("agent:fields.greeting.label")).toBeNull();
+    // Two parts, each a region named by its heading.
+    const ownSection = screen.getByRole("region", { name: "agent:receptionists.own.title" });
+    const sharedSection = screen.getByRole("region", { name: "agent:receptionists.shared.title" });
+    expect(screen.getByRole("heading", { name: "agent:receptionists.own.title", level: 2 })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "agent:receptionists.shared.title", level: 2 })).toBeTruthy();
+    expect(ownSection.compareDocumentPosition(sharedSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ownSection.contains(sharedSection) || sharedSection.contains(ownSection)).toBe(false);
+
+    expect(within(ownSection).getByText("agent:receptionists.own.description")).toBeTruthy();
+    expect(within(ownSection).getByRole("combobox", { name: /^agent:receptionists\.picker/ })).toBeTruthy();
     for (const label of ["agent:fields.greeting.label", "agent:receptionists.language.label", "agent:fields.transferNumber.label", "agent:booking.mode.label"]) {
       expect(within(ownSection).getAllByText(label).length).toBeGreaterThan(0);
     }
-    expect(within(ownSection).getByRole("combobox", { name: /^agent:receptionists\.picker/ })).toBeTruthy();
-    // Opening hours and appointment changes are shared too, and come before the dropdown.
-    const order = [sharedSection, screen.getByRole("region", { name: "hours" }), section("agent:appointmentChanges.title"), ownSection];
-    for (let index = 1; index < order.length; index += 1) {
-      expect(order[index - 1]!.compareDocumentPosition(order[index]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(ownSection).queryByText("agent:fields.summary.label")).toBeNull();
+    // The dropdown comes before the settings it picks.
+    expect(within(ownSection).getByRole("combobox", { name: /^agent:receptionists\.picker/ }).compareDocumentPosition(within(ownSection).getByText("agent:fields.greeting.label")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    expect(within(sharedSection).getByText("agent:receptionists.shared.description")).toBeTruthy();
+    for (const label of ["agent:fields.summary.label", "agent:fields.recordingNotice.label", "agent:receptionists.businessLanguage.label", "agent:fields.translationLocale.label", "agent:fields.timezone.label"]) {
+      expect(within(sharedSection).getAllByText(label).length).toBeGreaterThan(0);
     }
+    expect(within(sharedSection).queryByText("agent:fields.greeting.label")).toBeNull();
+    // Opening hours and appointment changes are shared too: inside that part, a level below its heading.
+    const hours = within(sharedSection).getByRole("region", { name: "hours" });
+    expect([hours.dataset.headingLevel, hours.dataset.shared]).toEqual(["3", "true"]);
+    const appointmentChanges = within(sharedSection).getByRole("heading", { name: "agent:appointmentChanges.title", level: 3 });
+    expect(hours.compareDocumentPosition(appointmentChanges) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // The default receptionist speaks the business's language.
     await waitFor(() => expect(select("agent:receptionists.language.label").disabled).toBe(true));
@@ -527,6 +579,46 @@ describe("AgentBasicSettingsPage with several receptionists", () => {
     await waitFor(() => expect(select("agent:receptionists.language.label").value).toBe("fr"));
     expect(select("agent:receptionists.language.label").disabled).toBe(true);
     expect(select("agent:booking.mode.label").disabled).toBe(true);
+  });
+
+  it("shows the chosen receptionist's own saved greeting, and the business's summary among the shared settings", async () => {
+    renderPage({ address: `receptionist=${KITSILANO_ID}` });
+    await waitFor(() => expect(within(section("agent:receptionists.own.title")).getByTestId("saved-text").textContent).toBe("Bonjour, Kitsilano."));
+    expect(within(section("agent:receptionists.shared.title")).getByTestId("saved-text").textContent).toBe("Clinic");
+  });
+
+  describe("without opening hours", () => {
+    const instant = (id: string) => ({ ...PROFILES, [id]: { ...PROFILES[id], bookingMode: "instant" } });
+    beforeEach(() => { hoursFixture.noHours = true; });
+
+    it("warns under the default receptionist's booking, with a link to this page's opening hours", async () => {
+      renderPage();
+      const warning = await screen.findByTestId("booking-without-hours");
+      expect(section("agent:receptionists.own.title").contains(warning)).toBe(true);
+      expect(warning.getAttribute("href")).toBe("/agent#opening-hours");
+    });
+
+    it("keeps the receptionist chosen in the warning's link", async () => {
+      renderPage({ address: `receptionist=${KITSILANO_ID}`, profiles: instant(KITSILANO_ID) });
+      await waitFor(() => expect(picker().textContent).toContain("Kitsilano clinic"));
+      const warning = await screen.findByTestId("booking-without-hours");
+      expect(section("agent:receptionists.own.title").contains(warning)).toBe(true);
+      expect(warning.getAttribute("href")).toBe(`/agent?receptionist=${KITSILANO_ID}#opening-hours`);
+    });
+
+    it("doesn't warn for a receptionist that books by hours of its own", async () => {
+      renderPage({ address: `receptionist=${KITSILANO_ID}`, profiles: instant(KITSILANO_ID), withOwnHours: [KITSILANO_ID] });
+      await waitFor(() => expect(select("agent:booking.mode.label").value).toBe("instant"));
+      await waitFor(() => expect(select("agent:booking.mode.label").disabled).toBe(false));
+      expect(screen.queryByTestId("booking-without-hours")).toBeNull();
+    });
+
+    it("doesn't warn while booking only takes requests", async () => {
+      renderPage({ address: `receptionist=${KITSILANO_ID}` });
+      await waitFor(() => expect(select("agent:booking.mode.label").value).toBe("request"));
+      await waitFor(() => expect(select("agent:booking.mode.label").disabled).toBe(false));
+      expect(screen.queryByTestId("booking-without-hours")).toBeNull();
+    });
   });
 
   it("keeps the default receptionist's settings where they always were", () => {

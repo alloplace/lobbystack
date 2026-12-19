@@ -83,7 +83,7 @@ const article: HelpArticle = {
     },
     {
       question: "The receptionist answers callers in the wrong language. Can I fix it here?",
-      answer: "No. **Dashboard language** only changes what you see in the dashboard. Set the language the receptionist speaks on the **AI settings** screen. When the business has several AI agents, check whether that receptionist has a language of its own, under **Each receptionist's own** on the **AI settings** screen or on the **AI agents** screen.",
+      answer: "No. **Dashboard language** only changes what you see in the dashboard. Set the language the receptionist speaks on the **AI settings** screen. When the business has several AI agents, check whether that receptionist has a language of its own, under **Each AI agent's own** on the **AI settings** screen or on the **AI agents** screen.",
     },
   ],
   related: ["notifications", "team", "ai-settings", "ai-agents", "account"],

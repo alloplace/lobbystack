@@ -541,6 +541,7 @@
   "hours": {
     "title": "Radno vreme",
     "description": "Agent nudi termine samo u ovom radnom vremenu.",
+    "sharedDescription": "Agent nudi termine samo u ovom radnom vremenu. AI agent sa sopstvenim radnim vremenom, podešenim na stranici AI agenti, koristi svoje.",
     "generated": "Popunili smo radno vreme na osnovu Vašeg veb-sajta i dokumenata. Proverite ga.",
     "empty": "Dodajte radno vreme da bi agent mogao da zakazuje termine.",
     "closed": "Zatvoreno",
@@ -562,14 +563,14 @@
   },
   "receptionists": {
     "shared": {
-      "title": "Zajedničko za sve recepcionere",
+      "title": "Zajedničko za sve AI agente",
       "description": "Opis firme, šta pozivaoci čuju o AI i snimanju, jezik i vremenska zona firme, radno vreme i pravila za termine."
     },
     "own": {
-      "title": "Podešavanja svakog recepcionera",
-      "description": "Njegov pozdrav, jezik, broj za preusmeravanje i zakazivanje. Izaberite recepcionera kog menjate."
+      "title": "Podešavanja svakog AI agenta",
+      "description": "Njegov pozdrav, jezik, broj za preusmeravanje i zakazivanje. Izaberite AI agenta kog menjate."
     },
-    "picker": "Recepcioner",
+    "picker": "AI agent",
     "businessLanguage": {
       "label": "Jezik firme",
       "hint": "Njime govori podrazumevani recepcioner, kao i svaki recepcioner bez sopstvenog jezika. Pozivi prelaze na jezik pozivaoca ako govori neki drugi, a rezimei poziva se pišu na njemu."
@@ -577,7 +578,7 @@
     "language": {
       "label": "Jezik",
       "hint": "Njegovi pozivi počinju na ovom jeziku i prelaze na jezik pozivaoca ako govori neki drugi.",
-      "defaultHint": "Podrazumevani recepcioner govori jezikom firme, koji se podešava u zajedničkim podešavanjima iznad.",
+      "defaultHint": "Podrazumevani AI agent govori jezikom firme, koji se podešava niže, u delu Zajedničko za sve AI agente.",
       "business": "Jezik firme ({{language}})"
     }
   }

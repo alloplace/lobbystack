@@ -24,8 +24,10 @@ export { summarizeHours, windowsForSave } from "./weekly-hours-editor";
 export type HoursSource = "none" | "generated" | "operator";
 export type BusinessHoursState = { timezone: string; hoursSource: HoursSource; bookingMode: BookingMode; hours: HoursWindow[] };
 
+/** The id of the opening hours section, which a link opens the editor with. */
+export const HOURS_EDITOR_ANCHOR = "opening-hours";
 /** Where the dashboard edits opening hours. */
-export const HOURS_EDITOR_HREF = "/agent/basic-settings#opening-hours";
+export const HOURS_EDITOR_HREF = `/agent/basic-settings#${HOURS_EDITOR_ANCHOR}`;
 // Opens the editor when the link is followed on the page that already shows it, where nothing remounts.
 const OPEN_HOURS_EDITOR_EVENT = "lobbystack:open-hours-editor";
 
@@ -49,20 +51,30 @@ export function needsHoursForBooking(state: BusinessHoursState | undefined): boo
   return Boolean(state && state.bookingMode === "instant" && state.hours.length === 0);
 }
 
-export function BookingWithoutHoursAlert({ className }: { className?: string }) {
+/**
+ * The warning that instant booking has no opening hours to book in. Its
+ * button opens the hours editor at href, AI settings by default; AI settings
+ * itself passes its own address, so what it shows stays as it is.
+ */
+export function BookingWithoutHoursAlert({ className, href = HOURS_EDITOR_HREF }: { className?: string; href?: string }) {
   const { t } = useTranslation("agent");
   return (
     <Alert className={className}>
       <AlertTitle className="flex items-center gap-2"><CalendarClock aria-hidden="true" className="size-4" />{t("hours.noHoursAlert.title")}</AlertTitle>
       <AlertDescription>{t("hours.noHoursAlert.description")}</AlertDescription>
       <div className="pt-2">
-        <Button nativeButton={false} render={<Link href={HOURS_EDITOR_HREF} onClick={() => window.dispatchEvent(new Event(OPEN_HOURS_EDITOR_EVENT))} />} size="sm" variant="outline">{t("hours.noHoursAlert.action")}</Button>
+        <Button nativeButton={false} render={<Link href={href} onClick={() => window.dispatchEvent(new Event(OPEN_HOURS_EDITOR_EVENT))} />} size="sm" variant="outline">{t("hours.noHoursAlert.action")}</Button>
       </div>
     </Alert>
   );
 }
 
-export function BusinessHoursSection({ businessId, canManage }: { businessId: string; canManage: boolean }) {
+/**
+ * The business's weekly hours, as one line with Edit. headingLevel 3 sits it
+ * inside a part of the page; shared says every receptionist answers by them
+ * unless it has hours of its own, as AI settings does with several.
+ */
+export function BusinessHoursSection({ businessId, canManage, headingLevel = 2, shared = false }: { businessId: string; canManage: boolean; headingLevel?: 2 | 3; shared?: boolean }) {
   const { t } = useTranslation("agent");
   const telemetry = useTelemetry();
   const queryClient = useQueryClient();
@@ -77,7 +89,7 @@ export function BusinessHoursSection({ businessId, canManage }: { businessId: st
   useEffect(() => {
     if (!canManage) return;
     const open = () => setEditing(true);
-    if (window.location.hash === "#opening-hours") open();
+    if (window.location.hash === `#${HOURS_EDITOR_ANCHOR}`) open();
     window.addEventListener(OPEN_HOURS_EDITOR_EVENT, open);
     return () => window.removeEventListener(OPEN_HOURS_EDITOR_EVENT, open);
   }, [canManage]);
@@ -85,6 +97,7 @@ export function BusinessHoursSection({ businessId, canManage }: { businessId: st
   const [dayNames, shortDayNames] = useDayNames();
   const loading = !businessId || query.isLoading;
   const disabled = !canManage || saving || !state;
+  const Heading = headingLevel === 3 ? "h3" : "h2";
 
   function update(dayOfWeek: number, windows: HoursEditorWindow[]) {
     setDays((current) => current.map((day, index) => (index === dayOfWeek ? windows : day)));
@@ -121,10 +134,10 @@ export function BusinessHoursSection({ businessId, canManage }: { businessId: st
     if (state) setDays(toDays(state.hours));
   }
   return (
-    <section className="flex scroll-mt-6 flex-col gap-3" id="opening-hours">
+    <section className="flex scroll-mt-6 flex-col gap-3" id={HOURS_EDITOR_ANCHOR}>
       <div className="flex flex-col gap-1">
-        <h2 className="font-heading text-sm leading-snug font-medium">{t("hours.title")}</h2>
-        <p className="text-sm text-muted-foreground">{t("hours.description")}</p>
+        <Heading className="font-heading text-sm leading-snug font-medium">{t("hours.title")}</Heading>
+        <p className="text-sm text-muted-foreground">{shared ? t("hours.sharedDescription") : t("hours.description")}</p>
       </div>
       {note ? <p className="text-sm text-muted-foreground" data-testid="hours-note">{note}</p> : null}
       <Surface className="flex flex-col">
