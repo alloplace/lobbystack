@@ -84,6 +84,7 @@ On 2026-12-19 the design was read again against `develop/locations` at `82c649ad
 | Info packages | Offered on every channel; a text would be logged as a call (`infoPackages.ts:353`); deliveries accept only `call`, `chat` and `dashboard` (migration `0168`) | Off on texts in phase 1; a text channel and its migration in phase 2 |
 | Billing and records | `billing.ai_sms` and `compliance.twilio_a2p` are excluded in `docs/validation/replacement-parity.json`; AI cost records skip operations named `sms.` (`productEvents.ts:149`); the domain's `billing.ts` is at 1,500 of 1,500 lines | An allowance of its own on the `ai_sms_segments` usage kind ([decision 4](sms-ai-replies.md#know-what-was-decided)), in a new module; the AI operation is named `text.reply` |
 | Opt-out words | `REVOKE`, `OPTOUT`, "opt out", `ARRÊT` and `AIDE` were missing on every branch | Built first, as phase 0 (fork PR #329, [the words](../features/sms.md#know-the-opt-out-words)) |
+| Screens | **AI settings** has each receptionist's own settings and the shared ones in two parts (fork PR #322); **Messages** offers **Take over** and **Resume AI** on website chats only | **Answer texts** among the shared settings and the **SMS instructions** among each receptionist's own ([decisions 16 and 17](sms-ai-replies.md#know-what-was-decided)), in place of **Settings** > **Phone Number**; take-over of texts and the mark on the receptionist's messages in **Messages**; `aiReplyFailed` in **Notifications** (fork PR #335) |
 | Size budgets elsewhere | `handlers.ts` at 1,327 of 1,350 lines (`dispatchJob` 797 of 800), the chat route's `answerChat` 222 of 225, the v1 operations 2,412 of 2,425 | New jobs through `jobModules.ts`; v1 endpoints in a resource module of their own |
 
 ## Weigh the approaches
@@ -248,7 +249,7 @@ The original words are used, not their translations.
 
 - **A team reply takes the conversation over**, as it does in website chats, but only while the business's mode isn't `off`. In `appendMessage`, `takesOver = fromTeam && input.channel === "web_chat"` becomes true for `sms` too when the mode is on. With the mode `off`, a team reply in a text conversation changes nothing, as today.
 - **Turning the mode on** takes over the conversations the team wrote in during the last 12 hours ([switch it on](#switch-it-on-in-two-places)).
-- **Take over** and **Resume AI** show on text conversations in **Messages** while the mode is on. Today they show on website chats only (`apps/admin/src/components/live-messages-surface.tsx`), and `setAutomationState` already works on any channel for a scheduler or above.
+- **Take over** and **Resume AI** show on text conversations in **Messages** while the mode is on. Today they show on website chats only (`apps/admin/src/components/live-messages-surface.tsx`), and `setAutomationState` already works on any channel for a scheduler or above. Built in fork PR #335 (`AutomationControls`), with a mark on every message the receptionist wrote and a waiting mark, without **Join chat**, for someone texting who asked for a person.
 - **Back to the receptionist:** with **Resume AI**, which takes effect at once, or when the texter writes after the team has been quiet for 12 hours ([at the webhook](#at-the-webhook), [decision 6](sms-ai-replies.md#decide-these)). While a request for a person is unanswered, the conversation stays with the team.
 - **Home's Action required** lists the conversations the team took over (`listHandoffConversations`), so a text conversation shows there once it's taken over, which only happens with the mode on.
 
@@ -510,7 +511,7 @@ The research is in [the rules for AI replies to texts](../research/sms-ai-replie
 
 - **Logs:** `text_reply.answered`, `text_reply.quiet` with the reason, `text_reply.failed`, and `text_reply.unsaved` for a reply that couldn't be saved, with the business and conversation but never the words or the number ([observability](../features/observability.md#follow-one-call)).
 - **Generation events and AI traces:** operation `text.reply`; traces of kind `chat_reply` with channel `sms` when the business keeps traces.
-- **Alerts:** `aiReplyFailed` gets its first sender, and a place in **Settings** > **Notifications**, where it's hidden today because nothing sends it.
+- **Alerts:** `aiReplyFailed` gets its first sender (fork PR #334), and a place in **Settings** > **Notifications** where `AI_TEXT_REPLIES_ENABLED` is on (fork PR #335), where it was hidden because nothing sent it.
 - **Twilio errors** on AI-written texts already raise the `smsFailed` alert: 30034 means an unregistered number, 30007 filtering, and 21610 a contact Twilio has opted out.
 
 ## Leave these to the builder
@@ -520,7 +521,7 @@ These are the design's own calls, not the maintainer's. Change them if the code 
 - The 8-second wait for a burst, the 10-minute limit on late answers and the 45-second model limit. The one retry became none once the model has run (fork PR #334), since its tools may have acted.
 - The 4-segment cut, the 20 messages and 30 days of history, and the loop guard's numbers.
 - Taking over the conversations the team wrote in during the last 12 hours when the mode goes on, rather than storing when it went on.
-- **Answer texts** on **Settings** > **Phone Number**, since texts arrive at the number; per receptionist in phase 2.
+- **Answer texts** on **Settings** > **Phone Number**, since texts arrive at the number; per receptionist in phase 2. The maintainer put it on **AI settings** instead ([decision 17](sms-ai-replies.md#know-what-was-decided)), as built in fork PR #335.
 - The words of the alerts, the opt-out confirmation and the AI label.
 - The model's reasoning effort: the default, since a few more seconds matter less in a text than on a call.
 - File and function names.
