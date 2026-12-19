@@ -44,7 +44,7 @@ This catalog was written in the project's notes and moved into the repository on
 | Info package email links, on `develop/autoresponder` | 4 routes | 7 | 6 |
 | Website widget API | 7 | 8 | 7 |
 | Browser calls | 4 | 6 | 7 |
-| Dashboard API | 128 | 203 | 8 |
+| Dashboard API | 129 | 205 | 8 |
 | Public API (v1) | 118 (one catches unknown paths) | 161: 160 operations and the OpenAPI document | 9 |
 | MCP server | 1 | 3 (23 tools) | 10 |
 | OAuth discovery and redirects | 6 | 10 | 10 |
@@ -54,9 +54,9 @@ This catalog was written in the project's notes and moved into the repository on
 | Worker (internal, not at the base URL) | 1 server | 5 | 14 |
 | Control panel (its own address, not the base URL) | 7 pages, 1 route | 8 | 15 |
 
-In all, `apps/admin` has 70 page files and 286 route files, which answer 418 method and path pairs (Better Auth's endpoints counted once, as its catch-all route).
+In all, `apps/admin` has 70 page files and 287 route files, which answer 420 method and path pairs (Better Auth's endpoints counted once, as its catch-all route).
 
-Every table also names the **entry file** of each route, the file that receives the request, and a summary of each entry file follows its table: 286 route files, 70 pages, 11 layouts and 1 not-found page in `apps/admin`, the widget loader script, the worker's 2 route files, and the marketing site's 31 pages and files.
+Every table also names the **entry file** of each route, the file that receives the request, and a summary of each entry file follows its table: 287 route files, 70 pages, 11 layouts and 1 not-found page in `apps/admin`, the widget loader script, the worker's 2 route files, and the marketing site's 31 pages and files.
 
 ## 2. How to read this catalog
 
@@ -1504,6 +1504,8 @@ Related files: `packages/domain/src/server/receptionists.ts`, `packages/domain/s
 | PATCH | `https://demo.alloplace.com/api/agent` | Save AI settings, including the business's language and time zone; `?receptionist=<id>` saves another receptionist's own settings and language | Admin+ | `apps/admin/app/api/agent/route.ts` |
 | GET | `https://demo.alloplace.com/api/translation-settings` | The language conversations are translated into for the team, or null for Off, and whether you may change it (on `develop/r3`) | Member | `apps/admin/app/api/translation-settings/route.ts` |
 | PUT | `https://demo.alloplace.com/api/translation-settings` | Change that language (`locale`, one of the 13 call languages, or null to turn translation off) | Admin+ | `apps/admin/app/api/translation-settings/route.ts` |
+| GET | `https://demo.alloplace.com/api/text-reply-settings` | The business's **Answer texts** setting, `off` or `always`, and whether you may change it (on `develop/sms`; 404 while `AI_TEXT_REPLIES_ENABLED` is off) | Member | `apps/admin/app/api/text-reply-settings/route.ts` |
+| PUT | `https://demo.alloplace.com/api/text-reply-settings` | Change it (`mode`: `off` or `always`) | Admin+ | `apps/admin/app/api/text-reply-settings/route.ts` |
 | GET | `https://demo.alloplace.com/api/hours` | Weekly opening hours, who set them (nobody, AI or a person) and the booking mode | Member | `apps/admin/app/api/hours/route.ts` |
 | PUT | `https://demo.alloplace.com/api/hours` | Replace the opening hours (up to 28 windows). Saved hours are never replaced by AI. | Admin+ | `apps/admin/app/api/hours/route.ts` |
 | GET | `https://demo.alloplace.com/api/catalog` | Services (`search`, `limit`, `offset`) | Member | `apps/admin/app/api/catalog/route.ts` |
@@ -1534,6 +1536,15 @@ Reads and saves the business's translation language for **AI settings**, on `dev
 - `PUT /api/translation-settings`: Requires business_admin or higher, through `minimumRole` on `withOperatorTransaction`. Takes `locale`, one of the 13 languages calls open in or null, and nothing else (400 `translation_settings_invalid`). `saveTranslationLocaleInTransaction` updates `businesses` and audits `translation_settings.updated` with the language before and after when it changed. Answers 200 `{ locale, canEdit: true }`.
 
 Related files: `packages/domain/src/server/conversationTranslations.ts`, `apps/admin/src/components/agent-settings/business-settings.tsx`.
+
+**`apps/admin/app/api/text-reply-settings/route.ts`**
+
+Reads and saves the business's **Answer texts** setting, whether the receptionist answers the texts people send the business's number, on `develop/sms` since fork PR #330 ([let the receptionist answer texts](../roadmap/sms-ai-replies.md)). Nothing answers a text yet: the reply job comes in a later pull request. Both methods answer 404 `not_found` while `AI_TEXT_REPLIES_ENABLED` is off (`requireTextRepliesEnabled` in `apps/admin/src/lib/text-replies-setting.ts`).
+
+- `GET /api/text-reply-settings`: Any member: `withOperatorTransaction` with no `minimumRole`, then `requireBusinessMembership`. `loadTextReplyModeInTransaction` (`packages/domain/src/server/textReplies/settings.ts`) reads `text_reply_settings`, `off` when the business has no row. `canEdit` is true for business_admin and above.
+- `PUT /api/text-reply-settings`: Requires business_admin or higher, through `minimumRole` on `withOperatorTransaction`. Takes `mode`, `off` or `always`, and nothing else (400 `text_reply_settings_invalid`). `saveTextReplyModeInTransaction` upserts the row with who changed it and adds a `text_reply_settings.updated` audit row with the mode before; saving the mode already saved writes nothing.
+
+Related files: `packages/db/migrations/0186_text_replies.sql`, `packages/db/src/schema/textReplies.ts`.
 
 **`apps/admin/app/api/hours/route.ts`**
 
