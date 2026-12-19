@@ -1,0 +1,424 @@
+import { randomInt, randomUUID } from "node:crypto";
+
+import { and, asc, eq, sql } from "drizzle-orm";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { auditLogs, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, smsConsentEvents, textReplyRuns, textReplySettings, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+
+import { appendMessage } from "../conversations";
+import { receiveInboundSms } from "../sms";
+import { loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply } from "./job";
+import { saveTextReplyModeInTransaction } from "./settings";
+
+// The reply job's reads and writes, the webhook's step and the team's
+// take-over, against PostgreSQL with the worker's and the app's roles.
+
+// Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
+const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
+if (testUrl) {
+  const url = new URL(testUrl);
+  if (process.env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname) || !/test/i.test(url.pathname)) {
+    throw new Error("Text reply integration tests require a dedicated local test database.");
+  }
+}
+const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
+afterAll(async () => { await client?.pool.end(); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
+async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
+  const rollback = new Error("rollback test fixture");
+  try {
+    await client!.db.transaction(async (tx) => {
+      // Alerts and saved messages read the billing account: wait out a
+      // billing storage test's DDL instead of deadlocking with it.
+      await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext('lobbystack.billing_catalog'))`);
+      await run(tx);
+      throw rollback;
+    });
+  } catch (error) {
+    if (error !== rollback) throw error;
+  }
+}
+
+async function asWorker(tx: DatabaseTransaction) { await tx.execute(sql`reset role`); await tx.execute(sql`reset session authorization`); await tx.execute(sql`set local session authorization lobbystack_worker`); }
+async function asApp(tx: DatabaseTransaction) { await tx.execute(sql`reset session authorization`); await tx.execute(sql`set local role lobbystack_app`); }
+async function asOwner(tx: DatabaseTransaction) { await tx.execute(sql`reset role`); await tx.execute(sql`reset session authorization`); }
+
+/** A Canadian local number in Toronto's 437 area code. */
+const torontoNumber = () => `+1437${randomInt(2, 10)}${String(randomInt(0, 1_000_000)).padStart(6, "0")}`;
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * A business that answers texts, with an owner who gets alerts by email, a
+ * Canadian local number and a customer's text conversation holding one text
+ * from five minutes ago.
+ */
+async function seed(tx: DatabaseTransaction, options: { number?: string; mode?: "off" | "always"; texter?: string } = {}) {
+  await asOwner(tx);
+  const businessId = randomUUID();
+  await tx.insert(businesses).values({ id: businessId, slug: businessId, name: "Maple Dental", timezone: "America/Toronto", businessType: "test", telemetryEnabled: false });
+  const owner = randomUUID();
+  const email = `owner.${owner}@example.test`;
+  await tx.insert(users).values({ id: owner, email, normalizedEmail: email });
+  await tx.insert(businessMemberships).values({ businessId, userId: owner, role: "business_owner" });
+  const number = options.number ?? torontoNumber();
+  await tx.insert(phoneNumbers).values({ businessId, e164: number });
+  if ((options.mode ?? "always") === "always") await tx.insert(textReplySettings).values({ businessId, mode: "always" });
+  const contactId = randomUUID();
+  const texter = options.texter ?? torontoNumber();
+  const conversationId = randomUUID();
+  await tx.insert(contacts).values({ id: contactId, businessId, phone: texter });
+  await tx.insert(conversations).values({ id: conversationId, businessId, contactId, channel: "sms" });
+  const db = tx as unknown as Database;
+  const insert = async (values: { body: string; direction: "inbound" | "outbound"; at: Date; aiGenerated?: boolean; sentByUserId?: string; providerStatus?: string; conversation?: string }) => {
+    await asOwner(tx);
+    const [row] = await tx.insert(messages).values({ businessId, conversationId: values.conversation ?? conversationId, direction: values.direction, channel: "sms", body: values.body, status: values.direction === "inbound" ? "received" : "sent", aiGenerated: values.aiGenerated ?? false, ...(values.sentByUserId ? { sentByUserId: values.sentByUserId } : {}), ...(values.providerStatus ? { providerStatus: values.providerStatus } : {}), createdAt: values.at }).returning({ id: messages.id });
+    return row!.id;
+  };
+  const textId = await insert({ body: "Are you open Saturday?", direction: "inbound", at: minutesAgo(5) });
+  const keys = { businessId, conversationId, messageId: textId, receptionistId: null };
+  return {
+    db, businessId, owner, email, number, texter, contactId, conversationId, textId, keys, insert,
+    async alerts() {
+      await asOwner(tx);
+      return await tx.select({ eventKey: operatorNotificationDeliveries.eventKey, subject: operatorNotificationDeliveries.subject, body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, businessId)).orderBy(asc(operatorNotificationDeliveries.createdAt), asc(operatorNotificationDeliveries.eventKey));
+    },
+    async outbox(topic: string) {
+      await asOwner(tx);
+      return await tx.select({ payload: outboxMessages.payload, availableAt: outboxMessages.availableAt, dedupeKey: outboxMessages.dedupeKey }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, topic)));
+    },
+    async runs() {
+      await asOwner(tx);
+      return await tx.select({ inboundMessageId: textReplyRuns.inboundMessageId, outcome: textReplyRuns.outcome, reason: textReplyRuns.reason, segments: textReplyRuns.segments, replyMessageId: textReplyRuns.replyMessageId }).from(textReplyRuns).where(eq(textReplyRuns.businessId, businessId)).orderBy(asc(textReplyRuns.createdAt));
+    },
+    async conversation(id: string = conversationId) {
+      await asOwner(tx);
+      return (await tx.select({ state: conversations.automationState, pausedAt: conversations.automationPausedAt, pausedBy: conversations.automationPausedByUserId, teamRequestedAt: conversations.teamRequestedAt }).from(conversations).where(eq(conversations.id, id)))[0];
+    },
+    async thread() {
+      await asOwner(tx);
+      return await tx.select({ id: messages.id, direction: messages.direction, body: messages.body, aiGenerated: messages.aiGenerated, providerStatus: messages.providerStatus }).from(messages).where(eq(messages.conversationId, conversationId)).orderBy(asc(messages.createdAt));
+    },
+    async contact() {
+      await asOwner(tx);
+      return (await tx.select({ consent: contacts.smsConsentStatus, source: contacts.smsConsentSource }).from(contacts).where(eq(contacts.id, contactId)))[0];
+    },
+    async handOver(at: Date, values: { teamRequestedAt?: Date; by?: string } = {}) {
+      await asOwner(tx);
+      await tx.update(conversations).set({ automationState: "human_handoff", automationPausedAt: at, automationPausedByUserId: values.by ?? null, teamRequestedAt: values.teamRequestedAt ?? null }).where(eq(conversations.id, conversationId));
+    },
+  };
+}
+
+/** Today's alert for a text, as every text got before replies. */
+const todaysAlert = (messageId: string) => ({ eventKey: `pausedSms:${messageId}`, subject: "New message needs a reply", body: "A customer sent a message. Open the inbox to respond." });
+
+describe.skipIf(!client)("the webhook's step: who answers a text", () => {
+  const receive = async (tx: DatabaseTransaction, shop: Awaited<ReturnType<typeof seed>>, values: { textReplies: boolean; body?: string; numMedia?: number }) => {
+    await asWorker(tx);
+    const received = await receiveInboundSms({ db: shop.db }, { businessId: shop.businessId, providerMessageId: `SM${randomUUID().replace(/-/g, "")}`, from: shop.texter, to: shop.number, body: values.body ?? "Do you take new patients?", payload: { NumMedia: values.numMedia ?? 0 }, textReplies: values.textReplies });
+    return received.messageId!;
+  };
+
+  it("queues the reply job 8 seconds after the text instead of the team's alert", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const before = Date.now();
+      const messageId = await receive(tx, shop, { textReplies: true, numMedia: 1 });
+      const after = Date.now();
+      const [job] = await shop.outbox("sms.answer");
+      expect(job).toMatchObject({ payload: { messageId, hasMedia: true, to: shop.number }, dedupeKey: `message:${messageId}:answer` });
+      expect(job!.availableAt.getTime()).toBeGreaterThanOrEqual(before + 8_000);
+      expect(job!.availableAt.getTime()).toBeLessThanOrEqual(after + 8_000);
+      expect(await shop.alerts()).toEqual([]);
+    });
+  });
+
+  it("alerts the team as before with the deployment's switch off, with Answer texts off, and on a number that isn't Canadian", async () => {
+    await rollbackTest(async (tx) => {
+      const switchedOff = await seed(tx);
+      const first = await receive(tx, switchedOff, { textReplies: false });
+      expect(await switchedOff.alerts()).toEqual([todaysAlert(first)]);
+      expect(await switchedOff.outbox("sms.answer")).toEqual([]);
+
+      const settingOff = await seed(tx, { mode: "off" });
+      const second = await receive(tx, settingOff, { textReplies: true });
+      expect(await settingOff.alerts()).toEqual([todaysAlert(second)]);
+      expect(await settingOff.outbox("sms.answer")).toEqual([]);
+
+      const newYork = await seed(tx, { number: `+1212${randomInt(2, 10)}${String(randomInt(0, 1_000_000)).padStart(6, "0")}` });
+      const third = await receive(tx, newYork, { textReplies: true });
+      expect(await newYork.alerts()).toEqual([todaysAlert(third)]);
+      expect(await newYork.outbox("sms.answer")).toEqual([]);
+    });
+  });
+
+  it("leaves a conversation the team had in the last 12 hours with the team, and gives back one it left for longer", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await shop.handOver(minutesAgo(60), { by: shop.owner });
+      const held = await receive(tx, shop, { textReplies: true });
+      expect(await shop.alerts()).toEqual([todaysAlert(held)]);
+      expect((await shop.conversation())?.state).toBe("human_handoff");
+
+      // Thirteen hours without a word from the team: the receptionist answers again.
+      await shop.handOver(minutesAgo(13 * 60), { by: shop.owner });
+      await shop.insert({ body: "We'll call you back.", direction: "outbound", at: minutesAgo(13 * 60), sentByUserId: shop.owner });
+      const answered = await receive(tx, shop, { textReplies: true });
+      expect(await shop.conversation()).toMatchObject({ state: "ai_active", pausedAt: null, pausedBy: null });
+      expect((await shop.outbox("sms.answer")).map((job) => job.payload.messageId)).toEqual([answered]);
+    });
+  });
+
+  it("leaves a customer who asked for a person waiting for the team, however long ago", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await shop.handOver(minutesAgo(20 * 60), { teamRequestedAt: minutesAgo(20 * 60) });
+      const messageId = await receive(tx, shop, { textReplies: true });
+      expect(await shop.alerts()).toEqual([todaysAlert(messageId)]);
+      expect(await shop.outbox("sms.answer")).toEqual([]);
+    });
+  });
+});
+
+describe.skipIf(!client)("the team and the receptionist in a text conversation", () => {
+  it("takes the conversation over when the team texts, only while replies are on", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const teamText = async () => {
+        await asApp(tx);
+        await appendMessage({ db: shop.db }, { businessId: shop.businessId, conversationId: shop.conversationId, body: "Yes, from 9 to 1.", direction: "outbound", channel: "sms", userId: shop.owner });
+      };
+      // The deployment's switch is off: a team text leaves the conversation as it was.
+      await teamText();
+      expect((await shop.conversation())?.state).toBe("ai_active");
+
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+      await teamText();
+      expect(await shop.conversation()).toMatchObject({ state: "human_handoff", pausedBy: shop.owner, teamRequestedAt: null });
+    });
+  });
+
+  it("keeps with the team the conversations it wrote in during the last 12 hours when Answer texts goes on", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx, { mode: "off" });
+      const recent = minutesAgo(90);
+      await shop.insert({ body: "We have an opening at 3.", direction: "outbound", at: recent, sentByUserId: shop.owner });
+      // Another customer the team last wrote to 13 hours ago.
+      await asOwner(tx);
+      const [other] = await tx.insert(contacts).values({ businessId: shop.businessId, phone: torontoNumber() }).returning({ id: contacts.id });
+      const [older] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId: other!.id, channel: "sms" }).returning({ id: conversations.id });
+      await shop.insert({ body: "Thanks!", direction: "outbound", at: minutesAgo(13 * 60), sentByUserId: shop.owner, conversation: older!.id });
+
+      await asApp(tx);
+      const saved = await withBusinessTransaction(shop.db, { businessId: shop.businessId, userId: shop.owner, actorType: "operator" }, async (appTx) => await saveTextReplyModeInTransaction(appTx, { businessId: shop.businessId, mode: "always", audit: { actorUserId: shop.owner } }));
+      expect(saved).toEqual({ mode: "always", keptWithTeam: 1 });
+      const kept = await shop.conversation();
+      expect(kept).toMatchObject({ state: "human_handoff", pausedBy: shop.owner });
+      expect(kept?.pausedAt?.getTime()).toBe(recent.getTime());
+      expect((await shop.conversation(older!.id))?.state).toBe("ai_active");
+      await asOwner(tx);
+      const [audit] = await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, shop.businessId), eq(auditLogs.eventType, "text_reply_settings.updated")));
+      expect(audit?.payload).toEqual({ mode: "always", previous: "off", keptWithTeam: 1 });
+    });
+  });
+});
+
+describe.skipIf(!client)("what the reply job reads", () => {
+  it("reads the conversation without keywords and their replies, the caps' counts and whether the reply is the first", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      // An earlier exchange: an answer, a HELP and its automatic reply, and the team's text.
+      const earlier = await shop.insert({ body: "Do you do cleanings?", direction: "inbound", at: minutesAgo(50) });
+      await shop.insert({ body: "Maple Dental's AI assistant: Yes, we do.", direction: "outbound", at: minutesAgo(49), aiGenerated: true });
+      await shop.insert({ body: "HELP", direction: "inbound", at: minutesAgo(40) });
+      await shop.insert({ body: "Maple Dental: Reply STOP to opt out.", direction: "outbound", at: minutesAgo(40), providerStatus: "compliance_reply" });
+      await shop.insert({ body: "Hi, it's Sam from the front desk.", direction: "outbound", at: minutesAgo(30), sentByUserId: shop.owner });
+      await asWorker(tx);
+      await withBusinessTransaction(shop.db, { businessId: shop.businessId, actorType: "worker" }, async (workerTx) => {
+        await workerTx.insert(textReplyRuns).values({ businessId: shop.businessId, conversationId: shop.conversationId, inboundMessageId: earlier, outcome: "answered", segments: 1 });
+      });
+
+      const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false });
+      expect(work).toMatchObject({ conversationId: shop.conversationId, texterPhone: shop.texter, firstReply: true });
+      expect(work?.history).toEqual([
+        { role: "user", content: "Do you do cleanings?" },
+        { role: "assistant", content: "Maple Dental's AI assistant: Yes, we do." },
+        { role: "assistant", content: "Hi, it's Sam from the front desk." },
+        { role: "user", content: "Are you open Saturday?" },
+      ]);
+      expect(work?.decision).toMatchObject({ mode: "always", newerText: false, automationState: "ai_active", texterIsOwnNumber: false, businessNumber: shop.number, reachable: true, answered: { conversationHour: 1, conversationDay: 1, businessDay: 1 }, loop: { repeated: false, fast: false } });
+
+      // A newer text that isn't a keyword: its own job answers both.
+      await shop.insert({ body: "Or Sunday?", direction: "inbound", at: minutesAgo(1) });
+      await asWorker(tx);
+      expect((await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.newerText).toBe(true);
+    });
+  });
+
+  it("knows when the customer sent STOP or was blocked after the text, before the model runs", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const reachable = async () => {
+        await asWorker(tx);
+        return (await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.reachable;
+      };
+      expect(await reachable()).toBe(true);
+      await asOwner(tx);
+      await tx.update(contacts).set({ smsConsentStatus: "opted_out" }).where(eq(contacts.id, shop.contactId));
+      expect(await reachable()).toBe(false);
+      await asOwner(tx);
+      await tx.update(contacts).set({ smsConsentStatus: null, operatorBlockedAt: new Date() }).where(eq(contacts.id, shop.contactId));
+      expect(await reachable()).toBe(false);
+    });
+  });
+
+  it("knows a text from another business's number on the deployment, and has nothing for another business's text", async () => {
+    await rollbackTest(async (tx) => {
+      const neighbour = await seed(tx);
+      const shop = await seed(tx, { texter: neighbour.number });
+      await asWorker(tx);
+      expect((await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.texterIsOwnNumber).toBe(true);
+      expect(await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: neighbour.textId, hasMedia: false })).toBeNull();
+    });
+  });
+});
+
+describe.skipIf(!client)("saving the reply", () => {
+  it("saves the reply once, queues it to be sent and tells the team once a day", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      const saved = await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, Saturday 9 to 1.", segments: 1 });
+      expect(saved).toEqual({ saved: true, replyMessageId: expect.any(String) });
+      const replyId = saved.saved ? saved.replyMessageId : null;
+      expect((await shop.thread()).at(-1)).toEqual({ id: replyId, direction: "outbound", body: "Yes, Saturday 9 to 1.", aiGenerated: true, providerStatus: null });
+      expect((await shop.outbox("sms.send")).map((job) => job.payload.messageId)).toEqual([replyId]);
+      expect(await shop.runs()).toEqual([{ inboundMessageId: shop.textId, outcome: "answered", reason: null, segments: 1, replyMessageId: replyId }]);
+      expect(await shop.alerts()).toEqual([{ eventKey: `pausedSms:ai:${shop.conversationId}:${today()}`, subject: "New text conversation", body: "Your receptionist is answering a customer's texts. Open the inbox to read the conversation or take it over." }]);
+
+      // The job ran again: nothing more is saved, sent or alerted.
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, Saturday 9 to 1.", segments: 1 })).toEqual({ saved: false, reason: "duplicate" });
+      expect(await shop.outbox("sms.send")).toHaveLength(1);
+      expect(await shop.alerts()).toHaveLength(1);
+    });
+  });
+
+  it("stays quiet when the team took over, a newer text came in, someone replied or the customer can't be texted", async () => {
+    await rollbackTest(async (tx) => {
+      const tookOver = await seed(tx);
+      await tookOver.handOver(minutesAgo(1), { by: tookOver.owner });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: tookOver.db }, { ...tookOver.keys, body: "Yes.", segments: 1 })).toEqual({ saved: false, reason: "team_has_it" });
+      expect(await tookOver.alerts()).toEqual([todaysAlert(tookOver.textId)]);
+
+      const newer = await seed(tx);
+      await newer.insert({ body: "Actually, Sunday?", direction: "inbound", at: minutesAgo(1) });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: newer.db }, { ...newer.keys, body: "Yes.", segments: 1 })).toEqual({ saved: false, reason: "newer_text" });
+      expect(await newer.alerts()).toEqual([]);
+
+      const replied = await seed(tx);
+      await replied.insert({ body: "We're open 9 to 1.", direction: "outbound", at: minutesAgo(1), sentByUserId: replied.owner });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: replied.db }, { ...replied.keys, body: "Yes.", segments: 1 })).toEqual({ saved: false, reason: "replied_since" });
+
+      const optedOut = await seed(tx);
+      await asOwner(tx);
+      await tx.update(contacts).set({ smsConsentStatus: "opted_out" }).where(eq(contacts.id, optedOut.contactId));
+      await asWorker(tx);
+      expect(await saveTextReply({ db: optedOut.db }, { ...optedOut.keys, body: "Yes.", segments: 1 })).toEqual({ saved: false, reason: "unreachable" });
+      expect(await optedOut.alerts()).toEqual([todaysAlert(optedOut.textId)]);
+      // A quiet run records no segments: nothing was sent.
+      expect(await optedOut.runs()).toEqual([{ inboundMessageId: optedOut.textId, outcome: "quiet", reason: "unreachable", segments: null, replyMessageId: null }]);
+      for (const shop of [tookOver, newer, replied, optedOut]) expect(await shop.outbox("sms.send")).toEqual([]);
+    });
+  });
+
+  it("hands the conversation to the team when the customer asks for a person, with or without words to send", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      const saved = await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Someone from the team will text you back here soon.", segments: 1, passToTeam: { reason: "Wants to talk about a bill" } });
+      expect(saved.saved).toBe(true);
+      expect(await shop.conversation()).toMatchObject({ state: "human_handoff", pausedBy: null, teamRequestedAt: expect.any(Date) });
+      expect(await shop.runs()).toMatchObject([{ outcome: "passed_to_team", reason: "asked_for_person", segments: 1 }]);
+      const [alert] = await shop.alerts();
+      expect(alert).toMatchObject({ eventKey: expect.stringMatching(new RegExp(`^pausedSms:person:${shop.conversationId}:`)), subject: "A customer is asking for a person" });
+      expect(alert?.body).toContain("What they need: Wants to talk about a bill");
+
+      const silent = await seed(tx);
+      await asWorker(tx);
+      expect(await saveTextReply({ db: silent.db }, { ...silent.keys, body: "", segments: 0, passToTeam: {} })).toEqual({ saved: true, replyMessageId: null });
+      expect(await silent.outbox("sms.send")).toEqual([]);
+      expect(await silent.runs()).toEqual([{ inboundMessageId: silent.textId, outcome: "passed_to_team", reason: "asked_for_person", segments: null, replyMessageId: null }]);
+      expect((await silent.conversation())?.state).toBe("human_handoff");
+    });
+  });
+});
+
+describe.skipIf(!client)("a text the receptionist doesn't answer", () => {
+  it("alerts once a day per conversation for a cap, and hands a bot's conversation to the team", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const second = await shop.insert({ body: "Are you there?", direction: "inbound", at: minutesAgo(4) });
+      await asWorker(tx);
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "cap_conversation_hour", alert: "cap" })).toBe(true);
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, messageId: second, outcome: "quiet", reason: "cap_conversation_hour", alert: "cap" })).toBe(true);
+      // The same text again: another run of the job already recorded it.
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "cap_conversation_hour", alert: "cap" })).toBe(false);
+      expect(await shop.alerts()).toEqual([{ eventKey: `pausedSms:cap:${shop.conversationId}:${today()}`, subject: "Text replies paused in a conversation", body: expect.stringContaining("in an hour") }]);
+
+      const bot = await seed(tx);
+      await asWorker(tx);
+      await recordQuietTextReply({ db: bot.db }, { ...bot.keys, outcome: "quiet", reason: "loop_repeated", alert: "loop" });
+      expect(await bot.conversation()).toMatchObject({ state: "human_handoff", pausedBy: null, teamRequestedAt: null });
+      expect((await bot.alerts()).map((alert) => alert.subject)).toEqual(["Text replies stopped in a conversation"]);
+    });
+  });
+
+  it("tells the team twice about a reply that failed: the text needs a reply, and the receptionist couldn't write one", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "failed", reason: "generation_timeout" });
+      expect(await shop.runs()).toMatchObject([{ outcome: "failed", reason: "generation_timeout", segments: null }]);
+      expect(new Set((await shop.alerts()).map((alert) => alert.eventKey))).toEqual(new Set([`pausedSms:${shop.textId}`, `aiReplyFailed:${shop.textId}`]));
+    });
+  });
+});
+
+describe.skipIf(!client)("an opt-out the customer asks for in their own words", () => {
+  it("opts the number out with a consent event and one confirmation, in French when they wrote in French", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      expect(await recordAssistantOptOut({ db: shop.db }, { ...shop.keys, language: "fr" })).toBe(true);
+      expect(await shop.contact()).toEqual({ consent: "opted_out", source: "assistant:opt_out_request" });
+      await asOwner(tx);
+      expect(await tx.select({ action: smsConsentEvents.action, source: smsConsentEvents.source, phone: smsConsentEvents.phone }).from(smsConsentEvents).where(eq(smsConsentEvents.businessId, shop.businessId))).toEqual([{ action: "opted_out", source: "assistant:opt_out_request", phone: shop.texter }]);
+      const confirmation = (await shop.thread()).at(-1);
+      expect(confirmation).toMatchObject({ direction: "outbound", aiGenerated: false, providerStatus: "compliance_reply", body: expect.stringContaining("Vous ne recevrez plus de textos de ce numéro.") });
+      expect((await shop.outbox("sms.send")).map((job) => job.payload.messageId)).toEqual([confirmation?.id]);
+      expect(await shop.runs()).toMatchObject([{ outcome: "quiet", reason: "opted_out" }]);
+      expect(await shop.alerts()).toEqual([]);
+      // The job ran again: no second confirmation.
+      await asWorker(tx);
+      expect(await recordAssistantOptOut({ db: shop.db }, { ...shop.keys, language: "fr" })).toBe(false);
+      expect(await shop.outbox("sms.send")).toHaveLength(1);
+    });
+  });
+
+  it("sends nothing to a customer who had already opted out", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asOwner(tx);
+      await tx.update(contacts).set({ smsConsentStatus: "opted_out", smsConsentSource: "STOP" }).where(eq(contacts.id, shop.contactId));
+      await asWorker(tx);
+      expect(await recordAssistantOptOut({ db: shop.db }, { ...shop.keys, language: "en" })).toBe(true);
+      expect(await shop.contact()).toEqual({ consent: "opted_out", source: "STOP" });
+      expect(await shop.outbox("sms.send")).toEqual([]);
+    });
+  });
+});

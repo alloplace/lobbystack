@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { conversations, enqueueOutbox, messages, users, withBusinessTransaction } from "@lobbystack/db";
 import type { InterfaceLocale } from "@lobbystack/shared";
@@ -8,6 +8,7 @@ import type { DomainContext } from "./context";
 import { insertMessageInTransaction } from "./conversations";
 import { queueOperatorAlertInTransaction } from "./notifications";
 import { recordProductEventBestEffort } from "./productEvents";
+import { returnQuietTeamConversationInTransaction, TEAM_CHAT_QUIET_MS, teamChatWentQuiet } from "./teamHandBack";
 
 // Live chat with the team in the website widget. A visitor who asks for a
 // person hands the chat to the team, which gets an alert, and waits. The first
@@ -19,19 +20,8 @@ import { recordProductEventBestEffort } from "./productEvents";
 /** How long a visitor waits for someone from the team before the receptionist takes the chat back. */
 export const TEAM_REQUEST_WAIT_MS = 3 * 60_000;
 
-/** How long the team can leave a chat it has without a word before the receptionist answers the visitor again. */
-export const TEAM_CHAT_QUIET_MS = 10 * 60_000;
-
-/**
- * Whether the team has gone quiet in a chat it has: nobody from the team wrote
- * in it or took it over in TEAM_CHAT_QUIET_MS. A visitor still waiting for
- * someone to join is left to that request's own timer.
- */
-export function teamChatWentQuiet(chat: { teamRequestedAt: Date | null; automationPausedAt: Date | null; lastTeamMessageAt: Date | null }, now: Date): boolean {
-  if (chat.teamRequestedAt) return false;
-  const lastActiveAt = Math.max(chat.automationPausedAt?.getTime() ?? 0, chat.lastTeamMessageAt?.getTime() ?? 0);
-  return now.getTime() - lastActiveAt >= TEAM_CHAT_QUIET_MS;
-}
+// A chat the team leaves for TEAM_CHAT_QUIET_MS goes back to the receptionist (teamHandBack.ts).
+export { TEAM_CHAT_QUIET_MS, teamChatWentQuiet } from "./teamHandBack";
 
 /** What the receptionist says when nobody from the team joined in time, in the widget's language. Serbian is in Latin script. */
 const NOBODY_JOINED: Record<InterfaceLocale, string> = {
@@ -135,22 +125,8 @@ export async function returnQuietTeamChat(
   input: { businessId: string; conversationId: string; now?: Date },
 ): Promise<"ai_active" | "human_handoff"> {
   const now = input.now ?? new Date();
-  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const [current] = await tx.select({ automationState: conversations.automationState, automationPausedAt: conversations.automationPausedAt, teamRequestedAt: conversations.teamRequestedAt }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1).for("update");
-    if (current?.automationState !== "human_handoff") return "ai_active";
-    const [lastTeamMessage] = await tx.select({ createdAt: messages.createdAt }).from(messages).where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), isNotNull(messages.sentByUserId))).orderBy(desc(messages.createdAt)).limit(1);
-    if (!teamChatWentQuiet({ ...current, lastTeamMessageAt: lastTeamMessage?.createdAt ?? null }, now)) return "human_handoff";
-    await tx.update(conversations).set({ automationState: "ai_active", automationPausedAt: null, automationPausedByUserId: null, updatedAt: now }).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId)));
-    await enqueueOutbox(tx, {
-      topic: "realtime.publish",
-      businessId: input.businessId,
-      aggregateType: "conversation",
-      aggregateId: input.conversationId,
-      dedupeKey: `conversation:${input.conversationId}:team-quiet:${now.getTime()}`,
-      payload: { type: "conversation.updated", entityId: input.conversationId },
-    });
-    return "ai_active";
-  });
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) =>
+    await returnQuietTeamConversationInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, quietMs: TEAM_CHAT_QUIET_MS }));
 }
 
 /**

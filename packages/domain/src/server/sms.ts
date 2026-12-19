@@ -11,6 +11,7 @@ import { queueMessageTranslationInTransaction } from "./conversationTranslations
 import { queueOperatorAlertInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { businessSmsNumber } from "./smsSender";
+import { prepareTextReplyInTransaction } from "./textReplies/prepare";
 import { recordUnitEconomicsEventInTransaction } from "./unitEconomics";
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 
@@ -176,9 +177,18 @@ async function restoreAfterSharedSenderOptOut(tx: DatabaseTransaction, input: { 
   return restored.length;
 }
 
+/** The alert a text the receptionist doesn't answer gets, once per text: the only one before replies. */
+export function unansweredTextAlert(businessId: string, messageId: string) {
+  return { businessId, eventKind: "pausedSms" as const, eventKey: `pausedSms:${messageId}`, subject: "New message needs a reply", body: "A customer sent a message. Open the inbox to respond." };
+}
+
 export async function receiveInboundSms(
   context: DomainContext,
-  input: { businessId: string; providerMessageId: string; from: string; to: string; body: string; payload: Record<string, unknown> },
+  input: {
+    businessId: string; providerMessageId: string; from: string; to: string; body: string; payload: Record<string, unknown>;
+    /** The deployment's AI_TEXT_REPLIES_ENABLED: with it on, a text the business answers queues the reply job instead of the alert. */
+    textReplies?: boolean;
+  },
 ): Promise<{ messageId?: string; duplicate: boolean }> {
   const appName = await deploymentAppName(context.db);
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
@@ -236,7 +246,11 @@ export async function receiveInboundSms(
         await enqueueOutbox(tx, { topic: "sms.send", businessId: input.businessId, aggregateType: "message", aggregateId: replyMessage.id, dedupeKey: `message:${replyMessage.id}:send`, payload: { messageId: replyMessage.id } });
       }
     }
-    if (!optedOut && keywordReply === null) await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:${message.id}`, subject: "New message needs a reply", body: "A customer sent a message. Open the inbox to respond." });
+    if (!optedOut && keywordReply === null) {
+      // With replies on, the receptionist may answer it instead (textReplies/prepare.ts); its job alerts the team if it doesn't.
+      const answering = input.textReplies === true && await prepareTextReplyInTransaction(tx, { businessId: input.businessId, conversationId: conversation.id, messageId: message.id, to: input.to, hasMedia: Number(input.payload.NumMedia ?? 0) > 0 });
+      if (!answering) await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, message.id));
+    }
     await tx.update(providerEvents).set({ status: "processed", updatedAt: new Date() }).where(eq(providerEvents.id, providerEvent.id));
     return { messageId: message.id, duplicate: false };
   });
