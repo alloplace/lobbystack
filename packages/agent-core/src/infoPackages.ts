@@ -161,7 +161,7 @@ export function infoPackageGuidance(offer: ChatOffer): string {
       "When the request asks for a package or its link and not for an email, share the link with shareInfoPackageLink: no email address is needed.",
       "Email it with sendInfoPackage when the request asks for an email, or when shareInfoPackageLink says the package only goes by email.",
       CALL_ADDRESS,
-      "Never say or spell a package's link: say it's in the chat window.",
+      "Never say or spell a package's link: once shareInfoPackageLink says it shows, say it's in the chat window.",
     ].join(" ");
   }
   if (linkableInfoPackages(offer).length) {
@@ -184,15 +184,13 @@ export function infoPackageGuidance(offer: ChatOffer): string {
 }
 
 /**
- * What GPT-Live's instructions know of the call besides the snapshot: a
- * prospect demo is intake only, and its backend sends no package; `links`, a
- * call from the website chat whose chat window shows links, which GPT-Live
- * offers when a package can show one (websiteCallShowsPackageLinks).
- */
-/**
- * What a browser call offers besides its voice: `links`, a package's download
- * link in the website chat's window, and `typing`, text the caller types in
- * that window, which the worker tells GPT-Live of (live/typedMessages.ts).
+ * What GPT-Live's instructions know of a browser call besides the snapshot:
+ * `intakeOnly`, a prospect demo, whose backend sends no package; `links`, a
+ * call from the website chat, whose chat window shows a web link
+ * (webAddresses.ts) and a package's download link, which GPT-Live offers when
+ * a package can show one (websiteCallShowsPackageLinks); and `typing`, text
+ * the caller types in that window, which the worker tells GPT-Live of
+ * (live/typedMessages.ts).
  */
 export type LiveOffer = { intakeOnly?: boolean | undefined; links?: boolean | undefined; typing?: boolean | undefined };
 

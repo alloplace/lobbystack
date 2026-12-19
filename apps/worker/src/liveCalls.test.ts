@@ -220,6 +220,11 @@ describe("createLiveCallHandler", () => {
     const linked = (mocks.createReceptionistAgent.mock.lastCall![0] as { context: { infoPackages?: { onLinkShared?: unknown; linkGate?: () => Promise<boolean> } } }).context;
     expect(linked.infoPackages?.onLinkShared).toBeTypeOf("function");
     await expect(linked.infoPackages!.linkGate!()).resolves.toBe(true);
+    // A web address shows only where the admin says the window reads them too, as one from before them doesn't.
+    expect(linked).not.toHaveProperty("webAddresses");
+    await handler.handle(attachRequest({ sessionId: "live_chat_web", businessId: "biz_1", callId: "call_4", channel: "web_voice", visitorId: "visitor_1", ipHash: "b".repeat(64), links: true, webLinks: true }), response());
+    await (mocks.controllers_.at(-1)!.options.setup as Promise<unknown>);
+    expect((mocks.createReceptionistAgent.mock.lastCall![0] as { context: { webAddresses?: { show: unknown } } }).context.webAddresses?.show).toBeTypeOf("function");
     await handler.handle(attachRequest({ sessionId: "live_phone", businessId: "biz_1", callId: "call_2", channel: "voice", callerPhone: "+14165550100" }), response());
     await (mocks.controllers_.at(-1)!.options.setup as Promise<unknown>);
     expect((mocks.createReceptionistAgent.mock.lastCall![0] as { context: object }).context).not.toHaveProperty("infoPackages");
@@ -1561,6 +1566,9 @@ describe("parseAttachRequest", () => {
     expect(parseAttachRequest(JSON.stringify({ ...call, links: true }))).toEqual({ ...call, links: true });
     expect(parseAttachRequest(JSON.stringify({ ...call, links: "yes" }))).toEqual(call);
     expect(parseAttachRequest(JSON.stringify({ ...call, channel: "voice", links: true }))).toEqual({ ...call, channel: "voice" });
+    expect(parseAttachRequest(JSON.stringify({ ...call, links: true, webLinks: true }))).toEqual({ ...call, links: true, webLinks: true });
+    expect(parseAttachRequest(JSON.stringify({ ...call, webLinks: "yes" }))).toEqual(call);
+    expect(parseAttachRequest(JSON.stringify({ ...call, channel: "voice", webLinks: true }))).toEqual({ ...call, channel: "voice" });
     // Only a browser call has the website chat's window to type in.
     expect(parseAttachRequest(JSON.stringify({ ...call, typing: true }))).toEqual({ ...call, typing: true });
     expect(parseAttachRequest(JSON.stringify({ ...call, typing: "yes" }))).toEqual(call);

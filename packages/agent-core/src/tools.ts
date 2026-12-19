@@ -34,6 +34,7 @@ import { z } from "zod";
 import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
 import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
+import { createWebAddressTools, type WebAddressHooks } from "./webAddresses";
 
 /** Where the conversation happens. Phone calls know the caller's number. */
 export type AgentChannel = "voice" | "web_voice" | "web_chat";
@@ -111,6 +112,12 @@ export type AgentToolContext = {
    * a shared link goes to be shown under the reply (infoPackages.ts).
    */
   infoPackages?: InfoPackageHooks;
+  /**
+   * A call from the website chat's call button, whose chat window shows a web
+   * address the business gave, under the call's captions: showWebAddress
+   * hands it here (webAddresses.ts).
+   */
+  webAddresses?: WebAddressHooks;
 };
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");
@@ -602,6 +609,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // A website chat that runs a survey saves each answer as the visitor gives it.
   if (channel === "web_chat" && context.surveyChat) Object.assign(tools, createSurveyChatTools({ domain, businessId, conversationId, chat: context.surveyChat }));
   Object.assign(tools, createInfoPackageTools(context));
+  Object.assign(tools, createWebAddressTools(context, searchKnowledge));
 
   const callControl = context.callControl;
   const transfer = context.intakeOnly ? undefined : callControl?.transfer?.bind(callControl);

@@ -34,6 +34,14 @@ export type AttachRequest = {
    */
   links?: boolean;
   /**
+   * A call from the website chat whose window also reads the web addresses
+   * the receptionist shows there (callWindow.ts,
+   * docs/features/website-widget.md#show-a-web-link-during-a-call-from-the-chat).
+   * Its own field, as an admin from before them sends `links` for a window
+   * that shows only package links.
+   */
+  webLinks?: boolean;
+  /**
    * A call from the website chat, whose caller may type in its window: the
    * admin hands each text to this worker (POST /internal/live/text, liveCalls.ts),
    * which tells GPT-Live (agent-core's live/typedMessages.ts).
@@ -85,6 +93,7 @@ export function parseAttachRequest(raw: string): AttachRequest | undefined {
     ...(typeof body.visitorId === "string" && body.visitorId && body.visitorId.length <= 128 ? { visitorId: body.visitorId } : {}),
     ...(typeof body.ipHash === "string" && /^[0-9a-f]{64}$/.test(body.ipHash) ? { ipHash: body.ipHash } : {}),
     ...(body.links === true && body.channel === "web_voice" ? { links: true } : {}),
+    ...(body.webLinks === true && body.channel === "web_voice" ? { webLinks: true } : {}),
     ...(body.typing === true && body.channel === "web_voice" ? { typing: true } : {}),
     ...(body.resume === true ? { resume: true } : {}),
     ...(typeof body.recordedGreeting?.text === "string" && body.recordedGreeting.text.trim() ? { recordedGreeting: { text: body.recordedGreeting.text.trim(), play: body.recordedGreeting.play === true } } : {}),
