@@ -9,7 +9,7 @@ const article: HelpArticle = {
   location: ["Sidebar", "Manage", "Settings", "Phone Number"],
   access: "Everyone on the team can see the business's phone number and, with several AI agents, who answers it. Only owners and admins can get a number, change it, choose who answers each number, or use the buttons on a notice that the number will be released.",
   purpose: [
-    "Your business number is the number callers dial to reach your AI receptionist. It's a local number in the US, Canada, the UK or Australia, and it takes both calls and texts. The receptionist answers the calls, and your team reads and answers the texts on the **Messages** screen.",
+    "Your business number is the number callers dial to reach your AI receptionist. It's a local number in the US, Canada, the UK or Australia, and it takes both calls and texts. The receptionist answers the calls, and your team reads and answers the texts on the **Messages** screen. Where the app lets your receptionist answer texts, it answers them too on a Canadian local number, once **Answer texts** is on in **AI settings**.",
     "A business gets a number of its own when its plan includes one. You pick it from the numbers on offer, during setup or later on this screen, and you can change it once. After a change, the previous number keeps working for 30 days, so callers have time to learn the new one.",
     "When the business has several AI agents, each number names the receptionist that answers it. The screen shows who answers your number and lists the business's other numbers, each with its own receptionist.",
   ],
@@ -34,7 +34,7 @@ const article: HelpArticle = {
       title: "Answered by",
       description: "Shown under each number when the business has several AI agents.",
       fields: [
-        { name: "Answered by", description: "The receptionist that answers calls to this number. New text conversations on it are listed under that receptionist on the **Messages** screen. While it's paused, the default receptionist answers, and a note under the field says so. If the receptionist chosen was archived, the default receptionist answers, and a note asks you to pick another one. The choice saves as soon as you make it, and a message confirms who answers the number now." },
+        { name: "Answered by", description: "The receptionist that answers calls to this number. New text conversations on it are listed under that receptionist on the **Messages** screen, and where your receptionist answers texts, that receptionist answers them. While it's paused, the default receptionist answers, and a note under the field says so. If the receptionist chosen was archived, the default receptionist answers, and a note asks you to pick another one. The choice saves as soon as you make it, and a message confirms who answers the number now." },
       ],
     },
   ],
@@ -83,7 +83,7 @@ const article: HelpArticle = {
     "To stop numbers from being used up, each person can try 3 numbers an hour, failed tries included, and get 2 numbers in 24 hours and 5 in 30 days, across all of their businesses. Searching many times in a few minutes asks you to wait a few minutes.",
     "Every number on offer is a local number that can take both calls and texts.",
     "When the business's last prepaid pack ends and its plan includes no number, the number stops answering calls and texts, and the notice gives the date it will be released, 30 days after the pack ended. Buying a pack or starting a plan that includes a number before then makes it answer again.",
-    "The receptionist never answers texts. Your team reads and answers them on the **Messages** screen, and replies go out from your business number.",
+    "Unless your receptionist answers texts, your team reads and answers them on the **Messages** screen, and replies go out from your business number. Where the app lets your receptionist answer texts, it answers only on a Canadian local number of your own, once **Answer texts** is on in **AI settings**.",
     "Your public profile shows your number, and the website widget offers calls from the browser only while the business has a number.",
     "With several AI agents, a call already in progress keeps the receptionist it started with when you change **Answered by**.",
   ],

@@ -6,7 +6,7 @@ See how much of your plan's voice minutes, transfer attempts, SMS alerts and kno
 - Who can use it: Everyone on the team can open this screen. It only shows figures, so there is nothing to change here. Owners and admins change the plan on the **Plan** screen.
 - Address: https://ca.alloplace.com/settings/usage
 
-Also known as: usage, minutes used, minutes left, out of minutes, allowance, quota, limit reached, busy signal, voice minutes, transfer attempts, SMS alerts, text segments, knowledge storage, reset date, billing period, prepaid pack balance, top-up, top-up left, extra minutes, package emails, info package emails.
+Also known as: usage, minutes used, minutes left, out of minutes, allowance, quota, limit reached, busy signal, voice minutes, transfer attempts, SMS alerts, text segments, AI SMS replies, text replies, knowledge storage, reset date, billing period, prepaid pack balance, top-up, top-up left, extra minutes, package emails, info package emails.
 
 ## What the Usage screen is for
 
@@ -25,10 +25,11 @@ The figures are for the whole business. When the business has several AI agents,
 - **Voice minutes**: The minutes the receptionist spent on calls, rounded to a tenth of a minute, out of the minutes included.
 - **Transfer attempts**: How many calls the receptionist tried to put through to a person at your business, out of the attempts included.
 - **SMS alerts**: The text messages sent for the business, counted in segments, out of the segments included: text alerts to your team, the code that verifies a phone for those alerts, and the appointment confirmations and reminders texted to customers.
-- **Buy a top-up**: A button beside **Included usage**, shown to owners and admins on the free plan or on prepaid packs where top-ups are on sale. It opens **Buy a top-up** on the **Plan** tab, where a top-up adds minutes on top of your plan for a one-time payment.
+- **AI SMS replies**: Shown where the app lets your receptionist answer texts and your plan or packs include replies to texts, or some were used: the text segments of your receptionist's replies to texts, out of the segments included. When none are left, its bar turns red, the receptionist stops answering texts, and the message under it says your team answers new texts until the allowance resets, or on prepaid packs until you buy another pack.
 
 ## What you see on the Usage screen (continued)
 
+- **Buy a top-up**: A button beside **Included usage**, shown to owners and admins on the free plan or on prepaid packs where top-ups are on sale. It opens **Buy a top-up** on the **Plan** tab, where a top-up adds minutes on top of your plan for a one-time payment.
 - **Top-ups**: A line under **Voice minutes**, **Transfer attempts** or **SMS alerts**, such as **Top-ups: 45 of 60 min left**, shows what the business's top-ups still hold of that kind, out of what they gave. It shows from the day a top-up of that kind starts until the day it ends, even once it's used up, but not on a plan with custom pricing. The numbers above it leave out what a top-up covered.
 - **Knowledge base**: The space the text of your documents and website pages takes, in MB, out of the storage your plan includes. This line never shows a limit message, but a full bar means new documents and website pages can't be added.
 - **Info package emails**: Shown where the app offers info packages and your plan includes package emails: the package emails the business sent this month, out of the emails your plan includes. Test emails and emails that weren't sent don't count. When none are left, its bar turns red and the message under it says the receptionist offers to take a message instead of emailing a package. On prepaid packs, the line under it says that package emails still count by calendar month, and when they start again.
@@ -66,19 +67,20 @@ The figures are for the whole business. When the business has several AI agents,
 - **Voice minutes** count the phone calls the receptionist answers and the calls made from a browser, such as test calls from the dashboard and voice calls from your website. Calls shorter than 10 seconds and calls the receptionist ended as spam don't count.
 - When voice minutes are used up and can't go further, phone callers hear a busy signal and calls from a browser can't start until the allowance starts again or you get more. If the minutes run out during a call, the receptionist warns the caller shortly before, then ends the call politely and invites them to call back.
 - A call uses one transfer attempt when the receptionist tries to put the caller through, whether or not anyone answers. When none are left, the receptionist offers to take a message instead.
-- A long text uses more than one segment, and a text with emoji or some special characters fits fewer characters in each segment. When no segments are left, these texts aren't sent. Texts your team sends from the **Messages** screen don't count.
+- A long text uses more than one segment, and a text with emoji or some special characters fits fewer characters in each segment. When no segments are left, these texts aren't sent. Texts your team sends from the **Messages** screen don't count, and the receptionist's replies to texts count under **AI SMS replies** instead.
 
 ## Good to know about the Usage screen (continued)
 
+- **AI SMS replies** is an allowance of its own. It counts by calendar month, or on prepaid packs for each pack's length, and a long reply uses more than one segment. Replies past it are never billed: the receptionist stops answering texts instead. Top-ups don't add any, and the **Monthly spending cap** doesn't cover them.
 - **Knowledge base** counts the text of your documents and website pages, not the size of the files you uploaded, so a large file full of pictures can take little space. Documents that are turned off count too, and text entries don't count. When it's full, new documents and website pages can't be added until some are deleted or the business moves to a plan with more storage, but text entries can still be added.
 - On plans that bill pay-as-you-go usage, calls, transfers and texts keep working past what's included and the extra is billed. The line then shows more used than included and its bar stays full. Owners and admins can limit that extra cost with the **Monthly spending cap** on the **Plan** screen.
 - With prepaid packs, each use draws on the pack that ends first. What a pack still holds when it ends is lost, even while another pack is running.
 - A line that shows what was used followed by **Custom allowance** follows the terms of your custom plan rather than a fixed number, so it has no bar.
-- Website chats also count toward an allowance on some plans, but this screen doesn't list them. Website chats a top-up gives show only on the **Plan** screen, under **Top-ups**.
-- Info package emails count by calendar month on every plan, prepaid packs included. They're never billed, top-ups don't add any, and the **Monthly spending cap** doesn't cover them. A plan that includes none doesn't show the line.
 
 ## Good to know about the Usage screen (continued)
 
+- Website chats also count toward an allowance on some plans, but this screen doesn't list them. Website chats a top-up gives show only on the **Plan** screen, under **Top-ups**.
+- Info package emails count by calendar month on every plan, prepaid packs included. They're never billed, top-ups don't add any, and the **Monthly spending cap** doesn't cover them. A plan that includes none doesn't show the line.
 - A top-up is used only once the plan's own allowance of that kind runs out, or on prepaid packs once the packs hold none of it, and the top-up that ends first is used first. What a top-up covers isn't billed and doesn't count toward the **Monthly spending cap**, and what it still holds when it ends is lost.
 - The screen shows the current month only. After a change of plan, the new allowances show at once, and usage already recorded this month counts against them. After a switch between prepaid packs and a subscription, the new allowances count from the moment of the switch.
 - Each business has its own plan and usage. If you belong to several businesses, the screen shows the one chosen in the business menu at the top of the sidebar.
@@ -102,6 +104,10 @@ Your plan bills pay-as-you-go usage, so use past the allowance carries on and is
 ## A line is used up, but calls or texts still work. Why? (Usage screen)
 
 A top-up is covering them. Once the plan's own allowance of a kind runs out, each use draws on a top-up that still holds some, and the line under the bar, such as **Top-ups: 12 of 60 min left**, counts down. What a top-up covers isn't billed. When the top-ups of that kind are used up or end, the line says **Limit reached** as usual, or on plans that bill pay-as-you-go usage, use past the allowance is billed.
+
+## The receptionist stopped answering texts. Is it because of our usage? (Usage screen)
+
+Look at **AI SMS replies**. If its bar is red and says none are left, the replies to texts your plan includes are used up, so your team answers new texts until the allowance resets, or on prepaid packs until you buy another pack. An owner or admin can move to a plan that includes more on the **Plan** screen. If the line isn't used up, the help page for **Messages** lists the other reasons the receptionist leaves a text to your team.
 
 ## Why don't the voice minutes match the length of my calls? (Usage screen)
 

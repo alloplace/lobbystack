@@ -109,7 +109,7 @@ const article: HelpArticle = {
   ],
   notes: [
     "Looking at the plans changes nothing. Nothing is charged until you pay on the payment page, and leaving that page without paying brings you back to this step to choose again.",
-    "A card lists what the plan includes, such as voice minutes, receptionists, a phone number and alert texts. Where a plan charges for use beyond what's included, the card shows the rate after the included amount.",
+    "A card lists what the plan includes, such as voice minutes, receptionists, a phone number and alert texts. Where a plan charges for use beyond what's included, the card shows the rate after the included amount. Where the app lets your receptionist answer texts, the cards and the comparison also show the **AI reply SMS segments** each plan includes for the receptionist's replies to texts, which stop at that allowance.",
     "A plan without a phone number can't take phone calls. Its voice minutes, if it has any, are for calls made from a web browser, such as a test call to your receptionist from the dashboard. You can get a number later by moving to a plan that includes one.",
     "A prepaid plan is paid once, for the number of days its card shows or with no end date. It doesn't renew, and everything it includes lasts that whole time.",
     "If you signed up from a link that carries a promo code, the box opens with the code filled in and checked when you reach this step, as long as you use the same browser.",

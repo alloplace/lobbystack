@@ -17,7 +17,7 @@ const article: HelpArticle = {
     { name: "Channels", description: "Two switches, **Email** and **SMS**, that turn each way of reaching you on or off. While a channel is off, its column disappears from the tables below and you get nothing that way." },
     { name: "Communication", description: "Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, **Many survey responses from one QR sign**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds." },
     { name: "Emails after each call", description: "For owners and admins only. Sets who on the team can get an email after each call and what it holds." },
-    { name: "System issues", description: "Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed** and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**." },
+    { name: "System issues", description: "Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts, and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**." },
   ],
   fields: [
     {
@@ -32,7 +32,7 @@ const article: HelpArticle = {
       description: "Tick the box in the **Email** or **SMS** column to get an alert that way. Each column shows only while its channel is on.",
       fields: [
         { name: "Voice message captured", description: "When a caller leaves a message during a call." },
-        { name: "New text message", description: "When a customer texts your business number." },
+        { name: "New text message", description: "When a customer texts your business number. Where your receptionist answers texts, it comes once a day for each conversation the receptionist answers, and whenever a text needs a reply from your team, such as when a customer asks for a person or the receptionist stops answering for a while." },
         { name: "Survey response joined a cohort", description: "When a new response to a survey joins a cohort that alerts the team. An owner or admin turns that on for a cohort with **Alert the team**, on the survey's results. The alert names the survey and the cohort and holds none of the answers, and its email has a button that opens the response. An alert for a repeat, another response from a person the survey already counts, says that it is one." },
         { name: "Many survey responses from one QR sign", description: "When one QR sign brings 10 responses to a survey within an hour, which is worth a look before you trust the survey's numbers. Test conversations and repeat responses are not counted. The alert names the survey and the sign and holds none of the answers, and its email has a button that opens the survey's results at that sign. It comes at most once a day for each sign." },
         { name: "Call summary or Call transcript", description: "An email after each call in which the caller spoke, with what happened and either a link to the call or the whole conversation. With several AI agents, or when the one that answered has a location of its own, it says which receptionist answered, with its street and city. It goes by email only, so its **SMS** box is a dash, and it starts off. If your business doesn't send it to you, the row says why and you can't turn it on, though you can still turn it off." },
@@ -53,6 +53,7 @@ const article: HelpArticle = {
         { name: "Customer SMS notification failed", description: "When an appointment confirmation or reminder text to a customer fails or isn't delivered." },
         { name: "Calendar sync issue", description: "When an appointment can't sync to the calendar and needs attention." },
         { name: "Live call transfer failed", description: "When the receptionist tried to transfer a caller to a person, but the transfer didn't complete." },
+        { name: "AI text reply failed", description: "Shown where the app lets your receptionist answer texts. When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent. You get the new text's alert too, so the text gets an answer from your team." },
         { name: "Webhook endpoint turned off", description: "When the app stops sending events to one of your webhook endpoints because every delivery failed for about a day." },
         { name: "Info package emails paused or at their limit", description: "Shown where the app offers info packages. When package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Its email has a button that opens **Autoresponders**." },
       ],
@@ -209,7 +210,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["website-widget", "team", "preferences", "account", "phone-number", "calls", "messages", "webhooks", "survey-results", "info-packages"],
-  keywords: ["alerts", "email alerts", "text alerts", "SMS alerts", "notification settings", "call summary email", "call transcript email", "voice message alert", "new text alert", "survey alert", "cohort alert", "QR sign alert", "many survey responses", "burst of responses", "package emails paused", "package email limit", "verify phone", "verification code", "resend code", "not getting alerts", "stop notifications", "unsubscribe"],
+  keywords: ["alerts", "email alerts", "text alerts", "SMS alerts", "notification settings", "call summary email", "call transcript email", "voice message alert", "new text alert", "survey alert", "cohort alert", "QR sign alert", "many survey responses", "burst of responses", "package emails paused", "package email limit", "text reply alert", "AI text reply failed", "verify phone", "verification code", "resend code", "not getting alerts", "stop notifications", "unsubscribe"],
 };
 
 export default article;
