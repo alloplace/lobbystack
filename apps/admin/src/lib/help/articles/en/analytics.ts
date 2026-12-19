@@ -3,10 +3,10 @@ import type { HelpArticle } from "../../types";
 const article: HelpArticle = {
   slug: "analytics",
   title: "Analytics",
-  section: "manage",
+  section: "general",
   summary: "See how busy your business is and how your AI receptionist is doing, with calls, messages, appointments, response time, call outcomes and channels for any dates you choose.",
   screenPaths: ["/analytics"],
-  location: ["Sidebar", "Manage", "Analytics"],
+  location: ["Sidebar", "General", "Analytics"],
   access: "Everyone on the team can open Analytics: owners, admins, schedulers and viewers. The screen only shows numbers, so there is nothing to change or save.",
   purpose: [
     "Analytics turns your calls, messages and bookings into charts, so you can see how busy the business is, how calls end and how customers reach you. It covers phone calls, calls made from a web browser, text messages and website chats.",

@@ -101,6 +101,18 @@ async function snapshotRefreshes(tx: DatabaseTransaction, businessId: string) {
     .map((row) => (row.payload as { reason?: string }).reason);
 }
 
+/** The refreshes queued since `before` was read. The outbox gives rows no order: their ids are random and one
+ * transaction gives them all the same time, so this takes away one of each earlier reason rather than slicing
+ * (PostgreSQL 18 returned them in another order, 12-19). */
+function refreshesSince(before: Array<string | undefined>, now: Array<string | undefined>): Array<string | undefined> {
+  const left = [...now];
+  for (const reason of before) {
+    const index = left.indexOf(reason);
+    if (index >= 0) left.splice(index, 1);
+  }
+  return left;
+}
+
 /** Runs a step as the worker, which refreshes snapshots. */
 async function worker<T>(tx: DatabaseTransaction, run: (context: { db: Database }) => Promise<T>): Promise<T> {
   await as(tx, "lobbystack_worker");
@@ -363,15 +375,15 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       expect(await receptionistPlacesInTransaction(tx, { businessId })).toEqual(new Map());
 
       // A location alone is a change, with one snapshot refresh; the same location again is none.
-      const before = (await snapshotRefreshes(tx, businessId)).length;
+      const before = await snapshotRefreshes(tx, businessId);
       await asOwner(tx, { userId, businessId });
       const whole = { unitNumber: null, streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: "BC", postalCode: null, countryCode: "CA", summary: "Open house Saturday." };
       await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: whole } });
-      expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated"]);
+      expect(refreshesSince(before, await snapshotRefreshes(tx, businessId))).toEqual(["receptionist_updated"]);
       await asOwner(tx, { userId, businessId });
       expect(await receptionistPlacesInTransaction(tx, { businessId })).toEqual(new Map([[showing.id, { street: "22 Other Road", addressKey: locationAddressKey(whole) }]]));
       await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: whole } });
-      expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated"]);
+      expect(refreshesSince(before, await snapshotRefreshes(tx, businessId))).toEqual(["receptionist_updated"]);
       expect(await auditRows(tx, businessId, "receptionist.updated")).toEqual([]);
 
       // A name and a location in one save; then none.
@@ -382,7 +394,7 @@ describe.skipIf(!testUrl)("receptionist locations against PostgreSQL under RLS",
       await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: showing.id, patch: { location: null } });
       expect(await loadReceptionistLocationInTransaction(tx, { businessId, receptionistId: showing.id })).toBeNull();
       expect((await auditRows(tx, businessId, "receptionist.updated")).map((row) => row.payload)).toEqual([{ fields: ["name"] }]);
-      expect((await snapshotRefreshes(tx, businessId)).slice(before)).toEqual(["receptionist_updated", "receptionist_updated", "receptionist_updated"]);
+      expect(refreshesSince(before, await snapshotRefreshes(tx, businessId))).toEqual(["receptionist_updated", "receptionist_updated", "receptionist_updated"]);
 
       // An edit sends only the fields it changed, which merge into the stored ones: a summary changed elsewhere since stays, and the merged whole is checked and spelled.
       await asOwner(tx, { userId, businessId });

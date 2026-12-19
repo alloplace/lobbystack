@@ -2,7 +2,7 @@
 
 See how busy your business is and how your AI receptionist is doing, with calls, messages, appointments, response time, call outcomes and channels for any dates you choose.
 
-- Where to find it: Sidebar > Manage > Analytics
+- Where to find it: Sidebar > General > Analytics
 - Who can use it: Everyone on the team can open Analytics: owners, admins, schedulers and viewers. The screen only shows numbers, so there is nothing to change or save.
 - Address: https://ca.realinfobot.com/analytics
 
