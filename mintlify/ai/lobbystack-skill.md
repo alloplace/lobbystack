@@ -59,7 +59,7 @@ List tools return `{ data, next_cursor, has_more }`. When `has_more` is true, ca
 1. Call `get_business` and check that `booking_mode` is `instant`. If it isn't, stop and tell the owner (see below).
 2. Call `list_services` and pick the service the owner named.
 3. Call `check_availability` with `service_id` and `start_date` as `YYYY-MM-DD` in the business time zone. Add `end_date` for a range of up to 7 days. If the customer wants a particular person, get their id from `list_staff` and pass it as `staff_id` here and to `book_appointment`.
-4. Offer a few times in local time. When the owner picks one, call `book_appointment` with that slot's `starts_at` unchanged, plus `contact_id` or `contact_phone`.
+4. Offer a few times in local time. When the owner picks one, call `book_appointment` with that slot's `starts_at` unchanged, plus `contact_id` or `contact_phone`. A service that books in Cal.com or Calendly may need the customer's email: with `contact_id` the contact's saved email is used, and if the call still fails because `contact_email` is required, ask the owner for it and call again with `contact_email`.
 5. Set `sms_consent` to true only if the owner says the customer agreed to texts. It only takes effect on self-hosted instances; on LobbyStack Cloud, only the receptionist collects text consent, on a call.
 6. Send an `idempotency_key` (any unique string). If the call times out, retry with the same key; you get the first booking back instead of a duplicate.
 

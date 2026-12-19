@@ -15,22 +15,9 @@ Since fork PR #129 a business can have several receptionists, each with its own 
 | Closures per receptionist | Since fork PR #317, on `develop/locations`, a receptionist can keep its own weekly hours ([own hours](../features/receptionists.md#give-a-receptionist-its-own-opening-hours)), but closures stay the business's: a store closed for a day while the others open would need closures of its own | 1 to 2 days |
 | Team members limited to some receptionists | A member who sees and answers only the calls, messages and questions of the receptionists they're given, which chains will ask for | 5 days or more |
 
-## Listings on RealInfoBot
+## Left from the locations design
 
-Phase 2 of the locations design of 2026-12-16, built on `develop/locations` by fork PR #316 ([listings](../features/receptionists.md#make-each-receptionist-a-listing)); its last part, calling the sign-up copy from fork PR #311's step, with the step's listing words, came with that pull request's merge into `develop/locations` on 2026-12-19. One new setting in each brand's `brand.json`, receptionists are listings, on for RealInfoBot and off for every other brand, changes only words and rules, never the table, the API or the screens:
-
-- **Words:** **Listing address** and **About this listing** in the dialog and the help pages, and **No address** in the AI agents table for a listing without one.
-- **A listing needs its address:** it can't be saved without a street, a city or a postal code, and no listing borrows the business page's address, so one without a location gives none and a business page whose default listing has none shows none.
-- **The listing rule in both prompts:** one property, the asking price only, and offers go to the agent.
-- **The three fallbacks,** so a buyer never hears about the wrong home: a paused or archived listing's entry points say it isn't active instead of answering as the first listing; articles chosen only for archived listings go to nobody; and the default listing starts with the articles for everyone and its own, not every article.
-- **Sign-up:** the address of the first step (fork PR #311) is copied into the first listing's own location, and the step says buyers will hear it.
-- **Voice evaluation scenarios** for price and status questions.
-
-Effort: 4 to 5.5 days.
-
-## Later, after listings
-
-Phase 3 of the locations design, built on `develop/locations` by fork PR #317: typed listing fields with a listing card and schema.org `RealEstateListing` data ([listing details](../features/receptionists.md#give-a-listing-its-details)), a search tool for a front desk with more than 12 others ([find a receptionist](../features/receptionists.md#find-a-receptionist-the-prompt-doesnt-name)), opening hours per receptionist ([own hours](../features/receptionists.md#give-a-receptionist-its-own-opening-hours)) and a stored snapshot per receptionist ([its own snapshot](../features/receptionists.md#each-receptionist-reads-its-own-snapshot)). The maintainer chose on 2026-12-16 to leave the three that depend on someone outside the code for later, each when a business asks for it, on the same `receptionist_locations` table:
+Phases 1 to 3 of the locations design of 2026-12-16 are built on `develop/locations`: a location for each receptionist (fork PR #315), listings on RealInfoBot (fork PR #316), and listing details, a search for the other receptionists, opening hours per receptionist and a stored snapshot per receptionist (fork PR #317) ([receptionists](../features/receptionists.md#give-each-receptionist-its-location)). The maintainer left these for later on 2026-12-16, since each needs someone outside the code:
 
 - **Coordinates and "which location is nearest",** 3 to 5 days, plus a map provider to turn addresses into coordinates, with its price and terms.
 - **A number per receptionist,** in the table above, which needs a plan that allows more numbers first.
