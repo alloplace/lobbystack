@@ -21,6 +21,7 @@ export const BOOLEAN_SETTING_VALUES = "true, false, 1, 0, yes, no, on or off";
  * "production" means on in production and off everywhere else.
  */
 export const booleanSettings = {
+  AI_TEXT_REPLIES_ENABLED: false,
   BETTER_AUTH_USE_SECURE_COOKIES: "production",
   BRAND_REQUIRED: false,
   CONTENT_RETENTION_ENABLED: true,

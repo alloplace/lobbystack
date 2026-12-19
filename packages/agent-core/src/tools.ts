@@ -1,30 +1,21 @@
 import {
   bookForCaller,
-  cancelForCaller,
   checkOpening,
   findCallBooking,
   findCallerBooking,
   findOpenings,
   getSmsConsentOnFile,
-  issueAppointmentChangeOtp,
   knowledgeToolResult,
-  lookupCallerAppointments,
   matchKnowledgeSnippets,
-  requestCancellationForCaller,
   recordTextConsentForCaller,
   recordUnansweredQuestion,
   requestTeamForWidgetChat,
-  rescheduleForCaller,
   searchKnowledgeEvidence,
   takeMessageForStaff,
-  verifyCallerChangeCode,
-  verifyCallerChangePasscode,
-  verifyCallerForChange,
   type DomainContext,
   type KnowledgeToolResult,
   type ReceptionistSearch,
   type ReceptionistSearchResult,
-  type SmsConsentOnFile,
   type UnavailableReason,
 } from "@lobbystack/domain";
 import { canTextNumber, isBusinessOpen, isTransferPermitted, normalizeAppointmentChangePolicy, normalizeBookingMode, openStatus, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
@@ -34,6 +25,7 @@ import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
+import { createAppointmentChangeTools } from "./appointmentChangeTools";
 import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
 import { hasOwnHours } from "./ownHours";
 import { createReceptionistSearchTools } from "./receptionistSearch";
@@ -246,10 +238,6 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // business can text back. Their answer on file belongs to the call's own
   // number, never to one someone typed or said.
   const callerTextable = channel === "voice" && canTextNumber(snapshot.contactChannels?.smsNumber, context.callerPhone);
-  const withConsentOnFile = <T extends object>(result: T & { smsConsentOnFile?: SmsConsentOnFile }) => {
-    const { smsConsentOnFile, ...rest } = result;
-    return callerTextable && smsConsentOnFile ? { ...rest, smsConsentOnFile } : rest;
-  };
   // Each delegation starts fresh, so the agent often books or moves to a time
   // it only saw in the conversation. Read a time without an offset in the
   // business's timezone; the server's own timezone would shift it.
@@ -481,123 +469,8 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
     });
   }
 
-  // Changing an appointment identifies the caller by their phone number, so it
-  // is only offered when the call itself carries a trusted number. A business
-  // that requires a keypad PIN also needs a call that can take one.
-  const changePolicy = normalizeAppointmentChangePolicy(snapshot.appointmentChangePolicy);
-  const callerPhone = context.callerPhone;
-  const passcodeRequired = changePolicy.verificationMode === "passcode_required";
-  const collectPasscode = context.callControl?.collectPasscode?.bind(context.callControl);
-  if (callerPhone && changePolicy.enabled && changePolicy.verificationMode !== "operator_only" && (!passcodeRequired || collectPasscode) && bookingMode !== "off") {
-    tools.lookupAppointmentForChange = tool({
-      description: "Check whether this caller's number has upcoming appointments before cancelling or rescheduling. It does not reveal appointment details.",
-      inputSchema: z.object({}),
-      execute: async () => await lookupCallerAppointments(domain, { businessId, callerPhone }),
-    });
-    tools.verifyAppointmentForChange = tool({
-      description: "Verify the appointment before any change, with one fact the caller gives: its date and time, or its service. The call's number already identifies the caller, so their name isn't needed.",
-      inputSchema: z.object({
-        action: z.enum(["cancel", "reschedule"]),
-        appointmentStartsAt: z.string().optional().describe("The appointment time as the caller described it."),
-        serviceName: z.string().optional(),
-      }),
-      execute: async (input) => withConsentOnFile(await verifyCallerForChange(domain, {
-        businessId,
-        callerPhone,
-        action: input.action,
-        ...(input.appointmentStartsAt ? { appointmentStartsAt: input.appointmentStartsAt } : {}),
-        ...(input.serviceName ? { serviceName: input.serviceName } : {}),
-        // A PIN accepted earlier on this call counts; one from another call doesn't.
-        ...(context.callId ? { callId: context.callId } : {}),
-      })),
-    });
-    if (passcodeRequired && collectPasscode) {
-      // The caller types the PIN on the keypad, which only the call controller
-      // hears, so the PIN never reaches the agent, the voice model or the transcript.
-      tools.requestKeypadPasscode = tool({
-        description: "Start the keypad PIN check when verifyAppointmentForChange says a PIN is required. The caller types their PIN on the phone keypad; you never see it, and the result comes in a later request.",
-        inputSchema: z.object({ verificationId: z.string() }),
-        execute: async ({ verificationId }) => {
-          const started = await collectPasscode(async (passcode) => {
-            const result = withConsentOnFile(await verifyCallerChangePasscode(domain, { businessId, verificationId, passcode }));
-            const status = result.ok ? "accepted" : result.status === "passcode_pending" ? "retry" : "failed";
-            return { status, result, ...(result.attemptsLeft !== undefined ? { attemptsLeft: result.attemptsLeft } : {}), ...(result.reason ? { reason: result.reason } : {}) };
-          });
-          return started ? { ok: true, waitingForKeypad: true } : { ok: false, reason: "The call can't take a PIN right now, so the change can't be verified." };
-        },
-      });
-    } else {
-      tools.sendAppointmentChangeOtp = tool({
-        description: "Text the caller a one-time code when verifyAppointmentForChange says a code is required.",
-        inputSchema: z.object({ verificationId: z.string() }),
-        execute: async ({ verificationId }) => await issueAppointmentChangeOtp(domain, { businessId, verificationId }),
-      });
-      tools.verifyAppointmentChangeOtp = tool({
-        description: "Check the one-time code the caller reads back.",
-        inputSchema: z.object({ verificationId: z.string(), code: z.string() }),
-        execute: async ({ verificationId, code }) => withConsentOnFile(await verifyCallerChangeCode(domain, { businessId, verificationId, code })),
-      });
-    }
-    if (changePolicy.allowCancel) {
-      tools.cancelAppointment = tool({
-        description: "Cancel the verified appointment. Only after the caller explicitly confirms they want it cancelled now.",
-        inputSchema: z.object({
-          appointmentId: z.string(),
-          verificationId: z.string(),
-          finalConfirmation: z.boolean(),
-        }),
-        execute: async (input) => {
-          const result = withConsentOnFile(await cancelForCaller(domain, { businessId, callerPhone, ...input, ...(context.callId ? { callId: context.callId } : {}) }));
-          return "smsConsentOnFile" in result && result.smsConsentOnFile === "subscribed" ? { ...result, textConfirmation: "The caller will get a text confirming the cancellation." } : result;
-        },
-      });
-    }
-    if (changePolicy.allowReschedule && bookingMode === "instant") {
-      tools.rescheduleAppointment = tool({
-        description: "Move the verified appointment to a new time that findAvailability returned. Only after the caller explicitly confirms the new time.",
-        inputSchema: z.object({ appointmentId: z.string(), verificationId: z.string(), startsAt: z.string(), finalConfirmation: z.boolean() }),
-        execute: async (input) => {
-          const start = startTime(input.startsAt);
-          if (!start.ok) return start;
-          const result = await rescheduleForCaller(domain, { businessId, callerPhone, ...input, startsAt: start.startsAt, ...answeredBy });
-          return !result.ok && "unavailableReason" in result && isReason(result.unavailableReason) ? { ok: false, reason: unavailableMessage(result.unavailableReason, ownHours) } : result;
-        },
-      });
-    }
-  }
-
-  // Offered next to cancelAppointment too, for an appointment the caller's
-  // number doesn't find or verify.
-  if (bookingMode !== "off") {
-    tools.requestAppointmentCancellation = tool({
-      description: "Pass the caller's request to cancel an appointment to the team, when you can't cancel it yourself. It doesn't cancel anything: the team does. Get the caller's name and what they know of the appointment (date, time, service) first.",
-      inputSchema: z.object({
-        callerName: z.string().describe("The name the appointment was booked under."),
-        appointmentStartsAt: z.string().optional().describe("The appointment's date as YYYY-MM-DD, or date and time as YYYY-MM-DDTHH:mm, in the business's timezone."),
-        serviceName: z.string().optional(),
-        callbackPhone: phone.optional().describe("The number the appointment was booked with, if the caller gives it."),
-        notes: z.string().optional(),
-      }),
-      execute: async (input) => {
-        if (!input.callerName.trim()) return { ok: false, reason: "Ask for the name the appointment was booked under." };
-        const callbackPhone = input.callbackPhone?.trim() || context.callerPhone;
-        const saved = await requestCancellationForCaller(domain, {
-          businessId,
-          channel,
-          timezone,
-          callerName: input.callerName,
-          ...(input.appointmentStartsAt ? { appointmentStartsAt: input.appointmentStartsAt } : {}),
-          ...(input.serviceName ? { serviceName: input.serviceName } : {}),
-          ...(input.notes ? { notes: input.notes } : {}),
-          ...(callbackPhone ? { callbackPhone } : {}),
-          ...(context.callId ? { callId: context.callId } : {}),
-          ...(context.conversationId ? { conversationId: context.conversationId } : {}),
-          ...answeredBy,
-        });
-        return { ...saved, cancelled: false, status: "The request is saved for the team. The appointment is still booked until the team cancels it." };
-      },
-    });
-  }
+  // Cancelling or moving an appointment, or asking the team to cancel one (appointmentChangeTools.ts).
+  Object.assign(tools, createAppointmentChangeTools(context, { bookingMode, callerTextable, startTime, unavailable: (reason) => (isReason(reason) ? unavailableMessage(reason, ownHours) : undefined) }));
 
   // A website chat with live chat on brings a person into the chat instead of transferring.
   const liveChat = context.liveChat;

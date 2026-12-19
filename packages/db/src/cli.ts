@@ -34,6 +34,7 @@ import {
 import { businesses, schema } from "./schema";
 import { verifyInfoPackageGrants } from "./package-grants";
 import { verifySurveyGrants } from "./survey-grants";
+import { verifyTextReplyGrants } from "./text-reply-grants";
 
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
 if (!switchOn(process.env.LOBBYSTACK_SKIP_ENV_FILES)) {
@@ -580,7 +581,7 @@ async function verifyTopUpGrants(client: ReturnType<typeof createDatabaseClient>
 
 /** The grant checks that features brought with them, each under the name its failures are reported by. */
 async function assertFeatureGrants(client: ReturnType<typeof createDatabaseClient>): Promise<void> {
-  const checks = [["Receptionist", verifyReceptionistGrants], ["Top-up", verifyTopUpGrants], ["Business activity", verifyActivityGrants], ["Starter knowledge", verifyStarterKnowledgeGrants], ["Survey", verifySurveyGrants], ["Info package", verifyInfoPackageGrants]] as const;
+  const checks = [["Receptionist", verifyReceptionistGrants], ["Top-up", verifyTopUpGrants], ["Business activity", verifyActivityGrants], ["Starter knowledge", verifyStarterKnowledgeGrants], ["Survey", verifySurveyGrants], ["Info package", verifyInfoPackageGrants], ["Text reply", verifyTextReplyGrants]] as const;
   for (const [feature, verify] of checks) {
     const failures = await verify(client);
     if (failures.length > 0) throw new Error(`${feature} grant verification failed for: ${failures.join(", ")}`);

@@ -49,7 +49,7 @@
     "apps/worker/src/liveCalls.ts#createLiveCallHandler": 550,
     "apps/worker/src/liveCalls.ts#runCall": 225,
     "packages/agent-core/src/live/callController.ts#answerDelegation": 175,
-    "packages/agent-core/src/tools.ts#createReceptionistTools": 450,
+    "packages/agent-core/src/tools.ts#createReceptionistTools": 350,
     "packages/db/src/cli.ts#main": 350,
     "packages/domain/src/server/billing.ts#(anonymous 1)": 375,
     "packages/domain/src/server/billing.ts#reconcileBillingProviderEvent": 375,
