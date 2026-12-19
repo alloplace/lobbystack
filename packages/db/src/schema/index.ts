@@ -5,7 +5,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { topUpCheckoutColumns, topUpCodeColumns, topUpPackPlanColumns, topUpTables, topUpUsageColumns } from "./billingTopUps";
 export * from "./billingTopUps";
-import { featureTables } from "./featureTables";
+import { aiSmsPackColumns, aiSmsPackPlanColumns, aiSmsPlanColumns, billingUsageMonths, featureTables } from "./featureTables";
 export * from "./featureTables";
 import { starterKnowledgeBusinessColumns, starterKnowledgeTables } from "./starterKnowledge";
 export * from "./starterKnowledge";
@@ -1409,34 +1409,6 @@ export const billingUsageEvents = pgTable(
   (table) => [uniqueIndex("billing_usage_source_unique").on(table.businessId, table.sourceKey), index("billing_usage_status_idx").on(table.syncStatus, table.createdAt), index("billing_usage_events_plan_code_idx").on(table.businessId, table.planCodeAtRecordTime).where(sql`${table.planCodeAtRecordTime} is not null`)],
 );
 
-export const billingUsageMonths = pgTable(
-  "billing_usage_months",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
-    periodKey: varchar("period_key", { length: 16 }).notNull(),
-    planAtSnapshot: varchar("plan_at_snapshot", { length: 32 }),
-    voiceSecondsUsed: doublePrecision("voice_seconds_used").default(0).notNull(),
-    alertSmsSegmentsUsed: doublePrecision("alert_sms_segments_used").default(0).notNull(),
-    outboundCallAttemptsUsed: doublePrecision("outbound_call_attempts_used").default(0).notNull(),
-    chatAiTokensUsed: doublePrecision("chat_ai_tokens_used").default(0).notNull(),
-    voiceBlocked: boolean("voice_blocked").default(false).notNull(),
-    alertSmsBlocked: boolean("alert_sms_blocked").default(false).notNull(),
-    outboundCallAttemptsBlocked: boolean("outbound_call_attempts_blocked").default(false).notNull(),
-    chatAiBlocked: boolean("chat_ai_tokens_blocked").default(false).notNull(),
-    overageSpendCents: integer("overage_spend_cents").default(0).notNull(),
-    lastRecordedAt: timestamp("last_recorded_at", { withTimezone: true }).defaultNow().notNull(),
-    /** The month's overage the provider held at the last daily totals check (Stripe). Migration 0146. */
-    providerOverageCents: numeric("provider_overage_cents", { precision: 14, scale: 4 }),
-    /** When the daily totals check last compared the month. */
-    providerCheckedAt: timestamp("provider_checked_at", { withTimezone: true }),
-    /** The number of the next correction the totals check sends for the month. */
-    fixSeq: integer("fix_seq").default(0).notNull(),
-    ...timestamps,
-  },
-  (table) => [uniqueIndex("billing_usage_months_business_period_unique").on(table.businessId, table.periodKey), index("billing_usage_months_business_idx").on(table.businessId, table.lastRecordedAt)],
-);
-
 // The billing catalog of migration 0108: every plan of brands/<brand>/billing.json,
 // standard or not, its prices, and the runs that wrote them. The tables belong to
 // the whole deployment, so they have no business_id; only the worker writes them,
@@ -1535,6 +1507,7 @@ export const billingPlans = pgTable(
     smsRate: integer("sms_rate"),
     /** Overage cents per outbound call attempt. */
     callRate: integer("call_rate"),
+    ...aiSmsPlanColumns,
     /** Months the plan lasts from the first charge; null means no end. */
     months: smallint("months"),
     /** After months: tier (back to the tier's standard plan), keep or cancel. */
@@ -1686,6 +1659,8 @@ export const billingOffers = pgView("billing_offers", {
   receptionists: smallint("receptionists"),
   providerDisc: text("provider_disc"),
   providerRef: text("provider_ref"),
+  aiSmsSeg: integer("ai_sms_seg"),
+  aiSmsRate: integer("ai_sms_rate"),
 }).existing();
 
 // Prepaid minute packs of migration 0148: the packs on sale from billing.json's
@@ -1719,6 +1694,7 @@ export const billingPackPlans = pgTable(
     numbers: smallint("numbers").notNull(),
     /** Receptionists included, the default one too. */
     receptionists: smallint("receptionists").notNull(),
+    ...aiSmsPackPlanColumns,
     /** SHA-256 of the minutes, length, allowances, limits and price. */
     termsHash: char("terms_hash", { length: 64 }).notNull(),
     /** When the first business bought it; its minutes and length are fixed from then. */
@@ -1828,6 +1804,7 @@ export const billingPacks = pgTable(
     smsUsed: integer("sms_used").default(0).notNull(),
     callsUsed: integer("calls_used").default(0).notNull(),
     chatUsed: integer("chat_used").default(0).notNull(),
+    ...aiSmsPackColumns,
     kbBytes: bigint("kb_bytes", { mode: "number" }).notNull(),
     numbers: smallint("numbers").notNull(),
     receptionists: smallint("receptionists").notNull(),
@@ -2628,7 +2605,6 @@ export const schema = {
   billingCheckoutRequests,
   billingTransactions,
   billingUsageEvents,
-  billingUsageMonths,
   billingRuns,
   billingPlans,
   billingPrices,

@@ -157,4 +157,6 @@ export const billingPackOffers = pgView("billing_pack_offers", {
   providerRef: text("provider_ref"),
   /** pack or top_up (0155). */
   kind: varchar("kind", { length: 8 }).notNull(),
+  /** The segments of the receptionist's replies to texts a pack gives for its whole length; 0 on a top-up (0187). */
+  aiSmsSeg: integer("ai_sms_seg").notNull(),
 }).existing();

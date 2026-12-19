@@ -5,7 +5,7 @@ exports[`pnpm billing's output > applies alloplace, then verifies it 1`] = `
   "applied": {
     "code": 0,
     "err": "",
-    "out": "alloplace billing.json v1 (92dacb785ef0) to https://demo.alloplace.com and Polar sandbox organization Test organization (org_test)
+    "out": "alloplace billing.json v1 (1f1a1522b709) to https://demo.alloplace.com and Polar sandbox organization Test organization (org_test)
 
 Postgres: the file is applied
 Polar: 21 calls
@@ -57,10 +57,10 @@ Polar:
 
 Links: recorded 26 changes in run <uuid>.
 
-alloplace billing.json v1 (92dacb785ef0) against Polar sandbox and https://demo.alloplace.com
+alloplace billing.json v1 (1f1a1522b709) against Polar sandbox and https://demo.alloplace.com
 
 File and Postgres
-  ok     catalog 92dacb785ef0 applied
+  ok     catalog 1f1a1522b709 applied
   ok     the deployed code was built with this file
   ok     4 plans, 4 live prices, 9 packs, 1 top-up, 10 live pack and top-up prices
   ok     2 sold plans, 9 packs and 1 top-up active and linked
@@ -91,7 +91,7 @@ Result: in sync (exit 0).",
         {
           "code": "catalog_hash",
           "level": "ok",
-          "message": "catalog 92dacb785ef0 applied",
+          "message": "catalog 1f1a1522b709 applied",
           "pair": "file_postgres",
           "subject": "catalog",
         },
@@ -221,7 +221,7 @@ exports[`pnpm billing's output > plans alloplace on an empty organization 1`] = 
   "out": {
     "brand": "alloplace",
     "catalog": [],
-    "hash": "92dacb785ef0db2ea08a6c195c9c3dc492a7dc78b07c5332d63222e8f0019e58",
+    "hash": "1f1a1522b709942a79cb69dd66e752b27e9009b0e7e07f901ec823bb4a056680",
     "instance": "https://demo.alloplace.com",
     "links": {
       "packs": 9,
@@ -412,7 +412,7 @@ exports[`pnpm billing's output > plans alloplace on the objects polar-setup.mjs 
   "out": {
     "brand": "alloplace",
     "catalog": [],
-    "hash": "92dacb785ef0db2ea08a6c195c9c3dc492a7dc78b07c5332d63222e8f0019e58",
+    "hash": "1f1a1522b709942a79cb69dd66e752b27e9009b0e7e07f901ec823bb4a056680",
     "instance": "https://demo.alloplace.com",
     "links": {
       "packs": 9,
@@ -622,7 +622,7 @@ exports[`pnpm billing's output > plans realinfobot on an empty organization 1`] 
   "out": {
     "brand": "realinfobot",
     "catalog": [],
-    "hash": "f688803fe7cb5bb72453388de014ed1b15fe7e7fa016db98ea85f1a8c44cc2da",
+    "hash": "f00e649e0b5b7ba838530d7dfbb0ae071eae099b6bfd37c0087658619529260f",
     "instance": "https://demo.alloplace.com",
     "links": {
       "packs": 3,
@@ -725,7 +725,7 @@ exports[`pnpm billing's output > plans realinfobot on the objects polar-setup.mj
   "out": {
     "brand": "realinfobot",
     "catalog": [],
-    "hash": "f688803fe7cb5bb72453388de014ed1b15fe7e7fa016db98ea85f1a8c44cc2da",
+    "hash": "f00e649e0b5b7ba838530d7dfbb0ae071eae099b6bfd37c0087658619529260f",
     "instance": "https://demo.alloplace.com",
     "links": {
       "packs": 3,

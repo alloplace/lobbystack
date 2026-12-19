@@ -301,6 +301,72 @@ describe("receptionists per plan", () => {
   });
 });
 
+describe("AI text replies per plan and pack", () => {
+  const realinfobot = (): Record<string, any> => JSON.parse(readFileSync(new URL("../../../brands/realinfobot/billing.json", import.meta.url), "utf8"));
+  const ai = (file: unknown) => ["free_cloud", "starter", "pro", "enterprise"].map((code) => [plan(file, code).ai_sms_seg, plan(file, code).ai_sms_rate]);
+
+  it("reads each standard plan's segments and overage from the file, and its tier's built-in numbers when the file has none", () => {
+    // Free has no number to text from, so it gets none; Enterprise is priced by hand, with no limit.
+    expect(ai(alloplace())).toEqual([[0, null], [150, 5], [500, 5], [null, null]]);
+    expect(ai(realinfobot())).toEqual([[0, null], [150, 5], [500, 5], [null, null]]);
+    const older = alloplace();
+    for (const code of ["free_cloud", "starter", "pro"]) delete older.plans[code].included.aiSmsSegments;
+    for (const code of ["starter", "pro"]) delete older.plans[code].overageCents.aiSmsSegment;
+    expect(problems(older)).toEqual([]);
+    expect(ai(older)).toEqual([[0, null], [150, 5], [500, 5], [null, null]]);
+    expect(plan(withPlans({}, (file) => { file.plans.pro.included.aiSmsSegments = 800; file.plans.pro.overageCents.aiSmsSegment = 4; }), "pro")).toMatchObject({ ai_sms_seg: 800, ai_sms_rate: 4 });
+  });
+
+  it("gives an additional plan its tier's numbers unless it sets its own", () => {
+    const file = withPlans({ inherits: extra(), sets: extra({ included: { aiSmsSegments: 900 }, overageCents: { aiSmsSegment: 3 } }) });
+    expect(plan(file, "inherits")).toMatchObject({ ai_sms_seg: 500, ai_sms_rate: 5 });
+    expect(plan(file, "sets")).toMatchObject({ ai_sms_seg: 900, ai_sms_rate: 3 });
+  });
+
+  it("allows 0 to 100,000 segments and an overage of 0 to 1,000 cents, in whole numbers", () => {
+    const refused = (change: (file: Record<string, any>) => void, path: string) => expect(problems(withPlans({}, change))).toEqual([expect.stringContaining(path)]);
+    refused((file) => { file.plans.pro.included.aiSmsSegments = -1; }, "plans.pro.included.aiSmsSegments");
+    refused((file) => { file.plans.pro.included.aiSmsSegments = 100_001; }, "plans.pro.included.aiSmsSegments");
+    refused((file) => { file.plans.pro.included.aiSmsSegments = 1.5; }, "plans.pro.included.aiSmsSegments");
+    refused((file) => { file.plans.starter.overageCents.aiSmsSegment = 1_001; }, "plans.starter.overageCents.aiSmsSegment");
+    // Free has no overage to set.
+    expect(problems(withPlans({}, (file) => { file.plans.free_cloud.overageCents = { aiSmsSegment: 5 }; }))).toEqual([expect.stringContaining("plans.free_cloud: Unrecognized key")]);
+    expect(problems(withPlans({}, (file) => { file.plans.free_cloud.included.aiSmsSegments = 20; file.plans.pro.included.aiSmsSegments = 100_000; file.plans.starter.overageCents.aiSmsSegment = 0; }))).toEqual([]);
+  });
+
+  it("gives each pack the segments its file sets for its whole length, and none when it sets none", () => {
+    // AlloPlace's packs give what their alert texts give: 150, 300 or 600 by length.
+    expect(resolveBillingPacks(parse(alloplace())).map((row) => [row.days, row.ai_sms_seg])).toEqual([
+      [90, 150], [180, 300], [365, 600],
+      [90, 150], [180, 300], [365, 600],
+      [90, 150], [180, 300], [365, 600],
+    ]);
+    // RealInfoBot's give 1,000 a listing, past the 500 replies its site promises.
+    expect(resolveBillingPacks(parse(realinfobot())).map((row) => [row.code, row.ai_sms_seg])).toEqual([["listing_1_180", 1_000], ["listings_3_365", 3_000], ["listings_6_365", 6_000]]);
+    expect(resolveBillingPacks(parse(plansAndPacks())).every((row) => row.ai_sms_seg === 0)).toBe(true);
+    expect(problems(withPlans({}, (file) => { file.packs.pack_250_90.included.aiSmsSegments = 100_001; }))).toEqual([expect.stringContaining("packs.pack_250_90.included.aiSmsSegments")]);
+  });
+
+  it("gives a top-up none, and refuses them in one", () => {
+    expect(resolveBillingTopUps(parse(alloplace())).map((row) => row.ai_sms_seg)).toEqual([0]);
+    expect(problems(withPlans({}, (file) => { file.topUps.topup_100_90.included.aiSmsSegments = 50; }))).toEqual([expect.stringContaining("topUps.topup_100_90.included: Unrecognized key")]);
+  });
+
+  it("leaves the numbers out of every plan's and pack's terms hash, so plans with subscribers and bought packs can take them", () => {
+    const without = alloplace();
+    for (const code of ["free_cloud", "starter", "pro"]) delete without.plans[code].included.aiSmsSegments;
+    for (const code of ["starter", "pro"]) delete without.plans[code].overageCents.aiSmsSegment;
+    for (const entry of Object.values(without.packs) as Array<Record<string, any>>) delete entry.included.aiSmsSegments;
+    for (const code of ["free_cloud", "starter", "pro", "enterprise"]) expect(termsHash(alloplace(), code)).toBe(termsHash(without, code));
+    expect(termsHash(withPlans({}, (file) => { file.plans.pro.included.aiSmsSegments = 1; file.plans.pro.overageCents.aiSmsSegment = 9; }), "pro")).toBe(termsHash(alloplace(), "pro"));
+    const packHashes = (file: unknown) => resolveBillingPacks(parse(file)).map((row) => createHash("sha256").update(packTermsJson(row)).digest("hex"));
+    expect(packHashes(alloplace())).toEqual(packHashes(without));
+    expect(planTermsJson(plan(alloplace(), "pro"))).not.toContain("ai_sms");
+    // The file's own hash covers them, so a change shows as drift until an apply.
+    expect(profileHash(alloplace())).not.toBe(profileHash(without));
+  });
+});
+
 describe("the terms hash", () => {
   it("ignores names, access, offerEndsAt and sort", () => {
     const base = termsHash(withPlans({ extra: extra() }), "extra");
@@ -374,6 +440,8 @@ describe("prepaid packs", () => {
         kb_bytes: 20 * 1_048_576,
         numbers: 1,
         receptionists: 1,
+        // AlloPlace's file gives 300; the example file, written before AI replies, none.
+        ai_sms_seg: expect.any(Number),
         sort: 50,
         price: { currency: "cad", cents: 9900 },
       });
@@ -508,6 +576,7 @@ describe("top-ups on sale", () => {
       kb_bytes: 0,
       numbers: 0,
       receptionists: 0,
+      ai_sms_seg: 0,
       sort: 10,
       price: { currency: "cad", cents: 2500 },
     }]);
