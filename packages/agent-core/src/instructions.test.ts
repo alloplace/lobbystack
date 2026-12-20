@@ -1129,6 +1129,16 @@ describe("a text conversation", () => {
     expect(texting()).toContain("Don't offer or promise separate confirmation or reminder texts.");
   });
 
+  it("knows a text that holds its sign's code or its MLS® number is about it, beside a paused listing's note", () => {
+    const condo = { id: "00000000-0000-4000-8000-0000000000a1", name: "Sample Street condo", description: "", isDefault: false };
+    const own = buildAgentInstructions({ ...demoSnapshot, receptionist: condo, listing: true }, "sms", { callerPhone, textCode: { receptionistId: condo.id, code: "K7M3QX", kind: "sign" } });
+    expect(own).toContain("The customer's text holds \"K7M3QX\", the code on your listing's signs, so they're texting about your listing. Don't ask which listing they mean.");
+    const sold = buildAgentInstructions({ ...demoSnapshot, listing: true, inactiveListing: { name: "Other Road house" } }, "sms", { callerPhone, textCode: { receptionistId: condo.id, code: "R2891234", kind: "listing" } });
+    expect(sold).toContain("which isn't taking questions now");
+    expect(sold).toContain("The customer's text holds \"R2891234\", the MLS® number of the listing that brought them here.");
+    expect(texting()).not.toContain("The customer's text holds");
+  });
+
   it("passes a cancellation to the team where the business asks for a code a text can't check", () => {
     const coded = { ...demoSnapshot, appointmentChangePolicy: { enabled: true, allowCancel: true, allowReschedule: true, verificationMode: "otp_required" as const } };
     expect(texting(coded)).toContain("You can't cancel appointments by text. When the caller asks to cancel one, tell them that plainly and that the team will take care of the cancellation.");

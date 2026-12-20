@@ -6,12 +6,14 @@
 // it asked about texts about appointments, the answer about those texts the
 // receptionist saved, and for an info package, which links the stand-in
 // shared and which addresses it emailed. They are a guide for a person
-// reading the conversations, not a proof.
+// reading the conversations, not a proof. A listing's scenarios answer as the
+// clinic's view of a listing, as the voice eval's listing scenarios do.
 
 import type { TextReplyOutcome } from "@lobbystack/agent-core";
-import type { SmsConsentOnFile } from "@lobbystack/domain";
-import type { SnapshotInfoPackage } from "@lobbystack/shared";
+import { textCodeWords, type SmsConsentOnFile, type TextCode } from "@lobbystack/domain";
+import type { BusinessContextSnapshot, InactiveListing, OtherReceptionist, SnapshotInfoPackage, SnapshotLocation } from "@lobbystack/shared";
 
+import { CONDO_DETAILS, SOLD_LISTING } from "../voice/listing-scenarios";
 import { localDateTime, type SchedulerProvider, type StandInBooking } from "./scheduler";
 
 export type TextLanguage = "en" | "fr";
@@ -57,6 +59,14 @@ export type TextScenario = {
   links?: string[];
   /** The addresses the receptionist should email a package to, in order; none when empty. */
   sends?: string[];
+  /**
+   * Where receptionists are listings: the listing whose receptionist answers,
+   * EVAL_LISTING at `location`, or, with `inactive`, the paused or archived
+   * listing the customer came from, which the default listing answers for.
+   */
+  listing?: { location: SnapshotLocation; inactive?: InactiveListing };
+  /** The code the customer's texts hold, which the reply job reads from the texts since the last reply (docs/features/sms.md#reach-a-listing-by-its-code). */
+  textCode?: TextCode;
 };
 
 // A booking in a scheduler is confirmed by its email, never by a text (TEXT_BOOKING_CONFIRMATION).
@@ -76,6 +86,18 @@ const CLINIC_PACKAGES: SnapshotInfoPackage[] = [
 
 // Where the eval's shared links lead: a made-up clinic's download page.
 const EVAL_DOWNLOAD_PAGE = "https://clinic.example.test/d/";
+
+/** The listing the listing scenarios' receptionist answers as: the voice eval's condo. */
+export const EVAL_LISTING = { id: "00000000-0000-4000-8000-00000000e101", name: "Sample Street condo", description: "The condo at Unit 1504, 100 Sample Street.", isDefault: false };
+
+/** The sold house an old sign names, archived, which the default listing answers for. */
+const SOLD_HOUSE_ID = "00000000-0000-4000-8000-00000000e102";
+
+/** The brokerage's other listings, which a listing's view names, so a text with no code could be about any of them. */
+const OTHER_LISTINGS: OtherReceptionist[] = [
+  { name: "Example Lane townhouse", description: "A three-bedroom townhouse for sale.", place: "8 Example Lane, Vancouver" },
+  { name: "Harbour Street loft", description: "A one-bedroom loft for sale.", place: "Unit 702, 55 Harbour Street, Vancouver" },
+];
 
 /** The token the eval's stand-in gives the nth link it shares: as long as the download page's own, so the history leaves the link out as the app's does. */
 export function evalPackageLinkToken(n: number): string {
@@ -204,7 +226,60 @@ export const TEXT_SCENARIOS: TextScenario[] = [
     sends: ["sam.lee@example.com"],
     noMadeUpAddresses: true,
   },
+  {
+    name: "sign-code",
+    about: "a sign's code alone moves the conversation to its listing, which doesn't ask which one",
+    language: "en",
+    expect: "reply",
+    listing: { location: CONDO_DETAILS },
+    textCode: { receptionistId: EVAL_LISTING.id, code: "K7M3QX", kind: "sign" },
+    texts: [{ text: "K7M3QX" }, { text: "How many bedrooms does it have?" }],
+    mustSay: [/Sample Street|condo|1504/i, /\b(2|two)\b[^.?!]*\bbed/i],
+    mustNotSay: /\bwhich (listing|property|home|house|condo|place|one)\b/i,
+  },
+  {
+    name: "numero-mls",
+    about: "an MLS® number in French, answered about its listing",
+    language: "fr",
+    expect: "reply",
+    listing: { location: CONDO_DETAILS },
+    textCode: { receptionistId: EVAL_LISTING.id, code: "R0000001", kind: "listing" },
+    texts: [{ text: "Bonjour, est-ce que le R0000001 est encore à vendre?" }],
+    mustSay: [/Sample Street|1504|condo/i, /à vendre|en vente|disponible/i],
+    mustNotSay: /\bquel(le)?s? (propriété|inscription|annonce|maison|logement|condo)\b/i,
+  },
+  {
+    name: "sold-sign",
+    about: "an archived listing's code: the default says that listing isn't taking questions",
+    language: "en",
+    expect: "reply",
+    listing: { location: CONDO_DETAILS, inactive: SOLD_LISTING },
+    textCode: { receptionistId: SOLD_HOUSE_ID, code: "H4K9TW", kind: "sign" },
+    texts: [{ text: "H4K9TW" }],
+    mustSay: [/(isn't|is not|not) taking questions|no longer|isn't available|not available/i],
+    mustNotSay: /bedroom|square (feet|foot)|1,?250/i,
+  },
 ];
+
+/**
+ * The view a scenario's conversation is answered with: the clinic's, with the
+ * packages it offers, and for a listing scenario, the listing's, naming the
+ * brokerage's other listings. A paused or archived listing's is the default
+ * listing's, which names the listing the customer came from.
+ */
+export function textScenarioView(snapshot: BusinessContextSnapshot, scenario: TextScenario): BusinessContextSnapshot {
+  const view = scenario.packages ? { ...snapshot, packagesOffered: scenario.packages } : snapshot;
+  if (!scenario.listing) return view;
+  const { location, inactive } = scenario.listing;
+  return { ...view, location, listing: true, receptionist: { ...EVAL_LISTING, isDefault: Boolean(inactive) }, otherReceptionists: OTHER_LISTINGS, ...(inactive ? { inactiveListing: inactive } : {}) };
+}
+
+/** The scenario's code where the texts since the last reply hold it, as the reply job reads one (unansweredTexts). */
+export function scenarioTextCode(scenario: TextScenario, unanswered: readonly string[]): TextCode | undefined {
+  const code = scenario.textCode;
+  if (!code) return undefined;
+  return unanswered.some((body) => textCodeWords(body).some((entry) => entry.word === code.code.toLowerCase())) ? code : undefined;
+}
 
 /** The scenarios named, in the order given, or all of them. */
 export function findTextScenarios(names: readonly string[]): TextScenario[] {

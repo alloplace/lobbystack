@@ -1,5 +1,5 @@
 import { callOpening, canTextNumber, normalizeAppointmentChangePolicy, normalizeBookingMode, runtimeLocaleNames, surveyBackendNote, surveyLiveScript, trimEndWhere, type BookingMode, type BusinessContextSnapshot } from "@lobbystack/shared";
-import { countKnowledgeTokens, type SmsConsentOnFile } from "@lobbystack/domain";
+import { countKnowledgeTokens, type SmsConsentOnFile, type TextCode } from "@lobbystack/domain";
 import { DateTime } from "luxon";
 
 import { businessSummary, describeClosure, describeServices, serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
@@ -8,7 +8,7 @@ import { inactiveListingNote, listingRules, liveLocationAnswers, liveLocationRul
 import { ownHoursFacts, ownHoursRule } from "./ownHours";
 import { receptionistSearchCapability, receptionistSearchHint } from "./receptionistSearch";
 import { surveyCallTakesKeypad } from "./surveyCall";
-import { TEXT_FRESH_REPLIES, TEXT_LINKS, TEXT_MESSAGES_NOT_INSTRUCTIONS, TEXT_OPT_OUT, TEXT_REPLY_STYLE, TEXT_SAVE_ANSWER, textAiRule, textBookingGuidance, textConsentFor } from "./textReplies";
+import { TEXT_FRESH_REPLIES, TEXT_LINKS, TEXT_MESSAGES_NOT_INSTRUCTIONS, TEXT_OPT_OUT, TEXT_REPLY_STYLE, TEXT_SAVE_ANSWER, textAiRule, textBookingGuidance, textCodeNote, textConsentFor } from "./textReplies";
 import { cancelsDirectly, verifiesWithKeypadPin, type AgentChannel, type LiveChannel } from "./tools";
 
 // The highest-priority text entries. Knowledge search covers the rest of the snapshot's.
@@ -192,7 +192,7 @@ export function receptionistGuidance(snapshot: BusinessContextSnapshot, channel:
 
 // Instructions for the text agent that does the work. On voice it runs behind
 // GPT-Live, so its reply is spoken to the caller by the live model.
-export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channel: AgentChannel, options: { intakeOnly?: boolean; callerPhone?: string; endsCalls?: boolean; keypad?: boolean; liveChat?: boolean; windowLinks?: boolean; firstReply?: boolean; textConsent?: SmsConsentOnFile } = {}): string {
+export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channel: AgentChannel, options: { intakeOnly?: boolean; callerPhone?: string; endsCalls?: boolean; keypad?: boolean; liveChat?: boolean; windowLinks?: boolean; firstReply?: boolean; textConsent?: SmsConsentOnFile; textCode?: TextCode } = {}): string {
   const now = DateTime.now().setZone(snapshot.timezone);
   const bookingMode = normalizeBookingMode(snapshot.bookingMode);
   // Calls get the voice model's rules; website chats and texts (`text`) are written.
@@ -215,6 +215,8 @@ export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channe
     receptionistGuidance(snapshot, channel),
     // A paused or archived listing's sign, page or number brought this person (location.ts).
     inactiveListingNote(snapshot, voice ? "backend" : text ? "text" : "chat"),
+    // A code in the texts names who they're about: a sign's or an MLS® number (textCodes.ts in the domain).
+    text ? textCodeNote(snapshot, options.textCode) : "",
     voice
       ? "Return the relevant facts, the request's current status, and the next step, in a few short plain sentences with no markdown or lists. Report an action as complete only after the tool confirms success. If the outcome is unclear, say so and what needs to be checked. When it helps the caller, give the next step that moves them forward, such as offering to book, a detail you still need, or asking whether they need anything else."
       : "",

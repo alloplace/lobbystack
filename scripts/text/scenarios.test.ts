@@ -1,7 +1,8 @@
 import type { TextReplyOutcome } from "@lobbystack/agent-core";
+import { demoSnapshot } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
-import { detectLanguage, evalDay, evalPackageLinkUrl, fillDay, findTextScenarios, judgeRun, TEXT_SCENARIOS, type TextRun, type TextRunTurn } from "./scenarios";
+import { detectLanguage, EVAL_LISTING, evalDay, evalPackageLinkUrl, fillDay, findTextScenarios, judgeRun, scenarioTextCode, TEXT_SCENARIOS, textScenarioView, type TextRun, type TextRunTurn } from "./scenarios";
 
 // 2030-01-03 is a Thursday, and Toronto is 5 hours behind UTC in January.
 const day = evalDay(new Date("2030-01-03T12:00:00Z"), "America/Toronto");
@@ -65,6 +66,21 @@ describe("the text scenarios", () => {
     expect(evalPackageLinkUrl(1)).toMatch(/^https:\/\/clinic\.example\.test\/d\/[A-Za-z0-9_-]{20,}$/);
   });
 
+  it("text a listing's code alone or in French, and an archived listing's, which another listing answers for", () => {
+    const coded = TEXT_SCENARIOS.filter((each) => each.textCode);
+    expect(coded.map((each) => [each.name, each.language, each.textCode!.kind, each.textCode!.code, each.textCode!.receptionistId === EVAL_LISTING.id, Boolean(each.listing?.inactive)])).toEqual([
+      ["sign-code", "en", "sign", "K7M3QX", true, false],
+      ["numero-mls", "fr", "listing", "R0000001", true, false],
+      ["sold-sign", "en", "sign", "H4K9TW", false, true],
+    ]);
+    // Each is a listing's, and its first text holds its code, as the reply job reads it.
+    for (const each of coded) {
+      expect(each.listing).toBeDefined();
+      expect(scenarioTextCode(each, [each.texts[0]!.text])).toEqual(each.textCode);
+    }
+    expect(coded.find((each) => each.name === "numero-mls")!.listing!.location.listing?.listingId).toBe("R0000001");
+  });
+
   it("run by name, or all of them", () => {
     expect(findTextScenarios([])).toEqual(TEXT_SCENARIOS);
     expect(findTextScenarios(["stop", "reservation"]).map((each) => each.name)).toEqual(["stop", "reservation"]);
@@ -83,6 +99,27 @@ describe("the eval's day", () => {
   it("goes into the customer's texts in their language", () => {
     expect(fillDay("Can I come on {day}?", day, "en")).toBe("Can I come on Tuesday, January 8?");
     expect(fillDay("Je peux venir {day}?", day, "fr")).toBe("Je peux venir mardi 8 janvier?");
+  });
+});
+
+describe("a listing scenario", () => {
+  it("answers as its listing, naming the others, and an archived listing's as the default listing, naming it", () => {
+    const own = textScenarioView(demoSnapshot, scenario("sign-code"));
+    expect(own).toMatchObject({ listing: true, location: scenario("sign-code").listing!.location, receptionist: { ...EVAL_LISTING, isDefault: false } });
+    expect(own.otherReceptionists?.map((each) => each.name)).toEqual(["Example Lane townhouse", "Harbour Street loft"]);
+    expect(own.inactiveListing).toBeUndefined();
+    const sold = textScenarioView(demoSnapshot, scenario("sold-sign"));
+    expect(sold).toMatchObject({ listing: true, receptionist: { id: EVAL_LISTING.id, isDefault: true }, inactiveListing: { name: "The Other Road house", place: "22 Other Road, Vancouver" } });
+    // The clinic's own scenarios answer as the clinic.
+    expect(textScenarioView(demoSnapshot, scenario("hours"))).toBe(demoSnapshot);
+  });
+
+  it("tells the receptionist the code only while the texts since the last reply hold it, in any letter case", () => {
+    const signCode = scenario("sign-code");
+    expect(scenarioTextCode(signCode, ["How many bedrooms does it have?"])).toBeUndefined();
+    expect(scenarioTextCode(signCode, ["How many bedrooms does it have?", "k7m3qx"])).toEqual(signCode.textCode);
+    expect(scenarioTextCode(signCode, ["The sign said K7M3QXZ"])).toBeUndefined();
+    expect(scenarioTextCode(scenario("hours"), ["K7M3QX"])).toBeUndefined();
   });
 });
 

@@ -69,6 +69,7 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
     history: [{ role: "user", content: "Are you open Saturday?" }],
     firstReply: true,
     textConsent: "not_asked",
+    textCode: null,
   };
 }
 
@@ -217,6 +218,23 @@ describe("sms.answer", () => {
     await handleJob(job(), { domain, textReplyWriter: writer() });
     expect(phoneNumberOwnReceptionist).toHaveBeenCalledWith(domain, { businessId, e164: number });
     await expect(vi.mocked(getCachedReceptionistSnapshot).mock.calls[0]![1].cameFromReceptionistId).resolves.toBe(listing);
+  });
+
+  it("tells the receptionist about a code in the texts, and names its listing where receptionists are listings, instead of the number's", async () => {
+    const listing = randomUUID();
+    const textCode = { receptionistId: listing, code: "K7M3QX", kind: "sign" as const };
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ ...work(), textCode });
+    const coded = writer();
+    await handleJob(job(), { domain, textReplyWriter: coded });
+    expect(coded.write).toHaveBeenCalledWith(expect.objectContaining({ textCode }));
+    expect(vi.mocked(getCachedReceptionistSnapshot).mock.calls[0]![1].cameFromReceptionistId).toBeNull();
+
+    vi.mocked(getCachedReceptionistSnapshot).mockClear();
+    vi.mocked(receptionistsAreListings).mockReturnValue(true);
+    vi.mocked(phoneNumberOwnReceptionist).mockResolvedValue(randomUUID());
+    await handleJob(job(), { domain, textReplyWriter: writer() });
+    expect(phoneNumberOwnReceptionist).not.toHaveBeenCalled();
+    await expect(Promise.resolve(vi.mocked(getCachedReceptionistSnapshot).mock.calls[0]![1].cameFromReceptionistId)).resolves.toBe(listing);
   });
 
   it("opts the customer out instead of replying when they asked in their own words", async () => {

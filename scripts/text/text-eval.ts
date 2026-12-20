@@ -8,7 +8,9 @@
 // clinic's own calendar, and a stand-in records the info packages a
 // scenario's receptionist texts the link of or emails; the other tools that
 // need the database fail, as they would with the database down, and log a
-// warning on stderr. See docs/features/sms-replies-testing.md.
+// warning on stderr. A listing scenario answers as a listing's receptionist,
+// told about the code the texts since the last reply hold, as the reply job
+// tells it. See docs/features/sms-replies-testing.md.
 //
 // OPENAI_API_KEY=... pnpm text:eval [--scenario <name>]... [--runs <n>] [--concurrency <n>]
 
@@ -19,7 +21,7 @@ import type { SmsConsentOnFile } from "@lobbystack/domain";
 import { demoSnapshot, maskEmailAddress, withoutTextPackageLinks } from "@lobbystack/shared";
 
 import { localDateTime, standInScheduler } from "./scheduler";
-import { evalDay, evalDownloadPage, evalPackageLinkToken, fillDay, findTextScenarios, judgeRun, type TextRun, type TextRunTurn, type TextScenario } from "./scenarios";
+import { evalDay, evalDownloadPage, evalPackageLinkToken, fillDay, findTextScenarios, judgeRun, scenarioTextCode, textScenarioView, type TextRun, type TextRunTurn, type TextScenario } from "./scenarios";
 
 // The number the scripted customers text from: a Canadian phone, as the receptionist answers only those.
 const TEXTER_PHONE = "+14165550134";
@@ -71,8 +73,10 @@ function standInPackages(scenario: TextScenario): { hooks: Required<NonNullable<
 async function run(scenario: TextScenario): Promise<RunResult> {
   const scheduler = scenario.booking ? standInScheduler(snapshot, scenario.booking.provider) : undefined;
   const packages = scenario.packages ? standInPackages(scenario) : undefined;
-  const view = scenario.packages ? { ...snapshot, packagesOffered: scenario.packages } : snapshot;
+  const view = textScenarioView(snapshot, scenario);
   const history: TextTurn[] = [];
+  // The texts since the last reply, newest first, which the reply job reads a code from.
+  let unanswered: string[] = [];
   const turns: TextRunTurn[] = [];
   const latencyMs: number[] = [];
   // The answer on file, as the reply job reads it for each text: an answer saved with a reply is on file for the next.
@@ -84,6 +88,8 @@ async function run(scenario: TextScenario): Promise<RunResult> {
       if (line.unlessSent && packages?.sends.length) continue;
       const language = line.language ?? scenario.language;
       history.push({ role: "user", content: fillDay(line.text, day, language) });
+      unanswered = [history.at(-1)!.content, ...unanswered];
+      const textCode = scenarioTextCode(scenario, unanswered);
       const before = scheduler?.bookings.length ?? 0;
       const sentBefore = packages?.sends.length ?? 0;
       const writing = await writer!.write({
@@ -92,13 +98,17 @@ async function run(scenario: TextScenario): Promise<RunResult> {
         firstReply: !history.some((turn) => turn.role === "assistant"),
         hasMedia: line.media === true,
         ...(packages ? { infoPackages: packages.hooks, packageLinkUrl: evalDownloadPage } : {}),
+        ...(textCode ? { textCode } : {}),
         textConsent,
       });
       const outcome: TextReplyOutcome = writing.outcome;
       turns.push({ text: history.at(-1)!.content, language, outcome, tools: writing.toolNames, booked: (scheduler?.bookings.length ?? 0) > before, emailed: (packages?.sends.length ?? 0) > sentBefore, ...(line.answersTexts ? { answersTexts: true as const } : {}) });
       latencyMs.push(writing.usage.latencyMs);
       // The conversation so far as the reply job reads it: a texted link is a note, never the link (textReplyHistory).
-      if (outcome.kind === "reply" && outcome.sms.text) history.push({ role: "assistant", content: withoutTextPackageLinks(outcome.sms.text) });
+      if (outcome.kind === "reply" && outcome.sms.text) {
+        history.push({ role: "assistant", content: withoutTextPackageLinks(outcome.sms.text) });
+        unanswered = [];
+      }
       // Saved only with a reply that goes, as saveTextReply saves it.
       if (outcome.kind === "reply" && outcome.sms.text && outcome.textPreference) textConsent = outcome.textPreference === "agreed" ? "subscribed" : "declined";
       // The customer opted out, the team has the conversation, or nothing was sent: the receptionist answers nothing more.

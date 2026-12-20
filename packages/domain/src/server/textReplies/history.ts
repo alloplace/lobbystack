@@ -51,3 +51,20 @@ export function isFirstTextReply(rows: ReadonlyArray<TextConversationRow>, now: 
   if (!lastAi || now.getTime() - lastAi.createdAt.getTime() >= FIRST_REPLY_AFTER_MS) return true;
   return replies.some((row) => row.sentByUserId !== null && row.createdAt.getTime() > lastAi.createdAt.getTime());
 }
+
+/**
+ * The texts the next reply answers, newest first: the customer's since the
+ * receptionist or the team last texted them, without keywords. A keyword's
+ * automatic reply answers nothing they asked, so it ends nothing.
+ */
+export function unansweredTexts(rows: ReadonlyArray<TextConversationRow>): string[] {
+  const bodies: string[] = [];
+  for (const row of [...rows].reverse()) {
+    if (row.direction === "outbound") {
+      if (row.aiGenerated || row.sentByUserId !== null) break;
+    } else if (!isSmsKeyword(row.body)) {
+      bodies.push(row.body);
+    }
+  }
+  return bodies;
+}

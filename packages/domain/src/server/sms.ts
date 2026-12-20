@@ -11,6 +11,7 @@ import { queueMessageTranslationInTransaction } from "./conversationTranslations
 import { queueOperatorAlertInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { businessSmsNumber } from "./smsSender";
+import { textCodeInTransaction } from "./textCodes";
 import { textReplyFilteredInTransaction } from "./textReplies/filtered";
 import { prepareTextReplyInTransaction } from "./textReplies/prepare";
 import { settleTextReplyMessageInTransaction } from "./textReplies/usage";
@@ -211,7 +212,12 @@ export async function receiveInboundSms(
     // A released number keeps its row as 'reclaimed', and a business can buy the
     // same number again (migration 0124), so only the row in use names one.
     const textedReceptionist = sql`(select app.effective_receptionist(number.business_id, number.receptionist_id) from public.phone_numbers number where number.business_id = ${input.businessId}::uuid and number.e164 = ${input.to} and number.status <> 'reclaimed' order by number.created_at desc, number.id limit 1)`;
-    const conversation = (await tx.select({ id: conversations.id, automationState: conversations.automationState }).from(conversations).where(and(eq(conversations.businessId, input.businessId), eq(conversations.contactId, contact.id), eq(conversations.channel, "sms"), eq(conversations.status, "open"))).orderBy(sql`${conversations.updatedAt} desc`).limit(1))[0] ?? (await tx.insert(conversations).values({ businessId: input.businessId, contactId: contact.id, channel: "sms", status: "open", automationState: "ai_active", receptionistId: textedReceptionist }).returning({ id: conversations.id, automationState: conversations.automationState }))[0];
+    // A text that holds a sign's code or a listing's MLS® number is about the
+    // receptionist the code names (textCodes.ts): its conversation, new or
+    // open, goes to that one, or to the default while it's paused or archived.
+    const coded = await textCodeInTransaction(tx, { businessId: input.businessId, bodies: [input.body] });
+    const codedReceptionist = coded ? sql`app.effective_receptionist(${input.businessId}::uuid, ${coded.receptionistId}::uuid)` : undefined;
+    const conversation = (await tx.select({ id: conversations.id, automationState: conversations.automationState }).from(conversations).where(and(eq(conversations.businessId, input.businessId), eq(conversations.contactId, contact.id), eq(conversations.channel, "sms"), eq(conversations.status, "open"))).orderBy(sql`${conversations.updatedAt} desc`).limit(1))[0] ?? (await tx.insert(conversations).values({ businessId: input.businessId, contactId: contact.id, channel: "sms", status: "open", automationState: "ai_active", receptionistId: codedReceptionist ?? textedReceptionist }).returning({ id: conversations.id, automationState: conversations.automationState }))[0];
     if (!conversation) throw new Error("Inbound SMS conversation could not be created.");
     const session = (await tx.select({ id: conversationSessions.id }).from(conversationSessions).where(and(eq(conversationSessions.businessId, input.businessId), eq(conversationSessions.conversationId, conversation.id), eq(conversationSessions.status, "open"))).orderBy(sql`${conversationSessions.startedAt} desc`).limit(1))[0] ?? (await tx.insert(conversationSessions).values({ businessId: input.businessId, conversationId: conversation.id, channel: "sms", status: "open" }).returning({ id: conversationSessions.id }))[0];
     if (!session) throw new Error("Inbound SMS session could not be created.");
@@ -224,8 +230,8 @@ export async function receiveInboundSms(
       await tx.update(providerEvents).set({ status: "processed", updatedAt: new Date() }).where(eq(providerEvents.id, providerEvent.id));
       return { messageId: existing.id, duplicate: false };
     }
-    // A customer's text brings an archived conversation back to the Messages list.
-    await tx.update(conversations).set({ updatedAt: new Date(), archivedAt: null }).where(and(eq(conversations.id, conversation.id), eq(conversations.businessId, input.businessId)));
+    // A customer's text brings an archived conversation back to the Messages list, and one with a code moves it.
+    await tx.update(conversations).set({ updatedAt: new Date(), archivedAt: null, ...(codedReceptionist ? { receptionistId: codedReceptionist } : {}) }).where(and(eq(conversations.id, conversation.id), eq(conversations.businessId, input.businessId)));
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "message", aggregateId: message.id, dedupeKey: `message:${message.id}:created`, payload: { type: "message.upserted", entityId: message.id, conversationId: conversation.id } });
     await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "text.received", resourceId: message.id });
     // Translated into the business's language like every message, with the keyword reply below.

@@ -11,7 +11,8 @@ import { queueOperatorAlertInTransaction } from "../notifications";
 import { isSharedSmsSender, businessSmsNumber } from "../smsSender";
 import { isSmsKeyword, loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
-import { isFirstTextReply, textReplyHistory, type TextConversationRow, type TextHistoryMessage } from "./history";
+import { textCodeInTransaction, type TextCode } from "../textCodes";
+import { isFirstTextReply, textReplyHistory, unansweredTexts, type TextConversationRow, type TextHistoryMessage } from "./history";
 import { handToTeamInTransaction } from "./handOff";
 import { saveTextPreferenceInTransaction } from "./preference";
 import { answeringReceptionistAnswersInTransaction } from "./receptionists";
@@ -44,6 +45,8 @@ export type TextReplyWork = {
   firstReply: boolean;
   /** The customer's answer on file about texts about their appointments: the reply asks after a booking only while it's not_asked (preference.ts). */
   textConsent: SmsConsentOnFile;
+  /** The code that names who the texts the reply answers are about, a sign's or an MLS® number (textCodes.ts); null when they hold none. */
+  textCode: TextCode | null;
 };
 
 /**
@@ -72,6 +75,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     const rows = await conversationRows(tx, { businessId: input.businessId, conversationId: text.conversationId });
     const texterPhone = conversation.phone ?? null;
     const later = rows.filter((row) => row.createdAt.getTime() > text.createdAt.getTime());
+    const upToText = rows.filter((row) => row.createdAt.getTime() <= text.createdAt.getTime());
     return {
       messageId: text.id,
       conversationId: text.conversationId,
@@ -91,9 +95,10 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
         // Keywords and the team's texts are neither a bot's echo nor the receptionist's replies.
         loop: textLoopSigns(rows.filter((row) => row.direction === "inbound" ? !isSmsKeyword(row.body) : row.aiGenerated)),
       },
-      history: textReplyHistory(rows.filter((row) => row.createdAt.getTime() <= text.createdAt.getTime()), now),
+      history: textReplyHistory(upToText, now),
       firstReply: isFirstTextReply(rows, now),
       textConsent: smsConsentOnFile(conversation.phone ? { smsConsentStatus: conversation.smsConsentStatus, operatorBlockedAt: conversation.operatorBlockedAt } : undefined),
+      textCode: await textCodeInTransaction(tx, { businessId: input.businessId, bodies: unansweredTexts(upToText) }),
     };
   });
 }
