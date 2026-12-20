@@ -203,6 +203,17 @@ describe.skipIf(!client)("the team and the receptionist in a text conversation",
     });
   });
 
+  it("answers a customer waiting for a person when the team texts, with replies off too, so the conversation can come back to the receptionist", async () => {
+    await rollbackTest(async (tx) => {
+      // The customer asked for a person, then replies went off: the deployment's switch is off here.
+      const shop = await seed(tx);
+      await shop.handOver(minutesAgo(30), { teamRequestedAt: minutesAgo(30) });
+      await asApp(tx);
+      await appendMessage({ db: shop.db }, { businessId: shop.businessId, conversationId: shop.conversationId, body: "Hi, it's Sam from the front desk. How can I help?", direction: "outbound", channel: "sms", userId: shop.owner });
+      expect(await shop.conversation()).toMatchObject({ state: "human_handoff", pausedBy: shop.owner, teamRequestedAt: null });
+    });
+  });
+
   it("keeps with the team the conversations it wrote in during the last 12 hours when Answer texts goes on", async () => {
     await rollbackTest(async (tx) => {
       const shop = await seed(tx, { mode: "off" });
@@ -358,6 +369,87 @@ describe.skipIf(!client)("what the reply job reads", () => {
       await asWorker(tx);
       expect((await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.texterIsOwnNumber).toBe(true);
       expect(await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: neighbour.textId, hasMedia: false })).toBeNull();
+    });
+  });
+});
+
+describe.skipIf(!client)("a reply to an older text still being written", () => {
+  /** The business on Starter, whose replies' allowance lets the job hold a segment. */
+  const onStarter = async (tx: DatabaseTransaction, businessId: string) => {
+    await asOwner(tx);
+    await tx.insert(billingAccounts).values({ businessId, billingKey: `business:${businessId}`, plan: "starter", billingInterval: "monthly", subscriptionState: "active" });
+  };
+
+  it("knows while an older text's segment is held and its run isn't saved yet, for two minutes at most", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await onStarter(tx, shop.businessId);
+      const newer = await shop.insert({ body: "Hello?", direction: "inbound", at: minutesAgo(1) });
+      const read = async (messageId: string = newer) => {
+        await asWorker(tx);
+        return await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId, hasMedia: false });
+      };
+      expect((await read())?.inFlight).toBe(false);
+      await asWorker(tx);
+      expect((await holdTextReplyUsage({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId })).allowed).toBe(true);
+      expect((await read())?.inFlight).toBe(true);
+      // The text whose reply is being written doesn't wait for itself.
+      expect((await read(shop.textId))?.inFlight).toBe(false);
+      // Its run saved, the newer text goes ahead; its own held segment on a retry doesn't stop it.
+      await asWorker(tx);
+      await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "newer_text", alert: "none" });
+      await asWorker(tx);
+      await holdTextReplyUsage({ db: shop.db }, { businessId: shop.businessId, messageId: newer });
+      expect((await read())?.inFlight).toBe(false);
+
+      // A segment held three minutes ago with no run: that job is gone, and the newer text doesn't wait for it.
+      const stale = await seed(tx);
+      await onStarter(tx, stale.businessId);
+      const later = await stale.insert({ body: "Hello?", direction: "inbound", at: minutesAgo(1) });
+      await asWorker(tx);
+      await holdTextReplyUsage({ db: stale.db }, { businessId: stale.businessId, messageId: stale.textId, recordedAt: minutesAgo(3) });
+      await asWorker(tx);
+      expect((await loadTextReplyWork({ db: stale.db }, { businessId: stale.businessId, messageId: later, hasMedia: false }))?.inFlight).toBe(false);
+    });
+  });
+
+  it("sends a reply whose tools acted though a newer text came in, and the newer text's reply reads it after the text it answered", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const newer = await shop.insert({ body: "Also, can my son come at 11?", direction: "inbound", at: minutesAgo(1) });
+      await asWorker(tx);
+      // The receptionist booked for the first text while the second came in: its confirmation still goes.
+      const saved = await saveTextReply({ db: shop.db }, { ...shop.keys, body: "You're booked for Saturday at 10.", segments: 1, acted: true });
+      expect(saved).toEqual({ saved: true, replyMessageId: expect.any(String) });
+      const replyId = saved.saved ? saved.replyMessageId : null;
+      expect((await shop.outbox("sms.send")).map((job) => job.payload.messageId)).toEqual([replyId]);
+
+      await asWorker(tx);
+      const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: newer, hasMedia: false });
+      expect(work?.history).toEqual([
+        { role: "user", content: "Are you open Saturday?" },
+        { role: "assistant", content: "You're booked for Saturday at 10." },
+        { role: "user", content: "Also, can my son come at 11?" },
+      ]);
+      expect(work).toMatchObject({ seenReplies: [replyId], inFlight: false, firstReply: false, decision: { newerText: false } });
+      // The reply it read isn't someone replying since.
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...shop.keys, messageId: newer, body: "Yes, 11 works for him.", segments: 1, seen: work!.seenReplies })).toEqual({ saved: true, replyMessageId: expect.any(String) });
+      expect(await shop.runs()).toMatchObject([{ inboundMessageId: shop.textId, outcome: "answered" }, { inboundMessageId: newer, outcome: "answered" }]);
+
+      // Without it, the newer text's reply stays quiet, as before: someone replied since.
+      const unread = await seed(tx);
+      const second = await unread.insert({ body: "Also, can my son come at 11?", direction: "inbound", at: minutesAgo(1) });
+      await asWorker(tx);
+      await saveTextReply({ db: unread.db }, { ...unread.keys, body: "You're booked for Saturday at 10.", segments: 1, acted: true });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: unread.db }, { ...unread.keys, messageId: second, body: "Yes.", segments: 1 })).toEqual({ saved: false, reason: "replied_since" });
+
+      // A reply whose tools acted still never goes once the team has the conversation.
+      const tookOver = await seed(tx);
+      await tookOver.handOver(minutesAgo(1), { by: tookOver.owner });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: tookOver.db }, { ...tookOver.keys, body: "You're booked.", segments: 1, acted: true })).toEqual({ saved: false, reason: "team_has_it" });
     });
   });
 });
@@ -562,6 +654,18 @@ describe.skipIf(!client)("a text the receptionist doesn't answer", () => {
       await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "failed", reason: "generation_timeout" });
       expect(await shop.runs()).toMatchObject([{ outcome: "failed", reason: "generation_timeout", segments: null }]);
       expect(new Set((await shop.alerts()).map((alert) => alert.eventKey))).toEqual(new Set([`pausedSms:${shop.textId}`, `aiReplyFailed:${shop.textId}`]));
+      // Nothing was done for the customer: the receptionist answers their next text.
+      expect((await shop.conversation())?.state).toBe("ai_active");
+    });
+  });
+
+  it("hands the conversation to the team when the reply failed after the receptionist acted for the customer, and says so", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "failed", reason: "generation_failed", acted: true })).toBe(true);
+      expect(await shop.conversation()).toMatchObject({ state: "human_handoff", pausedBy: null, teamRequestedAt: null });
+      expect(await shop.alerts()).toEqual(expect.arrayContaining([todaysAlert(shop.textId), { eventKey: `aiReplyFailed:${shop.textId}`, subject: "The receptionist couldn't answer a text", body: expect.stringContaining("your team has the conversation") }]));
     });
   });
 });

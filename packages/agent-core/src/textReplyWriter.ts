@@ -114,6 +114,13 @@ export type TextReplyWriting = {
   trace: { instructions: string; input: string; steps: AiTraceStep[]; output?: string };
   /** The tools the model called, in order, for the job's log line. */
   toolNames: string[];
+  /**
+   * Whether the model called a tool that acts for the customer
+   * (TEXT_ACTING_TOOLS), even when the model failed after it: its reply goes
+   * out though a newer text came in, and a failed one hands the conversation
+   * to the team, since the receptionist can't read back what it did.
+   */
+  acted: boolean;
   finishReason?: string;
 };
 
@@ -132,6 +139,17 @@ export function createTextReplyWriter(environment: AgentModelEnvironment = proce
 }
 
 const toolNames = (steps: ReadonlyArray<StepResult<ToolSet>>): string[] => steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
+
+/**
+ * The tools on a text that change something for the customer: book, ask for
+ * or change an appointment, take a message, or send or share a package.
+ * Looking things up, and the text tools, which only note what the customer
+ * asked for, act on nothing. A call counts even when the tool refused, as
+ * the reply tells the customer what came of it.
+ */
+const TEXT_ACTING_TOOLS: ReadonlySet<string> = new Set(["bookAppointment", "requestAppointment", "rescheduleAppointment", "cancelAppointment", "requestAppointmentCancellation", "takeMessage", "sendInfoPackage", "shareInfoPackageLink"]);
+
+const actedIn = (names: ReadonlyArray<string>): boolean => names.some((name) => TEXT_ACTING_TOOLS.has(name));
 
 const turnLine = (turn: TextTurn): string => `${turn.role === "user" ? "Customer" : "Receptionist"}: ${turn.content}`;
 
@@ -193,17 +211,20 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
   const seesPictures = (input.pictures?.length ?? 0) > 0;
   const notes = [seesPictures ? TEXT_PICTURES_NOTE : "", input.hasMedia ? (readsPictures ? TEXT_UNSEEN_MEDIA_NOTE : TEXT_MEDIA_NOTE) : ""].filter(Boolean).join("\n\n");
   const agentInput = { model, context: { ...input.context, channel: "sms" as const, textReply, ...(infoPackages ? { infoPackages } : {}) }, ...(notes ? { extraInstructions: notes } : {}) };
-  const trace = { instructions: receptionistInstructions(agentInput), input: input.history.map(turnLine).join("\n") };
+  // The instructions are read inside the try: a snapshot they can't be built from is a failed reply too.
+  const trace = { instructions: "", input: input.history.map(turnLine).join("\n") };
   const finished: Array<StepResult<ToolSet>> = [];
   let failure: AgentFailure | undefined;
   let reason: "generation_failed" | "generation_timeout" | "empty_reply" = "generation_failed";
   try {
+    trace.instructions = receptionistInstructions(agentInput);
     const result = await createReceptionistAgent(agentInput).generate({
       messages: textMessages(input.history, input.pictures ?? []),
       abortSignal: AbortSignal.timeout(input.timeoutMs ?? TEXT_REPLY_TIMEOUT_MS),
       onStepEnd: (step) => { finished.push(step); },
     });
-    const common = { usage: describeAgentUsage(result.totalUsage, performance.now() - startedAt, environment), toolNames: toolNames(result.steps), finishReason: result.finishReason };
+    const called = toolNames(result.steps);
+    const common = { usage: describeAgentUsage(result.totalUsage, performance.now() - startedAt, environment), toolNames: called, acted: actedIn(called), finishReason: result.finishReason };
     const steps = toAiTraceSteps(result.steps);
     if (optOut) return { ...common, outcome: { kind: "opt_out", language: optOut }, trace: { ...trace, steps } };
     const known = new KnownWebAddresses(input.context.snapshot);
@@ -220,5 +241,6 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
   const outcome: TextReplyOutcome = optOut ? { kind: "opt_out", language: optOut }
     : passToTeam ? { kind: "reply", sms: toSmsText(""), passToTeam }
     : { kind: "failed", reason };
-  return { outcome, failure, usage: describeAgentUsage(undefined, performance.now() - startedAt, environment), trace: { ...trace, steps: toAiTraceSteps(finished) }, toolNames: toolNames(finished) };
+  const called = toolNames(finished);
+  return { outcome, failure, usage: describeAgentUsage(undefined, performance.now() - startedAt, environment), trace: { ...trace, steps: toAiTraceSteps(finished) }, toolNames: called, acted: actedIn(called) };
 }

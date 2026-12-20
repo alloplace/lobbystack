@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TextReplyWriter, TextReplyWriting } from "@lobbystack/agent-core";
 import type { JobEnvelope } from "@lobbystack/contracts";
-import { getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, type TextReplyWork } from "@lobbystack/domain";
+import { getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, queueOperatorAlert, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, unansweredTextAlert, type TextReplyWork } from "@lobbystack/domain";
 import { demoSnapshot, receptionistsAreListings } from "@lobbystack/shared";
 import { reportError } from "@lobbystack/telemetry/node";
 
@@ -19,6 +19,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   recordAssistantOptOut: vi.fn(async () => true),
   recordAiGenerationEvent: vi.fn(async () => "event"),
   recordAiTrace: vi.fn(async () => "trace"),
+  queueOperatorAlert: vi.fn(async () => []),
 }));
 vi.mock("@lobbystack/shared", async (importOriginal) => ({ ...await importOriginal<typeof import("@lobbystack/shared")>(), receptionistsAreListings: vi.fn(() => false) }));
 vi.mock("@lobbystack/telemetry/node", async (importOriginal) => ({ ...await importOriginal<typeof import("@lobbystack/telemetry/node")>(), reportError: vi.fn(async () => undefined) }));
@@ -72,12 +73,14 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
     textCode: null,
     pictures: [],
     unansweredFiles: 0,
+    inFlight: false,
+    seenReplies: [],
   };
 }
 
 const usage = { provider: "openai", model: "gpt-test", latencyMs: 2_400, inputTokens: 1_200, outputTokens: 40 };
 const trace = { instructions: "Answer texts.", input: "Customer: Are you open Saturday?", steps: [{ toolCalls: [], toolResults: [], text: "Yes, 9 to 1." }] };
-const answered: TextReplyWriting = { outcome: { kind: "reply", sms: { text: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", segments: 1, removedAddresses: 0, labeled: true, cut: false, links: 0 } }, usage, trace: { ...trace, output: "Maple Family Clinic's AI assistant: Yes, 9 to 1." }, toolNames: ["getBusinessHours"], finishReason: "stop" };
+const answered: TextReplyWriting = { outcome: { kind: "reply", sms: { text: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", segments: 1, removedAddresses: 0, labeled: true, cut: false, links: 0 } }, usage, trace: { ...trace, output: "Maple Family Clinic's AI assistant: Yes, 9 to 1." }, toolNames: ["getBusinessHours"], acted: false, finishReason: "stop" };
 
 function writer(writing: TextReplyWriting = answered): TextReplyWriter & { write: ReturnType<typeof vi.fn> } {
   return { modelId: { provider: "openai", model: "gpt-test" }, write: vi.fn(async () => writing) };
@@ -271,7 +274,7 @@ describe("sms.answer", () => {
 
   it("records a failed reply with the team's alerts, reports it and marks its generation event as an error", async () => {
     const failure = { category: "provider_unavailable" as const, error: new Error("Overloaded"), providerErrorStatus: 503 };
-    await handleJob(job(), { domain, textReplyWriter: writer({ outcome: { kind: "failed", reason: "generation_failed" }, failure, usage, trace, toolNames: [] }) });
+    await handleJob(job(), { domain, textReplyWriter: writer({ outcome: { kind: "failed", reason: "generation_failed" }, failure, usage, trace, toolNames: [], acted: false }) });
     expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "generation_failed" });
     expect(lines(warn)).toEqual([{ level: "warn", message: "text_reply.failed", ...ids, reason: "generation_failed", category: "provider_unavailable" }]);
     expect(reportError).toHaveBeenCalledWith(failure.error, expect.objectContaining({ operation: "text.reply", ...ids, category: "provider_unavailable", providerErrorStatus: 503 }));
@@ -297,6 +300,59 @@ describe("sms.answer", () => {
     await expect(handleJob(job(), { domain, textReplyWriter }, { isFinalAttempt: true })).rejects.toBe(outage);
     expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "job_failed" });
     expect(textReplyWriter.write).not.toHaveBeenCalled();
+  });
+
+  it("tells the team on the last try when the text can't even be read, as before replies", async () => {
+    const outage = new Error("connection terminated");
+    vi.mocked(loadTextReplyWork).mockRejectedValue(outage);
+    const textReplyWriter = writer();
+    await expect(handleJob(job(), { domain, textReplyWriter }, { isFinalAttempt: false })).rejects.toBe(outage);
+    expect(queueOperatorAlert).not.toHaveBeenCalled();
+    await expect(handleJob(job(), { domain, textReplyWriter }, { isFinalAttempt: true })).rejects.toBe(outage);
+    expect(queueOperatorAlert).toHaveBeenCalledExactlyOnceWith(domain, unansweredTextAlert(businessId, messageId));
+    expect(lines(warn)).toEqual([{ level: "warn", message: "text_reply.failed", businessId, messageId, reason: "job_failed" }]);
+    expect(textReplyWriter.write).not.toHaveBeenCalled();
+  });
+
+  it("records a failure and never tries again when writing the reply throws, since the model may have run", async () => {
+    const broken = new Error("The writer broke.");
+    const textReplyWriter = { modelId: { provider: "openai", model: "gpt-test" }, write: vi.fn(async () => { throw broken; }) };
+    await expect(handleJob(job(), { domain, textReplyWriter }, { isFinalAttempt: false })).resolves.toEqual({ status: "completed", entityId: messageId });
+    expect(textReplyWriter.write).toHaveBeenCalledOnce();
+    expect(saveTextReply).not.toHaveBeenCalled();
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "generation_failed" });
+    expect(reportError).toHaveBeenCalledWith(broken, { operation: "text.reply", ...ids, stage: "write_reply" });
+    expect(lines(warn)).toEqual([{ level: "warn", message: "text_reply.failed", ...ids, reason: "generation_failed" }]);
+  });
+
+  it("waits a few seconds while the reply to an older text of the conversation is still being written, never holding or writing meanwhile", async () => {
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ ...work(), inFlight: true });
+    const textReplyWriter = writer();
+    const before = Date.now();
+    const result = await runTextReplyJob({ domain, textReplyWriter }, job());
+    const after = Date.now();
+    expect(result).toEqual({ status: "deferred", entityId: messageId, retryAt: expect.any(Date) });
+    const retryAt = result.status === "deferred" ? result.retryAt.getTime() : 0;
+    expect(retryAt).toBeGreaterThanOrEqual(before + 3_000);
+    expect(retryAt).toBeLessThanOrEqual(after + 3_000);
+    expect(holdTextReplyUsage).not.toHaveBeenCalled();
+    expect(textReplyWriter.write).not.toHaveBeenCalled();
+    expect(recordQuietTextReply).not.toHaveBeenCalled();
+    expect(lines(info)).toEqual([{ level: "info", message: "text_reply.waiting", ...ids }]);
+  });
+
+  it("saves the reply with whether its tools acted, and with the replies the receptionist read after the texts they answered", async () => {
+    const seen = randomUUID();
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ ...work(), seenReplies: [seen] });
+    await handleJob(job(), { domain, textReplyWriter: writer({ ...answered, toolNames: ["findAvailability", "bookAppointment"], acted: true }) });
+    expect(saveTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, body: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", segments: 1, passToTeam: undefined, acted: true, seen: [seen] });
+  });
+
+  it("hands the conversation to the team when the reply failed after its tools acted, as the receptionist can't read back what it did", async () => {
+    const failure = { category: "provider_unavailable" as const, error: new Error("Overloaded"), providerErrorStatus: 503 };
+    await handleJob(job(), { domain, textReplyWriter: writer({ outcome: { kind: "failed", reason: "generation_failed" }, failure, usage, trace, toolNames: ["bookAppointment"], acted: true }) });
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "generation_failed", acted: true });
+    expect(lines(warn)).toEqual([{ level: "warn", message: "text_reply.failed", ...ids, reason: "generation_failed", category: "provider_unavailable", acted: true }]);
   });
 
   it("never runs the model twice: a save that keeps failing is retried in the job, then reported, and the team still hears of the text", async () => {

@@ -282,9 +282,13 @@ export async function appendMessage(
     }
     if (input.operatorAlert) await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKey: `${input.operatorAlert.eventKind}:${id}`, ...input.operatorAlert });
     // A team member who writes in a website chat, or in a text conversation
-    // the receptionist may answer, takes it over, so the AI stops answering alongside them.
-    const takesOver = fromTeam && (input.channel === "web_chat" || (input.channel === "sms" && await textRepliesOnInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId })));
-    const takeOver = takesOver ? await takeOverChatInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, userId: input.userId! }) : null;
+    // the receptionist may answer, takes it over, so the AI stops answering
+    // alongside them. In any text conversation, they answer a customer
+    // waiting for a person, replies off too, so the conversation can come
+    // back to the receptionist once they're quiet (teamHandBack.ts).
+    const takesOver = fromTeam && (input.channel === "web_chat" || input.channel === "sms");
+    const pauseAi = input.channel === "web_chat" || (takesOver && await textRepliesOnInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId }));
+    const takeOver = takesOver ? await takeOverChatInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, userId: input.userId!, pauseAi }) : null;
     return { messageId: id, takeOver };
   });
   if (takeOver) await recordTakeOver(context, { businessId: input.businessId, conversationId: input.conversationId, channel: input.channel, ...takeOver });
@@ -296,13 +300,14 @@ type ChatTakeOver = { pausedAi: boolean; waitedMs: number | null };
 
 /**
  * Hands a chat to the team member who writes in it: the AI stops answering,
- * and a visitor waiting for a person has someone. Null when a team member
- * already has it.
+ * and a visitor waiting for a person has someone. Without pauseAi, as in a
+ * text conversation while replies are off, only a customer waiting for a
+ * person is answered. Null when nothing changed.
  */
-async function takeOverChatInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; userId: string }): Promise<ChatTakeOver | null> {
+async function takeOverChatInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; userId: string; pauseAi: boolean }): Promise<ChatTakeOver | null> {
   const [current] = await tx.select({ automationState: conversations.automationState, teamRequestedAt: conversations.teamRequestedAt }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1).for("update");
   if (!current) return null;
-  const pausedAi = current.automationState === "ai_active";
+  const pausedAi = input.pauseAi && current.automationState === "ai_active";
   if (!pausedAi && !current.teamRequestedAt) return null;
   const now = new Date();
   await tx.update(conversations).set({ automationState: "human_handoff", automationPausedAt: now, automationPausedByUserId: input.userId, teamRequestedAt: null, updatedAt: now }).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId)));
