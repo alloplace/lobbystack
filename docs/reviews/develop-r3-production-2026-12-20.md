@@ -8,7 +8,7 @@ Go. Nothing `develop/r3` adds slows a call, a chat, a text or a page enough for 
 
 Three things to settle, none of them a performance problem:
 
-1. **The address in appointment texts.** Every appointment text gains the business's address and phone on deploy ([SMS](../features/sms.md#put-the-address-and-phone-in-appointment-texts)). With no mailing address saved, the address comes from the business page even when the page is unpublished, so a home address typed there would go out. The question is in the [open items](../project/open-items.md#decide-these).
+1. **The address in appointment texts.** Every appointment text gains the business's address and phone on deploy ([SMS](../features/sms.md#put-the-address-and-phone-in-appointment-texts)). With no mailing address saved, the address comes from the business page even when the page is unpublished, so a home address typed there would go out. The maintainer chose the same day to keep it and to add a mailing address field outside packages later ([decisions](../project/decisions.md#choose-what-to-build)).
 2. **RealInfoBot.** `ca.realinfobot.com` should take this only once its listings have addresses and `BRAND_REQUIRED=true` is set on its admin and worker.
 3. **AI text replies at volume.** They share the worker's default queue with live dashboard updates and alerts. That is fine for a few businesses; they need a queue of their own before many businesses switch **Answer texts** on.
 
@@ -114,7 +114,7 @@ Seven of the eleven decisions behind `develop/r3` hold up for production as buil
 | Only the business's own Canadian local number answers texts | Keep | It keeps the first launch to Canadian rules; US and toll-free numbers need their own carrier registration first. |
 | One reply job per text, an earlier reply first | Keep | 80 texts at once finished in 0.48 s with no deadlocks, and the wait holds no worker slot. |
 | Replies run on the worker's default queue | Change before volume | Fine for a few businesses ([background work](#know-the-background-work)). |
-| The address and phone in appointment texts, chosen on 2026-12-20 | Decide | Canada's anti-spam law asks commercial texts for the sender's mailing address. With no mailing address saved, the business page's address is used even when the page is unpublished, and only businesses with packages on can save a post office box instead. |
+| The address and phone in appointment texts, chosen on 2026-12-20 | Decide | Canada's anti-spam law asks commercial texts for the sender's mailing address. With no mailing address saved, the business page's address is used even when the page is unpublished, and only businesses with packages on can save a post office box instead. The maintainer kept it on 2026-12-20, with a mailing address field to come. |
 | Each receptionist gets its own stored view of the business | Keep | Calls and chats read less (7 ms to 2 ms); only businesses with hundreds of listings refresh slower. |
 | Locations are always on, with no switch | Check first | Fine for AlloPlace. On RealInfoBot the business page shows the default listing's address, **Edit details** needs a listing address, and creating a receptionist through the API needs a location ([`develop/locations` review](develop-locations-2026-12-19.md)). |
 | The opt-out words and the team alerts' opt-out are always on | Keep | Production ignores REVOKE, OPT OUT and ARRÊT today. |
@@ -123,7 +123,7 @@ Seven of the eleven decisions behind `develop/r3` hold up for production as buil
 ## Deploy it
 
 1. Run the checks the [open items](../project/open-items.md#test-these) list for each feature `develop/r3` brings, the voice eval on a real model first: `pnpm voice:eval --scenario locations --scenario listings --scenario receptionist-hours`, with the scenarios the items name for typing and web links during a call. Run `pnpm text:eval` too before any business answers texts ([testing replies](../features/sms-replies-testing.md)).
-2. Settle the address question in the [open items](../project/open-items.md#decide-these).
+2. Nothing to settle on the address: the line stays as built, as the maintainer chose on 2026-12-20.
 3. Merge `develop/r3` into `releases/r3` by pull request and read its push run.
 4. Rehearse on a test deployment: build `66ca6da5` there, watch the migrate, then drill a Railway rollback and deploy again.
 5. Take a locked manual backup of the production database, and pick a quiet hour.
@@ -148,7 +148,7 @@ A rollback is a Railway rollback of the admin and worker to the previous deploym
 None of these blocks the deploy; each is in the [open items](../project/open-items.md).
 
 1. Give `sms.answer` its own worker queue before many businesses answer texts: a queue name, its worker and a test.
-2. Settle the address line for businesses without a mailing address: a mailing address field outside packages, and a note under the address fields that appointment texts show it.
+2. Add the mailing address field outside packages, with a note under the address fields that appointment texts show it, as the maintainer chose on 2026-12-20.
 3. Prune old `text_reply_runs` rows; nothing deletes them today.
 4. Make the **Messages** list fast for businesses with tens of thousands of conversations; it was slow before `develop/r3`.
 5. Answer the other concerns of the [code review of `develop/sms`](sms-replies-code-review-2026-12-20.md#know-the-concerns), such as guidance for emergencies and opt-outs written in plain words, which rest on the model.
