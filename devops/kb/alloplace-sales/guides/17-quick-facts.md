@@ -43,7 +43,7 @@ Also asked as: countries, available in the US, USA, Canada, UK, Australia, where
 | Phone numbers | 0 | 1 | 1 | 1 |
 | Receptionists | 1 | 1 | 5 | 1 |
 | Website chats | 5 a month | 50, then free | 200, then free | 150 to 600 per pack |
-| Knowledge | 1 MB | 5 MB | 20 MB | 20 MB |
+| Knowledge | 1 MB | 25 MB | 50 MB | 20 MB |
 
 Enterprise has custom limits, several numbers and up to 50 receptionists. A call lasts up to 30 minutes. One account can own up to 10 businesses.
 

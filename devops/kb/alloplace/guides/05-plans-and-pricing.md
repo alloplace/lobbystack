@@ -38,7 +38,7 @@ Starter is CA$37 a month, or CA$370 a year. Each month it includes:
 - 20 call transfer attempts, then CA$0.02 each;
 - 50 alert text segments, then CA$0.02 each;
 - 50 website chats, and chats past that keep working at no charge;
-- 1 local phone number, 1 receptionist and 5 MB of knowledge;
+- 1 local phone number, 1 receptionist and 25 MB of knowledge;
 - email support.
 
 Recordings and transcripts are kept for 90 days, and messages and follow-ups for 365 days. Starter fits a small business that wants every call picked up.
@@ -51,7 +51,7 @@ Pro is CA$87 a month, or CA$870 a year. Each month it includes:
 - 100 call transfer attempts, then CA$0.02 each;
 - 200 alert text segments, then CA$0.02 each;
 - 200 website chats, and chats past that keep working at no charge;
-- 1 local phone number, up to 5 receptionists and 20 MB of knowledge;
+- 1 local phone number, up to 5 receptionists and 50 MB of knowledge;
 - priority email support.
 
 Pro fits a busier phone, a business that wants AlloPlace on every call, or one that needs several receptionists, such as one per location or department.

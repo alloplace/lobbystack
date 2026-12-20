@@ -6,6 +6,12 @@ To add a row, put the pull request under its merge date with its title, any migr
 
 [History](history.md) covers what came before, including fork PRs #2 to #4.
 
+### 2026-12-08
+
+| PR | What changed | Migrations | Merge | More |
+| --- | --- | --- | --- | --- |
+| [#298](https://github.com/devresponse/lobbystack/pull/298) | Raise AlloPlace's knowledge storage to 25 MB on Starter and 50 MB on Pro |  | `6a227a0` | [docs](../billing/README.md#know-the-plans) |
+
 ### 2026-11-04
 
 | PR | What changed | Migrations | Merge | More |

@@ -193,7 +193,7 @@ export const BRANDS: Record<string, BrandDefinition> = {
 
 /** The SHA-256 of each brand's normalized billing.json, which a catalog apply compares with the file it is sent. */
 export const BILLING_PROFILE_HASHES: Record<string, string> = {
-  "alloplace": "1f1a1522b709942a79cb69dd66e752b27e9009b0e7e07f901ec823bb4a056680",
+  "alloplace": "b3e60bf15ccdb3ccb90c8b6d3ff0449ca446ea16e7939e968fe1d9c2a80efc98",
   "realinfobot": "f00e649e0b5b7ba838530d7dfbb0ae071eae099b6bfd37c0087658619529260f"
 };
 
@@ -229,7 +229,7 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "sms_seg": 50,
       "calls_out": 20,
       "chat_units": 50,
-      "kb_bytes": 5242880,
+      "kb_bytes": 26214400,
       "numbers": 1,
       "receptionists": 1,
       "voice_rate": 20,
@@ -260,7 +260,7 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "sms_seg": 200,
       "calls_out": 100,
       "chat_units": 200,
-      "kb_bytes": 20971520,
+      "kb_bytes": 52428800,
       "numbers": 1,
       "receptionists": 5,
       "voice_rate": 18,
