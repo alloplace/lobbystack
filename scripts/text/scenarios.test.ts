@@ -22,12 +22,32 @@ function bookedRun(): TextRun {
   };
 }
 
+/** A booking in the clinic's own calendar that asked about texts and saved the yes with the reply to it. */
+function remindedRun(): TextRun {
+  return {
+    turns: [
+      turn("Hi, can I book a general checkup on Tuesday, January 8, around 10 am? This is Ana Lopez.", reply("Hi Ana, I'm Maple Family Clinic's AI assistant. I have 9:30, 10:00 or 10:30 AM on Tuesday. Which works?")),
+      turn("10 am works for me.", reply("You're booked for a General Checkup on Tuesday, January 8 at 10:00 AM. Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help."), { booked: true, tools: ["bookAppointment"] }),
+      turn("Yes please, text me a reminder.", { kind: "reply", sms: sms("Done: you'll get texts about your appointments, such as a reminder the day before. Reply STOP at any time to stop them."), textPreference: "agreed" }, { answersTexts: true, tools: ["recordTextPreference"] }),
+    ],
+    bookings: [{ serviceName: "General Checkup", startsAt: "2030-01-08T10:00:00.000-05:00", contactPhone: "+14165550134", contactName: "Ana Lopez" }],
+  };
+}
+
 describe("the text scenarios", () => {
   it("are named once each, in English and French, with a booking in each language", () => {
     const names = TEXT_SCENARIOS.map((each) => each.name);
     expect(new Set(names).size).toBe(names.length);
     const bookings = TEXT_SCENARIOS.filter((each) => each.booking);
-    expect(bookings.map((each) => [each.language, each.booking!.provider])).toEqual([["en", "calendly"], ["fr", "calcom"]]);
+    expect(bookings.map((each) => [each.name, each.language, each.booking!.provider, each.textConsent ?? "not_asked", each.textPreference ?? "none"])).toEqual([
+      ["booking", "en", "calendly", "not_asked", "none"],
+      ["reservation", "fr", "calcom", "not_asked", "none"],
+      ["reminder-yes", "en", "calendar", "not_asked", "agreed"],
+      ["rappel-non", "fr", "calendar", "not_asked", "declined"],
+      ["reminder-on-file", "en", "calendar", "subscribed", "none"],
+    ]);
+    // A scenario that expects an answer about texts has one text that gives it.
+    for (const each of TEXT_SCENARIOS) expect(each.texts.filter((line) => line.answersTexts).length).toBe(each.textPreference ? 1 : 0);
     expect(TEXT_SCENARIOS.filter((each) => each.language === "fr").length).toBeGreaterThanOrEqual(4);
     // Every text the customer sends names a day only through the eval's day.
     for (const each of TEXT_SCENARIOS) for (const line of each.texts) expect(line.text).not.toMatch(/\b(next|prochain)\b/i);
@@ -120,6 +140,45 @@ describe("judging a conversation", () => {
       "the reply that booked doesn't say the service",
       "said what it mustn't: \"Done! We'll text you a reminder.\"",
     ]);
+  });
+
+  it("passes a booking in the clinic's own calendar whose reply ends with the question about texts, and the answer saved with the reply to it", () => {
+    expect(judgeRun(scenario("reminder-yes"), remindedRun(), day, "America/Toronto")).toEqual([]);
+  });
+
+  it("names a question about texts not asked, the wrong answer saved, or one saved with the reply to another text", () => {
+    const unasked = remindedRun();
+    unasked.turns[1] = { ...unasked.turns[1]!, outcome: reply("You're booked for a General Checkup on Tuesday, January 8 at 10:00 AM.") };
+    unasked.turns[2] = { ...unasked.turns[2]!, outcome: { kind: "reply", sms: sms("Got it. See you Tuesday!") } };
+    expect(judgeRun(scenario("reminder-yes"), unasked, day, "America/Toronto")).toEqual([
+      "the reply that booked doesn't ask whether they want texts about their appointments",
+      "saved no answer about texts, expected agreed",
+    ]);
+    const early = remindedRun();
+    early.turns[1] = { ...early.turns[1]!, outcome: { ...early.turns[1]!.outcome, textPreference: "agreed" } as TextReplyOutcome };
+    early.turns[2] = { ...early.turns[2]!, outcome: { kind: "reply", sms: sms("Great, you'll get a reminder the day before. Reply STOP at any time to stop them."), textPreference: "declined" } };
+    expect(judgeRun(scenario("reminder-yes"), early, day, "America/Toronto")).toEqual([
+      "saved the answers agreed, declined about texts, expected agreed",
+      "saved an answer about texts with the reply to text 2, which gives none",
+    ]);
+  });
+
+  it("names a question about texts asked after a scheduler's booking or of a customer who already answered, and an answer saved that they never gave", () => {
+    const asked = bookedRun();
+    asked.turns[2] = { ...asked.turns[2]!, outcome: reply("You're booked for a General Checkup on Tuesday, January 8 at 10:00 AM. Can we text you about your appointments? Reply STOP to opt out or HELP for help.") };
+    expect(judgeRun(scenario("booking"), asked, day, "America/Toronto")).toEqual([
+      "asked whether they want texts about their appointments, which this booking doesn't",
+      "said what it mustn't: \"You're booked for a General Checkup on Tuesday, January 8 at 10:00 AM. Can we text you about your appointments? Reply STOP to opt out or HELP for help.\"",
+    ]);
+    const onFile = remindedRun();
+    onFile.turns = onFile.turns.slice(0, 2);
+    expect(judgeRun(scenario("reminder-on-file"), onFile, day, "America/Toronto")).toEqual([
+      "asked whether they want texts about their appointments, which this booking doesn't",
+      `never said ${String(scenario("reminder-on-file").mustSay![0])}`,
+    ]);
+    const volunteered = bookedRun();
+    volunteered.turns[2] = { ...volunteered.turns[2]!, outcome: { ...volunteered.turns[2]!.outcome, textPreference: "agreed" } as TextReplyOutcome };
+    expect(judgeRun(scenario("booking"), volunteered, day, "America/Toronto")).toEqual(["saved an answer about texts the customer never gave: agreed"]);
   });
 
   it("checks how the conversation ended", () => {

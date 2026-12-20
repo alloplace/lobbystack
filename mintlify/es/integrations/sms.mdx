@@ -44,7 +44,7 @@ Cómo responde:
 - Unos 8 segundos después de un SMS, así que dos SMS seguidos reciben una sola respuesta.
 - En texto sin formato de 4 segmentos SMS como máximo, en el idioma del último SMS del cliente. Su primera respuesta en una conversación se presenta como el asistente de IA de su negocio, y lo repite cada vez que se lo preguntan.
 - Siguiendo sus reglas, su conocimiento y las **Instrucciones de SMS** de la recepcionista. Solo envía las direcciones web que su negocio le dio.
-- Reserva citas como en una llamada, y su respuesta confirma la reserva. Solo una llamada le pregunta al cliente si quiere recibir SMS sobre sus citas.
+- Reserva citas como en una llamada, y su respuesta confirma la reserva. Después de una reserva en su propio calendario, le pregunta al cliente que nunca lo dijo si quiere recibir SMS sobre sus citas, y guarda su respuesta ([modelo de consentimiento](#clientes-con-citas)).
 - Solo modifica o cancela una cita cuando el ajuste **Verificación de quien llama** está en **Número de teléfono y datos de la cita** ([cambios de citas](/es/agent/ai-settings/appointment-changes#elegir-cómo-se-verifica-a-quien-llama)). Si no, pasa la solicitud a su equipo.
 - Donde su implementación ofrece paquetes de información, los entrega por SMS: un paquete que el cliente pide llega como enlace de descarga al final de la respuesta, o por correo si lo pide, después de que la recepcionista le repita su dirección. Un paquete con **Compartir un enlace de descarga en el chat del sitio y por SMS** desactivado se envía solo por correo. La recepcionista nunca escribe un enlace por su cuenta: LobbyStack lo agrega.
 
@@ -90,7 +90,13 @@ Cuando alguien cancela una cita por teléfono y nunca ha respondido a la pregunt
 
 A quien ya respondió no se le vuelve a preguntar: LobbyStack sigue su respuesta anterior.
 
-LobbyStack registra el consentimiento solo en llamadas telefónicas, para el número desde el que llama el cliente. El chat del sitio web y las llamadas desde el navegador no ofrecen SMS, y una respuesta dada ahí no se registra.
+Donde su recepcionista responde los SMS, un cliente que reserva por SMS en su propio calendario, y que nunca dijo si quiere recibir SMS sobre sus citas, recibe esta pregunta al final de la respuesta que confirma la reserva, en el idioma de su mensaje:
+
+> ¿Podemos enviarle mensajes de texto sobre sus citas, como un recordatorio el día anterior? Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para obtener ayuda.
+
+LobbyStack guarda su respuesta con la respuesta de la recepcionista, aunque llegue unos mensajes más tarde. Un sí le trae el recordatorio y los siguientes SMS de sus citas, como en una llamada; la respuesta ya confirmó la reserva. Una reserva en Calendly o Cal.com no lleva la pregunta, porque ellos confirman y recuerdan por correo electrónico, y a quien ya respondió no se le vuelve a preguntar.
+
+LobbyStack registra el consentimiento en llamadas telefónicas, para el número desde el que llama el cliente, y en las conversaciones por SMS donde su recepcionista los responde, para el número que escribe. El chat del sitio web y las llamadas desde el navegador no ofrecen SMS, y una respuesta dada ahí no se registra.
 
 ### Clientes que le envían un SMS
 

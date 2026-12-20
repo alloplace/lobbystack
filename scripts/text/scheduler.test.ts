@@ -56,6 +56,24 @@ describe("the text eval's stand-in scheduler", () => {
     await expect(hooks.findCallBooking({ businessId: demoSnapshot.businessId, callId: "call_1", serviceName: "General Checkup", startsAt: tenAm })).resolves.toBeUndefined();
   });
 
+  it("books in the business's own calendar without an email address, saying nothing of a scheduler or of its emails", async () => {
+    const { hooks, bookings } = standInScheduler(demoSnapshot, "calendar", () => now);
+    await expect(hooks.findOpenings({ ...day, preferredHour24: 10, preferredMinute: 0 })).resolves.toEqual({
+      ok: true,
+      serviceName: "General Checkup",
+      date: "2030-01-08",
+      timezone: "America/Toronto",
+      openings: [
+        { startsAt: "2030-01-08T14:30:00.000Z", displayTime: "Tuesday Jan 8, 9:30 AM" },
+        { startsAt: "2030-01-08T15:00:00.000Z", displayTime: "Tuesday Jan 8, 10:00 AM" },
+        { startsAt: "2030-01-08T15:30:00.000Z", displayTime: "Tuesday Jan 8, 10:30 AM" },
+      ],
+    });
+    await expect(hooks.bookForCaller(ana)).resolves.toEqual({ ok: true, appointmentId: "apt_eval_1", serviceName: "General Checkup", startsAt: tenAm });
+    expect(bookings).toEqual([{ serviceName: "General Checkup", startsAt: tenAm, contactPhone: "+14165550134", contactName: "Ana Lopez" }]);
+    await expect(hooks.bookForCaller({ ...ana, contactPhone: "+14165550199" })).resolves.toEqual({ ok: false, reason: "That time is no longer available.", unavailableReason: "taken" });
+  });
+
   it("reads a moment's date and time in the business's timezone", () => {
     expect(localDateTime("2030-01-08T15:00:00.000Z", "America/Toronto")).toEqual({ date: "2030-01-08", time: "10:00" });
     expect(localDateTime("2030-01-08T03:30:00.000Z", "America/Toronto")).toEqual({ date: "2030-01-07", time: "22:30" });

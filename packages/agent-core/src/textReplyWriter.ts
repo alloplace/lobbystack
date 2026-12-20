@@ -1,4 +1,4 @@
-import type { AiTraceStep } from "@lobbystack/domain";
+import type { AiTraceStep, SmsConsentOnFile } from "@lobbystack/domain";
 import { normalizeInterfaceLocale, type AiUsage } from "@lobbystack/shared";
 import type { LanguageModel, StepResult, ToolSet } from "ai";
 
@@ -52,14 +52,25 @@ export type TextReplyWritingInput = {
   packageLinkUrl?: ((token: string) => string) | undefined;
   /** Sends and shares in place of the domain, as the text eval's stand-ins do. */
   infoPackages?: Pick<InfoPackageHooks, "send" | "share"> | undefined;
+  /**
+   * The customer's answer on file about texts about their appointments, as
+   * the reply job read it: a booking's reply asks while it's not_asked, and
+   * the outcome carries a new answer. Left out, nothing is asked.
+   */
+  textConsent?: SmsConsentOnFile | undefined;
   /** TEXT_REPLY_TIMEOUT_MS unless set. */
   timeoutMs?: number;
 };
 
 /** What came of a text's reply. */
 export type TextReplyOutcome =
-  /** A reply to send, cleaned. Its text is empty only when the customer asked for a person and the model wrote nothing: the team takes over without a reply. */
-  | { kind: "reply"; sms: SmsText; passToTeam?: { reason?: string } }
+  /**
+   * A reply to send, cleaned. Its text is empty only when the customer asked
+   * for a person and the model wrote nothing: the team takes over without a
+   * reply. textPreference: the customer's answer about texts about their
+   * appointments, which the job saves with the reply.
+   */
+  | { kind: "reply"; sms: SmsText; passToTeam?: { reason?: string }; textPreference?: "agreed" | "declined" }
   /** The customer asked not to get texts any more: the job opts them out and sends the confirmation in this language instead of a reply. */
   | { kind: "opt_out"; language: "en" | "fr" }
   /** No reply: the model failed, ran out of time, or wrote nothing to send. */
@@ -122,10 +133,12 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
   const startedAt = performance.now();
   let optOut: "en" | "fr" | undefined;
   let passToTeam: { reason?: string } | undefined;
+  let textPreference: "agreed" | "declined" | undefined;
   const textReply: TextReplyHooks = {
     firstReply: input.firstReply,
     optOut: (language) => { optOut ??= language; },
     passToTeam: (reason) => { passToTeam = reason ? { reason } : {}; },
+    ...(input.textConsent ? { textConsent: input.textConsent, textPreference: (answer: "agreed" | "declined") => { textPreference = answer; } } : {}),
   };
   const links: TextPackageLink[] = [];
   const infoPackages = textPackageHooks(input, links);
@@ -147,7 +160,7 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     for (const step of result.steps) for (const toolResult of step.toolResults) known.addToolResult(toolResult.output);
     const locale = normalizeInterfaceLocale(input.context.snapshot.defaultLocale) ?? "en";
     const sms = toSmsText(result.text, { known, links, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}) });
-    if (sms.text || passToTeam) return { ...common, outcome: { kind: "reply", sms, ...(passToTeam ? { passToTeam } : {}) }, trace: { ...trace, steps, output: sms.text } };
+    if (sms.text || passToTeam) return { ...common, outcome: { kind: "reply", sms, ...(passToTeam ? { passToTeam } : {}), ...(textPreference ? { textPreference } : {}) }, trace: { ...trace, steps, output: sms.text } };
     return { ...common, outcome: { kind: "failed", reason: "empty_reply" }, failure: describeAgentFailure(new EmptyReplyError(result.finishReason)), trace: { ...trace, steps } };
   } catch (cause) {
     failure = describeAgentFailure(cause);

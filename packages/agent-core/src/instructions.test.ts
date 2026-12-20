@@ -1,4 +1,4 @@
-import { countKnowledgeTokens, snapshotForReceptionist } from "@lobbystack/domain";
+import { countKnowledgeTokens, snapshotForReceptionist, type SmsConsentOnFile } from "@lobbystack/domain";
 import { demoSnapshot, type BusinessContextSnapshot, type SnapshotReceptionist } from "@lobbystack/shared";
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
@@ -1060,7 +1060,7 @@ describe("a receptionist's own opening hours", () => {
 
 describe("a text conversation", () => {
   const callerPhone = "+14165550134";
-  const texting = (snapshot: BusinessContextSnapshot = demoSnapshot, options: { firstReply?: boolean; liveChat?: boolean } = {}) => buildAgentInstructions(snapshot, "sms", { callerPhone, ...options });
+  const texting = (snapshot: BusinessContextSnapshot = demoSnapshot, options: { firstReply?: boolean; liveChat?: boolean; textConsent?: SmsConsentOnFile } = {}) => buildAgentInstructions(snapshot, "sms", { callerPhone, ...options });
 
   it("gets the written rules and the business's SMS instructions, never a chat's or a call's", () => {
     const instructions = texting({ ...demoSnapshot, smsInstructions: "Sign every text with the clinic's name.", chatInstructions: "Chat-only rule.", voiceInstructions: "Voice-only rule." });
@@ -1090,6 +1090,43 @@ describe("a text conversation", () => {
     expect(instructions).toContain("Once bookAppointment says the appointment is booked, confirm it in your reply with its day, time and service.");
     expect(instructions).toContain("Once cancelAppointment or rescheduleAppointment says the change is made, confirm it in your reply.");
     expect(instructions).toContain("or the caller isn't texting from the number it was booked with");
+  });
+
+  it("asks after a booking whether the customer wants texts about their appointments, with the opt-out words, and saves the answer", () => {
+    const instructions = texting(demoSnapshot, { textConsent: "not_asked" });
+    expect(instructions).toContain("Once bookAppointment says the appointment is booked, confirm it in your reply with its day, time and service.");
+    expect(instructions).toContain("\"Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help.\"");
+    expect(instructions).toContain("keep STOP and HELP in English");
+    expect(instructions).toContain("Whenever the customer says whether they want texts about their appointments, save their answer with recordTextPreference");
+    expect(instructions).not.toContain("Don't offer or promise separate confirmation or reminder texts.");
+  });
+
+  it("tells a customer who agreed that a confirmation text comes, and promises nothing to one who said no", () => {
+    const agreed = texting(demoSnapshot, { textConsent: "subscribed" });
+    expect(agreed).toContain("they'll also get a confirmation text");
+    expect(agreed).not.toContain("Can we text you about your appointments");
+    for (const textConsent of ["declined", "opted_out"] as const) {
+      const said = texting(demoSnapshot, { textConsent });
+      expect(said).toContain("Don't offer or promise separate confirmation or reminder texts.");
+      expect(said).not.toContain("Can we text you about your appointments");
+    }
+    // A customer can change their mind, but only START undoes an opt-out.
+    expect(texting(demoSnapshot, { textConsent: "declined" })).toContain("save their answer with recordTextPreference");
+    expect(texting(demoSnapshot, { textConsent: "opted_out" })).not.toContain("recordTextPreference");
+  });
+
+  it("asks nothing where the business can't text the number or doesn't book, or without the answer on file", () => {
+    const tollFree = { ...demoSnapshot, contactChannels: { smsNumber: "+18445550100" } };
+    for (const instructions of [
+      texting(),
+      buildAgentInstructions(tollFree, "sms", { callerPhone: "+381695021111", textConsent: "not_asked" }),
+      texting({ ...demoSnapshot, bookingMode: "off" }, { textConsent: "not_asked" }),
+      buildAgentInstructions(demoSnapshot, "sms", { callerPhone, intakeOnly: true, textConsent: "not_asked" }),
+    ]) {
+      expect(instructions).not.toContain("Can we text you about your appointments");
+      expect(instructions).not.toContain("recordTextPreference");
+    }
+    expect(texting()).toContain("Don't offer or promise separate confirmation or reminder texts.");
   });
 
   it("passes a cancellation to the team where the business asks for a code a text can't check", () => {

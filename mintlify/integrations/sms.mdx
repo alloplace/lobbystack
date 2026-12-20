@@ -44,7 +44,7 @@ How it answers:
 - About 8 seconds after a text, so two texts in a row get one reply.
 - In plain text of at most 4 SMS segments, in the language of the customer's latest text. Its first reply in a conversation says it's your business's AI assistant, and it says so again whenever asked.
 - With your rules, your knowledge and the receptionist's **SMS instructions**. It sends only the web addresses your business gave it.
-- It books appointments as on a call, and its reply confirms the booking. Only a call asks whether the customer wants appointment texts.
+- It books appointments as on a call, and its reply confirms the booking. After a booking in your own calendar, it asks a customer who never said whether they want texts about their appointments, and saves their answer ([consent model](#appointment-customers)).
 - It changes or cancels an appointment only when **Caller verification** is **Phone number and booking details** ([appointment changes](/agent/ai-settings/appointment-changes#choose-how-callers-are-verified)). Otherwise it passes the request to your team.
 - Where your deployment offers info packages, it gives them by text: a package the customer asks for comes as its download link at the end of the reply, or by email when they ask for one, once the receptionist has repeated their address back. A package whose **Share a download link in website chats and texts** is off goes by email only. The receptionist never writes a link itself: LobbyStack adds it.
 
@@ -90,7 +90,13 @@ When a caller cancels an appointment and hasn't answered the question before, th
 
 A caller who already answered isn't asked again: LobbyStack follows their earlier answer.
 
-LobbyStack records consent only on phone calls, for the number the customer calls from. Website chat and browser calls don't offer texts, and an answer given there isn't recorded.
+Where your receptionist answers texts, a customer who books by text in your own calendar, and never said whether they want texts about their appointments, gets this question at the end of the reply that confirms the booking, in the language of their text:
+
+> Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help.
+
+LobbyStack saves their answer with the receptionist's reply to it, even when it comes a few texts later. A yes brings the reminder and later appointment texts, as on a call; the reply already confirmed the booking. A booking in Calendly or Cal.com gets no question, since they confirm and remind by email, and a customer who already answered isn't asked again.
+
+LobbyStack records consent on phone calls, for the number the customer calls from, and in text conversations where your receptionist answers texts, for the number texting. Website chat and browser calls don't offer texts, and an answer given there isn't recorded.
 
 ### Customers who text you
 

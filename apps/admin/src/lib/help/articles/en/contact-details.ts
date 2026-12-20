@@ -60,7 +60,7 @@ const article: HelpArticle = {
       fields: [
         { name: "Status", description: "**Subscribed** means the contact agreed to texts, such as appointment reminders. **Declined** means they were asked and said no. **Opted out** means they texted STOP or another opt-out word on its own, such as UNSUBSCRIBE, CANCEL or ARRÊT, the French STOP. A dash means they were never asked." },
         { name: "Last updated", description: "When the status was last recorded." },
-        { name: "Source", description: "A short code for what set the status, such as a booking, an answer given on a call, or a keyword like STOP that the contact texted." },
+        { name: "Source", description: "A short code for what set the status, such as a booking, an answer given on a call, an answer given by text where your receptionist answers texts, or a keyword like STOP that the contact texted." },
       ],
     },
     {

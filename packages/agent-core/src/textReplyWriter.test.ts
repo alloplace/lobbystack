@@ -136,6 +136,25 @@ describe("writeTextReply", () => {
   });
 
   // The text eval books a scenario's scheduler this way (scripts/text/scheduler.ts).
+  it("asks about texts after a booking while the answer on file is not_asked, and carries the customer's answer to the job", async () => {
+    const { model, calls } = scriptedModel([toolCall("recordTextPreference", { answer: "agreed" }), reply("Done: we'll text you about your appointments. Reply STOP at any time to stop them.")]);
+    const writing = await writeTextReply(model, input({ firstReply: false, textConsent: "not_asked" }));
+    expect(calls[0]!.tools?.map((tool) => tool.name)).toContain("recordTextPreference");
+    expect(writing.trace.instructions).toContain("Can we text you about your appointments, such as a reminder the day before?");
+    expect(writing.outcome).toMatchObject({ kind: "reply", textPreference: "agreed", sms: { text: "Done: we'll text you about your appointments. Reply STOP at any time to stop them." } });
+
+    // Without the answer on file, as before: no question and no tool.
+    const without = scriptedModel([reply("You're booked.")]);
+    const plain = await writeTextReply(without.model, input({ firstReply: false }));
+    expect(without.calls[0]!.tools?.map((tool) => tool.name)).not.toContain("recordTextPreference");
+    expect(plain.outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text: "You're booked." }) });
+  });
+
+  it("drops the answer when the customer opts out instead", async () => {
+    const { model } = scriptedModel([toolCall("recordTextPreference", { answer: "agreed" }), toolCall("optOutOfTexts", {}), reply("")]);
+    expect((await writeTextReply(model, input({ textConsent: "not_asked" }))).outcome).toEqual({ kind: "opt_out", language: "en" });
+  });
+
   it("finds openings with the booking hooks it's given instead of the database", async () => {
     const day = { ok: true as const, serviceName: "General Checkup", date: "2026-10-06", timezone: "America/Toronto", openings: [], reason: "taken" as const };
     const booking: BookingHooks = { findOpenings: vi.fn(async () => day), findCallerBooking: vi.fn(), findCallBooking: vi.fn(), checkOpening: vi.fn(), bookForCaller: vi.fn() };

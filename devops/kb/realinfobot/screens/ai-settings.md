@@ -183,7 +183,7 @@ Shows only when the business has several AI agents, at the top of the screen. Th
 
 ## Good to know about the AI settings screen (continued)
 
-- Where your receptionist answers texts, it waits a few seconds after a text so that a customer who sends several in a row gets one reply. It replies in the language of the customer's latest text, says it's an AI assistant in its first reply, follows your rules and its **SMS instructions**, and books appointments as it does in a website chat.
+- Where your receptionist answers texts, it waits a few seconds after a text so that a customer who sends several in a row gets one reply. It replies in the language of the customer's latest text, says it's an AI assistant in its first reply, follows your rules and its **SMS instructions**, and books appointments as it does in a website chat. After a booking in your own calendar, it asks a customer who never said whether they want texts about their appointments, such as a reminder the day before, and saves their answer on their contact.
 - Replies to texts go out from your business number and count toward the replies to texts your plan includes. When they're used up, the receptionist stops answering texts and your team answers them until more are included. The **Usage** screen shows what's left.
 - In one text conversation, the receptionist answers at most 20 texts an hour and 50 a day, and it answers at most 300 texts a day for the whole business. Past that, texts wait for your team, and an alert says so.
 - Hours filled in from your website and documents carry a note until you check and save them. Once you save your hours, they're never replaced automatically.

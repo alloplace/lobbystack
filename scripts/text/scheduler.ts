@@ -1,6 +1,7 @@
-// The text eval's stand-in for the scheduler a business's services book in,
-// Calendly or Cal.com (docs/features/sms-replies-testing.md). The eval gives
-// it to the receptionist's booking tools in place of the database
+// The text eval's stand-in for where a business's services book: Calendly,
+// Cal.com or the business's own calendar in the app
+// (docs/features/sms-replies-testing.md). The eval gives it to the
+// receptionist's booking tools in place of the database
 // (AgentToolContext.booking), so a conversation can book without a
 // database or a scheduler account, and the eval can see what was booked.
 
@@ -8,10 +9,11 @@ import type { BookingHooks } from "@lobbystack/agent-core";
 import { candidateStartTimes, isPlainEmailAddress, openingDisplayTime, schedulerBookingConfirmation, SchedulerEmailRequiredError, schedulerEmailReason, schedulerLabel, UNAVAILABLE_REASON_TEXT } from "@lobbystack/domain";
 import type { BusinessContextSnapshot } from "@lobbystack/shared";
 
-export type SchedulerProvider = "calendly" | "calcom";
+/** Where the stand-in books: Calendly or Cal.com, which need an email address and confirm by email, or the business's own calendar, which needs neither. */
+export type SchedulerProvider = "calendly" | "calcom" | "calendar";
 
 /** A booking the receptionist made with the stand-in. */
-export type StandInBooking = { serviceName: string; startsAt: string; contactPhone: string; contactName?: string; contactEmail: string };
+export type StandInBooking = { serviceName: string; startsAt: string; contactPhone: string; contactName?: string; contactEmail?: string };
 
 const NOT_OFFERED = { ok: false as const, reason: "Service is not available." };
 
@@ -23,11 +25,12 @@ export function localDateTime(startsAt: string, timezone: string): { date: strin
 
 /**
  * A scheduler open every half hour of the business's opening hours, less the
- * times it has booked, that needs a plain email address to book, as Calendly
- * always does and Cal.com does unless its event type says otherwise. It
- * answers in the words of the domain functions it stands in for
- * (findOpenings, checkOpening and bookForCaller), so the receptionist reads
- * what it would read with a real one.
+ * times it has booked. Calendly and Cal.com need a plain email address to
+ * book, as Calendly always does and Cal.com does unless its event type says
+ * otherwise, and confirm by email; the business's own calendar books with
+ * the phone number alone. It answers in the words of the domain functions it
+ * stands in for (findOpenings, checkOpening and bookForCaller), so the
+ * receptionist reads what it would read with a real one.
  */
 export function standInScheduler(snapshot: Pick<BusinessContextSnapshot, "services" | "hours">, provider: SchedulerProvider, now: () => Date = () => new Date()): { hooks: BookingHooks; bookings: StandInBooking[] } {
   const bookings: StandInBooking[] = [];
@@ -49,10 +52,9 @@ export function standInScheduler(snapshot: Pick<BusinessContextSnapshot, "servic
         date: input.date,
         timezone: input.timezone,
         openings: [...times].sort().map((startsAt) => ({ startsAt, displayTime: openingDisplayTime(startsAt, input.timezone) })),
-        // A scheduler that has no time that day says it's taken (schedulerDayOpenings).
+        // A scheduler that has no time that day says it's taken (schedulerDayOpenings), and so does the stand-in's own calendar.
         ...(times.length ? {} : { reason: "taken" as const }),
-        bookedIn: schedulerLabel(provider),
-        needsEmail: true as const,
+        ...(provider === "calendar" ? {} : { bookedIn: schedulerLabel(provider), needsEmail: true as const }),
       };
     },
     findCallerBooking: async (input) => {
@@ -72,12 +74,14 @@ export function standInScheduler(snapshot: Pick<BusinessContextSnapshot, "servic
     bookForCaller: async (input) => {
       const service = offered(input.serviceName);
       if (!service) return NOT_OFFERED;
-      // The address first, as bookInScheduler checks it before it books.
+      // A scheduler's address first, as bookInScheduler checks it before it books.
       const email = input.contactEmail?.trim();
-      if (!email || !isPlainEmailAddress(email)) return { ok: false as const, reason: schedulerEmailReason(new SchedulerEmailRequiredError(provider, email ? "incomplete" : "missing")) };
+      if (provider !== "calendar" && (!email || !isPlainEmailAddress(email))) return { ok: false as const, reason: schedulerEmailReason(new SchedulerEmailRequiredError(provider, email ? "incomplete" : "missing")) };
       if (!isOpen(service, input.startsAt, input.timezone)) return { ok: false as const, reason: UNAVAILABLE_REASON_TEXT.taken, unavailableReason: "taken" as const };
-      bookings.push({ serviceName: service.name, startsAt: input.startsAt, contactPhone: input.contactPhone, ...(input.contactName ? { contactName: input.contactName } : {}), contactEmail: email });
-      return { ok: true as const, appointmentId: `apt_eval_${bookings.length}`, serviceName: service.name, startsAt: input.startsAt, confirmation: schedulerBookingConfirmation(provider) };
+      bookings.push({ serviceName: service.name, startsAt: input.startsAt, contactPhone: input.contactPhone, ...(input.contactName ? { contactName: input.contactName } : {}), ...(email ? { contactEmail: email } : {}) });
+      const booked = { ok: true as const, appointmentId: `apt_eval_${bookings.length}`, serviceName: service.name, startsAt: input.startsAt };
+      // The business's own calendar says nothing more, as bookForCaller says nothing of its texts.
+      return provider === "calendar" ? booked : { ...booked, confirmation: schedulerBookingConfirmation(provider) };
     },
   };
   return { hooks, bookings };

@@ -1,8 +1,8 @@
-import { estimateSmsSegments } from "@lobbystack/domain";
+import { estimateSmsSegments, SMS_OPT_OUT_FOOTER } from "@lobbystack/domain";
 import { demoSnapshot, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
-import { TEXT_REPLY_MAX_SEGMENTS, textAiRule, toSmsText } from "./textReplies";
+import { TEXT_REMINDER_QUESTION, TEXT_REPLY_MAX_SEGMENTS, textAiRule, toSmsText } from "./textReplies";
 import { KnownWebAddresses } from "./webAddresses";
 
 // What a reply to a text becomes before the reply job saves and sends it
@@ -133,5 +133,12 @@ describe("textAiRule", () => {
     expect(textAiRule(demoSnapshot, true)).toContain("This is your first reply in this conversation: begin it by saying you're Maple Family Clinic's AI assistant");
     expect(textAiRule(demoSnapshot, false)).not.toContain("first reply");
     expect(textAiRule(demoSnapshot, false)).toContain("Whenever the customer asks whether they're texting with a person or a machine, say you're Maple Family Clinic's AI assistant.");
+  });
+});
+
+describe("the reminder question", () => {
+  it("ends with the opt-out line every appointment text ends with, and fits one segment", () => {
+    expect(TEXT_REMINDER_QUESTION.endsWith(` ${SMS_OPT_OUT_FOOTER.en}`)).toBe(true);
+    expect(estimateSmsSegments(TEXT_REMINDER_QUESTION)).toBe(1);
   });
 });

@@ -68,6 +68,7 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
     },
     history: [{ role: "user", content: "Are you open Saturday?" }],
     firstReply: true,
+    textConsent: "not_asked",
   };
 }
 
@@ -115,7 +116,7 @@ describe("sms.answer", () => {
     await expect(handleJob(job(), { domain, textReplyWriter })).resolves.toEqual({ status: "completed", entityId: messageId });
     expect(holdTextReplyUsage).toHaveBeenCalledExactlyOnceWith(domain, { businessId, messageId, recordedAt: expect.any(Date) });
     expect(getCachedReceptionistSnapshot).toHaveBeenCalledWith(domain, { businessId, receptionistId, cameFromReceptionistId: null });
-    expect(textReplyWriter.write).toHaveBeenCalledExactlyOnceWith({ context: { domain, snapshot: demoSnapshot, conversationId, callerPhone: texter }, history: [{ role: "user", content: "Are you open Saturday?" }], firstReply: true, hasMedia: false });
+    expect(textReplyWriter.write).toHaveBeenCalledExactlyOnceWith({ context: { domain, snapshot: demoSnapshot, conversationId, callerPhone: texter }, history: [{ role: "user", content: "Are you open Saturday?" }], firstReply: true, hasMedia: false, textConsent: "not_asked" });
     expect(saveTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, body: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", segments: 1, passToTeam: undefined });
     expect(recordAiGenerationEvent).toHaveBeenCalledWith(domain, expect.objectContaining({ ...usage, businessId, operation: "text.reply", conversationId, messageId: replyMessageId, traceId: expect.any(String) }));
     expect(vi.mocked(recordAiGenerationEvent).mock.calls[0]![1]).not.toHaveProperty("isError");
@@ -223,6 +224,15 @@ describe("sms.answer", () => {
     expect(recordAssistantOptOut).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, language: "fr" });
     expect(saveTextReply).not.toHaveBeenCalled();
     expect(lines(info)).toEqual([{ level: "info", message: "text_reply.quiet", ...ids, reason: "opted_out" }]);
+  });
+
+  it("gives the receptionist the customer's answer on file about texts about their appointments, and saves a new answer with the reply that confirms it", async () => {
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ ...work(), textConsent: "declined" });
+    const agreed = writer({ ...answered, outcome: { kind: "reply", sms: { text: "Done: you'll get a reminder the day before.", segments: 1, removedAddresses: 0, labeled: false, cut: false, links: 0 }, textPreference: "agreed" }, toolNames: ["recordTextPreference"] });
+    await handleJob(job(), { domain, textReplyWriter: agreed });
+    expect(agreed.write).toHaveBeenCalledWith(expect.objectContaining({ textConsent: "declined" }));
+    expect(saveTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, body: "Done: you'll get a reminder the day before.", segments: 1, passToTeam: undefined, textPreference: "agreed" });
+    expect(lines(info)).toEqual([expect.objectContaining({ message: "text_reply.answered", textPreference: "agreed", tools: ["recordTextPreference"] })]);
   });
 
   it("passes the conversation to the team with the reply when the customer asked for a person", async () => {
