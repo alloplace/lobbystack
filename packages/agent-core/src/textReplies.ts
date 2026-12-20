@@ -231,7 +231,8 @@ function keepKnownAddresses(text: string, known: Pick<KnownWebAddresses, "find">
 /** Spaces and line breaks tidied after what was taken out, with no space before a comma or a full stop. */
 function tidy(text: string): string {
   return text
-    .split("\n").map((line) => line.replace(/[ \t]{2,}/g, " ").replace(/ +([,.;:!?)])/g, "$1").replace(/\( *\)/g, "").trim()).join("\n")
+    // Once runs of spaces are one space, a single space before a mark is all there is to take out.
+    .split("\n").map((line) => line.replace(/[ \t]{2,}/g, " ").replace(/ ([,.;:!?)])/g, "$1").replace(/\( *\)/g, "").trim()).join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -245,7 +246,11 @@ function fitSegments(text: string, max: number, after = ""): { text: string; cut
   const fits = (candidate: string) => estimateSmsSegments(`${candidate}${after}`) <= max;
   if (fits(text)) return { text, cut: false };
   let fitting = "";
-  for (const end of text.matchAll(/[.!?]+(?=\s|$)|\n/g)) {
+  // Each run of marks is read once, then ends a sentence only before a space,
+  // a line break or the end, so a long run inside a word costs one pass.
+  for (const end of text.matchAll(/[.!?]+|\n/g)) {
+    const next = text[end.index + end[0].length];
+    if (end[0] !== "\n" && next !== undefined && !/\s/.test(next)) continue;
     const candidate = text.slice(0, end.index + end[0].length).trim();
     if (!fits(candidate)) break;
     fitting = candidate;

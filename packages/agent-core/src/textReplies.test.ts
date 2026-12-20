@@ -80,6 +80,20 @@ describe("toSmsText", () => {
     expect(ucs2.segments).toBeLessThanOrEqual(TEXT_REPLY_MAX_SEGMENTS);
   });
 
+  it("ends a sentence only at marks before a space, a line break or the end, never inside a word", () => {
+    const filler = Array.from({ length: 20 }, (_, index) => `sentence ${index + 1} is here`).join(", ");
+    expect(toSmsText(`Ask Mr.Smith at 8.30 tomorrow!!! Can you come?! Then ${filler}.`, { maxSegments: 1 })).toMatchObject({ text: "Ask Mr.Smith at 8.30 tomorrow!!! Can you come?!", cut: true });
+  });
+
+  it("reads a long run of marks that ends no sentence in one pass", () => {
+    // Each mark was once a fresh start for the sentence search, so 60,000 took seconds.
+    const marks = `Wow${"!".repeat(60_000)}a. We're open until 5.`;
+    const started = performance.now();
+    const cut = toSmsText(marks);
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(cut).toMatchObject({ text: "", cut: true });
+  });
+
   it("cuts a sentence too long to fit at its last word that does", () => {
     const cut = toSmsText(Array.from({ length: 200 }, () => "word").join(" "));
     expect(cut.text.endsWith("word...")).toBe(true);
