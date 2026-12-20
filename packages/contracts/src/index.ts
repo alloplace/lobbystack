@@ -19,6 +19,37 @@ export const twilioSmsInboundSchema = z.object({
   OptOutType: z.string().max(64).optional(),
 }).refine((value) => Boolean(value.MessageSid ?? value.SmsSid), { error: "A Twilio message SID is required.", path: ["MessageSid"] });
 
+/** A picture or file a text came with: its SID at Twilio and its type (docs/features/sms.md#see-the-pictures-people-text). */
+export type TwilioInboundMedia = { sid: string; contentType: string };
+
+/** As many media files as Twilio puts on one text. */
+export const TWILIO_TEXT_MEDIA_MAX = 10;
+
+// Twilio's own address for a media file of a text, the only kind kept: the
+// file is fetched again from its SIDs, never from an address a request gave.
+const TWILIO_MEDIA_URL = /^https:\/\/api\.twilio\.com\/2010-04-01\/Accounts\/AC[0-9a-f]{32}\/Messages\/((?:MM|SM)[0-9a-f]{32})\/Media\/(ME[0-9a-f]{32})$/;
+const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,63}$/;
+
+/**
+ * The pictures and files a text came with, from Twilio's webhook fields
+ * (NumMedia, MediaUrl{n}, MediaContentType{n}), in Twilio's order and at most
+ * 10: each one whose address is Twilio's for a media file of this text, with
+ * its type in lower case, or application/octet-stream when the type is
+ * missing or odd.
+ */
+export function twilioInboundMedia(params: Readonly<Record<string, string | undefined>>): TwilioInboundMedia[] {
+  const count = Math.min(Math.max(Number.parseInt(params.NumMedia ?? "", 10) || 0, 0), TWILIO_TEXT_MEDIA_MAX);
+  const messageSid = params.MessageSid ?? params.SmsSid;
+  const media: TwilioInboundMedia[] = [];
+  for (let index = 0; index < count; index++) {
+    const match = TWILIO_MEDIA_URL.exec(params[`MediaUrl${index}`] ?? "");
+    if (!match || match[1] !== messageSid) continue;
+    const type = (params[`MediaContentType${index}`] ?? "").split(";")[0]!.trim().toLowerCase();
+    media.push({ sid: match[2]!, contentType: MEDIA_TYPE.test(type) ? type : "application/octet-stream" });
+  }
+  return media;
+}
+
 export const twilioSmsStatusSchema = z.object({
   MessageSid: z.string().min(1).max(255).optional(),
   SmsSid: z.string().min(1).max(255).optional(),
@@ -335,6 +366,8 @@ export const queueForJobType = {
   "sms.syncPrice": "critical",
   // The receptionist's reply to a text: a model run of up to 45 seconds, beside the other AI jobs.
   "sms.answer": "default",
+  // Deletes Twilio's copy of a text's pictures once its content expires, which nothing waits on.
+  "sms.deleteMedia": "maintenance",
   "call.syncPrice": "critical",
   "call.saveRecording": "default",
   "live.recoverOrphans": "critical",

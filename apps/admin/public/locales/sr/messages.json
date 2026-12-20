@@ -7,6 +7,11 @@
     "emptyPreview": "Još nema poruka.",
     "attachmentPreviewPhoto": "Prilog: fotografija",
     "attachmentPreviewDocument": "Prilog: dokument",
+    "media": {
+      "picture": "Slika {{number}} poslata SMS-om",
+      "file": "Preuzmite fajl {{number}}",
+      "unavailable": "Ova slika ne može da se prikaže ovde."
+    },
     "loadMore": "Učitaj još",
     "selectConversation": "Izaberite razgovor da biste ga pregledali.",
     "noChannel": "Nije sačuvan nijedan kanal za kontakt.",

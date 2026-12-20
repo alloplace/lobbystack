@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { contacts, conversations, messages, type DatabaseTransaction } from "@lobbystack/db";
-import { EXPIRED_TEXT_BODY, TEXT_STATUSES, type ApiText, type TextSender, type TextStatus } from "@lobbystack/shared";
+import { EXPIRED_TEXT_BODY, TEXT_STATUSES, textMediaList, type ApiText, type TextSender, type TextStatus } from "@lobbystack/shared";
 
 // Texts in the v1 API (docs/features/api-cli-integrations.md#read-texts): the
 // SMS messages of a business's conversations, each way. GET /texts/{text_id}
@@ -17,12 +17,13 @@ const textColumns = {
   aiGenerated: messages.aiGenerated,
   sentByUserId: messages.sentByUserId,
   body: messages.body,
+  media: messages.media,
   status: messages.status,
   expired: sql<boolean>`coalesce(${messages.contentExpiresAt} <= current_timestamp, false)`,
   createdAt: messages.createdAt,
 };
 
-type TextRow = { id: string; conversationId: string; contactId: string | null; contactPhone: string | null; receptionistId: string; direction: string; aiGenerated: boolean; sentByUserId: string | null; body: string; status: string; expired: boolean; createdAt: Date };
+type TextRow = { id: string; conversationId: string; contactId: string | null; contactPhone: string | null; receptionistId: string; direction: string; aiGenerated: boolean; sentByUserId: string | null; body: string; media: unknown; status: string; expired: boolean; createdAt: Date };
 
 /**
  * Who wrote a text: the customer, for one they sent; the receptionist, for a
@@ -48,6 +49,8 @@ function serializeText(row: TextRow): ApiText {
     direction: row.direction === "inbound" ? "inbound" : "outbound",
     sent_by: textSender(row),
     body: row.expired ? EXPIRED_TEXT_BODY : row.body,
+    // The files' types only: where Twilio keeps them stays out of the API (docs/features/sms.md#see-the-pictures-people-text).
+    media: row.expired ? [] : textMediaList(row.media).map((file) => ({ content_type: file.contentType })),
     // An outbound text not yet handed to the sending job reads as queued.
     status: statuses.has(row.status) ? row.status as TextStatus : row.direction === "inbound" ? "received" : "queued",
     created_at: row.createdAt.toISOString(),

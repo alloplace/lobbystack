@@ -7,6 +7,11 @@
     "emptyPreview": "Pas encore de messages.",
     "attachmentPreviewPhoto": "Pièce jointe : photo",
     "attachmentPreviewDocument": "Pièce jointe : document",
+    "media": {
+      "picture": "Photo {{number}} envoyée par texto",
+      "file": "Télécharger le fichier {{number}}",
+      "unavailable": "Cette photo ne peut pas s'afficher ici."
+    },
     "loadMore": "Charger plus",
     "selectConversation": "Sélectionnez une conversation pour afficher le fil.",
     "noChannel": "Aucun canal de contact enregistré.",

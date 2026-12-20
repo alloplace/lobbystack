@@ -89,6 +89,7 @@ export * from "./surveys";
 export * from "./tenancy";
 export * from "./textCodes";
 export * from "./textReplies";
+export * from "./textMedia";
 export * from "./voice";
 export * from "./usage";
 export * from "./unitEconomics";

@@ -63,6 +63,8 @@ On `develop/sms`, since fork PR #334, the worker's `sms.answer` job answers a cu
 
 Each reply is also an AI generation event with the operation `text.reply`, and, where the business keeps them, an AI debug trace of the kind `chat_reply` with the channel `sms`.
 
+Since fork PR #357, on `develop/sms`, the worker's `sms.deleteMedia` job deletes Twilio's copy of a text's pictures and files once the text's words expire. When its last try fails, it reports a warning with the operation `job.sms.deleteMedia`, the `businessId` and the text's message SID, never a picture: delete that message's media in Twilio's console ([see the pictures people text](sms.md#see-the-pictures-people-text)). The admin's `GET /api/messages/{messageId}/media/{index}` reports a file Twilio failed to give as an error with an error ID.
+
 Since fork PR #129 a business can have several receptionists ([receptionists](receptionists.md)). These lines say when the receptionist a visitor's page named didn't answer the chat; the one the widget key names answered instead, or the default one:
 
 - `widget.receptionist_token_rejected`, a warning: the page's signed token didn't check out, with the `businessId`, the `widgetKeyId` and a `reason`. `invalid` is a token this deployment didn't sign, one past its 30 days, or one signed before the widget's secret changed (`WIDGET_SESSION_SECRET`, or `BETTER_AUTH_SECRET` when it's unset); `other_widget` is one signed for another business or widget key.

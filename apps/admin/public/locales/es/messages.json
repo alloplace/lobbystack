@@ -7,6 +7,11 @@
     "emptyPreview": "Aún no hay mensajes.",
     "attachmentPreviewPhoto": "Adjunto: foto",
     "attachmentPreviewDocument": "Adjunto: documento",
+    "media": {
+      "picture": "Foto {{number}} enviada por SMS",
+      "file": "Descargar el archivo {{number}}",
+      "unavailable": "Esta foto no se puede mostrar aquí."
+    },
     "loadMore": "Cargar más",
     "selectConversation": "Seleccione una conversación para ver los mensajes.",
     "noChannel": "No hay ningún canal de contacto guardado.",

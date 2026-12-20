@@ -601,9 +601,10 @@ export type ConversationListFilters = { businessId: string; limit: number; offse
  * It reads one more row than the page to say whether another page follows.
  */
 export async function listConversationsInTransaction(tx: DatabaseTransaction, filters: ConversationListFilters) {
-  const latest = tx.select({ id: messages.id, body: messages.body, direction: messages.direction, status: messages.status, createdAt: messages.createdAt })
+  // mediaType: the type of the first picture or file the latest message came with, so the list can name it for a text without words.
+  const latest = tx.select({ id: messages.id, body: messages.body, mediaType: sql<string | null>`${messages.media}->0->>'contentType'`.as("media_type"), direction: messages.direction, status: messages.status, createdAt: messages.createdAt })
     .from(messages).where(eq(messages.conversationId, conversations.id)).orderBy(desc(messages.createdAt)).limit(1).as("latest");
-  const rows = await tx.select({ id: latest.id, ...conversationFields, body: latest.body, direction: latest.direction, status: latest.status, createdAt: latest.createdAt })
+  const rows = await tx.select({ id: latest.id, ...conversationFields, body: latest.body, mediaType: latest.mediaType, direction: latest.direction, status: latest.status, createdAt: latest.createdAt })
     .from(conversations).innerJoinLateral(latest, sql`true`)
     .leftJoin(contacts, eq(conversations.contactId, contacts.id))
     .leftJoin(widgetVisitors, eq(conversations.widgetVisitorId, widgetVisitors.id))
@@ -621,12 +622,13 @@ export async function listConversationsInTransaction(tx: DatabaseTransaction, fi
 
 /**
  * One thread, archived or not, oldest message first, each message with its
- * translation (docs/features/translations.md), when retention blanks it, and
- * whether the receptionist wrote it.
+ * translation (docs/features/translations.md), when retention blanks it,
+ * whether the receptionist wrote it, and the pictures and files a text came
+ * with (messages.media, read with textMediaList).
  * shortcut: returns the newest 500 messages; add "load older" paging if threads grow past that.
  */
 export async function readConversationThreadInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }) {
-  const thread = await tx.select({ id: messages.id, ...conversationFields, messageChannel: messages.channel, body: messages.body, direction: messages.direction, status: messages.status, providerStatus: messages.providerStatus, aiGenerated: messages.aiGenerated, createdAt: messages.createdAt, contentExpiresAt: messages.contentExpiresAt, translation: messages.translation, translationLocale: messages.translationLocale, sourceLocale: messages.sourceLocale })
+  const thread = await tx.select({ id: messages.id, ...conversationFields, messageChannel: messages.channel, body: messages.body, direction: messages.direction, status: messages.status, providerStatus: messages.providerStatus, aiGenerated: messages.aiGenerated, media: messages.media, createdAt: messages.createdAt, contentExpiresAt: messages.contentExpiresAt, translation: messages.translation, translationLocale: messages.translationLocale, sourceLocale: messages.sourceLocale })
     .from(messages).innerJoin(conversations, eq(messages.conversationId, conversations.id))
     .leftJoin(contacts, eq(conversations.contactId, contacts.id))
     .leftJoin(widgetVisitors, eq(conversations.widgetVisitorId, widgetVisitors.id))

@@ -7,6 +7,11 @@
     "emptyPreview": "No messages yet.",
     "attachmentPreviewPhoto": "Attachment: Photo",
     "attachmentPreviewDocument": "Attachment: Document",
+    "media": {
+      "picture": "Picture {{number}} sent by text",
+      "file": "Download file {{number}}",
+      "unavailable": "This picture can't be shown here."
+    },
     "loadMore": "Load more",
     "selectConversation": "Select a conversation to review the thread.",
     "noChannel": "No contact channel saved.",

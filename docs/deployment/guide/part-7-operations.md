@@ -428,7 +428,7 @@ Retention is on by default (`CONTENT_RETENTION_ENABLED`, `.env.example:147-152`)
 | --- | --- |
 | Call transcripts and recordings. Since fork PR #93, a call's summary goes when its transcript does: a message taken during the call stays listed as one without its words, and a conversation whose summary has changed since keeps it. Each turn's translation (migration `0159`) goes with it | 90 days |
 | AI debug traces: what the receptionist was given and did for each answer, callers' and visitors' words included. Only a business that turns them on keeps them, through the API or the command line (`ai_traces_enabled`) | 30 days, on every plan (`packages/db/migrations/0106_ai_traces.sql`) |
-| Texts and website chat messages | 365 days. Then each one's words read "[content expired]", and its translation (migration `0159`) goes |
+| Texts and website chat messages | 365 days. Then each one's words read "[content expired]", and its translation (migration `0159`) goes. On `develop/sms`, since fork PR #357, the worker also deletes Twilio's copy of the pictures and files a text came with ([see the pictures people text](../../features/sms.md#see-the-pictures-people-text)) |
 | Messages the receptionist took for the team | 365 days |
 | Copies of the alerts sent to the team | 30 days, even with retention off |
 | The record of each email after a call (fork PR #84): who it went to and its subject, never the call's words | 30 days, even with retention off |
@@ -449,7 +449,7 @@ The free plan, on an instance that sells plans, keeps everything for 30 days.
 
 - OpenAI keeps each call's recording for 30 days, and LobbyStack doesn't delete it there (`docs/voice/runtime.md:222-235`).
 - Each booking's Google Calendar event says "Appointment for <name>". Canceling the appointment deletes the event (`apps/worker/src/calendarJobs.ts:58-62`).
-- Twilio keeps its own logs of calls and texts, and the pictures people send by text: LobbyStack keeps only how many there were.
+- Twilio keeps its own logs of calls and texts, and the pictures people send by text: LobbyStack keeps only how many there were. On `develop/sms`, since fork PR #357, LobbyStack keeps where Twilio has each picture and file, shows them in **Messages**, and has Twilio delete them when the text's words expire; the files of texts that came before, and of a deleted business, stay at Twilio until someone deletes them in its console.
 - Each business's webhook receivers ([6.7](part-6-first-run.md#67-optional-the-api-and-the-command-line)), the emails Resend sent, and PostHog, if it's set up ([3.7](part-3-outside-services.md#37-optional-services)).
 - The emails after each call in the team's mailboxes (fork PR #84): a summary and a link, or the whole conversation when the business chose **Summary and the whole conversation**. Nothing deletes them from there ([email](../../features/email.md#email-the-team-after-each-call)).
 - Every backup ([7.7](#77-back-up-the-database-and-files)): Railway's monthly ones last 89 days, the copies at Cloudflare 30 days, the server's about a week, and your downloads as long as you keep them.
