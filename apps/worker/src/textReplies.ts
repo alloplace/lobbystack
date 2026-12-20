@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import type { TextReplyWriter, TextReplyWriting } from "@lobbystack/agent-core";
+import type { TextPicture, TextReplyWriter, TextReplyWriting } from "@lobbystack/agent-core";
 import type { JobEnvelope } from "@lobbystack/contracts";
 import { decideTextReply, getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, type DomainContext, type TextReplyFailure, type TextReplyWork } from "@lobbystack/domain";
-import { isTextRepliesEnabled, isUuid, receptionistsAreListings, textRepliesPerDay, type BusinessContextSnapshot } from "@lobbystack/shared";
+import type { TwilioProvider } from "@lobbystack/providers/twilio/twilioProvider";
+import { isTextRepliesEnabled, isUuid, receptionistsAreListings, TEXT_PICTURE_READ_MAX_BYTES, textPictureBytesMatch, textRepliesPerDay, textRepliesReadPictures, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { logEvent, reportError } from "@lobbystack/telemetry/node";
 
 import type { JobExecution, JobResult } from "./handlers";
@@ -17,11 +18,20 @@ import { businessIdOrThrow } from "./jobInput";
 // tried again, and the last one alerts the team and gives the segment back.
 // The model runs once: its tools may have booked an appointment or taken a
 // message, so what came of it is saved with short retries of its own and the
-// job never runs the model again. Its log lines name the business, the
-// conversation and the text, never the words, the number or a package's
-// link.
+// job never runs the model again. Where the worker's
+// AI_TEXT_REPLIES_PICTURES is on, the pictures the customer texted since the
+// last reply are fetched from Twilio for the model to look at
+// (docs/features/sms.md#let-the-receptionist-read-pictures). Its log lines
+// name the business, the conversation and the text, never the words, the
+// number, a picture or a package's link.
 
-type Dependencies = { domain: DomainContext; textReplyWriter?: TextReplyWriter | undefined; saveRetryDelaysMs?: readonly number[] | undefined };
+type Dependencies = {
+  domain: DomainContext;
+  textReplyWriter?: TextReplyWriter | undefined;
+  /** Fetches the pictures the receptionist looks at. Without it, it says it couldn't open them. */
+  twilio?: Partial<Pick<TwilioProvider, "fetchMessageMedia">> | undefined;
+  saveRetryDelaysMs?: readonly number[] | undefined;
+};
 
 /** The operation a reply's generation events are recorded under. Not `sms.`, which names the alert texts' operations (productEvents.ts). */
 export const TEXT_REPLY_OPERATION = "text.reply";
@@ -66,8 +76,10 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
   const keys: RunKeys = { businessId, conversationId: work.conversationId, messageId: work.messageId, receptionistId: work.receptionistId };
   const writer = dependencies.textReplyWriter;
   let snapshot: BusinessContextSnapshot | null;
+  let picturesEnabled: boolean;
   try {
-    const decision = decideTextReply({ ...work.decision, enabled: isTextRepliesEnabled(process.env), deploymentDayCap: textRepliesPerDay(process.env), modelConfigured: writer !== undefined }, now);
+    picturesEnabled = textRepliesReadPictures(process.env);
+    const decision = decideTextReply({ ...work.decision, enabled: isTextRepliesEnabled(process.env), deploymentDayCap: textRepliesPerDay(process.env), modelConfigured: writer !== undefined, picturesEnabled }, now);
     if (!decision.answer || !writer) {
       const reason = decision.answer ? "no_model" : decision.reason;
       const recorded = await recordQuietTextReply(dependencies.domain, { ...keys, outcome: "quiet", reason, alert: decision.answer ? "today" : decision.alert, now });
@@ -95,7 +107,7 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
     if (execution.isFinalAttempt !== false) await recordFailure(dependencies, keys, "job_failed").catch(() => undefined);
     throw error;
   }
-  return await answerText({ ...dependencies, textReplyWriter: writer }, { keys, work, snapshot, hasMedia });
+  return await answerText({ ...dependencies, textReplyWriter: writer }, { keys, work, snapshot, picturesEnabled });
 }
 
 /** Records a text the receptionist couldn't answer: the team gets today's alert and an aiReplyFailed one. */
@@ -124,19 +136,52 @@ export function textedPackageLinkUrl(env: Readonly<Record<string, string | undef
   return (token) => `${base.origin}/d/${encodeURIComponent(token)}`;
 }
 
+/** Why a picture the receptionist would look at wasn't loaded, for the operator's log line. */
+type UnreadPicture = "gone" | "too_large" | "not_a_picture" | "fetch_failed" | "no_twilio";
+
+/**
+ * The pictures the receptionist looks at, fetched from Twilio side by side,
+ * each up to TEXT_PICTURE_READ_MAX_BYTES and only where its first bytes are
+ * its type's. One that can't be loaded is left out and never fails the
+ * reply: the receptionist is told something wasn't attached, and the
+ * operator gets a warning with counts and reasons, never a SID.
+ */
+async function loadPictures(dependencies: Dependencies, keys: RunKeys, work: TextReplyWork): Promise<TextPicture[]> {
+  if (work.pictures.length === 0) return [];
+  const fetchMedia = dependencies.twilio?.fetchMessageMedia?.bind(dependencies.twilio);
+  const loaded = await Promise.all(work.pictures.map(async (file): Promise<TextPicture | UnreadPicture> => {
+    if (!fetchMedia) return "no_twilio";
+    try {
+      const fetched = await fetchMedia({ messageSid: file.messageSid, mediaSid: file.mediaSid, maxBytes: TEXT_PICTURE_READ_MAX_BYTES });
+      if (!fetched) return "gone";
+      return textPictureBytesMatch(file.contentType, fetched.body) ? { data: fetched.body, mediaType: file.contentType } : "not_a_picture";
+    } catch (error) {
+      return error instanceof Error && error.name === "TwilioMediaTooLargeError" ? "too_large" : "fetch_failed";
+    }
+  }));
+  const pictures = loaded.filter((picture): picture is TextPicture => typeof picture !== "string");
+  const unread = loaded.filter((picture): picture is UnreadPicture => typeof picture === "string");
+  if (unread.length) logEvent("warn", "text_reply.pictures_unread", { ...logIds(keys), pictures: work.pictures.length, unread: unread.length, reasons: [...new Set(unread)].sort() });
+  return pictures;
+}
+
 /**
  * Runs the receptionist once and saves what came of it. A save that fails on
  * every retry is reported and recorded as a failure, which alerts the team:
  * trying the job again would run the model, and its tools, a second time.
  */
-async function answerText(dependencies: Dependencies & { textReplyWriter: TextReplyWriter }, input: { keys: RunKeys; work: TextReplyWork; snapshot: BusinessContextSnapshot; hasMedia: boolean }): Promise<JobResult> {
+async function answerText(dependencies: Dependencies & { textReplyWriter: TextReplyWriter }, input: { keys: RunKeys; work: TextReplyWork; snapshot: BusinessContextSnapshot; picturesEnabled: boolean }): Promise<JobResult> {
   const { keys, work, snapshot } = input;
   const packageLinkUrl = textedPackageLinkUrl();
+  const pictures = input.picturesEnabled ? await loadPictures(dependencies, keys, work) : undefined;
+  // The files of the customer's texts since the last reply, at least one when Twilio said this text came with one.
+  const files = Math.max(work.unansweredFiles, work.decision.text.hasMedia ? 1 : 0);
   const writing = await dependencies.textReplyWriter.write({
     context: { domain: dependencies.domain, snapshot, conversationId: work.conversationId, ...(work.texterPhone ? { callerPhone: work.texterPhone } : {}) },
     history: work.history,
     firstReply: work.firstReply,
-    hasMedia: input.hasMedia,
+    hasMedia: files > (pictures?.length ?? 0),
+    ...(pictures ? { pictures } : {}),
     ...(packageLinkUrl ? { packageLinkUrl } : {}),
     textConsent: work.textConsent,
     ...(work.textCode ? { textCode: work.textCode } : {}),
@@ -147,7 +192,7 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
   }
   let replyMessageId: string | null = null;
   try {
-    replyMessageId = await withRetries(async () => await saveWriting(dependencies.domain, keys, writing), dependencies.saveRetryDelaysMs ?? SAVE_RETRY_DELAYS_MS);
+    replyMessageId = await withRetries(async () => await saveWriting(dependencies.domain, keys, writing, pictures?.length ?? 0), dependencies.saveRetryDelaysMs ?? SAVE_RETRY_DELAYS_MS);
   } catch (error) {
     logEvent("error", "text_reply.unsaved", { ...logIds(keys), outcome: writing.outcome.kind, errorType: error instanceof Error ? error.name : typeof error });
     void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), stage: "save_reply" }).catch(() => undefined);
@@ -158,8 +203,8 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
   return { status: "completed", entityId: keys.messageId };
 }
 
-/** Saves what came of the reply and logs it. Returns the reply's message, when one was saved. */
-async function saveWriting(domain: DomainContext, keys: RunKeys, writing: TextReplyWriting): Promise<string | null> {
+/** Saves what came of the reply and logs it, with how many pictures the receptionist looked at. Returns the reply's message, when one was saved. */
+async function saveWriting(domain: DomainContext, keys: RunKeys, writing: TextReplyWriting, pictures: number): Promise<string | null> {
   const { outcome } = writing;
   if (outcome.kind === "opt_out") {
     if (await recordAssistantOptOut(domain, { ...keys, language: outcome.language })) logEvent("info", "text_reply.quiet", { ...logIds(keys), reason: "opted_out" });
@@ -185,6 +230,7 @@ async function saveWriting(domain: DomainContext, keys: RunKeys, writing: TextRe
     cut: outcome.sms.cut,
     removedAddresses: outcome.sms.removedAddresses,
     links: outcome.sms.links,
+    ...(pictures ? { pictures } : {}),
     durationMs: Math.round(usage.latencyMs),
     modelSteps: writing.trace.steps.length,
     tools: writing.toolNames,

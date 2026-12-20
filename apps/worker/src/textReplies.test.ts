@@ -55,7 +55,7 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
     decision: {
       mode: "always",
       receptionistAnswers: true,
-      text: { body: "Are you open Saturday?", createdAt: new Date(Date.now() - 10_000), hasMedia: false },
+      text: { body: "Are you open Saturday?", createdAt: new Date(Date.now() - 10_000), hasMedia: false, pictures: 0 },
       newerText: false,
       automationState: "ai_active",
       texterPhone: texter,
@@ -70,6 +70,8 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
     firstReply: true,
     textConsent: "not_asked",
     textCode: null,
+    pictures: [],
+    unansweredFiles: 0,
   };
 }
 
@@ -314,5 +316,93 @@ describe("sms.answer", () => {
     // The failure is recorded on its own, which alerts the team, so the text isn't lost.
     expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "save_failed" });
     expect(lines(warn)).toContainEqual({ level: "warn", message: "text_reply.failed", ...ids, reason: "save_failed" });
+  });
+});
+
+describe("sms.answer and the pictures customers text", () => {
+  const sid = (prefix: "MM" | "ME") => `${prefix}${randomUUID().replace(/-/g, "")}`;
+  const textSid = sid("MM");
+  const picture = (contentType = "image/jpeg") => ({ messageSid: textSid, mediaSid: sid("ME"), contentType });
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5]);
+  /** A text of only pictures, as loadTextReplyWork reads it. */
+  const pictureText = (pictures: TextReplyWork["pictures"], unansweredFiles = pictures.length): TextReplyWork => ({
+    ...work({ text: { body: "", createdAt: new Date(Date.now() - 10_000), hasMedia: true, pictures: pictures.length } }),
+    history: [{ role: "user", content: pictures.map(() => "[picture]").join(" ") }],
+    pictures,
+    unansweredFiles,
+  });
+  /** Twilio serving each picture by its SID: its bytes, none when it's gone, or an error. */
+  const twilio = (files: Record<string, Uint8Array | null | Error>) => ({
+    sendSms: vi.fn(async () => ({ providerMessageId: sid("MM") })),
+    fetchMessageMedia: vi.fn(async (input: { messageSid: string; mediaSid: string; maxBytes: number }) => {
+      const file = files[input.mediaSid];
+      if (file instanceof Error) throw file;
+      return file ? { body: file, contentType: "image/jpeg" } : null;
+    }),
+  });
+  const pictureJob = () => job({ messageId, hasMedia: true, to: number });
+
+  it("looks at the pictures since the last reply where AI_TEXT_REPLIES_PICTURES is on, each up to 5 MB, and answers a picture without words", async () => {
+    vi.stubEnv("AI_TEXT_REPLIES_PICTURES", "true");
+    const photo = picture();
+    const scan = picture("image/png");
+    vi.mocked(loadTextReplyWork).mockResolvedValue(pictureText([photo, scan]));
+    const media = twilio({ [photo.mediaSid]: jpeg, [scan.mediaSid]: png });
+    const textReplyWriter = writer();
+    await expect(handleJob(pictureJob(), { domain, textReplyWriter, twilio: media })).resolves.toEqual({ status: "completed", entityId: messageId });
+    expect(media.fetchMessageMedia).toHaveBeenCalledTimes(2);
+    expect(media.fetchMessageMedia).toHaveBeenCalledWith({ messageSid: textSid, mediaSid: photo.mediaSid, maxBytes: 5 * 1024 * 1024 });
+    expect(textReplyWriter.write).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ history: [{ role: "user", content: "[picture] [picture]" }], hasMedia: false, pictures: [{ data: jpeg, mediaType: "image/jpeg" }, { data: png, mediaType: "image/png" }] }));
+    expect(saveTextReply).toHaveBeenCalledOnce();
+    // The log line counts the pictures the receptionist looked at, and holds none.
+    expect(lines(info)).toEqual([expect.objectContaining({ message: "text_reply.answered", pictures: 2 })]);
+    expect(lines(warn)).toEqual([]);
+  });
+
+  it("never fetches a picture where the variable is off: a picture without words stays the team's, and a reply to words knows of the picture it can't see", async () => {
+    const photo = picture();
+    vi.mocked(loadTextReplyWork).mockResolvedValue(pictureText([photo]));
+    const media = twilio({ [photo.mediaSid]: jpeg });
+    const textReplyWriter = writer();
+    await handleJob(pictureJob(), { domain, textReplyWriter, twilio: media });
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "quiet", reason: "media_only", alert: "today", now: expect.any(Date) });
+    expect(textReplyWriter.write).not.toHaveBeenCalled();
+
+    // Words after the picture: the latest text has none, the one before it had a picture.
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ ...work(), history: [{ role: "user", content: "[picture]" }, { role: "user", content: "Is this the right form?" }], pictures: [photo], unansweredFiles: 1 });
+    await handleJob(job(), { domain, textReplyWriter, twilio: media });
+    expect(textReplyWriter.write).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hasMedia: true }));
+    expect(textReplyWriter.write.mock.calls[0]![0]).not.toHaveProperty("pictures");
+    expect(media.fetchMessageMedia).not.toHaveBeenCalled();
+  });
+
+  it("answers without a picture it couldn't load, tells the receptionist so, and warns the operator with counts and reasons only", async () => {
+    vi.stubEnv("AI_TEXT_REPLIES_PICTURES", "true");
+    const photo = picture();
+    const gone = picture();
+    const mislabeled = picture("image/png");
+    vi.mocked(loadTextReplyWork).mockResolvedValue(pictureText([photo, gone, mislabeled]));
+    const media = twilio({ [photo.mediaSid]: jpeg, [gone.mediaSid]: null, [mislabeled.mediaSid]: jpeg });
+    const loaded = writer();
+    await handleJob(pictureJob(), { domain, textReplyWriter: loaded, twilio: media });
+    expect(loaded.write).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hasMedia: true, pictures: [{ data: jpeg, mediaType: "image/jpeg" }] }));
+    expect(lines(warn)).toEqual([{ level: "warn", message: "text_reply.pictures_unread", ...ids, pictures: 3, unread: 2, reasons: ["gone", "not_a_picture"] }]);
+
+    // Too large, Twilio refusing, or no Twilio at all: none to see, and the reply still goes out.
+    const large = picture();
+    const refused = picture();
+    vi.mocked(loadTextReplyWork).mockResolvedValue(pictureText([large, refused]));
+    const tooLarge = Object.assign(new Error("The media file is larger than 5242880 bytes."), { name: "TwilioMediaTooLargeError" });
+    const none = writer();
+    await handleJob(pictureJob(), { domain, textReplyWriter: none, twilio: twilio({ [large.mediaSid]: tooLarge, [refused.mediaSid]: new Error("Twilio answered 401 for a text's media file.") }) });
+    expect(none.write).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hasMedia: true, pictures: [] }));
+    await handleJob(pictureJob(), { domain, textReplyWriter: none });
+    expect(lines(warn).slice(1)).toEqual([
+      { level: "warn", message: "text_reply.pictures_unread", ...ids, pictures: 2, unread: 2, reasons: ["fetch_failed", "too_large"] },
+      { level: "warn", message: "text_reply.pictures_unread", ...ids, pictures: 2, unread: 2, reasons: ["no_twilio"] },
+    ]);
+    expect(saveTextReply).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(textSid);
   });
 });

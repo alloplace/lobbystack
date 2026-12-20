@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isFirstTextReply, textReplyHistory, unansweredTexts, type TextConversationRow } from "./history";
+import { isFirstTextReply, textReplyHistory, unansweredFileCount, unansweredPictures, unansweredTexts, type TextConversationRow } from "./history";
 
 const now = new Date("2026-12-19T18:00:00Z");
 const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
@@ -9,6 +9,11 @@ const row = (values: Partial<TextConversationRow> & Pick<TextConversationRow, "d
 const text = (body: string, at: Date) => row({ direction: "inbound", body, createdAt: at });
 const aiReply = (body: string, at: Date) => row({ direction: "outbound", body, aiGenerated: true, createdAt: at });
 const teamReply = (body: string, at: Date) => row({ direction: "outbound", body, sentByUserId: "team-member", createdAt: at });
+const mediaSid = (seed: string) => `ME${seed.repeat(32).slice(0, 32)}`;
+const textSid = (seed: string) => `MM${seed.repeat(32).slice(0, 32)}`;
+const picture = (seed: string) => ({ sid: mediaSid(seed), contentType: "image/jpeg" });
+/** A customer's text that came with files, as receiveInboundSms saves it. */
+const textWith = (body: string, at: Date, media: Array<{ sid: string; contentType: string }>, sid: string | null = textSid(String(at.getTime() % 97))) => row({ direction: "inbound", body, createdAt: at, media, providerMessageId: sid });
 
 describe("textReplyHistory", () => {
   it("gives the customer's texts and the replies from the team and the receptionist, oldest first", () => {
@@ -54,6 +59,19 @@ describe("textReplyHistory", () => {
     ]);
   });
 
+  it("marks the pictures and files a text came with, so a text of only a picture is in the conversation too", () => {
+    const rows = [
+      textWith("Is this the right form?", minutesAgo(3), [picture("a1")]),
+      textWith("", minutesAgo(2), [picture("b2"), { sid: mediaSid("c3"), contentType: "text/vcard" }]),
+      // A file the retention sweep took away leaves a text without words out, as before.
+      textWith("", minutesAgo(1), []),
+    ];
+    expect(textReplyHistory(rows, now)).toEqual([
+      { role: "user", content: "Is this the right form? [picture]" },
+      { role: "user", content: "[picture] [file]" },
+    ]);
+  });
+
   it("keeps the last 20", () => {
     const rows = Array.from({ length: 25 }, (_, index) => text(`Text ${index}`, minutesAgo(25 - index)));
     const history = textReplyHistory(rows, now);
@@ -84,5 +102,44 @@ describe("unansweredTexts", () => {
     // A keyword's automatic reply answers nothing they asked.
     expect(unansweredTexts([text("K7M3QX", minutesAgo(5)), text("HELP", minutesAgo(4)), row({ direction: "outbound", body: "Reply STOP to opt out.", createdAt: minutesAgo(4) }), text("Price?", minutesAgo(1))])).toEqual(["Price?", "K7M3QX"]);
     expect(unansweredTexts([])).toEqual([]);
+  });
+});
+
+describe("unansweredPictures", () => {
+  it("gives the pictures of the customer's texts since the last reply, the newest 3, oldest first, with where Twilio keeps each", () => {
+    const rows = [
+      textWith("Here's the old one", minutesAgo(30), [picture("a1")], textSid("01")),
+      aiReply("Thanks!", minutesAgo(29)),
+      textWith("Two more", minutesAgo(3), [picture("b2"), picture("c3")], textSid("02")),
+      textWith("", minutesAgo(2), [picture("d4"), { sid: mediaSid("e5"), contentType: "video/mp4" }], textSid("03")),
+      textWith("And this", minutesAgo(1), [picture("f6")], textSid("04")),
+    ];
+    expect(unansweredPictures(rows)).toEqual([
+      { messageSid: textSid("02"), mediaSid: mediaSid("c3"), contentType: "image/jpeg" },
+      { messageSid: textSid("03"), mediaSid: mediaSid("d4"), contentType: "image/jpeg" },
+      { messageSid: textSid("04"), mediaSid: mediaSid("f6"), contentType: "image/jpeg" },
+    ]);
+  });
+
+  it("gives none once the team or the receptionist answered, nor for a text Twilio's SID isn't kept for, nor a GIF", () => {
+    expect(unansweredPictures([textWith("Look", minutesAgo(2), [picture("a1")]), teamReply("Got it.", minutesAgo(1))])).toEqual([]);
+    expect(unansweredPictures([textWith("Look", minutesAgo(1), [picture("a1")], null)])).toEqual([]);
+    expect(unansweredPictures([text("No pictures", minutesAgo(1))])).toEqual([]);
+    // Texts often carry a GIF animated, which a text model takes only still: the team sees it.
+    expect(unansweredPictures([textWith("Ha", minutesAgo(1), [{ sid: mediaSid("a1"), contentType: "image/gif" }, { sid: mediaSid("b2"), contentType: "image/png" }])])).toEqual([{ messageSid: expect.any(String), mediaSid: mediaSid("b2"), contentType: "image/png" }]);
+  });
+});
+
+describe("unansweredFileCount", () => {
+  it("counts every file of the customer's texts since the last reply, pictures included, so the reply knows what the receptionist didn't see", () => {
+    const rows = [
+      textWith("Old", minutesAgo(30), [picture("a1")]),
+      aiReply("Thanks!", minutesAgo(29)),
+      textWith("", minutesAgo(3), [picture("b2"), { sid: mediaSid("c3"), contentType: "text/vcard" }]),
+      text("HELP", minutesAgo(2)),
+      textWith("More", minutesAgo(1), [picture("d4")]),
+    ];
+    expect(unansweredFileCount(rows)).toBe(3);
+    expect(unansweredFileCount([text("Hi", minutesAgo(1))])).toBe(0);
   });
 });

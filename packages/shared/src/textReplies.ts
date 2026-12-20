@@ -4,6 +4,8 @@
 // every text takes the path it always took: saved in Messages, keywords
 // handled, the team alerted.
 
+import { envFlag } from "./env";
+
 /** A business's Answer texts setting: off, or always while it is on. */
 export const textReplyModes = ["off", "always"] as const;
 export type TextReplyMode = (typeof textReplyModes)[number];
@@ -40,6 +42,18 @@ export function textRepliesPerDay(env: Readonly<Record<string, string | undefine
   if (!raw || !/^\d+$/.test(raw)) return TEXT_REPLIES_PER_DAY_DEFAULT;
   const value = Number(raw);
   return value >= 1 && value <= 1_000_000 ? value : TEXT_REPLIES_PER_DAY_DEFAULT;
+}
+
+/**
+ * Whether the receptionist reads the pictures customers text
+ * (docs/features/sms.md#let-the-receptionist-read-pictures): the worker's
+ * AI_TEXT_REPLIES_PICTURES, off unless an operator turns it on. A picture
+ * costs the model more than words, and the deployment's text model has to
+ * read pictures. Off, a text of only a picture goes to the team, and the
+ * receptionist asks a customer to describe a picture in words.
+ */
+export function textRepliesReadPictures(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return envFlag(env, "AI_TEXT_REPLIES_PICTURES");
 }
 
 /** What the receptionist reads of a conversation: its latest messages, from this many days. */

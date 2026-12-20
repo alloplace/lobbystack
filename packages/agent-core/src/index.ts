@@ -5,7 +5,7 @@ export { agentModelId, callSummaryEnvironment, createAgentModel, describeAgentUs
 export { createReceptionistTools, type AgentChannel, type AgentToolContext, type BookingHooks, type CallControl, type KeypadPasscodeCheck, type KeypadPasscodeOutcome, type LiveChannel } from "./tools";
 export { TEXT_REPLY_MAX_SEGMENTS, toSmsText, type SmsText, type SmsTextOptions } from "./textReplies";
 export type { TextReplyHooks } from "./textTools";
-export { createTextReplyWriter, TEXT_MEDIA_NOTE, TEXT_REPLY_TIMEOUT_MS, writeTextReply, type TextReplyOutcome, type TextReplyWriter, type TextReplyWriting, type TextReplyWritingInput, type TextTurn } from "./textReplyWriter";
+export { createTextReplyWriter, TEXT_MEDIA_NOTE, TEXT_PICTURES_NOTE, TEXT_REPLY_TIMEOUT_MS, TEXT_UNSEEN_MEDIA_NOTE, writeTextReply, type TextPicture, type TextReplyOutcome, type TextReplyWriter, type TextReplyWriting, type TextReplyWritingInput, type TextTurn } from "./textReplyWriter";
 export { KnownWebAddresses } from "./webAddresses";
 export { closeLiveSession, LiveCallController, WRAP_UP_MAX_MS, type DelegationTiming, type DelegationTrace, type GreetingEvent, type LiveCallControllerOptions, type LiveCallSetup, type LiveCallSummary, type LiveCallTimeout, type LiveCallTransferState, type LiveCallTurn, type LiveCallWrapUp, type LiveCallWrapUpSummary } from "./live/callController";
 export { callerIsDone } from "./live/callerDone";

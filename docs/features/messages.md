@@ -8,7 +8,7 @@ On `develop/r3`, a website chat or text that isn't in the business's translation
 
 On `develop/sms`, since fork PR #335, each message the receptionist wrote is marked **AI receptionist**, in website chats and texts alike. Where the receptionist answers texts, a text conversation has **Take over** and **Resume AI** as a website chat does, and someone texting who asked for a person is marked **Wants a person** until the team texts them back, which takes the conversation over ([let the receptionist answer texts](../roadmap/sms-ai-replies.md#know-what-is-built-so-far)).
 
-On `develop/sms`, since fork PR #357, a text's pictures show in its thread, above its words, and its other files as **Download file 1** and so on; a conversation whose newest text is only a picture reads **Attachment: Photo** in the list ([see the pictures people text](sms.md#see-the-pictures-people-text)).
+On `develop/sms`, since fork PR #357, a text's pictures show in its thread, above its words, and its other files as **Download file 1** and so on; a conversation whose newest text is only a picture reads **Attachment: Photo** in the list ([see the pictures people text](sms.md#see-the-pictures-people-text)). Since fork PR #358, where the worker's `AI_TEXT_REPLIES_PICTURES` is on, the receptionist looks at them too, and answers a text that is only a photo ([let the receptionist read pictures](sms.md#let-the-receptionist-read-pictures)).
 
 ## Archive a conversation
 

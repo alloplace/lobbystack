@@ -56,7 +56,7 @@ Your team stays in charge:
 - A customer who asks for a person stays with your team until someone texts them or clicks **Resume AI**, however long that takes.
 - A customer who asks in their own words to stop the texts, such as "please stop texting me", is opted out as if they replied `STOP`, and gets one confirmation, in English or French.
 - Each conversation gets at most 20 replies an hour and 50 a day, and each business 300 a day. Your whole deployment sends at most 2,000 a day, every business together, unless `AI_TEXT_REPLIES_PER_DAY` says otherwise ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)). A conversation in which the texter answers like another bot goes to your team.
-- The receptionist doesn't read pictures: a picture sent with no words goes to your team, and so does a text it reaches more than 10 minutes late.
+- A picture sent with no words goes to your team, unless your deployment lets the receptionist look at pictures with `AI_TEXT_REPLIES_PICTURES` ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)). There, it looks at up to 3 photos a customer texted since its last reply, to help with what they ask, never says who a person in a photo is, and never repeats a card, ID or health number one shows. A text it reaches more than 10 minutes late goes to your team too.
 
 Your team gets the **New text message** alert once a day for each conversation the receptionist answers, and for each text it leaves to your team, such as a customer asking for a person. A reply that fails sends the **AI text reply failed** alert ([notifications](/settings/notifications)). So does a reply a mobile carrier filtered as possible spam, which never reaches the customer: **Messages** says so under it, and the conversation goes to your team unless someone on it already has it. If it happens again, look over the **SMS instructions** for links or words that read like advertising.
 
@@ -65,7 +65,7 @@ Replies have an allowance of their own, apart from alert texts: none on Free, 15
 Your own tools can read and change **Answer texts**, and each AI agent's **Answer its texts**, too: `GET` and `PATCH /text-reply-settings` in the API, `lobbystack text-replies` on the [command line](/api/cli#other-commands), and the [MCP tools](/ai/mcp#tools) `get_text_reply_settings` and `update_text_reply_settings`. They work only where `AI_TEXT_REPLIES_ENABLED` is on and, like **AI settings**, won't turn replies on without a Canadian local number of your business's own.
 
 <Warning>
-  Before you switch replies on, check each Canadian number's registration in Twilio's console, and add a line to your privacy policy saying that an AI provider answers texts.
+  Before you switch replies on, check each Canadian number's registration in Twilio's console, and add a line to your privacy policy saying that an AI provider answers texts. Before you let the receptionist look at pictures, make that line cover the pictures customers text too.
 </Warning>
 
 ## Consent model

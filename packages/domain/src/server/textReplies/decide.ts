@@ -30,7 +30,8 @@ export type TextReplyDecisionInput = {
   mode: TextReplyMode;
   /** Whether the receptionist that answers the conversation answers its texts now: someone can switch each one off (receptionists.ts). */
   receptionistAnswers: boolean;
-  text: { body: string; createdAt: Date; hasMedia: boolean };
+  /** pictures: how many of the text's files are pictures of the kinds the receptionist looks at (isReadableTextPicture). */
+  text: { body: string; createdAt: Date; hasMedia: boolean; pictures: number };
   /** Whether the texter sent another text since, other than a keyword. */
   newerText: boolean;
   /** The conversation's automation state: ai_active while the receptionist has it. */
@@ -51,6 +52,8 @@ export type TextReplyDecisionInput = {
   loop: { repeated: boolean; fast: boolean };
   /** Whether the deployment has a text model: AI_CHAT_API_KEY or OPENAI_API_KEY, or another endpoint. */
   modelConfigured: boolean;
+  /** The worker's AI_TEXT_REPLIES_PICTURES, as the job reads it now: whether the receptionist looks at the pictures customers text (textRepliesReadPictures). */
+  picturesEnabled: boolean;
 };
 
 const quiet = (reason: TextReplyQuietReason, alert: TextReplyAlert): TextReplyDecision => ({ answer: false, reason, alert });
@@ -71,8 +74,8 @@ export function decideTextReply(input: TextReplyDecisionInput, now: Date): TextR
   if (input.texterIsOwnNumber || !isCanadianLocalNumber(input.texterPhone)) return quiet("texter_number", "today");
   // A STOP, or a block, in the seconds since the text: no reply could go out, so the model doesn't run.
   if (!input.reachable) return quiet("unreachable", "today");
-  // Pictures aren't read in phase 1.
-  if (input.text.hasMedia && !input.text.body.trim()) return quiet("media_only", "today");
+  // A text of only a picture or a file: the team's, unless the receptionist looks at pictures and it holds one.
+  if (input.text.hasMedia && !input.text.body.trim() && !(input.picturesEnabled && input.text.pictures > 0)) return quiet("media_only", "today");
   if (input.answered.conversationHour >= TEXT_REPLY_CAPS.conversationHour) return quiet("cap_conversation_hour", "cap");
   if (input.answered.conversationDay >= TEXT_REPLY_CAPS.conversationDay) return quiet("cap_conversation_day", "cap");
   if (input.answered.businessDay >= TEXT_REPLY_CAPS.businessDay) return quiet("cap_business_day", "cap");

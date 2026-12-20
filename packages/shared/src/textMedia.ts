@@ -31,3 +31,48 @@ export function textMediaList(value: unknown): TextMedia[] {
     return typeof sid === "string" && MEDIA_SID.test(sid) && typeof contentType === "string" && contentType ? [{ sid, contentType }] : [];
   });
 }
+
+/**
+ * How a text's files read in the conversation the receptionist is given
+ * (docs/features/sms.md#let-the-receptionist-read-pictures): a mark for each
+ * after the text's words, "[picture]" or "[file]", so it knows a text came
+ * with one, and an AI debug trace keeps the mark, never the picture.
+ */
+export function textMediaMarks(media: ReadonlyArray<TextMedia>): string {
+  return media.map((file) => isTextPicture(file.contentType) ? "[picture]" : "[file]").join(" ");
+}
+
+/** The most pictures the receptionist looks at for one reply: the newest of the customer's texts since the last reply. */
+export const TEXT_PICTURES_READ = 3;
+
+/** The largest picture the receptionist looks at: the 5 MB Twilio takes for a whole text. */
+export const TEXT_PICTURE_READ_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The kinds of picture the receptionist looks at: those text models take. A
+ * GIF, which texts often carry animated and models take only still, is left
+ * to the team, as a file is.
+ */
+export const TEXT_PICTURE_READ_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+/** Whether the receptionist looks at a text's file, by its type. */
+export function isReadableTextPicture(contentType: string): boolean {
+  return (TEXT_PICTURE_READ_TYPES as readonly string[]).includes(contentType);
+}
+
+const startsWith = (bytes: Uint8Array, offset: number, expected: ReadonlyArray<number>): boolean => bytes.length >= offset + expected.length && expected.every((value, index) => bytes[offset + index] === value);
+const ascii = (text: string): number[] => [...text].map((character) => character.charCodeAt(0));
+
+/**
+ * Whether a picture's first bytes are those of the type Twilio gave it, so the
+ * model is never sent something else under a picture's type, which would fail
+ * the whole reply. Only the types the receptionist looks at pass.
+ */
+export function textPictureBytesMatch(contentType: string, bytes: Uint8Array): boolean {
+  switch (contentType) {
+    case "image/jpeg": return startsWith(bytes, 0, [0xff, 0xd8, 0xff]);
+    case "image/png": return startsWith(bytes, 0, [0x89, ...ascii("PNG"), 0x0d, 0x0a, 0x1a, 0x0a]);
+    case "image/webp": return startsWith(bytes, 0, ascii("RIFF")) && startsWith(bytes, 8, ascii("WEBP"));
+    default: return false;
+  }
+}
