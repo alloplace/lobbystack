@@ -1,6 +1,6 @@
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 
-import { contacts, conversations, enqueueOutbox, messages, smsConsentEvents, textReplyRuns, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { billingUsageEvents, contacts, conversations, enqueueOutbox, messages, smsConsentEvents, textReplyRuns, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { isReadableTextPicture, textMediaList, type TextReplyOutcome, type TextReplyQuietReason } from "@lobbystack/shared";
 
 import { deploymentAppName } from "../branding";
@@ -12,13 +12,13 @@ import { isSharedSmsSender, businessSmsNumber } from "../smsSender";
 import { isSmsKeyword, loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { textCodeInTransaction, type TextCode } from "../textCodes";
-import { isFirstTextReply, textReplyHistory, unansweredFileCount, unansweredPictures, unansweredTexts, type TextConversationRow, type TextHistoryMessage } from "./history";
+import { isFirstTextReply, textReplyHistory, unansweredFileCount, unansweredPictures, unansweredTexts, withEarlierReplies, type TextConversationRow, type TextHistoryMessage } from "./history";
 import type { TextMediaFile } from "../textMedia";
 import { handToTeamInTransaction } from "./handOff";
 import { saveTextPreferenceInTransaction } from "./preference";
 import { answeringReceptionistAnswersInTransaction } from "./receptionists";
 import { loadTextReplyModeInTransaction } from "./settings";
-import { settleTextReplyUsageInTransaction } from "./usage";
+import { settleTextReplyUsageInTransaction, textReplyUsageKey } from "./usage";
 
 // The reply job's reads and writes (docs/roadmap/sms-ai-replies-design.md,
 // "Follow one text through"). The worker's sms.answer job loads the text
@@ -30,6 +30,13 @@ import { settleTextReplyUsageInTransaction } from "./usage";
 
 /** How many of the conversation's latest texts the job reads: enough for 20 after keywords and automatic replies are left out. */
 const ROWS_READ = 60;
+
+/**
+ * How long a segment held for an older text's reply, with no run saved yet,
+ * means that reply is still being written: the model's 45 seconds, the job's
+ * tries and its saves, with room. Past it, the job that held it is gone.
+ */
+const REPLY_IN_FLIGHT_MS = 2 * 60_000;
 
 /** What the reply job needs to know about a text, read in one transaction. */
 export type TextReplyWork = {
@@ -52,6 +59,18 @@ export type TextReplyWork = {
   pictures: TextMediaFile[];
   /** How many pictures and files those texts came with in all, so the reply knows of those the receptionist doesn't see (unansweredFileCount). */
   unansweredFiles: number;
+  /**
+   * Whether the reply to an older text of the conversation is still being
+   * written: its segment is held and its run isn't saved. The job waits for
+   * it, so the two replies never run side by side.
+   */
+  inFlight: boolean;
+  /**
+   * The receptionist's replies saved after this text that answered older ones,
+   * which it reads after the texts they answered (withEarlierReplies): saving
+   * this text's reply doesn't count them as someone replying since.
+   */
+  seenReplies: string[];
 };
 
 /**
@@ -81,6 +100,8 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     const texterPhone = conversation.phone ?? null;
     const later = rows.filter((row) => row.createdAt.getTime() > text.createdAt.getTime());
     const upToText = rows.filter((row) => row.createdAt.getTime() <= text.createdAt.getTime());
+    const earlierReplies = await earlierRepliesInTransaction(tx, { businessId: input.businessId, upToText, later });
+    const reading = withEarlierReplies(upToText, earlierReplies);
     const files = textMediaList(text.media);
     return {
       messageId: text.id,
@@ -101,14 +122,52 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
         // Keywords and the team's texts are neither a bot's echo nor the receptionist's replies.
         loop: textLoopSigns(rows.filter((row) => row.direction === "inbound" ? !isSmsKeyword(row.body) : row.aiGenerated)),
       },
-      history: textReplyHistory(upToText, now),
+      history: textReplyHistory(reading, now),
       firstReply: isFirstTextReply(rows, now),
       textConsent: smsConsentOnFile(conversation.phone ? { smsConsentStatus: conversation.smsConsentStatus, operatorBlockedAt: conversation.operatorBlockedAt } : undefined),
-      textCode: await textCodeInTransaction(tx, { businessId: input.businessId, bodies: unansweredTexts(upToText) }),
-      pictures: unansweredPictures(upToText),
-      unansweredFiles: unansweredFileCount(upToText),
+      textCode: await textCodeInTransaction(tx, { businessId: input.businessId, bodies: unansweredTexts(reading) }),
+      pictures: unansweredPictures(reading),
+      unansweredFiles: unansweredFileCount(reading),
+      inFlight: await olderReplyInFlightInTransaction(tx, { businessId: input.businessId, textId: text.id, upToText, now }),
+      seenReplies: earlierReplies.map((reply) => reply.row.id),
     };
   });
+}
+
+/**
+ * The receptionist's replies saved after the text that answered older texts
+ * in the rows read, each with the text it answered, from the texts' runs.
+ */
+async function earlierRepliesInTransaction(tx: DatabaseTransaction, input: { businessId: string; upToText: ReadonlyArray<TextConversationRow>; later: ReadonlyArray<TextConversationRow> }): Promise<Array<{ row: TextConversationRow; textId: string }>> {
+  const replies = input.later.filter((row) => row.direction === "outbound" && row.aiGenerated);
+  if (replies.length === 0) return [];
+  const runs = await tx.select({ textId: textReplyRuns.inboundMessageId, replyId: textReplyRuns.replyMessageId }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), inArray(textReplyRuns.replyMessageId, replies.map((row) => row.id))));
+  const earlier = new Set(input.upToText.map((row) => row.id));
+  return replies.flatMap((row) => {
+    const run = runs.find((entry) => entry.replyId === row.id);
+    return run && earlier.has(run.textId) ? [{ row, textId: run.textId }] : [];
+  });
+}
+
+/**
+ * Whether the reply to an older text of the conversation is still being
+ * written: a customer's text before this one, keywords aside, whose segment
+ * was held in the last two minutes and whose run isn't saved. Every reply
+ * the receptionist writes holds its segment first (holdTextReplyUsage), on
+ * every plan that lets it write.
+ */
+async function olderReplyInFlightInTransaction(tx: DatabaseTransaction, input: { businessId: string; textId: string; upToText: ReadonlyArray<TextConversationRow>; now: Date }): Promise<boolean> {
+  const since = new Date(input.now.getTime() - REPLY_IN_FLIGHT_MS);
+  // However old the text, as a busy worker may only now be answering it.
+  const older = input.upToText.filter((row) => row.direction === "inbound" && row.id !== input.textId && !isSmsKeyword(row.body));
+  if (older.length === 0) return false;
+  const held = await tx.select({ sourceKey: billingUsageEvents.sourceKey }).from(billingUsageEvents)
+    .where(and(eq(billingUsageEvents.businessId, input.businessId), inArray(billingUsageEvents.sourceKey, older.map((row) => textReplyUsageKey(row.id))), gt(billingUsageEvents.quantity, 0), gt(billingUsageEvents.createdAt, since)));
+  if (held.length === 0) return false;
+  const decided = await tx.select({ textId: textReplyRuns.inboundMessageId }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), inArray(textReplyRuns.inboundMessageId, older.map((row) => row.id))));
+  const keys = new Set(held.map((row) => row.sourceKey));
+  const done = new Set(decided.map((row) => row.textId));
+  return older.some((row) => keys.has(textReplyUsageKey(row.id)) && !done.has(row.id));
 }
 
 /** The conversation's latest texts, oldest first. */
@@ -182,6 +241,9 @@ async function recordRunInTransaction(tx: DatabaseTransaction, input: RunKeys & 
   return true;
 }
 
+/** The team's alert for a reply that failed after the receptionist's tools acted, which hands the conversation to the team. */
+const FAILED_AFTER_ACTING_BODY = "Something went wrong while the receptionist wrote a reply to a customer's text, after it had already acted on it, such as booking an appointment or taking a message. No reply was sent, so your team has the conversation now. Open the inbox to see what the customer asked and reply.";
+
 /** The day, in UTC, that keys an alert sent once a conversation a day. */
 const alertDay = (now: Date) => now.toISOString().slice(0, 10);
 
@@ -217,15 +279,18 @@ async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunK
  * Records that the receptionist didn't answer a text, and why, and alerts
  * the team as the decision says. The loop guard also hands the conversation
  * to the team. A failed reply alerts as aiReplyFailed too, beside today's
- * alert. False when another run of the job already recorded the text.
+ * alert, and one that failed after the receptionist's tools acted (acted)
+ * hands the conversation to the team: the receptionist can't read back what
+ * it did. False when another run of the job already recorded the text.
  */
-export async function recordQuietTextReply(context: DomainContext, input: RunKeys & ({ outcome: "quiet"; reason: TextReplyQuietReason; alert: TextReplyAlert } | { outcome: "failed"; reason: TextReplyFailure }) & { now?: Date }): Promise<boolean> {
+export async function recordQuietTextReply(context: DomainContext, input: RunKeys & ({ outcome: "quiet"; reason: TextReplyQuietReason; alert: TextReplyAlert } | { outcome: "failed"; reason: TextReplyFailure; acted?: boolean | undefined }) & { now?: Date }): Promise<boolean> {
   const now = input.now ?? new Date();
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     if (!await recordRunInTransaction(tx, input)) return false;
     if (input.outcome === "failed") {
+      const handed = input.acted === true && await handToTeamInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, requested: false, whileReceptionistHasIt: true });
       await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
-      await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "aiReplyFailed", eventKey: `aiReplyFailed:${input.messageId}`, subject: "The receptionist couldn't answer a text", body: "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. Open the inbox to reply." });
+      await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "aiReplyFailed", eventKey: `aiReplyFailed:${input.messageId}`, subject: "The receptionist couldn't answer a text", body: handed ? FAILED_AFTER_ACTING_BODY : "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. Open the inbox to reply." });
       return true;
     }
     if (input.alert === "loop") await handToTeamInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, requested: false });
@@ -243,14 +308,18 @@ export type TextReplySave =
  * Saves the receptionist's reply and queues it to be sent, under a lock on
  * the conversation, once it is sure it still should: the conversation is
  * still the receptionist's, no newer text came in, nobody replied since, the
- * text has no run yet, and the customer can be texted. A reply that passes
+ * text has no run yet, and the customer can be texted. A reply whose tools
+ * acted (acted), as one that booked, goes though a newer text came in or
+ * someone replied since, so the customer hears what was done; the newer
+ * text's reply reads it after the text it answered, and seen names the
+ * replies it read, which aren't someone replying since. A reply that passes
  * the conversation to the team hands it over in the same transaction and
  * alerts the team, with no message when the model wrote nothing to send; any
  * other reply alerts once a conversation a day that the receptionist is
  * answering. The customer's answer about texts about their appointments, when
  * they gave one, is saved only with a reply that goes, which confirms it.
  */
-export async function saveTextReply(context: DomainContext, input: RunKeys & { body: string; segments: number; passToTeam?: { reason?: string | undefined } | undefined; textPreference?: "agreed" | "declined" | undefined; now?: Date }): Promise<TextReplySave> {
+export async function saveTextReply(context: DomainContext, input: RunKeys & { body: string; segments: number; passToTeam?: { reason?: string | undefined } | undefined; textPreference?: "agreed" | "declined" | undefined; acted?: boolean | undefined; seen?: readonly string[] | undefined; now?: Date }): Promise<TextReplySave> {
   const now = input.now ?? new Date();
   if (!input.body && !input.passToTeam) throw new Error("A text reply needs words to send.");
   // The run's keys alone: a quiet run records no segments.
@@ -267,8 +336,9 @@ export async function saveTextReply(context: DomainContext, input: RunKeys & { b
     if (conversation.automationState !== "ai_active") return await quiet("team_has_it", "today");
     const [text] = await tx.select({ createdAt: messages.createdAt }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId))).limit(1);
     const later = text ? (await conversationRows(tx, input)).filter((row) => row.createdAt.getTime() > text.createdAt.getTime()) : [];
-    if (later.some((row) => row.direction === "inbound" && !isSmsKeyword(row.body))) return await quiet("newer_text", "none");
-    if (later.some((row) => row.direction === "outbound" && (row.aiGenerated || row.sentByUserId !== null))) return await quiet("replied_since", "none");
+    const seen = new Set(input.seen ?? []);
+    if (!input.acted && later.some((row) => row.direction === "inbound" && !isSmsKeyword(row.body))) return await quiet("newer_text", "none");
+    if (!input.acted && later.some((row) => row.direction === "outbound" && (row.aiGenerated || row.sentByUserId !== null) && !seen.has(row.id))) return await quiet("replied_since", "none");
     if (!(await loadSmsReachInTransaction(tx, input)).ok) return await quiet("unreachable", "today");
     const replyMessageId = input.body ? await insertMessageInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, body: input.body, direction: "outbound", channel: "sms", aiGenerated: true }) : null;
     if (input.body && !replyMessageId) throw new Error("The text reply could not be saved.");

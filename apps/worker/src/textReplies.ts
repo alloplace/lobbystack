@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { TextPicture, TextReplyWriter, TextReplyWriting } from "@lobbystack/agent-core";
 import type { JobEnvelope } from "@lobbystack/contracts";
-import { decideTextReply, getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, type DomainContext, type TextReplyFailure, type TextReplyWork } from "@lobbystack/domain";
+import { decideTextReply, getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, queueOperatorAlert, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, unansweredTextAlert, type DomainContext, type TextReplyFailure, type TextReplyWork } from "@lobbystack/domain";
 import type { TwilioProvider } from "@lobbystack/providers/twilio/twilioProvider";
 import { isTextRepliesEnabled, isUuid, receptionistsAreListings, TEXT_PICTURE_READ_MAX_BYTES, textPictureBytesMatch, textRepliesPerDay, textRepliesReadPictures, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { logEvent, reportError } from "@lobbystack/telemetry/node";
@@ -14,7 +14,9 @@ import { businessIdOrThrow } from "./jobInput";
 // "Follow one text through"): the sms.answer job, which the webhook queued 8
 // seconds after the text instead of the team's alert. It reads the text,
 // decides whether to answer, holds one segment of the business's replies to
-// texts and runs the receptionist. Until the model runs, a failed try is
+// texts and runs the receptionist. While the reply to an older text of the
+// conversation is still being written, it waits a few seconds first, so it
+// reads what that reply said and did. Until the model runs, a failed try is
 // tried again, and the last one alerts the team and gives the segment back.
 // The model runs once: its tools may have booked an appointment or taken a
 // message, so what came of it is saved with short retries of its own and the
@@ -38,6 +40,9 @@ export const TEXT_REPLY_OPERATION = "text.reply";
 
 /** The waits between tries to save what came of a reply, once the model has run. */
 const SAVE_RETRY_DELAYS_MS = [250, 1000, 4000] as const;
+
+/** How long a text waits, each time, while the reply to an older text of its conversation is still being written. */
+const OLDER_REPLY_WAIT_MS = 3_000;
 
 type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null };
 type LogIds = Pick<RunKeys, "businessId" | "conversationId" | "messageId">;
@@ -71,14 +76,29 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
   const hasMedia = job.payload.hasMedia === true;
   const to = typeof job.payload.to === "string" && job.payload.to ? job.payload.to : undefined;
   const now = new Date();
-  const work = await loadTextReplyWork(dependencies.domain, { businessId, messageId, hasMedia, now });
+  let work: TextReplyWork | null;
+  try {
+    work = await loadTextReplyWork(dependencies.domain, { businessId, messageId, hasMedia, now });
+  } catch (error) {
+    // The text can't even be read, so there's no run to record: the last try alerts the team as a text did before replies.
+    if (execution.isFinalAttempt !== false) {
+      await queueOperatorAlert(dependencies.domain, unansweredTextAlert(businessId, messageId)).catch(() => undefined);
+      logEvent("warn", "text_reply.failed", { businessId, messageId, reason: "job_failed" });
+    }
+    throw error;
+  }
   if (!work) return { status: "skipped", entityId: messageId };
   const keys: RunKeys = { businessId, conversationId: work.conversationId, messageId: work.messageId, receptionistId: work.receptionistId };
+  // The reply to an older text is still being written: wait for it, so the two never run side by side and this one reads what it did.
+  if (work.inFlight) {
+    logEvent("info", "text_reply.waiting", logIds(keys));
+    return { status: "deferred", entityId: work.messageId, retryAt: new Date(now.getTime() + OLDER_REPLY_WAIT_MS) };
+  }
   const writer = dependencies.textReplyWriter;
   let snapshot: BusinessContextSnapshot | null;
-  let picturesEnabled: boolean;
+  let pictures: TextPicture[] | undefined;
   try {
-    picturesEnabled = textRepliesReadPictures(process.env);
+    const picturesEnabled = textRepliesReadPictures(process.env);
     const decision = decideTextReply({ ...work.decision, enabled: isTextRepliesEnabled(process.env), deploymentDayCap: textRepliesPerDay(process.env), modelConfigured: writer !== undefined, picturesEnabled }, now);
     if (!decision.answer || !writer) {
       const reason = decision.answer ? "no_model" : decision.reason;
@@ -102,12 +122,13 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
       : to ? phoneNumberOwnReceptionist(dependencies.domain, { businessId, e164: to }).catch(() => null) : null;
     snapshot = await getCachedReceptionistSnapshot(dependencies.domain, { businessId, receptionistId: work.receptionistId, cameFromReceptionistId });
     if (!snapshot) return await recordFailure(dependencies, keys, "no_snapshot");
+    pictures = picturesEnabled ? await loadPictures(dependencies, keys, work) : undefined;
   } catch (error) {
     // Nothing has acted on the text yet, so a later try reads it again. The last one tells the team.
     if (execution.isFinalAttempt !== false) await recordFailure(dependencies, keys, "job_failed").catch(() => undefined);
     throw error;
   }
-  return await answerText({ ...dependencies, textReplyWriter: writer }, { keys, work, snapshot, picturesEnabled });
+  return await answerText({ ...dependencies, textReplyWriter: writer }, { keys, work, snapshot, pictures });
 }
 
 /** Records a text the receptionist couldn't answer: the team gets today's alert and an aiReplyFailed one. */
@@ -168,31 +189,38 @@ async function loadPictures(dependencies: Dependencies, keys: RunKeys, work: Tex
 /**
  * Runs the receptionist once and saves what came of it. A save that fails on
  * every retry is reported and recorded as a failure, which alerts the team:
- * trying the job again would run the model, and its tools, a second time.
+ * trying the job again would run the model, and its tools, a second time. A
+ * writer that throws is a failure the job never tries again for that reason.
  */
-async function answerText(dependencies: Dependencies & { textReplyWriter: TextReplyWriter }, input: { keys: RunKeys; work: TextReplyWork; snapshot: BusinessContextSnapshot; picturesEnabled: boolean }): Promise<JobResult> {
-  const { keys, work, snapshot } = input;
+async function answerText(dependencies: Dependencies & { textReplyWriter: TextReplyWriter }, input: { keys: RunKeys; work: TextReplyWork; snapshot: BusinessContextSnapshot; pictures: TextPicture[] | undefined }): Promise<JobResult> {
+  const { keys, work, snapshot, pictures } = input;
   const packageLinkUrl = textedPackageLinkUrl();
-  const pictures = input.picturesEnabled ? await loadPictures(dependencies, keys, work) : undefined;
   // The files of the customer's texts since the last reply, at least one when Twilio said this text came with one.
   const files = Math.max(work.unansweredFiles, work.decision.text.hasMedia ? 1 : 0);
-  const writing = await dependencies.textReplyWriter.write({
-    context: { domain: dependencies.domain, snapshot, conversationId: work.conversationId, ...(work.texterPhone ? { callerPhone: work.texterPhone } : {}) },
-    history: work.history,
-    firstReply: work.firstReply,
-    hasMedia: files > (pictures?.length ?? 0),
-    ...(pictures ? { pictures } : {}),
-    ...(packageLinkUrl ? { packageLinkUrl } : {}),
-    textConsent: work.textConsent,
-    ...(work.textCode ? { textCode: work.textCode } : {}),
-  });
+  let writing: TextReplyWriting;
+  try {
+    writing = await dependencies.textReplyWriter.write({
+      context: { domain: dependencies.domain, snapshot, conversationId: work.conversationId, ...(work.texterPhone ? { callerPhone: work.texterPhone } : {}) },
+      history: work.history,
+      firstReply: work.firstReply,
+      hasMedia: files > (pictures?.length ?? 0),
+      ...(pictures ? { pictures } : {}),
+      ...(packageLinkUrl ? { packageLinkUrl } : {}),
+      textConsent: work.textConsent,
+      ...(work.textCode ? { textCode: work.textCode } : {}),
+    });
+  } catch (error) {
+    // writeTextReply never throws, but another writer may have, after its model ran.
+    void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), stage: "write_reply" }).catch(() => undefined);
+    return await recordFailure(dependencies, keys, "generation_failed").catch(() => ({ status: "completed" as const, entityId: keys.messageId }));
+  }
   if (writing.failure) {
     const { error, ...failure } = writing.failure;
     void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), ...failure, tools: writing.toolNames.join(",") || undefined, durationMs: Math.round(writing.usage.latencyMs) }).catch(() => undefined);
   }
   let replyMessageId: string | null = null;
   try {
-    replyMessageId = await withRetries(async () => await saveWriting(dependencies.domain, keys, writing, pictures?.length ?? 0), dependencies.saveRetryDelaysMs ?? SAVE_RETRY_DELAYS_MS);
+    replyMessageId = await withRetries(async () => await saveWriting(dependencies.domain, keys, writing, { pictures: pictures?.length ?? 0, seen: work.seenReplies }), dependencies.saveRetryDelaysMs ?? SAVE_RETRY_DELAYS_MS);
   } catch (error) {
     logEvent("error", "text_reply.unsaved", { ...logIds(keys), outcome: writing.outcome.kind, errorType: error instanceof Error ? error.name : typeof error });
     void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), stage: "save_reply" }).catch(() => undefined);
@@ -203,18 +231,26 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
   return { status: "completed", entityId: keys.messageId };
 }
 
-/** Saves what came of the reply and logs it, with how many pictures the receptionist looked at. Returns the reply's message, when one was saved. */
-async function saveWriting(domain: DomainContext, keys: RunKeys, writing: TextReplyWriting, pictures: number): Promise<string | null> {
+/**
+ * Saves what came of the reply and logs it, with how many pictures the
+ * receptionist looked at. Whether its tools acted and the replies it read
+ * after the texts they answered go with it (saveTextReply), and a failed one
+ * whose tools acted hands the conversation to the team. Returns the reply's
+ * message, when one was saved.
+ */
+async function saveWriting(domain: DomainContext, keys: RunKeys, writing: TextReplyWriting, read: { pictures: number; seen: readonly string[] }): Promise<string | null> {
   const { outcome } = writing;
+  const pictures = read.pictures;
+  const acted = writing.acted ? { acted: true } : {};
   if (outcome.kind === "opt_out") {
     if (await recordAssistantOptOut(domain, { ...keys, language: outcome.language })) logEvent("info", "text_reply.quiet", { ...logIds(keys), reason: "opted_out" });
     return null;
   }
   if (outcome.kind === "failed") {
-    if (await recordQuietTextReply(domain, { ...keys, outcome: "failed", reason: outcome.reason })) logEvent("warn", "text_reply.failed", { ...logIds(keys), reason: outcome.reason, category: writing.failure?.category });
+    if (await recordQuietTextReply(domain, { ...keys, outcome: "failed", reason: outcome.reason, ...acted })) logEvent("warn", "text_reply.failed", { ...logIds(keys), reason: outcome.reason, category: writing.failure?.category, ...acted });
     return null;
   }
-  const saved = await saveTextReply(domain, { ...keys, body: outcome.sms.text, segments: outcome.sms.segments, passToTeam: outcome.passToTeam, ...(outcome.textPreference ? { textPreference: outcome.textPreference } : {}) });
+  const saved = await saveTextReply(domain, { ...keys, body: outcome.sms.text, segments: outcome.sms.segments, passToTeam: outcome.passToTeam, ...(outcome.textPreference ? { textPreference: outcome.textPreference } : {}), ...acted, ...(read.seen.length ? { seen: [...read.seen] } : {}) });
   if (!saved.saved) {
     logEvent("info", "text_reply.quiet", { ...logIds(keys), reason: saved.reason });
     return null;

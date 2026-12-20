@@ -44,6 +44,20 @@ export function textReplyHistory(rows: ReadonlyArray<TextConversationRow>, now: 
     .map((row) => row.direction === "inbound" ? { role: "user" as const, content: textContent(row) } : { role: "assistant" as const, content: withoutTextPackageLinks(row.body) });
 }
 
+/**
+ * The conversation as the reply to a text reads it: the rows up to the text,
+ * with each reply saved after it that answered an older text right after the
+ * text it answered. Such a reply went out though the newer text had come in,
+ * because the receptionist's tools had acted (saveTextReply): read there, it
+ * tells the receptionist what it did, and leaves only the newer texts
+ * unanswered.
+ */
+export function withEarlierReplies(upToText: ReadonlyArray<TextConversationRow>, replies: ReadonlyArray<{ row: TextConversationRow; textId: string }>): TextConversationRow[] {
+  const after = new Map<string, TextConversationRow[]>();
+  for (const reply of replies) after.set(reply.textId, [...(after.get(reply.textId) ?? []), reply.row]);
+  return upToText.flatMap((row) => [row, ...(after.get(row.id) ?? [])]);
+}
+
 /** A customer's text as the receptionist reads it: its words, then a mark for each of its files. */
 function textContent(row: TextConversationRow): string {
   const marks = row.direction === "inbound" ? textMediaMarks(textMediaList(row.media)) : "";

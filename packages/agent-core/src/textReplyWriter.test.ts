@@ -71,6 +71,8 @@ describe("writeTextReply", () => {
     expect(writing.outcome).toEqual({ kind: "reply", sms: { text: "Maple Family Clinic's AI assistant: Create your account at https://www.maple.example.com/signup, or at.", segments: 1, removedAddresses: 1, labeled: true, cut: false, links: 0 } });
     expect(writing.failure).toBeUndefined();
     expect(writing.toolNames).toEqual(["searchKnowledge"]);
+    // Looking something up acts on nothing.
+    expect(writing.acted).toBe(false);
     expect(writing.finishReason).toBe("stop");
     expect(writing.usage).toMatchObject({ inputTokens: 1800, outputTokens: 40 });
     expect(writing.trace).toMatchObject({ input: "Customer: Hi, Ana here\nReceptionist: Hello Ana! How can I help?\nCustomer: How do I sign up?", output: expect.stringContaining("AI assistant") });
@@ -97,6 +99,8 @@ describe("writeTextReply", () => {
     expect(withReply.outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text: "Someone from the team will text you back here soon." }), passToTeam: { reason: "A question about a bill" } });
     const silent = await writeTextReply(scriptedModel([toolCall("passToTeam", {}), reply("")]).model, input());
     expect(silent.outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text: "", segments: 0 }), passToTeam: {} });
+    // The text tools only note what the customer asked for: the job acts on it with the reply.
+    expect([withReply.acted, silent.acted]).toEqual([false, false]);
   });
 
   it("tells the receptionist about a picture it can't see", async () => {
@@ -163,6 +167,16 @@ describe("writeTextReply", () => {
     const slow = new MockLanguageModelV4({ doGenerate: async ({ abortSignal }) => await new Promise((_resolve, reject) => { abortSignal?.addEventListener("abort", () => reject(abortSignal.reason as Error)); }) });
     const timedOut = await writeTextReply(slow, input({ timeoutMs: 20 }));
     expect(timedOut.outcome).toEqual({ kind: "failed", reason: "generation_timeout" });
+  });
+
+  it("never throws: a reply it can't even start writing comes back failed, so the job tells the team", async () => {
+    const broken = Object.defineProperty({ ...snapshot }, "displayName", { get: () => { throw new Error("The snapshot can't be read."); } });
+    const { model, calls } = scriptedModel([reply("Hello!")]);
+    const writing = await writeTextReply(model, input({ context: { ...input().context, snapshot: broken } }));
+    expect(writing.outcome).toEqual({ kind: "failed", reason: "generation_failed" });
+    expect(writing.failure).toBeDefined();
+    expect(writing.acted).toBe(false);
+    expect(calls).toHaveLength(0);
   });
 
   it("still acts on an opt-out or a request for a person the model heard before it failed", async () => {
@@ -257,6 +271,21 @@ describe("writeTextReply with info packages", () => {
     ]);
     await writeTextReply(model, withPackages({ infoPackages: { send } }));
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ channel: "text", conversationId: input().context.conversationId, email: "ana@example.com" }));
+  });
+
+  // The job sends such a reply though a newer text came in, and hands the conversation to the team when none could be written.
+  it("says its tools acted once it emailed a package, also when the model failed after", async () => {
+    const send = vi.fn().mockResolvedValue({ status: "queued", deliveryId: "00000000-0000-4000-8000-0000000000d2", packageName: "Move-in package", to: "a•••@example.com" });
+    const emailed = toolCall("sendInfoPackage", { packageName: "Move-in package", email: "ana@example.com", request: "asked", addressConfirmed: true });
+    const sent = await writeTextReply(scriptedModel([emailed, reply("Done! It's on its way to a•••@example.com.")]).model, withPackages({ infoPackages: { send } }));
+    expect(sent.outcome).toMatchObject({ kind: "reply" });
+    expect(sent.acted).toBe(true);
+
+    const failure = new APICallError({ message: "Overloaded", url: "https://api.openai.com/v1/responses", requestBodyValues: {}, statusCode: 503, isRetryable: false });
+    const failed = await writeTextReply(scriptedModel([emailed, failure]).model, withPackages({ infoPackages: { send } }));
+    expect(failed.outcome).toEqual({ kind: "failed", reason: "generation_failed" });
+    expect(failed.acted).toBe(true);
+    expect(failed.toolNames).toEqual(["sendInfoPackage"]);
   });
 });
 

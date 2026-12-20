@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isFirstTextReply, textReplyHistory, unansweredFileCount, unansweredPictures, unansweredTexts, type TextConversationRow } from "./history";
+import { isFirstTextReply, textReplyHistory, unansweredFileCount, unansweredPictures, unansweredTexts, withEarlierReplies, type TextConversationRow } from "./history";
 
 const now = new Date("2026-12-19T18:00:00Z");
 const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
@@ -78,6 +78,25 @@ describe("textReplyHistory", () => {
     expect(history).toHaveLength(20);
     expect(history[0]).toEqual({ role: "user", content: "Text 5" });
     expect(history.at(-1)).toEqual({ role: "user", content: "Text 24" });
+  });
+});
+
+describe("withEarlierReplies", () => {
+  it("reads a reply saved after the text being answered right after the older text it answered, which leaves only the newer text unanswered", () => {
+    const booking = text("Can I book a cleaning Saturday at 10?", minutesAgo(3));
+    const newer = textWith("Also, my son at 11?", minutesAgo(2), [picture("a")]);
+    // The receptionist booked for the first text while the second came in, so its confirmation went out after it.
+    const confirmation = aiReply("You're booked for Saturday at 10.", minutesAgo(1));
+    const reading = withEarlierReplies([booking, newer], [{ row: confirmation, textId: booking.id }]);
+    expect(reading.map((entry) => entry.id)).toEqual([booking.id, confirmation.id, newer.id]);
+    expect(textReplyHistory(reading, now)).toEqual([
+      { role: "user", content: "Can I book a cleaning Saturday at 10?" },
+      { role: "assistant", content: "You're booked for Saturday at 10." },
+      { role: "user", content: "Also, my son at 11? [picture]" },
+    ]);
+    expect(unansweredTexts(reading)).toEqual(["Also, my son at 11?"]);
+    expect(unansweredFileCount(reading)).toBe(1);
+    expect(withEarlierReplies([booking, newer], [])).toEqual([booking, newer]);
   });
 });
 
