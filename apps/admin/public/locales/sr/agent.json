@@ -426,6 +426,11 @@
       "keptWithTeam_few": "Sačuvano. {{count}} razgovora u kojima je vaš tim pisao u poslednjih 12 sati ostaju kod vašeg tima.",
       "keptWithTeam_other": "Sačuvano. {{count}} razgovora u kojima je vaš tim pisao u poslednjih 12 sati ostaje kod vašeg tima."
     },
+    "receptionistTexts": {
+      "label": "Odgovaraj na njegove SMS poruke",
+      "hint": "Dok je Odgovaraj na SMS poruke uključeno, ovaj AI agent odgovara na SMS poruke koje mu stignu. Isključite ga da biste ih prepustili svom timu.",
+      "businessOff": "Odgovaraj na SMS poruke je isključeno, u delu Zajedničko za sve AI agente, pa za sada vaš tim odgovara na sve SMS poruke."
+    },
     "greeting": {
       "label": "Pozdrav",
       "placeholder": "Dobar dan, hvala što ste nas pozvali…",

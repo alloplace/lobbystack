@@ -309,7 +309,7 @@ export const mcpTools: McpTool[] = [
   tool({
     name: "get_text_reply_settings",
     title: "Get the Answer texts setting",
-    description: "Says whether the receptionist answers the texts people send the business's number (mode always) or leaves them to the team (off), and whether the business texts from a Canadian local number of its own (canadian_number), the only kind replies go out from.",
+    description: "Says whether the receptionists answer the texts people send the business's number (mode always) or leave them to the team (off), whether the business texts from a Canadian local number of its own (canadian_number), the only kind replies go out from, and, for each receptionist, whether it answers its own texts while mode is always (receptionists, answers).",
     operation: "getTextReplySettings",
     annotations: readOnly,
     available: textRepliesOn,
@@ -320,13 +320,19 @@ export const mcpTools: McpTool[] = [
   tool({
     name: "update_text_reply_settings",
     title: "Turn Answer texts on or off",
-    description: "Turns on (always) or off whether every receptionist answers the texts people send the business's number. With always it answers texts from Canadian phones at any hour until the business's AI replies are used up, and the team still sees every conversation in Messages and can take one over. Turning it on needs a Canadian local number of the business's own (canadian_number from get_text_reply_settings), and leaves with the team the text conversations it wrote in during the last 12 hours. Confirm the change with the owner first. Returns the setting, with kept_with_team.",
+    description: "Turns on (always) or off whether the receptionists answer the texts people send the business's number, and switches one receptionist's own texts on or off (receptionists, with ids from get_text_reply_settings or list_receptionists). With always each receptionist that answers its texts does so for texts from Canadian phones at any hour until the business's AI replies are used up, and the team still sees every conversation in Messages and can take one over. Turning the business's on needs a Canadian local number of its own (canadian_number from get_text_reply_settings). Turning it, or a receptionist, on leaves with the team the text conversations it wrote in during the last 12 hours. Send mode, receptionists or both. Confirm the change with the owner first. Returns the settings, with kept_with_team.",
     operation: "updateTextReplySettings",
     annotations: updates,
     available: textRepliesOn,
-    inputSchema: z.object({ mode: z.enum(textReplyModes).describe("always to have the receptionist answer texts, off to leave them to the team.") }),
+    inputSchema: z.object({
+      mode: z.enum(textReplyModes).optional().describe("always to have the receptionists answer texts, off to leave every text to the team."),
+      receptionists: z.array(z.object({
+        receptionist_id: uuid("receptionist").describe("The receptionist, from get_text_reply_settings or list_receptionists."),
+        answers: z.boolean().describe("true to have it answer its texts while mode is always, false to leave them to the team."),
+      })).min(1).max(MAX_RECEPTIONISTS_PER_REQUEST).optional().describe("Receptionists to switch on or off, each named once; the others stay as they are."),
+    }),
     outputSchema: contractSchema(apiTextReplySettingsUpdatedSchema),
-    run: async ({ context, caller, operations }, input) => await operations.updateTextReplySettingsForApi(context, caller, contractBody(apiTextReplySettingsUpdateSchema, { mode: input.mode })),
+    run: async ({ context, caller, operations }, input) => await operations.updateTextReplySettingsForApi(context, caller, contractBody(apiTextReplySettingsUpdateSchema, defined({ mode: input.mode, receptionists: input.receptionists }))),
   }),
   tool({
     name: "list_services",

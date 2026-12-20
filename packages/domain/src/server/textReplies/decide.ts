@@ -26,6 +26,8 @@ export type TextReplyDecisionInput = {
   enabled: boolean;
   /** The business's Answer texts setting now. */
   mode: TextReplyMode;
+  /** Whether the receptionist that answers the conversation answers its texts now: someone can switch each one off (receptionists.ts). */
+  receptionistAnswers: boolean;
   text: { body: string; createdAt: Date; hasMedia: boolean };
   /** Whether the texter sent another text since, other than a keyword. */
   newerText: boolean;
@@ -54,6 +56,7 @@ export function decideTextReply(input: TextReplyDecisionInput, now: Date): TextR
   // A text queued before a switch went off.
   if (!input.enabled) return quiet("switched_off", "today");
   if (input.mode === "off") return quiet("mode_off", "today");
+  if (!input.receptionistAnswers) return quiet("receptionist_off", "today");
   // The newer text's job answers both.
   if (input.newerText) return quiet("newer_text", "none");
   // A late answer to an old question confuses more than it helps: the worker was behind.

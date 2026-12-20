@@ -76,4 +76,32 @@ describe("v1 Answer texts", () => {
     }
     expect(domain.updateTextReplySettingsForApi).toHaveBeenCalledTimes(1);
   });
+
+  it("switches receptionists' texts, alone or with the mode, and refuses a list it can't apply as sent", async () => {
+    const kitsilano = "3c9a2f61-8d4e-4b7a-9c10-2e5f6a7b8c9d";
+    const frontDesk = "7e1d0c2b-4a5f-4e6d-8b9c-0a1b2c3d4e5f";
+    domain.updateTextReplySettingsForApi.mockResolvedValue({ mode: "always", canadian_number: true, receptionists: [], kept_with_team: 1 });
+    for (const body of [{ receptionists: [{ receptionist_id: kitsilano, answers: false }] }, { mode: "always", receptionists: [{ receptionist_id: kitsilano, answers: true }, { receptionist_id: frontDesk, answers: false }] }]) {
+      const response = await textReplyRoutes.updateTextReplySettings(patch(body));
+      expect(response.status).toBe(200);
+      expect(domain.updateTextReplySettingsForApi).toHaveBeenLastCalledWith(expect.anything(), caller, body);
+    }
+
+    // More than a business can have.
+    const many = Array.from({ length: 501 }, (_, index) => ({ receptionist_id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`, answers: true }));
+    for (const wrong of [
+      { receptionists: [] },
+      { receptionists: [{ receptionist_id: kitsilano, answers: true }, { receptionist_id: kitsilano, answers: false }] },
+      { receptionists: [{ receptionist_id: "kitsilano", answers: true }] },
+      { receptionists: [{ receptionist_id: kitsilano, answers: "no" }] },
+      { receptionists: [{ receptionist_id: kitsilano }] },
+      { receptionists: [{ receptionist_id: kitsilano, answers: true, name: "Kitsilano" }] },
+      { receptionists: many },
+    ]) {
+      const response = await textReplyRoutes.updateTextReplySettings(patch(wrong));
+      expect(response.status, JSON.stringify(wrong).slice(0, 80)).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
+    }
+    expect(domain.updateTextReplySettingsForApi).toHaveBeenCalledTimes(2);
+  });
 });

@@ -3,11 +3,13 @@ import { sql } from "drizzle-orm";
 import type { createDatabaseClient } from "./client";
 
 /**
- * Each role's grants on the text reply tables (migration 0186): who must have
- * each privilege, and who must not. The dashboard saves the Answer texts
- * setting and reads the runs; the worker's reply job and the v1 API read and
- * write both; the read-only role reads them. No role deletes either: a row goes
- * only with its business, and a run is the record of what the receptionist did.
+ * Each role's grants on the text reply tables (migrations 0186 and 0189): who
+ * must have each privilege, and who must not. The dashboard saves the Answer
+ * texts setting and each receptionist's switch, and reads the runs; the
+ * worker's reply job and the v1 API read and write all three; the read-only
+ * role reads them. No role deletes any: a row goes only with its business, a
+ * switch turned back on is updated, and a run is the record of what the
+ * receptionist did.
  */
 export const TEXT_REPLY_GRANTS = [
   ["text_reply_settings", "lobbystack_app", ["SELECT", "INSERT", "UPDATE"]],
@@ -16,6 +18,9 @@ export const TEXT_REPLY_GRANTS = [
   ["text_reply_runs", "lobbystack_app", ["SELECT"]],
   ["text_reply_runs", "lobbystack_worker", ["SELECT", "INSERT", "UPDATE"]],
   ["text_reply_runs", "lobbystack_readonly", ["SELECT"]],
+  ["text_reply_receptionists", "lobbystack_app", ["SELECT", "INSERT", "UPDATE"]],
+  ["text_reply_receptionists", "lobbystack_worker", ["SELECT", "INSERT", "UPDATE"]],
+  ["text_reply_receptionists", "lobbystack_readonly", ["SELECT"]],
 ] as const;
 
 const PRIVILEGES = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"] as const;

@@ -33,6 +33,8 @@ When a customer texts your business number, LobbyStack saves the message in **Me
 
 Your receptionist can answer the customers who text your business number, as it answers on your website chat. It answers only where two switches are on: your deployment's `AI_TEXT_REPLIES_ENABLED` ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)) and your business's **Answer texts**, in **Agent** > **AI settings** ([Answer texts](/agent/ai-settings/overview#answer-texts)). Both are off until you turn them on.
 
+Each AI agent answers the texts that come to it, unless someone turned off its **Answer its texts**: then your team answers them, as with **Answer texts** off.
+
 It answers only on a Canadian local number of your business's own, and only texts from Canadian phones. Texts to the shared toll-free number, and texts from a number outside Canada, a toll-free number or a short code, go to your team as before.
 
 How it answers:
@@ -55,7 +57,7 @@ Your team gets the **New text message** alert once a day for each conversation t
 
 Replies have an allowance of their own, apart from alert texts: none on Free, 150 SMS segments a month on Starter and 500 on Pro. Once it's used up, your team answers new texts until it resets. No plan bills replies past it ([usage and limits](/billing/usage)).
 
-Your own tools can read and change **Answer texts** too: `GET` and `PATCH /text-reply-settings` in the API, `lobbystack text-replies` on the [command line](/api/cli#other-commands), and the [MCP tools](/ai/mcp#tools) `get_text_reply_settings` and `update_text_reply_settings`. They work only where `AI_TEXT_REPLIES_ENABLED` is on and, like **AI settings**, won't turn replies on without a Canadian local number of your business's own.
+Your own tools can read and change **Answer texts**, and each AI agent's **Answer its texts**, too: `GET` and `PATCH /text-reply-settings` in the API, `lobbystack text-replies` on the [command line](/api/cli#other-commands), and the [MCP tools](/ai/mcp#tools) `get_text_reply_settings` and `update_text_reply_settings`. They work only where `AI_TEXT_REPLIES_ENABLED` is on and, like **AI settings**, won't turn replies on without a Canadian local number of your business's own.
 
 <Warning>
   Before you switch replies on, check each Canadian number's registration in Twilio's console, and add a line to your privacy policy saying that an AI provider answers texts.

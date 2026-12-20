@@ -426,6 +426,11 @@
       "keptWithTeam_many": "Guardado. Las {{count}} conversaciones en las que su equipo escribió en las últimas 12 horas siguen con su equipo.",
       "keptWithTeam_other": "Guardado. Las {{count}} conversaciones en las que su equipo escribió en las últimas 12 horas siguen con su equipo."
     },
+    "receptionistTexts": {
+      "label": "Responder a sus SMS",
+      "hint": "Con Responder a los SMS activado, este agente de IA responde a los SMS que le llegan. Desactívelo para dejárselos a su equipo.",
+      "businessOff": "Responder a los SMS está desactivado, en Comunes a todos los agentes de IA, así que por ahora su equipo responde a todos los SMS."
+    },
     "greeting": {
       "label": "Saludo",
       "placeholder": "Hola, gracias por llamar…",

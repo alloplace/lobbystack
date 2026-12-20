@@ -54,6 +54,7 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
     texterPhone: texter,
     decision: {
       mode: "always",
+      receptionistAnswers: true,
       text: { body: "Are you open Saturday?", createdAt: new Date(Date.now() - 10_000), hasMedia: false },
       newerText: false,
       automationState: "ai_active",

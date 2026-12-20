@@ -22,22 +22,27 @@ import { settingItemClassName, useFlashStatus, useSavedDraft, type SavedSetting,
 
 // Texts on AI settings (docs/roadmap/sms-ai-replies.md), where the
 // deployment's AI_TEXT_REPLIES_ENABLED is on: the business's Answer texts,
-// among the settings every receptionist shares, and each receptionist's SMS
-// instructions, among its own. Answer texts has its own address,
-// /api/text-reply-settings; the instructions save with the receptionist's
-// other settings.
+// among the settings every receptionist shares, and each receptionist's
+// Answer its texts and SMS instructions, among its own. Both switches have
+// their own address, /api/text-reply-settings; the instructions save with the
+// receptionist's other settings.
+
+/** A receptionist that isn't archived, and whether it answers its texts while Answer texts is on. */
+type TextReplyReceptionist = { receptionistId: string; name: string; isDefault: boolean; answers: boolean };
 
 /** Answer texts as GET /api/text-reply-settings gives it. canadianNumber: the business texts from a Canadian local number of its own, the only kind replies go out from in phase 1. */
-type TextReplySettings = { mode: TextReplyMode; canEdit: boolean; canadianNumber: boolean };
+type TextReplySettings = { mode: TextReplyMode; canEdit: boolean; canadianNumber: boolean; receptionists: TextReplyReceptionist[] };
+
+/** A save's answer: how many conversations stayed with the team, or null after a failed one's toast. */
+type SaveTexts<T> = (change: T) => Promise<{ keptWithTeam: number } | null>;
 
 function textReplySettingsQueryKey(businessId: string) {
   return ["text-reply-settings", businessId] as const;
 }
 
 /**
- * Answer texts' field: what's saved, whether it's still loading, and its
- * save, which gives how many conversations stayed with the team, or null
- * after a failed one's toast.
+ * The text switches' fields: what's saved, whether it's still loading, and
+ * the saves of Answer texts and of one receptionist's texts.
  */
 function useTextReplySetting(businessId: string, enabled: boolean) {
   const { t } = useTranslation("agent");
@@ -49,19 +54,24 @@ function useTextReplySetting(businessId: string, enabled: boolean) {
     queryFn: () => requestJson<TextReplySettings>(address),
     enabled: enabled && Boolean(businessId),
   });
-  async function save(mode: TextReplyMode): Promise<{ keptWithTeam: number } | null> {
-    let saved: { mode: TextReplyMode; keptWithTeam: number };
+  async function put<T extends { keptWithTeam: number }>(change: object, setting: SavedSetting, update: (current: TextReplySettings, saved: T) => TextReplySettings): Promise<{ keptWithTeam: number } | null> {
+    let saved: T;
     try {
-      saved = await requestJson<{ mode: TextReplyMode; keptWithTeam: number }>(address, { method: "PUT", body: JSON.stringify({ mode }) });
+      saved = await requestJson<T>(address, { method: "PUT", body: JSON.stringify(change) });
     } catch {
       toast.error(t("agent:actions.saveFailed"));
       return null;
     }
-    queryClient.setQueryData<TextReplySettings>(textReplySettingsQueryKey(businessId), (current) => current && { ...current, mode: saved.mode });
-    telemetry.track("web.agent.settings_saved", { businessId, setting: "text_replies" satisfies SavedSetting });
+    queryClient.setQueryData<TextReplySettings>(textReplySettingsQueryKey(businessId), (current) => current && update(current, saved));
+    telemetry.track("web.agent.settings_saved", { businessId, setting });
     return { keptWithTeam: saved.keptWithTeam };
   }
-  return { loading: !businessId || query.isLoading, saved: query.data, save };
+  const save: SaveTexts<TextReplyMode> = (mode) => put<{ mode: TextReplyMode; keptWithTeam: number }>({ mode }, "text_replies", (current, saved) => ({ ...current, mode: saved.mode }));
+  const saveReceptionist: SaveTexts<{ receptionistId: string; answers: boolean }> = (change) => put<{ answers: boolean; keptWithTeam: number }>(change, "receptionist_texts", (current, saved) => ({
+    ...current,
+    receptionists: current.receptionists.map((receptionist) => receptionist.receptionistId === change.receptionistId ? { ...receptionist, answers: saved.answers } : receptionist),
+  }));
+  return { loading: !businessId || query.isLoading, saved: query.data, save, saveReceptionist };
 }
 
 /**
@@ -69,7 +79,7 @@ function useTextReplySetting(businessId: string, enabled: boolean) {
  * number. Without a Canadian local number of the business's own it can't go
  * on, and says why; where it's on it can still go off.
  */
-export function AnswerTextsItem({ saved, canManage, loading, save }: { saved: TextReplySettings | undefined; canManage: boolean; loading: boolean; save: (mode: TextReplyMode) => Promise<{ keptWithTeam: number } | null> }) {
+export function AnswerTextsItem({ saved, canManage, loading, save }: { saved: TextReplySettings | undefined; canManage: boolean; loading: boolean; save: SaveTexts<TextReplyMode> }) {
   const { t } = useTranslation("agent");
   const [on, setOn] = useState(saved?.mode === "always");
   useEffect(() => {
@@ -112,6 +122,55 @@ export function AnswerTextsItem({ saved, canManage, loading, save }: { saved: Te
             aria-label={t("agent:fields.answerTexts.label")}
             checked={on}
             disabled={saving || !saved || !canManage || (noNumber && !on)}
+            onCheckedChange={(checked) => void change(checked)}
+          />
+        )}
+      </ItemActions>
+    </Item>
+  );
+}
+
+/**
+ * Whether one receptionist answers the texts that come to it while Answer
+ * texts is on. It can change while Answer texts is off, and says the team
+ * answers every text then.
+ */
+export function ReceptionistTextsItem({ answers, businessOn, canManage, loading, save }: { answers: boolean | undefined; businessOn: boolean; canManage: boolean; loading: boolean; save: SaveTexts<boolean> }) {
+  const { t } = useTranslation("agent");
+  const [on, setOn] = useState(answers !== false);
+  useEffect(() => {
+    if (answers !== undefined) setOn(answers);
+  }, [answers]);
+  const [status, setStatus] = useFlashStatus<string>();
+  const [saving, setSaving] = useState(false);
+
+  async function change(next: boolean): Promise<void> {
+    if (!canManage || answers === undefined) return;
+    setOn(next);
+    setSaving(true);
+    setStatus(null);
+    const result = await save(next);
+    if (!result) setOn(!next);
+    else setStatus(result.keptWithTeam ? t("agent:fields.answerTexts.keptWithTeam", { count: result.keptWithTeam }) : t("agent:actions.saved"));
+    setSaving(false);
+  }
+
+  return (
+    <Item className={settingItemClassName} variant="default">
+      <ItemContent>
+        <ItemTitle>{t("agent:fields.receptionistTexts.label")}</ItemTitle>
+        <ItemDescription>{t("agent:fields.receptionistTexts.hint")}</ItemDescription>
+        {answers !== undefined && !businessOn ? <ItemDescription>{t("agent:fields.receptionistTexts.businessOff")}</ItemDescription> : null}
+        {status ? <ItemDescription>{status}</ItemDescription> : null}
+      </ItemContent>
+      <ItemActions>
+        {loading ? (
+          <Skeleton className="h-5 w-8 rounded-full" />
+        ) : (
+          <Switch
+            aria-label={t("agent:fields.receptionistTexts.label")}
+            checked={on}
+            disabled={saving || answers === undefined || !canManage}
             onCheckedChange={(checked) => void change(checked)}
           />
         )}
@@ -198,25 +257,47 @@ export function SmsInstructionsItem({ profile, canManage, loading, save }: Setti
 
 /**
  * The page's text settings, or nothing where the deployment doesn't answer
- * texts: Answer texts for the shared part, the SMS instructions for the
- * receptionist's own, and, with one receptionist, a Texts section with both.
- * The keys start Answer texts afresh for another business and the
- * instructions for another receptionist, as the page's other settings do.
+ * texts: Answer texts for the shared part, Answer its texts and the SMS
+ * instructions for the receptionist's own (receptionistId, null for the
+ * default), and, with one receptionist, a Texts section with them. There
+ * Answer its texts would only repeat Answer texts, so it shows only while the
+ * receptionist's texts are off, as the API or a second receptionist left
+ * them, and stays once switched back on. The keys start Answer texts afresh
+ * for another business and the rest for another receptionist, as the page's
+ * other settings do.
  */
-export function useTextSettings({ enabled, businessId, settingsOf, canManage, own }: { enabled: boolean; businessId: string; settingsOf: string; canManage: boolean; own: SettingProps }): { answer: ReactNode; instructions: ReactNode; section: ReactNode } {
+export function useTextSettings({ enabled, businessId, settingsOf, receptionistId, canManage, own }: { enabled: boolean; businessId: string; settingsOf: string; receptionistId: string | null; canManage: boolean; own: SettingProps }): { answer: ReactNode; receptionist: ReactNode; instructions: ReactNode; section: ReactNode } {
   const { t } = useTranslation("agent");
   const setting = useTextReplySetting(businessId, enabled);
-  if (!enabled) return { answer: null, instructions: null, section: null };
-  const answer = <AnswerTextsItem key={`answer-texts:${businessId}`} canManage={canManage && setting.saved?.canEdit !== false} loading={setting.loading} save={setting.save} saved={setting.saved} />;
+  const listed = setting.saved?.receptionists.find((receptionist) => receptionistId ? receptionist.receptionistId === receptionistId : receptionist.isDefault);
+  const [offWhenShown, setOffWhenShown] = useState<string | null>(null);
+  useEffect(() => {
+    if (listed && !listed.answers) setOffWhenShown(settingsOf);
+  }, [listed, settingsOf]);
+  if (!enabled) return { answer: null, receptionist: null, instructions: null, section: null };
+  const editable = canManage && setting.saved?.canEdit !== false;
+  const answer = <AnswerTextsItem key={`answer-texts:${businessId}`} canManage={editable} loading={setting.loading} save={setting.save} saved={setting.saved} />;
+  const target = listed?.receptionistId ?? receptionistId;
+  const receptionist = (
+    <ReceptionistTextsItem
+      key={`receptionist-texts:${settingsOf}`}
+      answers={setting.saved ? listed?.answers ?? true : undefined}
+      businessOn={setting.saved?.mode === "always"}
+      canManage={editable && target !== null}
+      loading={setting.loading}
+      save={(answers) => setting.saveReceptionist({ receptionistId: target!, answers })}
+    />
+  );
   const instructions = <SmsInstructionsItem key={`sms-instructions:${settingsOf}`} {...own} />;
   const section = (
     <section className="flex flex-col gap-3">
       <h2 className="font-heading text-sm leading-snug font-medium">{t("agent:texts.title")}</h2>
       <Surface className="flex flex-col">
         {answer}
+        {offWhenShown === settingsOf ? receptionist : null}
         {instructions}
       </Surface>
     </section>
   );
-  return { answer, instructions, section };
+  return { answer, receptionist, instructions, section };
 }

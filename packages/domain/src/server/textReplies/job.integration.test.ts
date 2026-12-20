@@ -250,7 +250,7 @@ describe.skipIf(!client)("what the reply job reads", () => {
         { role: "assistant", content: "Hi, it's Sam from the front desk." },
         { role: "user", content: "Are you open Saturday?" },
       ]);
-      expect(work?.decision).toMatchObject({ mode: "always", newerText: false, automationState: "ai_active", texterIsOwnNumber: false, businessNumber: shop.number, reachable: true, answered: { conversationHour: 1, conversationDay: 1, businessDay: 1 }, loop: { repeated: false, fast: false } });
+      expect(work?.decision).toMatchObject({ mode: "always", receptionistAnswers: true, newerText: false, automationState: "ai_active", texterIsOwnNumber: false, businessNumber: shop.number, reachable: true, answered: { conversationHour: 1, conversationDay: 1, businessDay: 1 }, loop: { repeated: false, fast: false } });
 
       // A newer text that isn't a keyword: its own job answers both.
       await shop.insert({ body: "Or Sunday?", direction: "inbound", at: minutesAgo(1) });

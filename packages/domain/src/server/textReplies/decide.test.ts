@@ -10,6 +10,7 @@ const secondsAgo = (seconds: number) => new Date(now.getTime() - seconds * 1000)
 const answerable = (): TextReplyDecisionInput => ({
   enabled: true,
   mode: "always",
+  receptionistAnswers: true,
   text: { body: "Are you open Saturday?", createdAt: secondsAgo(10), hasMedia: false },
   newerText: false,
   automationState: "ai_active",
@@ -30,6 +31,7 @@ describe("decideTextReply", () => {
   it.each<[string, (input: TextReplyDecisionInput) => TextReplyDecisionInput, string, string]>([
     ["the deployment's switch went off since", (input) => ({ ...input, enabled: false }), "switched_off", "today"],
     ["the business turned Answer texts off since", (input) => ({ ...input, mode: "off" }), "mode_off", "today"],
+    ["someone switched off the texts of the receptionist that answers the conversation", (input) => ({ ...input, receptionistAnswers: false }), "receptionist_off", "today"],
     ["a newer text came in, whose job answers both", (input) => ({ ...input, newerText: true }), "newer_text", "none"],
     ["the text came in more than 10 minutes ago", (input) => ({ ...input, text: { ...input.text, createdAt: secondsAgo(10 * 60 + 1) } }), "stale", "today"],
     ["the team took the conversation over", (input) => ({ ...input, automationState: "human_handoff" }), "team_has_it", "today"],

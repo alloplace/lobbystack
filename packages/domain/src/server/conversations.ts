@@ -18,7 +18,7 @@ import { recordReceptionistJoin } from "./receptionistRecords";
 import { infoPackagesForCallSummaryInTransaction, type InfoPackageForSummary } from "./infoPackages/requests";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { loadSmsReachInTransaction, smsHoldError } from "./sms";
-import { textRepliesOnInTransaction } from "./textReplies/settings";
+import { textRepliesOnInTransaction } from "./textReplies/receptionists";
 
 export { buildConversationSessionSummary, type CallSummaryLocale, type ConversationTranscriptTurn, type GeneratedCallSummary } from "./conversationSummary";
 
@@ -283,7 +283,7 @@ export async function appendMessage(
     if (input.operatorAlert) await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKey: `${input.operatorAlert.eventKind}:${id}`, ...input.operatorAlert });
     // A team member who writes in a website chat, or in a text conversation
     // the receptionist may answer, takes it over, so the AI stops answering alongside them.
-    const takesOver = fromTeam && (input.channel === "web_chat" || (input.channel === "sms" && await textRepliesOnInTransaction(tx, input.businessId)));
+    const takesOver = fromTeam && (input.channel === "web_chat" || (input.channel === "sms" && await textRepliesOnInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId })));
     const takeOver = takesOver ? await takeOverChatInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, userId: input.userId! }) : null;
     return { messageId: id, takeOver };
   });

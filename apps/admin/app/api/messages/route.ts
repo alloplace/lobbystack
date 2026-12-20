@@ -36,7 +36,7 @@ export async function GET(request: Request) {
           messages: thread.map(({ providerStatus, contentExpiresAt: _expiresAt, ...message }) => ({ ...message, failureReason: message.status === "failed" ? smsFailureReason(providerStatus) : null, translationPending: translation.translating.has(message.id) })),
           newerConversationId: closedChat ? await findNewerWidgetChatInTransaction(tx, { businessId, conversationId }) : null,
           smsReplyHold: smsReach && !smsReach.ok ? smsReach.reason : null,
-          textReplies: conversation?.channel === "sms" && await textRepliesOnInTransaction(tx, businessId),
+          textReplies: conversation?.channel === "sms" && await textRepliesOnInTransaction(tx, { businessId, conversationId }),
           translation: { locale: translation.locale, requestable: translation.requestable },
         };
       }

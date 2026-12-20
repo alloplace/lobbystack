@@ -292,7 +292,8 @@ describe("GET /api/messages?conversationId=", () => {
 
     expect(body.textReplies).toBe(true);
     expect(body.messages.map(({ id, aiGenerated }) => ({ id, aiGenerated }))).toEqual([{ id: "m1", aiGenerated: false }, { id: "m2", aiGenerated: true }]);
-    expect(mocks.textRepliesOnInTransaction).toHaveBeenCalledWith(expect.anything(), businessId);
+    // The conversation's own receptionist can be switched off, so the check names the conversation.
+    expect(mocks.textRepliesOnInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId, conversationId });
 
     // A website chat, or a call's texts, never reads the setting: the receptionist answers only text conversations.
     mocks.textRepliesOnInTransaction.mockClear();

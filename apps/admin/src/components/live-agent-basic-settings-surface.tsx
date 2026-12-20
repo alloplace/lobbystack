@@ -177,7 +177,7 @@ export function AgentBasicSettingsPage({ businessId, canManageTenant, textReplie
   const saveOwn: SaveSetting = (change, setting, options) => saveProfile("own", change, setting, options);
   const shared = { profile, canManage: canManageTenant, loading, save: saveShared };
   const own = { profile, canManage: canManageTenant, loading, save: saveOwn };
-  const texts = useTextSettings({ enabled: textReplies, businessId, settingsOf, canManage: canManageTenant, own });
+  const texts = useTextSettings({ enabled: textReplies, businessId, settingsOf, receptionistId, canManage: canManageTenant, own });
 
   // Switching business or receptionist keeps the page mounted. The keys
   // start each shared setting afresh for another business, and each
@@ -258,6 +258,7 @@ export function AgentBasicSettingsPage({ businessId, canManageTenant, textReplie
           />
           <Surface className="flex flex-col">
             {greetingItem}
+            {texts.receptionist}
             {texts.instructions}
             {ownLanguageItem}
             {transferItem}

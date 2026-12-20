@@ -174,11 +174,11 @@ A new message in an archived conversation brings it back, whether it comes from 
 
 ## Why didn't the receptionist answer a text? (Messages screen)
 
-Unless the app lets your receptionist answer texts and **Answer texts** is on in **AI settings**, texts wait here for your team. While it's on, the receptionist leaves a text to your team when your team has the conversation or the customer asked for a person, when the text came to a number that isn't a Canadian local number of yours or from a phone outside Canada, when it's only a picture, or when the receptionist reached it more than 10 minutes late. It also stops for a while after 20 replies in a conversation in an hour, 50 in a day or 300 for the business in a day, when a conversation looks like another automated system answering, when the business has used the replies to texts its plan includes, and when something goes wrong while it writes a reply. Each time, the text waits here, and the alerts you chose on the **Notifications** screen tell your team.
+Unless the app lets your receptionist answer texts and **Answer texts** is on in **AI settings**, texts wait here for your team. While it's on, the receptionist leaves a text to your team when **Answer its texts** is off for the AI agent the text came to, when your team has the conversation or the customer asked for a person, when the text came to a number that isn't a Canadian local number of yours or from a phone outside Canada, when it's only a picture, or when the receptionist reached it more than 10 minutes late. It also stops for a while after 20 replies in a conversation in an hour, 50 in a day or 300 for the business in a day, when a conversation looks like another automated system answering, when the business has used the replies to texts its plan includes, and when something goes wrong while it writes a reply. Each time, the text waits here, and the alerts you chose on the **Notifications** screen tell your team.
 
 ## Why don't I see Take over in a text conversation? (Messages screen)
 
-**Take over** and **Resume AI** show in text conversations only where your receptionist answers texts, while **Answer texts** is on in **AI settings**. Otherwise your team answers every text, so there is nothing to take over.
+**Take over** and **Resume AI** show in text conversations only where your receptionist answers texts, while **Answer texts** is on in **AI settings** and so is **Answer its texts** for the AI agent the conversation came to. Otherwise your team answers every text there, so there is nothing to take over.
 
 ## I can't find a conversation. (Messages screen)
 
