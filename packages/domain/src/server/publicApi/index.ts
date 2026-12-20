@@ -20,6 +20,8 @@ export * from "./starterKnowledgeApi";
 export * from "./surveyResources";
 export * from "./surveys";
 export * from "./textReplySettings";
+export * from "./textResources";
+export * from "./texts";
 export * from "./webhookNetwork";
 export * from "./webhookTransport";
 export * from "./webhooks";

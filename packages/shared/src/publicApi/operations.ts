@@ -112,6 +112,7 @@ import { apiStarterIndustrySchema, apiStarterKnowledgeApplySchema, apiStarterKno
 import { apiReceptionistLocationSchema, apiReceptionistLocationUpdateSchema } from "./locationSchemas";
 import { apiReceptionistHoursSchema, apiReceptionistHoursUpdateSchema } from "./receptionistHoursSchemas";
 import { apiTextReplySettingsSchema, apiTextReplySettingsUpdateSchema, apiTextReplySettingsUpdatedSchema } from "./textReplySchemas";
+import { apiTextSchema } from "./textSchemas";
 import { apiReceptionistCreateSchema, apiReceptionistProfileSchema, apiReceptionistProfileUpdateSchema, apiReceptionistReorderSchema } from "./receptionistSchemas";
 import { apiQrLinkCreateSchema, apiQrLinkDetailSchema, apiQrLinkSchema, apiQrLinkUpdateSchema } from "./qrLinkSchemas";
 import { apiInfoPackageDetailSchema, apiInfoPackageEmailSchema, apiInfoPackageSchema, apiInfoPackageSendSchema } from "./packageSchemas";
@@ -290,6 +291,7 @@ export const apiOperations = {
   cancelAppointment: { method: "POST", path: "/appointments/{appointment_id}/cancel", tag: "Appointments", summary: "Cancel an appointment", description: "Cancelling an appointment that is already cancelled returns it unchanged.", scope: "appointments:write", params: [idParam("appointment_id", "appointment")], response: "Appointment", status: 200 },
   rescheduleAppointment: { method: "POST", path: "/appointments/{appointment_id}/reschedule", tag: "Appointments", summary: "Reschedule an appointment", description: "Moves the appointment to a new open time, with the same staff member unless you pass staff_id. Requires booking_mode instant.", scope: "appointments:write", params: [idParam("appointment_id", "appointment")], request: "AppointmentReschedule", response: "Appointment", status: 200 },
   listMessages: { method: "GET", path: "/messages", tag: "Messages", summary: "List messages", description: "Messages the receptionist took for the team, newest first.", scope: "messages:read", list: true, params: [...pageParams, { name: "status", in: "query", description: "open or done.", schema: { type: "string", enum: ["open", "done"] } }, { name: "receptionist_id", in: "query", description: "Only the messages, from the calls and chats this receptionist answered, from GET /receptionists.", schema: { type: "string", format: "uuid" } }], response: "Message", status: 200 },
+  getText: { method: "GET", path: "/texts/{text_id}", tag: "Texts", summary: "Get a text", description: "One text between a customer and the business, either way, with who wrote it and what became of it: the text the text.received and text.sent webhook events carry. A website chat's messages aren't texts, so asking for one is a 404, as is an unknown id.", scope: "texts:read", params: [idParam("text_id", "text")], response: "Text", status: 200 },
   listKnowledgeEntries: { method: "GET", path: "/knowledge", tag: "Knowledge", summary: "List knowledge entries", description: "Text entries and FAQs, newest first. Websites, their pages and files are listed by GET /knowledge/sources.", scope: "knowledge:read", list: true, params: [...pageParams, { name: "type", in: "query", description: "text or faq.", schema: { type: "string", enum: ["text", "faq"] } }], response: "KnowledgeEntry", status: 200 },
   createKnowledgeEntry: { method: "POST", path: "/knowledge", tag: "Knowledge", summary: "Add a knowledge entry", description: "Adds a text entry or an FAQ that the receptionist can use to answer callers: every receptionist, unless audience chosen names some. An unknown receptionist is a 404, an archived one a 409.", scope: "knowledge:write", idempotent: true, request: "KnowledgeEntryCreate", response: "KnowledgeEntry", status: 201 },
   getKnowledgeEntry: { method: "GET", path: "/knowledge/{entry_id}", tag: "Knowledge", summary: "Get a knowledge entry", scope: "knowledge:read", params: [idParam("entry_id", "knowledge entry")], response: "KnowledgeEntry", status: 200 },
@@ -518,6 +520,7 @@ export const apiComponentSchemas = {
   ReceptionistHours: apiReceptionistHoursSchema,
   ReceptionistHoursUpdate: apiReceptionistHoursUpdateSchema,
   TextReplySettings: apiTextReplySettingsSchema,
+  Text: apiTextSchema,
   TextReplySettingsUpdate: apiTextReplySettingsUpdateSchema,
   TextReplySettingsUpdated: apiTextReplySettingsUpdatedSchema,
   QrLink: apiQrLinkSchema,
@@ -719,7 +722,7 @@ export function buildOpenApiDocument(input: { serverUrl: string; appName?: strin
     },
     servers: [{ url: input.serverUrl }],
     security: [{ bearerAuth: [] }],
-    tags: ["Business", "Receptionist", "Billing", "Phone numbers", "Onboarding", "Team", "Website chat", "Public profile", "QR links", "Calendars", "Notifications", "Calls", "Contacts", "Appointments", "Messages", "Knowledge", "Surveys", "Info packages", "Webhooks", "Platform"].map((name) => ({ name })),
+    tags: ["Business", "Receptionist", "Billing", "Phone numbers", "Onboarding", "Team", "Website chat", "Public profile", "QR links", "Calendars", "Notifications", "Calls", "Contacts", "Appointments", "Messages", "Texts", "Knowledge", "Surveys", "Info packages", "Webhooks", "Platform"].map((name) => ({ name })),
     paths,
     webhooks,
     components: {

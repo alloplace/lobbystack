@@ -656,6 +656,10 @@ export const groups: Record<string, Group> = Object.fromEntries([
   group("messages", "Messages the receptionist took for the team.", {
     list: { operation: "listMessages", columns: columns("id", "created_at", "status", "urgency", "caller_name", "title") },
   }),
+  // The text a text.received or text.sent webhook event names (docs/features/api-cli-integrations.md#read-texts).
+  group("texts", "Texts between customers and the business, either way, with who wrote each one.", {
+    get: { operation: "getText" },
+  }),
   group("surveys", "The surveys receptionists run on calls and in chats, and the responses to them: add, change, publish, pause and archive them.", {
     list: { operation: "listSurveys", columns: columns("id", "name", "status", "question_count", "repeat_days", "updated_at") },
     get: { operation: "getSurvey" },

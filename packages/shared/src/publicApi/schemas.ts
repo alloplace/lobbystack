@@ -10,6 +10,7 @@ import { appointmentChangeVerificationModes, bookingModes, CONTACT_PASSCODE_DEFA
 import { widgetPositions } from "../widget";
 import { CONTACT_PASSCODES_MAX_PER_REQUEST, KNOWLEDGE_UPLOAD_MAX_BYTES, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, webhookEventTypes, weekdays } from "./constants";
 import { apiInfoPackageEmailSchema } from "./packageSchemas";
+import { apiTextSchema } from "./textSchemas";
 import { id, nullableTimestamp, timestamp } from "./primitives";
 import { apiSurveyResponseCohortAssignedSchema, apiSurveyResponseSchema } from "./surveySchemas";
 import { apiBillingCodeTopUpCreateSchema, apiBillingCodeTopUpSchema, apiBillingTopUpSchema, requireTopUpGives } from "./topUpSchemas";
@@ -1555,6 +1556,8 @@ export const apiWebhookEventSchemas = {
   "survey_response.completed": eventEnvelope("survey_response.completed", apiSurveyResponseSchema),
   "survey_response.cohort_assigned": eventEnvelope("survey_response.cohort_assigned", apiSurveyResponseCohortAssignedSchema),
   "info_package.sent": eventEnvelope("info_package.sent", apiInfoPackageEmailSchema),
+  "text.received": eventEnvelope("text.received", apiTextSchema),
+  "text.sent": eventEnvelope("text.sent", apiTextSchema),
 } as const;
 
 export const apiWebhookTestEventSchema = eventEnvelope(WEBHOOK_TEST_EVENT_TYPE, z.object({ endpoint_id: id, message: z.string() }));

@@ -1839,6 +1839,7 @@
       "appointments_read": "Lire les rendez-vous et les plages libres",
       "appointments_write": "Réserver, annuler et déplacer des rendez-vous",
       "messages_read": "Lire les messages pris par la réceptionniste",
+      "texts_read": "Lire les textos des clients et ceux qui leur sont envoyés",
       "knowledge_read": "Lire les entrées de connaissances, les FAQ, les sites web et les fichiers",
       "knowledge_write": "Ajouter, modifier et supprimer des entrées de connaissances, des FAQ, des sites web et des fichiers",
       "surveys_read": "Lire les sondages, leurs questions et les réponses reçues",
@@ -1885,7 +1886,9 @@
       "contact_created": "Un nouveau contact a été ajouté",
       "survey_response_completed": "Une réponse à un sondage est terminée et prête à lire",
       "survey_response_cohort_assigned": "Une réponse à un sondage est entrée dans une cohorte",
-      "info_package_sent": "Un lot d'information a été envoyé par courriel"
+      "info_package_sent": "Un lot d'information a été envoyé par courriel",
+      "text_received": "Un client a envoyé un texto à votre numéro d'entreprise",
+      "text_sent": "Un texto est parti vers un client"
     },
     "create": {
       "action": "Ajouter un point de terminaison",

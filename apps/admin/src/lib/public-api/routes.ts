@@ -209,6 +209,7 @@ import { calendarRoutes } from "./calendar-routes";
 import { locationRoutes } from "./location-routes";
 import { receptionistHoursRoutes } from "./receptionist-hours-routes";
 import { textReplyRoutes } from "./text-reply-routes";
+import { textRoutes } from "./text-routes";
 import { packageRoutes } from "./package-routes";
 import { surveyRoutes } from "./survey-routes";
 import { webhookRoutes } from "./webhook-routes";
@@ -579,6 +580,7 @@ export const v1 = {
   ...locationRoutes,
   ...receptionistHoursRoutes,
   ...textReplyRoutes,
+  ...textRoutes,
   ...calendarRoutes,
   // Alerts belong to the account the key acts as, which RLS lets change only its own: they run with the dashboard's database role.
   getNotificationPreferences: (request: Request) => handleApiRequest(request, "getNotificationPreferences", async ({ context, caller }) => {

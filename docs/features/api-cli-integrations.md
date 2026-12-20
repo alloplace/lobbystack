@@ -6,10 +6,10 @@ Everything an owner does in the dashboard, a program can do through the v1 HTTP 
 
 | Piece | Where | What it is |
 | --- | --- | --- |
-| v1 API | `/api/v1/...` | 162 operations on `develop/sms`, 160 on `develop/locations` (154 on `develop/r3`, 99 on `main`), all listed in one registry, `packages/shared/src/publicApi/operations.ts`, which also produces the OpenAPI file (`pnpm api:openapi`). |
+| v1 API | `/api/v1/...` | 163 operations on `develop/sms`, 160 on `develop/locations` (154 on `develop/r3`, 99 on `main`), all listed in one registry, `packages/shared/src/publicApi/operations.ts`, which also produces the OpenAPI file (`pnpm api:openapi`). |
 | MCP server | `/api/mcp` | 25 tools for AI assistants over Streamable HTTP, with an API key or OAuth, on `develop/sms`, 2 of them only where `AI_TEXT_REPLIES_ENABLED` is on; 23 on `develop/locations` (21 on `develop/r3`, 18 on `main`). |
 | CLI | `packages/cli`, the `lobbystack` command | Works only through the v1 API, never the database. Every v1 operation has a command. |
-| Webhooks | **Integrations > Webhooks**, or `POST /api/v1/webhooks` | Signed events (Standard Webhooks) for calls, appointments, messages and contacts, and on `develop/r3` and `develop/locations` for survey responses and info package emails, delivered by the worker. |
+| Webhooks | **Integrations > Webhooks**, or `POST /api/v1/webhooks` | Signed events (Standard Webhooks) for calls, appointments, messages and contacts, on `develop/r3` and `develop/locations` for survey responses and info package emails, and on `develop/sms` for texts, delivered by the worker. |
 
 The [route catalog](../reference/routes.md) lists every operation with its route file and scope, and [API gaps](../reference/api-gaps.md) lists what the dashboard can do that the API can't yet.
 
@@ -146,6 +146,24 @@ Turning it on for a business without a Canadian local number of its own is a 409
 - **MCP:** `get_text_reply_settings` (`business:read`) and `update_text_reply_settings` (`business:write`), which takes `mode`, `receptionists` or both, and which the server lists only while `AI_TEXT_REPLIES_ENABLED` is on.
 - **Manifests, Zapier and Make** have no step for it.
 
+## Read texts
+
+Since fork PR #351, on `develop/sms`, the API gives one text of a business's conversations, and two webhook events send each text as it comes in and as it goes out ([SMS](sms.md#send-texts-to-other-systems)). Both work on every deployment, whether or not the receptionist answers texts there, since the team's texts and the fixed replies to STOP and HELP are texts too.
+
+| Request | Scope | What it does |
+| --- | --- | --- |
+| `GET /texts/{text_id}` | `texts:read` | One text, either way: `id`, `conversation_id`, `contact_id` and `contact_phone`, null once the contact is deleted, `receptionist_id`, the conversation's, `direction`, `inbound` or `outbound`, `sent_by`, `body`, `status` and `created_at`. `sent_by` is `customer` for an inbound text, `receptionist` for a reply the receptionist wrote, `team` for one a team member sent from **Messages**, and `automatic` for a fixed reply such as STOP's confirmation, as the reply job's history reads them. `body` reads `[Expired by the retention policy]` once the plan no longer keeps the words. A website chat's message, another business's text and an unknown id are a 404 `not_found`. |
+
+Both events carry that object, under the same scope (`textResources.ts` reads it for the route and the events alike):
+
+- `text.received` goes out once for each text a customer sends the business's number, STOP and HELP included. It is written in the transaction that saves the text (`receiveInboundSms` in `sms.ts`), so Twilio sending the same text again sends nothing more.
+- `text.sent` goes out once for each text to a customer, when its status first moves from `queued` or `sending` to `sent`, `delivered` or `undelivered`: from the sending job's record that Twilio took it (`markSmsSent`) or from Twilio's status callback (`updateSmsDeliveryStatus`), whichever comes first. Both lock the text's row, so the two can't both send it. A text that fails without going out sends nothing, and what Twilio says of it afterwards changes `status` without another event. Appointment confirmations and reminders are notifications rather than messages of a conversation, so they send nothing.
+
+`texts:read` is a scope of its own rather than `messages:read`, which reads the messages the receptionist took for the team, so no key made before it reads texts. The **Create an API key** dialog offers it and doesn't preselect it. A platform key's entry in `PLATFORM_API_KEYS` lists its scopes, so an existing one reads texts once `texts:read` is added there. The **Webhooks** screen lists both events, and a new endpoint starts with every event ticked.
+
+- **CLI:** `lobbystack texts get <text_id>`.
+- **MCP, manifests, Zapier and Make** have nothing for texts, and no request lists a conversation's texts yet ([API gaps](../reference/api-gaps.md#know-whats-still-missing)).
+
 ## Know what the fork added
 
 | Pull request | Change |
@@ -179,6 +197,7 @@ Turning it on for a business without a Canadian local number of its own is a 409
 | Fork PR #312, on `develop/r3` and `develop/locations` | Info packages, off unless `PACKAGES_ENABLED` ([info packages](info-packages.md#the-api)). `GET /packages` lists a business's packages, `GET /packages/{package_id}` gives one with its email in each of its languages, its files and links and what keeps it from being switched on, `GET /package-emails` lists the Sent log, the requests that wait for the team included, with its filters, and `GET /package-emails/{email_id}` gives one email, all under a new scope, `packages:read`. `POST /packages/{package_id}/send` emails a package as the team does by hand, with the same checks and limits, under a second scope, `packages:write`; a refusal's reason is in its details' `code`. The **Create an API key** dialog offers both and preselects neither. A webhook event, `info_package.sent`, goes out once for each email the worker sends and never for a test, and a key needs `packages:read` to subscribe to it; the Zapier integration and the Make app don't offer it. `lobbystack packages list`, `get`, `send`, `emails` and `email` call them. Changing packages, their files and the sending settings stays in the dashboard, and the MCP server has no package tools. |
 | Fork PR #345, on `develop/sms` | Answering texts ([above](#turn-answering-texts-on-or-off)): `GET` and `PATCH /text-reply-settings`, a 404 while `AI_TEXT_REPLIES_ENABLED` is off, `lobbystack text-replies get` and `set`, `get_text_reply_settings` and `update_text_reply_settings` for AI assistants, and `text_reply_failed` among a person's alerts in `GET` and `PATCH /notification-preferences`. |
 | Fork PR #347, on `develop/sms` | Each receptionist's own texts ([above](#turn-answering-texts-on-or-off)): `receptionists` in `GET` and `PATCH /text-reply-settings`, in `update_text_reply_settings` and in `lobbystack text-replies`. |
+| Fork PR #351, on `develop/sms` | Texts ([above](#read-texts)): `GET /texts/{text_id}` under a new scope, `texts:read`, the `text.received` and `text.sent` webhook events, and `lobbystack texts get`. |
 
 ## Connect Zapier
 
