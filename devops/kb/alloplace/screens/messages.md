@@ -16,7 +16,7 @@ Your AI receptionist answers website chats. Where the app lets it answer texts a
 
 Your team can step into any open website chat. When **Let visitors chat with your team** is turned on for the website widget, a visitor can also ask for a person, and the chat waits here for someone to join.
 
-When the business has several AI agents, each conversation names its receptionist: the one that answered the chat or call, or the one whose phone number was texted. You can filter the list by receptionist.
+When the business has several AI agents, each conversation names its receptionist: the one that answered the chat or call, or the one whose phone number was texted. A text that holds the code at the end of a QR code link's address, or a listing's MLS® number, moves its conversation to that link's or listing's receptionist. You can filter the list by receptionist.
 
 ## What you see on the Messages screen
 

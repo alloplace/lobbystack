@@ -150,6 +150,14 @@ describe("writeTextReply", () => {
     expect(plain.outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text: "You're booked." }) });
   });
 
+  it("tells the receptionist that a code in the texts it answers names it", async () => {
+    const own = { ...snapshot, receptionist: { id: "00000000-0000-4000-8000-0000000000a1", name: "Sample Street condo", description: "", isDefault: false }, listing: true as const };
+    const { model } = scriptedModel([reply("Yes, the condo is still for sale.")]);
+    const writing = await writeTextReply(model, input({ context: { ...input().context, snapshot: own }, history: [{ role: "user", content: "K7M3QX still for sale?" }], textCode: { receptionistId: own.receptionist.id, code: "K7M3QX", kind: "sign" } }));
+    expect(writing.trace.instructions).toContain("The customer's text holds \"K7M3QX\", the code on your listing's signs");
+    expect((await writeTextReply(scriptedModel([reply("Hello!")]).model, input())).trace.instructions).not.toContain("The customer's text holds");
+  });
+
   it("drops the answer when the customer opts out instead", async () => {
     const { model } = scriptedModel([toolCall("recordTextPreference", { answer: "agreed" }), toolCall("optOutOfTexts", {}), reply("")]);
     expect((await writeTextReply(model, input({ textConsent: "not_asked" }))).outcome).toEqual({ kind: "opt_out", language: "en" });

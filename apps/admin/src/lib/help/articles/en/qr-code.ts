@@ -11,7 +11,7 @@ const article: HelpArticle = {
   purpose: [
     "A QR code opens your business page when someone points their phone's camera at it. This screen makes printable signs with the code, in a few designs and sizes, and lets you download the code alone for your own designs, such as flyers or menus.",
     "Your business page has a code of its own, but its scans aren't counted. For each sign you put up, such as one on the front door and one on the counter, make a link instead: each link has its own short address and code, and counts its scans, so you can see which sign people use. A link can also open a page on another website, such as your menu, your reviews or a booking page: make it with **New external link**. Its code holds a short address on this dashboard's domain, which counts each scan, then sends the visitor on to that page.",
-    "When the business has several AI agents, each link names the receptionist that answers: its code opens the page of that receptionist, so visitors reach the right one for that place.",
+    "When the business has several AI agents, each link names the receptionist that answers: its code opens the page of that receptionist, so visitors reach the right one for that place. A text to your business number that holds a link's code, the letters and digits at the end of its address, goes to that link's receptionist too, unless the link is paused.",
     "Codes open your public profile, so publish it on the **Public profile** screen before you put signs up. You can print them before that.",
   ],
   areas: [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isFirstTextReply, textReplyHistory, type TextConversationRow } from "./history";
+import { isFirstTextReply, textReplyHistory, unansweredTexts, type TextConversationRow } from "./history";
 
 const now = new Date("2026-12-19T18:00:00Z");
 const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
@@ -73,5 +73,16 @@ describe("isFirstTextReply", () => {
   it("starts again when the team wrote since the receptionist's last reply", () => {
     expect(isFirstTextReply([aiReply("Hello!", minutesAgo(60)), teamReply("Sam here.", minutesAgo(30)), text("Thanks", minutesAgo(1))], now)).toBe(true);
     expect(isFirstTextReply([teamReply("Sam here.", minutesAgo(90)), aiReply("Hello!", minutesAgo(60)), text("Thanks", minutesAgo(1))], now)).toBe(false);
+  });
+});
+
+describe("unansweredTexts", () => {
+  it("gives the customer's texts since the receptionist or the team last texted them, newest first, without keywords", () => {
+    const rows = [text("K7M3QX", minutesAgo(30)), aiReply("Hello!", minutesAgo(29)), text("HELP", minutesAgo(20)), row({ direction: "outbound", body: "Reply STOP to opt out.", createdAt: minutesAgo(20) }), text("R2891234", minutesAgo(3)), text("HELP", minutesAgo(2)), text("Is it still for sale?", minutesAgo(1))];
+    expect(unansweredTexts(rows)).toEqual(["Is it still for sale?", "R2891234"]);
+    expect(unansweredTexts([text("Hi", minutesAgo(2)), teamReply("Sam here.", minutesAgo(1))])).toEqual([]);
+    // A keyword's automatic reply answers nothing they asked.
+    expect(unansweredTexts([text("K7M3QX", minutesAgo(5)), text("HELP", minutesAgo(4)), row({ direction: "outbound", body: "Reply STOP to opt out.", createdAt: minutesAgo(4) }), text("Price?", minutesAgo(1))])).toEqual(["Price?", "K7M3QX"]);
+    expect(unansweredTexts([])).toEqual([]);
   });
 });

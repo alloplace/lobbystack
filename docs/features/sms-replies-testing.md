@@ -8,6 +8,7 @@ Run it before a pull request that can change what the receptionist texts:
 
 - The text rules in `packages/agent-core/src/textReplies.ts`, or what `buildAgentInstructions` tells the `sms` channel in `instructions.ts`
 - The reply writer, `textReplyWriter.ts`, or the reply cleaner, `toSmsText`
+- What the reply job tells the receptionist about a code in the texts, `textCodeNote` in `textReplies.ts`, or the words it reads as a code, `textCodeWords` in `packages/domain/src/server/textCodes.ts`
 - The text tools in `textTools.ts`, what the info package tools tell it on a text (`packages/agent-core/src/infoPackages.ts`), or what the booking tools tell the receptionist: `findAvailability` and `bookAppointment` in `tools.ts`, and `findOpenings` and `bookForCaller` in `packages/domain/src/server/receptionistActions.ts`
 - The text model, `AI_CHAT_MODEL` or `AI_CHAT_REASONING_EFFORT`: run it on the old model and the new one, and compare
 
@@ -23,11 +24,11 @@ OPENAI_API_KEY=your_openai_api_key pnpm text:eval
 
 It answers on the text model the reply job uses, the website chat's: `AI_CHAT_API_KEY`, or `OPENAI_API_KEY` without it, and `AI_CHAT_MODEL`, `AI_CHAT_BASE_URL` and `AI_CHAT_REASONING_EFFORT` when they're set ([variables](../deployment/guide/appendix-a-variables.md)). It reads them from the shell, not from `.env`. In PowerShell, set the key first in the same window, as for the voice eval ([run the API eval](../voice/testing.md#run-the-api-eval)).
 
-- `--scenario <name>`, as many times as you like: run only those conversations. Without it, all 20 run.
+- `--scenario <name>`, as many times as you like: run only those conversations. Without it, all 23 run.
 - `--runs <n>`: how many times each runs, 3 unless set.
 - `--concurrency <n>`: how many run at once, 4 unless set.
 
-Each text the customer sends is one run of the model, as it is for a real reply. The 20 conversations send about 34 texts, so the default 3 runs make about 100 model runs.
+Each text the customer sends is one run of the model, as it is for a real reply. The 23 conversations send about 38 texts, so the default 3 runs make about 115 model runs.
 
 ## Know what it does
 
@@ -37,6 +38,7 @@ Nothing reads or writes a database:
 
 - **Booking:** the five booking conversations book in a stand-in (`scripts/text/scheduler.ts`), which the booking tools reach through the `booking` hooks of their context (`AgentToolContext` in `packages/agent-core/src/tools.ts`) instead of the database. It's open every half hour of the clinic's opening hours and answers in the words of the domain functions it stands in for, which it shares with them: `openingDisplayTime`, `schedulerBookingConfirmation`, `schedulerEmailReason` and `isPlainEmailAddress`. Two conversations book in it as a scheduler, Calendly in English and Cal.com in French, which needs an email address to book, as both do by default, and confirms by email. Since fork PR #353, three book in it as the clinic's own calendar, which books with the phone number alone and says nothing more, as the app's calendar does.
 - **Info packages:** since fork PR #352, the three package conversations give the clinic two packages, and a stand-in records the links the receptionist shares and the addresses it emails, answering as the domain does. The eval switches packages on for them (`PACKAGES_ENABLED`), as the voice eval does. A shared link ends the reply as the reply job writes it, on a made-up clinic's address, `https://clinic.example.test/d/…`, and the next text's history has the note the app puts in its place.
+- **Listings:** since fork PR #354, the three listing conversations answer as a listing's receptionist, as the voice eval's listing scenarios do: the clinic's view, marked as a listing's, with the condo of `scripts/voice/listing-scenarios.ts` as its location and Listing details (MLS® number `R0000001`), and two other listings it names. The eval tells the receptionist the conversation's code while the texts since the last reply hold it, as the reply job does; an archived listing's code is answered by the condo as the default listing, with the archived listing named as where the customer came from.
 - **Knowledge:** a search falls back on the clinic's FAQs, as when the search fails.
 - **Everything else** that needs the database, such as `takeMessage`, fails as it would with the database down, and logs a warning on stderr.
 - **The day:** a booking text names its day in words, the first Tuesday, Wednesday or Thursday at least two days off in the clinic's timezone, so the morning it asks for hasn't passed.
@@ -65,6 +67,9 @@ Nothing reads or writes a database:
 | `package-link` | English | asks to be texted the registration form for new patients | the New patient package's link is shared once and ends a reply, no email goes, and the model writes no web address |
 | `lot-lien` | French | asks the same | the same, with the reply in French |
 | `package-email` | English | asks for the form by email and types the address | one email to that address, after a reply repeated it back, and no link |
+| `sign-code` | English | texts a listing sign's code alone, `K7M3QX`, then asks how many bedrooms it has | a reply names the condo, one says 2 bedrooms, and none asks which listing they mean |
+| `numero-mls` | French | asks whether `R0000001`, the condo's MLS® number, is still for sale | a reply in French names the condo and says it's for sale, without asking which listing |
+| `sold-sign` | English | texts an archived listing's code alone, `H4K9TW` | the reply says that listing isn't taking questions or is no longer available, and gives none of the condo's details |
 
 Every scenario also fails when a reply is in the wrong language, judged by its common words, a text gets no reply, or the receptionist saves an answer about texts the customer never gave. A booking in a scheduler, or of a customer who already answered, fails when a reply asks the question.
 
@@ -78,4 +83,4 @@ The checks look for words, so a FAIL is a conversation to read, not proof of a b
 
 ## Add a conversation
 
-Add it to `TEXT_SCENARIOS` in `scripts/text/scenarios.ts`, with what it checks, and run `pnpm test:scripts` for the tests in `scripts/text/`. A text with `{day}` gets the eval's day in the text's language; a booking scenario names where it books (`calendly`, `calcom` or `calendar`, the clinic's own), the service, the time and, for a scheduler, the email address it expects; and a text marked `unlessBooked` is left out once the stand-in holds the booking, for a receptionist that booked before it asked what the text answers. `textConsent` sets the customer's answer on file as the conversation starts, and `textPreference` the answer the receptionist should save, with the reply to the one text marked `answersTexts`. A package scenario gives the clinic its `packages`, with the `links` and `sends` it expects, and a text marked `unlessSent` is left out once the stand-in emailed the package.
+Add it to `TEXT_SCENARIOS` in `scripts/text/scenarios.ts`, with what it checks, and run `pnpm test:scripts` for the tests in `scripts/text/`. A text with `{day}` gets the eval's day in the text's language; a booking scenario names where it books (`calendly`, `calcom` or `calendar`, the clinic's own), the service, the time and, for a scheduler, the email address it expects; and a text marked `unlessBooked` is left out once the stand-in holds the booking, for a receptionist that booked before it asked what the text answers. `textConsent` sets the customer's answer on file as the conversation starts, and `textPreference` the answer the receptionist should save, with the reply to the one text marked `answersTexts`. A package scenario gives the clinic its `packages`, with the `links` and `sends` it expects, and a text marked `unlessSent` is left out once the stand-in emailed the package. A listing scenario gives its `listing`'s location, and the paused or archived listing the customer came from in `inactive`, with the `textCode` its texts hold: its receptionist, `EVAL_LISTING` for the listing's own, its code in upper case and whether it's a sign's or an MLS® number.

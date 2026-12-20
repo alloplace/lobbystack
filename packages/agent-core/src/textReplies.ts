@@ -1,4 +1,4 @@
-import { estimateSmsSegments, type SmsConsentOnFile } from "@lobbystack/domain";
+import { estimateSmsSegments, type SmsConsentOnFile, type TextCode } from "@lobbystack/domain";
 import { canTextNumber, normalizeBookingMode, textPackageLinkLine, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
 
 import { writtenAddresses, type KnownWebAddresses } from "./webAddresses";
@@ -57,6 +57,25 @@ export const TEXT_SAVE_ANSWER = "Whenever the customer says whether they want te
 export function textConsentFor(snapshot: Pick<BusinessContextSnapshot, "bookingMode" | "contactChannels">, options: { callerPhone?: string | undefined; intakeOnly?: boolean | undefined; textConsent?: SmsConsentOnFile | undefined }): SmsConsentOnFile | undefined {
   if (!options.textConsent || options.intakeOnly || normalizeBookingMode(snapshot.bookingMode) === "off") return undefined;
   return canTextNumber(snapshot.contactChannels?.smsNumber, options.callerPhone) ? options.textConsent : undefined;
+}
+
+/**
+ * What the receptionist knows when the texts it answers hold a code that
+ * names who they're about (the domain's textCodes.ts): its own sign's code
+ * or its listing's MLS® number, so it doesn't ask which listing they mean;
+ * or, where the default answers for a paused or archived one, the code of
+ * the one that brought them, which inactiveListingNote names where
+ * receptionists are listings. Empty without a code.
+ */
+export function textCodeNote(snapshot: Pick<BusinessContextSnapshot, "receptionist" | "listing">, code: TextCode | undefined): string {
+  if (!code) return "";
+  const holds = `The customer's text holds "${code.code}",`;
+  const mls = code.kind === "listing";
+  if (snapshot.receptionist?.id !== code.receptionistId) return `${holds} ${mls ? "the MLS® number of the listing" : "the code on the sign"} that brought them here.`;
+  if (mls) return `${holds} your listing's MLS® number, so they're texting about your listing. Don't ask which listing they mean.`;
+  return snapshot.listing
+    ? `${holds} the code on your listing's signs, so they're texting about your listing. Don't ask which listing they mean.`
+    : `${holds} the code on your signs, so they're texting about you.`;
 }
 
 /**

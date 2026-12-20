@@ -82,9 +82,12 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
       if (recorded) logEvent("info", "text_reply.quiet", { ...logIds(keys), reason: "allowance_used" });
       return { status: recorded ? "completed" : "skipped", entityId: work.messageId };
     }
-    // Where receptionists are listings, the number's own listing, which the
-    // default answering for a sold or paused one names, as on a call.
-    const cameFromReceptionistId = to && receptionistsAreListings() ? phoneNumberOwnReceptionist(dependencies.domain, { businessId, e164: to }).catch(() => null) : null;
+    // Where receptionists are listings, the listing a code in the texts names
+    // (textCodes.ts), else the number's own listing: the default answering
+    // for a sold or paused one names it, as on a call.
+    const cameFromReceptionistId = !receptionistsAreListings() ? null
+      : work.textCode ? work.textCode.receptionistId
+      : to ? phoneNumberOwnReceptionist(dependencies.domain, { businessId, e164: to }).catch(() => null) : null;
     snapshot = await getCachedReceptionistSnapshot(dependencies.domain, { businessId, receptionistId: work.receptionistId, cameFromReceptionistId });
     if (!snapshot) return await recordFailure(dependencies, keys, "no_snapshot");
   } catch (error) {
@@ -136,6 +139,7 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
     hasMedia: input.hasMedia,
     ...(packageLinkUrl ? { packageLinkUrl } : {}),
     textConsent: work.textConsent,
+    ...(work.textCode ? { textCode: work.textCode } : {}),
   });
   if (writing.failure) {
     const { error, ...failure } = writing.failure;

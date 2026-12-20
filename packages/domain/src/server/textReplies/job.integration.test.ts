@@ -2,7 +2,8 @@ import { randomInt, randomUUID } from "node:crypto";
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, billingAccounts, billingUsageEvents, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, smsConsentEvents, textReplyRuns, textReplySettings, unitEconomicsEvents, unitEconomicsRollups, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, billingAccounts, billingUsageEvents, businessMemberships, businesses, contacts, conversations, createDatabaseClient, entryLinks, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, unitEconomicsEvents, unitEconomicsRollups, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { entryLinkCode } from "@lobbystack/shared";
 
 import { appendMessage } from "../conversations";
 import { recordAiGenerationEvent } from "../productEvents";
@@ -276,6 +277,29 @@ describe.skipIf(!client)("what the reply job reads", () => {
       await asOwner(tx);
       await tx.update(contacts).set({ smsConsentStatus: "subscribed", operatorBlockedAt: new Date() }).where(eq(contacts.id, shop.contactId));
       expect(await read()).toBe("opted_out");
+    });
+  });
+
+  it("reads the code that the texts since the last reply name, which tells the receptionist they're about it", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asOwner(tx);
+      const [desk] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(eq(receptionistProfiles.businessId, shop.businessId));
+      const code = entryLinkCode((size) => randomInt(size));
+      await tx.insert(entryLinks).values({ businessId: shop.businessId, receptionistId: desk!.id, code, label: "Front door" });
+      const read = async (messageId: string) => {
+        await asWorker(tx);
+        return (await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId, hasMedia: false }))?.textCode;
+      };
+      // A code the receptionist already answered is no longer the reply's to read.
+      await shop.insert({ body: code, direction: "inbound", at: minutesAgo(20) });
+      await shop.insert({ body: "Maple Dental's AI assistant: Hello!", direction: "outbound", at: minutesAgo(19), aiGenerated: true });
+      expect(await read(shop.textId)).toBeNull();
+      // One in an earlier text of those the reply answers counts; a later text's is its own reply's.
+      await shop.insert({ body: `${code.toUpperCase()} too`, direction: "inbound", at: minutesAgo(4) });
+      const thanks = await shop.insert({ body: "Thanks", direction: "inbound", at: minutesAgo(2) });
+      expect(await read(thanks)).toEqual({ receptionistId: desk!.id, code: code.toUpperCase(), kind: "sign" });
+      expect(await read(shop.textId)).toBeNull();
     });
   });
 

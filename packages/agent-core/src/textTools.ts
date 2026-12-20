@@ -1,4 +1,4 @@
-import type { SmsConsentOnFile } from "@lobbystack/domain";
+import type { SmsConsentOnFile, TextCode } from "@lobbystack/domain";
 import { isBusinessOpen } from "@lobbystack/shared";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
@@ -26,6 +26,8 @@ export type TextReplyHooks = {
   textConsent?: SmsConsentOnFile | undefined;
   /** The customer said whether they want texts about their appointments: the reply job saves it with the reply that confirms it. */
   textPreference?: ((answer: "agreed" | "declined") => void) | undefined;
+  /** The code that names who the texts the reply answers are about, which the reply job read: a sign's or an MLS® number. */
+  textCode?: TextCode | undefined;
 };
 
 /**

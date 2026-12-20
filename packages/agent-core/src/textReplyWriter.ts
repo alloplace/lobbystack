@@ -1,4 +1,4 @@
-import type { AiTraceStep, SmsConsentOnFile } from "@lobbystack/domain";
+import type { AiTraceStep, SmsConsentOnFile, TextCode } from "@lobbystack/domain";
 import { normalizeInterfaceLocale, type AiUsage } from "@lobbystack/shared";
 import type { LanguageModel, StepResult, ToolSet } from "ai";
 
@@ -58,6 +58,8 @@ export type TextReplyWritingInput = {
    * the outcome carries a new answer. Left out, nothing is asked.
    */
   textConsent?: SmsConsentOnFile | undefined;
+  /** The code that names who the texts the reply answers are about, as the reply job read it: the receptionist is told it's about it. */
+  textCode?: TextCode | undefined;
   /** TEXT_REPLY_TIMEOUT_MS unless set. */
   timeoutMs?: number;
 };
@@ -139,6 +141,7 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     optOut: (language) => { optOut ??= language; },
     passToTeam: (reason) => { passToTeam = reason ? { reason } : {}; },
     ...(input.textConsent ? { textConsent: input.textConsent, textPreference: (answer: "agreed" | "declined") => { textPreference = answer; } } : {}),
+    ...(input.textCode ? { textCode: input.textCode } : {}),
   };
   const links: TextPackageLink[] = [];
   const infoPackages = textPackageHooks(input, links);

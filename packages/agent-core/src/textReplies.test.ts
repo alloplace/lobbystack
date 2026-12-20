@@ -2,7 +2,7 @@ import { estimateSmsSegments, SMS_OPT_OUT_FOOTER } from "@lobbystack/domain";
 import { demoSnapshot, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
-import { TEXT_REMINDER_QUESTION, TEXT_REPLY_MAX_SEGMENTS, textAiRule, toSmsText } from "./textReplies";
+import { TEXT_REMINDER_QUESTION, TEXT_REPLY_MAX_SEGMENTS, textAiRule, textCodeNote, toSmsText } from "./textReplies";
 import { KnownWebAddresses } from "./webAddresses";
 
 // What a reply to a text becomes before the reply job saves and sends it
@@ -140,5 +140,25 @@ describe("the reminder question", () => {
   it("ends with the opt-out line every appointment text ends with, and fits one segment", () => {
     expect(TEXT_REMINDER_QUESTION.endsWith(` ${SMS_OPT_OUT_FOOTER.en}`)).toBe(true);
     expect(estimateSmsSegments(TEXT_REMINDER_QUESTION)).toBe(1);
+  });
+});
+
+describe("textCodeNote", () => {
+  const condo = { id: "00000000-0000-4000-8000-0000000000a1", name: "Sample Street condo", description: "", isDefault: false };
+  const desk = { id: "00000000-0000-4000-8000-0000000000a2", name: "Front desk", description: "", isDefault: true };
+
+  it("tells a receptionist that its own sign's code or MLS® number means the text is about it", () => {
+    expect(textCodeNote({ receptionist: condo, listing: true }, { receptionistId: condo.id, code: "K7M3QX", kind: "sign" })).toBe("The customer's text holds \"K7M3QX\", the code on your listing's signs, so they're texting about your listing. Don't ask which listing they mean.");
+    expect(textCodeNote({ receptionist: condo, listing: true }, { receptionistId: condo.id, code: "R2891234", kind: "listing" })).toBe("The customer's text holds \"R2891234\", your listing's MLS® number, so they're texting about your listing. Don't ask which listing they mean.");
+    expect(textCodeNote({ receptionist: desk }, { receptionistId: desk.id, code: "K7M3QX", kind: "sign" })).toBe("The customer's text holds \"K7M3QX\", the code on your signs, so they're texting about you.");
+  });
+
+  it("tells the default answering for a paused or archived one that the code is the one that brought them", () => {
+    expect(textCodeNote({ receptionist: desk, listing: true }, { receptionistId: condo.id, code: "K7M3QX", kind: "sign" })).toBe("The customer's text holds \"K7M3QX\", the code on the sign that brought them here.");
+    expect(textCodeNote({ receptionist: desk, listing: true }, { receptionistId: condo.id, code: "R2891234", kind: "listing" })).toBe("The customer's text holds \"R2891234\", the MLS® number of the listing that brought them here.");
+  });
+
+  it("says nothing without a code", () => {
+    expect(textCodeNote({ receptionist: condo, listing: true }, undefined)).toBe("");
   });
 });
