@@ -73,7 +73,7 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
 
 const usage = { provider: "openai", model: "gpt-test", latencyMs: 2_400, inputTokens: 1_200, outputTokens: 40 };
 const trace = { instructions: "Answer texts.", input: "Customer: Are you open Saturday?", steps: [{ toolCalls: [], toolResults: [], text: "Yes, 9 to 1." }] };
-const answered: TextReplyWriting = { outcome: { kind: "reply", sms: { text: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", segments: 1, removedAddresses: 0, labeled: true, cut: false } }, usage, trace: { ...trace, output: "Maple Family Clinic's AI assistant: Yes, 9 to 1." }, toolNames: ["getBusinessHours"], finishReason: "stop" };
+const answered: TextReplyWriting = { outcome: { kind: "reply", sms: { text: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", segments: 1, removedAddresses: 0, labeled: true, cut: false, links: 0 } }, usage, trace: { ...trace, output: "Maple Family Clinic's AI assistant: Yes, 9 to 1." }, toolNames: ["getBusinessHours"], finishReason: "stop" };
 
 function writer(writing: TextReplyWriting = answered): TextReplyWriter & { write: ReturnType<typeof vi.fn> } {
   return { modelId: { provider: "openai", model: "gpt-test" }, write: vi.fn(async () => writing) };
@@ -90,6 +90,7 @@ let error: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+  vi.stubEnv("APP_BASE_URL", "");
   vi.mocked(loadTextReplyWork).mockResolvedValue(work());
   vi.mocked(getCachedReceptionistSnapshot).mockResolvedValue(demoSnapshot);
   vi.mocked(holdTextReplyUsage).mockResolvedValue({ allowed: true, errorCode: null, usageEventId: randomUUID(), syncNeeded: false, periodKey: "2026-12", plan: "starter", quantity: 1 });
@@ -120,9 +121,27 @@ describe("sms.answer", () => {
     expect(vi.mocked(recordAiGenerationEvent).mock.calls[0]![1]).not.toHaveProperty("isError");
     expect(recordAiTrace).toHaveBeenCalledWith(domain, expect.objectContaining({ businessId, kind: "chat_reply", channel: "sms", conversationId, messageId: replyMessageId, model: "gpt-test", snapshot: demoSnapshot, input: trace.input, output: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", usage: { inputTokens: 1_200, outputTokens: 40 }, durationMs: 2_400 }));
     // The log line names the text and what came of it, never its words or the number.
-    expect(lines(info)).toEqual([{ level: "info", message: "text_reply.answered", ...ids, replyMessageId, segments: 1, passedToTeam: false, labeled: true, cut: false, removedAddresses: 0, durationMs: 2_400, modelSteps: 1, tools: ["getBusinessHours"], finishReason: "stop", inputTokens: 1_200, outputTokens: 40 }]);
+    expect(lines(info)).toEqual([{ level: "info", message: "text_reply.answered", ...ids, replyMessageId, segments: 1, passedToTeam: false, labeled: true, cut: false, removedAddresses: 0, links: 0, durationMs: 2_400, modelSteps: 1, tools: ["getBusinessHours"], finishReason: "stop", inputTokens: 1_200, outputTokens: 40 }]);
     expect(JSON.stringify(info.mock.calls)).not.toContain(texter);
     expect(JSON.stringify(info.mock.calls)).not.toContain("Saturday");
+  });
+
+  it("texts package links to the deployment's own download page at APP_BASE_URL, and none without an address a phone can open", async () => {
+    vi.stubEnv("APP_BASE_URL", "https://app.example.test/dashboard/");
+    const linked = writer({ ...answered, outcome: { kind: "reply", sms: { text: "Here it is.\n\nMove-in package: https://app.example.test/d/tok", segments: 1, removedAddresses: 0, labeled: false, cut: false, links: 1 } }, toolNames: ["shareInfoPackageLink"] });
+    await handleJob(job(), { domain, textReplyWriter: linked });
+    const { packageLinkUrl } = linked.write.mock.calls[0]![0] as { packageLinkUrl?: (token: string) => string };
+    expect(packageLinkUrl?.("tok_abc-123")).toBe("https://app.example.test/d/tok_abc-123");
+    expect(saveTextReply).toHaveBeenCalledWith(domain, expect.objectContaining({ body: "Here it is.\n\nMove-in package: https://app.example.test/d/tok" }));
+    expect(lines(info)).toEqual([expect.objectContaining({ message: "text_reply.answered", links: 1, tools: ["shareInfoPackageLink"] })]);
+    expect(JSON.stringify(info.mock.calls)).not.toContain("/d/tok");
+
+    for (const address of ["", "localhost:3000", "ftp://files.example.test"]) {
+      vi.stubEnv("APP_BASE_URL", address);
+      const plain = writer();
+      await handleJob(job(), { domain, textReplyWriter: plain });
+      expect(plain.write.mock.calls[0]![0]).not.toHaveProperty("packageLinkUrl");
+    }
   });
 
   it("stays quiet with today's alert, never running the model, when the deployment's switch went off", async () => {
@@ -208,7 +227,7 @@ describe("sms.answer", () => {
 
   it("passes the conversation to the team with the reply when the customer asked for a person", async () => {
     const passToTeam = { reason: "A question about a bill" };
-    await handleJob(job(), { domain, textReplyWriter: writer({ ...answered, outcome: { kind: "reply", sms: { text: "Someone from the team will text you back.", segments: 1, removedAddresses: 0, labeled: false, cut: false }, passToTeam } }) });
+    await handleJob(job(), { domain, textReplyWriter: writer({ ...answered, outcome: { kind: "reply", sms: { text: "Someone from the team will text you back.", segments: 1, removedAddresses: 0, labeled: false, cut: false, links: 0 }, passToTeam } }) });
     expect(saveTextReply).toHaveBeenCalledWith(domain, expect.objectContaining({ body: "Someone from the team will text you back.", passToTeam }));
     expect(lines(info)[0]).toMatchObject({ message: "text_reply.answered", passedToTeam: true });
   });

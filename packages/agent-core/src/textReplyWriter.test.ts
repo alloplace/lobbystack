@@ -1,7 +1,7 @@
 import { demoSnapshot, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOriginal<typeof import("@lobbystack/domain")>(), searchKnowledgeEvidence: vi.fn() }));
 
@@ -68,7 +68,7 @@ describe("writeTextReply", () => {
     expect(calls[0]!.tools?.map((tool) => tool.name)).toEqual(expect.arrayContaining(["optOutOfTexts", "passToTeam", "searchKnowledge"]));
     expect(calls[0]!.tools?.map((tool) => tool.name)).not.toContain("requestTeamMember");
     // Plain text, the AI label in front, and only the address a tool gave.
-    expect(writing.outcome).toEqual({ kind: "reply", sms: { text: "Maple Family Clinic's AI assistant: Create your account at https://www.maple.example.com/signup, or at.", segments: 1, removedAddresses: 1, labeled: true, cut: false } });
+    expect(writing.outcome).toEqual({ kind: "reply", sms: { text: "Maple Family Clinic's AI assistant: Create your account at https://www.maple.example.com/signup, or at.", segments: 1, removedAddresses: 1, labeled: true, cut: false, links: 0 } });
     expect(writing.failure).toBeUndefined();
     expect(writing.toolNames).toEqual(["searchKnowledge"]);
     expect(writing.finishReason).toBe("stop");
@@ -143,6 +143,52 @@ describe("writeTextReply", () => {
     const writing = await writeTextReply(model, input({ context: { ...input().context, booking } }));
     expect(booking.findOpenings).toHaveBeenCalledWith(expect.objectContaining({ serviceName: "General Checkup", date: "2026-10-06" }));
     expect(writing.toolNames).toEqual(["findAvailability"]);
+  });
+});
+
+describe("writeTextReply with info packages", () => {
+  const movein = { id: "00000000-0000-4000-8000-0000000000a1", name: "Move-in package", offerWhen: "when someone asks about move-in day", contents: ["Bylaws"] };
+  const withPackages = (values: Partial<TextReplyWritingInput> = {}) => input({ context: { ...input().context, snapshot: { ...snapshot, packagesOffered: [movein] } }, ...values });
+  const token = "tok_".concat("x".repeat(66));
+  const expiresAt = new Date("2027-01-19T17:00:00.000Z");
+
+  beforeEach(() => { vi.stubEnv("PACKAGES_ENABLED", "true"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("ends the reply with each link the receptionist shared, at the download page's address, which the model never sees", async () => {
+    const share = vi.fn().mockResolvedValue({ status: "shared", deliveryId: "00000000-0000-4000-8000-0000000000d1", packageName: "Move-in package", token, expiresAt, again: false });
+    const { model, calls } = scriptedModel([
+      toolCall("shareInfoPackageLink", { packageName: "Move-in package", request: "asked", language: "en" }),
+      reply("Here's our move-in package. The link below works until January 19."),
+    ]);
+
+    const writing = await writeTextReply(model, withPackages({ firstReply: false, infoPackages: { share }, packageLinkUrl: (shared) => `https://app.example.test/d/${shared}` }));
+
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ packageId: movein.id, conversationId: input().context.conversationId, request: "asked" }));
+    const text = `Here's our move-in package. The link below works until January 19.\n\nMove-in package: https://app.example.test/d/${token}`;
+    expect(writing.outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text, links: 1, cut: false }) });
+    expect(writing.trace.output).toBe(text);
+    // The tool's result told the model where the link goes, never the link.
+    expect(JSON.stringify(calls[1]!.prompt)).toContain("goes at the end of your reply");
+    expect(JSON.stringify(calls[1]!.prompt)).not.toContain(token);
+  });
+
+  it("only emails packages without the download page's address, as the worker has none without APP_BASE_URL", async () => {
+    const { model, calls } = scriptedModel([reply("I can email it to you. What's your email address?")]);
+    await writeTextReply(model, withPackages());
+    const tools = calls[0]!.tools?.map((tool) => tool.name);
+    expect(tools).toContain("sendInfoPackage");
+    expect(tools).not.toContain("shareInfoPackageLink");
+  });
+
+  it("emails a package through the hook it's given, as a text's", async () => {
+    const send = vi.fn().mockResolvedValue({ status: "queued", deliveryId: "00000000-0000-4000-8000-0000000000d2", packageName: "Move-in package", to: "a•••@example.com" });
+    const { model } = scriptedModel([
+      toolCall("sendInfoPackage", { packageName: "Move-in package", email: "ana@example.com", request: "asked", addressConfirmed: true }),
+      reply("Done! It's on its way to a•••@example.com."),
+    ]);
+    await writeTextReply(model, withPackages({ infoPackages: { send } }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ channel: "text", conversationId: input().context.conversationId, email: "ana@example.com" }));
   });
 });
 

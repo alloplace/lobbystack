@@ -1,5 +1,5 @@
 import { estimateSmsSegments } from "@lobbystack/domain";
-import type { BusinessContextSnapshot, InterfaceLocale } from "@lobbystack/shared";
+import { textPackageLinkLine, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
 
 import { writtenAddresses, type KnownWebAddresses } from "./webAddresses";
 
@@ -8,7 +8,9 @@ import { writtenAddresses, type KnownWebAddresses } from "./webAddresses";
 // toSmsText, which cleans what the model wrote before the reply job saves and
 // sends it. A text is plain: no Markdown, no emoji, no web address the
 // business didn't give, the AI's name on a conversation's first reply, and at
-// most 4 segments.
+// most 4 segments. The download links of the packages the receptionist
+// shared go at its end, whole, each on a line of its own
+// (docs/features/info-packages.md#give-a-package-by-text).
 
 /** The most segments a reply takes: 612 characters in GSM-7, 268 in UCS-2. */
 export const TEXT_REPLY_MAX_SEGMENTS = 4;
@@ -128,26 +130,44 @@ function tidy(text: string): string {
 }
 
 /**
- * The longest start of the text that fits in `max` segments: up to the end of
- * a sentence or a line when one fits, else up to the last word that does,
- * with "..." after it.
+ * The longest start of the text that fits in `max` segments with `after`
+ * behind it: up to the end of a sentence or a line when one fits, else up to
+ * the last word that does, with "..." after it.
  */
-function fitSegments(text: string, max: number): { text: string; cut: boolean } {
-  if (estimateSmsSegments(text) <= max) return { text, cut: false };
+function fitSegments(text: string, max: number, after = ""): { text: string; cut: boolean } {
+  const fits = (candidate: string) => estimateSmsSegments(`${candidate}${after}`) <= max;
+  if (fits(text)) return { text, cut: false };
   let fitting = "";
   for (const end of text.matchAll(/[.!?]+(?=\s|$)|\n/g)) {
     const candidate = text.slice(0, end.index + end[0].length).trim();
-    if (estimateSmsSegments(candidate) > max) break;
+    if (!fits(candidate)) break;
     fitting = candidate;
   }
   if (fitting) return { text: fitting, cut: true };
   let words = "";
   for (const word of text.split(/\s+/)) {
     const candidate = words ? `${words} ${word}` : word;
-    if (estimateSmsSegments(`${candidate}...`) > max) break;
+    if (!fits(`${candidate}...`)) break;
     words = candidate;
   }
   return { text: words ? `${words}...` : "", cut: true };
+}
+
+/** A package's download link the reply ends with: the package's name, and the deployment's own download page. */
+export type TextPackageLink = { packageName: string; url: string };
+
+/** The links' lines, each address once, in the order shared, as many as fit in `max` segments after the AI label, when the reply has one. */
+function linkLines(links: ReadonlyArray<TextPackageLink>, max: number, label: string): string[] {
+  const lines: string[] = [];
+  const seen = new Set<string>();
+  for (const link of links) {
+    if (seen.has(link.url)) continue;
+    const line = textPackageLinkLine(plainCharacters(link.packageName), link.url);
+    if (estimateSmsSegments([label, [...lines, line].join("\n")].filter(Boolean).join("\n\n")) > max) break;
+    seen.add(link.url);
+    lines.push(line);
+  }
+  return lines;
 }
 
 export type SmsTextOptions = {
@@ -157,6 +177,8 @@ export type SmsTextOptions = {
   aiLabel?: { businessName: string; locale: InterfaceLocale };
   /** The most segments, 4 unless set. */
   maxSegments?: number;
+  /** The package links the receptionist shared: each goes whole after the words, which are cut to leave room for them. */
+  links?: ReadonlyArray<TextPackageLink>;
 };
 
 export type SmsText = {
@@ -169,19 +191,28 @@ export type SmsText = {
   labeled: boolean;
   /** Whether the reply was cut to fit. */
   cut: boolean;
+  /** How many package links the reply ends with. */
+  links: number;
 };
 
 /**
  * A model's reply as a text: plain, with only the business's own addresses,
- * the AI label in front of a first reply that didn't say it, and cut at the
- * end of the last sentence that fits in 4 segments.
+ * the AI label in front of a first reply that didn't say it, the package
+ * links after it, and cut at the end of the last sentence that fits in 4
+ * segments with the links.
  */
 export function toSmsText(reply: string, options: SmsTextOptions = {}): SmsText {
   const plain = plainCharacters(plainText(reply));
   const addresses = options.known ? keepKnownAddresses(plain, options.known) : { text: plain, removed: 0 };
   const body = tidy(addresses.text);
-  const labeled = Boolean(options.aiLabel && body && !namesAi(body));
-  const text = labeled && options.aiLabel ? `${AI_LABELS[options.aiLabel.locale](options.aiLabel.businessName)}${body}` : body;
-  const fitted = fitSegments(text, options.maxSegments ?? TEXT_REPLY_MAX_SEGMENTS);
-  return { text: fitted.text, segments: fitted.text ? estimateSmsSegments(fitted.text) : 0, removedAddresses: addresses.removed, labeled, cut: fitted.cut };
+  const max = options.maxSegments ?? TEXT_REPLY_MAX_SEGMENTS;
+  // The label goes first, so the links leave it room: a first reply that is only a link still says it's an AI.
+  const label = options.aiLabel && !namesAi(body) ? AI_LABELS[options.aiLabel.locale](options.aiLabel.businessName) : "";
+  const lines = options.links?.length ? linkLines(options.links, max, label.trimEnd()) : [];
+  const links = lines.join("\n");
+  const labeled = Boolean(label && (body || links));
+  const words = labeled ? `${label}${body}`.trimEnd() : body;
+  const fitted = fitSegments(words, max, links ? `\n\n${links}` : "");
+  const text = [fitted.text, links].filter(Boolean).join("\n\n");
+  return { text, segments: text ? estimateSmsSegments(text) : 0, removedAddresses: addresses.removed, labeled, cut: fitted.cut, links: lines.length };
 }

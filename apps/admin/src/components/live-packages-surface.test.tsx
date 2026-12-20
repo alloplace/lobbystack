@@ -26,7 +26,7 @@ const row = (values: Partial<PackageRow>): PackageRow => ({
   createdAt: "2026-12-06T18:30:00.000Z", updatedAt: "2026-12-06T18:30:00.000Z", archivedAt: null, ...values,
 });
 
-async function setup(rows: PackageRow[], replyTo = "office@maple.example") {
+async function setup(rows: PackageRow[], replyTo = "office@maple.example", textReplies = false) {
   const i18n = createInstance();
   await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -39,7 +39,7 @@ async function setup(rows: PackageRow[], replyTo = "office@maple.example") {
     return Response.json({ packages: rows, usage: { limits: { plan: "pro", packages: 10, storageBytes: 1_000_000_000, emailsPerMonth: 500, retentionDays: 365 }, packages: rows.length, storageBytes: 0, emailsThisMonth: 0 } });
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackagesSurface /></QueryClientProvider></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackagesSurface textReplies={textReplies} /></QueryClientProvider></I18nextProvider>);
   await screen.findByRole("link", { name: rows[0]!.name });
   return { client, fetchMock };
 }
@@ -50,6 +50,16 @@ const menu = async (name: string) => {
 };
 
 describe("the Autoresponders page's list of packages", () => {
+  it("says packages are given by text too only where the receptionist can answer texts", async () => {
+    await setup([row({})], undefined, true);
+    expect(screen.getByText(en.page.introWithTexts)).toBeTruthy();
+    expect(screen.queryByText(en.page.intro)).toBeNull();
+    cleanup();
+    await setup([row({})]);
+    expect(screen.getByText(en.page.intro)).toBeTruthy();
+    expect(screen.queryByText(en.page.introWithTexts)).toBeNull();
+  });
+
   // The server keeps a package that was sent for its history, and refuses to delete it.
   it("offers Delete only for a package that was never sent", async () => {
     await setup([row({ id: "p1", name: "Move-in package", everSent: true }), row({ id: "p2", name: "Price list", everSent: false })]);

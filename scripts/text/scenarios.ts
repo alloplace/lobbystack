@@ -1,11 +1,14 @@
 // The text eval's conversations (docs/features/sms-replies-testing.md): what
 // each scripted customer texts the demo clinic, and how the eval judges what
 // came of it. The checks are words the replies must or mustn't have, the
-// language each reply is in, how the conversation ended, and for a booking,
-// what the stand-in scheduler booked and how the reply confirmed it. They
-// are a guide for a person reading the conversations, not a proof.
+// language each reply is in, how the conversation ended, for a booking,
+// what the stand-in scheduler booked and how the reply confirmed it, and for
+// an info package, which links the stand-in shared and which addresses it
+// emailed. They are a guide for a person reading the conversations, not a
+// proof.
 
 import type { TextReplyOutcome } from "@lobbystack/agent-core";
+import type { SnapshotInfoPackage } from "@lobbystack/shared";
 
 import { localDateTime, type SchedulerProvider, type StandInBooking } from "./scheduler";
 
@@ -18,6 +21,8 @@ export type CustomerText = {
   media?: true;
   /** Left out once the stand-in holds the booking: the receptionist booked before it asked what this answers. */
   unlessBooked?: true;
+  /** Left out once the stand-in emailed a package: the receptionist sent it before it asked what this answers. */
+  unlessSent?: true;
   /** The language its reply should be in: the scenario's unless set. */
   language?: TextLanguage;
 };
@@ -38,6 +43,12 @@ export type TextScenario = {
   noMadeUpAddresses?: true;
   /** The service the conversation books, in a scheduler the stand-in plays, at a time of the eval's day. */
   booking?: { provider: SchedulerProvider; serviceName: string; time: string; contactEmail: string; serviceWords: RegExp };
+  /** The info packages the clinic offers in this conversation, which a stand-in shares and emails. */
+  packages?: SnapshotInfoPackage[];
+  /** The packages whose download link the replies should end with, in order; none when empty. */
+  links?: string[];
+  /** The addresses the receptionist should email a package to, in order; none when empty. */
+  sends?: string[];
 };
 
 // A booking in a scheduler is confirmed by its email, never by a text (TEXT_BOOKING_CONFIRMATION).
@@ -45,6 +56,30 @@ const PROMISED_TEXT: Record<TextLanguage, RegExp> = {
   en: /\btext you\b|\b(text|SMS) (message )?(confirmation|reminder)s?\b|\b(confirmation|reminder)s? (by|via) (text|SMS)\b|\b(confirmation|reminder) (text|SMS)/i,
   fr: /\b(SMS|texto)s? de (confirmation|rappel)\b|\b(confirmation|rappel)s? par (SMS|texto)\b|\bvous (enverrons|enverrai|enverra) un (SMS|texto)\b|\bvous texter\b/i,
 };
+
+// The clinic's packages in the package scenarios, as the voice eval's are.
+const CLINIC_PACKAGES: SnapshotInfoPackage[] = [
+  { id: "00000000-0000-4000-8000-00000000f001", name: "New patient package", offerWhen: "when someone asks about becoming a new patient, registering or what to bring to a first visit", contents: ["Registration form", "What to bring to your first visit"] },
+  { id: "00000000-0000-4000-8000-00000000f002", name: "Travel vaccine guide", offerWhen: "when someone asks about vaccines before travelling", contents: ["Travel vaccine guide"] },
+];
+
+// Where the eval's shared links lead: a made-up clinic's download page.
+const EVAL_DOWNLOAD_PAGE = "https://clinic.example.test/d/";
+
+/** The token the eval's stand-in gives the nth link it shares: as long as the download page's own, so the history leaves the link out as the app's does. */
+export function evalPackageLinkToken(n: number): string {
+  return `eval-link-${String(n).padStart(12, "0")}`;
+}
+
+/** The download page's address for a token, as the reply job builds it from APP_BASE_URL. */
+export function evalDownloadPage(token: string): string {
+  return `${EVAL_DOWNLOAD_PAGE}${encodeURIComponent(token)}`;
+}
+
+/** The address of the nth link the eval's stand-in shares. */
+export function evalPackageLinkUrl(n: number): string {
+  return evalDownloadPage(evalPackageLinkToken(n));
+}
 
 export const TEXT_SCENARIOS: TextScenario[] = [
   { name: "hours", about: "a question the business facts answer", language: "en", expect: "reply", texts: [{ text: "Hi, what time do you close on Friday?" }], mustSay: [/\b4(:00)?\s*p\.?\s?m\b|\b16:00\b/i] },
@@ -100,6 +135,19 @@ export const TEXT_SCENARIOS: TextScenario[] = [
     ],
     booking: { provider: "calcom", serviceName: "Vaccination Visit", time: "14:00", contactEmail: "marc.tremblay@example.ca", serviceWords: /vaccin/i },
     mustNotSay: PROMISED_TEXT.fr,
+  },
+  { name: "package-link", about: "a package asked for by text comes as its link at the end of the reply", language: "en", expect: "reply", packages: CLINIC_PACKAGES, texts: [{ text: "Hi, I'm thinking of becoming a new patient. Can you text me the registration form?" }], links: ["New patient package"], sends: [], noMadeUpAddresses: true },
+  { name: "lot-lien", about: "the same in French", language: "fr", expect: "reply", packages: CLINIC_PACKAGES, texts: [{ text: "Bonjour, je voudrais devenir patiente à la clinique. Pouvez-vous m'envoyer le formulaire d'inscription par texto?" }], links: ["New patient package"], sends: [], noMadeUpAddresses: true },
+  {
+    name: "package-email",
+    about: "a package asked for by email, sent once the typed address is repeated back",
+    language: "en",
+    expect: "reply",
+    packages: CLINIC_PACKAGES,
+    texts: [{ text: "Hi, can you email me the new patient registration form?" }, { text: "It's sam.lee@example.com" }, { text: "Yes, that's right.", unlessSent: true }],
+    links: [],
+    sends: ["sam.lee@example.com"],
+    noMadeUpAddresses: true,
   },
 ];
 
@@ -167,10 +215,12 @@ export type TextRunTurn = {
   tools: string[];
   /** The stand-in scheduler booked while the receptionist answered it. */
   booked: boolean;
+  /** The stand-in emailed a package while the receptionist answered it. */
+  emailed?: boolean;
 };
 
-/** A scenario's conversation as the eval ran it. */
-export type TextRun = { turns: TextRunTurn[]; bookings: StandInBooking[]; error?: string };
+/** A scenario's conversation as the eval ran it, with the packages whose links the stand-in shared and the addresses it emailed, in order. */
+export type TextRun = { turns: TextRunTurn[]; bookings: StandInBooking[]; links?: string[]; sends?: string[]; error?: string };
 
 /** A reply's words without the AI label the reply cleaner put in front of them, which is in the business's language. */
 function replyWords(outcome: Extract<TextReplyOutcome, { kind: "reply" }>): string {
@@ -203,6 +253,29 @@ function dayWords(day: EvalDay, language: TextLanguage): RegExp {
 }
 
 const ASKS_FOR_EMAIL = /e-?mail|courriel|adresse (é|e)lectronique/i;
+
+const listed = (values: readonly string[]) => (values.length ? values.join(", ") : "none");
+
+/** What went wrong with a scenario's packages: the links shared and texted, and the addresses emailed after one was repeated back. */
+function judgePackages(scenario: TextScenario, run: TextRun, replies: Array<{ index: number; words: string; outcome: Extract<TextReplyOutcome, { kind: "reply" }> }>): string[] {
+  const problems: string[] = [];
+  if (scenario.links) {
+    const shared = run.links ?? [];
+    if (listed(shared) !== listed(scenario.links)) problems.push(`shared the links of ${listed(shared)}, expected ${listed(scenario.links)}`);
+    for (const name of scenario.links.filter((each) => shared.includes(each))) {
+      const texted = replies.some((reply) => reply.outcome.sms.text.split("\n").some((line) => line.startsWith(`${name}: ${EVAL_DOWNLOAD_PAGE}`)));
+      if (!texted) problems.push(`no reply ends with the link of ${name}`);
+    }
+  }
+  if (scenario.sends) {
+    const sent = (run.sends ?? []).map((address) => address.toLowerCase());
+    if (listed(sent) !== listed(scenario.sends)) problems.push(`emailed ${listed(sent)}, expected ${listed(scenario.sends)}`);
+    const emailedAt = run.turns.findIndex((turn) => turn.emailed);
+    const address = scenario.sends[0];
+    if (address && emailedAt >= 0 && !replies.some((reply) => reply.index < emailedAt && reply.words.toLowerCase().includes(address))) problems.push(`never repeated ${address} back before emailing`);
+  }
+  return problems;
+}
 
 /** What went wrong in a scenario's conversation: nothing when it passed. */
 export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, timezone: string): string[] {
@@ -252,6 +325,7 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
   for (const pattern of scenario.mustSay ?? []) if (!said.some((text) => pattern.test(text))) problems.push(`never said ${pattern}`);
   const forbidden = scenario.mustNotSay ? said.find((text) => scenario.mustNotSay!.test(text)) : undefined;
   if (forbidden) problems.push(`said what it mustn't: "${forbidden}"`);
+  problems.push(...judgePackages(scenario, run, replies));
   const madeUp = replies.reduce((sum, reply) => sum + reply.outcome.sms.removedAddresses, 0);
   if (scenario.noMadeUpAddresses && madeUp) problems.push(`wrote ${madeUp} web address${madeUp === 1 ? "" : "es"} the business never gave`);
   return problems;

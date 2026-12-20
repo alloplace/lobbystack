@@ -39,6 +39,8 @@ type SetupOptions = {
   settingsLater?: Partial<PackageSettings>;
   /** The server refuses every request of this method with this code. */
   refusal?: { method: string; status: number; code: string };
+  /** The deployment answers texts. */
+  textReplies?: boolean;
 };
 
 async function setup(found: PackageDetail, options: SetupOptions = {}) {
@@ -63,7 +65,7 @@ async function setup(found: PackageDetail, options: SetupOptions = {}) {
     return Response.json({});
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackageEditor packageId="p1" /></QueryClientProvider></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackageEditor packageId="p1" textReplies={options.textReplies} /></QueryClientProvider></I18nextProvider>);
   await screen.findByTestId("package-editor");
   const sent = (method: string) => fetchMock.mock.calls.filter(([, init]) => init?.method === method).map(([url, init]) => ({ url: String(url), body: JSON.parse(String(init!.body)) as Record<string, unknown> }));
   // Another copy of the package arriving, as a refetch or another tab's save
@@ -144,6 +146,17 @@ describe("the draft in the editor", () => {
     cleanup();
     await setup(saved({ chatLink: false }));
     expect(screen.getByRole("checkbox", { name: en.editor.chatLink }).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("names texts on the link switch only where the receptionist can answer texts, and saves the same choice", async () => {
+    const { sent } = await setup(saved({}), { textReplies: true });
+    const chatLink = screen.getByRole("checkbox", { name: en.editor.chatLinkWithTexts });
+    expect(screen.getByText(en.editor.chatLinkHintWithTexts)).toBeTruthy();
+    expect(screen.queryByText(en.editor.chatLinkHint)).toBeNull();
+    await userEvent.click(chatLink);
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+    expect(sent("PATCH")[0]!.body).toMatchObject({ revision: 3, chatLink: false });
   });
 
   it("locks the fields while it saves, then shows what was saved", async () => {

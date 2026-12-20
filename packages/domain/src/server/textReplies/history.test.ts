@@ -39,6 +39,21 @@ describe("textReplyHistory", () => {
     expect(textReplyHistory(rows, now)).toEqual([{ role: "user", content: "Hello again" }]);
   });
 
+  it("gives the receptionist a note where a reply texted a package's link, so it never copies one", () => {
+    const url = `https://app.example.test/d/${"a".repeat(70)}`;
+    const rows = [
+      text("Do you have the new patient forms?", minutesAgo(5)),
+      aiReply(`Here they are. The link works until January 19.\n\nNew patient package: ${url}`, minutesAgo(4)),
+      text(`Thanks! Is this right? ${url}`, minutesAgo(1)),
+    ];
+    expect(textReplyHistory(rows, now)).toEqual([
+      { role: "user", content: "Do you have the new patient forms?" },
+      { role: "assistant", content: "Here they are. The link works until January 19.\n\n(The download link for New patient package was texted here.)" },
+      // The customer's own words stay as they wrote them.
+      { role: "user", content: `Thanks! Is this right? ${url}` },
+    ]);
+  });
+
   it("keeps the last 20", () => {
     const rows = Array.from({ length: 25 }, (_, index) => text(`Text ${index}`, minutesAgo(25 - index)));
     const history = textReplyHistory(rows, now);

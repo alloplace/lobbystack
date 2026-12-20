@@ -1,6 +1,6 @@
 # The Info package editor screen in the AlloPlace app
 
-Change a package's name, when it is offered, its files and links, its email in each language, how long its link works, which receptionists offer it and whether a website chat shows its link, switch it on or pause it, and send a test.
+Change a package's name, when it is offered, its files and links, its email in each language, how long its link works, which receptionists offer it and whether a chat or text gives its link, switch it on or pause it, and send a test.
 
 - Where to find it: Sidebar > Agent > Autoresponders > a package's name
 - Who can use it: Everyone on the team can open a package to read it. Only owners and admins can change it, switch it on or pause it, and send a test.
@@ -21,25 +21,25 @@ Receptionists don't read a package's files to answer questions. To have them ans
 ## What you see on the Info package editor screen (continued)
 
 - **Fields marked in red**: Nothing is red when a package opens. When you select **Save**, **Switch on** or **Send a test to me**, each field to fix is marked in red, with what to fix under it: something the package needs before it can be sent, or a value that keeps it from being saved, such as an empty name, a language's text without a subject or link days outside 1 to 90. A value that keeps the package from being saved stops the save. What it needs before it can be sent doesn't, so a draft can be saved and finished later, and its marks stay until it has it. A mark goes as soon as its field is fixed. When a save is refused, the field it was refused for is marked with the reason.
-- **Package**: The package's **Name**, its **When to offer** line, and whether a website chat shows its download link.
+- **Package**: The package's **Name**, its **When to offer** line, and whether a website chat, or a text where the app lets your receptionist answer texts, gives its download link.
 - **Files and links**: What the person receives, in order. **Upload a file** adds a PDF, Word, PNG or JPEG file of up to 25 MB; **Add link** adds an address that starts with `https://`. Each item's name can be changed, and the arrows move it up or down. A package holds up to 10 items.
-- **Email**: The email's **Subject** and **Text**, the same in **other languages**, and a **Preview** with sample values. Once the email has another language, **Preview in** shows what someone in each language gets. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link.
 
 ## What you see on the Info package editor screen (continued)
 
+- **Email**: The email's **Subject** and **Text**, the same in **other languages**, and a **Preview** with sample values. Once the email has another language, **Preview in** shows what someone in each language gets. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link.
 - **Receptionists**: **Every receptionist** offers the package, or only the **Chosen receptionists**. Each receptionist offers up to 10 packages.
 
 ## Package, on the Info package editor screen
 
 - **Name** (Required): What callers and visitors hear and read. Up to 80 characters.
 - **When to offer** (Optional): One line the receptionist goes by, such as "when someone asks about move-in day, the elevator or building rules". When two packages fit, it asks which one.
-- **Share a download link in website chats**: On unless you turn it off. When a visitor asks for the package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask for an email. On a call from the chat's call button, the link shows in the chat window too. Off, the package goes by email only. Phone calls and calls from a Talk button always email it.
+- **Share a download link in website chats**: On unless you turn it off. When a visitor asks for the package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask for an email. On a call from the chat's call button, the link shows in the chat window too. Where the app lets your receptionist answer texts, it's called **Share a download link in website chats and texts**, and someone who asks for the package by text gets its download link at the end of the receptionist's reply in the same way. Off, the package goes by email only. Phone calls and calls from a Talk button always email it.
 
 ## Email, on the Info package editor screen
 
 - **Subject** (Sometimes required): Required before the package is switched on. Up to 150 characters.
 - **Text** (Optional): Plain text of up to 4,000 characters. The hint under the box shows three words in double curly brackets you can put in the subject or the text: they become the person's first name when they gave one, the sender name and the package's name when the email goes out.
-- **In other languages** (Optional): A subject and text in English, French, Spanish or Serbian. Someone whose call or chat was in that language gets them; everyone else gets the main subject and text. A language's subject is required once it has text, and the same three words in double curly brackets work in it.
+- **In other languages** (Optional): A subject and text in English, French, Spanish or Serbian. Someone whose call, chat or text was in that language gets them; everyone else gets the main subject and text. A language's subject is required once it has text, and the same three words in double curly brackets work in it.
 - **Link works for (days)** (Required): How long the download page works, from 1 to 90 days. It starts at 30.
 - **Attach the files too**: Attaches the files as well as linking them, when they add up to 10 MB or less. When the email service won't take the attachments, the email goes with the links alone.
 
@@ -72,7 +72,7 @@ Receptionists don't read a package's files to answer questions. To have them ans
 
 - Removing a file from a package also removes it from links already emailed.
 - A package that is on can't be saved without a subject or without files and links: pause it first.
-- An email goes out in the language of the person's call or chat, or, when it is sent by hand from a contact's page, in the contact's preferred language. When that language isn't English, French, Spanish or Serbian, the email goes in English, and when the person's language isn't known, in the business's. The words the email adds around your text, such as the button and the unsubscribe line, are in that language too.
+- An email goes out in the language of the person's call, chat or text, or, when it is sent by hand from a contact's page, in the contact's preferred language. When that language isn't English, French, Spanish or Serbian, the email goes in English, and when the person's language isn't known, in the business's. The words the email adds around your text, such as the button and the unsubscribe line, are in that language too.
 - You can send 10 tests a day. Tests don't count toward your plan's package emails, and a draft can be tested once it has a subject and something to send.
 
 ## Why can't I upload a file? (Info package editor screen)

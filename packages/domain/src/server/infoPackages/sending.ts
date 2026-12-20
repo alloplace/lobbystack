@@ -29,8 +29,8 @@ import { infoPackageAddressHash } from "./tokens";
 // suppression lists and six limits, then saved as a delivery with a
 // `package.send` job in the same transaction, which the worker sends. A
 // refusal saves nothing and says why, so the receptionist can tell the person
-// in words. A download link a website chat showed (chatLinks.ts) is no email:
-// no limit here counts one.
+// in words. A download link a website chat, a call from it or a text gave
+// (chatLinks.ts) is no email: no limit here counts one.
 
 export type InfoPackageSendRequest = {
   businessId: string;

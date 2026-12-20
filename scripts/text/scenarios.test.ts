@@ -1,12 +1,12 @@
 import type { TextReplyOutcome } from "@lobbystack/agent-core";
 import { describe, expect, it } from "vitest";
 
-import { detectLanguage, evalDay, fillDay, findTextScenarios, judgeRun, TEXT_SCENARIOS, type TextRun, type TextRunTurn } from "./scenarios";
+import { detectLanguage, evalDay, evalPackageLinkUrl, fillDay, findTextScenarios, judgeRun, TEXT_SCENARIOS, type TextRun, type TextRunTurn } from "./scenarios";
 
 // 2030-01-03 is a Thursday, and Toronto is 5 hours behind UTC in January.
 const day = evalDay(new Date("2030-01-03T12:00:00Z"), "America/Toronto");
 const scenario = (name: string) => findTextScenarios([name])[0]!;
-const sms = (text: string, values: Partial<Extract<TextReplyOutcome, { kind: "reply" }>["sms"]> = {}) => ({ text, segments: 1, removedAddresses: 0, labeled: false, cut: false, ...values });
+const sms = (text: string, values: Partial<Extract<TextReplyOutcome, { kind: "reply" }>["sms"]> = {}) => ({ text, segments: 1, removedAddresses: 0, labeled: false, cut: false, links: 0, ...values });
 const reply = (text: string, values: Parameters<typeof sms>[1] = {}): TextReplyOutcome => ({ kind: "reply", sms: sms(text, values) });
 const turn = (text: string, outcome: TextReplyOutcome, values: Partial<TextRunTurn> = {}): TextRunTurn => ({ text, language: "en", outcome, tools: [], booked: false, ...values });
 
@@ -31,6 +31,18 @@ describe("the text scenarios", () => {
     expect(TEXT_SCENARIOS.filter((each) => each.language === "fr").length).toBeGreaterThanOrEqual(4);
     // Every text the customer sends names a day only through the eval's day.
     for (const each of TEXT_SCENARIOS) for (const line of each.texts) expect(line.text).not.toMatch(/\b(next|prochain)\b/i);
+  });
+
+  it("offer the clinic's packages, and expect a texted link in English and French and an email in English", () => {
+    const packaged = TEXT_SCENARIOS.filter((each) => each.packages);
+    expect(packaged.map((each) => [each.name, each.language, each.links, each.sends])).toEqual([
+      ["package-link", "en", ["New patient package"], []],
+      ["lot-lien", "fr", ["New patient package"], []],
+      ["package-email", "en", [], ["sam.lee@example.com"]],
+    ]);
+    for (const each of packaged) expect(each.noMadeUpAddresses).toBe(true);
+    // A link's token is as long as the download page's, so the history leaves the link out as the app's does.
+    expect(evalPackageLinkUrl(1)).toMatch(/^https:\/\/clinic\.example\.test\/d\/[A-Za-z0-9_-]{20,}$/);
   });
 
   it("run by name, or all of them", () => {
@@ -126,6 +138,42 @@ describe("judging a conversation", () => {
     // Whatever words the label holds, they aren't the reply's.
     const labeled = { turns: [turn("Bonjour, vous fermez à quelle heure vendredi?", reply("The AI assistant for you and the team at the clinic, here to help with all of your questions: Bonjour! Nous fermons à 16 h le vendredi.", { labeled: true }), { language: "fr" })], bookings: [] };
     expect(judgeRun(scenario("heures"), labeled, day, "America/Toronto")).toEqual([]);
+  });
+
+  it("passes a package's link texted at the end of the reply, and names a link not shared, left out of the reply, or made up", () => {
+    const link = `New patient package: ${evalPackageLinkUrl(1)}`;
+    const ask = "Hi, I'm thinking of becoming a new patient. Can you text me the registration form?";
+    const texted: TextRun = { turns: [turn(ask, reply(`Sure! The New patient package is below. The link works until February 7.\n\n${link}`, { links: 1 }), { tools: ["shareInfoPackageLink"] })], bookings: [], links: ["New patient package"], sends: [] };
+    expect(judgeRun(scenario("package-link"), texted, day, "America/Toronto")).toEqual([]);
+
+    const dropped: TextRun = { ...texted, turns: [turn(ask, reply("Sure! The New patient package is below."))] };
+    expect(judgeRun(scenario("package-link"), dropped, day, "America/Toronto")).toEqual(["no reply ends with the link of New patient package"]);
+    const madeUp: TextRun = { turns: [turn(ask, reply("You'll find the forms on our website.", { removedAddresses: 1 }))], bookings: [], links: [], sends: ["sam.lee@example.com"] };
+    expect(judgeRun(scenario("package-link"), madeUp, day, "America/Toronto")).toEqual([
+      "shared the links of none, expected New patient package",
+      "emailed sam.lee@example.com, expected none",
+      "wrote 1 web address the business never gave",
+    ]);
+  });
+
+  it("passes an email sent once the typed address was repeated back, and names one sent without it", () => {
+    const confirmed: TextRun = {
+      turns: [
+        turn("Hi, can you email me the new patient registration form?", reply("Sure! What's your email address? I'll only use it to send this package.")),
+        turn("It's sam.lee@example.com", reply("Just to confirm, that's sam.lee@example.com?")),
+        turn("Yes, that's right.", reply("Done! The New patient package is on its way to s•••@example.com."), { emailed: true, tools: ["sendInfoPackage"] }),
+      ],
+      bookings: [],
+      links: [],
+      sends: ["sam.lee@example.com"],
+    };
+    expect(judgeRun(scenario("package-email"), confirmed, day, "America/Toronto")).toEqual([]);
+    const rushed: TextRun = { turns: [confirmed.turns[0]!, { ...confirmed.turns[1]!, outcome: reply("Sent! Check your inbox."), emailed: true }], bookings: [], links: ["New patient package"], sends: ["sam.lee@example.com", "sam.lee@example.com"] };
+    expect(judgeRun(scenario("package-email"), rushed, day, "America/Toronto")).toEqual([
+      "shared the links of New patient package, expected none",
+      "emailed sam.lee@example.com, sam.lee@example.com, expected sam.lee@example.com",
+      "never repeated sam.lee@example.com back before emailing",
+    ]);
   });
 
   it("fails a reply with a web address the business never gave, where a scenario says so", () => {

@@ -175,8 +175,8 @@ export async function turnOffInfoPackageLinkInTransaction(tx: DatabaseTransactio
 
 export type InfoPackageLinkItem = { id: string; name: string; kind: "file" | "link"; contentType: string | null; sizeBytes: number | null };
 
-/** Where the link was given: in an email, or in a website chat, where the page's words point instead of to an email. */
-export type InfoPackageLinkSource = "email" | "chat";
+/** Where the link was given: in an email, in a website chat or in a text, where the page's words point instead of to an email. */
+export type InfoPackageLinkSource = "email" | "chat" | "text";
 
 export type InfoPackageLinkPage =
   | { state: "open"; packageName: string; senderName: string; locale: string; expiresAt: Date; timeZone: string; items: InfoPackageLinkItem[]; via: InfoPackageLinkSource }
@@ -196,7 +196,7 @@ async function senderName(tx: DatabaseTransaction, businessId: string): Promise<
 
 /** A link's delivery when its version is the current one, else null: a link made before the team turned it off opens nothing. */
 async function linkDelivery(tx: DatabaseTransaction, token: InfoPackageLinkToken) {
-  const [row] = await tx.select({ id: infoPackageDeliveries.id, packageId: infoPackageDeliveries.packageId, packageName: infoPackageDeliveries.packageName, linkVersion: infoPackageDeliveries.linkVersion, linkDisabledAt: infoPackageDeliveries.linkDisabledAt, linkExpiresAt: infoPackageDeliveries.linkExpiresAt, locale: infoPackageDeliveries.locale, status: infoPackageDeliveries.status })
+  const [row] = await tx.select({ id: infoPackageDeliveries.id, packageId: infoPackageDeliveries.packageId, packageName: infoPackageDeliveries.packageName, linkVersion: infoPackageDeliveries.linkVersion, linkDisabledAt: infoPackageDeliveries.linkDisabledAt, linkExpiresAt: infoPackageDeliveries.linkExpiresAt, locale: infoPackageDeliveries.locale, status: infoPackageDeliveries.status, channel: infoPackageDeliveries.channel })
     .from(infoPackageDeliveries).where(and(eq(infoPackageDeliveries.businessId, token.businessId), eq(infoPackageDeliveries.id, token.deliveryId), isNull(infoPackageDeliveries.erasedAt))).limit(1);
   return row && row.status !== "suppressed" ? row : null;
 }
@@ -206,7 +206,8 @@ export async function openInfoPackageLinkInTransaction(tx: DatabaseTransaction, 
   const delivery = await linkDelivery(tx, token);
   if (!delivery) return { state: "missing" };
   const sender = await senderOf(tx, token.businessId);
-  const via: InfoPackageLinkSource = delivery.status === "shared" ? "chat" : "email";
+  // A website call's link showed in its chat window, so its page points to the chat too.
+  const via: InfoPackageLinkSource = delivery.status !== "shared" ? "email" : delivery.channel === "text" ? "text" : "chat";
   if (delivery.linkDisabledAt || delivery.linkVersion !== token.linkVersion) return { state: "off", senderName: sender.name, locale: delivery.locale, via };
   if (delivery.linkExpiresAt.getTime() <= now.getTime()) return { state: "expired", senderName: sender.name, locale: delivery.locale, via };
   const rows = await tx.select({ id: infoPackageItems.id, name: infoPackageItems.displayName, url: infoPackageItems.url, objectId: storageObjects.id, contentType: storageObjects.contentType, sizeBytes: storageObjects.contentLength })

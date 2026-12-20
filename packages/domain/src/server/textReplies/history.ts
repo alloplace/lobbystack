@@ -1,4 +1,4 @@
-import { TEXT_REPLY_HISTORY } from "@lobbystack/shared";
+import { TEXT_REPLY_HISTORY, withoutTextPackageLinks } from "@lobbystack/shared";
 
 import { isSmsKeyword } from "../sms";
 
@@ -24,7 +24,9 @@ export type TextHistoryMessage = { role: "user" | "assistant"; content: string }
  * days, the customer's as `user`, the team's and the receptionist's replies
  * as `assistant`. Left out: notes on the dashboard, keyword texts such as
  * STOP or HELP, and the automatic replies to them, which are outbound texts
- * neither the team nor the receptionist wrote.
+ * neither the team nor the receptionist wrote. A reply's package links read
+ * as a note that a link was texted there, so the receptionist never copies
+ * one (docs/features/info-packages.md#give-a-package-by-text).
  */
 export function textReplyHistory(rows: ReadonlyArray<TextConversationRow>, now: Date): TextHistoryMessage[] {
   const since = now.getTime() - TEXT_REPLY_HISTORY.days * 86_400_000;
@@ -32,7 +34,7 @@ export function textReplyHistory(rows: ReadonlyArray<TextConversationRow>, now: 
     .filter((row) => row.channel === "sms" && row.createdAt.getTime() >= since && row.body.trim() !== "")
     .filter((row) => row.direction === "inbound" ? !isSmsKeyword(row.body) : row.aiGenerated || row.sentByUserId !== null)
     .slice(-TEXT_REPLY_HISTORY.messages)
-    .map((row) => ({ role: row.direction === "inbound" ? "user" as const : "assistant" as const, content: row.body }));
+    .map((row) => row.direction === "inbound" ? { role: "user" as const, content: row.body } : { role: "assistant" as const, content: withoutTextPackageLinks(row.body) });
 }
 
 /** How long since the receptionist last answered before its next reply starts a conversation again, and says it's an AI. */

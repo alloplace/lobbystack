@@ -29,7 +29,7 @@ const delivery = (values: Partial<PackageDelivery>): PackageDelivery => ({
   channel: "call", request: "asked", status: "delivered", statusReason: null, callId: "c1", conversationId: "v1", downloads: 2, linkState: "on", linkExpiresAt: "2027-01-05T18:30:00.000Z", ...values,
 });
 
-async function setup({ business = owner, pages = [{ deliveries: [delivery({})], nextCursor: null as string | null }], requests = [] as PackageDelivery[], respond = undefined as Response | undefined } = {}) {
+async function setup({ business = owner, pages = [{ deliveries: [delivery({})], nextCursor: null as string | null }], requests = [] as PackageDelivery[], respond = undefined as Response | undefined, textReplies = false } = {}) {
   const i18n = createInstance();
   // As the dashboard's own i18n does (src/i18n.ts): React escapes what it shows, and a file's words aren't HTML.
   await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
@@ -44,7 +44,7 @@ async function setup({ business = owner, pages = [{ deliveries: [delivery({})], 
     return Response.json({ ...page, retentionDays: 365, waiting: requests.length });
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackageSentSurface /></QueryClientProvider></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackageSentSurface textReplies={textReplies} /></QueryClientProvider></I18nextProvider>);
   await screen.findByText("Sends are kept for 365 days.", { exact: false });
   const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
   return { posts, fetchMock };
@@ -131,6 +131,39 @@ describe("the Sent log", () => {
 
     await userEvent.selectOptions(screen.getByLabelText(en.page.view), "shared");
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => new URL(String(url), "http://localhost").searchParams.get("status") === "shared")).toBe(true));
+  });
+
+  it("shows a link the receptionist texted as sent by text, and asks about the text's link before turning it off", async () => {
+    const texted = delivery({ id: "x1", status: "shared", sentAt: null, channel: "text", callId: null, conversationId: "v3", recipientEmail: null, firstName: null, downloads: 0 });
+    const { posts } = await setup({ pages: [{ deliveries: [texted], nextCursor: null }], textReplies: true });
+    const row = within(document.querySelector('[data-delivery="x1"]') as HTMLElement);
+    expect(row.getByText(en.sent.channel.text)).toBeTruthy();
+    expect(row.queryByRole("link", { name: en.sent.channel.text })).toBeNull();
+    expect(row.getByText(en.sent.linkInText)).toBeTruthy();
+    expect(row.queryByText(en.sent.linkInChat)).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "More options for the Move-in package link" }));
+    expect(screen.queryByRole("menuitem", { name: en.sent.resend })).toBeNull();
+    await userEvent.click(await screen.findByRole("menuitem", { name: en.sent.turnLinkOff }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(en.sent.linkOffDialog.descriptionText)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: en.sent.linkOffDialog.confirm }));
+    expect(JSON.parse(String(posts()[0]![1]!.body))).toEqual({ action: "turnLinkOff" });
+  });
+
+  it("names texts beside chats and calls only where the receptionist can answer texts", async () => {
+    const none = [{ deliveries: [] as PackageDelivery[], nextCursor: null as string | null }];
+    await setup({ pages: none, textReplies: true });
+    expect(screen.getByText(en.sent.introWithTexts.replace("{{days}}", "365"))).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText(en.page.view), screen.getByRole("option", { name: en.sent.filter.sharedWithTexts }));
+    expect(await screen.findByText(en.sent.emptyLinksWithTexts)).toBeTruthy();
+    cleanup();
+
+    await setup({ pages: none });
+    expect(screen.getByText(en.sent.intro.replace("{{days}}", "365"))).toBeTruthy();
+    expect(screen.queryByRole("option", { name: en.sent.filter.sharedWithTexts })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText(en.page.view), screen.getByRole("option", { name: en.sent.filter.shared }));
+    expect(await screen.findByText(en.sent.emptyLinks)).toBeTruthy();
   });
 
   it("loads the next page on Show more", async () => {

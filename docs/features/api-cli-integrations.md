@@ -198,6 +198,7 @@ Both events carry that object, under the same scope (`textResources.ts` reads it
 | Fork PR #345, on `develop/sms` | Answering texts ([above](#turn-answering-texts-on-or-off)): `GET` and `PATCH /text-reply-settings`, a 404 while `AI_TEXT_REPLIES_ENABLED` is off, `lobbystack text-replies get` and `set`, `get_text_reply_settings` and `update_text_reply_settings` for AI assistants, and `text_reply_failed` among a person's alerts in `GET` and `PATCH /notification-preferences`. |
 | Fork PR #347, on `develop/sms` | Each receptionist's own texts ([above](#turn-answering-texts-on-or-off)): `receptionists` in `GET` and `PATCH /text-reply-settings`, in `update_text_reply_settings` and in `lobbystack text-replies`. |
 | Fork PR #351, on `develop/sms` | Texts ([above](#read-texts)): `GET /texts/{text_id}` under a new scope, `texts:read`, the `text.received` and `text.sent` webhook events, and `lobbystack texts get`. |
+| Fork PR #352, on `develop/sms` | Info packages by text ([info packages](info-packages.md#give-a-package-by-text)): a package email's `channel` can be `text`, for one a text conversation asked for, in `GET /package-emails`, `GET /package-emails/{email_id}` and the `info_package.sent` event. A client that reads `channel` as one of `call`, `chat` and `dashboard` should take a fourth. The links a text gave aren't emails, so the API lists them no more than a chat's. |
 
 ## Connect Zapier
 

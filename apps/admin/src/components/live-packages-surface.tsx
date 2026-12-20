@@ -42,7 +42,8 @@ type RowAction = PackageAction | "delete";
 
 const badgeVariants: Record<PackageRow["status"], "default" | "secondary" | "outline"> = { draft: "outline", active: "default", paused: "secondary", archived: "outline" };
 
-export function LivePackagesSurface() {
+/** `textReplies`: the deployment answers texts (AI_TEXT_REPLIES_ENABLED), so the page says packages are given by text too. */
+export function LivePackagesSurface({ textReplies = false }: { textReplies?: boolean }) {
   const { t } = useTranslation(["packages", "agent"]);
   const queryClient = useQueryClient();
   const viewId = useId();
@@ -81,7 +82,7 @@ export function LivePackagesSurface() {
     <PageSurface title={title}>
       <div className="flex w-full flex-col gap-6">
         <PackagesNav current="library" />
-        <p className="max-w-3xl text-sm text-muted-foreground">{t("page.intro")}</p>
+        <p className="max-w-3xl text-sm text-muted-foreground">{t(textReplies ? "page.introWithTexts" : "page.intro")}</p>
         {list.data ? <UsageLine usage={list.data.usage} /> : null}
         {settingsNeeded ? <SettingsNeeded /> : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

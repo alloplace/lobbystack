@@ -19,7 +19,7 @@ Les webhooks envoient une requête HTTPS `POST` à votre URL quand quelque chose
 | `contact.created` | Un nouveau contact apparaît, à partir d'un appel, d'un texto, d'une réservation, du widget du site Web ou de l'API. | Contact | `contacts:read` |
 | `survey_response.completed` | La conversation d'un sondage se termine, que la personne ait répondu à toutes les questions, se soit arrêtée en cours de route ou ait refusé. | Réponse à un sondage | `surveys:read` |
 | `survey_response.cohort_assigned` | Une réponse à un sondage entre dans une cohorte lorsqu'elle se termine. Vous recevez un événement par cohorte. | Réponse à un sondage, avec `cohort` | `surveys:read` |
-| `info_package.sent` | Le courriel d'un lot d'information part, que la réceptionniste IA l'ait envoyé pendant un appel ou un clavardage, ou que votre équipe ou l'API l'ait envoyé. | Courriel de lot | `packages:read` |
+| `info_package.sent` | Le courriel d'un lot d'information part, que la réceptionniste IA l'ait envoyé pendant un appel, un clavardage ou une conversation par texto, ou que votre équipe ou l'API l'ait envoyé. | Courriel de lot | `packages:read` |
 | `text.received` | Un client envoie un texto au numéro de l'entreprise, `STOP` et `HELP` compris. | Texto | `texts:read` |
 | `text.sent` | Un texto part vers un client, écrit par la réceptionniste ou par votre équipe, ou une réponse fixe. | Texto | `texts:read` |
 

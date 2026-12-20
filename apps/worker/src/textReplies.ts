@@ -18,7 +18,8 @@ import { businessIdOrThrow } from "./jobInput";
 // The model runs once: its tools may have booked an appointment or taken a
 // message, so what came of it is saved with short retries of its own and the
 // job never runs the model again. Its log lines name the business, the
-// conversation and the text, never the words or the number.
+// conversation and the text, never the words, the number or a package's
+// link.
 
 type Dependencies = { domain: DomainContext; textReplyWriter?: TextReplyWriter | undefined; saveRetryDelaysMs?: readonly number[] | undefined };
 
@@ -102,17 +103,38 @@ async function recordFailure(dependencies: Dependencies, keys: RunKeys, reason: 
 }
 
 /**
+ * Where a package link the receptionist texts leads: the deployment's own
+ * download page at APP_BASE_URL's origin, as a website chat's links do
+ * (docs/features/info-packages.md#give-a-package-by-text). Without an
+ * http(s) APP_BASE_URL no link is texted, since a phone can't open the local
+ * address the worker's emails fall back to, and the receptionist only emails
+ * packages.
+ */
+export function textedPackageLinkUrl(env: Readonly<Record<string, string | undefined>> = process.env): ((token: string) => string) | undefined {
+  let base: URL;
+  try {
+    base = new URL(env.APP_BASE_URL?.trim() ?? "");
+  } catch {
+    return undefined;
+  }
+  if (base.protocol !== "https:" && base.protocol !== "http:") return undefined;
+  return (token) => `${base.origin}/d/${encodeURIComponent(token)}`;
+}
+
+/**
  * Runs the receptionist once and saves what came of it. A save that fails on
  * every retry is reported and recorded as a failure, which alerts the team:
  * trying the job again would run the model, and its tools, a second time.
  */
 async function answerText(dependencies: Dependencies & { textReplyWriter: TextReplyWriter }, input: { keys: RunKeys; work: TextReplyWork; snapshot: BusinessContextSnapshot; hasMedia: boolean }): Promise<JobResult> {
   const { keys, work, snapshot } = input;
+  const packageLinkUrl = textedPackageLinkUrl();
   const writing = await dependencies.textReplyWriter.write({
     context: { domain: dependencies.domain, snapshot, conversationId: work.conversationId, ...(work.texterPhone ? { callerPhone: work.texterPhone } : {}) },
     history: work.history,
     firstReply: work.firstReply,
     hasMedia: input.hasMedia,
+    ...(packageLinkUrl ? { packageLinkUrl } : {}),
   });
   if (writing.failure) {
     const { error, ...failure } = writing.failure;
@@ -156,6 +178,7 @@ async function saveWriting(domain: DomainContext, keys: RunKeys, writing: TextRe
     labeled: outcome.sms.labeled,
     cut: outcome.sms.cut,
     removedAddresses: outcome.sms.removedAddresses,
+    links: outcome.sms.links,
     durationMs: Math.round(usage.latencyMs),
     modelSteps: writing.trace.steps.length,
     tools: writing.toolNames,

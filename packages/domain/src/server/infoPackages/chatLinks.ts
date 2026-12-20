@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
 
 import { calls, contacts, conversations, infoPackageDeliveries, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { INFO_PACKAGE_REQUEST_EVIDENCE_MAX_LENGTH, infoPackagesEnabled, isUuid, normalizeInterfaceLocale, type InfoPackageLinkRefusal } from "@lobbystack/shared";
@@ -29,11 +29,16 @@ import { createInfoPackageLinkToken } from "./tokens";
 // package a call under the call's own conversation, and the chat window reads
 // the call's links (listCallInfoPackageLinks) to show them under the call's
 // captions. A phone call has no screen, so it never shows one.
+//
+// A text conversation gets the link the same way
+// (docs/features/info-packages.md#give-a-package-by-text, migration 0191):
+// a delivery with the channel text under the conversation, once a package,
+// which the reply job texts at the end of the receptionist's reply.
 
 export type InfoPackageChatLinkRequest = {
   businessId: string;
   packageId: string;
-  /** The website chat the link shows in. */
+  /** The website chat the link shows in, or the text conversation it is texted in. */
   conversationId: string;
   /** The visitor asked for it, or said yes when the receptionist offered it. */
   request: "asked" | "accepted_offer";
@@ -72,8 +77,8 @@ export const CALL_LINKS_AFTER_END_MS = 10 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const refused = (reason: InfoPackageLinkRefusal): InfoPackageChatLinkOutcome => ({ status: "refused", reason });
 
-/** What a link is shared for: a website chat, or a website call (`channel` call, with its call) under the call's own conversation. */
-type ChatLinkInput = InfoPackageChatLinkRequest & { contactId?: string | null | undefined; channel?: "chat" | "call"; callId?: string | undefined };
+/** What a link is shared for: a website chat, a website call (`channel` call, with its call) under the call's own conversation, or a text conversation (`channel` text). */
+type ChatLinkInput = InfoPackageChatLinkRequest & { contactId?: string | null | undefined; channel?: "chat" | "call" | "text"; callId?: string | undefined };
 
 async function sharedLink(tx: DatabaseTransaction, input: Pick<ChatLinkInput, "businessId" | "packageId" | "conversationId">) {
   const [row] = await tx.select({ id: infoPackageDeliveries.id, packageName: infoPackageDeliveries.packageName, linkVersion: infoPackageDeliveries.linkVersion, linkExpiresAt: infoPackageDeliveries.linkExpiresAt, linkDisabledAt: infoPackageDeliveries.linkDisabledAt, retentionUntil: infoPackageDeliveries.retentionUntil })
@@ -84,10 +89,10 @@ async function sharedLink(tx: DatabaseTransaction, input: Pick<ChatLinkInput, "b
 }
 
 /**
- * Shares a package's download link in a website chat, or on a website call
- * under the call's conversation, or says why it can't. Call it in the
- * business's transaction, with the chat's or the call's contact so a blocked
- * one gets nothing.
+ * Shares a package's download link in a website chat, on a website call
+ * under the call's conversation, or in a text conversation, or says why it
+ * can't. Call it in the business's transaction, with the conversation's or
+ * the call's contact so a blocked one gets nothing.
  */
 export async function shareInfoPackageLinkInTransaction(tx: DatabaseTransaction, input: ChatLinkInput, now: Date = new Date()): Promise<InfoPackageChatLinkOutcome> {
   const channel = input.channel ?? "chat";
@@ -145,16 +150,16 @@ export async function shareInfoPackageLinkInTransaction(tx: DatabaseTransaction,
   return await again() ?? refused("package_unavailable");
 }
 
-/** Shares a package's download link in the business's own website chat, or says why it can't. */
+/** Shares a package's download link in the business's own website chat or text conversation, or says why it can't. */
 export async function shareInfoPackageLinkForConversation(context: DomainContext, input: InfoPackageChatLinkRequest, now: Date = new Date()): Promise<InfoPackageChatLinkOutcome> {
   if (!infoPackagesEnabled()) return refused("packages_off");
-  // Only a chat of the business's own shows a link: the receptionist always names its own.
+  // Only a chat or a text conversation of the business's own gets a link: the receptionist always names its own.
   if (!isUuid(input.conversationId) || !isUuid(input.packageId)) return refused("package_unavailable");
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const [chat] = await tx.select({ contactId: conversations.contactId, receptionistId: conversations.receptionistId }).from(conversations)
-      .where(and(eq(conversations.businessId, input.businessId), eq(conversations.id, input.conversationId), eq(conversations.channel, "web_chat"))).limit(1);
-    if (!chat) return refused("package_unavailable");
-    return await shareInfoPackageLinkInTransaction(tx, { ...input, receptionistId: input.receptionistId ?? chat.receptionistId ?? undefined, contactId: chat.contactId }, now);
+    const [written] = await tx.select({ channel: conversations.channel, contactId: conversations.contactId, receptionistId: conversations.receptionistId }).from(conversations)
+      .where(and(eq(conversations.businessId, input.businessId), eq(conversations.id, input.conversationId), inArray(conversations.channel, ["web_chat", "sms"]))).limit(1);
+    if (!written) return refused("package_unavailable");
+    return await shareInfoPackageLinkInTransaction(tx, { ...input, channel: written.channel === "sms" ? "text" : "chat", receptionistId: input.receptionistId ?? written.receptionistId ?? undefined, contactId: written.contactId }, now);
   });
 }
 

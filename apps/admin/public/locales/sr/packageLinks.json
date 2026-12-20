@@ -14,17 +14,20 @@
     },
     "expires": "Ovi linkovi rade do {{date}}.",
     "empty": "Trenutno nema ničega za preuzimanje. Odgovorite na imejl da ponovo zatražite dokumente.",
-    "emptyChat": "Trenutno nema ničega za preuzimanje. Ponovo zatražite dokumente u četu na sajtu."
+    "emptyChat": "Trenutno nema ničega za preuzimanje. Ponovo zatražite dokumente u četu na sajtu.",
+    "emptyText": "Trenutno nema ničega za preuzimanje. Odgovorite na SMS poruku da ponovo zatražite dokumente."
   },
   "off": {
     "title": "Ovaj link je isključen",
     "body": "Pošiljalac je isključio ovaj link. Odgovorite na njegov imejl ako vam dokumenti još trebaju.",
-    "bodyChat": "Pošiljalac je isključio ovaj link. Pitajte u četu na njegovom sajtu ako vam dokumenti još trebaju."
+    "bodyChat": "Pošiljalac je isključio ovaj link. Pitajte u četu na njegovom sajtu ako vam dokumenti još trebaju.",
+    "bodyText": "Pošiljalac je isključio ovaj link. Odgovorite na njegovu SMS poruku ako vam dokumenti još trebaju."
   },
   "expired": {
     "title": "Ovaj link je istekao",
     "body": "Linkovi do dokumenata rade ograničeno vreme. Odgovorite na imejl da ih ponovo zatražite.",
-    "bodyChat": "Linkovi do dokumenata rade ograničeno vreme. Ponovo ih zatražite u četu na sajtu."
+    "bodyChat": "Linkovi do dokumenata rade ograničeno vreme. Ponovo ih zatražite u četu na sajtu.",
+    "bodyText": "Linkovi do dokumenata rade ograničeno vreme. Odgovorite na SMS poruku da ih ponovo zatražite."
   },
   "missing": {
     "title": "Ovaj link ništa ne otvara",

@@ -4,8 +4,9 @@ import type { LanguageModel, StepResult, ToolSet } from "ai";
 
 import { createReceptionistAgent, receptionistInstructions, toAiTraceSteps } from "./agent";
 import { describeAgentFailure, EmptyReplyError, type AgentFailure } from "./failure";
+import type { InfoPackageHooks } from "./infoPackages";
 import { agentModelId, createAgentModel, describeAgentUsage } from "./model";
-import { toSmsText, type SmsText } from "./textReplies";
+import { toSmsText, type SmsText, type TextPackageLink } from "./textReplies";
 import type { TextReplyHooks } from "./textTools";
 import type { AgentToolContext } from "./tools";
 import { KnownWebAddresses } from "./webAddresses";
@@ -13,9 +14,11 @@ import { KnownWebAddresses } from "./webAddresses";
 // Writing the receptionist's reply to a text (docs/roadmap/sms-ai-replies-design.md,
 // "Write the reply"): the reply job (apps/worker/src/textReplies.ts) gives it
 // the conversation, and it runs the receptionist on the sms channel, hears
-// what the two text tools were asked for and cleans the reply into a text.
-// It never throws: a failure comes back with why, and with whatever the
-// customer asked for before it, which the job still acts on.
+// what the two text tools were asked for and cleans the reply into a text,
+// ending it with the download link of each package the receptionist shared
+// (docs/features/info-packages.md#give-a-package-by-text). It never throws: a
+// failure comes back with why, and with whatever the customer asked for
+// before it, which the job still acts on.
 
 type AgentModelEnvironment = Record<string, string | undefined>;
 
@@ -41,6 +44,14 @@ export type TextReplyWritingInput = {
   firstReply: boolean;
   /** Whether the latest text came with a picture or a file. */
   hasMedia: boolean;
+  /**
+   * The download page's address for a shared package link's token. The reply
+   * ends with each link the receptionist shared. Left out, as the worker
+   * leaves it without APP_BASE_URL, the receptionist only emails packages.
+   */
+  packageLinkUrl?: ((token: string) => string) | undefined;
+  /** Sends and shares in place of the domain, as the text eval's stand-ins do. */
+  infoPackages?: Pick<InfoPackageHooks, "send" | "share"> | undefined;
   /** TEXT_REPLY_TIMEOUT_MS unless set. */
   timeoutMs?: number;
 };
@@ -91,13 +102,21 @@ function timedOut(cause: unknown): boolean {
   return names.some((name) => name === "TimeoutError" || name === "AbortError");
 }
 
+/** The package hooks a text's tools get: the stand-ins given, and where a shared link goes, when the download page has an address. */
+function textPackageHooks(input: Pick<TextReplyWritingInput, "packageLinkUrl" | "infoPackages">, links: TextPackageLink[]): InfoPackageHooks | undefined {
+  const url = input.packageLinkUrl;
+  if (!url && !input.infoPackages) return undefined;
+  return { ...input.infoPackages, ...(url ? { onLinkShared: (link) => { links.push({ packageName: link.packageName, url: url(link.token) }); } } : {}) };
+}
+
 /**
  * Runs the receptionist on a text conversation and returns what came of it.
  * The text tools only note what the customer asked for: an opt-out wins over
  * any reply, and a request for a person goes with the reply. The reply keeps
  * only the web addresses the business gave, in its snapshot or a tool's
  * result, starts a first reply with the AI label when the model didn't say
- * it's an AI, and is cut to four segments.
+ * it's an AI, ends with the links of the packages it shared, and is cut to
+ * four segments.
  */
 export async function writeTextReply(model: LanguageModel, input: TextReplyWritingInput, environment: AgentModelEnvironment = process.env): Promise<TextReplyWriting> {
   const startedAt = performance.now();
@@ -108,7 +127,9 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     optOut: (language) => { optOut ??= language; },
     passToTeam: (reason) => { passToTeam = reason ? { reason } : {}; },
   };
-  const agentInput = { model, context: { ...input.context, channel: "sms" as const, textReply }, ...(input.hasMedia ? { extraInstructions: TEXT_MEDIA_NOTE } : {}) };
+  const links: TextPackageLink[] = [];
+  const infoPackages = textPackageHooks(input, links);
+  const agentInput = { model, context: { ...input.context, channel: "sms" as const, textReply, ...(infoPackages ? { infoPackages } : {}) }, ...(input.hasMedia ? { extraInstructions: TEXT_MEDIA_NOTE } : {}) };
   const trace = { instructions: receptionistInstructions(agentInput), input: input.history.map(turnLine).join("\n") };
   const finished: Array<StepResult<ToolSet>> = [];
   let failure: AgentFailure | undefined;
@@ -125,7 +146,7 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     const known = new KnownWebAddresses(input.context.snapshot);
     for (const step of result.steps) for (const toolResult of step.toolResults) known.addToolResult(toolResult.output);
     const locale = normalizeInterfaceLocale(input.context.snapshot.defaultLocale) ?? "en";
-    const sms = toSmsText(result.text, { known, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}) });
+    const sms = toSmsText(result.text, { known, links, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}) });
     if (sms.text || passToTeam) return { ...common, outcome: { kind: "reply", sms, ...(passToTeam ? { passToTeam } : {}) }, trace: { ...trace, steps, output: sms.text } };
     return { ...common, outcome: { kind: "failed", reason: "empty_reply" }, failure: describeAgentFailure(new EmptyReplyError(result.finishReason)), trace: { ...trace, steps } };
   } catch (cause) {

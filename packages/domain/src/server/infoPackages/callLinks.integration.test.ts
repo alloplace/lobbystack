@@ -6,7 +6,7 @@ import { calls, contacts, infoPackageDeliveries, outboxMessages, type DatabaseTr
 
 import { listCallInfoPackageLinks, shareInfoPackageLinkForCall, type InfoPackageCallLinkRequest, type InfoPackageChatLinkOutcome } from "./chatLinks";
 import { listInfoPackageDeliveriesInTransaction, openInfoPackageLinkInTransaction, turnOffInfoPackageLinkInTransaction } from "./deliveries";
-import { activePackage, asWorker, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, websiteCall, worker, type Seeded } from "./fixtures.testing";
+import { activePackage, asWorker, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, textConversation, websiteCall, worker, type Seeded } from "./fixtures.testing";
 import { getInfoPackageInTransaction, updateInfoPackageInTransaction } from "./library";
 import { createInfoPackageLinkToken } from "./tokens";
 
@@ -169,7 +169,7 @@ describe.skipIf(!client)("a package's link during a website call", () => {
     });
   });
 
-  it("keeps a shared link to a website chat or a call, as the database checks", async () => {
+  it("keeps a shared link to a website chat, a call or a text conversation, as the database checks", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const movein = await activePackage(tx, maple);
@@ -178,11 +178,16 @@ describe.skipIf(!client)("a package's link during a website call", () => {
 
       // The driver's error, which the query builder keeps as its cause.
       const refusedBy = async (run: () => Promise<unknown>) => ((await failure(tx, run)) as { cause?: { code?: string; constraint?: string } } | null)?.cause;
-      const refusal = { code: "23514", constraint: "info_package_deliveries_shared_in_chat_or_call" };
+      const refusal = { code: "23514", constraint: "info_package_deliveries_shared_in_conversation" };
       expect(await refusedBy(() => tx.insert(infoPackageDeliveries).values({ ...base, channel: "dashboard", conversationId: call.conversationId }))).toMatchObject(refusal);
       expect(await refusedBy(() => tx.insert(infoPackageDeliveries).values({ ...base, channel: "call", conversationId: call.conversationId }))).toMatchObject(refusal);
       expect(await refusedBy(() => tx.insert(infoPackageDeliveries).values({ ...base, channel: "call", callId: call.callId, conversationId: call.conversationId, recipientEmail: "sam@example.com", recipientHash: "a".repeat(64) }))).toMatchObject(refusal);
       expect(await failure(tx, () => tx.insert(infoPackageDeliveries).values({ ...base, channel: "call", callId: call.callId, conversationId: call.conversationId }))).toBeNull();
+      // A texted link belongs to its text conversation (migration 0191).
+      const texting = await textConversation(tx, maple);
+      expect(await refusedBy(() => tx.insert(infoPackageDeliveries).values({ ...base, channel: "text" }))).toMatchObject(refusal);
+      expect(await failure(tx, () => tx.insert(infoPackageDeliveries).values({ ...base, channel: "text", conversationId: texting.conversationId, contactId: texting.contactId }))).toBeNull();
+      expect(await refusedBy(() => tx.insert(infoPackageDeliveries).values({ ...base, channel: "sms" as never, conversationId: texting.conversationId }))).toMatchObject({ code: "23514", constraint: "info_package_deliveries_channel_check" });
     });
   });
 });

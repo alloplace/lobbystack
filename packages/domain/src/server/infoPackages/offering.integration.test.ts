@@ -8,7 +8,7 @@ import { snapshotForReceptionist } from "../../snapshot";
 import { refreshBusinessSnapshot } from "../knowledge";
 import { getCachedBusinessSnapshot } from "../snapshotCache";
 import { listInfoPackageDeliveriesInTransaction } from "./deliveries";
-import { activePackage, as, chat, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, worker, type Seeded } from "./fixtures.testing";
+import { activePackage, as, chat, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, textConversation, worker, type Seeded } from "./fixtures.testing";
 import { getInfoPackageInTransaction, setInfoPackageStatusInTransaction, updateInfoPackageInTransaction } from "./library";
 import { requestInfoPackageForConversation } from "./receptionist";
 import { saveInfoPackageSettingsInTransaction } from "./settings";
@@ -161,6 +161,24 @@ describe.skipIf(!client)("a package asked for on a call or in a chat", () => {
       expect(await ask(tx, seeded, { packageId: leasingOnly, channel: "chat", conversationId: visit.conversationId, receptionistId: seeded.mainId, email: "jane@example.com" })).toEqual({ status: "refused", reason: "package_unavailable" });
       const [delivery] = await tx.select({ contactId: infoPackageDeliveries.contactId, channel: infoPackageDeliveries.channel }).from(infoPackageDeliveries).where(eq(infoPackageDeliveries.conversationId, visit.conversationId));
       expect(delivery).toEqual({ contactId: visit.contactId, channel: "chat" });
+    });
+  });
+
+  it("emails a package asked for by text under the text conversation, with its contact, as a text's", async () => {
+    await rollbackTest(async (tx) => {
+      const seeded = await seedBusiness(tx);
+      const [first, second, third] = [await activePackage(tx, seeded, "One"), await activePackage(tx, seeded, "Two"), await activePackage(tx, seeded, "Three")];
+      const texting = await textConversation(tx, seeded);
+
+      expect(await ask(tx, seeded, { packageId: first!, channel: "text", conversationId: texting.conversationId, email: "ana.lopez@example.com", firstName: "Ana", receptionistId: seeded.mainId })).toMatchObject({ status: "queued", to: "a•••@example.com" });
+      const [delivery] = await tx.select().from(infoPackageDeliveries).where(eq(infoPackageDeliveries.conversationId, texting.conversationId));
+      expect(delivery).toMatchObject({ channel: "text", request: "asked", status: "queued", callId: null, conversationId: texting.conversationId, contactId: texting.contactId, receptionistId: seeded.mainId, recipientEmail: "ana.lopez@example.com", firstName: "Ana", locale: "fr" });
+      const [contact] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, texting.contactId));
+      expect(contact!.email).toBe("ana.lopez@example.com");
+      // A text conversation emails two packages at most, as a call or chat does.
+      expect((await ask(tx, seeded, { packageId: second!, channel: "text", conversationId: texting.conversationId, email: "ana.lopez@example.com" })).status).toBe("queued");
+      expect(await ask(tx, seeded, { packageId: third!, channel: "text", conversationId: texting.conversationId, email: "ana.lopez@example.com" })).toEqual({ status: "refused", reason: "conversation_limit" });
+      expect(await ask(tx, seeded, { packageId: first!, channel: "text", conversationId: (await textConversation(tx, seeded, { operatorBlockedAt: new Date() })).conversationId, email: "blocked@example.com" })).toEqual({ status: "refused", reason: "blocked" });
     });
   });
 

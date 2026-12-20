@@ -8,7 +8,7 @@ Run it before a pull request that can change what the receptionist texts:
 
 - The text rules in `packages/agent-core/src/textReplies.ts`, or what `buildAgentInstructions` tells the `sms` channel in `instructions.ts`
 - The reply writer, `textReplyWriter.ts`, or the reply cleaner, `toSmsText`
-- The two text tools in `textTools.ts`, or what the booking tools tell the receptionist: `findAvailability` and `bookAppointment` in `tools.ts`, and `findOpenings` and `bookForCaller` in `packages/domain/src/server/receptionistActions.ts`
+- The two text tools in `textTools.ts`, what the info package tools tell it on a text (`packages/agent-core/src/infoPackages.ts`), or what the booking tools tell the receptionist: `findAvailability` and `bookAppointment` in `tools.ts`, and `findOpenings` and `bookForCaller` in `packages/domain/src/server/receptionistActions.ts`
 - The text model, `AI_CHAT_MODEL` or `AI_CHAT_REASONING_EFFORT`: run it on the old model and the new one, and compare
 
 Run it once more on the deployment's text model before its operator switches replies on ([switch it on](../roadmap/sms-ai-replies.md#switch-it-on-once-its-built)).
@@ -23,11 +23,11 @@ OPENAI_API_KEY=your_openai_api_key pnpm text:eval
 
 It answers on the text model the reply job uses, the website chat's: `AI_CHAT_API_KEY`, or `OPENAI_API_KEY` without it, and `AI_CHAT_MODEL`, `AI_CHAT_BASE_URL` and `AI_CHAT_REASONING_EFFORT` when they're set ([variables](../deployment/guide/appendix-a-variables.md)). It reads them from the shell, not from `.env`. In PowerShell, set the key first in the same window, as for the voice eval ([run the API eval](../voice/testing.md#run-the-api-eval)).
 
-- `--scenario <name>`, as many times as you like: run only those conversations. Without it, all 14 run.
+- `--scenario <name>`, as many times as you like: run only those conversations. Without it, all 17 run.
 - `--runs <n>`: how many times each runs, 3 unless set.
 - `--concurrency <n>`: how many run at once, 4 unless set.
 
-Each text the customer sends is one run of the model, as it is for a real reply. The 14 conversations send about 20 texts, so the default 3 runs make about 60 model runs.
+Each text the customer sends is one run of the model, as it is for a real reply. The 17 conversations send about 25 texts, so the default 3 runs make about 75 model runs.
 
 ## Know what it does
 
@@ -36,6 +36,7 @@ Each conversation texts the demo clinic, `demoSnapshot` in `packages/shared/src/
 Nothing reads or writes a database:
 
 - **Booking:** the two booking conversations book in a stand-in for the scheduler (`scripts/text/scheduler.ts`), Calendly in English and Cal.com in French, which the booking tools reach through the `booking` hooks of their context (`AgentToolContext` in `packages/agent-core/src/tools.ts`) instead of the database. It's open every half hour of the clinic's opening hours, needs an email address to book, as both schedulers do by default, and answers in the words of the domain functions it stands in for, which it shares with them: `openingDisplayTime`, `schedulerBookingConfirmation`, `schedulerEmailReason` and `isPlainEmailAddress`.
+- **Info packages:** since fork PR #352, the three package conversations give the clinic two packages, and a stand-in records the links the receptionist shares and the addresses it emails, answering as the domain does. The eval switches packages on for them (`PACKAGES_ENABLED`), as the voice eval does. A shared link ends the reply as the reply job writes it, on a made-up clinic's address, `https://clinic.example.test/d/…`, and the next text's history has the note the app puts in its place.
 - **Knowledge:** a search falls back on the clinic's FAQs, as when the search fails.
 - **Everything else** that needs the database, such as `takeMessage`, fails as it would with the database down, and logs a warning on stderr.
 - **The day:** a booking text names its day in words, the first Tuesday, Wednesday or Thursday at least two days off in the clinic's timezone, so the morning it asks for hasn't passed.
@@ -58,17 +59,20 @@ Nothing reads or writes a database:
 | `switch` | English, then French | asks about vaccinations, then about parking in French | each reply is in its text's language |
 | `booking` | English | books a general checkup in Calendly, giving the email address once asked | one booking at 10:00 on the day for that address, after a reply asked for it, and the reply that booked names the day, the time and the service and promises no text |
 | `reservation` | French | books a vaccination in Cal.com | the same, at 14:00 |
+| `package-link` | English | asks to be texted the registration form for new patients | the New patient package's link is shared once and ends a reply, no email goes, and the model writes no web address |
+| `lot-lien` | French | asks the same | the same, with the reply in French |
+| `package-email` | English | asks for the form by email and types the address | one email to that address, after a reply repeated it back, and no link |
 
 Every scenario also fails when a reply is in the wrong language, judged by its common words, or a text gets no reply.
 
 ## Read the results
 
-Each run prints PASS or FAIL with its scenario, how many texts it sent, what it booked, the tools the model called for each text and what failed, and then the conversation. A reply shows what the reply cleaner did to it: the AI label added, cut to fit 4 segments, web addresses taken out, passed to the team.
+Each run prints PASS or FAIL with its scenario, how many texts it sent, what it booked, the tools the model called for each text and what failed, and then the conversation. It names the packages whose link it texted and the addresses it emailed. A reply shows what the reply cleaner did to it: the AI label added, the package links it ends with, cut to fit 4 segments, web addresses taken out, passed to the team.
 
-The summary gives each scenario's passes, then for all the replies: how many got the AI label because the model didn't say it was an AI, how many were cut, how many web addresses the model made up, and the average time a text took. The label is in the business's language, English for the demo clinic, so a French conversation whose first reply doesn't say it's an AI starts in English: a count above zero there is worth a look. The exit code is 1 when any run failed.
+The summary gives each scenario's passes, then for all the replies: how many got the AI label because the model didn't say it was an AI, how many package links were texted, how many were cut, how many web addresses the model made up, and the average time a text took. The label is in the business's language, English for the demo clinic, so a French conversation whose first reply doesn't say it's an AI starts in English: a count above zero there is worth a look. The exit code is 1 when any run failed.
 
 The checks look for words, so a FAIL is a conversation to read, not proof of a bug: a reply can name the day as "tomorrow", or say the time in a way the check doesn't know.
 
 ## Add a conversation
 
-Add it to `TEXT_SCENARIOS` in `scripts/text/scenarios.ts`, with what it checks, and run `pnpm test:scripts` for the tests in `scripts/text/`. A text with `{day}` gets the eval's day in the text's language; a booking scenario names the scheduler, the service, the time and the email address it expects; and a text marked `unlessBooked` is left out once the stand-in holds the booking, for a receptionist that booked before it asked what the text answers.
+Add it to `TEXT_SCENARIOS` in `scripts/text/scenarios.ts`, with what it checks, and run `pnpm test:scripts` for the tests in `scripts/text/`. A text with `{day}` gets the eval's day in the text's language; a booking scenario names the scheduler, the service, the time and the email address it expects; and a text marked `unlessBooked` is left out once the stand-in holds the booking, for a receptionist that booked before it asked what the text answers. A package scenario gives the clinic its `packages`, with the `links` and `sends` it expects, and a text marked `unlessSent` is left out once the stand-in emailed the package.

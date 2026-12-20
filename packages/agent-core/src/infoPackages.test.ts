@@ -47,6 +47,13 @@ function linkCall(hooks: InfoPackageHooks = {}) {
   return { context, shown };
 }
 
+// A text conversation the reply job answers: onLinkShared ends the reply with the link.
+function linkText(hooks: InfoPackageHooks = {}) {
+  const shown: unknown[] = [];
+  const context: AgentToolContext = { domain: { db: {} as never }, channel: "sms", callerPhone: "+14165550134", conversationId: "00000000-0000-4000-8000-0000000000c5", snapshot: linkSnapshot, infoPackages: { onLinkShared: (link) => shown.push(link), ...hooks } };
+  return { context, shown };
+}
+
 function shareInfoPackageLink(context: AgentToolContext, input: object = { packageName: "Move-in package", request: "asked", evidence: "Can I get the bylaws?" }) {
   return (createReceptionistTools(context).shareInfoPackageLink!.execute! as Execute)(input, { toolCallId: "1", messages: [] });
 }
@@ -73,12 +80,21 @@ describe("which conversations offer info packages", () => {
     }
   });
 
-  it("offers none on a text, whose deliveries can't be recorded yet, and says nothing of them", () => {
-    const text: AgentToolContext = { domain: { db: {} as never }, channel: "sms", callerPhone: "+14165550134", conversationId: "00000000-0000-4000-8000-0000000000c5", snapshot, infoPackages: { onLinkShared: () => undefined } };
-    const tools = createReceptionistTools(text);
-    expect(tools.sendInfoPackage).toBeUndefined();
-    expect(tools.shareInfoPackageLink).toBeUndefined();
-    expect(receptionistInstructions({ context: text })).not.toContain("package");
+  it("offers a text the packages by email, and texts their links only where the reply job can add them", () => {
+    const { context } = linkText();
+    expect(linkableInfoPackages(context).map((entry) => entry.name)).toEqual(["Move-in package", "Price list"]);
+    const tools = createReceptionistTools(context);
+    expect(JSON.stringify(tools.shareInfoPackageLink!.inputSchema)).not.toContain("Floor plans");
+    expect(JSON.stringify(tools.sendInfoPackage!.inputSchema)).toContain("Floor plans");
+
+    // Without a download address for its links (the reply job's onLinkShared), a text only emails.
+    const emailing = createReceptionistTools({ ...context, infoPackages: {} });
+    expect(emailing.sendInfoPackage).toBeDefined();
+    expect(emailing.shareInfoPackageLink).toBeUndefined();
+    const { conversationId: _unsaved, ...withoutConversation } = context;
+    expect(createReceptionistTools(withoutConversation).shareInfoPackageLink).toBeUndefined();
+    vi.stubEnv("PACKAGES_ENABLED", "false");
+    expect(createReceptionistTools(context).sendInfoPackage).toBeUndefined();
   });
 
   it("offers none on a demo, a survey, without packages, or while PACKAGES_ENABLED is off", () => {
@@ -302,7 +318,7 @@ describe("shareInfoPackageLink", () => {
 
     const lines = loggedRequests(info, "info_package.link_requested");
     expect(lines).toEqual([
-      expect.objectContaining({ level: "info", businessId: snapshot.businessId, conversationId: chat.conversationId, packageId: moveIn.id, request: "asked", outcome: "shared" }),
+      expect.objectContaining({ level: "info", businessId: snapshot.businessId, channel: "chat", conversationId: chat.conversationId, packageId: moveIn.id, request: "asked", outcome: "shared" }),
       expect.objectContaining({ request: "accepted_offer", outcome: "shared_again" }),
       expect.objectContaining({ outcome: "link_off" }),
       expect.objectContaining({ outcome: "visitor_limit" }),
@@ -373,7 +389,66 @@ describe("shareInfoPackageLink on a call from the website chat", () => {
   });
 });
 
+describe("info packages on a text", () => {
+  it("emails a package the customer asked for by text, as a text's, and tells it the masked address", async () => {
+    const { context } = linkText();
+    const result = await sendInfoPackage(context, { ...ask, language: "en" });
+    expect(result.status).toBe("The email with the Move-in package is on its way to s•••@example.com. It should arrive within a few minutes. If it doesn't, the person can look in their spam folder.");
+    expect(requestInfoPackageForConversation).toHaveBeenCalledWith(context.domain, expect.objectContaining({ channel: "text", conversationId: context.conversationId, callId: undefined, email: "sam.lee@example.com", locale: "en", receptionistId: snapshot.receptionist!.id }));
+  });
+
+  it("texts the link at the end of the reply through the domain, never to the model", async () => {
+    const { context, shown } = linkText();
+    const result = await shareInfoPackageLink(context);
+
+    expect(shareInfoPackageLinkForConversation).toHaveBeenCalledWith(context.domain, expect.objectContaining({ businessId: snapshot.businessId, packageId: moveIn.id, conversationId: context.conversationId, request: "asked", locale: "fr" }));
+    expect(shown).toEqual([{ packageName: "Move-in package", token, expiresAt }]);
+    expect(result).toEqual({ ok: true, packageName: "Move-in package", worksUntil: "2026-12-19", status: "The download link for the Move-in package goes at the end of your reply. It works until 2026-12-19. Tell the customer in a few words that the link is below and until when it works, without writing the link. If they would like it by email too, offer to send it." });
+    expect(JSON.stringify(result)).not.toContain(token);
+  });
+
+  it("says why a link wasn't texted, in a text's words, and adds nothing to the reply", async () => {
+    const { context, shown } = linkText();
+    vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValueOnce({ status: "refused", reason: "link_off" });
+    expect(await shareInfoPackageLink(context)).toEqual({ ok: false, reason: "The team turned off the link this conversation already had for that package, so it isn't texted again. Offer to take a message so the team can follow up." });
+    vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValueOnce({ status: "refused", reason: "email_only" });
+    expect(await shareInfoPackageLink(context)).toEqual({ ok: false, reason: expect.stringContaining("only goes by email. Offer to email it") });
+    expect(shown).toEqual([]);
+  });
+
+  it("logs both requests as a text's, never the link or the address", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const { context } = linkText();
+    await shareInfoPackageLink(context);
+    await sendInfoPackage(context);
+
+    expect(loggedRequests(info, "info_package.link_requested")).toEqual([expect.objectContaining({ businessId: snapshot.businessId, channel: "text", conversationId: context.conversationId, packageId: moveIn.id, outcome: "shared" })]);
+    expect(loggedRequests(info)).toEqual([expect.objectContaining({ channel: "text", conversationId: context.conversationId, outcome: "queued" })]);
+    expect(JSON.stringify(info.mock.calls)).not.toContain(token);
+    expect(JSON.stringify(info.mock.calls)).not.toMatch(/sam\.lee/);
+  });
+});
+
 describe("what the receptionist is told about info packages", () => {
+  it("tells a text to text the link first, email on request after repeating the typed address, and never write a link", () => {
+    const instructions = receptionistInstructions({ context: linkText().context });
+    expect(instructions).toContain("You can give the customer one of the business's info packages in two ways: shareInfoPackageLink texts its download link at the end of your reply, and sendInfoPackage emails it.");
+    expect(instructions).toContain("- Floor plans (by email only): when someone asks about the floor plans. Holds Plans.");
+    expect(instructions).toContain("text its link with shareInfoPackageLink: no email address is needed.");
+    expect(instructions).toContain("Email it with sendInfoPackage instead when they ask for it by email, or for both, or when the package is marked by email only.");
+    expect(instructions).toContain("\"I'll send it to jane@example.com. Is that right?\"");
+    expect(instructions).toContain("Never write a package's link or web address yourself: the link goes at the end of your reply once shareInfoPackageLink says it's shared. Tell the customer it's below and until when it works.");
+    expect(instructions).not.toMatch(/visitor|right here in the chat|voice model/);
+  });
+
+  it("tells a text that can't add links to email packages only", () => {
+    const instructions = receptionistInstructions({ context: { ...linkText().context, infoPackages: {} } });
+    expect(instructions).toContain("You can email the customer one of the business's info packages with sendInfoPackage.");
+    expect(instructions).toContain("When the customer asks about something a package covers, offer to email it and ask for their email address");
+    expect(instructions).not.toContain("shareInfoPackageLink");
+    expect(instructions).not.toContain("(by email only)");
+  });
+
   it("tells the chat the packages and to repeat a typed address back before sending", () => {
     const instructions = receptionistInstructions({ context: chat });
     expect(instructions).toContain("- Move-in package: when someone asks about move-in day, the elevator or building rules. Holds Bylaws, Elevator booking.\n- Price list. Holds Prices 2027.");
