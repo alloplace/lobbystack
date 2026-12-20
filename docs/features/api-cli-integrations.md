@@ -6,8 +6,8 @@ Everything an owner does in the dashboard, a program can do through the v1 HTTP 
 
 | Piece | Where | What it is |
 | --- | --- | --- |
-| v1 API | `/api/v1/...` | 160 operations on `develop/locations` (154 on `develop/r3`, 99 on `main`), all listed in one registry, `packages/shared/src/publicApi/operations.ts`, which also produces the OpenAPI file (`pnpm api:openapi`). |
-| MCP server | `/api/mcp` | 23 tools for AI assistants over Streamable HTTP, with an API key or OAuth, on `develop/locations` (21 on `develop/r3`, 18 on `main`). |
+| v1 API | `/api/v1/...` | 160 operations on `develop/r3` and `develop/locations` (99 on `main`), all listed in one registry, `packages/shared/src/publicApi/operations.ts`, which also produces the OpenAPI file (`pnpm api:openapi`). |
+| MCP server | `/api/mcp` | 23 tools for AI assistants over Streamable HTTP, with an API key or OAuth, on `develop/r3` and `develop/locations` (18 on `main`). |
 | CLI | `packages/cli`, the `lobbystack` command | Works only through the v1 API, never the database. Every v1 operation has a command. |
 | Webhooks | **Integrations > Webhooks**, or `POST /api/v1/webhooks` | Signed events (Standard Webhooks) for calls, appointments, messages and contacts, and on `develop/r3` and `develop/locations` for survey responses and info package emails, delivered by the worker. |
 
@@ -203,7 +203,7 @@ Without the brand's app, Make's own HTTP module and its custom webhook trigger w
 
 n8n works with what's there, with no LobbyStack changes:
 
-- **Actions:** the MCP Client node at `/api/mcp`, Streamable HTTP with a Bearer `lsk_` key, runs the MCP tools (23 on `develop/locations`). The HTTP Request node covers the v1 API.
+- **Actions:** the MCP Client node at `/api/mcp`, Streamable HTTP with a Bearer `lsk_` key, runs the MCP tools (23 on `develop/r3` and `develop/locations`). The HTTP Request node covers the v1 API.
 - **Triggers:** a webhook made in **Integrations > Webhooks** that posts to an n8n Webhook node. LobbyStack delivers only to public `https://` addresses: it refuses `localhost`, `*.local`, `*.internal` (so `*.railway.internal`) and private IPs.
 - **Signatures:** check them in a Code node with `crypto` (on self-hosted n8n, allow it with `NODE_FUNCTION_ALLOW_BUILTIN=crypto`).
 
