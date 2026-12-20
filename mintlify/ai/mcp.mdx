@@ -66,6 +66,8 @@ Owners and admins see every connected assistant for the business in **Settings**
 | `update_business_hours` | `business:write` | Replaces the week's opening hours |
 | `update_receptionist_hours` | `business:write` | Replaces a receptionist's own week of opening hours, which its calls, chats and bookings follow; an empty week gives it the business's hours again. The default receptionist always keeps the business's |
 | `update_receptionist_location` | `business:write` | Sets a receptionist's own address and About this location, or changes some of its fields; where receptionists are listings, a listing's address and About this listing, which can be changed but not removed. It also sets a listing's details, such as `list_price` with `list_price_currency`, `standard_status` and `bedrooms_total` |
+| `get_text_reply_settings` | `business:read` | Whether the receptionist answers the texts people send your number, and whether your business texts from a Canadian local number of its own, which it needs |
+| `update_text_reply_settings` | `business:write` | Turns **Answer texts** on (`always`) or off for every receptionist. Turning it on needs a Canadian local number of your business's own |
 | `list_calls` | `calls:read` | Calls newest first, filtered by start time or receptionist |
 | `get_call` | `calls:read` | One call with its transcript |
 | `search_contacts` | `contacts:read` | Contacts by phone, email or part of the name |
@@ -82,6 +84,8 @@ Owners and admins see every connected assistant for the business in **Settings**
 | `add_knowledge` | `knowledge:write` | Adds an FAQ or a text entry for every receptionist or the ones you choose |
 | `list_questions` | `knowledge:read` | Questions the receptionist couldn't answer, most asked first |
 | `answer_question` | `knowledge:write` | Saves an answer to one of those questions as knowledge |
+
+`get_text_reply_settings` and `update_text_reply_settings` are listed only where your deployment's `AI_TEXT_REPLIES_ENABLED` is on ([AI replies to texts](/integrations/sms#ai-replies-to-texts)).
 
 Scopes are the same for OAuth and API keys. Tools return the same objects as the REST API, with times in UTC. Read-only tools carry the `readOnlyHint` annotation, and tools that cancel, move or replace data carry `destructiveHint`, so your assistant can ask you before it runs them.
 

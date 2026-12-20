@@ -66,6 +66,8 @@ Los propietarios y administradores ven todos los asistentes conectados al negoci
 | `update_business_hours` | `business:write` | Reemplaza el horario de atención de la semana |
 | `update_receptionist_hours` | `business:write` | Reemplaza la semana de horario propia de una recepcionista, que siguen sus llamadas, chats y citas; una semana vacía le devuelve el horario del negocio. La recepcionista predeterminada siempre conserva el del negocio |
 | `update_receptionist_location` | `business:write` | Define la dirección propia de una recepcionista y su texto «Acerca de esta ubicación», o cambia algunos de sus campos; donde las recepcionistas son anuncios, la dirección de un anuncio y «Acerca de este anuncio», que se pueden cambiar pero no eliminar. También define los detalles de un anuncio, como `list_price` con `list_price_currency`, `standard_status` y `bedrooms_total` |
+| `get_text_reply_settings` | `business:read` | Indica si la recepcionista responde a los SMS que envían a su número, y si su negocio envía sus SMS desde un número local canadiense propio, que es lo que necesita |
+| `update_text_reply_settings` | `business:write` | Activa (`always`) o desactiva **Responder a los SMS** para todas las recepcionistas. Para activarlo hace falta un número local canadiense propio de su negocio |
 | `list_calls` | `calls:read` | Llamadas de la más reciente a la más antigua, filtradas por hora de inicio o por recepcionista |
 | `get_call` | `calls:read` | Una llamada con su transcripción |
 | `search_contacts` | `contacts:read` | Contactos por teléfono, correo electrónico o parte del nombre |
@@ -82,6 +84,8 @@ Los propietarios y administradores ven todos los asistentes conectados al negoci
 | `add_knowledge` | `knowledge:write` | Agrega una pregunta frecuente o un texto para todas las recepcionistas o las que elija |
 | `list_questions` | `knowledge:read` | Las preguntas que la recepcionista no supo responder, las más hechas primero |
 | `answer_question` | `knowledge:write` | Guarda la respuesta a una de esas preguntas como conocimiento |
+
+`get_text_reply_settings` y `update_text_reply_settings` solo aparecen si la variable `AI_TEXT_REPLIES_ENABLED` de su instalación está activada ([respuestas de IA a los SMS](/es/integrations/sms#respuestas-de-ia-a-los-sms)).
 
 Los permisos (scopes) son los mismos para OAuth y para las claves de API. Las herramientas devuelven los mismos objetos que la API REST, con las horas en UTC. Las herramientas de solo lectura llevan la anotación `readOnlyHint`, y las que cancelan, mueven o reemplazan datos llevan `destructiveHint`, para que su asistente pueda pedirle confirmación antes de ejecutarlas.
 

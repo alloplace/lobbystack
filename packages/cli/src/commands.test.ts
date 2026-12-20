@@ -72,6 +72,30 @@ describe("qr-links", () => {
   });
 });
 
+describe("text-replies", () => {
+  it("says who answers the business's texts, and turns the receptionist's replies on, naming the conversations left with the team", async () => {
+    const api = fakeApi({
+      "GET /api/v1/text-reply-settings": { body: { data: { mode: "off", canadian_number: true } } },
+      "PATCH /api/v1/text-reply-settings": (request) => ({ body: { data: { ...(request.body as object), canadian_number: true, kept_with_team: 2 } } }),
+    });
+    const shown = await runCli(["text-replies", "get"], { fetch: api.fetch });
+    expect(shown).toMatchObject({ code: exitCodes.ok, out: "The team answers every text (mode off)." });
+
+    const turnedOn = await runCli(["text-replies", "set", "--mode", "always"], { fetch: api.fetch });
+    expect(turnedOn.code).toBe(exitCodes.ok);
+    expect(api.sent[1]).toMatchObject({ method: "PATCH", path: "/api/v1/text-reply-settings", body: { mode: "always" } });
+    expect(turnedOn.out).toBe("The receptionist answers texts from Canadian phones (mode always).\n2 text conversations the team answered in the last 12 hours stay with it until someone selects Resume AI in Messages.");
+    expect(JSON.parse((await runCli(["text-replies", "get", "--json"], { fetch: api.fetch })).out)).toEqual({ mode: "off", canadian_number: true });
+  });
+
+  it("says why the receptionist stays quiet without a Canadian local number, and names the modes in its help", async () => {
+    const api = fakeApi({ "GET /api/v1/text-reply-settings": { body: { data: { mode: "always", canadian_number: false } } } });
+    expect((await runCli(["text-replies", "get"], { fetch: api.fetch })).out).toBe("The receptionist answers texts from Canadian phones (mode always).\nIt stays quiet until the business texts from a Canadian local number of its own.");
+    const help = await runCli(["text-replies", "set", "--help"], { fetch: api.fetch });
+    expect(help.out).toMatch(/--mode <[^>]*>\s+Required\. .*One of: off, always\./);
+  });
+});
+
 describe("business use", () => {
   it("checks the key can act on the business, then saves it in the profile", async () => {
     const dir = await tempDir();
