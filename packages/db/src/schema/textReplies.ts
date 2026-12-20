@@ -1,16 +1,18 @@
 import { sql } from "drizzle-orm";
-import { index, pgTable, smallint, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, primaryKey, smallint, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
 
 // The tables migration 0186 adds: each business's Answer texts setting, and
-// one run for each text the reply job looked at
-// (docs/roadmap/sms-ai-replies.md). index.ts imports this module, through
+// one run for each text the reply job looked at; and migration 0189's, each
+// receptionist's own switch (docs/roadmap/sms-ai-replies.md). index.ts imports this module, through
 // featureTables.ts, before it defines its own tables, so nothing here may read
 // one of them while this module loads: only the references' callbacks, which
 // Drizzle calls later, do. Import it through index.ts, which exports all of
 // it, never directly.
 //
 // The database also holds what Drizzle doesn't model here: the checks on mode,
-// outcome and segments, and that an answer records its segments.
+// outcome and segments, that an answer records its segments, and the foreign
+// key on a receptionist switch's (business_id, receptionist_id) to
+// receptionist_profiles.
 import { businesses, conversations, messages, receptionistProfiles, users } from "./index";
 
 /** A business's Answer texts setting. No row means off. */
@@ -51,4 +53,21 @@ export const textReplyRuns = pgTable(
   ],
 );
 
-export const textReplyTables = { textReplySettings, textReplyRuns };
+/**
+ * Whether a receptionist answers its texts while the business's Answer texts
+ * is on. No row: it answers. answers false leaves its texts to the team.
+ */
+export const textReplyReceptionists = pgTable(
+  "text_reply_receptionists",
+  {
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    receptionistId: uuid("receptionist_id").notNull(),
+    answers: boolean("answers").notNull(),
+    updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.businessId, table.receptionistId] })],
+);
+
+export const textReplyTables = { textReplySettings, textReplyRuns, textReplyReceptionists };

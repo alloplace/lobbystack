@@ -436,11 +436,22 @@ const publicProfileAddress = (path: string): Command => {
   };
 };
 
-/** Answer texts in a sentence or two: who answers the business's texts, and what keeps the receptionist from them. */
+/**
+ * Answer texts in a sentence or two: who answers the business's texts, and
+ * what keeps the receptionist from them. Each receptionist's own switch gets
+ * a line, with its id for --receptionists, where there are several or one is
+ * off.
+ */
 function textRepliesText(data: Row): string {
   const on = data.mode === "always";
   const lines = [on ? "The receptionist answers texts from Canadian phones (mode always)." : "The team answers every text (mode off)."];
   if (on && data.canadian_number === false) lines.push("It stays quiet until the business texts from a Canadian local number of its own.");
+  const receptionists = Array.isArray(data.receptionists) ? data.receptionists as Row[] : [];
+  if (receptionists.length > 1 || receptionists.some((receptionist) => receptionist.answers === false)) {
+    for (const receptionist of receptionists) {
+      lines.push(`${String(receptionist.name)}${receptionist.is_default === true ? " (default)" : ""} ${receptionist.answers === false ? "leaves its texts to the team" : "answers its texts"}. Its id: ${String(receptionist.receptionist_id)}`);
+    }
+  }
   const kept = typeof data.kept_with_team === "number" ? data.kept_with_team : 0;
   if (kept > 0) lines.push(`${kept} text ${kept === 1 ? "conversation" : "conversations"} the team answered in the last 12 hours ${kept === 1 ? "stays" : "stay"} with it until someone selects Resume AI in Messages.`);
   return lines.join("\n");

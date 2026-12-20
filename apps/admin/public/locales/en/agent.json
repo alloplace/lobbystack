@@ -412,6 +412,11 @@
       "keptWithTeam_one": "Saved. {{count}} conversation your team texted in during the last 12 hours stays with your team.",
       "keptWithTeam_other": "Saved. The {{count}} conversations your team texted in during the last 12 hours stay with your team."
     },
+    "receptionistTexts": {
+      "label": "Answer its texts",
+      "hint": "While Answer texts is on, this AI agent answers the texts that come to it. Switch it off to leave them to your team.",
+      "businessOff": "Answer texts is off, under Shared by every AI agent, so your team answers every text for now."
+    },
     "greeting": {
       "label": "Greeting",
       "placeholder": "Hello, thank you for calling…",

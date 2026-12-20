@@ -2913,7 +2913,7 @@
       "get": {
         "operationId": "getTextReplySettings",
         "summary": "Get the Answer texts setting",
-        "description": "Whether the receptionist answers the texts people send the business's number, and whether the business texts from a Canadian local number of its own, the only kind replies go out from. A 404 while the deployment doesn't answer texts, as the dashboard then shows nothing of it.",
+        "description": "Whether the receptionists answer the texts people send the business's number, whether the business texts from a Canadian local number of its own, the only kind replies go out from, and whether each receptionist answers its own texts. A 404 while the deployment doesn't answer texts, as the dashboard then shows nothing of it.",
         "tags": [
           "Receptionist"
         ],
@@ -3016,7 +3016,7 @@
       "patch": {
         "operationId": "updateTextReplySettings",
         "summary": "Turn Answer texts on or off",
-        "description": "always has every receptionist of the business answer texts from Canadian phones; off leaves every text to the team. Turning it on is a 409 until the business texts from a Canadian local number of its own (canadian_number), and leaves with the team the open text conversations a team member wrote in during the last 12 hours (kept_with_team). Turning it off always works, and the mode it already has changes nothing. A 404 while the deployment doesn't answer texts.",
+        "description": "mode always has the receptionists of the business answer texts from Canadian phones, each unless its own texts are off; off leaves every text to the team. receptionists switches each receptionist named on or off, the others staying as they are. Turning the business's on is a 409 until the business texts from a Canadian local number of its own (canadian_number). Turning it, or a receptionist, on leaves with the team the open text conversations a team member wrote in during the last 12 hours (kept_with_team). An unknown receptionist is a 404 and an archived one a 409, and then nothing in the request changes. Turning off always works, and what already is changes nothing. A 404 while the deployment doesn't answer texts.",
         "tags": [
           "Receptionist"
         ],
@@ -34053,19 +34053,52 @@
               "off",
               "always"
             ],
-            "description": "off: the team answers every text, as before this setting. always: the receptionist answers texts from Canadian phones, at any hour, unless the team is in the conversation, the texter opted out, a cap is reached or the business's AI replies are used up. Then the team gets its usual alert instead."
+            "description": "off: the team answers every text, as before this setting. always: the receptionists answer texts from Canadian phones, at any hour, each unless its own switch is off (receptionists), the team is in the conversation, the texter opted out, a cap is reached or the business's AI replies are used up. Then the team gets its usual alert instead."
           },
           "canadian_number": {
             "type": "boolean",
             "description": "Whether the business texts from a Canadian local number of its own, the only kind replies go out from. Without one the receptionist stays quiet whatever mode says, and turning the setting on is a 409."
+          },
+          "receptionists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "receptionist_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stable identifier (UUID)."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "answers": {
+                  "type": "boolean",
+                  "description": "Whether it answers the texts that come to it while mode is always: those sent to its number, and, for the default receptionist, to a number without a receptionist of its own or whose receptionist is paused or archived. false leaves them to the team, as mode off does. true for a receptionist nobody switched off."
+                }
+              },
+              "required": [
+                "receptionist_id",
+                "name",
+                "is_default",
+                "answers"
+              ],
+              "additionalProperties": false,
+              "description": "A receptionist that isn't archived, and whether it answers its texts."
+            },
+            "description": "Every receptionist that isn't archived, the default first, then in the order the dashboard lists them."
           }
         },
         "required": [
           "mode",
-          "canadian_number"
+          "canadian_number",
+          "receptionists"
         ],
         "additionalProperties": false,
-        "description": "Whether the receptionist answers the texts people send the business's number: Answer texts on the dashboard's AI settings."
+        "description": "Whether the receptionists answer the texts people send the business's number: Answer texts on the dashboard's AI settings, and each receptionist's Answer its texts."
       },
       "TextReplySettingsUpdate": {
         "type": "object",
@@ -34076,14 +34109,36 @@
               "off",
               "always"
             ],
-            "description": "off: the team answers every text, as before this setting. always: the receptionist answers texts from Canadian phones, at any hour, unless the team is in the conversation, the texter opted out, a cap is reached or the business's AI replies are used up. Then the team gets its usual alert instead."
+            "description": "off: the team answers every text, as before this setting. always: the receptionists answer texts from Canadian phones, at any hour, each unless its own switch is off (receptionists), the team is in the conversation, the texter opted out, a cap is reached or the business's AI replies are used up. Then the team gets its usual alert instead."
+          },
+          "receptionists": {
+            "description": "Receptionists to switch on or off, each named once; the others stay as they are. An unknown receptionist is a 404 and an archived one a 409, and then nothing in the request changes.",
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "receptionist_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stable identifier (UUID)."
+                },
+                "answers": {
+                  "type": "boolean",
+                  "description": "Whether it answers the texts that come to it while mode is always: those sent to its number, and, for the default receptionist, to a number without a receptionist of its own or whose receptionist is paused or archived. false leaves them to the team, as mode off does. true for a receptionist nobody switched off."
+                }
+              },
+              "required": [
+                "receptionist_id",
+                "answers"
+              ],
+              "additionalProperties": false
+            }
           }
         },
-        "required": [
-          "mode"
-        ],
         "additionalProperties": false,
-        "description": "Turns Answer texts on or off for every receptionist of the business."
+        "description": "Turns Answer texts on or off for the business, switches receptionists' own texts, or both: mode first, then the receptionists, all or nothing."
       },
       "TextReplySettingsUpdated": {
         "type": "object",
@@ -34094,22 +34149,55 @@
               "off",
               "always"
             ],
-            "description": "off: the team answers every text, as before this setting. always: the receptionist answers texts from Canadian phones, at any hour, unless the team is in the conversation, the texter opted out, a cap is reached or the business's AI replies are used up. Then the team gets its usual alert instead."
+            "description": "off: the team answers every text, as before this setting. always: the receptionists answer texts from Canadian phones, at any hour, each unless its own switch is off (receptionists), the team is in the conversation, the texter opted out, a cap is reached or the business's AI replies are used up. Then the team gets its usual alert instead."
           },
           "canadian_number": {
             "type": "boolean",
             "description": "Whether the business texts from a Canadian local number of its own, the only kind replies go out from. Without one the receptionist stays quiet whatever mode says, and turning the setting on is a 409."
           },
+          "receptionists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "receptionist_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stable identifier (UUID)."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "answers": {
+                  "type": "boolean",
+                  "description": "Whether it answers the texts that come to it while mode is always: those sent to its number, and, for the default receptionist, to a number without a receptionist of its own or whose receptionist is paused or archived. false leaves them to the team, as mode off does. true for a receptionist nobody switched off."
+                }
+              },
+              "required": [
+                "receptionist_id",
+                "name",
+                "is_default",
+                "answers"
+              ],
+              "additionalProperties": false,
+              "description": "A receptionist that isn't archived, and whether it answers its texts."
+            },
+            "description": "Every receptionist that isn't archived, the default first, then in the order the dashboard lists them."
+          },
           "kept_with_team": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "How many open text conversations stayed with the team when this turned the setting on: those a team member wrote in during the last 12 hours, as if they took them over then. The receptionist answers them again after Resume AI in Messages, or a text after 12 hours with no message from the team. 0 for any other change."
+            "description": "How many open text conversations stayed with the team because this turned the setting, or a receptionist, on: those a team member wrote in during the last 12 hours, as if they took them over then. The receptionist answers them again after Resume AI in Messages, or a text after 12 hours with no message from the team. 0 for any other change."
           }
         },
         "required": [
           "mode",
           "canadian_number",
+          "receptionists",
           "kept_with_team"
         ],
         "additionalProperties": false,

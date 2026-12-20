@@ -11,7 +11,8 @@ import { createRecordedBrowserTelemetry } from "@/lib/telemetry-testing";
 
 // Texts on the AI settings page (docs/roadmap/sms-ai-replies.md): Answer
 // texts among the settings every receptionist shares, and each receptionist's
-// SMS instructions among its own, where the deployment answers texts.
+// switch for its own texts and SMS instructions among its own, where the
+// deployment answers texts.
 
 const telemetryRef = vi.hoisted(() => ({ current: null as ReturnType<typeof createRecordedBrowserTelemetry> | null }));
 vi.mock("@/components/product-analytics", () => ({ useTelemetry: () => telemetryRef.current!.telemetry }));
@@ -40,9 +41,9 @@ const PROFILES: Record<string, Record<string, unknown>> = {
 };
 const choice = (id: string, name: string, isDefault: boolean) => ({ id, name, description: "", handle: null, isDefault, status: "active", listed: true, sortOrder: isDefault ? 0 : 1, locale: null, knowledgeScope: "audience" });
 
-type Setup = { textReplies?: boolean; mode?: "off" | "always"; canEdit?: boolean; canadianNumber?: boolean; canManageTenant?: boolean; several?: boolean; failSave?: boolean; keptWithTeam?: number; address?: string };
+type Setup = { textReplies?: boolean; mode?: "off" | "always"; canEdit?: boolean; canadianNumber?: boolean; canManageTenant?: boolean; several?: boolean; failSave?: boolean; keptWithTeam?: number; address?: string; switchedOff?: string[] };
 
-function setup({ textReplies = true, mode = "off", canEdit = true, canadianNumber = true, canManageTenant = true, several = false, failSave = false, keptWithTeam = 0, address = "" }: Setup = {}) {
+function setup({ textReplies = true, mode = "off", canEdit = true, canadianNumber = true, canManageTenant = true, several = false, failSave = false, keptWithTeam = 0, address = "", switchedOff = [] }: Setup = {}) {
   testNavigation.search = address;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
@@ -54,13 +55,15 @@ function setup({ textReplies = true, mode = "off", canEdit = true, canadianNumbe
     const path = `${url.pathname}${url.search}`;
     if (url.pathname === "/api/text-reply-settings") {
       if (init?.method === "PUT") {
-        const body = JSON.parse(String(init.body)) as { mode: "off" | "always" };
+        const body = JSON.parse(String(init.body)) as { mode: "off" | "always" } | { receptionistId: string; answers: boolean };
         puts.push(body);
         if (failSave) return Response.json({ error: "Nope." }, { status: 500 });
+        if ("receptionistId" in body) return Response.json({ ...body, keptWithTeam: body.answers ? keptWithTeam : 0, canEdit: true });
         return Response.json({ mode: body.mode, keptWithTeam: body.mode === "always" ? keptWithTeam : 0, canEdit: true });
       }
       reads.push(path);
-      return Response.json({ mode, canEdit, canadianNumber });
+      const receptionists = [{ receptionistId: FRONT_DESK_ID, name: "Front desk", isDefault: true }, ...(several ? [{ receptionistId: KITSILANO_ID, name: "Kitsilano clinic", isDefault: false }] : [])];
+      return Response.json({ mode, canEdit, canadianNumber, receptionists: receptionists.map((receptionist) => ({ ...receptionist, answers: !switchedOff.includes(receptionist.receptionistId) })) });
     }
     if (init?.method === "PATCH") {
       patches.push({ url: path, body: JSON.parse(String(init.body)) });
@@ -208,5 +211,83 @@ describe("SMS instructions on AI settings", () => {
     setup({ canManageTenant: false, canEdit: false });
     await waitFor(() => expect(within(instructionsItem()).getByTestId("saved-text")).toBeTruthy());
     expect(within(instructionsItem()).getByRole("button", { name: "agent:actions.editField" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("Answer its texts on AI settings", () => {
+  const ITS = "agent:fields.receptionistTexts.label";
+  const itsSwitch = async () => await screen.findByRole("switch", { name: ITS });
+
+  it("is among each receptionist's own settings with several, showing the one chosen", async () => {
+    setup({ several: true, mode: "always", switchedOff: [KITSILANO_ID] });
+    const toggle = await itsSwitch();
+    expect(within(screen.getByRole("region", { name: "agent:receptionists.own.title" })).getByRole("switch", { name: ITS })).toBe(toggle);
+    expect(within(screen.getByRole("region", { name: "agent:receptionists.shared.title" })).queryByRole("switch", { name: ITS })).toBeNull();
+    // The default receptionist answers.
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    cleanup();
+    setup({ several: true, mode: "always", switchedOff: [KITSILANO_ID], address: `receptionist=${KITSILANO_ID}` });
+    const kitsilano = await itsSwitch();
+    await waitFor(() => expect(kitsilano.getAttribute("aria-checked")).toBe("false"));
+    await waitFor(() => expect(kitsilano.hasAttribute("data-disabled")).toBe(false));
+  });
+
+  it("switches the receptionist shown, says how many conversations stay with the team, and records each save", async () => {
+    const { puts } = setup({ several: true, mode: "always", switchedOff: [KITSILANO_ID], keptWithTeam: 3, address: `receptionist=${KITSILANO_ID}` });
+    const user = userEvent.setup();
+    const toggle = await itsSwitch();
+    await waitFor(() => expect(toggle.hasAttribute("data-disabled")).toBe(false));
+    await user.click(toggle);
+    await waitFor(() => expect(puts).toEqual([{ receptionistId: KITSILANO_ID, answers: true }]));
+    expect(await screen.findByText("agent:fields.answerTexts.keptWithTeam (3)")).toBeTruthy();
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(toggle.hasAttribute("data-disabled")).toBe(false));
+    await user.click(toggle);
+    await waitFor(() => expect(puts).toEqual([{ receptionistId: KITSILANO_ID, answers: true }, { receptionistId: KITSILANO_ID, answers: false }]));
+    expect(await screen.findByText("agent:actions.saved")).toBeTruthy();
+    telemetryRef.current!.expectEvent("web.agent.settings_saved", { businessId: "business", setting: "receptionist_texts" });
+  });
+
+  it("says the team answers every text while the business's Answer texts is off, and still saves", async () => {
+    const { puts } = setup({ several: true, mode: "off" });
+    const user = userEvent.setup();
+    const toggle = await itsSwitch();
+    expect(await screen.findByText("agent:fields.receptionistTexts.businessOff")).toBeTruthy();
+    await waitFor(() => expect(toggle.hasAttribute("data-disabled")).toBe(false));
+    await user.click(toggle);
+    await waitFor(() => expect(puts).toEqual([{ receptionistId: FRONT_DESK_ID, answers: false }]));
+  });
+
+  it("shows with one receptionist only while its texts are switched off, and stays once switched back on", async () => {
+    setup({ mode: "always" });
+    await answerSwitch();
+    expect(screen.queryByRole("switch", { name: ITS })).toBeNull();
+    cleanup();
+    const { puts } = setup({ mode: "always", switchedOff: [FRONT_DESK_ID] });
+    const user = userEvent.setup();
+    const toggle = await itsSwitch();
+    expect(within(screen.getByRole("heading", { name: "agent:texts.title", level: 2 }).closest("section")!).getByRole("switch", { name: ITS })).toBe(toggle);
+    await waitFor(() => expect(toggle.hasAttribute("data-disabled")).toBe(false));
+    await user.click(toggle);
+    await waitFor(() => expect(puts).toEqual([{ receptionistId: FRONT_DESK_ID, answers: true }]));
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    expect(screen.getByRole("switch", { name: ITS })).toBe(toggle);
+  });
+
+  it("puts the switch back when the save fails", async () => {
+    setup({ several: true, mode: "always", failSave: true });
+    const user = userEvent.setup();
+    const toggle = await itsSwitch();
+    await waitFor(() => expect(toggle.hasAttribute("data-disabled")).toBe(false));
+    await user.click(toggle);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("agent:actions.saveFailed"));
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+  });
+
+  it("can't be changed by people who don't manage the business", async () => {
+    setup({ several: true, mode: "always", canManageTenant: false, canEdit: false });
+    const toggle = await itsSwitch();
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    expect(toggle.hasAttribute("data-disabled")).toBe(true);
   });
 });

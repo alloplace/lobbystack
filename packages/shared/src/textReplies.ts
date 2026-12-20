@@ -38,6 +38,8 @@ export const TEXT_REPLY_HISTORY = { messages: 20, days: 30 } as const;
 export const textReplyQuietReasons = [
   "switched_off",
   "mode_off",
+  /** Someone switched off the texts of the receptionist that answers the conversation (migration 0189). */
+  "receptionist_off",
   "newer_text",
   "stale",
   "team_has_it",

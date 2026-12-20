@@ -88,11 +88,48 @@ describe("text-replies", () => {
     expect(JSON.parse((await runCli(["text-replies", "get", "--json"], { fetch: api.fetch })).out)).toEqual({ mode: "off", canadian_number: true });
   });
 
-  it("says why the receptionist stays quiet without a Canadian local number, and names the modes in its help", async () => {
+  it("says why the receptionist stays quiet without a Canadian local number, and names the modes and the receptionists' switches in its help", async () => {
     const api = fakeApi({ "GET /api/v1/text-reply-settings": { body: { data: { mode: "always", canadian_number: false } } } });
     expect((await runCli(["text-replies", "get"], { fetch: api.fetch })).out).toBe("The receptionist answers texts from Canadian phones (mode always).\nIt stays quiet until the business texts from a Canadian local number of its own.");
     const help = await runCli(["text-replies", "set", "--help"], { fetch: api.fetch });
-    expect(help.out).toMatch(/--mode <[^>]*>\s+Required\. .*One of: off, always\./);
+    expect(help.out).toMatch(/--mode <[^>]*>\s+(?!Required).*One of: off, always\./);
+    expect(help.out).toMatch(/--receptionists <[^>]*>\s+.*JSON for one item or a JSON list/);
+  });
+
+  it("lists each receptionist's own switch where there are several, and switches one", async () => {
+    const frontDesk = "7e1d0c2b-4a5f-4e6d-8b9c-0a1b2c3d4e5f";
+    const kitsilano = "3c9a2f61-8d4e-4b7a-9c10-2e5f6a7b8c9d";
+    const listed = [
+      { receptionist_id: frontDesk, name: "Front desk", is_default: true, answers: true },
+      { receptionist_id: kitsilano, name: "Kitsilano clinic", is_default: false, answers: false },
+    ];
+    const api = fakeApi({
+      "GET /api/v1/text-reply-settings": { body: { data: { mode: "always", canadian_number: true, receptionists: listed } } },
+      "PATCH /api/v1/text-reply-settings": (request) => {
+        const changes = (request.body as { receptionists: Array<{ receptionist_id: string; answers: boolean }> }).receptionists;
+        const receptionists = listed.map((entry) => ({ ...entry, answers: changes.find((change) => change.receptionist_id === entry.receptionist_id)?.answers ?? entry.answers }));
+        return { body: { data: { mode: "always", canadian_number: true, receptionists, kept_with_team: 1 } } };
+      },
+    });
+    expect((await runCli(["text-replies", "get"], { fetch: api.fetch })).out).toBe([
+      "The receptionist answers texts from Canadian phones (mode always).",
+      `Front desk (default) answers its texts. Its id: ${frontDesk}`,
+      `Kitsilano clinic leaves its texts to the team. Its id: ${kitsilano}`,
+    ].join("\n"));
+
+    const switched = await runCli(["text-replies", "set", "--receptionists", JSON.stringify({ receptionist_id: kitsilano, answers: true })], { fetch: api.fetch });
+    expect(switched.code).toBe(exitCodes.ok);
+    expect(api.sent[1]).toMatchObject({ method: "PATCH", path: "/api/v1/text-reply-settings", body: { receptionists: [{ receptionist_id: kitsilano, answers: true }] } });
+    expect(switched.out).toBe([
+      "The receptionist answers texts from Canadian phones (mode always).",
+      `Front desk (default) answers its texts. Its id: ${frontDesk}`,
+      `Kitsilano clinic answers its texts. Its id: ${kitsilano}`,
+      "1 text conversation the team answered in the last 12 hours stays with it until someone selects Resume AI in Messages.",
+    ].join("\n"));
+
+    // One receptionist that answers needs no line of its own.
+    const alone = fakeApi({ "GET /api/v1/text-reply-settings": { body: { data: { mode: "always", canadian_number: true, receptionists: [listed[0]] } } } });
+    expect((await runCli(["text-replies", "get"], { fetch: alone.fetch })).out).toBe("The receptionist answers texts from Canadian phones (mode always).");
   });
 });
 

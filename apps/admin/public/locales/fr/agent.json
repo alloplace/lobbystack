@@ -426,6 +426,11 @@
       "keptWithTeam_many": "Enregistré. Les {{count}} conversations où votre équipe a écrit au cours des 12 dernières heures restent avec votre équipe.",
       "keptWithTeam_other": "Enregistré. Les {{count}} conversations où votre équipe a écrit au cours des 12 dernières heures restent avec votre équipe."
     },
+    "receptionistTexts": {
+      "label": "Répondre à ses SMS",
+      "hint": "Quand Répondre aux SMS est activé, cet agent IA répond aux SMS qui lui arrivent. Désactivez-le pour les laisser à votre équipe.",
+      "businessOff": "Répondre aux SMS est désactivé, dans Communs à tous les agents IA : votre équipe répond donc à tous les SMS pour l'instant."
+    },
     "greeting": {
       "label": "Message d'accueil",
       "placeholder": "Bonjour, merci d'avoir appelé…",

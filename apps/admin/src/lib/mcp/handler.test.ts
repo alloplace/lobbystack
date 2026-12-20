@@ -115,8 +115,8 @@ function fakeOperations(): McpOperations {
     deleteReceptionistHoursForApi: vi.fn(async () => ({ id, deleted: true })),
     listUnansweredQuestionsForApi: vi.fn(async () => page([question])),
     answerUnansweredQuestionForApi: vi.fn(async () => ({ ...knowledge, type: "text", title: question.question })),
-    getTextReplySettingsForApi: vi.fn(async () => ({ mode: "off", canadian_number: true })),
-    updateTextReplySettingsForApi: vi.fn(async () => ({ mode: "always", canadian_number: true, kept_with_team: 0 })),
+    getTextReplySettingsForApi: vi.fn(async () => ({ mode: "off", canadian_number: true, receptionists: [] })),
+    updateTextReplySettingsForApi: vi.fn(async () => ({ mode: "always", canadian_number: true, receptionists: [], kept_with_team: 0 })),
   } as unknown as McpOperations;
 }
 
@@ -292,7 +292,7 @@ describe("MCP tool listing", () => {
     expect(byName.update_receptionist_hours!.description).toContain("An empty list never closes it every day: it takes its own hours away, so it keeps the business's again. A receptionist that shouldn't answer at all is paused on the AI agents page.");
     expect(byName.get_text_reply_settings!.annotations).toMatchObject({ readOnlyHint: true });
     expect(byName.update_text_reply_settings!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true });
-    expect(Object.keys(byName.update_text_reply_settings!.inputSchema.properties!)).toEqual(["mode"]);
+    expect(Object.keys(byName.update_text_reply_settings!.inputSchema.properties!)).toEqual(["mode", "receptionists"]);
     expect(JSON.stringify(byName.update_receptionist_location!.inputSchema.properties!.standard_status)).toContain(JSON.stringify(["coming_soon", "active", "active_under_contract", "pending", "closed", "hold", "withdrawn", "expired", "canceled"]));
   });
 
@@ -387,6 +387,9 @@ const optionalArguments: Array<{ tool: string; args: Record<string, unknown>; op
   { tool: "list_questions", args: { receptionist_id: id }, operation: "listUnansweredQuestionsForApi", expected: [{ receptionistId: id }] },
   { tool: "add_knowledge", args: { type: "text", title: "Valet", content: "At the door.", receptionist_ids: [id] }, operation: "createKnowledgeEntryForApi", expected: [{ type: "text", title: "Valet", content: "At the door.", audience: "chosen", receptionist_ids: [id] }] },
   { tool: "answer_question", args: { question_id: id, answer: "Yes.", audience: "chosen", receptionist_ids: [id] }, operation: "answerUnansweredQuestionForApi", expected: [id, { answer: "Yes.", audience: "chosen", receptionist_ids: [id] }] },
+  // Each receptionist's own texts, alone or with the mode (migration 0189).
+  { tool: "update_text_reply_settings", args: { receptionists: [{ receptionist_id: id, answers: false }] }, operation: "updateTextReplySettingsForApi", expected: [{ receptionists: [{ receptionist_id: id, answers: false }] }] },
+  { tool: "update_text_reply_settings", args: { mode: "off", receptionists: [{ receptionist_id: id, answers: true }] }, operation: "updateTextReplySettingsForApi", expected: [{ mode: "off", receptionists: [{ receptionist_id: id, answers: true }] }] },
 ];
 
 describe("MCP tools call the v1 domain operations", () => {

@@ -33,6 +33,8 @@ Quand un client envoie un texto à votre numéro d'entreprise, LobbyStack enregi
 
 Votre réceptionniste peut répondre aux clients qui envoient un texto à votre numéro d'entreprise, comme elle répond sur le clavardage de votre site Web. Elle ne répond que si deux réglages sont activés : la variable `AI_TEXT_REPLIES_ENABLED` de votre déploiement ([variables d'environnement](/fr/self-hosting/environment-variables#réponses-ia-aux-textos)) et le réglage **Répondre aux SMS** de votre entreprise, dans **Agent** > **Paramètres IA** ([Répondre aux SMS](/fr/agent/ai-settings/overview#répondre-aux-sms)). Les deux restent désactivés tant que vous ne les activez pas.
 
+Chaque agent IA répond aux textos qui lui arrivent, sauf si quelqu'un a désactivé son réglage **Répondre à ses SMS** : votre équipe y répond alors, comme avec **Répondre aux SMS** désactivé.
+
 Elle répond seulement sur un numéro local canadien qui appartient à votre entreprise, et seulement aux textos envoyés depuis des téléphones canadiens. Les textos envoyés au numéro sans frais partagé, et ceux qui viennent d'un numéro hors du Canada, d'un numéro sans frais ou d'un code court, vont à votre équipe comme avant.
 
 Comment elle répond :
@@ -55,7 +57,7 @@ Votre équipe reçoit l'alerte **Nouveau SMS** une fois par jour pour chaque con
 
 Les réponses ont leur propre allocation, distincte des SMS d'alerte : aucune avec Free, 150 segments SMS par mois avec Starter et 500 avec Pro. Une fois l'allocation épuisée, votre équipe répond aux nouveaux textos jusqu'à sa remise à zéro. Aucun forfait ne facture de réponses au-delà ([utilisation et limites](/fr/billing/usage)).
 
-Vos propres outils peuvent aussi consulter et changer **Répondre aux SMS** : `GET` et `PATCH /text-reply-settings` dans l'API, `lobbystack text-replies` en [ligne de commande](/fr/api/cli#autres-commandes), et les [outils MCP](/fr/ai/mcp#outils) `get_text_reply_settings` et `update_text_reply_settings`. Ils ne fonctionnent que si `AI_TEXT_REPLIES_ENABLED` est activée et, comme **Paramètres IA**, n'activent pas les réponses sans un numéro local canadien qui appartient à votre entreprise.
+Vos propres outils peuvent aussi consulter et changer **Répondre aux SMS**, et **Répondre à ses SMS** pour chaque agent IA : `GET` et `PATCH /text-reply-settings` dans l'API, `lobbystack text-replies` en [ligne de commande](/fr/api/cli#autres-commandes), et les [outils MCP](/fr/ai/mcp#outils) `get_text_reply_settings` et `update_text_reply_settings`. Ils ne fonctionnent que si `AI_TEXT_REPLIES_ENABLED` est activée et, comme **Paramètres IA**, n'activent pas les réponses sans un numéro local canadien qui appartient à votre entreprise.
 
 <Warning>
   Avant d'activer les réponses, vérifiez l'enregistrement de chaque numéro canadien dans la console Twilio, et ajoutez à votre politique de confidentialité une ligne indiquant qu'un fournisseur d'IA répond aux textos.

@@ -21,13 +21,16 @@ With one receptionist, the screen shows **Defaults**, **Booking**, **Opening hou
 ## What you see on the AI settings screen
 
 - **Defaults**: With one receptionist, the first card: **Greeting**, **Tell callers about AI and recording**, **Business summary**, **Default customer language**, **Translate conversations into**, **Business timezone** and **Default transfer number**.
-- **Texts**: With one receptionist, after **Defaults**, where the app lets your receptionist answer texts: **Answer texts**, which decides whether the receptionist answers texts, and **SMS instructions**, which it follows when it does.
+- **Texts**: With one receptionist, after **Defaults**, where the app lets your receptionist answer texts: **Answer texts**, which decides whether the receptionist answers texts, and **SMS instructions**, which it follows when it does. **Answer its texts** shows between them only while the receptionist's own texts are switched off.
 - **Booking**: With one receptionist, the **Appointments** setting, which decides whether the receptionist books appointments, takes requests or doesn't book. When it books but the business has no opening hours, a notice below it says **Add opening hours to book appointments**. Its **Add opening hours** button opens the hours editor for owners and admins.
-- **Each AI agent's own**: With several AI agents, the first part of the screen: the **AI agent** dropdown and the chosen AI agent's **Greeting**, its **SMS instructions** where the app lets your receptionist answer texts, and its **Language**, **Default transfer number** and **Appointments**. The notice about opening hours shows below it when that AI agent books appointments and has no hours to book in. Its **Add opening hours** button opens the business's hours editor further down, with the same AI agent still chosen.
 
 ## What you see on the AI settings screen (continued)
 
+- **Each AI agent's own**: With several AI agents, the first part of the screen: the **AI agent** dropdown and the chosen AI agent's **Greeting**, its **Answer its texts** and **SMS instructions** where the app lets your receptionist answer texts, and its **Language**, **Default transfer number** and **Appointments**. The notice about opening hours shows below it when that AI agent books appointments and has no hours to book in. Its **Add opening hours** button opens the business's hours editor further down, with the same AI agent still chosen.
 - **Shared by every AI agent**: With several AI agents, the part below a line, after **Each AI agent's own**: a card with **Business summary**, **Tell callers about AI and recording**, **Business language**, **Translate conversations into**, **Business timezone** and, where the app lets your receptionist answer texts, **Answer texts**, then **Opening hours** and **Appointment changes**. These belong to the business, so a change here applies to every AI agent.
+
+## What you see on the AI settings screen (continued)
+
 - **Opening hours**: One line with your weekly hours, or **Not set**, and **Edit** to change them. The receptionist offers appointments only inside these hours. A note above the line says when the hours were filled in from your website and documents and need checking, or that no hours are set yet. The hours are the business's, which every receptionist answers by unless it has hours of its own, set in **Edit details** on the **AI agents** screen.
 - **Appointment changes**: Whether callers can cancel or reschedule an appointment with the receptionist, and how they prove it's theirs. These rules are shared by every receptionist.
 
@@ -51,12 +54,13 @@ The first card when the business has one receptionist. With several AI agents, t
 
 ## Texts, on the AI settings screen
 
-Shown only where the app lets your receptionist answer texts. With one receptionist, both settings are in the **Texts** section after **Defaults**. With several AI agents, **SMS instructions** follows **Greeting** under **Each AI agent's own**, and **Answer texts** ends the card under **Shared by every AI agent**.
+Shown only where the app lets your receptionist answer texts. With one receptionist, the settings are in the **Texts** section after **Defaults**. With several AI agents, **Answer its texts** and **SMS instructions** follow **Greeting** under **Each AI agent's own**, and **Answer texts** ends the card under **Shared by every AI agent**.
 
 - **Answer texts**: Off to start with. Turn it on and your receptionist answers the texts customers send your business number, the way it answers website chats, a few seconds after each text. A text from your team takes the conversation over, and **Resume AI** on the **Messages** screen gives it back, as does a customer's text once your team has been quiet in the conversation for 12 hours. The switch saves as soon as you change it. When you turn it on, each conversation your team texted in during the last 12 hours stays with your team, and the line under the switch says how many. The receptionist answers only on a Canadian local number of your own: until your business texts from one, a line says so, with **Get a number**, which opens the **Phone Number** screen, and the switch can't be turned on. Shared by every AI agent.
 
 ## Texts, on the AI settings screen (continued)
 
+- **Answer its texts**: On for every AI agent to start with. While **Answer texts** is on, the AI agent chosen answers the texts that come to it: those sent to its number, and for the default AI agent, those sent to a number no other AI agent answers. Turn it off to leave them to your team, as if **Answer texts** were off: each text alerts your team, and a text from your team doesn't take the conversation over. Turn it back on and each conversation your team texted in during the last 12 hours stays with your team, as the line under the switch says. It saves as soon as you change it, and you can change it while **Answer texts** is off, when a line says your team answers every text. With one receptionist, it shows only while that receptionist's texts are switched off.
 - **SMS instructions** (Optional): What your receptionist follows when it answers texts, on top of what it knows about your business, such as "Sign each text with the clinic's name." Select **Edit**, write them in the box and select **Save**. The box takes up to 8,000 characters, and an empty box uses the default: clear, short texts that ask one follow-up question at a time. Its row shows the instructions as saved, or the default. With several AI agents, each receptionist has its own.
 
 ## Booking, on the AI settings screen
@@ -143,6 +147,13 @@ Shows only when the business has several AI agents, at the top of the screen. Th
 3. If a line under it says your business doesn't text from a Canadian local number yet, select **Get a number** and get one on the **Phone Number** screen first.
 4. Turn on **Answer texts**. It saves at once. When your team texted in some conversations during the last 12 hours, the line under it says how many stay with your team.
 5. To shape the replies, select **Edit** beside **SMS instructions**, write what the receptionist should follow and select **Save**. With several AI agents, choose the AI agent in the **AI agent** dropdown first.
+
+## How to leave one AI agent's texts to your team, on the AI settings screen
+
+1. Open **AI settings** in the sidebar.
+2. Choose the AI agent in the **AI agent** dropdown under **Each AI agent's own**.
+3. Turn off **Answer its texts**. It saves at once. Texts that come to that AI agent now alert your team, and your team answers them in **Messages**, while the other AI agents keep answering theirs.
+4. To have it answer again, turn **Answer its texts** back on. Each conversation your team texted in during the last 12 hours stays with your team, and the line under the switch says how many.
 
 ## How to write or rewrite the business summary, on the AI settings screen
 
@@ -247,7 +258,11 @@ Your receptionist answers texts only on a Canadian local number of your own, and
 
 ## I don't see **Answer texts** or **SMS instructions**. Where are they? (AI settings screen)
 
-They show only where the app lets your receptionist answer texts. With one receptionist, look in **Texts** after **Defaults**. With several AI agents, **SMS instructions** is under **Each AI agent's own**, after **Greeting**, and **Answer texts** is at the end of the card under **Shared by every AI agent**.
+They show only where the app lets your receptionist answer texts. With one receptionist, look in **Texts** after **Defaults**. With several AI agents, **Answer its texts** and **SMS instructions** are under **Each AI agent's own**, after **Greeting**, and **Answer texts** is at the end of the card under **Shared by every AI agent**.
+
+## **Answer texts** is on, but one AI agent's texts aren't answered. Why? (AI settings screen)
+
+Someone turned off that AI agent's **Answer its texts**, so your team answers the texts that come to it. Choose it in the **AI agent** dropdown and turn **Answer its texts** back on. With one receptionist, **Answer its texts** shows in **Texts** while it's off. Your receptionist also stays quiet in a conversation your team took over, until **Resume AI** on the **Messages** screen.
 
 ## Appointment times look a few hours off. What should I check? (AI settings screen)
 

@@ -27,8 +27,8 @@ LobbyStack runs an AI receptionist that answers a business's phone calls and web
 | `update_business_hours` | `business:write` | Replace the whole week of hours |
 | `update_receptionist_hours` | `business:write` | Give a receptionist a week of hours of its own, or the business's again |
 | `update_receptionist_location` | `business:write` | Set or change a receptionist's own address and About this location |
-| `get_text_reply_settings` | `business:read` | Read whether the receptionist answers the business's texts |
-| `update_text_reply_settings` | `business:write` | Turn answering texts on or off |
+| `get_text_reply_settings` | `business:read` | Read whether the receptionist answers the business's texts, and each receptionist's own switch |
+| `update_text_reply_settings` | `business:write` | Turn answering texts on or off, for the business or one receptionist |
 | `list_calls` | `calls:read` | List calls, newest first, by start time |
 | `get_call` | `calls:read` | Read one call's transcript |
 | `search_contacts` | `contacts:read` | Find people by phone, email or part of the name |
@@ -104,6 +104,7 @@ These are the business's hours, which the default receptionist always follows. A
 1. Call `get_text_reply_settings`. `mode` `always` means the receptionist answers the texts people send the business's number; `off` means the team answers every text. Both text tools are there only where the deployment answers texts.
 2. `canadian_number` false means the business doesn't text from a Canadian local number of its own, the only kind replies go out from, so `update_text_reply_settings` refuses `always` with `conflict`. Tell the owner they need one first.
 3. Confirm with the owner, then call `update_text_reply_settings` with `mode`. When it turns on, `kept_with_team` counts the conversations the team texted in during the last 12 hours: they stay with the team until someone selects Resume AI in Messages.
+4. To leave one receptionist's texts to the team while the others answer theirs, call `update_text_reply_settings` with `receptionists`, such as `[{"receptionist_id": "...", "answers": false}]`, using ids from `get_text_reply_settings`. `answers` true has it answer again, and `kept_with_team` counts its conversations that stay with the team.
 
 ### Add an FAQ
 

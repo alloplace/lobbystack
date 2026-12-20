@@ -77,8 +77,10 @@ describe.skipIf(!testUrl)("the Answer texts setting and the reply runs, under RL
 
       await asOwner(tx);
       expect(await tx.select({ mode: textReplySettings.mode, updatedByUserId: textReplySettings.updatedByUserId }).from(textReplySettings).where(eq(textReplySettings.businessId, shop.businessId))).toEqual([{ mode: "off", updatedByUserId: shop.owner }]);
-      const audit = await tx.select({ actorUserId: auditLogs.actorUserId, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, shop.businessId), eq(auditLogs.eventType, "text_reply_settings.updated"))).orderBy(auditLogs.createdAt);
-      expect(audit).toEqual([{ actorUserId: shop.owner, payload: { mode: "always", previous: "off" } }, { actorUserId: shop.owner, payload: { mode: "off", previous: "always" } }]);
+      // Both rows share the test transaction's time, so their order is the database's to pick.
+      const audit = await tx.select({ actorUserId: auditLogs.actorUserId, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, shop.businessId), eq(auditLogs.eventType, "text_reply_settings.updated")));
+      expect(audit).toHaveLength(2);
+      expect(audit).toEqual(expect.arrayContaining([{ actorUserId: shop.owner, payload: { mode: "always", previous: "off" } }, { actorUserId: shop.owner, payload: { mode: "off", previous: "always" } }]));
     });
   });
 

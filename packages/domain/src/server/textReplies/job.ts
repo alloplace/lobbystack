@@ -11,6 +11,7 @@ import { isSharedSmsSender, businessSmsNumber } from "../smsSender";
 import { isSmsKeyword, loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { isFirstTextReply, textReplyHistory, type TextConversationRow, type TextHistoryMessage } from "./history";
+import { answeringReceptionistAnswersInTransaction } from "./receptionists";
 import { loadTextReplyModeInTransaction } from "./settings";
 import { settleTextReplyUsageInTransaction } from "./usage";
 
@@ -73,6 +74,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
       texterPhone,
       decision: {
         mode: await loadTextReplyModeInTransaction(tx, input),
+        receptionistAnswers: await answeringReceptionistAnswersInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId }),
         text: { body: text.body, createdAt: text.createdAt, hasMedia: input.hasMedia },
         newerText: later.some((row) => row.direction === "inbound" && !isSmsKeyword(row.body)),
         automationState: conversation.automationState,
