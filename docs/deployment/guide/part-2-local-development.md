@@ -19,7 +19,7 @@ This part puts a complete LobbyStack on your own computer. It's the safest place
 | Website import | Yes, with a Firecrawl key |
 | Google Calendar | Yes, with a Google OAuth client ([Part 3](part-3-outside-services.md)) |
 
-A feature whose account isn't set up fails when you use it. The README mentions "mock providers" that stand in for these accounts, but they exist only in the automated tests.
+A feature whose account isn't set up fails when you use it. `CONTRIBUTING.md` mentions "mock providers" that stand in for these accounts, but they exist only in the automated tests.
 
 ## 2.2 Install the tools
 

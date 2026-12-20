@@ -99,6 +99,8 @@ knowledge:
       title: "Setup step guide: How did you hear about the app?"
     - path: screens/home.md
       title: "Screen guide: Home"
+    - path: screens/analytics.md
+      title: "Screen guide: Analytics"
     - path: screens/calls.md
       title: "Screen guide: Calls"
     - path: screens/call-details.md
@@ -133,8 +135,6 @@ knowledge:
       title: "Screen guide: Autoresponders"
     - path: screens/info-package-editor.md
       title: "Screen guide: Info package editor"
-    - path: screens/analytics.md
-      title: "Screen guide: Analytics"
     - path: screens/qr-code.md
       title: "Screen guide: QR code"
     - path: screens/website-widget.md

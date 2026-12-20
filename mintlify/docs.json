@@ -84,6 +84,7 @@
             "group": "General",
             "pages": [
               "dashboard/home",
+              "dashboard/analytics",
               "dashboard/calls",
               "dashboard/messages",
               "dashboard/contacts",
@@ -109,7 +110,6 @@
           {
             "group": "Manage",
             "pages": [
-              "dashboard/analytics",
               "integrations/overview",
               "integrations/google-calendar",
               "integrations/sms",
@@ -211,6 +211,7 @@
             "group": "Général",
             "pages": [
               "fr/dashboard/home",
+              "fr/dashboard/analytics",
               "fr/dashboard/calls",
               "fr/dashboard/messages",
               "fr/dashboard/contacts",
@@ -236,7 +237,6 @@
           {
             "group": "Gestion",
             "pages": [
-              "fr/dashboard/analytics",
               "fr/integrations/overview",
               "fr/integrations/google-calendar",
               "fr/integrations/sms",
@@ -341,6 +341,7 @@
             "group": "General",
             "pages": [
               "es/dashboard/home",
+              "es/dashboard/analytics",
               "es/dashboard/calls",
               "es/dashboard/messages",
               "es/dashboard/contacts",
@@ -366,7 +367,6 @@
           {
             "group": "Gestionar",
             "pages": [
-              "es/dashboard/analytics",
               "es/integrations/overview",
               "es/integrations/google-calendar",
               "es/integrations/sms",

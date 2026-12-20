@@ -140,6 +140,7 @@ function ReplacementSidebar({ packages, surveys, user }: Pick<DashboardShellProp
   const { t } = useTranslation(["nav", "settings", "agent"]);
   const general: NavigationItem[] = [
     { label: t("nav:items.home"), href: "/", icon: House },
+    { label: t("nav:items.analytics"), href: "/analytics", icon: ChartColumnIncreasing },
     { label: t("nav:items.calls"), href: "/calls", icon: Phone },
     { label: t("nav:items.messages"), href: "/messages", icon: MessageSquareMore },
     { label: t("nav:items.contacts"), href: "/contacts", icon: Users },
@@ -156,7 +157,6 @@ function ReplacementSidebar({ packages, surveys, user }: Pick<DashboardShellProp
     ...(packages ? [{ label: t("agent:sections.packages.title"), href: "/agent/packages", icon: PackageOpen }] : []),
   ];
   const other: NavigationItem[] = [
-    { label: t("nav:items.analytics"), href: "/analytics", icon: ChartColumnIncreasing },
     { label: t("nav:items.qrCodes"), href: "/settings/qrcode", icon: QrCode },
     { label: t("settings:sections.widget"), href: "/settings/widget", icon: AppWindow },
     { label: t("settings:sections.integrations"), href: "/integrations", icon: Blocks },
