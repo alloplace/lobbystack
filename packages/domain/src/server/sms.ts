@@ -227,6 +227,7 @@ export async function receiveInboundSms(
     // A customer's text brings an archived conversation back to the Messages list.
     await tx.update(conversations).set({ updatedAt: new Date(), archivedAt: null }).where(and(eq(conversations.id, conversation.id), eq(conversations.businessId, input.businessId)));
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "message", aggregateId: message.id, dedupeKey: `message:${message.id}:created`, payload: { type: "message.upserted", entityId: message.id, conversationId: conversation.id } });
+    await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "text.received", resourceId: message.id });
     // Translated into the business's language like every message, with the keyword reply below.
     await queueMessageTranslationInTransaction(tx, { businessId: input.businessId, conversationId: conversation.id, messageId: message.id });
     const optOutType = typeof input.payload?.OptOutType === "string" && input.payload.OptOutType ? input.payload.OptOutType : undefined;
@@ -360,14 +361,22 @@ export async function setContactSmsManualBlock(
   });
 }
 
+/** Whether a text to a customer went out with this change: Twilio took it, sent or delivered it, for the first time. */
+function textWentOut(from: string, to: string): boolean {
+  return (from === "queued" || from === "sending") && (to === "sent" || to === "delivered" || to === "undelivered");
+}
+
+/** Records that Twilio took a text, which sends text.sent to the webhooks that want it. */
 export async function markSmsSent(context: DomainContext, input: { businessId: string; messageId: string; providerMessageId: string }): Promise<void> {
   await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const current = (await tx.select({ status: messages.status, providerMessageId: messages.providerMessageId }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId))).limit(1))[0];
+    // Locked, so this and a status callback for the same text can't both see it go out.
+    const current = (await tx.select({ status: messages.status, providerMessageId: messages.providerMessageId }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId))).limit(1).for("update"))[0];
     if (!current) return;
     const applySent = shouldApplyMessageStatusTransition(current.status, "sent");
     await tx.update(messages).set({ ...(current.providerMessageId ? {} : { providerMessageId: input.providerMessageId }), ...(applySent ? { status: "sent", providerStatus: "sent" } : {}), revision: sql`${messages.revision} + 1`, updatedAt: new Date() }).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId)));
     if (!applySent) return;
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "message", aggregateId: input.messageId, dedupeKey: `message:${input.messageId}:sent:${input.providerMessageId}`, payload: { type: "message.deliveryUpdated", entityId: input.messageId } });
+    if (textWentOut(current.status, "sent")) await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "text.sent", resourceId: input.messageId });
     await enqueueOutbox(tx, { topic: "sms.syncPrice", businessId: input.businessId, aggregateType: "message", aggregateId: input.messageId, dedupeKey: `message:${input.messageId}:price:sent`, payload: { providerMessageId: input.providerMessageId, providerStatus: "sent" } });
   });
 }
@@ -416,10 +425,12 @@ export async function updateSmsDeliveryStatus(
   input: { businessId: string; providerMessageId: string; providerStatus: string; providerErrorCode?: string; messageId?: string },
 ): Promise<boolean> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const current = (await tx.select({ id: messages.id, status: messages.status, conversationId: messages.conversationId, aiGenerated: messages.aiGenerated })
+    const current = (await tx.select({ id: messages.id, status: messages.status, direction: messages.direction, conversationId: messages.conversationId, aiGenerated: messages.aiGenerated })
       .from(messages)
       .where(and(eq(messages.businessId, input.businessId), input.messageId ? eq(messages.id, input.messageId) : eq(messages.providerMessageId, input.providerMessageId)))
-      .limit(1))[0];
+      .limit(1)
+      // Locked, so this and the sending job's record of the same text can't both see it go out.
+      .for("update"))[0];
     if (!current) {
       return false;
     }
@@ -455,6 +466,8 @@ export async function updateSmsDeliveryStatus(
         payload: { providerMessageId: input.providerMessageId, providerStatus: input.providerStatus },
       });
     }
+    // Twilio's callback can come before the sending job records that it took the text.
+    if (current.direction === "outbound" && textWentOut(current.status, nextStatus)) await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "text.sent", resourceId: current.id });
     if (nextStatus === "failed" || nextStatus === "undelivered") await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: current.id });
     if (current.aiGenerated && smsFailureReason(providerStatus) === "filtered") await textReplyFilteredInTransaction(tx, { businessId: input.businessId, conversationId: current.conversationId, replyMessageId: current.id });
     // Twilio sends no failed text, so a reply of the receptionist's it failed gives back its segments.

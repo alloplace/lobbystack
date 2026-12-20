@@ -1839,6 +1839,7 @@
       "appointments_read": "Čitanje zakazanih i slobodnih termina",
       "appointments_write": "Zakazivanje, otkazivanje i pomeranje termina",
       "messages_read": "Čitanje poruka koje je primio recepcioner",
+      "texts_read": "Čitanje SMS poruka koje klijenti šalju i onih koje im se šalju",
       "knowledge_read": "Čitanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "knowledge_write": "Dodavanje, izmena i brisanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "surveys_read": "Čitanje anketa, njihovih pitanja i dobijenih odgovora",
@@ -1885,7 +1886,9 @@
       "contact_created": "Dodat je novi kontakt",
       "survey_response_completed": "Odgovor na anketu je završen i spreman za čitanje",
       "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu",
-      "info_package_sent": "Informativni paket je poslat imejlom"
+      "info_package_sent": "Informativni paket je poslat imejlom",
+      "text_received": "Klijent je poslao SMS na broj Vaše firme",
+      "text_sent": "SMS je poslat klijentu"
     },
     "create": {
       "action": "Dodaj endpoint",

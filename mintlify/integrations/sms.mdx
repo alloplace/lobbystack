@@ -29,6 +29,8 @@ A toll-free number can text only numbers in the United States and Canada. When y
 
 When a customer texts your business number, LobbyStack saves the message in **Messages** and alerts your team, and your team can reply from **Messages**. Where your receptionist answers texts, it replies first ([AI replies to texts](#ai-replies-to-texts)). `STOP` and the other opt-out words stop your business's texts, and `HELP` and `START` get fixed replies. LobbyStack also reads `ARRÊT` and `AIDE`, the French `STOP` and `HELP`, and answers them in French. The shared toll-free number takes no conversations and answers only these words.
 
+To keep your texts in your own tools, such as a CRM, subscribe a webhook endpoint to `text.received` and `text.sent`: each text a customer sends, and each text to a customer, whoever wrote it ([text events](/api/webhooks#text-events)).
+
 ## AI replies to texts
 
 Your receptionist can answer the customers who text your business number, as it answers on your website chat. It answers only where two switches are on: your deployment's `AI_TEXT_REPLIES_ENABLED` ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)) and your business's **Answer texts**, in **Agent** > **AI settings** ([Answer texts](/agent/ai-settings/overview#answer-texts)). Both are off until you turn them on.

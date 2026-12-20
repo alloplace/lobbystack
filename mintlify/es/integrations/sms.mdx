@@ -29,6 +29,8 @@ Un número gratuito solo puede enviar SMS a números de Estados Unidos y Canadá
 
 Cuando un cliente envía un mensaje de texto al número de su negocio, LobbyStack guarda el mensaje en **Mensajes** y avisa a su equipo, que puede responder desde **Mensajes**. Donde su recepcionista responde a los SMS, responde ella primero ([Respuestas de IA a los SMS](#respuestas-de-ia-a-los-sms)). `STOP` y las demás palabras de baja detienen los SMS de su negocio, y `HELP` y `START` reciben respuestas fijas. LobbyStack también lee `ARRÊT` y `AIDE`, el `STOP` y el `HELP` en francés, y responde en francés. El número gratuito compartido no mantiene conversaciones y solo responde a estas palabras.
 
+Para guardar sus SMS en sus propias herramientas, como un CRM, suscriba un endpoint de webhook a `text.received` y `text.sent`: cada SMS que envía un cliente y cada SMS que se le envía, sin importar quién lo escribió ([eventos de SMS](/es/api/webhooks#eventos-de-sms)).
+
 ## Respuestas de IA a los SMS
 
 Su recepcionista puede responder a los clientes que envían un SMS al número de su negocio, como responde en el chat de su sitio web. Solo responde si dos ajustes están activados: la variable `AI_TEXT_REPLIES_ENABLED` de su instalación ([variables de entorno](/es/self-hosting/environment-variables#respuestas-de-ia-a-los-sms)) y el ajuste **Responder a los SMS** de su negocio, en **Agente** > **Ajustes de IA** ([Responder a los SMS](/es/agent/ai-settings/overview#responder-a-los-sms)). Los dos siguen desactivados hasta que usted los active.

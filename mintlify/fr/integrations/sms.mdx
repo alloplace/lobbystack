@@ -29,6 +29,8 @@ Un numéro sans frais peut seulement envoyer des textos aux numéros des États-
 
 Quand un client envoie un texto à votre numéro d'entreprise, LobbyStack enregistre le message dans **Messages** et alerte votre équipe, qui peut répondre depuis **Messages**. Là où votre réceptionniste répond aux textos, elle répond la première ([Réponses IA aux textos](#réponses-ia-aux-textos)). `STOP` et les autres mots de désabonnement arrêtent les textos de votre entreprise, et `HELP` et `START` reçoivent des réponses fixes. LobbyStack lit aussi `ARRÊT` et `AIDE`, le `STOP` et le `HELP` en français, et y répond en français. Le numéro sans frais partagé ne tient aucune conversation et répond seulement à ces mots.
 
+Pour garder vos textos dans vos propres outils, comme un CRM, abonnez un point de terminaison de webhook à `text.received` et à `text.sent` : chaque texto qu'un client envoie, et chaque texto envoyé à un client, peu importe qui l'a écrit ([événements de texto](/fr/api/webhooks#événements-de-texto)).
+
 ## Réponses IA aux textos
 
 Votre réceptionniste peut répondre aux clients qui envoient un texto à votre numéro d'entreprise, comme elle répond sur le clavardage de votre site Web. Elle ne répond que si deux réglages sont activés : la variable `AI_TEXT_REPLIES_ENABLED` de votre déploiement ([variables d'environnement](/fr/self-hosting/environment-variables#réponses-ia-aux-textos)) et le réglage **Répondre aux SMS** de votre entreprise, dans **Agent** > **Paramètres IA** ([Répondre aux SMS](/fr/agent/ai-settings/overview#répondre-aux-sms)). Les deux restent désactivés tant que vous ne les activez pas.

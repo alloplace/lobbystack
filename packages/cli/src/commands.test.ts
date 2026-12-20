@@ -1016,3 +1016,18 @@ describe("packages", () => {
     expect(api.sent).toHaveLength(2);
   });
 });
+
+describe("texts", () => {
+  const textId = "5f6a7b8c-9d0e-4f1a-8b2c-4d5e6f7a8b9c";
+  const text = { id: textId, conversation_id: "6a7b8c9d-0e1f-4a2b-9c3d-5e6f7a8b9c0d", contact_id: null, contact_phone: "+16045550123", receptionist_id: "7b8c9d0e-1f2a-4b3c-8d4e-6f7a8b9c0d1e", direction: "outbound", sent_by: "receptionist", body: "We're open until 6 today.", status: "delivered", created_at: "2026-12-20T17:00:00.000Z" };
+
+  it("gets one text by its id, with who wrote it and what became of it", async () => {
+    const api = fakeApi({ [`GET /api/v1/texts/${textId}`]: { body: { data: text } } });
+    const one = await runCli(["texts", "get", textId], { fetch: api.fetch });
+    expect(one.code).toBe(exitCodes.ok);
+    expect(one.out).toMatch(/Sent by:\s+receptionist/);
+    expect(one.out).toMatch(/Status:\s+delivered/);
+    expect(api.sent[0]).toMatchObject({ method: "GET", path: `/api/v1/texts/${textId}` });
+    expect(JSON.parse((await runCli(["texts", "get", textId, "--json"], { fetch: api.fetch })).out)).toMatchObject({ id: textId, body: "We're open until 6 today." });
+  });
+});

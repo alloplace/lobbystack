@@ -62,6 +62,9 @@
       "name": "Messages"
     },
     {
+      "name": "Texts"
+    },
+    {
       "name": "Knowledge"
     },
     {
@@ -14377,6 +14380,121 @@
         }
       }
     },
+    "/texts/{text_id}": {
+      "get": {
+        "operationId": "getText",
+        "summary": "Get a text",
+        "description": "One text between a customer and the business, either way, with who wrote it and what became of it: the text the text.received and text.sent webhook events carry. A website chat's messages aren't texts, so asking for one is a 404, as is an unknown id.",
+        "tags": [
+          "Texts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "texts:read",
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "description": "The text id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Text"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the texts:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
     "/knowledge": {
       "get": {
         "operationId": "listKnowledgeEntries",
@@ -21473,6 +21591,106 @@
         }
       }
     },
+    "text.received": {
+      "post": {
+        "summary": "text.received",
+        "description": "Signed with the Standard Webhooks scheme: verify webhook-signature against webhook-id, webhook-timestamp and the raw body.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "Event id. The same for every retry of this event.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "Unix time in seconds when this attempt was signed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "Space-separated signatures, each v1,<base64 HMAC-SHA256>.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextReceivedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status within 10 seconds to acknowledge the event."
+          }
+        }
+      }
+    },
+    "text.sent": {
+      "post": {
+        "summary": "text.sent",
+        "description": "Signed with the Standard Webhooks scheme: verify webhook-signature against webhook-id, webhook-timestamp and the raw body.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "Event id. The same for every retry of this event.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "Unix time in seconds when this attempt was signed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "Space-separated signatures, each v1,<base64 HMAC-SHA256>.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextSentEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status within 10 seconds to acknowledge the event."
+          }
+        }
+      }
+    },
     "webhook.test": {
       "post": {
         "summary": "webhook.test",
@@ -21529,7 +21747,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, knowledge:read, knowledge:write, surveys:read, surveys:write, packages:read, packages:write, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
+        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, texts:read, knowledge:read, knowledge:write, surveys:read, surveys:write, packages:read, packages:write, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
       }
     },
     "schemas": {
@@ -21634,6 +21852,7 @@
                     "appointments:read",
                     "appointments:write",
                     "messages:read",
+                    "texts:read",
                     "knowledge:read",
                     "knowledge:write",
                     "surveys:read",
@@ -34100,6 +34319,100 @@
         "additionalProperties": false,
         "description": "Whether the receptionists answer the texts people send the business's number: Answer texts on the dashboard's AI settings, and each receptionist's Answer its texts."
       },
+      "Text": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The conversation it belongs to, the one Messages shows it in."
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The contact who texted or was texted, for GET /contacts/{contact_id}. Null once the contact is deleted."
+          },
+          "contact_phone": {
+            "description": "The contact's phone number, in E.164 form. Null once the contact is deleted.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receptionist_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The receptionist the conversation belongs to: the one whose number was texted, or the default receptionist."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "inbound",
+              "outbound"
+            ],
+            "description": "inbound: the customer texted the business. outbound: the business texted the customer."
+          },
+          "sent_by": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "receptionist",
+              "team",
+              "automatic"
+            ],
+            "description": "customer: an inbound text. receptionist: a reply the AI receptionist wrote, where it answers texts. team: a reply someone on the team sent from Messages. automatic: a fixed reply, such as the confirmation of STOP or the answer to HELP."
+          },
+          "body": {
+            "type": "string",
+            "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "received",
+              "queued",
+              "sending",
+              "sent",
+              "delivered",
+              "undelivered",
+              "failed"
+            ],
+            "description": "received for an inbound text. For an outbound one: queued and sending while it waits to go out, sent once Twilio took it, then delivered, or undelivered when the phone never got it; failed when it never went out, such as for a contact who texted STOP."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "contact_id",
+          "contact_phone",
+          "receptionist_id",
+          "direction",
+          "sent_by",
+          "body",
+          "status",
+          "created_at"
+        ],
+        "additionalProperties": false,
+        "description": "One text between a customer and the business."
+      },
       "TextReplySettingsUpdate": {
         "type": "object",
         "properties": {
@@ -39249,7 +39562,9 @@
                 "contact.created",
                 "survey_response.completed",
                 "survey_response.cohort_assigned",
-                "info_package.sent"
+                "info_package.sent",
+                "text.received",
+                "text.sent"
               ]
             }
           },
@@ -39327,7 +39642,9 @@
                 "contact.created",
                 "survey_response.completed",
                 "survey_response.cohort_assigned",
-                "info_package.sent"
+                "info_package.sent",
+                "text.received",
+                "text.sent"
               ]
             }
           },
@@ -39403,7 +39720,9 @@
                 "contact.created",
                 "survey_response.completed",
                 "survey_response.cohort_assigned",
-                "info_package.sent"
+                "info_package.sent",
+                "text.received",
+                "text.sent"
               ]
             }
           },
@@ -39441,7 +39760,9 @@
                 "contact.created",
                 "survey_response.completed",
                 "survey_response.cohort_assigned",
-                "info_package.sent"
+                "info_package.sent",
+                "text.received",
+                "text.sent"
               ]
             }
           },
@@ -41580,6 +41901,268 @@
             ],
             "additionalProperties": false,
             "description": "One package email to one address, or a request for one that waits for the team."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "api_version",
+          "created_at",
+          "business_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "TextReceivedEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id. Also sent as the webhook-id header; use it to ignore duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "text.received"
+          },
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "conversation_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The conversation it belongs to, the one Messages shows it in."
+              },
+              "contact_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The contact who texted or was texted, for GET /contacts/{contact_id}. Null once the contact is deleted."
+              },
+              "contact_phone": {
+                "description": "The contact's phone number, in E.164 form. Null once the contact is deleted.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "receptionist_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The receptionist the conversation belongs to: the one whose number was texted, or the default receptionist."
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "inbound",
+                  "outbound"
+                ],
+                "description": "inbound: the customer texted the business. outbound: the business texted the customer."
+              },
+              "sent_by": {
+                "type": "string",
+                "enum": [
+                  "customer",
+                  "receptionist",
+                  "team",
+                  "automatic"
+                ],
+                "description": "customer: an inbound text. receptionist: a reply the AI receptionist wrote, where it answers texts. team: a reply someone on the team sent from Messages. automatic: a fixed reply, such as the confirmation of STOP or the answer to HELP."
+              },
+              "body": {
+                "type": "string",
+                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "received",
+                  "queued",
+                  "sending",
+                  "sent",
+                  "delivered",
+                  "undelivered",
+                  "failed"
+                ],
+                "description": "received for an inbound text. For an outbound one: queued and sending while it waits to go out, sent once Twilio took it, then delivered, or undelivered when the phone never got it; failed when it never went out, such as for a contact who texted STOP."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              }
+            },
+            "required": [
+              "id",
+              "conversation_id",
+              "contact_id",
+              "contact_phone",
+              "receptionist_id",
+              "direction",
+              "sent_by",
+              "body",
+              "status",
+              "created_at"
+            ],
+            "additionalProperties": false,
+            "description": "One text between a customer and the business."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "api_version",
+          "created_at",
+          "business_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "TextSentEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id. Also sent as the webhook-id header; use it to ignore duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "text.sent"
+          },
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "conversation_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The conversation it belongs to, the one Messages shows it in."
+              },
+              "contact_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The contact who texted or was texted, for GET /contacts/{contact_id}. Null once the contact is deleted."
+              },
+              "contact_phone": {
+                "description": "The contact's phone number, in E.164 form. Null once the contact is deleted.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "receptionist_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The receptionist the conversation belongs to: the one whose number was texted, or the default receptionist."
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "inbound",
+                  "outbound"
+                ],
+                "description": "inbound: the customer texted the business. outbound: the business texted the customer."
+              },
+              "sent_by": {
+                "type": "string",
+                "enum": [
+                  "customer",
+                  "receptionist",
+                  "team",
+                  "automatic"
+                ],
+                "description": "customer: an inbound text. receptionist: a reply the AI receptionist wrote, where it answers texts. team: a reply someone on the team sent from Messages. automatic: a fixed reply, such as the confirmation of STOP or the answer to HELP."
+              },
+              "body": {
+                "type": "string",
+                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "received",
+                  "queued",
+                  "sending",
+                  "sent",
+                  "delivered",
+                  "undelivered",
+                  "failed"
+                ],
+                "description": "received for an inbound text. For an outbound one: queued and sending while it waits to go out, sent once Twilio took it, then delivered, or undelivered when the phone never got it; failed when it never went out, such as for a contact who texted STOP."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              }
+            },
+            "required": [
+              "id",
+              "conversation_id",
+              "contact_id",
+              "contact_phone",
+              "receptionist_id",
+              "direction",
+              "sent_by",
+              "body",
+              "status",
+              "created_at"
+            ],
+            "additionalProperties": false,
+            "description": "One text between a customer and the business."
           }
         },
         "required": [

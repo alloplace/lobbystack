@@ -40,6 +40,7 @@ const article: HelpArticle = {
         { name: "Contacts", description: "`contacts:read` reads contacts. `contacts:write` creates and updates contacts." },
         { name: "Appointments", description: "`appointments:read` reads appointments and open times. `appointments:write` books, cancels and reschedules appointments." },
         { name: "Messages", description: "`messages:read` reads the messages the receptionist took." },
+        { name: "Texts", description: "`texts:read` reads the texts customers send your business number and the texts sent to them, with who wrote each one. A tool needs it to get the text events of **Webhooks**." },
         { name: "Knowledge", description: "`knowledge:read` reads knowledge entries, FAQs, websites and files. `knowledge:write` adds, edits and deletes them." },
         { name: "Surveys", description: "`surveys:read` reads surveys, their questions and the responses to them. `surveys:write` adds, edits, publishes, pauses, archives and deletes surveys, and chooses their receptionists." },
         { name: "Info packages", description: "`packages:read` reads info packages and the **Sent** log of package emails, including the requests that wait for your team. `packages:write` emails a package to someone, as **Send a package** does on a contact or a call." },

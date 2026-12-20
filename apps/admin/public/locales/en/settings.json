@@ -1809,6 +1809,7 @@
       "appointments_read": "Read appointments and open times",
       "appointments_write": "Book, cancel and reschedule appointments",
       "messages_read": "Read messages the receptionist took",
+      "texts_read": "Read the texts customers send and the texts sent to them",
       "knowledge_read": "Read knowledge entries, FAQs, websites and files",
       "knowledge_write": "Add, edit and delete knowledge entries, FAQs, websites and files",
       "surveys_read": "Read surveys, their questions and the responses to them",
@@ -1855,7 +1856,9 @@
       "contact_created": "A new contact was added",
       "survey_response_completed": "A survey response ended and is ready to read",
       "survey_response_cohort_assigned": "A survey response joined a cohort",
-      "info_package_sent": "An info package was emailed to someone"
+      "info_package_sent": "An info package was emailed to someone",
+      "text_received": "A customer texted your business number",
+      "text_sent": "A text went out to a customer"
     },
     "create": {
       "action": "Add endpoint",
