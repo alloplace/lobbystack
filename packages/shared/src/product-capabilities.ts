@@ -32,9 +32,11 @@ export type ProductCapability = {
 /**
  * Website chat stays restricted: it is not a public offer and the product does
  * not issue new widget keys by default. Existing keys and their configuration
- * are untouched. AI SMS is restricted too: the product does not reply to
- * inbound texts with AI and does not sell an AI SMS add-on. Telephone voice,
- * browser voice testing, and alert SMS are supported today.
+ * are untouched. AI SMS is restricted too: the receptionist answers the texts
+ * people send a business's number only where an operator opts in
+ * (isTextRepliesEnabled below), within each plan's own allowance of replies,
+ * and nothing is charged past it. Telephone voice, browser voice testing, and
+ * alert SMS are supported today.
  */
 export const productCapabilities = {
   browser_voice_testing: { id: "browser_voice_testing", status: "available" },

@@ -10,10 +10,14 @@
 // need the database fail, as they would with the database down, and log a
 // warning on stderr. A listing scenario answers as a listing's receptionist,
 // told about the code the texts since the last reply hold, as the reply job
-// tells it. See docs/features/sms-replies-testing.md.
+// tells it. A picture scenario sends the receptionist its picture with the
+// text, as the reply job does where the worker's AI_TEXT_REPLIES_PICTURES is
+// on, so its model has to read pictures. See
+// docs/features/sms-replies-testing.md.
 //
 // OPENAI_API_KEY=... pnpm text:eval [--scenario <name>]... [--runs <n>] [--concurrency <n>]
 
+import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 import { createTextReplyWriter, type TextReplyOutcome, type TextReplyWritingInput, type TextTurn } from "@lobbystack/agent-core";
@@ -21,7 +25,7 @@ import type { SmsConsentOnFile } from "@lobbystack/domain";
 import { demoSnapshot, maskEmailAddress, withoutTextPackageLinks } from "@lobbystack/shared";
 
 import { localDateTime, standInScheduler } from "./scheduler";
-import { evalDay, evalDownloadPage, evalPackageLinkToken, fillDay, findTextScenarios, judgeRun, scenarioTextCode, textScenarioView, type TextRun, type TextRunTurn, type TextScenario } from "./scenarios";
+import { customerTextContent, evalDay, evalDownloadPage, evalPackageLinkToken, fillDay, findTextScenarios, judgeRun, scenarioTextCode, textScenarioView, type TextRun, type TextRunTurn, type TextScenario } from "./scenarios";
 
 // The number the scripted customers text from: a Canadian phone, as the receptionist answers only those.
 const TEXTER_PHONE = "+14165550134";
@@ -87,8 +91,10 @@ async function run(scenario: TextScenario): Promise<RunResult> {
       if (line.unlessBooked && scheduler?.bookings.length) continue;
       if (line.unlessSent && packages?.sends.length) continue;
       const language = line.language ?? scenario.language;
-      history.push({ role: "user", content: fillDay(line.text, day, language) });
-      unanswered = [history.at(-1)!.content, ...unanswered];
+      const words = fillDay(line.text, day, language);
+      history.push({ role: "user", content: customerTextContent(line, words) });
+      // The reply job reads a code from the texts' words, never their marks.
+      unanswered = [words, ...unanswered];
       const textCode = scenarioTextCode(scenario, unanswered);
       const before = scheduler?.bookings.length ?? 0;
       const sentBefore = packages?.sends.length ?? 0;
@@ -97,6 +103,8 @@ async function run(scenario: TextScenario): Promise<RunResult> {
         history: [...history],
         firstReply: !history.some((turn) => turn.role === "assistant"),
         hasMedia: line.media === true,
+        // Each picture is answered as it comes, so those since the last reply are this text's.
+        ...(line.picture ? { pictures: [{ data: readFileSync(new URL(`./pictures/${line.picture}`, import.meta.url)), mediaType: "image/png" }] } : {}),
         ...(packages ? { infoPackages: packages.hooks, packageLinkUrl: evalDownloadPage } : {}),
         ...(textCode ? { textCode } : {}),
         textConsent,

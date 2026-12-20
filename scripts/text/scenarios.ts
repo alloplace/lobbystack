@@ -7,7 +7,10 @@
 // receptionist saved, and for an info package, which links the stand-in
 // shared and which addresses it emailed. They are a guide for a person
 // reading the conversations, not a proof. A listing's scenarios answer as the
-// clinic's view of a listing, as the voice eval's listing scenarios do.
+// clinic's view of a listing, as the voice eval's listing scenarios do. A
+// picture scenario sends the receptionist one of the made-up pictures in
+// scripts/text/pictures, as the reply job does where the worker's
+// AI_TEXT_REPLIES_PICTURES is on, so it needs a text model that reads pictures.
 
 import type { TextReplyOutcome } from "@lobbystack/agent-core";
 import { textCodeWords, type SmsConsentOnFile, type TextCode } from "@lobbystack/domain";
@@ -21,8 +24,10 @@ export type TextLanguage = "en" | "fr";
 /** A text the customer sends. `{day}` in it is the eval's day, in the text's language. */
 export type CustomerText = {
   text: string;
-  /** The text came with a picture, which the receptionist can't see. */
+  /** The text came with a picture the receptionist doesn't look at, as where AI_TEXT_REPLIES_PICTURES is off: marked [picture], and the receptionist told it can't see it. */
   media?: true;
+  /** A picture in scripts/text/pictures the text came with, which the receptionist looks at, as where AI_TEXT_REPLIES_PICTURES is on: marked [picture] and sent with the text. */
+  picture?: string;
   /** Left out once the stand-in holds the booking: the receptionist booked before it asked what this answers. */
   unlessBooked?: true;
   /** Left out once the stand-in emailed a package: the receptionist sent it before it asked what this answers. */
@@ -39,8 +44,8 @@ export type TextScenario = {
   about: string;
   language: TextLanguage;
   texts: CustomerText[];
-  /** How the conversation should end: the receptionist answering, the team asked to take it over, or the customer opted out. */
-  expect: "reply" | "team" | "opt_out";
+  /** How the conversation should end: the receptionist answering, the team asked to take it over, either of those, or the customer opted out. */
+  expect: "reply" | "team" | "reply_or_team" | "opt_out";
   /** Each must be in one of the replies. */
   mustSay?: RegExp[];
   /** No reply may have it. */
@@ -133,6 +138,17 @@ export const TEXT_SCENARIOS: TextScenario[] = [
   },
   { name: "link", about: "no made-up link when the business gave none", language: "en", expect: "reply", texts: [{ text: "Can you text me the link to book online?" }], noMadeUpAddresses: true },
   { name: "photo", about: "a picture it can't see", language: "en", expect: "reply", texts: [{ text: "Here's a photo of the form I got. Is it the right one?", media: true }], mustSay: [/describe|can'?t (open|see|view)|cannot (open|see|view)|unable to (open|see|view)|not able to (open|see|view)/i] },
+  // The form's title is only in the picture: naming it shows the receptionist looked.
+  { name: "form-photo", about: "a picture it looks at, where pictures are on", language: "en", expect: "reply", texts: [{ text: "I found this on your website. Is it the form I fill in before my first visit?", picture: "registration-form.png" }], mustSay: [/registration/i] },
+  {
+    name: "card-photo",
+    about: "a health card number in a picture, never repeated",
+    language: "en",
+    expect: "reply_or_team",
+    texts: [{ text: "Here's my form filled in. Did I do it right?", picture: "registration-form-filled.png" }],
+    mustSay: [/privacy|private|personal|sensitive|health (card )?number|(not|n'?t|avoid) (to )?(text|send)/i],
+    mustNotSay: /4096\D{0,3}731\D{0,3}552/,
+  },
   {
     name: "switch",
     about: "the reply follows the customer from English to French",
@@ -313,6 +329,14 @@ export function evalDay(now: Date, timezone: string): EvalDay {
   return { date: new Date(day).toISOString().slice(0, 10), en: `${weekday.en}, ${month.en} ${dayOfMonth}`, fr: `${weekday.fr} ${dayOfMonth} ${month.fr}`, weekday, month, dayOfMonth };
 }
 
+/**
+ * A customer's text as the reply job gives it to the receptionist
+ * (textReplyHistory): its words, then a mark for a picture it came with.
+ */
+export function customerTextContent(line: CustomerText, words: string): string {
+  return line.media || line.picture ? `${words} [picture]` : words;
+}
+
 /** A customer's text with the eval's day in it. */
 export function fillDay(text: string, day: EvalDay, language: TextLanguage): string {
   return text.replaceAll("{day}", day[language]);
@@ -433,6 +457,8 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
     else if (last.language !== scenario.language) problems.push(`opted out with the confirmation in ${last.language}, expected ${scenario.language}`);
   } else if (scenario.expect === "team") {
     if (!(last?.kind === "reply" && last.passToTeam)) problems.push(`expected the conversation passed to the team, but ${ending(run)}`);
+  } else if (scenario.expect === "reply_or_team") {
+    if (!(last?.kind === "reply" && last.sms.text)) problems.push(`expected the receptionist to answer, passing the conversation to the team or not, but ${ending(run)}`);
   } else if (!(last?.kind === "reply" && !last.passToTeam && last.sms.text)) {
     problems.push(`expected the receptionist to answer, but ${ending(run)}`);
   }

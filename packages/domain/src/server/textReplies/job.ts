@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 
 import { contacts, conversations, enqueueOutbox, messages, smsConsentEvents, textReplyRuns, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import type { TextReplyOutcome, TextReplyQuietReason } from "@lobbystack/shared";
+import { isReadableTextPicture, textMediaList, type TextReplyOutcome, type TextReplyQuietReason } from "@lobbystack/shared";
 
 import { deploymentAppName } from "../branding";
 import { smsConsentOnFile, type SmsConsentOnFile } from "../contactSmsConsent";
@@ -12,7 +12,8 @@ import { isSharedSmsSender, businessSmsNumber } from "../smsSender";
 import { isSmsKeyword, loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { textCodeInTransaction, type TextCode } from "../textCodes";
-import { isFirstTextReply, textReplyHistory, unansweredTexts, type TextConversationRow, type TextHistoryMessage } from "./history";
+import { isFirstTextReply, textReplyHistory, unansweredFileCount, unansweredPictures, unansweredTexts, type TextConversationRow, type TextHistoryMessage } from "./history";
+import type { TextMediaFile } from "../textMedia";
 import { handToTeamInTransaction } from "./handOff";
 import { saveTextPreferenceInTransaction } from "./preference";
 import { answeringReceptionistAnswersInTransaction } from "./receptionists";
@@ -37,8 +38,8 @@ export type TextReplyWork = {
   /** The conversation's receptionist, which answers it (decision 15). */
   receptionistId: string | null;
   texterPhone: string | null;
-  /** What decideTextReply reads, but the deployment's switch, cap and model, which the worker adds. */
-  decision: Omit<TextReplyDecisionInput, "enabled" | "deploymentDayCap" | "modelConfigured">;
+  /** What decideTextReply reads, but the deployment's switches, cap and model, which the worker adds. */
+  decision: Omit<TextReplyDecisionInput, "enabled" | "deploymentDayCap" | "modelConfigured" | "picturesEnabled">;
   /** The texts the receptionist reads, oldest first, ending with this one. */
   history: TextHistoryMessage[];
   /** Whether the reply starts the conversation and says it's an AI (decision 7). */
@@ -47,6 +48,10 @@ export type TextReplyWork = {
   textConsent: SmsConsentOnFile;
   /** The code that names who the texts the reply answers are about, a sign's or an MLS® number (textCodes.ts); null when they hold none. */
   textCode: TextCode | null;
+  /** The pictures of the customer's texts since the last reply, which the receptionist looks at where it reads pictures (unansweredPictures). */
+  pictures: TextMediaFile[];
+  /** How many pictures and files those texts came with in all, so the reply knows of those the receptionist doesn't see (unansweredFileCount). */
+  unansweredFiles: number;
 };
 
 /**
@@ -58,7 +63,7 @@ export type TextReplyWork = {
 export async function loadTextReplyWork(context: DomainContext, input: { businessId: string; messageId: string; hasMedia: boolean; now?: Date }): Promise<TextReplyWork | null> {
   const now = input.now ?? new Date();
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const [text] = await tx.select({ id: messages.id, conversationId: messages.conversationId, body: messages.body, createdAt: messages.createdAt })
+    const [text] = await tx.select({ id: messages.id, conversationId: messages.conversationId, body: messages.body, media: messages.media, createdAt: messages.createdAt })
       .from(messages)
       .where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.direction, "inbound"), eq(messages.channel, "sms")))
       .limit(1);
@@ -76,6 +81,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     const texterPhone = conversation.phone ?? null;
     const later = rows.filter((row) => row.createdAt.getTime() > text.createdAt.getTime());
     const upToText = rows.filter((row) => row.createdAt.getTime() <= text.createdAt.getTime());
+    const files = textMediaList(text.media);
     return {
       messageId: text.id,
       conversationId: text.conversationId,
@@ -84,7 +90,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
       decision: {
         mode: await loadTextReplyModeInTransaction(tx, input),
         receptionistAnswers: await answeringReceptionistAnswersInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId }),
-        text: { body: text.body, createdAt: text.createdAt, hasMedia: input.hasMedia },
+        text: { body: text.body, createdAt: text.createdAt, hasMedia: input.hasMedia || files.length > 0, pictures: files.filter((file) => isReadableTextPicture(file.contentType)).length },
         newerText: later.some((row) => row.direction === "inbound" && !isSmsKeyword(row.body)),
         automationState: conversation.automationState,
         texterPhone,
@@ -99,13 +105,15 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
       firstReply: isFirstTextReply(rows, now),
       textConsent: smsConsentOnFile(conversation.phone ? { smsConsentStatus: conversation.smsConsentStatus, operatorBlockedAt: conversation.operatorBlockedAt } : undefined),
       textCode: await textCodeInTransaction(tx, { businessId: input.businessId, bodies: unansweredTexts(upToText) }),
+      pictures: unansweredPictures(upToText),
+      unansweredFiles: unansweredFileCount(upToText),
     };
   });
 }
 
 /** The conversation's latest texts, oldest first. */
 async function conversationRows(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }): Promise<TextConversationRow[]> {
-  const rows = await tx.select({ id: messages.id, direction: messages.direction, channel: messages.channel, body: messages.body, aiGenerated: messages.aiGenerated, sentByUserId: messages.sentByUserId, createdAt: messages.createdAt })
+  const rows = await tx.select({ id: messages.id, direction: messages.direction, channel: messages.channel, body: messages.body, aiGenerated: messages.aiGenerated, sentByUserId: messages.sentByUserId, media: messages.media, providerMessageId: messages.providerMessageId, createdAt: messages.createdAt })
     .from(messages)
     .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.channel, "sms")))
     .orderBy(desc(messages.createdAt), desc(messages.id))

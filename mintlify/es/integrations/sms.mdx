@@ -56,7 +56,7 @@ Su equipo sigue al mando:
 - Un cliente que pide hablar con una persona sigue con su equipo hasta que alguien le escriba o haga clic en **Reanudar IA**, el tiempo que haga falta.
 - Un cliente que pide con sus propias palabras que dejen de escribirle, por ejemplo "por favor, dejen de enviarme mensajes", queda dado de baja como si hubiera respondido `STOP`, y recibe una sola confirmación, en inglés o en francés.
 - Cada conversación recibe como máximo 20 respuestas por hora y 50 por día, y cada negocio 300 por día. Su implementación envía como máximo 2.000 respuestas por día, sumando todos los negocios, salvo que `AI_TEXT_REPLIES_PER_DAY` indique otra cifra ([variables de entorno](/es/self-hosting/environment-variables#respuestas-de-ia-a-los-sms)). Una conversación en la que el cliente responde como otro bot pasa a su equipo.
-- La recepcionista no lee imágenes: una imagen enviada sin texto va a su equipo, igual que un SMS que atiende con más de 10 minutos de retraso.
+- Una imagen enviada sin texto va a su equipo, salvo que su implementación permita a la recepcionista mirar las imágenes con `AI_TEXT_REPLIES_PICTURES` ([variables de entorno](/es/self-hosting/environment-variables#respuestas-de-ia-a-los-sms)). En ese caso, mira hasta 3 fotos que el cliente envió desde su última respuesta, para ayudar con lo que pide, nunca dice quién es una persona en una foto y nunca repite un número de tarjeta, de identidad o de salud que muestre una foto. Un SMS que atiende con más de 10 minutos de retraso también va a su equipo.
 
 Su equipo recibe la alerta **Nuevo mensaje de texto** una vez al día por cada conversación que responde la recepcionista, y por cada SMS que deja a su equipo, por ejemplo cuando un cliente pide una persona. Una respuesta que falla envía la alerta **Falló una respuesta de IA a un SMS** ([notificaciones](/es/settings/notifications)). También la envía una respuesta que un operador móvil filtró como posible spam y que nunca llega al cliente: **Mensajes** lo indica debajo de ella, y la conversación pasa a su equipo, salvo que alguien del equipo ya la tenga. Si vuelve a ocurrir, revise las **Instrucciones de SMS** en busca de enlaces o palabras que parezcan publicidad.
 
@@ -65,7 +65,7 @@ Las respuestas tienen su propia asignación, aparte de los SMS de alerta: ningun
 Sus propias herramientas también pueden consultar y cambiar **Responder a los SMS**, y **Responder a sus SMS** de cada agente de IA: `GET` y `PATCH /text-reply-settings` en la API, `lobbystack text-replies` en la [línea de comandos](/es/api/cli#otros-comandos), y las [herramientas MCP](/es/ai/mcp#herramientas) `get_text_reply_settings` y `update_text_reply_settings`. Solo funcionan si `AI_TEXT_REPLIES_ENABLED` está activada y, como **Ajustes de IA**, no activan las respuestas sin un número local canadiense propio de su negocio.
 
 <Warning>
-  Antes de activar las respuestas, revise el registro de cada número canadiense en la consola de Twilio, y añada a su política de privacidad una línea que diga que un proveedor de IA responde a los SMS.
+  Antes de activar las respuestas, revise el registro de cada número canadiense en la consola de Twilio, y añada a su política de privacidad una línea que diga que un proveedor de IA responde a los SMS. Antes de permitir que la recepcionista mire las imágenes, haga que esa línea cubra también las imágenes que envían los clientes.
 </Warning>
 
 ## Modelo de consentimiento

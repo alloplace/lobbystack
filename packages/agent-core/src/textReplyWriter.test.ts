@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOriginal<typeof import("@lobbystack/domain")>(), searchKnowledgeEvidence: vi.fn() }));
 
 import { searchKnowledgeEvidence } from "@lobbystack/domain";
-import { createTextReplyWriter, TEXT_MEDIA_NOTE, writeTextReply, type TextReplyWritingInput } from "./textReplyWriter";
+import { createTextReplyWriter, TEXT_MEDIA_NOTE, TEXT_PICTURES_NOTE, TEXT_UNSEEN_MEDIA_NOTE, writeTextReply, type TextReplyWritingInput } from "./textReplyWriter";
 import type { BookingHooks } from "./tools";
 
 // The receptionist writing a text's reply, with a scripted model: what it is
@@ -106,6 +106,47 @@ describe("writeTextReply", () => {
     const plain = scriptedModel([reply("Sure.")]);
     await writeTextReply(plain.model, input());
     expect(JSON.stringify(plain.calls[0]!.prompt)).not.toContain(TEXT_MEDIA_NOTE);
+  });
+
+  it("shows the receptionist the pictures the customer texted, on their last text, at low detail, and keeps only their marks in the trace", async () => {
+    const { model, calls } = scriptedModel([reply("Yes, that's our new patient form.")]);
+    const photo = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7, 7, 7]);
+    const screenshot = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9, 9]);
+    const writing = await writeTextReply(model, input({
+      history: [{ role: "user", content: "Hi [picture]" }, { role: "assistant", content: "Hello! How can I help?" }, { role: "user", content: "Is this the right form? [picture]" }],
+      pictures: [{ data: photo, mediaType: "image/jpeg" }, { data: screenshot, mediaType: "image/png" }],
+    }));
+    const users = calls[0]!.prompt.filter((message) => message.role === "user");
+    // An earlier text's picture isn't sent again: only those since the last reply, on the text being answered.
+    expect(users[0]!.content).toEqual([{ type: "text", text: "Hi [picture]" }]);
+    expect(users[1]!.content).toEqual([
+      { type: "text", text: "Is this the right form? [picture]" },
+      expect.objectContaining({ type: "file", mediaType: "image/jpeg", data: { type: "data", data: photo }, providerOptions: { openai: { imageDetail: "low" } } }),
+      expect.objectContaining({ type: "file", mediaType: "image/png", data: { type: "data", data: screenshot }, providerOptions: { openai: { imageDetail: "low" } } }),
+    ]);
+    const prompt = JSON.stringify(calls[0]!.prompt.filter((message) => message.role === "system"));
+    expect(prompt).toContain(TEXT_PICTURES_NOTE);
+    expect(prompt).not.toContain(TEXT_MEDIA_NOTE);
+    expect(writing.outcome).toMatchObject({ kind: "reply", sms: { text: expect.stringContaining("new patient form") } });
+    expect(writing.trace.input).toBe("Customer: Hi [picture]\nReceptionist: Hello! How can I help?\nCustomer: Is this the right form? [picture]");
+    expect(JSON.stringify(writing.trace)).not.toMatch(/"data"|255,216|137,80/);
+  });
+
+  it("tells the receptionist, where it looks at pictures, about what it couldn't open, never that it can't open pictures", async () => {
+    const system = (calls: ReadonlyArray<{ prompt: ReadonlyArray<{ role: string }> }>) => JSON.stringify(calls[0]!.prompt.filter((message) => message.role === "system"));
+    // A file beside a picture it sees.
+    const beside = scriptedModel([reply("Thanks for the photo.")]);
+    await writeTextReply(beside.model, input({ history: [{ role: "user", content: "[picture] [file]" }], hasMedia: true, pictures: [{ data: new Uint8Array([1, 2, 3]), mediaType: "image/webp" }] }));
+    expect(system(beside.calls)).toContain(TEXT_PICTURES_NOTE);
+    expect(system(beside.calls)).toContain(TEXT_UNSEEN_MEDIA_NOTE);
+    expect(system(beside.calls)).not.toContain(TEXT_MEDIA_NOTE);
+    // A picture that couldn't be loaded: none to see, and still not "I can't open pictures".
+    const unloaded = scriptedModel([reply("Sorry, I couldn't open that picture. Could you describe it?")]);
+    await writeTextReply(unloaded.model, input({ history: [{ role: "user", content: "[picture]" }], hasMedia: true, pictures: [] }));
+    expect(system(unloaded.calls)).toContain(TEXT_UNSEEN_MEDIA_NOTE);
+    expect(system(unloaded.calls)).not.toContain(TEXT_PICTURES_NOTE);
+    expect(system(unloaded.calls)).not.toContain(TEXT_MEDIA_NOTE);
+    expect(unloaded.calls[0]!.prompt.filter((message) => message.role === "user")[0]!.content).toEqual([{ type: "text", text: "[picture]" }]);
   });
 
   it("fails without a reply when the model writes nothing, the provider refuses or time runs out", async () => {

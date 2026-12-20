@@ -362,6 +362,29 @@ describe.skipIf(!client)("what the reply job reads", () => {
   });
 });
 
+describe.skipIf(!client)("the pictures a reply looks at", () => {
+  it("marks each file in the conversation and gives the pictures of the customer's texts since the last reply, with where Twilio keeps them", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const sid = (prefix: string) => `${prefix}${randomUUID().replace(/-/g, "")}`;
+      const messageSid = sid("MM");
+      const photo = sid("ME");
+      const animation = sid("ME");
+      const card = sid("ME");
+      await asWorker(tx);
+      const received = await receiveInboundSms({ db: shop.db }, { businessId: shop.businessId, providerMessageId: messageSid, from: shop.texter, to: shop.number, body: "", payload: { NumMedia: "3" }, media: [{ sid: photo, contentType: "image/jpeg" }, { sid: animation, contentType: "image/gif" }, { sid: card, contentType: "text/vcard" }], textReplies: true });
+      const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: received.messageId!, hasMedia: true });
+      // The GIF is a picture in the conversation, but not one the receptionist looks at.
+      expect(work?.decision.text).toMatchObject({ body: "", hasMedia: true, pictures: 1 });
+      expect(work?.history).toEqual([{ role: "user", content: "Are you open Saturday?" }, { role: "user", content: "[picture] [picture] [file]" }]);
+      expect(work?.pictures).toEqual([{ messageSid, mediaSid: photo, contentType: "image/jpeg" }]);
+      expect(work?.unansweredFiles).toBe(3);
+      // A text without files has none to look at.
+      expect((await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))).toMatchObject({ decision: { text: { hasMedia: false, pictures: 0 } }, pictures: [], unansweredFiles: 0 });
+    });
+  });
+});
+
 describe.skipIf(!client)("the number replies go out from", () => {
   it("is a Canadian local number of the business's own, which AI settings checks before Answer texts goes on", async () => {
     await rollbackTest(async (tx) => {

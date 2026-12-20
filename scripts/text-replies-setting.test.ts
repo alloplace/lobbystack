@@ -45,3 +45,22 @@ describe("the deployment's cap on replies a day", () => {
     expect(read("docs/deployment/guide/appendix-a-variables.md")).toMatch(/^\| `AI_TEXT_REPLIES_PER_DAY` \| The worker \|/m);
   });
 });
+
+// Whether the receptionist looks at the pictures customers text,
+// AI_TEXT_REPLIES_PICTURES, which only the worker reads: off unless the
+// operator turns it on, and kept as they set it.
+describe("the switch for the pictures the receptionist looks at", () => {
+  it("is off in the env file and Docker Compose, and kept by the Railway template, on the worker only", () => {
+    expect(read(".env.example")).toMatch(/^AI_TEXT_REPLIES_PICTURES=false$/m);
+    const template = read(".railway/template.ts");
+    expect(template.match(/AI_TEXT_REPLIES_PICTURES: preserve\(\)/g)).toHaveLength(1);
+    expect(template.indexOf("AI_TEXT_REPLIES_PICTURES: preserve()")).toBeGreaterThan(template.indexOf('AI_TEXT_REPLIES_ENABLED: "${{admin.AI_TEXT_REPLIES_ENABLED}}"'));
+    const compose = read("docker-compose.yml");
+    expect(compose.match(/AI_TEXT_REPLIES_PICTURES: \$\{AI_TEXT_REPLIES_PICTURES:-false\}/g)).toHaveLength(1);
+    expect(compose.indexOf("AI_TEXT_REPLIES_PICTURES:")).toBeGreaterThan(compose.indexOf("\n  worker:"));
+  });
+
+  it("is documented with the other variables", () => {
+    expect(read("docs/deployment/guide/appendix-a-variables.md")).toMatch(/^\| `AI_TEXT_REPLIES_PICTURES` \| The worker \|/m);
+  });
+});

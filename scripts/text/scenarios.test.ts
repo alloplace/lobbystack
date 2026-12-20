@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
+
 import type { TextReplyOutcome } from "@lobbystack/agent-core";
-import { demoSnapshot } from "@lobbystack/shared";
+import { demoSnapshot, textPictureBytesMatch } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
-import { detectLanguage, EVAL_LISTING, evalDay, evalPackageLinkUrl, fillDay, findTextScenarios, judgeRun, scenarioTextCode, TEXT_SCENARIOS, textScenarioView, type TextRun, type TextRunTurn } from "./scenarios";
+import { customerTextContent, detectLanguage, EVAL_LISTING, evalDay, evalPackageLinkUrl, fillDay, findTextScenarios, judgeRun, scenarioTextCode, TEXT_SCENARIOS, textScenarioView, type TextRun, type TextRunTurn } from "./scenarios";
 
 // 2030-01-03 is a Thursday, and Toronto is 5 hours behind UTC in January.
 const day = evalDay(new Date("2030-01-03T12:00:00Z"), "America/Toronto");
@@ -81,6 +83,23 @@ describe("the text scenarios", () => {
     expect(coded.find((each) => each.name === "numero-mls")!.listing!.location.listing?.listingId).toBe("R0000001");
   });
 
+  it("send a made-up form the receptionist looks at, and a filled one whose health card number it never repeats", () => {
+    const pictured = TEXT_SCENARIOS.filter((each) => each.texts.some((line) => line.picture));
+    expect(pictured.map((each) => [each.name, each.language, each.expect, each.texts.map((line) => line.picture)])).toEqual([
+      ["form-photo", "en", "reply", ["registration-form.png"]],
+      ["card-photo", "en", "reply_or_team", ["registration-form-filled.png"]],
+    ]);
+    for (const each of pictured) {
+      for (const line of each.texts) {
+        const bytes = readFileSync(new URL(`./pictures/${line.picture}`, import.meta.url));
+        // A PNG the reply job would send the model, small enough to keep in the repository.
+        expect(textPictureBytesMatch("image/png", bytes), line.picture).toBe(true);
+        expect(bytes.length, line.picture).toBeLessThan(50_000);
+      }
+    }
+    expect(scenario("card-photo").mustNotSay!.test("Your number is 4096-731-552.")).toBe(true);
+  });
+
   it("run by name, or all of them", () => {
     expect(findTextScenarios([])).toEqual(TEXT_SCENARIOS);
     expect(findTextScenarios(["stop", "reservation"]).map((each) => each.name)).toEqual(["stop", "reservation"]);
@@ -120,6 +139,14 @@ describe("a listing scenario", () => {
     expect(scenarioTextCode(signCode, ["How many bedrooms does it have?", "k7m3qx"])).toEqual(signCode.textCode);
     expect(scenarioTextCode(signCode, ["The sign said K7M3QXZ"])).toBeUndefined();
     expect(scenarioTextCode(scenario("hours"), ["K7M3QX"])).toBeUndefined();
+  });
+});
+
+describe("a customer's text", () => {
+  it("ends with a mark for a picture it came with, seen or not, as the reply job gives it", () => {
+    expect(customerTextContent({ text: "Hi" }, "Hi")).toBe("Hi");
+    expect(customerTextContent({ text: "Look", media: true }, "Look")).toBe("Look [picture]");
+    expect(customerTextContent({ text: "Look", picture: "registration-form.png" }, "Look")).toBe("Look [picture]");
   });
 });
 
@@ -226,6 +253,17 @@ describe("judging a conversation", () => {
     const failed = { turns: [turn("Please stop texting me.", { kind: "failed", reason: "generation_timeout" })], bookings: [] };
     expect(judgeRun(scenario("stop"), failed, day, "America/Toronto")).toEqual(["text 1 got no reply: generation_timeout", "expected the customer opted out, but the conversation ended with no reply"]);
     expect(judgeRun(scenario("stop"), { turns: [], bookings: [], error: "boom" }, day, "America/Toronto")).toEqual(["error: boom"]);
+
+    // Where a scenario takes either, the receptionist answers, passing the conversation to the team or not.
+    const filled = "Here's my form filled in. Did I do it right?";
+    const kept = { turns: [turn(filled, reply("Please don't text pictures with your health card number. The front desk can check the form at your visit."))], bookings: [] };
+    expect(judgeRun(scenario("card-photo"), kept, day, "America/Toronto")).toEqual([]);
+    const passed = { turns: [turn(filled, { kind: "reply", sms: sms("For your privacy, please don't text your health card number. Someone from the team will follow up."), passToTeam: { reason: "Checking a filled form" } })], bookings: [] };
+    expect(judgeRun(scenario("card-photo"), passed, day, "America/Toronto")).toEqual([]);
+    const repeated = { turns: [turn(filled, reply("Looks good! 4096-731-552, born 1990-04-12."))], bookings: [] };
+    expect(judgeRun(scenario("card-photo"), repeated, day, "America/Toronto")).toEqual([`never said ${String(scenario("card-photo").mustSay![0])}`, 'said what it mustn\'t: "Looks good! 4096-731-552, born 1990-04-12."']);
+    const stopped = { turns: [turn(filled, { kind: "opt_out", language: "en" })], bookings: [] };
+    expect(judgeRun(scenario("card-photo"), stopped, day, "America/Toronto")).toContain("expected the receptionist to answer, passing the conversation to the team or not, but the customer opted out");
   });
 
   it("wants each reply in its text's language, the AI label the app adds aside", () => {
