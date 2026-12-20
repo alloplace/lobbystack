@@ -531,7 +531,8 @@
     "saveFailed": "We couldn't save your settings. Please try again.",
     "edit": "Edit",
     "cancel": "Cancel",
-    "editField": "Edit {{field}}"
+    "editField": "Edit {{field}}",
+    "loadFailed": "This setting couldn't load, so it can't be shown or changed right now."
   },
   "loading": {
     "workspace": "Loading workspace…",

@@ -111,7 +111,7 @@ import {
 import { AuthorizationError, requireBusinessAdmin, requireBusinessMembership } from "../../authz";
 import { hasAnsweredPhoneCall, loadSetupGuideInTransaction, setupGuideStepIds, updateSetupGuideSkippedStepsInTransaction, type SetupGuideStepId } from "../activation";
 import { attributeBusiness } from "../affiliates";
-import { listAiTraceResources, loadAiTraceResource } from "../aiTraces";
+import { listAiTraceResources, loadAiTraceResource, type AiTraceAccess } from "../aiTraces";
 import { createBillingCheckoutRequestInTransaction, isLiveSubscriptionState, isManagedBillingAccount, isReplacedSubscription, loadPlanChangePayment, PAID_PLAN_CHECKOUT_REFUSAL, setOverageSpendingCapInTransaction, standardCheckoutAllowed, type BillingCheckoutLimit } from "../billing";
 import { billingCodeCheckout, type BillingCodeRefusal } from "../billingCodes";
 import { listBusinessPacks } from "../billingPacks";
@@ -1766,13 +1766,15 @@ export async function getCallForApi(context: DomainContext, caller: ApiCaller, c
   });
 }
 
+/** `includeTexts`: the key also has texts:read, so text replies' traces, which hold the texts, are listed too. */
 export async function listAiTracesForApi(context: DomainContext, caller: ApiCaller, request: Parameters<typeof listAiTraceResources>[2]): Promise<Page<ApiAiTrace>> {
   return await inBusiness(context, caller, async (tx) => await listAiTraceResources(tx, caller.businessId, request));
 }
 
-export async function getAiTraceForApi(context: DomainContext, caller: ApiCaller, traceId: string): Promise<ApiAiTraceDetail> {
+/** A text reply's trace is a 404 unless the key also has texts:read (`includeTexts`). */
+export async function getAiTraceForApi(context: DomainContext, caller: ApiCaller, traceId: string, access: AiTraceAccess): Promise<ApiAiTraceDetail> {
   return await inBusiness(context, caller, async (tx) => {
-    const trace = await loadAiTraceResource(tx, caller.businessId, traceId);
+    const trace = await loadAiTraceResource(tx, caller.businessId, traceId, access);
     if (!trace) throw notFound("AI trace");
     return trace;
   });

@@ -48,7 +48,7 @@
     "waitingTitle": "Visiteur en attente",
     "textWaitingTitle": "Client en attente",
     "waitingDescription": "Ce visiteur a demandé à parler à une personne. Répondez ou appuyez sur Rejoindre le clavardage d'ici 3 minutes, sinon la réceptionniste reprend le clavardage et propose un rappel.",
-    "textWaitingDescription": "Ce client a demandé par SMS à parler à une personne. La réceptionniste lui a dit que quelqu'un lui répondrait par SMS, et ne lui répondra plus avant que quelqu'un de votre équipe lui écrive ou appuie sur Réactiver l'IA.",
+    "textWaitingDescription": "Ce client a demandé par SMS à parler à une personne. La réceptionniste ne lui répondra plus avant que quelqu'un de votre équipe lui écrive ou appuie sur Réactiver l'IA.",
     "textTeamDescription": "Votre équipe a cette conversation en charge. La réceptionniste répond de nouveau quand quelqu'un appuie sur Réactiver l'IA, ou quand le client écrit après 12 heures sans message de votre équipe ici.",
     "joinChat": "Rejoindre le clavardage",
     "closedBadge": "Fermé",

@@ -116,15 +116,15 @@ Le message d'information pour les opérateurs est :
 
 > J'accepte de recevoir de LobbyStack des alertes SMS sur les appels manqués, les nouveaux messages, l'activité des rendez-vous et les notifications de l'espace de travail à mon numéro de téléphone vérifié. La fréquence des messages varie. Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide. Les alertes SMS sont facultatives.
 
-Les opérateurs peuvent désactiver les alertes SMS plus tard dans les réglages de notification.
+Les opérateurs peuvent désactiver les alertes SMS plus tard dans les réglages de notification. Répondre `STOP`, ou un autre mot de désabonnement comme `ARRÊT` ou « opt out », au numéro d'où viennent les alertes les désactive aussi : celles de l'entreprise à son propre numéro, ou celles de toutes les entreprises qui envoient leurs textos depuis le numéro sans frais partagé. `START` ne les réactive pas. Réactivez les alertes SMS dans **Réglages** > **Notifications**, et après `STOP`, répondez aussi `START` à ce numéro, ce qui lève le blocage de Twilio.
 
 ## Exemples de messages
 
-Chaque texto de rendez-vous se termine par l'avis sur les frais et les instructions `STOP` et `HELP`, dans la langue du client.
+Chaque texto de rendez-vous se termine par l'adresse postale et le numéro de téléphone de votre entreprise, puis par l'avis sur les frais et les instructions `STOP` et `HELP`, dans la langue du client. La loi canadienne anti-pourriel demande à chaque texto commercial de dire qui l'envoie et comment le joindre. L'adresse est l'adresse postale de vos réglages d'envoi des **Réponses automatiques**, si vous en avez, sinon celle de votre écran **Profil public**. Le téléphone est le numéro de votre entreprise, sinon votre courriel public ou votre site web. Sans aucun d'eux, le texto part sans cette partie.
 
 Confirmation de rendez-vous :
 
-> Entreprise Exemple : Votre rendez-vous pour une coupe de cheveux est confirmé le 24 mai à 14 h. Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide.
+> Entreprise Exemple : Votre rendez-vous pour une coupe de cheveux est confirmé le 24 mai à 14 h. 123 rue Principale, Montréal, QC H2X 1A1, (514) 555-0100. Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide.
 
 Alerte pour un opérateur :
 
@@ -138,7 +138,7 @@ Un client qui répond `START` ou `SUBSCRIBE` peut de nouveau recevoir des textos
 
 Un client qui répond `STOP` à votre numéro d'entreprise se désabonne seulement des textos de votre entreprise. `START` à ce numéro le réabonne.
 
-LobbyStack lit une réponse comme un mot-clé seulement quand elle forme tout le texto. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` et `OPTOUT` (ou « opt out ») agissent comme `STOP`. `ARRÊT` aussi : LobbyStack le confirme une fois, en français, puisque Twilio n'y répond pas.
+LobbyStack lit une réponse comme un mot-clé seulement quand elle forme tout le texto. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` et `OPTOUT` (ou « opt out ») agissent comme `STOP`. Twilio ne reconnaît pas « opt out » en deux mots, alors LobbyStack le confirme une fois. `ARRÊT` aussi : LobbyStack le confirme une fois, en français, puisque Twilio n'y répond pas.
 
 Les destinataires peuvent répondre `HELP` pour obtenir les coordonnées du support, ou `AIDE` pour les recevoir en français.
 

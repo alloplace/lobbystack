@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { aiTraceContexts, aiTraces, businesses, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import type { ApiAiTrace, ApiAiTraceDetail, BusinessContextSnapshot } from "@lobbystack/shared";
@@ -152,11 +152,22 @@ function serializeAiTrace(row: TraceRow): ApiAiTrace {
 
 const notExpired = (now: Date) => sql`${aiTraces.expiresAt} > ${now}`;
 
-export async function listAiTraceResources(tx: DatabaseTransaction, businessId: string, request: PageRequest & { callId?: string | undefined; conversationId?: string | undefined }): Promise<Page<ApiAiTrace>> {
+/**
+ * Who may read which traces. A text reply's trace holds the customer's texts
+ * (its input is the conversation), so it needs the key's texts:read as well
+ * as the calls:read the trace endpoints ask for: without it, those traces
+ * are left out of lists and a request for one is a 404, as GET
+ * /texts/{text_id} would be without the scope.
+ */
+export type AiTraceAccess = { includeTexts: boolean };
+const readable = (access: AiTraceAccess) => (access.includeTexts ? undefined : ne(aiTraces.channel, "sms"));
+
+export async function listAiTraceResources(tx: DatabaseTransaction, businessId: string, request: PageRequest & AiTraceAccess & { callId?: string | undefined; conversationId?: string | undefined }): Promise<Page<ApiAiTrace>> {
   const limit = pageSize(request.limit);
   const rows = await tx.select().from(aiTraces).where(and(
     eq(aiTraces.businessId, businessId),
     notExpired(new Date()),
+    readable(request),
     request.callId ? eq(aiTraces.callId, request.callId) : undefined,
     request.conversationId ? eq(aiTraces.conversationId, request.conversationId) : undefined,
     afterCursor(aiTraces.createdAt, aiTraces.id, decodeCursor(request.cursor)),
@@ -164,8 +175,8 @@ export async function listAiTraceResources(tx: DatabaseTransaction, businessId: 
   return toPage(rows, limit, serializeAiTrace, (row) => ({ at: row.createdAt, id: row.id }));
 }
 
-export async function loadAiTraceResource(tx: DatabaseTransaction, businessId: string, traceId: string): Promise<ApiAiTraceDetail | null> {
-  const [row] = await tx.select().from(aiTraces).where(and(eq(aiTraces.businessId, businessId), eq(aiTraces.id, traceId), notExpired(new Date()))).limit(1);
+export async function loadAiTraceResource(tx: DatabaseTransaction, businessId: string, traceId: string, access: AiTraceAccess): Promise<ApiAiTraceDetail | null> {
+  const [row] = await tx.select().from(aiTraces).where(and(eq(aiTraces.businessId, businessId), eq(aiTraces.id, traceId), notExpired(new Date()), readable(access))).limit(1);
   if (!row) return null;
   const contextIds = [row.snapshotContextId, row.instructionsContextId].filter((value): value is string => value !== null);
   const contexts = contextIds.length ? await tx.select({ id: aiTraceContexts.id, content: aiTraceContexts.content }).from(aiTraceContexts).where(and(eq(aiTraceContexts.businessId, businessId), inArray(aiTraceContexts.id, contextIds))).orderBy(asc(aiTraceContexts.createdAt)) : [];

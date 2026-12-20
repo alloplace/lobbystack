@@ -163,6 +163,7 @@ Both events carry that object, under the same scope (`textResources.ts` reads it
 
 - **CLI:** `lobbystack texts get <text_id>`.
 - **MCP, manifests, Zapier and Make** have nothing for texts, and no request lists a conversation's texts yet ([API gaps](../reference/api-gaps.md#know-whats-still-missing)).
+- **AI traces:** since fork PR #363, the trace of a reply the receptionist wrote to a text (`channel` `sms`) needs `texts:read` as well as `calls:read`, since its input holds the customer's texts. Without it, `GET /ai-traces` leaves those traces out and `GET /ai-traces/{trace_id}` answers 404 for one (`AiTraceAccess` in `packages/domain/src/server/aiTraces.ts`). A key with `calls:read` alone still reads every call's and website chat's traces.
 
 ## Know what the fork added
 
@@ -200,6 +201,7 @@ Both events carry that object, under the same scope (`textResources.ts` reads it
 | Fork PR #351, on `develop/sms` | Texts ([above](#read-texts)): `GET /texts/{text_id}` under a new scope, `texts:read`, the `text.received` and `text.sent` webhook events, and `lobbystack texts get`. |
 | Fork PR #352, on `develop/sms` | Info packages by text ([info packages](info-packages.md#give-a-package-by-text)): a package email's `channel` can be `text`, for one a text conversation asked for, in `GET /package-emails`, `GET /package-emails/{email_id}` and the `info_package.sent` event. A client that reads `channel` as one of `call`, `chat` and `dashboard` should take a fourth. The links a text gave aren't emails, so the API lists them no more than a chat's. |
 | Fork PR #357, on `develop/sms` | The pictures and files customers text ([above](#read-texts)): `media` on `GET /texts/{text_id}` and in the `text.received` and `text.sent` events, the type of each file, as `content_type`, in order; `lobbystack texts get` prints it as **Media**. A client that compares the text's whole object should expect the new field. |
+| Fork PR #363, on `develop/sms` | The traces of replies to texts ([above](#read-texts)): `GET /ai-traces` lists them, and `GET /ai-traces/{trace_id}` gives one, only to a key that also has `texts:read`. A key with `calls:read` alone no longer sees them. |
 
 ## Connect Zapier
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TextReplyWriter, TextReplyWriting } from "@lobbystack/agent-core";
 import type { JobEnvelope } from "@lobbystack/contracts";
-import { getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, queueOperatorAlert, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, unansweredTextAlert, type TextReplyWork } from "@lobbystack/domain";
+import { getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, queueOperatorAlert, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, startTextReplyWriting, unansweredTextAlert, type TextReplyWork } from "@lobbystack/domain";
 import { demoSnapshot, receptionistsAreListings } from "@lobbystack/shared";
 import { reportError } from "@lobbystack/telemetry/node";
 
@@ -14,6 +14,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   getCachedReceptionistSnapshot: vi.fn(),
   phoneNumberOwnReceptionist: vi.fn(),
   holdTextReplyUsage: vi.fn(),
+  startTextReplyWriting: vi.fn(async () => true),
   recordQuietTextReply: vi.fn(async () => true),
   saveTextReply: vi.fn(),
   recordAssistantOptOut: vi.fn(async () => true),
@@ -56,7 +57,7 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
     decision: {
       mode: "always",
       receptionistAnswers: true,
-      text: { body: "Are you open Saturday?", createdAt: new Date(Date.now() - 10_000), hasMedia: false, pictures: 0 },
+      text: { body: "Are you open Saturday?", createdAt: new Date(Date.now() - 10_000), hasMedia: false, pictures: 0, wordsSinceReply: true },
       newerText: false,
       automationState: "ai_active",
       texterPhone: texter,
@@ -102,6 +103,7 @@ beforeEach(() => {
   vi.mocked(getCachedReceptionistSnapshot).mockResolvedValue(demoSnapshot);
   vi.mocked(holdTextReplyUsage).mockResolvedValue({ allowed: true, errorCode: null, usageEventId: randomUUID(), syncNeeded: false, periodKey: "2026-12", plan: "starter", quantity: 1 });
   vi.mocked(saveTextReply).mockResolvedValue({ saved: true, replyMessageId });
+  vi.mocked(startTextReplyWriting).mockResolvedValue(true);
   vi.mocked(recordQuietTextReply).mockResolvedValue(true);
   vi.mocked(recordAssistantOptOut).mockResolvedValue(true);
   vi.mocked(receptionistsAreListings).mockReturnValue(false);
@@ -143,7 +145,13 @@ describe("sms.answer", () => {
     expect(lines(info)).toEqual([expect.objectContaining({ message: "text_reply.answered", links: 1, tools: ["shareInfoPackageLink"] })]);
     expect(JSON.stringify(info.mock.calls)).not.toContain("/d/tok");
 
-    for (const address of ["", "localhost:3000", "ftp://files.example.test"]) {
+    // A link is a bearer token: plain http only for one's own computer.
+    vi.stubEnv("APP_BASE_URL", "http://localhost:3000");
+    const local = writer();
+    await handleJob(job(), { domain, textReplyWriter: local });
+    expect((local.write.mock.calls[0]![0] as { packageLinkUrl?: (token: string) => string }).packageLinkUrl?.("tok")).toBe("http://localhost:3000/d/tok");
+
+    for (const address of ["", "localhost:3000", "ftp://files.example.test", "http://app.example.test"]) {
       vi.stubEnv("APP_BASE_URL", address);
       const plain = writer();
       await handleJob(job(), { domain, textReplyWriter: plain });
@@ -164,8 +172,10 @@ describe("sms.answer", () => {
     vi.mocked(holdTextReplyUsage).mockResolvedValue({ allowed: false, errorCode: "ai_sms_limit_reached", syncNeeded: false, periodKey: "2026-12", plan: "free_cloud" });
     const textReplyWriter = writer();
     await expect(handleJob(job(), { domain, textReplyWriter })).resolves.toEqual({ status: "completed", entityId: messageId });
-    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", now: expect.any(Date) });
+    // The plan says when more replies come, which the team's alert tells it.
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", plan: "free_cloud", now: expect.any(Date) });
     expect(getCachedReceptionistSnapshot).not.toHaveBeenCalled();
+    expect(startTextReplyWriting).not.toHaveBeenCalled();
     expect(textReplyWriter.write).not.toHaveBeenCalled();
     expect(lines(info)).toEqual([{ level: "info", message: "text_reply.quiet", ...ids, reason: "allowance_used" }]);
   });
@@ -345,13 +355,13 @@ describe("sms.answer", () => {
     const seen = randomUUID();
     vi.mocked(loadTextReplyWork).mockResolvedValue({ ...work(), seenReplies: [seen] });
     await handleJob(job(), { domain, textReplyWriter: writer({ ...answered, toolNames: ["findAvailability", "bookAppointment"], acted: true }) });
-    expect(saveTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, body: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", segments: 1, passToTeam: undefined, acted: true, seen: [seen] });
+    expect(saveTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, body: "Maple Family Clinic's AI assistant: Yes, 9 to 1.", segments: 1, passToTeam: undefined, acted: true, tools: ["findAvailability", "bookAppointment"], seen: [seen] });
   });
 
   it("hands the conversation to the team when the reply failed after its tools acted, as the receptionist can't read back what it did", async () => {
     const failure = { category: "provider_unavailable" as const, error: new Error("Overloaded"), providerErrorStatus: 503 };
     await handleJob(job(), { domain, textReplyWriter: writer({ outcome: { kind: "failed", reason: "generation_failed" }, failure, usage, trace, toolNames: ["bookAppointment"], acted: true }) });
-    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "generation_failed", acted: true });
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "generation_failed", acted: true, tools: ["bookAppointment"] });
     expect(lines(warn)).toEqual([{ level: "warn", message: "text_reply.failed", ...ids, reason: "generation_failed", category: "provider_unavailable", acted: true }]);
   });
 
@@ -373,6 +383,56 @@ describe("sms.answer", () => {
     expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "save_failed" });
     expect(lines(warn)).toContainEqual({ level: "warn", message: "text_reply.failed", ...ids, reason: "save_failed" });
   });
+
+  it("marks the text's run writing just before the model runs, and leaves a text another try is already writing", async () => {
+    const textReplyWriter = writer();
+    await handleJob(job(), { domain, textReplyWriter });
+    expect(startTextReplyWriting).toHaveBeenCalledExactlyOnceWith(domain, keys);
+    expect(vi.mocked(startTextReplyWriting).mock.invocationCallOrder[0]).toBeGreaterThan(vi.mocked(holdTextReplyUsage).mock.invocationCallOrder[0]!);
+    expect(vi.mocked(startTextReplyWriting).mock.invocationCallOrder[0]).toBeLessThan(textReplyWriter.write.mock.invocationCallOrder[0]!);
+
+    vi.mocked(startTextReplyWriting).mockResolvedValue(false);
+    const second = writer();
+    await expect(handleJob(job(), { domain, textReplyWriter: second })).resolves.toEqual({ status: "skipped", entityId: messageId });
+    expect(second.write).not.toHaveBeenCalled();
+    expect(recordQuietTextReply).not.toHaveBeenCalled();
+    expect(lines(info).at(-1)).toEqual({ level: "info", message: "text_reply.skipped", ...ids, reason: "writing_elsewhere" });
+  });
+
+  it("tries again when the mark can't be saved, as nothing has acted on the text yet", async () => {
+    const outage = new Error("connection terminated");
+    vi.mocked(startTextReplyWriting).mockRejectedValue(outage);
+    const textReplyWriter = writer();
+    await expect(handleJob(job(), { domain, textReplyWriter }, { isFinalAttempt: false })).rejects.toBe(outage);
+    expect(textReplyWriter.write).not.toHaveBeenCalled();
+    expect(recordQuietTextReply).not.toHaveBeenCalled();
+  });
+
+  it("records a reply whose try stopped while the model wrote as failed, never running the model again", async () => {
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ interrupted: true, messageId, conversationId, receptionistId });
+    const textReplyWriter = writer();
+    await expect(handleJob(job(), { domain, textReplyWriter })).resolves.toEqual({ status: "completed", entityId: messageId });
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "interrupted" });
+    expect(holdTextReplyUsage).not.toHaveBeenCalled();
+    expect(startTextReplyWriting).not.toHaveBeenCalled();
+    expect(textReplyWriter.write).not.toHaveBeenCalled();
+    expect(lines(warn)).toEqual([{ level: "warn", message: "text_reply.failed", ...ids, reason: "interrupted" }]);
+  });
+
+  it("tells the team what the receptionist did when what came of it can't be saved", async () => {
+    vi.mocked(saveTextReply).mockRejectedValue(new Error("connection terminated"));
+    await runTextReplyJob({ domain, textReplyWriter: writer({ ...answered, toolNames: ["findAvailability", "bookAppointment"], acted: true }), saveRetryDelaysMs: [0] }, job());
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "save_failed", acted: true, tools: ["findAvailability", "bookAppointment"] });
+    expect(lines(warn)).toContainEqual({ level: "warn", message: "text_reply.failed", ...ids, reason: "save_failed", acted: true });
+  });
+
+  it("warns the operator, and still completes, when the generation event or the trace can't be recorded", async () => {
+    vi.mocked(recordAiGenerationEvent).mockRejectedValueOnce(new Error("connection terminated"));
+    vi.mocked(recordAiTrace).mockRejectedValueOnce(new Error("connection terminated"));
+    await expect(handleJob(job(), { domain, textReplyWriter: writer() })).resolves.toEqual({ status: "completed", entityId: messageId });
+    expect(saveTextReply).toHaveBeenCalledOnce();
+    expect(lines(warn)).toEqual([{ level: "warn", message: "text_reply.generation_unrecorded", ...ids }, { level: "warn", message: "text_reply.trace_unsaved", ...ids }]);
+  });
 });
 
 describe("sms.answer and the pictures customers text", () => {
@@ -383,7 +443,7 @@ describe("sms.answer and the pictures customers text", () => {
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5]);
   /** A text of only pictures, as loadTextReplyWork reads it. */
   const pictureText = (pictures: TextReplyWork["pictures"], unansweredFiles = pictures.length): TextReplyWork => ({
-    ...work({ text: { body: "", createdAt: new Date(Date.now() - 10_000), hasMedia: true, pictures: pictures.length } }),
+    ...work({ text: { body: "", createdAt: new Date(Date.now() - 10_000), hasMedia: true, pictures: pictures.length, wordsSinceReply: false } }),
     history: [{ role: "user", content: pictures.map(() => "[picture]").join(" ") }],
     pictures,
     unansweredFiles,

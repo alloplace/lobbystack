@@ -1,12 +1,12 @@
 import type { AiTraceStep, SmsConsentOnFile, TextCode } from "@lobbystack/domain";
 import { normalizeInterfaceLocale, type AiUsage, type InterfaceLocale } from "@lobbystack/shared";
-import type { LanguageModel, ModelMessage, StepResult, ToolSet } from "ai";
+import type { LanguageModel, LanguageModelUsage, ModelMessage, StepResult, ToolSet } from "ai";
 
 import { createReceptionistAgent, receptionistInstructions, toAiTraceSteps } from "./agent";
 import { describeAgentFailure, EmptyReplyError, type AgentFailure } from "./failure";
 import type { InfoPackageHooks } from "./infoPackages";
 import { agentModelId, createAgentModel, describeAgentUsage } from "./model";
-import { textLanguage, toSmsText, type SmsText, type TextPackageLink } from "./textReplies";
+import { reminderQuestion, textConsentFor, textLanguage, toSmsText, type SmsText, type TextPackageLink } from "./textReplies";
 import type { TextReplyHooks } from "./textTools";
 import type { AgentToolContext } from "./tools";
 import { KnownWebAddresses } from "./webAddresses";
@@ -16,9 +16,12 @@ import { KnownWebAddresses } from "./webAddresses";
 // the conversation, and it runs the receptionist on the sms channel, hears
 // what the two text tools were asked for and cleans the reply into a text,
 // ending it with the download link of each package the receptionist shared
-// (docs/features/info-packages.md#give-a-package-by-text). It never throws: a
-// failure comes back with why, and with whatever the customer asked for
-// before it, which the job still acts on.
+// (docs/features/info-packages.md#give-a-package-by-text). After a booking in
+// the business's own calendar for a customer who never said whether they want
+// texts about their appointments, it adds the reminder question itself, whole,
+// in their language. It never throws: a failure comes back with why, with
+// whatever the customer asked for before it, which the job still acts on, and
+// with the tokens of the steps that finished, which were paid for.
 
 type AgentModelEnvironment = Record<string, string | undefined>;
 
@@ -170,6 +173,42 @@ function textMessages(history: ReadonlyArray<TextTurn>, pictures: ReadonlyArray<
   });
 }
 
+/**
+ * Whether the receptionist booked, on this text, an appointment the reminder
+ * question is about: in the business's own calendar (a scheduler's booking
+ * says how it confirms), under the number texting (another number's comes
+ * with textConfirmation), and new (alreadyBooked was booked on an earlier
+ * text, whose reply asked).
+ */
+function bookedOwnAppointment(steps: ReadonlyArray<StepResult<ToolSet>>): boolean {
+  return steps.some((step) => step.toolResults.some((result) => {
+    if (result.toolName !== "bookAppointment") return false;
+    const output = result.output as { ok?: unknown; confirmation?: unknown; textConfirmation?: unknown; alreadyBooked?: unknown } | null | undefined;
+    return output?.ok === true && output.confirmation === undefined && output.textConfirmation === undefined && output.alreadyBooked !== true;
+  }));
+}
+
+/** The tokens of the steps that finished, for a reply that failed after them: they were paid for. Undefined when none finished. */
+function finishedUsage(steps: ReadonlyArray<StepResult<ToolSet>>): LanguageModelUsage | undefined {
+  if (steps.length === 0) return undefined;
+  const add = (a: number | undefined, b: number | undefined) => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));
+  const none: LanguageModelUsage = { inputTokens: undefined, inputTokenDetails: { noCacheTokens: undefined, cacheReadTokens: undefined, cacheWriteTokens: undefined }, outputTokens: undefined, outputTokenDetails: { textTokens: undefined, reasoningTokens: undefined }, totalTokens: undefined };
+  return steps.reduce<LanguageModelUsage>((sum, { usage }) => ({
+    inputTokens: add(sum.inputTokens, usage.inputTokens),
+    inputTokenDetails: {
+      noCacheTokens: add(sum.inputTokenDetails.noCacheTokens, usage.inputTokenDetails?.noCacheTokens),
+      cacheReadTokens: add(sum.inputTokenDetails.cacheReadTokens, usage.inputTokenDetails?.cacheReadTokens),
+      cacheWriteTokens: add(sum.inputTokenDetails.cacheWriteTokens, usage.inputTokenDetails?.cacheWriteTokens),
+    },
+    outputTokens: add(sum.outputTokens, usage.outputTokens),
+    outputTokenDetails: {
+      textTokens: add(sum.outputTokenDetails.textTokens, usage.outputTokenDetails?.textTokens),
+      reasoningTokens: add(sum.outputTokenDetails.reasoningTokens, usage.outputTokenDetails?.reasoningTokens),
+    },
+    totalTokens: add(sum.totalTokens, usage.totalTokens),
+  }), none);
+}
+
 /** Whether a failure is the reply's time running out. */
 function timedOut(cause: unknown): boolean {
   const names = [cause, cause instanceof Error ? cause.cause : undefined].map((error) => error instanceof Error || (error !== null && typeof error === "object" && "name" in error) ? String((error as { name: unknown }).name) : "");
@@ -201,8 +240,8 @@ function labelLocale(reply: string, history: ReadonlyArray<TextTurn>, businessLo
  * any reply, and a request for a person goes with the reply. The reply keeps
  * only the web addresses the business gave, in its snapshot or a tool's
  * result, starts a first reply with the AI label when the model didn't say
- * it's an AI, ends with the links of the packages it shared, and is cut to
- * four segments.
+ * it's an AI, ends with the reminder question after a booking that asks it
+ * and with the links of the packages it shared, and is cut to four segments.
  */
 export async function writeTextReply(model: LanguageModel, input: TextReplyWritingInput, environment: AgentModelEnvironment = process.env): Promise<TextReplyWriting> {
   const startedAt = performance.now();
@@ -242,7 +281,9 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     const known = new KnownWebAddresses(input.context.snapshot);
     for (const step of result.steps) for (const toolResult of step.toolResults) known.addToolResult(toolResult.output);
     const locale = labelLocale(result.text, input.history, input.context.snapshot.defaultLocale);
-    const sms = toSmsText(result.text, { known, links, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}) });
+    // The question goes only where the receptionist's prompt said it would: the answer on file is not_asked, and the business can text the number.
+    const asks = textConsentFor(input.context.snapshot, { callerPhone: input.context.callerPhone, textConsent: input.textConsent }) === "not_asked" && !textPreference && !passToTeam && bookedOwnAppointment(result.steps);
+    const sms = toSmsText(result.text, { known, links, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}), ...(asks ? { question: reminderQuestion(locale) } : {}) });
     if (sms.text || passToTeam) return { ...common, outcome: { kind: "reply", sms, ...(passToTeam ? { passToTeam } : {}), ...(textPreference ? { textPreference } : {}) }, trace: { ...trace, steps, output: sms.text } };
     return { ...common, outcome: { kind: "failed", reason: "empty_reply" }, failure: describeAgentFailure(new EmptyReplyError(result.finishReason)), trace: { ...trace, steps } };
   } catch (cause) {
@@ -254,5 +295,5 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     : passToTeam ? { kind: "reply", sms: toSmsText(""), passToTeam }
     : { kind: "failed", reason };
   const called = toolNames(finished);
-  return { outcome, failure, usage: describeAgentUsage(undefined, performance.now() - startedAt, environment), trace: { ...trace, steps: toAiTraceSteps(finished) }, toolNames: called, acted: actedIn(called) };
+  return { outcome, failure, usage: describeAgentUsage(finishedUsage(finished), performance.now() - startedAt, environment), trace: { ...trace, steps: toAiTraceSteps(finished) }, toolNames: called, acted: actedIn(called) };
 }

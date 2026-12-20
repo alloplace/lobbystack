@@ -9,6 +9,8 @@ import { textMediaList } from "@lobbystack/shared";
 // /api/messages/{messageId}/media/{index}, which finds one here and fetches it
 // from Twilio; and once the text's content expires, the retention sweep asks
 // Twilio to delete its copy (the sms.deleteMedia job) as it blanks the text.
+// Deleting the business asks for every text's files at once
+// (businessDeletion.ts), as the texts go with it.
 
 /** One of a text's files, as Twilio serves it: the text's SID, the file's and its type. */
 export type TextMediaFile = { messageSid: string; mediaSid: string; contentType: string };
@@ -38,11 +40,29 @@ export async function queueExpiredTextMediaDeletionInTransaction(tx: DatabaseTra
   const expired = await tx.select({ id: messages.id, messageSid: messages.providerMessageId, media: messages.media })
     .from(messages)
     .where(and(eq(messages.businessId, input.businessId), eq(messages.channel, "sms"), eq(messages.direction, "inbound"), isNotNull(messages.media), isNotNull(messages.providerMessageId), isNotNull(messages.contentExpiresAt), lt(messages.contentExpiresAt, input.now)));
+  return await queueTextMediaDeletion(tx, input.businessId, expired);
+}
+
+/** The business's texts that came with pictures or files Twilio still keeps: every one, as deleting the business deletes them. */
+export async function textsWithMediaInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<TextWithMedia[]> {
+  return await tx.select({ id: messages.id, messageSid: messages.providerMessageId, media: messages.media })
+    .from(messages)
+    .where(and(eq(messages.businessId, input.businessId), eq(messages.channel, "sms"), eq(messages.direction, "inbound"), isNotNull(messages.media), isNotNull(messages.providerMessageId)));
+}
+
+type TextWithMedia = { id: string; messageSid: string | null; media: unknown };
+
+/**
+ * Queues one sms.deleteMedia job a text, with the SIDs it holds: the job is
+ * the only place they stay once the text is blanked or deleted, and needs no
+ * business. Returns how many it queued.
+ */
+export async function queueTextMediaDeletion(tx: DatabaseTransaction, businessId: string, texts: ReadonlyArray<TextWithMedia>): Promise<number> {
   let queued = 0;
-  for (const row of expired) {
+  for (const row of texts) {
     const mediaSids = textMediaList(row.media).map((file) => file.sid);
     if (!row.messageSid || mediaSids.length === 0) continue;
-    await enqueueOutbox(tx, { topic: "sms.deleteMedia", businessId: input.businessId, aggregateType: "message", aggregateId: row.id, dedupeKey: `message:${row.id}:deleteMedia`, payload: { messageSid: row.messageSid, mediaSids } });
+    await enqueueOutbox(tx, { topic: "sms.deleteMedia", businessId, aggregateType: "message", aggregateId: row.id, dedupeKey: `message:${row.id}:deleteMedia`, payload: { messageSid: row.messageSid, mediaSids } });
     queued += 1;
   }
   return queued;

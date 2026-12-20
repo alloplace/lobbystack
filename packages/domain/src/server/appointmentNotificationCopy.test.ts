@@ -75,3 +75,32 @@ describe("the opt-out line on appointment texts", () => {
     }
   });
 });
+
+// Canada's anti-spam law asks a commercial text to say who sent it and how to
+// reach them: a mailing address, and a phone number, email or website.
+describe("the business's address and phone on appointment texts", () => {
+  const identification = "123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100.";
+
+  it.each(["en", "fr", "es", "sr"] as const)("go between the %s message and the opt-out line, in GSM-7 within two segments", (locale) => {
+    for (const kind of kinds) {
+      const plain = buildAppointmentNotification({ ...base, kind, channel: "sms", locale });
+      const message = buildAppointmentNotification({ ...base, kind, channel: "sms", locale, identification });
+      expect(message.subject).toBe(plain.subject);
+      expect(message.body).toBe(plain.body.replace(` ${SMS_OPT_OUT_FOOTER[locale]}`, ` ${identification} ${SMS_OPT_OUT_FOOTER[locale]}`));
+      expect(message.body).toMatch(GSM7);
+      expect(estimateSmsSegments(message.body)).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("read as the law's example in English", () => {
+    const { body } = buildAppointmentNotification({ ...base, kind: "appointment_reminder", channel: "sms", locale: "en", timezone: "America/Vancouver", identification });
+    expect(body).toBe("Reminder from Ordinacija Javor: your pregled appointment is scheduled for Sep 30, 2026, 5:00 AM. 123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100. Msg & data rates may apply. Reply STOP to opt out or HELP for help.");
+  });
+
+  it("leave a text without them as it was, and stay out of emails", () => {
+    for (const kind of kinds) {
+      expect(buildAppointmentNotification({ ...base, kind, channel: "sms", locale: "en", identification: null })).toEqual(buildAppointmentNotification({ ...base, kind, channel: "sms", locale: "en" }));
+      expect(buildAppointmentNotification({ ...base, kind, channel: "email", locale: "en", identification }).body).not.toContain("Main St");
+    }
+  });
+});

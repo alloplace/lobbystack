@@ -264,6 +264,10 @@ They show only where the app lets your receptionist answer texts. With one recep
 
 Someone turned off that AI agent's **Answer its texts**, so your team answers the texts that come to it. Choose it in the **AI agent** dropdown and turn **Answer its texts** back on. With one receptionist, **Answer its texts** shows in **Texts** while it's off. Your receptionist also stays quiet in a conversation your team took over, until **Resume AI** on the **Messages** screen.
 
+## **Answer texts** says the setting couldn't load. What can I do? (AI settings screen)
+
+The screen couldn't read whether your receptionist answers texts, so it shows no switch rather than one that may be wrong. Select **Retry**. If it keeps happening, reload the page, and check your connection. Nothing changed: the receptionist answers texts, or not, as it did before.
+
 ## Appointment times look a few hours off. What should I check? (AI settings screen)
 
 Check **Business timezone**: the receptionist offers times in that zone, so choose the city your business is in.

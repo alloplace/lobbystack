@@ -85,9 +85,10 @@ At the bottom of an open conversation. The box you see depends on the kind of co
 
 ## How to answer a customer who asked by text for a person, on the Messages screen
 
-1. Look for **Wants a person** in the list and open the conversation. The badge reads **Customer waiting**, and the receptionist has told the customer that someone will text them back.
-2. Type your reply in **Reply via SMS...** and select **Send**. The conversation is your team's from then on, and the badge changes to **Pause AI**.
-3. To let the receptionist answer instead, select **Resume AI**.
+1. Look for **Wants a person** in the list and open the conversation. The badge reads **Customer waiting**. The receptionist usually told the customer that someone will text them back, but not when its reply couldn't go out: the alert your team got says which.
+2. If the customer can't get texts, such as after they texted STOP, the line above the thread says why instead, and the reply box stays off: call them, or wait for them to text START.
+3. Type your reply in **Reply via SMS...** and select **Send**. The conversation is your team's from then on, and the badge changes to **Pause AI**.
+4. To let the receptionist answer instead, select **Resume AI**.
 
 ## How to read a conversation in another language, on the Messages screen
 

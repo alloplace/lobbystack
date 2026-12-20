@@ -211,7 +211,7 @@ describe("writeTextReply", () => {
     const { model, calls } = scriptedModel([toolCall("recordTextPreference", { answer: "agreed" }), reply("Done: we'll text you about your appointments. Reply STOP at any time to stop them.")]);
     const writing = await writeTextReply(model, input({ firstReply: false, textConsent: "not_asked" }));
     expect(calls[0]!.tools?.map((tool) => tool.name)).toContain("recordTextPreference");
-    expect(writing.trace.instructions).toContain("Can we text you about your appointments, such as a reminder the day before?");
+    expect(writing.trace.instructions).toContain("a question about them is added after your reply by itself");
     expect(writing.outcome).toMatchObject({ kind: "reply", textPreference: "agreed", sms: { text: "Done: we'll text you about your appointments. Reply STOP at any time to stop them." } });
 
     // Without the answer on file, as before: no question and no tool.
@@ -241,6 +241,72 @@ describe("writeTextReply", () => {
     const writing = await writeTextReply(model, input({ context: { ...input().context, booking } }));
     expect(booking.findOpenings).toHaveBeenCalledWith(expect.objectContaining({ serviceName: "General Checkup", date: "2026-10-06" }));
     expect(writing.toolNames).toEqual(["findAvailability"]);
+  });
+
+  describe("the reminder question after a booking", () => {
+    // A time a few weeks ahead, as one that has passed can't be booked.
+    const ahead = new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10);
+    const booked = { ok: true as const, appointmentId: "00000000-0000-4000-8000-0000000000b1", serviceName: "General Checkup", startsAt: `${ahead}T10:00` };
+    const booking = (result: Record<string, unknown> = booked, existing?: Record<string, unknown>): BookingHooks => ({
+      findOpenings: vi.fn(),
+      findCallerBooking: vi.fn(async () => existing as never),
+      findCallBooking: vi.fn(),
+      checkOpening: vi.fn(async () => ({ ok: true as const, serviceName: "General Checkup", available: true as const })),
+      bookForCaller: vi.fn(async () => result as never),
+    });
+    const book = { serviceName: "General Checkup", startsAt: `${ahead}T10:00`, contactName: "Ana Lopez" };
+    const write = async (words: string, values: Partial<TextReplyWritingInput> & { hooks?: BookingHooks; steps?: LanguageModelV4GenerateResult[] } = {}) => {
+      const { hooks = booking(), steps = [toolCall("bookAppointment", book)], ...rest } = values;
+      const { model } = scriptedModel([...steps, reply(words)]);
+      return await writeTextReply(model, input({ firstReply: false, textConsent: "not_asked", ...rest, context: { ...input().context, booking: hooks } }));
+    };
+    const question = "Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help.";
+
+    it("ends the reply with the question, whole, after a booking in the business's own calendar for a customer who never said", async () => {
+      const writing = await write("You're booked for a General Checkup on Tuesday, October 6 at 10:00 AM.");
+      expect(writing.outcome).toMatchObject({ kind: "reply", sms: { text: `You're booked for a General Checkup on Tuesday, October 6 at 10:00 AM. ${question}`, asked: true } });
+    });
+
+    it("asks in the customer's language, keeping STOP and HELP", async () => {
+      const writing = await write("C'est réservé pour un examen général le mardi 6 octobre à 10 h.", { history: [{ role: "user", content: "Bonjour, je voudrais un rendez-vous mardi à 10 h. C'est Ana Lopez." }] });
+      expect(writing.outcome).toMatchObject({ sms: { text: "C'est réservé pour un examen général le mardi 6 octobre à 10 h. Pouvons-nous vous texter au sujet de vos rendez-vous, comme un rappel la veille ? Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide." } });
+    });
+
+    it("keeps the whole question when the reply is too long, and cuts the words instead", async () => {
+      const long = `You're booked for a General Checkup on Tuesday at 10. ${"Please bring your health card and arrive ten minutes early so we can update your file. ".repeat(8)}`;
+      const writing = await write(long);
+      const sms = writing.outcome.kind === "reply" ? writing.outcome.sms : undefined;
+      expect(sms).toMatchObject({ cut: true, asked: true });
+      expect(sms?.text.endsWith(` ${question}`)).toBe(true);
+      expect(sms?.segments).toBeLessThanOrEqual(4);
+    });
+
+    it("asks nothing after a scheduler's booking, one under another number, one booked on an earlier text, or once the customer answered", async () => {
+      const said = async (writing: Awaited<ReturnType<typeof write>>) => (writing.outcome.kind === "reply" ? writing.outcome.sms.text : "");
+      expect(await said(await write("You're booked.", { hooks: booking({ ...booked, confirmation: "Calendly emails the confirmation and a reminder." }) }))).toBe("You're booked.");
+      expect(await said(await write("You're booked.", { steps: [toolCall("bookAppointment", { ...book, contactPhone: "+14165550199" })] }))).toBe("You're booked.");
+      expect(await said(await write("You're already booked.", { hooks: booking(booked, { ...booked, alreadyBooked: true }) }))).toBe("You're already booked.");
+      for (const textConsent of ["subscribed", "declined", "opted_out"] as const) expect(await said(await write("You're booked.", { textConsent }))).toBe("You're booked.");
+      expect(await said(await write("You're booked, and you'll get texts about your appointments.", { steps: [toolCall("bookAppointment", book), toolCall("recordTextPreference", { answer: "agreed" })] }))).toBe("You're booked, and you'll get texts about your appointments.");
+      // Nothing booked: nothing to ask about.
+      expect(await said(await write("Which day works for you?", { steps: [] }))).toBe("Which day works for you?");
+    });
+
+    it("adds no second question when the model asked it anyway", async () => {
+      const writing = await write(`You're booked for Tuesday at 10. ${question}`);
+      expect(writing.outcome).toMatchObject({ sms: { text: `You're booked for Tuesday at 10. ${question}` } });
+      expect(writing.outcome.kind === "reply" ? writing.outcome.sms.asked : true).toBeUndefined();
+    });
+  });
+
+  it("keeps the tokens of the steps that finished when the reply fails after them", async () => {
+    const failure = new APICallError({ message: "Overloaded", url: "https://api.openai.com/v1/responses", requestBodyValues: {}, statusCode: 503, isRetryable: false });
+    vi.mocked(searchKnowledgeEvidence).mockResolvedValueOnce({ matches: [], mode: "hybrid", outcome: "none", durationMs: 1 } as never);
+    const writing = await writeTextReply(scriptedModel([toolCall("searchKnowledge", { query: "hours" }), failure]).model, input());
+    expect(writing.outcome).toEqual({ kind: "failed", reason: "generation_failed" });
+    expect(writing.usage).toMatchObject({ inputTokens: 900, outputTokens: 20, totalTokens: 920 });
+    // None finished: none to count.
+    expect((await writeTextReply(scriptedModel([failure]).model, input())).usage).not.toHaveProperty("inputTokens");
   });
 });
 

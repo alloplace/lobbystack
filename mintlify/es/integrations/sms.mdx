@@ -116,15 +116,15 @@ El aviso para operadores es:
 
 > Acepto recibir alertas por SMS de LobbyStack sobre llamadas perdidas, mensajes nuevos, actividad de citas y notificaciones del espacio de trabajo en mi número de teléfono verificado. La frecuencia de los mensajes varía. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para obtener ayuda. Las alertas por SMS son opcionales.
 
-Los operadores pueden desactivar las alertas por SMS más adelante en la configuración de notificaciones.
+Los operadores pueden desactivar las alertas por SMS más adelante en la configuración de notificaciones. Responder `STOP`, u otra palabra de baja como `ARRÊT` u "opt out", al número del que llegan las alertas también las desactiva: las de la empresa en su propio número, o las de todas las empresas que envían sus SMS desde el número gratuito compartido. `START` no las reactiva. Vuelva a activar las alertas por SMS en **Configuración** > **Notificaciones** y, después de `STOP`, responda también `START` a ese número, lo que levanta el bloqueo de Twilio.
 
 ## Mensajes de ejemplo
 
-Cada SMS de una cita termina con el aviso sobre tarifas y las instrucciones de `STOP` y `HELP`, en el idioma del cliente.
+Cada SMS de una cita termina con la dirección postal y el teléfono de su empresa, y luego con el aviso sobre tarifas y las instrucciones de `STOP` y `HELP`, en el idioma del cliente. La ley antispam de Canadá pide que cada mensaje comercial diga quién lo envía y cómo contactarlo. La dirección es la dirección postal de la configuración de envío de **Respuestas automáticas**, si la tiene, o si no la de su pantalla **Perfil público**. El teléfono es el número propio de su empresa, o si no su correo público o su sitio web. Sin ninguno de ellos, el SMS sale sin esa parte.
 
 Confirmación de cita:
 
-> Example Business: Su cita de corte de cabello está confirmada para el 24 de mayo a las 2:00 p. m. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para obtener ayuda.
+> Example Business: Su cita de corte de cabello está confirmada para el 24 de mayo a las 2:00 p. m. 123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para obtener ayuda.
 
 Alerta para operadores:
 
@@ -138,7 +138,7 @@ Un cliente que responde `START` o `SUBSCRIBE` puede volver a recibir SMS. Cada n
 
 Un cliente que responde `STOP` al número de su negocio se da de baja solo de los SMS de su negocio. `START` a ese número lo vuelve a suscribir.
 
-LobbyStack lee una respuesta como palabra clave solo cuando es el SMS completo. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` y `OPTOUT` (o "opt out") funcionan como `STOP`. También `ARRÊT`, el `STOP` en francés, que LobbyStack confirma una vez, en francés, porque Twilio no lo responde.
+LobbyStack lee una respuesta como palabra clave solo cuando es el SMS completo. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` y `OPTOUT` (o "opt out") funcionan como `STOP`. Twilio no reconoce "opt out" en dos palabras, así que LobbyStack lo confirma una vez. También `ARRÊT`, el `STOP` en francés, que LobbyStack confirma una vez, en francés, porque Twilio no lo responde.
 
 Los destinatarios pueden responder `HELP` para obtener información de asistencia, o `AIDE` para recibirla en francés.
 

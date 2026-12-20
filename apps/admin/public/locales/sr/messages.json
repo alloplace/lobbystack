@@ -46,7 +46,7 @@
     "waitingTitle": "Posetilac čeka",
     "textWaitingTitle": "Klijent čeka",
     "waitingDescription": "Ovaj posetilac je tražio da razgovara sa osobom. Odgovorite ili pritisnite Pridruži se razgovoru u roku od 3 minuta, inače recepcioner preuzima razgovor i nudi povratni poziv.",
-    "textWaitingDescription": "Ovaj klijent je SMS porukom tražio da razgovara sa osobom. Recepcioner mu je rekao da će mu neko odgovoriti porukom i neće mu ponovo odgovarati dok mu neko iz vašeg tima ne pošalje poruku ili ne pritisne Nastavi AI.",
+    "textWaitingDescription": "Ovaj klijent je SMS porukom tražio da razgovara sa osobom. Recepcioner mu neće ponovo odgovarati dok mu neko iz vašeg tima ne pošalje poruku ili ne pritisne Nastavi AI.",
     "textTeamDescription": "Vaš tim vodi ovaj razgovor. Recepcioner ponovo odgovara kada neko pritisne Nastavi AI, ili kada klijent pošalje poruku posle 12 sati bez poruke vašeg tima ovde.",
     "joinChat": "Pridruži se razgovoru",
     "closedBadge": "Zatvoren",

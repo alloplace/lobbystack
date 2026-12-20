@@ -4,6 +4,7 @@ import { auditLogs, receptionistProfiles, textReplyReceptionists, type DatabaseT
 import { isTextRepliesEnabled } from "@lobbystack/shared";
 
 import { keepTeamTextsInTransaction, loadTextReplyModeInTransaction } from "./settings";
+import { textReplyNumbersAllowInTransaction } from "./texterNumbers";
 
 // Answer texts for each receptionist (migration 0189, decision 17 of
 // docs/roadmap/sms-ai-replies.md): while the business's Answer texts is on,
@@ -49,11 +50,17 @@ export async function answeringReceptionistAnswersInTransaction(tx: DatabaseTran
 /**
  * Whether the receptionist may answer a text conversation now: the
  * deployment's AI_TEXT_REPLIES_ENABLED and the business's Answer texts are
- * on, and so is the answering receptionist's. Then a team member's text takes
- * the conversation over, and Messages offers Take over and Resume AI.
+ * on, and so is the answering receptionist's, and the numbers allow a reply
+ * (a Canadian local number of the business's own, to a Canadian local phone).
+ * Then a team member's text takes the conversation over, and Messages offers
+ * Take over and Resume AI; otherwise the reply job would stay quiet, so
+ * neither does.
  */
 export async function textRepliesOnInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }): Promise<boolean> {
-  return isTextRepliesEnabled(process.env) && await loadTextReplyModeInTransaction(tx, input) !== "off" && await answeringReceptionistAnswersInTransaction(tx, input);
+  return isTextRepliesEnabled(process.env)
+    && await loadTextReplyModeInTransaction(tx, input) !== "off"
+    && await answeringReceptionistAnswersInTransaction(tx, input)
+    && await textReplyNumbersAllowInTransaction(tx, input);
 }
 
 export type SaveTextReplyReceptionistResult =

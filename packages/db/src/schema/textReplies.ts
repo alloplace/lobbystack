@@ -27,7 +27,11 @@ export const textReplySettings = pgTable("text_reply_settings", {
 
 /**
  * One run for each text the reply job looked at, unique on the text, so a job
- * that runs again never answers it twice. The caps count the answered ones.
+ * that runs again never answers it twice. The job marks it writing before the
+ * model runs (migration 0192), so a try that stops while the model writes is
+ * never followed by a second model run, and the outcome replaces the mark.
+ * The conversation's and the business's caps count the answered runs and
+ * every other run the model wrote for; the deployment's, the answered ones.
  */
 export const textReplyRuns = pgTable(
   "text_reply_runs",
@@ -38,10 +42,12 @@ export const textReplyRuns = pgTable(
     inboundMessageId: uuid("inbound_message_id").notNull().references(() => messages.id, { onDelete: "cascade" }),
     receptionistId: uuid("receptionist_id").references(() => receptionistProfiles.id, { onDelete: "set null" }),
     replyMessageId: uuid("reply_message_id").references(() => messages.id, { onDelete: "set null" }),
-    /** answered, quiet, passed_to_team or failed (TextReplyOutcome in @lobbystack/shared). */
+    /** writing while the model runs, then answered, quiet, passed_to_team or failed (TextReplyOutcome in @lobbystack/shared). */
     outcome: varchar("outcome", { length: 16 }).notNull(),
     reason: varchar("reason", { length: 64 }),
     segments: smallint("segments"),
+    /** Whether the receptionist's model ran for the text, whether or not a reply went out (migration 0192). */
+    modelUsed: boolean("model_used").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -52,6 +58,10 @@ export const textReplyRuns = pgTable(
     index("text_reply_runs_reply_message_idx").on(table.replyMessageId).where(sql`${table.replyMessageId} is not null`),
     // The deployment's daily cap counts every business's answers (migration 0190).
     index("text_reply_runs_answered_created_idx").on(table.createdAt).where(sql`${table.outcome} = 'answered'`),
+    // A conversation's runs, for its caps, the loop guard and its delete; the runs a business's cap counts; a receptionist's runs, for its delete (migration 0192).
+    index("text_reply_runs_conversation_idx").on(table.conversationId, table.createdAt),
+    index("text_reply_runs_business_counted_idx").on(table.businessId, table.createdAt).where(sql`${table.outcome} = 'answered' or ${table.modelUsed}`),
+    index("text_reply_runs_receptionist_idx").on(table.receptionistId).where(sql`${table.receptionistId} is not null`),
   ],
 );
 

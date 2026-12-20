@@ -116,6 +116,8 @@ const domain = vi.hoisted(() => ({
   deleteCalendarConnectionForApi: vi.fn(async () => undefined),
   getNotificationPreferencesForApi: vi.fn(),
   updateNotificationPreferencesForApi: vi.fn(),
+  listAiTracesForApi: vi.fn(async () => ({ data: [], next_cursor: null, has_more: false })),
+  getAiTraceForApi: vi.fn(),
   // Requests with an Idempotency-Key run the handler once, as the real store does for a new key.
   runIdempotent: vi.fn(async (context: unknown, _scope: unknown, _hash: string, run: (transactional: unknown) => Promise<{ status: number; body: unknown }>) => ({ replayed: false, response: await run(context) })),
 }));
@@ -1841,6 +1843,45 @@ describe("webhook event scopes", () => {
     const response = await post(surveyEvents);
     expect(response.status).toBe(201);
     expect(domain.createWebhookEndpoint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ businessId, events: surveyEvents }));
+  });
+
+  it("ties the events that carry a text to texts:read", async () => {
+    const textEvents = ["text.received", "text.sent"];
+    domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId, scopes: ["webhooks:manage", "messages:read", "calls:read"] });
+    const refused = await post(textEvents);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ error: { code: "insufficient_scope", message: "This API key needs texts:read to subscribe to these events." } });
+    expect(domain.createWebhookEndpoint).not.toHaveBeenCalled();
+
+    domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId, scopes: ["webhooks:manage", "texts:read"] });
+    domain.createWebhookEndpoint.mockResolvedValue({ endpoint: { ...endpoint, events: textEvents }, secret: "whsec_x" });
+    const response = await post(textEvents);
+    expect(response.status).toBe(201);
+    expect(domain.createWebhookEndpoint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ businessId, events: textEvents }));
+  });
+});
+
+describe("AI traces of text replies", () => {
+  const businessId = "5d0bd9a4-7e1c-4a51-9a50-8e1b2c3d4e5f";
+  const apiKeyId = "0b7c1d2e-3f40-4a51-8b62-7c83d94ea5b6";
+  const traceId = "06d9c0dc-f18a-4cc6-a987-ac4963c87113";
+
+  it("lists and reads text replies' traces only with texts:read as well as calls:read", async () => {
+    domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId, scopes: ["calls:read"] });
+    domain.getAiTraceForApi.mockResolvedValue({ id: traceId });
+    expect((await v1.listAiTraces(call("/ai-traces"))).status).toBe(200);
+    expect(domain.listAiTracesForApi).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ businessId }), expect.objectContaining({ includeTexts: false }));
+    expect((await v1.getAiTrace(call(`/ai-traces/${traceId}`), { params: Promise.resolve({ trace_id: traceId }) })).status).toBe(200);
+    expect(domain.getAiTraceForApi).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ businessId }), traceId, { includeTexts: false });
+
+    domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId, scopes: ["calls:read", "texts:read"] });
+    await v1.listAiTraces(call("/ai-traces"));
+    expect(domain.listAiTracesForApi).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ businessId }), expect.objectContaining({ includeTexts: true }));
+    await v1.getAiTrace(call(`/ai-traces/${traceId}`), { params: Promise.resolve({ trace_id: traceId }) });
+    expect(domain.getAiTraceForApi).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ businessId }), traceId, { includeTexts: true });
+
+    domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId, scopes: ["texts:read"] });
+    expect((await v1.listAiTraces(call("/ai-traces"))).status).toBe(403);
   });
 });
 

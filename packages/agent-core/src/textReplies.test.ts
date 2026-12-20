@@ -2,7 +2,7 @@ import { estimateSmsSegments, SMS_OPT_OUT_FOOTER } from "@lobbystack/domain";
 import { demoSnapshot, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
-import { TEXT_REMINDER_QUESTION, TEXT_REPLY_MAX_SEGMENTS, textAiRule, textCodeNote, textLanguage, toSmsText } from "./textReplies";
+import { reminderQuestion, TEXT_REMINDER_QUESTION, TEXT_REPLY_MAX_SEGMENTS, textAiRule, textCodeNote, textLanguage, toSmsText } from "./textReplies";
 import { KnownWebAddresses } from "./webAddresses";
 
 // What a reply to a text becomes before the reply job saves and sends it
@@ -46,8 +46,22 @@ describe("toSmsText", () => {
   });
 
   it("leaves a first reply that already says it's an AI as it is", () => {
-    for (const reply of ["Hi, I'm Maple Family Clinic's AI assistant. We're open until 5.", "Bonjour, ici l'assistant IA de la clinique.", "Hola, soy el asistente virtual de la cl\u00EDnica."]) {
+    for (const reply of [
+      "Hi, I'm Maple Family Clinic's AI assistant. We're open until 5.",
+      "Bonjour, ici l'assistant IA de la clinique.",
+      "Hola, soy el asistente virtual de la cl\u00EDnica.",
+      "Hola, soy el asistente de IA de la cl\u00EDnica.",
+      "Hi, I'm an AI answering for Maple Family Clinic.",
+      "Bonjour, je suis une IA qui r\u00E9pond pour la clinique.",
+      "Hi, this is the clinic's virtual receptionist (AI).",
+    ]) {
       expect(toSmsText(reply, { aiLabel: label("en") })).toMatchObject({ text: reply, labeled: false });
+    }
+  });
+
+  it("labels a first reply where AI or IA means something else, as a vet's artificial insemination", () => {
+    for (const reply of ["Yes, we offer AI for cattle on weekdays.", "Oui, nous faisons l'IA des vaches en semaine.", "J'ai une place demain, et AI sessions start at 9."]) {
+      expect(toSmsText(reply, { aiLabel: label("en") })).toMatchObject({ labeled: true });
     }
   });
 
@@ -157,9 +171,21 @@ describe("textAiRule", () => {
 });
 
 describe("the reminder question", () => {
-  it("ends with the opt-out line every appointment text ends with, and fits one segment", () => {
-    expect(TEXT_REMINDER_QUESTION.endsWith(` ${SMS_OPT_OUT_FOOTER.en}`)).toBe(true);
+  it("ends with the opt-out line every appointment text ends with, in each language, and stays in GSM-7", () => {
+    expect(TEXT_REMINDER_QUESTION).toBe(reminderQuestion("en"));
     expect(estimateSmsSegments(TEXT_REMINDER_QUESTION)).toBe(1);
+    for (const locale of ["en", "fr", "es", "sr"] as const) {
+      expect(reminderQuestion(locale).endsWith(` ${SMS_OPT_OUT_FOOTER[locale]}`)).toBe(true);
+      // Two segments at most: one in English, two in the longer languages, never UCS-2's 70 characters a segment.
+      expect(estimateSmsSegments(reminderQuestion(locale))).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("goes after the words, before the links, and not after an empty reply or one that already asks", () => {
+    expect(toSmsText("You're booked.", { question: TEXT_REMINDER_QUESTION })).toMatchObject({ text: `You're booked. ${TEXT_REMINDER_QUESTION}`, asked: true });
+    expect(toSmsText("You're booked.", { question: TEXT_REMINDER_QUESTION, links: [{ packageName: "Move-in package", url: "https://app.example.test/d/a" }] }).text).toBe(`You're booked. ${TEXT_REMINDER_QUESTION}\n\nMove-in package: https://app.example.test/d/a`);
+    expect(toSmsText("", { question: TEXT_REMINDER_QUESTION }).text).toBe("");
+    expect(toSmsText(`Booked. ${TEXT_REMINDER_QUESTION}`, { question: TEXT_REMINDER_QUESTION }).text).toBe(`Booked. ${TEXT_REMINDER_QUESTION}`);
   });
 });
 

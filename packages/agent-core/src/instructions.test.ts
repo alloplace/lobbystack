@@ -1092,11 +1092,12 @@ describe("a text conversation", () => {
     expect(instructions).toContain("or the caller isn't texting from the number it was booked with");
   });
 
-  it("asks after a booking whether the customer wants texts about their appointments, with the opt-out words, and saves the answer", () => {
+  it("leaves the question after a booking to the writer, and saves the answer", () => {
     const instructions = texting(demoSnapshot, { textConsent: "not_asked" });
     expect(instructions).toContain("Once bookAppointment says the appointment is booked, confirm it in your reply with its day, time and service.");
-    expect(instructions).toContain("\"Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help.\"");
-    expect(instructions).toContain("keep STOP and HELP in English");
+    // The writer adds the question itself, whole, so the model never words it or cuts its STOP and HELP line.
+    expect(instructions).toContain("Don't ask whether they want texts or reminders about their appointments, and don't offer or promise any: where it applies, a question about them is added after your reply by itself.");
+    expect(instructions).not.toContain("Can we text you about your appointments");
     expect(instructions).toContain("Whenever the customer says whether they want texts about their appointments, save their answer with recordTextPreference");
     expect(instructions).not.toContain("Don't offer or promise separate confirmation or reminder texts.");
   });

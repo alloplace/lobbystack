@@ -545,7 +545,8 @@
     "saveFailed": "Nismo mogli da sačuvamo podešavanja. Pokušajte ponovo.",
     "edit": "Izmeni",
     "cancel": "Otkaži",
-    "editField": "Izmeni: {{field}}"
+    "editField": "Izmeni: {{field}}",
+    "loadFailed": "Ovo podešavanje nije moglo da se učita, pa sada ne može da se prikaže ni promeni."
   },
   "loading": {
     "workspace": "Učitavanje radnog prostora…",
