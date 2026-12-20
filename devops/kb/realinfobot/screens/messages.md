@@ -6,7 +6,7 @@ Read and answer texts, website chats and the messages your AI receptionist took 
 - Who can use it: Everyone on the team can read conversations. Owners, admins and schedulers can reply, take over a website chat or a text conversation the receptionist answers, hand it back to the receptionist and select **Translate**. Viewers see the reply box and the chat buttons, but their replies and take-overs are refused. Only owners and admins can archive and restore conversations.
 - Address: https://ca.realinfobot.com/messages
 
-Also known as: inbox, texts, SMS, text messages, website chat, live chat, conversations, reply to customers, take over chat, human handoff, archive conversation, voice messages, callback requests, opt out, unsubscribe, translation, translate messages, AI text replies, answer texts, take over text, resume AI.
+Also known as: inbox, texts, SMS, text messages, website chat, live chat, conversations, reply to customers, take over chat, human handoff, archive conversation, voice messages, callback requests, opt out, unsubscribe, translation, translate messages, AI text replies, answer texts, take over text, resume AI, pictures, photos, MMS, attachments.
 
 ## What the Messages screen is for
 
@@ -26,7 +26,7 @@ When the business has several AI agents, each conversation names its receptionis
 
 ## What you see on the Messages screen (continued)
 
-- **Conversation list**: Each row shows the person's name or, when no name is known, their phone number, the email a website visitor gave, or a label such as **Website visitor** or **Phone caller**. It also shows when the latest message came (the time for today, **Yesterday**, or the date) and the start of that message. A small robot icon marks a website chat, **Closed** marks a website chat that has ended, and **Wants a person** marks a website visitor, or a customer texting, who is waiting for your team. With several AI agents and **All receptionists** chosen, the row also names the receptionist. **Load more** at the bottom shows the next 50 conversations.
+- **Conversation list**: Each row shows the person's name or, when no name is known, their phone number, the email a website visitor gave, or a label such as **Website visitor** or **Phone caller**. It also shows when the latest message came (the time for today, **Yesterday**, or the date) and the start of that message, or **Attachment: Photo** for a text that is only a picture and **Attachment: Document** for one that is only another kind of file. A small robot icon marks a website chat, **Closed** marks a website chat that has ended, and **Wants a person** marks a website visitor, or a customer texting, who is waiting for your team. With several AI agents and **All receptionists** chosen, the row also names the receptionist. **Load more** at the bottom shows the next 50 conversations.
 
 ## What you see on the Messages screen (continued)
 
@@ -39,7 +39,7 @@ When the business has several AI agents, each conversation names its receptionis
 
 ## What you see on the Messages screen (continued)
 
-- **Thread**: The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right, and each reply the receptionist wrote is marked **AI receptionist**. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed or a mobile carrier filtered it. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**.
+- **Thread**: The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right, and each reply the receptionist wrote is marked **AI receptionist**. A picture someone texted shows above their words: select it to open it full size in a new tab. Any other file they texted, such as a contact card or a video, shows as **Download file 1**, **Download file 2** and so on. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed or a mobile carrier filtered it. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**.
 - **Reply box**: At the bottom of an open conversation. Type your reply and select **Send**, the arrow button. The box reads **Reply via SMS...** in a text conversation or a call, and **Reply via Web...** in a website chat. When a reply can't reach the person, the box is turned off and reads **This chat is closed** or **You can't text this contact**.
 
 ## Reply box, on the Messages screen
@@ -133,7 +133,7 @@ At the bottom of an open conversation. The box you see depends on the kind of co
 ## Good to know about the Messages screen (continued)
 
 - On a phone, the list fills the screen. Open a conversation to read it, and use the back arrow to return to the list.
-- After a while, the text of old messages may be cleared, and how long it's kept can depend on your plan. A cleared message reads **[content expired]**, and the conversation stays.
+- After a while, the text of old messages may be cleared, and how long it's kept can depend on your plan. A cleared message reads **[content expired]**, and the conversation stays. The pictures and files someone texted are deleted at the same time as the text's words.
 - Translations are for your team only. The person sees their own words, and your replies reach them as you typed them. The language your team reads is set in **Translate conversations into** on the **AI settings** screen.
 
 ## The reply box says You can't text this contact. Why? (Messages screen)
@@ -159,6 +159,10 @@ Viewers can read conversations but can't take over chats or reply, and a reply f
 ## Why is there no translation under a message? (Messages screen)
 
 The message is already in the language your team reads, or it is too short to tell its language, such as a name or a number. A conversation from before translations started, or a message whose translation didn't arrive within two minutes, shows **Translate** above the thread to owners, admins and schedulers. When **Translate conversations into** is **Off** on the **AI settings** screen, new messages aren't translated, and when **Show translations** is off, translations are hidden.
+
+## A picture someone texted reads This picture can't be shown here. Why? (Messages screen)
+
+The picture couldn't be loaded. It may be larger than 10 MB, the service that keeps the pictures people text may no longer have it, or the connection failed. Reload the page to try again. A picture from a text whose words were cleared doesn't show at all.
 
 ## Why don't I see Archive? (Messages screen)
 

@@ -309,6 +309,26 @@ describe("GET /api/messages?conversationId=", () => {
     expect(mocks.textRepliesOnInTransaction).not.toHaveBeenCalled();
   });
 
+  it("names the type of each picture or file a text came with, never where Twilio keeps it, and none once the text's content expired", async () => {
+    const text = { channel: "sms", messageChannel: "sms", visitorName: null, contactPhone: "+14165550134" };
+    const photo = `ME${"c3".repeat(16)}`;
+    mocks.rows = [
+      row({ ...text, id: "m3", body: "[content expired]", media: [{ sid: `ME${"e5".repeat(16)}`, contentType: "image/png" }], contentExpiresAt: new Date(Date.now() - 1_000) }),
+      row({ ...text, id: "m2", body: "", media: [{ sid: photo, contentType: "image/jpeg" }, { sid: `ME${"d4".repeat(16)}`, contentType: "video/mp4" }], contentExpiresAt: null }),
+      row({ ...text, id: "m1", body: "Is this the right door?", media: null, contentExpiresAt: null }),
+    ];
+
+    const response = await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`));
+    const body = await response.json() as { messages: Array<Record<string, unknown>> };
+
+    expect(body.messages.map(({ id, media }) => ({ id, media }))).toEqual([
+      { id: "m1", media: [] },
+      { id: "m2", media: [{ contentType: "image/jpeg" }, { contentType: "video/mp4" }] },
+      { id: "m3", media: [] },
+    ]);
+    expect(JSON.stringify(body)).not.toContain(photo);
+  });
+
   it("looks for no newer chat while a chat is open, or for a conversation that isn't a website chat", async () => {
     for (const thread of [row({}), row({ channel: "voice", conversationStatus: "closed" })]) {
       mocks.rows = [thread];

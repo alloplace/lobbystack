@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
 
 import { appendMessage, findNewerWidgetChatInTransaction, listConversationsInTransaction, loadSmsReachInTransaction, loadThreadTranslationStateInTransaction, readConversationThreadInTransaction, requestConversationTranslation, setAutomationState, setConversationArchived, textRepliesOnInTransaction, type ConversationChannelFilter } from "@lobbystack/domain";
-import { isUuid, smsFailureReason } from "@lobbystack/shared";
+import { isUuid, smsFailureReason, textMediaList } from "@lobbystack/shared";
 import { asApiResponse, businessIdFromRequest, jsonError, readJson, withOperatorTransaction } from "@/lib/api-helpers";
 import { createDomainContext } from "@/lib/domain-context";
 import { receptionistIdFromRequest } from "@/lib/receptionist-filter";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * The pictures and files a text came with, by type only: Messages shows each
+ * through GET /api/messages/{messageId}/media/{index}, so where Twilio keeps
+ * them stays on the server. None once the text's content expired.
+ */
+function textMediaTypes(media: unknown, contentExpiresAt: Date | null): Array<{ contentType: string }> {
+  if (contentExpiresAt && contentExpiresAt.getTime() <= Date.now()) return [];
+  return textMediaList(media).map(({ contentType }) => ({ contentType }));
+}
 
 /**
  * Without conversationId: one row per conversation (its latest message), newest first, paged, leaving out archived
@@ -17,7 +27,8 @@ export const dynamic = "force-dynamic";
  * Each message carries its translation and whether one is on its way, and translation says the business's
  * language and whether Translate is worth offering (docs/features/translations.md). textReplies says whether the
  * receptionist answers a text conversation now, both switches on (docs/roadmap/sms-ai-replies.md), so Messages
- * offers Take over and Resume AI there.
+ * offers Take over and Resume AI there. Each text names the types of the pictures and files it came with (media),
+ * and each conversation in the list the type of its latest message's first file (mediaType), or null.
  */
 export async function GET(request: Request) {
   try {
@@ -33,7 +44,7 @@ export async function GET(request: Request) {
         const smsReach = conversation && conversation.channel !== "web_chat" ? await loadSmsReachInTransaction(tx, { businessId, conversationId }) : null;
         const translation = await loadThreadTranslationStateInTransaction(tx, { businessId, messages: thread });
         return {
-          messages: thread.map(({ providerStatus, contentExpiresAt: _expiresAt, ...message }) => ({ ...message, failureReason: message.status === "failed" || message.status === "undelivered" ? smsFailureReason(providerStatus) : null, translationPending: translation.translating.has(message.id) })),
+          messages: thread.map(({ providerStatus, contentExpiresAt, media, ...message }) => ({ ...message, media: textMediaTypes(media, contentExpiresAt), failureReason: message.status === "failed" || message.status === "undelivered" ? smsFailureReason(providerStatus) : null, translationPending: translation.translating.has(message.id) })),
           newerConversationId: closedChat ? await findNewerWidgetChatInTransaction(tx, { businessId, conversationId }) : null,
           smsReplyHold: smsReach && !smsReach.ok ? smsReach.reason : null,
           textReplies: conversation?.channel === "sms" && await textRepliesOnInTransaction(tx, { businessId, conversationId }),

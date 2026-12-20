@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { contacts, conversationSessions, conversations, enqueueOutbox, messages, providerEvents, smsConsentEvents, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
-import { brandLinks, contactEmailFor, deliveryProviderStatus, failedSmsProviderStatus, isTerminalTwilioMessageStatus, mapTwilioStatusToMessageStatus, normalizeTwilioMessageStatus, shouldApplyMessageStatusTransition, smsFailureReason, type SmsFailure, type SmsHoldReason } from "@lobbystack/shared";
+import { brandLinks, contactEmailFor, deliveryProviderStatus, failedSmsProviderStatus, isTerminalTwilioMessageStatus, mapTwilioStatusToMessageStatus, normalizeTwilioMessageStatus, shouldApplyMessageStatusTransition, smsFailureReason, type SmsFailure, type SmsHoldReason, type TextMedia } from "@lobbystack/shared";
 
 import { deploymentAppName } from "./branding";
 import { findOrCreateContactByPhone, setContactBlockInTransaction } from "./contacts";
@@ -189,6 +189,8 @@ export async function receiveInboundSms(
   context: DomainContext,
   input: {
     businessId: string; providerMessageId: string; from: string; to: string; body: string; payload: Record<string, unknown>;
+    /** The pictures and files it came with, by their SIDs at Twilio (twilioInboundMedia), which Messages shows. */
+    media?: ReadonlyArray<TextMedia>;
     /** The deployment's AI_TEXT_REPLIES_ENABLED: with it on, a text the business answers queues the reply job instead of the alert. */
     textReplies?: boolean;
   },
@@ -223,7 +225,7 @@ export async function receiveInboundSms(
     if (!session) throw new Error("Inbound SMS session could not be created.");
     const retentionPlan = isContentRetentionEnabled() ? await resolveBusinessBillingPlan(tx, input.businessId) : null;
     const contentExpiresAt = retentionPlan ? contentExpiryForPlan(retentionPlan, "messages") : null;
-    const [message] = await tx.insert(messages).values({ businessId: input.businessId, conversationId: conversation.id, conversationSessionId: session.id, direction: "inbound", channel: "sms", body: input.body, contentExpiresAt, providerMessageId: input.providerMessageId, status: "received" }).onConflictDoNothing({ target: messages.providerMessageId }).returning({ id: messages.id });
+    const [message] = await tx.insert(messages).values({ businessId: input.businessId, conversationId: conversation.id, conversationSessionId: session.id, direction: "inbound", channel: "sms", body: input.body, media: input.media?.length ? input.media.map(({ sid, contentType }) => ({ sid, contentType })) : null, contentExpiresAt, providerMessageId: input.providerMessageId, status: "received" }).onConflictDoNothing({ target: messages.providerMessageId }).returning({ id: messages.id });
     if (!message) {
       const existing = (await tx.select({ id: messages.id }).from(messages).where(and(eq(messages.businessId, input.businessId), eq(messages.providerMessageId, input.providerMessageId))).limit(1))[0];
       if (!existing) throw new Error("Inbound SMS message could not be persisted.");

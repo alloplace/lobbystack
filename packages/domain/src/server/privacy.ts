@@ -8,6 +8,7 @@ import { isContentRetentionEnabled } from "./contentRetentionPolicy";
 import { deleteExpiredEntryLinkScansInTransaction } from "./entryLinks";
 import { deleteExpiredInfoPackageDeliveriesInTransaction, stopStaleInfoPackageDeliveriesInTransaction } from "./infoPackages/deliveries";
 import { deleteExpiredSurveyResponsesInTransaction } from "./surveys/surveyRetention";
+import { queueExpiredTextMediaDeletionInTransaction } from "./textMedia";
 
 export async function runPrivacyRetentionSweep(
   context: DomainContext,
@@ -20,6 +21,8 @@ export async function runPrivacyRetentionSweep(
       .set({ title: EXPIRED_FOLLOW_UP_TITLE, body: EXPIRED_FOLLOW_UP_BODY, metadata: null, contentRetentionStatus: "scrubbed", updatedAt: now })
       .where(and(eq(inboxItems.businessId, input.businessId), eq(inboxItems.contentRetentionStatus, "active"), isNotNull(inboxItems.contentExpiresAt), lt(inboxItems.contentExpiresAt, now)))
       .returning({ id: inboxItems.id });
+    // Twilio keeps its own copy of a text's pictures and files: ask it to delete them before the text forgets their SIDs.
+    if (contentRetentionEnabled) await queueExpiredTextMediaDeletionInTransaction(tx, { businessId: input.businessId, now });
     // A translation says what the body said, so it goes with it.
     const scrubbedMessages = !contentRetentionEnabled ? [] : await tx.update(messages)
       .set({ body: "[content expired]", media: null, translation: null, contentExpiresAt: null, updatedAt: now })

@@ -18,6 +18,7 @@ export * from "./externalLinks";
 export * from "./surveys";
 export * from "./infoPackages";
 export * from "./textReplies";
+export * from "./textMedia";
 export { csvCell, csvDocument, type CsvCell } from "./csv";
 export * from "./branding";
 export * from "./brandLinks";

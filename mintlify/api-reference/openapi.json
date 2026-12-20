@@ -34377,7 +34377,24 @@
           },
           "body": {
             "type": "string",
-            "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them."
+            "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture."
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "content_type": {
+                  "type": "string",
+                  "description": "The file's type, such as image/jpeg, as Twilio gave it; application/octet-stream when it gave none."
+                }
+              },
+              "required": [
+                "content_type"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The pictures and files the customer's text came with, in order, up to 10: their types only. The team sees them in Messages; the API doesn't serve them. Empty for a text without any, for the business's texts, and once the business's plan no longer keeps the text's content."
           },
           "status": {
             "type": "string",
@@ -34407,6 +34424,7 @@
           "direction",
           "sent_by",
           "body",
+          "media",
           "status",
           "created_at"
         ],
@@ -41999,7 +42017,24 @@
               },
               "body": {
                 "type": "string",
-                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them."
+                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture."
+              },
+              "media": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "content_type": {
+                      "type": "string",
+                      "description": "The file's type, such as image/jpeg, as Twilio gave it; application/octet-stream when it gave none."
+                    }
+                  },
+                  "required": [
+                    "content_type"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The pictures and files the customer's text came with, in order, up to 10: their types only. The team sees them in Messages; the API doesn't serve them. Empty for a text without any, for the business's texts, and once the business's plan no longer keeps the text's content."
               },
               "status": {
                 "type": "string",
@@ -42029,6 +42064,7 @@
               "direction",
               "sent_by",
               "body",
+              "media",
               "status",
               "created_at"
             ],
@@ -42130,7 +42166,24 @@
               },
               "body": {
                 "type": "string",
-                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them."
+                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture."
+              },
+              "media": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "content_type": {
+                      "type": "string",
+                      "description": "The file's type, such as image/jpeg, as Twilio gave it; application/octet-stream when it gave none."
+                    }
+                  },
+                  "required": [
+                    "content_type"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The pictures and files the customer's text came with, in order, up to 10: their types only. The team sees them in Messages; the API doesn't serve them. Empty for a text without any, for the business's texts, and once the business's plan no longer keeps the text's content."
               },
               "status": {
                 "type": "string",
@@ -42160,6 +42213,7 @@
               "direction",
               "sent_by",
               "body",
+              "media",
               "status",
               "created_at"
             ],

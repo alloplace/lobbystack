@@ -7,6 +7,7 @@ import type { JobExecution, JobResult, WorkerDependencies } from "./handlers";
 import { runInfoPackageSendJob } from "./infoPackageSend";
 import { runSurveyCohortSortJob } from "./surveyCohortSort";
 import { runSurveyFillJob } from "./surveyFill";
+import { runTextMediaDeletionJob } from "./textMediaDeletion";
 import { runTextReplyJob } from "./textReplies";
 
 // The jobs whose whole handler is a module of its own, by job type.
@@ -42,4 +43,5 @@ export const jobModules = {
   "survey.sortCohorts": runSurveyCohortSortJob,
   "package.send": runInfoPackageSendJob,
   "sms.answer": runTextReplyJob,
+  "sms.deleteMedia": runTextMediaDeletionJob,
 } as const satisfies Partial<Record<JobType, JobModule>>;

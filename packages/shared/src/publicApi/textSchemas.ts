@@ -27,7 +27,10 @@ export const apiTextSchema = z.object({
   receptionist_id: id.describe("The receptionist the conversation belongs to: the one whose number was texted, or the default receptionist."),
   direction: z.enum(["inbound", "outbound"]).describe("inbound: the customer texted the business. outbound: the business texted the customer."),
   sent_by: z.enum(TEXT_SENDERS).describe("customer: an inbound text. receptionist: a reply the AI receptionist wrote, where it answers texts. team: a reply someone on the team sent from Messages. automatic: a fixed reply, such as the confirmation of STOP or the answer to HELP."),
-  body: z.string().describe(`The words of the text. ${EXPIRED_TEXT_BODY} once the business's plan no longer keeps them.`),
+  body: z.string().describe(`The words of the text. ${EXPIRED_TEXT_BODY} once the business's plan no longer keeps them. Empty for a text of only a picture.`),
+  media: z.array(z.object({
+    content_type: z.string().describe("The file's type, such as image/jpeg, as Twilio gave it; application/octet-stream when it gave none."),
+  })).describe("The pictures and files the customer's text came with, in order, up to 10: their types only. The team sees them in Messages; the API doesn't serve them. Empty for a text without any, for the business's texts, and once the business's plan no longer keeps the text's content."),
   status: z.enum(TEXT_STATUSES).describe("received for an inbound text. For an outbound one: queued and sending while it waits to go out, sent once Twilio took it, then delivered, or undelivered when the phone never got it; failed when it never went out, such as for a contact who texted STOP."),
   created_at: timestamp,
 }).describe("One text between a customer and the business.");

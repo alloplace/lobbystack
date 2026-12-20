@@ -65,9 +65,9 @@ async function seed(tx: DatabaseTransaction, subscribed: readonly WebhookEventTy
   return {
     businessId, owner, number, caller,
     /** A customer's text, as Twilio's webhook hands it on. */
-    async text(from: string, body: string, providerMessageId = providerId()) {
+    async text(from: string, body: string, providerMessageId = providerId(), media: Array<{ sid: string; contentType: string }> = []) {
       await asWorker(tx);
-      return await receiveInboundSms({ db }, { businessId, providerMessageId, from, to: number, body, payload: {} });
+      return await receiveInboundSms({ db }, { businessId, providerMessageId, from, to: number, body, media, payload: {} });
     },
     /** A text to the customer waiting to go out: the receptionist's reply, the team's, or a fixed reply. */
     async queued(conversationId: string, sentBy: "receptionist" | "team" | "automatic", body: string) {
@@ -133,11 +133,29 @@ describe.skipIf(!client)("texts in the v1 API and its webhooks", () => {
         direction: "inbound",
         sent_by: "customer",
         body: "Are you open Saturday?",
+        media: [],
         status: "received",
         created_at: expect.any(String),
       });
       // The other business has an endpoint, but not for texts.
       expect(await quiet.events()).toEqual([]);
+    });
+  });
+
+  it("names the type of each picture or file a customer's text came with, until the text's content expires", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seed(tx, ["text.received"]);
+      const media = (seed: string) => `ME${seed.repeat(16)}`;
+      const received = await maple.text(torontoNumber(), "", providerId(), [{ sid: media("c3"), contentType: "image/jpeg" }, { sid: media("d4"), contentType: "video/mp4" }]);
+      const files = [{ content_type: "image/jpeg" }, { content_type: "video/mp4" }];
+      expect((await maple.get(received.messageId!)).media).toEqual(files);
+      const [event] = await maple.events();
+      expect(apiWebhookEventSchemas["text.received"].parse(event!.payload).data).toMatchObject({ body: "", media: files });
+      // The API says which files came, not where they are: their SIDs stay out of it.
+      expect(JSON.stringify(event!.payload)).not.toContain(media("c3"));
+      await asOwner(tx);
+      await tx.update(messages).set({ contentExpiresAt: new Date(Date.now() - 1_000) }).where(eq(messages.id, received.messageId!));
+      expect(await maple.get(received.messageId!)).toMatchObject({ body: EXPIRED_TEXT_BODY, media: [] });
     });
   });
 
