@@ -27,6 +27,9 @@
     "label": "Contactar con {{name}}",
     "call": "Llamar al {{phone}}",
     "callNow": "Llamar",
+    "text": "Enviar un SMS",
+    "textTo": "Enviar un SMS al {{phone}}",
+    "textCode": "Enviar {{code}} por SMS al {{phone}}",
     "directions": "Cómo llegar",
     "website": "Sitio web",
     "share": "Compartir",
@@ -105,6 +108,7 @@
   },
   "footer": {
     "disclosure": "Las llamadas y los chats de {{name}} los atiende una recepcionista con IA.",
+    "disclosureTexts": "Las llamadas, los chats y los SMS de {{name}} los atiende una recepcionista con IA.",
     "personAnyTime": "Puede pedir hablar con una persona en cualquier momento.",
     "personDuringHours": "Puede pedir hablar con una persona durante el horario de atención.",
     "answeredBy": "Atendido por",

@@ -270,6 +270,7 @@
       "description": "Odeljak bez sadržaja ostaje skriven.",
       "phone": "Broj telefona",
       "phoneHint": "Broj na koji pozivaoci dobijaju Vašeg recepcionera.",
+      "phoneTextHint": "Broj na koji pozivaoci dobijaju Vašeg recepcionera. Dok odgovara na SMS poruke, stranica ima i dugme za slanje SMS-a na {{number}}.",
       "hours": "Radno vreme",
       "hoursHint": "Uz podatak da li ste trenutno otvoreni.",
       "editHours": "Izmeni radno vreme",

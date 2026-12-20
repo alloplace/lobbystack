@@ -270,6 +270,7 @@
       "description": "A section with nothing to show stays hidden.",
       "phone": "Phone number",
       "phoneHint": "The number callers reach your receptionist on.",
+      "phoneTextHint": "The number callers reach your receptionist on. While it answers texts, the page also has a button to text it at {{number}}.",
       "hours": "Opening hours",
       "hoursHint": "With whether you're open now.",
       "editHours": "Edit hours",

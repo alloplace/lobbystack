@@ -27,6 +27,9 @@
     "label": "Contact {{name}}",
     "call": "Call {{phone}}",
     "callNow": "Call now",
+    "text": "Send a text",
+    "textTo": "Text {{phone}}",
+    "textCode": "Text {{code}} to {{phone}}",
     "directions": "Directions",
     "website": "Website",
     "share": "Share",
@@ -105,6 +108,7 @@
   },
   "footer": {
     "disclosure": "{{name}}'s calls and chats are answered by an AI receptionist.",
+    "disclosureTexts": "{{name}}'s calls, chats and texts are answered by an AI receptionist.",
     "personAnyTime": "Ask for a person at any time.",
     "personDuringHours": "Ask for a person during opening hours.",
     "answeredBy": "Answered by",
