@@ -118,10 +118,13 @@ describe.skipIf(!client)("Answer texts in the v1 API", () => {
       expect(await api(tx, (context) => getTextReplySettingsForApi(context, caller))).toMatchObject({ mode: "always", canadian_number: false });
       expect(await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { mode: "always" }))).toMatchObject({ mode: "always", canadian_number: false, kept_with_team: 0 });
       expect(await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { mode: "off" }))).toMatchObject({ mode: "off", canadian_number: false, kept_with_team: 0 });
-      expect((await audits(tx, maple)).map((row) => row.payload)).toEqual([
+      // Both rows share the test transaction's time, so their order is the database's to pick.
+      const changes = (await audits(tx, maple)).map((row) => row.payload);
+      expect(changes).toHaveLength(2);
+      expect(changes).toEqual(expect.arrayContaining([
         { mode: "always", previous: "off", actor: "api_key", apiKeyId: caller.apiKeyId },
         { mode: "off", previous: "always", actor: "api_key", apiKeyId: caller.apiKeyId },
-      ]);
+      ]));
     });
   });
 });
@@ -144,10 +147,13 @@ describe.skipIf(!client)("each receptionist's texts in the v1 API", () => {
       const on = await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { mode: "always", receptionists: [{ receptionist_id: maple.leasingId, answers: true }] }));
       expect(on).toEqual({ mode: "always", canadian_number: true, receptionists: everyoneAnswers(maple), kept_with_team: 1 });
       expect((await tx.select({ state: conversations.automationState }).from(conversations).where(eq(conversations.id, conversationId)))[0]?.state).toBe("human_handoff");
-      expect(await receptionistAudits(tx, maple)).toEqual([
+      // Both rows share the test transaction's time, so their order is the database's to pick.
+      const switches = await receptionistAudits(tx, maple);
+      expect(switches).toHaveLength(2);
+      expect(switches).toEqual(expect.arrayContaining([
         { entityId: maple.leasingId, payload: { answers: false, previous: true, actor: "api_key", apiKeyId: caller.apiKeyId } },
         { entityId: maple.leasingId, payload: { answers: true, previous: false, keptWithTeam: 1, actor: "api_key", apiKeyId: caller.apiKeyId } },
-      ]);
+      ]));
       expect(await audits(tx, maple)).toHaveLength(1);
     });
   });

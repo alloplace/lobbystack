@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { auditLogs, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, receptionistProfiles, textReplyReceptionists, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
@@ -112,11 +112,13 @@ describe.skipIf(!client)("Answer texts for each receptionist", () => {
       expect(await shop.switchReceptionist(shop.kitsilanoId, true)).toEqual({ ok: true, answers: true, keptWithTeam: 0 });
       await asOwner(tx);
       expect(await tx.select({ answers: textReplyReceptionists.answers, updatedByUserId: textReplyReceptionists.updatedByUserId }).from(textReplyReceptionists).where(eq(textReplyReceptionists.businessId, shop.businessId))).toEqual([{ answers: true, updatedByUserId: shop.owner }]);
-      const audit = await tx.select({ actorUserId: auditLogs.actorUserId, entityType: auditLogs.entityType, entityId: auditLogs.entityId, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, shop.businessId), eq(auditLogs.eventType, "text_reply_settings.receptionist_updated"))).orderBy(asc(auditLogs.createdAt));
-      expect(audit).toEqual([
+      // Both rows share the test transaction's time, so their order is the database's to pick.
+      const audit = await tx.select({ actorUserId: auditLogs.actorUserId, entityType: auditLogs.entityType, entityId: auditLogs.entityId, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, shop.businessId), eq(auditLogs.eventType, "text_reply_settings.receptionist_updated")));
+      expect(audit).toHaveLength(2);
+      expect(audit).toEqual(expect.arrayContaining([
         { actorUserId: shop.owner, entityType: "receptionist", entityId: shop.kitsilanoId, payload: { answers: false, previous: true } },
         { actorUserId: shop.owner, entityType: "receptionist", entityId: shop.kitsilanoId, payload: { answers: true, previous: false } },
-      ]);
+      ]));
     });
   });
 
@@ -155,8 +157,10 @@ describe.skipIf(!client)("Answer texts for each receptionist", () => {
       expect(await shop.switchReceptionist(shop.kitsilanoId, true)).toEqual({ ok: true, answers: true, keptWithTeam: 1 });
       expect([await shop.state(recent), await shop.state(older), await shop.state(defaults)]).toEqual(["human_handoff", "ai_active", "ai_active"]);
       await asOwner(tx);
-      const [audit] = await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, shop.businessId), eq(auditLogs.eventType, "text_reply_settings.receptionist_updated"))).orderBy(sql`${auditLogs.createdAt} desc`).limit(1);
-      expect(audit?.payload).toEqual({ answers: true, previous: false, keptWithTeam: 1 });
+      // The switch off and back on share the test transaction's time: tell them apart by what they say.
+      const audits = await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, shop.businessId), eq(auditLogs.eventType, "text_reply_settings.receptionist_updated")));
+      expect(audits.map((audit) => audit.payload)).toHaveLength(2);
+      expect(audits.map((audit) => audit.payload)).toEqual(expect.arrayContaining([{ answers: false, previous: true }, { answers: true, previous: false, keptWithTeam: 1 }]));
     });
   });
 
