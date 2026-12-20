@@ -266,6 +266,10 @@ Ranked by the review of 2026-11-23 for what each buys for its effort. The first 
 - Two prepaid pack gaps: a Polar checkout's expiry, which LobbyStack takes to be an hour (`PACK_CHECKOUT_PAGE_MS`), and a pack paid on a page opened before an operator gave the business a managed plan, which waits unused while that plan lasts ([prepaid packs](../features/prepaid-packs.md#know-what-isnt-built-or-tried)).
 - Taking back the dashboard's writes to `billing_packs` and `billing_pack_draws`, which `0148` granted and the dashboard never uses, once no deployment can roll back below `0149` ([data model](../billing/data-model.md#know-the-migrations)).
 - Google Calendar's answer to an expired or wrong client secret: `packages/providers/src/google/calendar.ts` takes Google's `invalid_client` as a grant gone, so every connection asks its owner to connect again, which can't help until the deployment has a working secret. Outlook stopped doing so on `develop/calendars` ([the calendar review](../reviews/calendar-integrations-2026-12-09.md#know-what-is-left)).
+- A mailing address field outside packages for appointment texts, with a note under the address fields that appointment texts show the address. Until it ships, a business that saved no mailing address under **Autoresponders** sends its page's address, published or not, as the maintainer chose on 2026-12-20 ([SMS](../features/sms.md#put-the-address-and-phone-in-appointment-texts)).
+- A queue of its own for the replies to texts, `sms.answer`, before many businesses answer texts: it shares the worker's default queue, 8 jobs at a time on each worker copy, with live updates and alerts, and holds its slot while the model writes, up to 45 s ([review before production](../reviews/develop-r3-production-2026-12-20.md#know-the-background-work)).
+- Pruning `text_reply_runs`, which keeps a row for each text the reply job looked at and is never cleaned up. The caps count only the last day, but the loop guard reads back to its last stop and the job reads the runs of a conversation's latest texts, so a pruning job keeps those ([code review of `develop/sms`](../reviews/sms-replies-code-review-2026-12-20.md#know-the-concerns)).
+- A faster **Messages** list for a business with tens of thousands of conversations: 1.3 s at 60,000, against 14 ms for a typical business, because the query looks up every conversation's latest message before it sorts ([review before production](../reviews/develop-r3-production-2026-12-20.md#know-what-was-slow-before)).
 
 ### Write these in the docs
 
@@ -291,6 +295,7 @@ What each triage closed, and each pull request that finished an item, grouped by
 
 | Item | Why it's closed |
 | --- | --- |
+| Should appointment texts take the business page's address while the page is unpublished? | The maintainer chose on 2026-12-20, after the [review before production](../reviews/develop-r3-production-2026-12-20.md#know-the-design-decisions), to keep it, since Canada's anti-spam law asks for a mailing address, and to add a mailing address field outside packages later ([build these when they're needed](#build-these-when-theyre-needed)). |
 | Should appointment texts name the business's mailing address, for Canada's anti-spam law? | The maintainer chose the address and phone on 2026-12-20, and fork PR #363, on `develop/sms`, puts them before the opt-out line of every appointment text ([SMS](../features/sms.md#put-the-address-and-phone-in-appointment-texts)). A lawyer should still confirm the reading. |
 
 ### Closed on 2026-12-19
