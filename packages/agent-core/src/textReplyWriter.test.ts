@@ -87,6 +87,22 @@ describe("writeTextReply", () => {
     expect(said.outcome).toMatchObject({ kind: "reply", sms: { text: "Hi, I'm Maple Family Clinic's AI assistant. We're open until 5.", labeled: false } });
   });
 
+  it("puts the label in the reply's language, else the customer's, else the business's", async () => {
+    const french = { ...snapshot, defaultLocale: "fr" as const };
+    // A French reply to a French text, for a business set up in English: the label in French too.
+    const inFrench = await writeTextReply(scriptedModel([reply("Oui, nous sommes ouverts samedi de 9 h à 13 h.")]).model, input({ history: [{ role: "user", content: "Bonjour, êtes-vous ouverts samedi?" }] }));
+    expect(inFrench.outcome).toMatchObject({ kind: "reply", sms: { text: "Assistant IA de Maple Family Clinic : Oui, nous sommes ouverts samedi de 9 h à 13 h.", labeled: true } });
+    // An English reply for a business set up in French: the label in English.
+    const inEnglish = await writeTextReply(scriptedModel([reply("Yes, we're open Saturday from 9 to 1.")]).model, input({ context: { ...input().context, snapshot: french }, history: [{ role: "user", content: "Are you open on Saturday?" }] }));
+    expect(inEnglish.outcome).toMatchObject({ kind: "reply", sms: { text: "Maple Family Clinic's AI assistant: Yes, we're open Saturday from 9 to 1.", labeled: true } });
+    // A reply too short to tell: the customer's texts since the last reply decide.
+    const short = await writeTextReply(scriptedModel([reply("9 h à 13 h.")]).model, input({ history: [{ role: "assistant", content: "Hello! How can I help?" }, { role: "user", content: "Est-ce que vous êtes ouverts le samedi?" }] }));
+    expect(short.outcome).toMatchObject({ kind: "reply", sms: { text: "Assistant IA de Maple Family Clinic : 9 h à 13 h.", labeled: true } });
+    // Neither tells: the business's language, as before.
+    const neither = await writeTextReply(scriptedModel([reply("9 h - 13 h")]).model, input({ context: { ...input().context, snapshot: french }, history: [{ role: "user", content: "Samedi?" }] }));
+    expect(neither.outcome).toMatchObject({ kind: "reply", sms: { text: "Assistant IA de Maple Family Clinic : 9 h - 13 h", labeled: true } });
+  });
+
   it("opts the customer out instead of replying when they ask, with the confirmation in their language", async () => {
     const { model } = scriptedModel([toolCall("optOutOfTexts", { language: "fr" }), reply("C'est noté.")]);
     const writing = await writeTextReply(model, input({ history: [{ role: "user", content: "Arrêtez de m'écrire, s'il vous plaît" }] }));

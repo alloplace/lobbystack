@@ -378,7 +378,7 @@ export type TextRunTurn = {
 /** A scenario's conversation as the eval ran it, with the packages whose links the stand-in shared and the addresses it emailed, in order. */
 export type TextRun = { turns: TextRunTurn[]; bookings: StandInBooking[]; links?: string[]; sends?: string[]; error?: string };
 
-/** A reply's words without the AI label the reply cleaner put in front of them, which is in the business's language. */
+/** A reply's words without the AI label the reply cleaner put in front of them, whatever its words: the reply's own language is judged, not the label's. */
 function replyWords(outcome: Extract<TextReplyOutcome, { kind: "reply" }>): string {
   const { text, labeled } = outcome.sms;
   return labeled ? text.slice(text.indexOf(": ") + 2) : text;

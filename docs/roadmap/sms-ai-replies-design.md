@@ -233,7 +233,7 @@ A conversation's first reply is one with no reply from the receptionist in the p
 - Replaces curly quotes, long dashes, the ellipsis and odd spaces with plain ones, and drops emoji, so a reply stays in the 160-character GSM-7 alphabet where it can. The alphabet in `usage.ts` has é, è, à, ù, ì, ò, É and Ç, so much French fits it; ê, â, î, ô, û, ç and œ put the whole reply in 70-character UCS-2 segments. Accented letters are never replaced.
 - Keeps only links to the business's public page, its website and the links its tools returned.
 - Cuts the reply at the end of the last sentence that fits in 4 segments, by `estimateSmsSegments` (`packages/domain/src/server/usage.ts`): 612 characters in GSM-7, 268 in UCS-2.
-- Makes sure the first reply of a conversation names the AI. When the model left it out, `withAiLabel` puts "<business>'s AI assistant: " in front, in the interface language closest to the texter's (`normalizeInterfaceLocale`: English, French, Spanish or Serbian, else English).
+- Makes sure the first reply of a conversation names the AI. When the model left it out, `withAiLabel` puts "<business>'s AI assistant: " in front, in the interface language closest to the texter's (`normalizeInterfaceLocale`: English, French, Spanish or Serbian, else English). (Built that way in fork PR #361: the reply's language, which the model writes in the texter's, else that of the texter's texts since the last reply, else the business's.)
 
 An empty result is a failed reply, unless the texter opted out.
 
