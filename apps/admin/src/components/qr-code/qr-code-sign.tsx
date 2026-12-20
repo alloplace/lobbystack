@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { Trans } from "react-i18next";
 
 import type { QrCodeDrawing } from "@/lib/qr-code";
-import { layoutHeadline, type HeadlineLayout, type MeasureText } from "@/lib/qr-code-headline";
+import { layoutHeadline, layoutLine, type HeadlineLayout, type MeasureText } from "@/lib/qr-code-headline";
 
 import { QrCodeGraphic } from "./qr-code-graphic";
 
@@ -107,6 +107,12 @@ export type QrSignContent = {
   message: string;
   /** The call to scan, such as "Scan to chat with us". */
   scanLine: string;
+  /**
+   * The invitation to text the business's number, such as "Or text K7M3QX to
+   * (604) 555-0100", printed under the call to scan; none unless the owner
+   * chose it. A no-break space keeps the number in one piece.
+   */
+  textLine?: string | undefined;
   url: string;
   drawing: QrCodeDrawing;
   appName: string;
@@ -127,6 +133,8 @@ export type QrSignMeasures = {
   heavy: MeasureText;
   /** Geist at 500, untracked. */
   regular: MeasureText;
+  /** Geist at 700, untracked. */
+  bold: MeasureText;
 };
 
 // A little room for the difference between measuring and printing.
@@ -136,8 +144,23 @@ function fit(text: string, box: Fit, width: number, measure: MeasureText): Headl
   return layoutHeadline(text, { width: width * FIT_MARGIN, height: box.lines * box.max * box.lineHeight, lineHeight: box.lineHeight, maxFontSize: box.max, minFontSize: box.min }, measure);
 }
 
+/**
+ * The invitation to text, on one line at the address's size or smaller, down
+ * to three quarters of it and never under 9 pixels; wrapped at the smallest
+ * size only when even that can't hold it.
+ */
+function fitTextLine(text: string | undefined, url: Text, width: number, measure: MeasureText): HeadlineLayout | null {
+  if (!text) return null;
+  return layoutLine(text, { width: width * FIT_MARGIN, maxFontSize: url.size, minFontSize: Math.min(url.size, Math.max(9, Math.round(url.size * 0.75))) }, measure);
+}
+
 function Lines({ layout }: { layout: HeadlineLayout }) {
   return layout.lines.map((line, index) => <span key={index} style={{ display: "block", whiteSpace: "nowrap" }}>{line}</span>);
+}
+
+/** The invitation to text, bold in the sign's ink, its lines as spaced as the address's. */
+function TextLine({ layout, url, color, margin }: { layout: HeadlineLayout; url: Text; color: string; margin: string | number }) {
+  return <p style={{ margin, fontSize: layout.fontSize, lineHeight: url.lineHeight / url.size, fontWeight: 700, color }}><Lines layout={layout} /></p>;
 }
 
 function Address({ url }: { url: string }) {
@@ -184,24 +207,38 @@ function Code({ content, size, radius, brackets, color }: { content: QrSignConte
   );
 }
 
-function CardSign({ content, tokens, headline, dark }: { content: QrSignContent; tokens: CardTokens; headline: HeadlineLayout; dark: boolean }) {
+/**
+ * A card's room between two of its parts: the card's free room, shared evenly
+ * among them, but never less than `least`. Next to the code that is how far its
+ * brackets reach past it, so a crowded card, such as one inviting texts, takes
+ * the room above its sign-off before it would let a bracket touch the words.
+ */
+function Room({ least }: { least: number }) {
+  return <div aria-hidden="true" style={{ flex: "1 1 0", minHeight: least }} />;
+}
+
+function CardSign({ content, tokens, headline, textLine, dark }: { content: QrSignContent; tokens: CardTokens; headline: HeadlineLayout; textLine: HeadlineLayout | null; dark: boolean }) {
   const ink = dark ? "#FFFFFF" : "#000000";
   const fine = dark ? FINE_ON_BLACK : "#000000";
   const [top, side, bottom] = tokens.padding;
   return (
     <div style={{ boxSizing: "border-box", padding: tokens.inset, minWidth: 0, minHeight: 0 }}>
-      <div style={{ height: "100%", boxSizing: "border-box", background: dark ? "#000000" : YELLOW, borderRadius: tokens.radius, padding: `${top}px ${side}px ${bottom}px`, display: "flex", flexDirection: "column", justifyContent: "space-between", color: ink }}>
+      <div style={{ height: "100%", boxSizing: "border-box", background: dark ? "#000000" : YELLOW, borderRadius: tokens.radius, padding: `${top}px ${side}px ${bottom}px`, display: "flex", flexDirection: "column", color: ink }}>
         <div style={{ display: "flex", flexDirection: "column", gap: tokens.nameGap }}>
           <p style={{ margin: 0, fontSize: tokens.name.size, lineHeight: `${tokens.name.lineHeight}px`, fontWeight: 700, letterSpacing: "-0.01em", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{content.businessName}</p>
           <p style={{ margin: 0, height: tokens.headline.lines * tokens.headline.max * tokens.headline.lineHeight, fontSize: headline.fontSize, lineHeight: tokens.headline.lineHeight, fontWeight: 780, letterSpacing: "-0.035em" }}><Lines layout={headline} /></p>
         </div>
+        <Room least={tokens.brackets.offset} />
         <div style={{ alignSelf: "center" }}>
           <Code brackets={tokens.brackets} color={dark ? YELLOW : "#000000"} content={content} radius={tokens.codeRadius} size={tokens.code} />
         </div>
+        <Room least={tokens.brackets.offset} />
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: tokens.scanGap, textAlign: "center" }}>
           <p style={{ margin: 0, fontSize: tokens.scan.size, lineHeight: `${tokens.scan.lineHeight}px`, fontWeight: 720, letterSpacing: "-0.02em" }}>{content.scanLine}</p>
+          {textLine ? <TextLine color={ink} layout={textLine} margin={0} url={tokens.url} /> : null}
           <p dir="ltr" style={{ margin: 0, fontSize: tokens.url.size, lineHeight: `${tokens.url.lineHeight}px`, fontWeight: 500, color: fine }}><Address url={content.url} /></p>
         </div>
+        <Room least={0} />
         <p style={{ margin: 0, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: tokens.footer.gap, fontSize: tokens.footer.size, lineHeight: `${tokens.footer.lineHeight}px`, fontWeight: 500, color: fine }}>
           <SignOff content={content} dark={dark} footer={tokens.footer} />
         </p>
@@ -210,17 +247,19 @@ function CardSign({ content, tokens, headline, dark }: { content: QrSignContent;
   );
 }
 
-function DeskSign({ content, tokens, name, message }: { content: QrSignContent; tokens: DeskTokens; name: HeadlineLayout; message: HeadlineLayout }) {
+function DeskSign({ content, tokens, name, message, textLine }: { content: QrSignContent; tokens: DeskTokens; name: HeadlineLayout; message: HeadlineLayout; textLine: HeadlineLayout | null }) {
   const [top, side, bottom] = tokens.padding;
   const [footerY, footerX] = tokens.footer.padding;
   return (
     <div style={{ boxSizing: "border-box", padding: `${top}px ${side}px ${bottom}px`, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", background: "#FFFFFF", color: "#000000" }}>
       <p style={{ margin: 0, height: tokens.name.lines * tokens.name.max * tokens.name.lineHeight, fontSize: name.fontSize, lineHeight: tokens.name.lineHeight, fontWeight: 780, letterSpacing: "-0.035em" }}><Lines layout={name} /></p>
       <p style={{ margin: `${tokens.messageGap}px 0 0`, height: tokens.message.lines * tokens.message.max * tokens.message.lineHeight, fontSize: message.fontSize, lineHeight: tokens.message.lineHeight, fontWeight: 500, color: GRAPHITE }}><Lines layout={message} /></p>
-      <div style={{ marginTop: tokens.stage.marginTop, background: YELLOW, borderRadius: tokens.stage.radius, padding: `${tokens.stage.paddingY}px 0`, display: "flex", justifyContent: "center" }}>
+      {/* When the words below need more room than the sign has, the stage gives up its own, down to what the code's brackets need. */}
+      <div style={{ marginTop: tokens.stage.marginTop, background: YELLOW, borderRadius: tokens.stage.radius, boxSizing: "border-box", height: tokens.code + 2 * tokens.stage.paddingY, minHeight: tokens.code + 2 * tokens.brackets.offset, display: "flex", alignItems: "center", justifyContent: "center" }}>
         <Code brackets={tokens.brackets} color="#000000" content={content} radius={tokens.codeRadius} size={tokens.code} />
       </div>
       <p style={{ margin: `${tokens.scan.marginTop}px 0 0`, fontSize: tokens.scan.size, lineHeight: `${tokens.scan.lineHeight}px`, fontWeight: 720, letterSpacing: "-0.02em" }}>{content.scanLine}</p>
+      {textLine ? <TextLine color="#000000" layout={textLine} margin={`${tokens.url.marginTop}px 0 0`} url={tokens.url} /> : null}
       <p dir="ltr" style={{ margin: `${tokens.url.marginTop}px 0 0`, fontSize: tokens.url.size, lineHeight: `${tokens.url.lineHeight}px`, fontWeight: 500, color: GRAPHITE }}><Address url={content.url} /></p>
       <p style={{ margin: "auto 0 0", display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: tokens.footer.gap, padding: `${footerY}px ${footerX}px`, borderRadius: tokens.footer.radius, background: "#000000", color: FINE_ON_BLACK, fontSize: tokens.footer.size, lineHeight: `${tokens.footer.lineHeight}px`, fontWeight: 500 }}>
         <SignOff content={content} dark footer={tokens.footer} />
@@ -239,15 +278,16 @@ export function QrSignSheet({ template, size, content, measures }: { template: Q
   const layout = useMemo(() => {
     if (template === "frontDesk") {
       const width = pieceWidth - 2 * desk.padding[1];
-      return { kind: "desk" as const, name: fit(content.businessName, desk.name, width, measures.heavy), message: fit(content.message, desk.message, width, measures.regular) };
+      return { kind: "desk" as const, name: fit(content.businessName, desk.name, width, measures.heavy), message: fit(content.message, desk.message, width, measures.regular), textLine: fitTextLine(content.textLine, desk.url, width, measures.bold) };
     }
-    return { kind: "card" as const, headline: fit(content.message, card.headline, pieceWidth - 2 * card.inset - 2 * card.padding[1], measures.heavy) };
-  }, [template, pieceWidth, card, desk, content.businessName, content.message, measures]);
+    const width = pieceWidth - 2 * card.inset - 2 * card.padding[1];
+    return { kind: "card" as const, headline: fit(content.message, card.headline, width, measures.heavy), textLine: fitTextLine(content.textLine, card.url, width, measures.bold) };
+  }, [template, pieceWidth, card, desk, content.businessName, content.message, content.textLine, measures]);
 
   const pieces = Array.from({ length: sheet.columns * sheet.rows }, (_, index) =>
     layout.kind === "desk"
-      ? <DeskSign content={content} key={index} message={layout.message} name={layout.name} tokens={desk} />
-      : <CardSign content={content} dark={template === "night"} headline={layout.headline} key={index} tokens={card} />,
+      ? <DeskSign content={content} key={index} message={layout.message} name={layout.name} textLine={layout.textLine} tokens={desk} />
+      : <CardSign content={content} dark={template === "night"} headline={layout.headline} key={index} textLine={layout.textLine} tokens={card} />,
   );
   const cuts = [
     ...Array.from({ length: sheet.columns - 1 }, (_, index) => ({ key: `x${index}`, left: `${((index + 1) * paper.width) / sheet.columns}mm`, top: 0, bottom: 0, width: 0, borderLeft: `1px dashed ${CUT_LINE}` })),

@@ -80,7 +80,7 @@ function withEllipsis(line: string, width: number, fontSize: number, measure: Me
   return `${characters.join("").trimEnd()}${ELLIPSIS}`;
 }
 
-function fontSizes(box: HeadlineBox): number[] {
+function fontSizes(box: Pick<HeadlineBox, "maxFontSize" | "minFontSize">): number[] {
   const sizes: number[] = [];
   for (let size = box.maxFontSize; size > box.minFontSize; size *= FONT_SIZE_STEP) sizes.push(size);
   sizes.push(box.minFontSize);
@@ -112,6 +112,23 @@ export function layoutHeadline(message: string, box: HeadlineBox, measure: Measu
   const last = lines.length - 1;
   lines[last] = withEllipsis(lines[last] ?? "", box.width, fontSize, measure);
   return { fontSize: roundSize(fontSize), lines };
+}
+
+/** A line's width, and the largest and smallest font sizes it may print at. */
+export type LineBox = Pick<HeadlineBox, "width" | "maxFontSize" | "minFontSize">;
+
+/**
+ * Lays out a short line, such as a sign's invitation to text: at the largest
+ * size at which it fits on one line, or, when even the smallest can't hold it,
+ * wrapped between words at the smallest size, with nothing cut. Spaces are
+ * tidied, except no-break ones, which keep a phone number in one piece.
+ */
+export function layoutLine(text: string, box: LineBox, measure: MeasureText): HeadlineLayout {
+  const line = text.replace(/[ \t\r\n]+/g, " ").trim();
+  if (!line) return { fontSize: roundSize(box.maxFontSize), lines: [] };
+  const fontSize = fontSizes(box).find((size) => measure(line, size) <= box.width);
+  if (fontSize !== undefined) return { fontSize: roundSize(fontSize), lines: [line] };
+  return { fontSize: roundSize(box.minFontSize), lines: wrap([line], box.width, box.minFontSize, measure) };
 }
 
 /** Widths as an even guess per character, for when the page can't measure text. */

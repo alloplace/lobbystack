@@ -23,11 +23,12 @@ import { cn } from "@/lib/utils";
 
 import type { PublicProfileSettingsResponse } from "./live-public-profile-settings-surface";
 import { PageSurface } from "./page-surface";
+import { InviteTexts, signTextNumber } from "./qr-code/invite-texts";
 import { QR_SIGN_SHEETS, QR_SIGN_SIZES, QR_SIGN_TEMPLATES, QrSignSheet, qrSheetSize, qrSignCodeWidth, type QrSignContent, type QrSignSize, type QrSignTemplate } from "./qr-code/qr-code-sign";
 import { entryLinkName, entryLinkUrl, QrLinksCard, useEntryLinks, type EntryLinkView } from "./qr-code/qr-links";
 import { ScansChart } from "./qr-code/scans-chart";
 import { SignOpens } from "./qr-code/sign-opens";
-import { linkNoteFor, signWords } from "./qr-code/sign-words";
+import { linkNoteFor, signTextLine, signWords } from "./qr-code/sign-words";
 import { useDarkLogo } from "./qr-code/use-dark-logo";
 import { QR_SIGN_FONT_FAMILY, useTextMeasure } from "./qr-code/use-text-measure";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
@@ -195,13 +196,15 @@ function QrCodeStudio({ view, businessId, canManage, listings }: { view: PublicP
   const [language, setLanguage] = useState<SupportedLocale>(locale);
   // Null until the owner types, so the message follows the sign's language.
   const [typed, setTyped] = useState<string | null>(null);
+  const [inviteTexts, setInviteTexts] = useState(false);
   const [busy, setBusy] = useState<"png" | "svg" | null>(null);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const signT = useSignTranslation(language);
   const plate = useTextMeasure(700, QR_NAME_LETTER_SPACING_EM);
   const heavy = useTextMeasure(780, -0.035);
   const regular = useTextMeasure(500, 0);
-  const measures = useMemo(() => ({ heavy, regular }), [heavy, regular]);
+  const bold = useTextMeasure(700, 0);
+  const measures = useMemo(() => ({ heavy, regular, bold }), [heavy, regular, bold]);
 
   const marks: QrCodeMark[] = logoSrc ? ["name", "logo", "none"] : ["name", "none"];
   const chosenMark = marks.includes(mark) ? mark : "name";
@@ -225,9 +228,11 @@ function QrCodeStudio({ view, businessId, canManage, listings }: { view: PublicP
   const chat = Boolean(view.settings.widgetKeyId) && view.widgetKeys.some((key) => key.id === view.settings.widgetKeyId);
   const words = signWords({ link, personal, atStreet, chat, t: signT });
   const message = typed ?? words.message;
+  const textNumber = signTextNumber(view, link);
+  const textLine = textNumber && inviteTexts ? signTextLine({ code: link?.code ?? null, number: textNumber, t: signT }) : undefined;
   const sheet = QR_SIGN_SHEETS[size];
   const content: QrSignContent | null = drawing
-    ? { businessName: view.businessName, message, scanLine: words.scanLine, credit: words.credit, url: signUrl, drawing, appName: branding.appName, logoSrc, logoNeedsTile, t: signT }
+    ? { businessName: view.businessName, message, scanLine: words.scanLine, textLine, credit: words.credit, url: signUrl, drawing, appName: branding.appName, logoSrc, logoNeedsTile, t: signT }
     : null;
   const linkNote = linkNoteFor({ link, named, defaultReceptionist, t });
   // The links the sign's Link dropdown offers: the table's page, and the chosen one wherever it is.
@@ -343,6 +348,8 @@ function QrCodeStudio({ view, businessId, canManage, listings }: { view: PublicP
                   <span className="shrink-0 tabular-nums">{t("qrCode.message.count", { count: message.length, max: QR_MESSAGE_MAX_LENGTH })}</span>
                 </FieldDescription>
               </Field>
+
+              {textNumber ? <InviteTexts checked={inviteTexts} id={`${id}-texts`} number={textNumber} onChange={setInviteTexts} withCode={Boolean(link)} /> : null}
 
               <FieldSet className="gap-0">
                 <FieldLegend variant="label">{t("qrCode.size.label")}</FieldLegend>

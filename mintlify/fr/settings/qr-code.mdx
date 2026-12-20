@@ -1,19 +1,51 @@
 ---
-title: "Imprimer un code QR pour votre profil public"
-description: "Imprimez des affiches avec un code QR qui ouvre le profil public de votre entreprise, en trois modèles et quatre formats sur du papier A4."
+title: "Imprimer des affiches avec un code QR"
+description: "Imprimez des affiches avec des codes QR qui ouvrent votre profil public, la page d'un agent IA ou un autre site Web, comptez les scans de chaque affiche et invitez à texter."
 sidebarTitle: "Code QR"
 contentType: "How-to"
 ---
 
-La page **Réglages** > **Code QR** crée des affiches à imprimer avec un code QR qui ouvre votre [profil public](/fr/settings/public-profile). Placez-les sur votre porte, votre comptoir ou vos tables. Le code est créé dans votre navigateur à partir de l'adresse de la page, et rien n'est enregistré.
+**Codes QR**, dans la barre latérale, crée des affiches à imprimer avec un code QR, et la même page est **Réglages** > **Code QR**. Placez les affiches sur votre porte, votre comptoir, vos tables ou une pancarte sur un terrain. Chaque code ouvre votre [profil public](/fr/settings/public-profile), la page d'un de vos agents IA ou une page d'un autre site Web. Les affiches sont créées dans votre navigateur, et rien d'une affiche n'est enregistré : choisissez ses réglages chaque fois que vous imprimez.
 
-Tous les membres de votre entreprise peuvent imprimer les affiches.
+Tous les membres de votre entreprise peuvent imprimer les affiches, copier les adresses et télécharger les codes. Les propriétaires et les administrateurs créent, modifient, mettent en pause et reprennent les liens.
+
+## Vos codes QR
+
+Le tableau du haut liste vos codes :
+
+- **Page de l'entreprise** : le code de votre profil public lui-même. Ses scans ne sont pas comptés.
+- Vos liens : chacun a sa propre adresse courte, qui se termine par un code comme `k7m3qx`, et compte les scans des affiches qui le portent. Créez-en un pour chaque affiche, par exemple un pour la vitrine et un pour le comptoir, pour voir laquelle est scannée.
+
+Avec plusieurs agents IA, chaque lien nomme l'agent qui répond dans **Réceptionniste qui répond** : son code ouvre la page de cet agent, pour que les visiteurs joignent le bon à cet endroit. Tant que cet agent est en pause, votre agent par défaut répond.
+
+### Créer un lien
+
+<Steps>
+  <Step title="Sélectionner Nouveau lien">
+    Sélectionnez **Nouveau lien** au-dessus du tableau.
+  </Step>
+  <Step title="Le nommer">
+    Entrez un **Libellé**, par exemple l'endroit où l'affiche sera installée. Seule votre équipe le voit.
+  </Step>
+  <Step title="Choisir qui répond">
+    Avec plusieurs agents IA, choisissez-en un dans **Réceptionniste qui répond**.
+  </Step>
+  <Step title="Le créer">
+    Sélectionnez **Créer le lien**. L'affiche du lien apparaît sous le tableau.
+  </Step>
+</Steps>
+
+L'adresse d'un lien ne change jamais : les affiches que vous avez imprimées continuent de fonctionner quand vous modifiez le lien. Mettez un lien en pause depuis le menu de sa ligne : ses affiches ouvrent alors la page de votre entreprise jusqu'à ce que vous le repreniez.
+
+### Lier un autre site Web
+
+**Nouveau lien externe** crée un lien qui ouvre une page d'un autre site Web, comme votre menu ou vos avis. Donnez-lui un **Libellé** et l'**Adresse** de la page. Son affiche porte une adresse courte bien à elle, comme tout lien : chaque scan est donc compté avant que le visiteur aille à la page. Son affiche invite à scanner sans promettre de clavardage, et dit « Code QR par LobbyStack » au lieu de « Accueil assuré par ».
 
 ## Imprimer une affiche
 
 <Steps>
-  <Step title="Ouvrir les réglages du code QR">
-    Allez dans **Réglages** > **Code QR**. **Ouvre** indique l'adresse que le code ouvre.
+  <Step title="Choisir le code">
+    Sélectionnez une ligne du tableau, ou choisissez-la dans **Lien**, sur l'affiche en dessous. L'affiche commence avec le code de la page de votre entreprise.
   </Step>
   <Step title="Choisir un modèle">
     **Signal** est une affiche jaune. **Réception** est blanche et utilise moins de toner. **Nuit** est noire, pour les pièces sombres.
@@ -39,13 +71,27 @@ Tous les membres de votre entreprise peuvent imprimer les affiches.
   Scannez l'affiche imprimée avec deux téléphones avant de l'installer. Le papier mat se scanne mieux que le papier glacé. Pour un PDF, choisissez **Enregistrer au format PDF** dans la fenêtre d'impression.
 </Tip>
 
+## Inviter à texter
+
+Là où vos agents IA peuvent répondre aux textos ([réponses IA aux textos](/fr/integrations/sms#réponses-ia-aux-textos)), l'affiche a **Inviter à texter**. Cochez-le, et l'affiche imprime votre numéro de textos en gras sous l'invitation à scanner :
+
+- Sur l'affiche d'un lien, avec le code du lien : « Ou textez K7M3QX au (604) 555-0100 ». Un texto qui contient le code va à l'agent IA du lien, qui sait que le texto parle de lui : il ne demande pas de quel endroit ou de quelle annonce il s'agit.
+- Sur l'affiche de la page de votre entreprise : « Ou textez-nous au (604) 555-0100 ».
+
+L'affiche d'un lien externe ne l'a jamais. **Inviter à texter** commence décoché : vos affiches restent comme avant tant que vous ne le choisissez pas. Votre agent IA répond à ces textos tant que **Répondre aux SMS** est activé dans **Paramètres IA**; sinon, votre équipe y répond dans **Messages**.
+
 ## Ce que dit l'affiche
 
 - Le nom de votre entreprise.
-- Votre message, comme titre.
-- « Scannez pour discuter avec nous » quand votre profil public a un clavardage, ou « Scannez pour voir notre page » sinon.
-- L'adresse de la page, pour ceux qui préfèrent la taper.
-- « Accueil assuré par LobbyStack ».
+- Votre message, comme titre. Il commence par une courte invitation à poser une question, qui nomme l'agent IA sur le lien d'un agent autre que votre agent par défaut, et sa rue quand il en a une.
+- « Scannez pour discuter avec nous » quand votre profil public a un clavardage, avec le nom de l'agent sur le lien d'un autre agent, ou « Scannez pour voir notre page » sans clavardage.
+- Avec **Inviter à texter**, votre numéro de textos.
+- L'adresse du code, pour ceux qui préfèrent la taper.
+- « Accueil assuré par LobbyStack », ou « Code QR par LobbyStack » sur l'affiche d'un lien externe.
+
+## Voir combien de fois une affiche est scannée
+
+**Scans, 30 jours**, dans le tableau, indique les scans de chaque lien au cours des 30 derniers jours. Sélectionnez la ligne d'un lien pour voir **Scans par jour** sous son affiche. Un scan ne compte que si un téléphone ouvre le lien pendant que votre profil est publié.
 
 ## Avant la publication de votre profil
 

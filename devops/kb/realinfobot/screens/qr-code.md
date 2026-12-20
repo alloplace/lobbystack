@@ -59,10 +59,11 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 - **Link**: Which code the sign holds: **Business page**, one of the links on the table's current page, as searched and filtered, or the link already chosen. It shows when there's a link to choose, and selecting a row in the table chooses it too.
 - **Template**: The sign's design: **Signal**, a yellow sign, **Front desk**, white, which uses less toner, or **Night**, black, for dim rooms. **Signal** is chosen to start with.
 - **Message**: The words printed on the sign, up to 80 characters: the headline on **Signal** and **Night**, and the line under your business name on **Front desk**, where the name is the headline. Press Enter to start a new line. It starts with a short invitation to ask a question, which names the receptionist on a link to another receptionist than the default one, and its street when that receptionist has a location of its own. On an external link's sign it starts with an invitation to find out more online. It follows the sign's **Language** until you type, and starts over when you choose another code.
-- **Size**: How big each sign is and how many fit on one A4 sheet: **Full page · A4** for 1, **Half page · A5** for 2, **Quarter page · A6** for 4 or **Cards · A7** for 8. Each choice says how big its code is and from about how far it scans. **Full page · A4** is chosen to start with.
 
 ## Sign, on the QR code screen (continued)
 
+- **Invite texts**: Shown where the app lets your receptionist answer texts and your business texts from a Canadian local number of its own. Tick it and the sign prints that number in bold under its call to scan. A link's sign adds the link's code, as in “Or text K7M3QX to (604) 555-0100”, so a text with the code goes to that link's receptionist. The business page's sign says “Or text us at” the number. An external link's sign never has it. It starts unticked, so signs look as they did. Your receptionist answers these texts while **Answer texts** is on in **AI settings**; otherwise they wait for your team in **Messages**.
+- **Size**: How big each sign is and how many fit on one A4 sheet: **Full page · A4** for 1, **Half page · A5** for 2, **Quarter page · A6** for 4 or **Cards · A7** for 8. Each choice says how big its code is and from about how far it scans. **Full page · A4** is chosen to start with.
 - **Inside the code**: What sits in the middle of the code: **Name**, the app's name, **Logo**, the app's logo when it has one, or **Nothing**. **Name** is chosen to start with. When the address is too long to leave room, the screen says so and the code is plain.
 - **Language**: The language of the words printed on the sign: **English**, **Français**, **Español** or **Srpski**, each named in its own language. It starts with your dashboard language.
 
@@ -89,6 +90,12 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 3. Enter the page's **Address**, such as `https://example.com/menu`.
 4. Select **Create link**. The new link's sign shows below the table, and **Open page** opens the web address so you can check it.
 5. Print the sign, or download its code. Each scan is counted before the visitor goes on to the page.
+
+## How to invite texts on a sign, on the QR code screen
+
+1. Select the row of the sign's link, or choose it in **Link**.
+2. Tick **Invite texts**. The sign shows your texting number, with the link's code on a link's sign.
+3. Print the sign. A text with the code, as the sign shows it, goes to the link's receptionist.
 
 ## How to download a code for your own design, on the QR code screen
 

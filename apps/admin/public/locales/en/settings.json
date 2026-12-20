@@ -449,6 +449,11 @@
       "none": "Nothing",
       "tooLong": "This address is too long for a name or logo inside the code, so the code is plain."
     },
+    "text": {
+      "label": "Invite texts",
+      "hint": "Prints your texting number, {{number}}, under the call to scan.",
+      "hintCode": "Prints your texting number, {{number}}, with this link's code: a text with the code goes to the receptionist this link opens."
+    },
     "language": {
       "label": "Language",
       "hint": "The language of the words printed on the sign."
@@ -472,7 +477,9 @@
       "scanPage": "Scan to visit our page",
       "scanLink": "Scan with your phone's camera",
       "answeredBy": "Answered by <brand>{{appName}}</brand>",
-      "codeBy": "QR code by <brand>{{appName}}</brand>"
+      "codeBy": "QR code by <brand>{{appName}}</brand>",
+      "textUs": "Or text us at {{number}}",
+      "textCode": "Or text {{code}} to {{number}}"
     },
     "chart": {
       "title": "Scans per day",

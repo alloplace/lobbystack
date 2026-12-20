@@ -450,6 +450,11 @@
       "none": "Rien",
       "tooLong": "Cette adresse est trop longue pour mettre un nom ou un logo au centre du code, donc le code est simple."
     },
+    "text": {
+      "label": "Inviter à texter",
+      "hint": "Imprime votre numéro de textos, {{number}}, sous l'invitation à scanner.",
+      "hintCode": "Imprime votre numéro de textos, {{number}}, avec le code de ce lien : un texto qui contient le code va à la réceptionniste que ce lien ouvre."
+    },
     "language": {
       "label": "Langue",
       "hint": "La langue des mots imprimés sur l'affiche."
@@ -473,7 +478,9 @@
       "scanPage": "Scannez pour voir notre page",
       "scanLink": "Scannez avec l'appareil photo de votre téléphone",
       "answeredBy": "Accueil assuré par <brand>{{appName}}</brand>",
-      "codeBy": "Code QR par <brand>{{appName}}</brand>"
+      "codeBy": "Code QR par <brand>{{appName}}</brand>",
+      "textUs": "Ou textez-nous au {{number}}",
+      "textCode": "Ou textez {{code}} au {{number}}"
     },
     "chart": {
       "title": "Scans par jour",

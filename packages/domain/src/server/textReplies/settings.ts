@@ -19,12 +19,22 @@ export async function loadTextReplyModeInTransaction(tx: DatabaseTransaction, in
 }
 
 /**
+ * The number the receptionist answers texts at: the business's own texting
+ * number when it is a Canadian local one, the only kind replies go out from in
+ * phase 1; null otherwise. A QR sign can invite texts to it.
+ */
+export async function textReplyNumberInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<string | null> {
+  const number = await businessSmsNumber(tx, input.businessId);
+  return isCanadianLocalNumber(number) ? number : null;
+}
+
+/**
  * Whether the business texts from a Canadian local number of its own, the
  * number replies go out from: phase 1 answers only there, so AI settings
  * keeps Answer texts off, and says why, for any other business.
  */
 export async function textsFromCanadianNumberInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<boolean> {
-  return isCanadianLocalNumber(await businessSmsNumber(tx, input.businessId));
+  return (await textReplyNumberInTransaction(tx, input)) !== null;
 }
 
 /**

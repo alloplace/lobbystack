@@ -450,6 +450,11 @@
       "none": "Nada",
       "tooLong": "Esta dirección es demasiado larga para poner un nombre o un logotipo dentro del código, así que el código es simple."
     },
+    "text": {
+      "label": "Invitar a enviar SMS",
+      "hint": "Imprime su número para SMS, {{number}}, debajo de la invitación a escanear.",
+      "hintCode": "Imprime su número para SMS, {{number}}, con el código de este enlace: un SMS con el código llega a la recepcionista que abre este enlace."
+    },
     "language": {
       "label": "Idioma",
       "hint": "El idioma de las palabras impresas en el cartel."
@@ -473,7 +478,9 @@
       "scanPage": "Escanee para ver nuestra página",
       "scanLink": "Escanee con la cámara de su teléfono",
       "answeredBy": "Atendido por <brand>{{appName}}</brand>",
-      "codeBy": "Código QR de <brand>{{appName}}</brand>"
+      "codeBy": "Código QR de <brand>{{appName}}</brand>",
+      "textUs": "O escríbanos por SMS al {{number}}",
+      "textCode": "O envíe {{code}} por SMS al {{number}}"
     },
     "chart": {
       "title": "Escaneos por día",

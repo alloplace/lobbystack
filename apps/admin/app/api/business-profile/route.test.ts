@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   requireBusinessMembership: vi.fn(),
   getBusinessPublicProfileSettings: vi.fn(),
   updateBusinessPublicProfile: vi.fn(),
+  textReplyNumberInTransaction: vi.fn(),
 }));
 
 vi.mock("@/lib/api-helpers", () => ({
@@ -18,6 +19,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   requireBusinessMembership: mocks.requireBusinessMembership,
   getBusinessPublicProfileSettings: mocks.getBusinessPublicProfileSettings,
   updateBusinessPublicProfile: mocks.updateBusinessPublicProfile,
+  textReplyNumberInTransaction: mocks.textReplyNumberInTransaction,
 }));
 
 import { GET, PUT } from "./route";
@@ -45,6 +47,7 @@ beforeEach(() => {
   mocks.withOperatorTransaction.mockImplementation(async (_request, callback) => callback({ session: { user: { id: "operator" } }, businessId: "business", tx }));
   mocks.getBusinessPublicProfileSettings.mockResolvedValue(VIEW);
   mocks.updateBusinessPublicProfile.mockResolvedValue(VIEW);
+  mocks.textReplyNumberInTransaction.mockResolvedValue("+16045550100");
 });
 
 afterEach(() => {
@@ -57,12 +60,30 @@ const put = (body: unknown) => new Request("https://app.example.com/api/business
 it("gives every member the settings and the page's address, and says who can change them", async () => {
   mocks.requireBusinessMembership.mockResolvedValue({ role: "business_admin" });
   const admin = await GET(new Request("https://app.example.com/api/business-profile?businessId=business"));
-  expect(await admin.json()).toEqual({ ...VIEW, url: "https://app.example.com/profile/acme-dental", canEdit: true });
+  expect(await admin.json()).toEqual({ ...VIEW, url: "https://app.example.com/profile/acme-dental", canEdit: true, textNumber: null });
   expect(mocks.getBusinessPublicProfileSettings).toHaveBeenCalledWith(tx, { businessId: "business" });
 
   mocks.requireBusinessMembership.mockResolvedValue({ role: "scheduler" });
   const scheduler = await GET(new Request("https://app.example.com/api/business-profile?businessId=business"));
   expect(await scheduler.json()).toMatchObject({ canEdit: false });
+});
+
+it("gives the number the receptionist answers texts at, for a QR sign to invite texts to, only while the deployment answers texts", async () => {
+  mocks.requireBusinessMembership.mockResolvedValue({ role: "scheduler" });
+  const off = await GET(new Request("https://app.example.com/api/business-profile?businessId=business"));
+  expect(await off.json()).toMatchObject({ textNumber: null });
+  expect(mocks.textReplyNumberInTransaction).not.toHaveBeenCalled();
+
+  vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+  const on = await GET(new Request("https://app.example.com/api/business-profile?businessId=business"));
+  expect(await on.json()).toMatchObject({ textNumber: "+16045550100", canEdit: false });
+  expect(mocks.textReplyNumberInTransaction).toHaveBeenCalledWith(tx, { businessId: "business" });
+  // The page settings screen keeps what a save answers, so the QR code screen still finds the number after one.
+  expect(await (await PUT(put(SETTINGS))).json()).toMatchObject({ textNumber: "+16045550100", canEdit: true });
+
+  // No number the receptionist answers texts at, such as one outside Canada: nothing to print.
+  mocks.textReplyNumberInTransaction.mockResolvedValue(null);
+  expect(await (await GET(new Request("https://app.example.com/api/business-profile?businessId=business"))).json()).toMatchObject({ textNumber: null });
 });
 
 it("saves the settings as an owner or admin", async () => {

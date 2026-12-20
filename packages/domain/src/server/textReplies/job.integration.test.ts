@@ -9,7 +9,7 @@ import { appendMessage } from "../conversations";
 import { recordAiGenerationEvent } from "../productEvents";
 import { markSmsFailed, receiveInboundSms, recordSmsProviderPricing, updateSmsDeliveryStatus } from "../sms";
 import { loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply } from "./job";
-import { saveTextReplyModeInTransaction, textsFromCanadianNumberInTransaction } from "./settings";
+import { saveTextReplyModeInTransaction, textReplyNumberInTransaction, textsFromCanadianNumberInTransaction } from "./settings";
 import { refreshUnitEconomicsMonth } from "../unitEconomics";
 import { holdTextReplyUsage, textReplyUsageKey } from "./usage";
 
@@ -376,6 +376,13 @@ describe.skipIf(!client)("the number replies go out from", () => {
       expect(await read(newYork)).toBe(false);
       expect(await read(tollFree)).toBe(false);
       expect(await read(none)).toBe(false);
+
+      // The number itself, which a QR sign can print: none where the receptionist doesn't answer texts.
+      const number = async (shop: Awaited<ReturnType<typeof seed>>) => await withBusinessTransaction(shop.db, { businessId: shop.businessId, userId: shop.owner, actorType: "operator" }, async (appTx) => await textReplyNumberInTransaction(appTx, { businessId: shop.businessId }));
+      expect(await number(canadian)).toBe(canadian.number);
+      expect(await number(newYork)).toBeNull();
+      expect(await number(tollFree)).toBeNull();
+      expect(await number(none)).toBeNull();
     });
   });
 });

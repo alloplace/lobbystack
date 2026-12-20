@@ -44,6 +44,7 @@ function view(overrides: Partial<PublicProfileSettingsResponse> = {}, settings: 
     ],
     url: "https://app.example.com/profile/acme-dental",
     canEdit: true,
+    textNumber: null,
     ...overrides,
   };
 }
