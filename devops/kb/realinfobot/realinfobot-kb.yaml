@@ -85,6 +85,8 @@ knowledge:
       title: "Setup step guide: How did you hear about the app?"
     - path: screens/home.md
       title: "Screen guide: Home"
+    - path: screens/analytics.md
+      title: "Screen guide: Analytics"
     - path: screens/calls.md
       title: "Screen guide: Calls"
     - path: screens/call-details.md
@@ -119,14 +121,14 @@ knowledge:
       title: "Screen guide: Autoresponders"
     - path: screens/info-package-editor.md
       title: "Screen guide: Info package editor"
-    - path: screens/analytics.md
-      title: "Screen guide: Analytics"
+    - path: screens/qr-code.md
+      title: "Screen guide: QR code"
+    - path: screens/website-widget.md
+      title: "Screen guide: Website widget"
     - path: screens/integrations.md
       title: "Screen guide: Integrations"
     - path: screens/webhooks.md
       title: "Screen guide: Webhooks"
-    - path: screens/website-widget.md
-      title: "Screen guide: Website widget"
     - path: screens/team.md
       title: "Screen guide: Team"
     - path: screens/phone-number.md
@@ -137,8 +139,6 @@ knowledge:
       title: "Screen guide: Notifications"
     - path: screens/public-profile.md
       title: "Screen guide: Public profile"
-    - path: screens/qr-code.md
-      title: "Screen guide: QR code"
     - path: screens/connected-apps.md
       title: "Screen guide: Connected apps"
     - path: screens/api-keys.md

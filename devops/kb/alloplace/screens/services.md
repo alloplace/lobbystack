@@ -14,7 +14,7 @@ Services are what your business offers and books, such as a consultation, a hair
 
 Each service has a name, a length in minutes and a description. The receptionist uses the length to find open times where the whole appointment fits, and the description to explain the service.
 
-Whether the receptionist books appointments itself, takes requests for your team to confirm or doesn't book at all is set with **Appointments** on the **AI settings** screen, where your opening hours are set too. When the business has several AI agents, they all offer the services on this list, and each receptionist has its own **Appointments** setting, under **Each receptionist's own**.
+Whether the receptionist books appointments itself, takes requests for your team to confirm or doesn't book at all is set with **Appointments** on the **AI settings** screen, where your opening hours are set too. When the business has several AI agents, they all offer the services on this list, and each receptionist has its own **Appointments** setting, under **Each AI agent's own**.
 
 ## What you see on the Services screen
 

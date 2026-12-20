@@ -853,6 +853,20 @@ describe("package links on a call", () => {
     client.clear();
   });
 
+  // On a 12-19 call on a test deployment a link showed only after the caller asked three times.
+  it("reads the links again as the receptionist speaks, though no answer from the backend reaches the window", async () => {
+    let kept = false;
+    const asked = { speaker: "caller", text: "Can you put the move-in package in the chat?" };
+    const { client, reads, update } = openCall({ transcript: [asked] }, () => ({ links: kept ? [{ packageName: "Move-in package", url: linkUrl() }] : [] }));
+    await vi.waitFor(() => expect(reads).toHaveLength(1));
+    // The worker kept the link, then the receptionist says it's there.
+    kept = true;
+    update({ transcript: [asked, { speaker: "assistant", text: "Okay, it's in the chat window now." }] });
+    await screen.findByRole("link", { name: /Move-in package/ }, { timeout: 3_000 });
+    expect(reads).toHaveLength(2);
+    client.clear();
+  });
+
   it("shows no card for a link to anywhere else", async () => {
     const { client, reads } = openCall({}, () => ({ links: [{ packageName: "Elsewhere", url: `https://evil.example/d/${"A".repeat(71)}` }] }));
     await vi.waitFor(() => expect(reads).toHaveLength(1));

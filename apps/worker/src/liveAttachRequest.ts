@@ -68,6 +68,13 @@ export type AttachRequest = {
    */
   receptionistId?: string;
   /**
+   * Where receptionists are listings: the paused or archived listing the
+   * number, sign or page belongs to, which the default answers for, so the
+   * agent's view says it isn't taking questions (snapshotForReceptionist). A
+   * call the worker recovers after a restart goes without it.
+   */
+  cameFromReceptionistId?: string;
+  /**
    * The GPT-Live model the admin started the session on: LIVE_MODEL's, or
    * gpt-live-1 when OpenAI refused that one. It goes on the call's cost record
    * and in its logs. Without it, as for a recovered call, LIVE_MODEL stands in.
@@ -98,6 +105,7 @@ export function parseAttachRequest(raw: string): AttachRequest | undefined {
     ...(body.resume === true ? { resume: true } : {}),
     ...(typeof body.recordedGreeting?.text === "string" && body.recordedGreeting.text.trim() ? { recordedGreeting: { text: body.recordedGreeting.text.trim(), play: body.recordedGreeting.play === true } } : {}),
     ...(typeof body.receptionistId === "string" && isUuid(body.receptionistId) ? { receptionistId: body.receptionistId } : {}),
+    ...(typeof body.cameFromReceptionistId === "string" && isUuid(body.cameFromReceptionistId) ? { cameFromReceptionistId: body.cameFromReceptionistId } : {}),
     ...(isLiveModel(body.model) ? { model: body.model } : {}),
   };
 }

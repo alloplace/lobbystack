@@ -133,6 +133,9 @@ export const businesses = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     slug: varchar("slug", { length: 120 }).notNull(),
     name: text("name").notNull(),
+    // The person the business is for, as the first onboarding step asks: its
+    // owner, or whoever its profile stands for (migration 0176).
+    ownerName: text("owner_name"),
     legalName: text("legal_name"),
     timezone: varchar("timezone", { length: 80 }).notNull(),
     defaultLocale: varchar("default_locale", { length: 8 }).default("en").notNull(),
@@ -519,18 +522,24 @@ export const businessPublicProfiles = pgTable("business_public_profiles", {
   widgetKeyId: uuid("widget_key_id").references(() => widgetKeys.id, { onDelete: "set null" }),
   // What the page offers with that widget: the chat, or only the Talk button (migration 0166).
   widgetMode: varchar("widget_mode", { length: 8 }).$type<"chat" | "talk">().default("chat").notNull(),
+  // False on a row the first onboarding step made to keep the address: until an
+  // owner or the API saves the settings, the page takes the defaults of a page
+  // with no row (migration 0176).
+  settingsSaved: boolean("settings_saved").default(true).notNull(),
   ...timestamps,
 });
 
 // QR short links, /q/<code> (migration 0140). Each opens one receptionist's
-// page; a paused link, or one whose receptionist is paused or archived, opens
-// the default receptionist's, so a printed sign always reaches someone.
+// page, or since 0184 an https web address on another website (never both); a
+// paused link, or one whose receptionist is paused or archived, opens the
+// default receptionist's, so a printed sign always reaches someone.
 export const entryLinks = pgTable(
   "entry_links",
   {
     id: uuid("id").defaultRandom().primaryKey(),
     businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
-    receptionistId: uuid("receptionist_id").notNull(),
+    receptionistId: uuid("receptionist_id"),
+    externalUrl: text("external_url"),
     code: varchar("code", { length: 12 }).notNull(),
     label: varchar("label", { length: 80 }).default("").notNull(),
     status: varchar("status", { length: 16 }).$type<"active" | "paused">().default("active").notNull(),

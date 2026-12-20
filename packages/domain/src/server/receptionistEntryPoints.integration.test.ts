@@ -16,7 +16,7 @@ import {
   type DatabaseTransaction,
 } from "@lobbystack/db";
 
-import { readEntryPointReceptionist, requireAssignableReceptionistInTransaction, setPhoneNumberReceptionistInTransaction, setWidgetKeyReceptionistInTransaction } from "./receptionistEntryPoints";
+import { phoneNumberOwnReceptionist, readEntryPointReceptionist, requireAssignableReceptionistInTransaction, setPhoneNumberReceptionistInTransaction, setWidgetKeyReceptionistInTransaction } from "./receptionistEntryPoints";
 import { archiveReceptionistInTransaction, createReceptionistInTransaction, setReceptionistStatusInTransaction } from "./receptionists";
 import { createBusiness } from "./tenancy";
 
@@ -39,7 +39,7 @@ async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   })).rejects.toBe(rollback);
 }
 
-async function as(tx: DatabaseTransaction, role: "lobbystack_app" | null) {
+async function as(tx: DatabaseTransaction, role: "lobbystack_app" | "lobbystack_worker" | null) {
   await tx.execute(sql`reset role`);
   if (role) await tx.execute(sql.raw(`set local role ${role}`));
 }
@@ -154,6 +154,34 @@ describe.skipIf(!testUrl)("who answers each number and widget, against PostgreSQ
         .toMatchObject({ status: 409, code: "receptionist_archived" });
       expect(await owner(tx, clinic, () => failure(tx, (inner) => setPhoneNumberReceptionistInTransaction(inner, { businessId: clinic.businessId, actorUserId: clinic.userId, phoneNumberId: clinic.number.id, receptionistId: clinic.kitsilanoId }))))
         .toMatchObject({ status: 409, code: "receptionist_archived" });
+    });
+  });
+
+  it("names a number's own receptionist, paused or archived too, so a listing's calls can name it", async () => {
+    await rollbackTest(async (tx) => {
+      const clinic = await seedClinic(tx);
+      const own = async (e164: string, businessId = clinic.businessId) => {
+        await as(tx, "lobbystack_worker");
+        try {
+          return await phoneNumberOwnReceptionist({ db: tx as unknown as Database }, { businessId, e164 });
+        } finally {
+          await as(tx, null);
+        }
+      };
+      expect(await own(clinic.number.e164)).toBe(clinic.frontDeskId);
+      await owner(tx, clinic, () => setPhoneNumberReceptionistInTransaction(tx, { businessId: clinic.businessId, actorUserId: clinic.userId, phoneNumberId: clinic.number.id, receptionistId: clinic.kitsilanoId }));
+      expect(await own(clinic.number.e164)).toBe(clinic.kitsilanoId);
+      const actor = { businessId: clinic.businessId, actorUserId: clinic.userId, receptionistId: clinic.kitsilanoId };
+      await owner(tx, clinic, () => setReceptionistStatusInTransaction(tx, { ...actor, status: "paused" }));
+      expect(await own(clinic.number.e164)).toBe(clinic.kitsilanoId);
+      await owner(tx, clinic, () => archiveReceptionistInTransaction(tx, actor));
+      expect(await own(clinic.number.e164)).toBe(clinic.kitsilanoId);
+      // A number given back, another business's, or none at all names nobody.
+      const other = await seedClinic(tx, "Burrard Physio");
+      expect(await own(clinic.number.e164, other.businessId)).toBeNull();
+      expect(await own("+16045550100")).toBeNull();
+      await tx.update(phoneNumbers).set({ status: "reclaimed" }).where(eq(phoneNumbers.id, clinic.number.id));
+      expect(await own(clinic.number.e164)).toBeNull();
     });
   });
 

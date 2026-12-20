@@ -8,8 +8,9 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { receptionistPagePath, runtimeLocaleEndonyms, type ReceptionistUpgrade } from "@lobbystack/shared";
+import { locationAddress, locationPlace, receptionistPagePath, receptionistsAreListings, runtimeLocaleEndonyms, type HoursWindow, type ReceptionistLocationFields, type ReceptionistUpgrade } from "@lobbystack/shared";
 
+import { useBusinessHours } from "@/components/business-hours-section";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { enterpriseSalesHref } from "@/lib/billing-plans";
@@ -21,8 +22,10 @@ import { TableCardSkeleton } from "./loading-skeletons";
 import { PageSurface } from "./page-surface";
 import { ReceptionistAvatar } from "./receptionists/receptionist-avatar";
 import { receptionistsQueryKey, useReceptionistChoices, type ReceptionistOption } from "./receptionists/receptionist-choices";
-import { ReceptionistEditor, type ReceptionistEditorValues } from "./receptionists/receptionist-editor";
-import { receptionistErrorMessage, receptionistLimitMessage, type ReceptionistAction } from "./receptionists/receptionist-errors";
+import { ReceptionistEditor, type EditableReceptionist, type ReceptionistEditorValues } from "./receptionists/receptionist-editor";
+import { receptionistErrorMessage, receptionistLimitMessage, receptionistLocationRefusal, type ReceptionistAction } from "./receptionists/receptionist-errors";
+import { sameHours } from "./receptionists/receptionist-hours-section";
+import { locationChange, type ReceptionistLocationRow } from "./receptionists/receptionist-location-section";
 import { Badge } from "./ui/badge";
 import { Button, buttonVariants } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -34,8 +37,8 @@ import { useOpenUpgradePlanDialog } from "./upgrade-plan-dialog-context";
 
 // The Receptionists page, /agent/receptionists: every receptionist of the
 // business in a table with a search, a status filter and pages of 10. Owners
-// and admins add receptionists, edit what each is called and where its page
-// is, order them, pause, resume, archive and restore them, and pick the
+// and admins add receptionists, edit what each is called, where it is and
+// where its page is, order them, pause, resume, archive and restore them, and pick the
 // default one; AI settings changes how each answers. Free and Starter include
 // one receptionist, so they see its row and an upgrade card; Pro's next step
 // is Enterprise, through sales; self-hosting and the deployment's cap offer
@@ -49,7 +52,14 @@ export type ReceptionistRow = ReceptionistOption & {
   phoneNumbers: number;
   widgetKeys: number;
   entryLinks: number;
+  /** Where it is; null gives the business page's address. */
+  location: ReceptionistLocationRow | null;
+  /** Its own opening hours; null keeps the business's, as the default always does. */
+  hours: HoursWindow[] | null;
 };
+
+/** The business page's address as a receptionist without a location of its own sees it: its country, and whether it gives the address. */
+export type BusinessPageAddress = { countryCode: string | null; published: boolean };
 
 /** How many receptionists the plan allows active, the deployment's cap, how many the business has, and what raises the limit. */
 export type ReceptionistAllowance = { plan: string; limit: number; cap: number; active: number; current: number; canAdd: boolean; upgrade: ReceptionistUpgrade };
@@ -61,6 +71,7 @@ export type ReceptionistListPage = {
   pageSize: number;
   counts: { active: number; paused: number; archived: number };
   allowance: ReceptionistAllowance;
+  businessPageAddress: BusinessPageAddress;
 };
 
 export type ReceptionistStatusFilter = "all" | "active" | "paused" | "archived";
@@ -80,19 +91,45 @@ export function receptionistListUrl(businessId: string, filters: ReceptionistLis
   return `/api/receptionists?${query.toString()}`;
 }
 
-/** What the editor's values change on the receptionist being edited; the default one keeps its page, language and listing. */
-export function receptionistIdentityPatch(editing: ReceptionistOption, values: ReceptionistEditorValues): Partial<ReceptionistEditorValues> {
-  const patch: Partial<ReceptionistEditorValues> = {};
+/** What PATCH /api/receptionists/[id] is sent: the fields an edit changed, and of the location only its changed fields. */
+export type ReceptionistIdentityChange = Partial<Omit<ReceptionistEditorValues, "location">> & { location?: Partial<ReceptionistLocationFields> | null };
+
+/**
+ * What the editor's values change on the receptionist being edited: the
+ * location's changed fields, or null to remove it (locationChange), and its
+ * whole week of opening hours, or null for the business's, if they changed.
+ * The default one keeps its page, language, listing and the business's hours.
+ */
+export function receptionistIdentityPatch(editing: EditableReceptionist, values: ReceptionistEditorValues): ReceptionistIdentityChange {
+  const patch: ReceptionistIdentityChange = {};
   if (values.name !== editing.name) patch.name = values.name;
   if (values.description !== editing.description) patch.description = values.description;
   if (values.knowledgeScope !== editing.knowledgeScope) patch.knowledgeScope = values.knowledgeScope;
+  const location = locationChange(editing.location, values.location);
+  if (location !== undefined) patch.location = location;
   if (!editing.isDefault) {
     // An emptied page address keeps the one it has.
     if (values.handle && values.handle !== editing.handle) patch.handle = values.handle;
     if (values.locale !== editing.locale) patch.locale = values.locale;
     if (values.listed !== editing.listed) patch.listed = values.listed;
+    if (values.hours !== undefined && !sameHours(editing.hours, values.hours)) patch.hours = values.hours;
   }
   return patch;
+}
+
+/**
+ * Adds a receptionist with POST, leaving out an empty page address, location
+ * and week, or sends an edit's changes with PATCH (receptionistIdentityPatch);
+ * an edit that changes nothing sends nothing.
+ */
+async function saveReceptionist(businessId: string, receptionist: ReceptionistRow | null, values: ReceptionistEditorValues): Promise<{ receptionist: { name: string } }> {
+  if (!receptionist) {
+    const { handle, location, hours, ...rest } = values;
+    return await requestJson<{ receptionist: { name: string } }>(`/api/receptionists?businessId=${encodeURIComponent(businessId)}`, { method: "POST", body: JSON.stringify({ ...rest, ...(handle ? { handle } : {}), ...(location ? { location } : {}), ...(hours ? { hours } : {}) }) });
+  }
+  const patch = receptionistIdentityPatch(receptionist, values);
+  if (!Object.keys(patch).length) return { receptionist: { name: receptionist.name } };
+  return await requestJson<{ receptionist: { name: string } }>(`/api/receptionists/${encodeURIComponent(receptionist.id)}?businessId=${encodeURIComponent(businessId)}`, { method: "PATCH", body: JSON.stringify(patch) });
 }
 
 /** The order with one receptionist moved a place up or down; the default stays first. */
@@ -110,7 +147,8 @@ type RowAction = Exclude<ReceptionistAction, "add" | "edit" | "order">;
 
 const statusFilters: ReceptionistStatusFilter[] = ["all", "active", "paused", "archived"];
 
-export function LiveReceptionistsSurface() {
+/** The Receptionists page; `listings` is the brand's setting unless a test sets it. */
+export function LiveReceptionistsSurface({ listings = receptionistsAreListings() }: { listings?: boolean } = {}) {
   const { i18n, t } = useTranslation(["receptionists", "agent", "settings"]);
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -141,6 +179,7 @@ export function LiveReceptionistsSurface() {
     placeholderData: keepPreviousData,
   });
   const choices = useReceptionistChoices(businessId);
+  const businessHours = useBusinessHours(businessId ?? "");
   const rows = list.data?.receptionists ?? [];
   const total = list.data?.total ?? 0;
   const counts = list.data?.counts;
@@ -163,15 +202,7 @@ export function LiveReceptionistsSurface() {
   const invalidate = useCallback(async () => { await queryClient.invalidateQueries({ queryKey: receptionistsQueryKey(businessId) }); }, [businessId, queryClient]);
 
   const save = useMutation({
-    mutationFn: async ({ receptionist, values }: { receptionist: ReceptionistRow | null; values: ReceptionistEditorValues }) => {
-      if (!receptionist) {
-        const { handle, ...rest } = values;
-        return await requestJson<{ receptionist: { name: string } }>(`/api/receptionists?businessId=${encodeURIComponent(businessId!)}`, { method: "POST", body: JSON.stringify({ ...rest, ...(handle ? { handle } : {}) }) });
-      }
-      const patch = receptionistIdentityPatch(receptionist, values);
-      if (!Object.keys(patch).length) return { receptionist: { name: receptionist.name } };
-      return await requestJson<{ receptionist: { name: string } }>(`/api/receptionists/${encodeURIComponent(receptionist.id)}?businessId=${encodeURIComponent(businessId!)}`, { method: "PATCH", body: JSON.stringify(patch) });
-    },
+    mutationFn: async ({ receptionist, values }: { receptionist: ReceptionistRow | null; values: ReceptionistEditorValues }) => await saveReceptionist(businessId!, receptionist, values),
     onSuccess: async (result, { receptionist }) => {
       toast.success(t(receptionist ? "toast.saved" : "toast.added", { name: result.receptionist.name }));
       setEditorOpen(false);
@@ -242,7 +273,7 @@ export function LiveReceptionistsSurface() {
   const ordering = canManage && status === "all" && !search.trim() && currentCount >= 3;
   const orderIds = choices.receptionists.filter((receptionist) => !receptionist.isDefault).map((receptionist) => receptionist.id);
   const showFilters = everyCount > 1 || status !== "all" || Boolean(search);
-  const columns = 5 + (ordering ? 1 : 0) + (canManage ? 1 : 0);
+  const columns = 6 + (ordering ? 1 : 0) + (canManage ? 1 : 0);
 
   return (
     <PageSurface title={t("agent:sections.receptionists.title")}>
@@ -280,13 +311,14 @@ export function LiveReceptionistsSurface() {
         {list.isLoading ? <TableCardSkeleton columns={6} /> : (
           <>
             <TableCard>
-              <Table className="w-full min-w-[56rem] table-fixed">
+              <Table className="w-full min-w-[64rem] table-fixed">
                 <colgroup>
-                  <col className="w-[30%]" />
-                  <col className="w-[22%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[19%]" />
-                  <col className="w-[14%]" />
+                  <col className="w-[25%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[16%]" />
+                  <col className="w-[12%]" />
                   {ordering ? <col className="w-20" /> : null}
                   {canManage ? <col className="w-14" /> : null}
                 </colgroup>
@@ -294,6 +326,7 @@ export function LiveReceptionistsSurface() {
                   <TableRow>
                     <TableHead>{t("table.receptionist")}</TableHead>
                     <TableHead>{t("table.page")}</TableHead>
+                    <TableHead>{t("table.location")}</TableHead>
                     <TableHead>{t("table.status")}</TableHead>
                     <TableHead>{t("table.answers")}</TableHead>
                     <TableHead>{t("table.language")}</TableHead>
@@ -329,6 +362,7 @@ export function LiveReceptionistsSurface() {
                             </div>
                           )}
                         </TableCell>
+                        <TableCell className="max-w-0"><LocationCell row={row} pageAddress={list.data?.businessPageAddress} listings={listings} /></TableCell>
                         <TableCell>
                           <div className="flex flex-col items-start gap-1">
                             <Badge variant={row.archivedAt || row.status === "paused" ? "outline" : "secondary"}>{t(row.archivedAt ? "status.archived" : `status.${row.status}`)}</Badge>
@@ -413,8 +447,13 @@ export function LiveReceptionistsSurface() {
           receptionists={choices.receptionists}
           businessSlug={business.slug}
           businessLocale={business.defaultLocale}
+          defaultCountry={list.data?.businessPageAddress.countryCode}
+          businessHours={businessHours.data?.hours}
+          businessTimezone={businessHours.data?.timezone}
           pending={save.isPending}
-          error={save.error ? receptionistErrorMessage(save.error, t, editing ? "edit" : "add", allowance) : null}
+          error={save.error ? receptionistErrorMessage(save.error, t, editing ? "edit" : "add", allowance, { listings }) : null}
+          locationRefusal={save.error ? receptionistLocationRefusal(save.error, save.variables?.values.location) : null}
+          listings={listings}
           save={(values) => save.mutate({ receptionist: editing, values })}
         />
         <ConfirmActionDialog
@@ -451,6 +490,15 @@ export function LiveReceptionistsSurface() {
       </div>
     </PageSurface>
   );
+}
+
+/** Where the receptionist is: its own street and city, else the business page's address while that page gives one, which a listing never borrows. */
+function LocationCell({ row, pageAddress, listings }: { row: ReceptionistRow; pageAddress: BusinessPageAddress | undefined; listings: boolean }) {
+  const { t } = useTranslation("receptionists");
+  const place = row.location ? locationPlace(locationAddress(row.location)) : null;
+  if (place) return <span className="block truncate text-sm" title={place}>{place}</span>;
+  if (row.archivedAt) return <span className="text-sm text-muted-foreground">—</span>;
+  return <span className="block truncate text-sm text-muted-foreground">{t(pageAddress?.published && !listings ? "table.businessAddress" : "table.noLocation")}</span>;
 }
 
 /** The phone numbers, website widgets and QR links that open a receptionist, or that it answers only its page. */

@@ -176,6 +176,15 @@ export function brandSurveyTemplates(brandId: string, lists: Record<string, Bran
   return Object.hasOwn(lists, brandId) ? lists[brandId]! : null;
 }
 
+/**
+ * Whether this deployment's receptionists are listings, one property each, as
+ * its brand file says (receptionistsAreListings). The admin and the worker
+ * resolve the same brand, so chats, calls, pages and the dashboard agree.
+ */
+export function receptionistsAreListings(brand: Pick<BrandDefinition, "receptionistsAreListings"> = currentBrand()): boolean {
+  return brand.receptionistsAreListings;
+}
+
 /** Whether a brand file decides the name and logo, rather than onboarding's saved choice. */
 export function brandFileMatched(brand: Pick<ResolvedBrand, "source">): boolean {
   return brand.source !== "default";

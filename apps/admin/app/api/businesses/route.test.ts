@@ -10,7 +10,9 @@ vi.mock("@/lib/api-helpers", async (original) => ({
 vi.mock("@/lib/auth", () => ({ getAuth: () => ({ api: { verifyPassword: fixture.verify } }) }));
 vi.mock("@/lib/fixed-window-limit", async (original) => ({ ...await original<typeof import("@/lib/fixed-window-limit")>(), enforceFixedWindow: fixture.enforce }));
 vi.mock("@/lib/domain-context", () => ({ createDomainContext: () => ({ db: "app" }) }));
-vi.mock("@lobbystack/domain", () => ({
+vi.mock("@lobbystack/domain", async (original) => ({
+  // The real check of the owner's name and the address, as the first onboarding step sends them.
+  requireBusinessDetails: (await original<typeof import("@lobbystack/domain")>()).requireBusinessDetails,
   updateBusiness: fixture.update,
   deleteBusiness: fixture.remove,
   listUserBusinessesWithAllowance: fixture.list,
@@ -54,6 +56,53 @@ describe("listing and creating businesses", () => {
   });
 });
 
+describe("the owner's name and the address from the first onboarding step", () => {
+  const post = (body: Record<string, unknown>) => POST(new Request("http://localhost:3000/api/businesses", { method: "POST", body: JSON.stringify({ name: "Acme", timezone: "America/Vancouver", businessType: "service_company", ...body }) }));
+  const patch = (body: Record<string, unknown>) => PATCH(new Request("http://localhost:3000/api/businesses?businessId=business_1", { method: "PATCH", body: JSON.stringify(body) }));
+
+  it("creates the business with the details, checked and tidied", async () => {
+    fixture.create.mockResolvedValue({ businessId: "business_9", membershipId: "membership_9", onboardingStage: "plan" });
+    const response = await post({ ownerName: " Jordan  Lee ", address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "ca" } });
+    expect(response.status).toBe(201);
+    expect(fixture.create).toHaveBeenCalledWith({ db: "app" }, {
+      userId: "user_1", name: "Acme", timezone: "America/Vancouver", businessType: "service_company",
+      details: { ownerName: "Jordan Lee", address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" } },
+    });
+  });
+
+  it("creates the business without details when the request sends none, as every other caller does", async () => {
+    fixture.create.mockResolvedValue({ businessId: "business_9", membershipId: "membership_9", onboardingStage: "plan" });
+    expect((await post({})).status).toBe(201);
+    expect(fixture.create.mock.calls[0]?.[1]).not.toHaveProperty("details");
+  });
+
+  it("saves the details with the name of an existing business", async () => {
+    const response = await patch({ name: "Climco HVAC", ownerName: null, address: { line1: "", postalCode: "V5T 1A1", countryCode: "CA" } });
+    expect(response.status).toBe(200);
+    expect(fixture.update).toHaveBeenCalledWith({ db: "app" }, {
+      userId: "user_1", businessId: "business_1", name: "Climco HVAC",
+      details: { ownerName: null, address: { line1: null, postalCode: "V5T 1A1", countryCode: "CA" } },
+    });
+  });
+
+  it.each([
+    ["a country that isn't a two-letter code", { address: { countryCode: "Canada" } }, "address.countryCode: Use a two-letter country code, such as CA."],
+    ["a part of the address the step doesn't ask for", { address: { city: "Vancouver" } }, "address"],
+    ["a name that isn't text", { ownerName: ["Jordan"] }, "ownerName"],
+    ["a name past 120 characters", { ownerName: "a".repeat(121) }, "ownerName"],
+  ])("refuses %s with 400 invalid_business_details and saves nothing", async (_case, details, message) => {
+    for (const send of [() => post(details), () => patch({ name: "Acme", ...details })]) {
+      const response = await send();
+      expect(response.status).toBe(400);
+      const body = await response.json() as { error: string; code: string };
+      expect(body.code).toBe("invalid_business_details");
+      expect(body.error).toContain(message);
+    }
+    expect(fixture.create).not.toHaveBeenCalled();
+    expect(fixture.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("business settings API", () => {
   it("acts as the signed-in operator even when the body names another user or business", async () => {
     const response = await PATCH(new Request("http://localhost:3000/api/businesses?businessId=business_1", {
@@ -62,6 +111,15 @@ describe("business settings API", () => {
     }));
     expect(response.status).toBe(200);
     expect(fixture.update).toHaveBeenCalledWith({ db: "app" }, { userId: "user_1", businessId: "business_1", timezone: "Asia/Tokyo" });
+  });
+
+  it("passes on only the fields it knows, so details or a listing flag sent as they are never skip the check", async () => {
+    const response = await PATCH(new Request("http://localhost:3000/api/businesses?businessId=business_1", {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Acme", details: { ownerName: "\u202Eevil", address: { line1: "1 Main Street", postalCode: null, countryCode: "CA" } }, listings: true }),
+    }));
+    expect(response.status).toBe(200);
+    expect(fixture.update).toHaveBeenCalledWith({ db: "app" }, { userId: "user_1", businessId: "business_1", name: "Acme" });
   });
 });
 

@@ -3,8 +3,8 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache, type ReactElement } from "react";
 
-import { followEntryLink, getPublicProfilePage } from "@lobbystack/domain";
-import { brandAccentColor, brandLinks, currentBrand, isReceptionistHandle, normalizeEntryLinkCode, publicProfilePath, readableTextOn } from "@lobbystack/shared";
+import { followEntryLink, getPublicProfilePage, inactiveReceptionistByHandle } from "@lobbystack/domain";
+import { brandAccentColor, brandLinks, currentBrand, isReceptionistHandle, normalizeEntryLinkCode, readableTextOn, receptionistsAreListings } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 
 import { getSession } from "@/lib/auth";
@@ -13,7 +13,7 @@ import { brandLogoSrc } from "@/lib/branding-snapshot";
 import { createWorkerDomainContext } from "@/lib/domain-context";
 import { LOCALE_LABEL_KEYS, SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/locale";
 import { localeFromRequestHeaders, NONCE_HEADER } from "@/lib/locale-request";
-import { profileAlternates, profileDescription, profileTitle, receptionistPageDescription, receptionistPageTitle, receptionistPageUrl, receptionistPicker } from "@/lib/public-profile-page";
+import { businessPageAddress, profileAlternates, profileDescription, profileTitle, receptionistPageDescription, receptionistPageTitle, receptionistPageUrl, receptionistPicker } from "@/lib/public-profile-page";
 import { serverTranslator } from "@/lib/server-translation";
 import { createReceptionistPageToken } from "@/lib/widget-keys";
 
@@ -29,6 +29,13 @@ import { ProfilePage } from "./profile-page";
 // survey has the sign's code in its address, ?via=<code> (app/q/[code]/route.ts).
 // The page checks the code and signs the sign's link into the chat's token,
 // so the survey's response can name the sign (docs/features/surveys.md).
+//
+// Where receptionists are listings, the business page a paused or archived
+// listing's sign opens has the sign's code too, and the business page a
+// paused or archived listing's own address sends visitors to has the
+// listing's handle, ?from=<handle>. The page checks either and signs the
+// listing into the chat's token, so its chat and calls say that listing isn't
+// taking questions.
 
 // Business slugs are at most 120 characters, so a longer one is never a page.
 const MAX_SLUG_LENGTH = 120;
@@ -82,8 +89,12 @@ export async function profileRouteMetadata(slug: string, handle: string | null):
 /** The page's own parts that its chat's, or Talk button's, token is signed from. */
 type PageAccess = { businessId: string; widgetKeyId: string | null; receptionistId: string | null };
 
-/** The QR sign a page's address names with ?via=<code>, once the page has checked it: the code as it is stored, and its link. */
-type PageSign = { code: string; entryLinkId: string };
+/**
+ * The QR sign a page's address names with ?via=<code>, once the page has
+ * checked it: the code as it is stored, its link, and where receptionists are
+ * listings the paused or archived listing it was made for.
+ */
+type PageSign = { code: string; entryLinkId: string; cameFromReceptionistId?: string };
 
 /**
  * The sign that brought the visitor, when the address names one that opens
@@ -97,7 +108,9 @@ async function pageSign(via: string | undefined, access: PageAccess): Promise<Pa
   if (!code || !access.receptionistId) return null;
   try {
     const link = await followEntryLink(createWorkerDomainContext(), { code, count: false });
-    return link && link.businessId === access.businessId && link.receptionistId === access.receptionistId ? { code: link.code, entryLinkId: link.entryLinkId } : null;
+    // An external link opens a web address, never this page, while it's active.
+    if (!link || link.kind !== "page" || link.businessId !== access.businessId || link.receptionistId !== access.receptionistId) return null;
+    return { code: link.code, entryLinkId: link.entryLinkId, ...(link.inactiveReceptionistId ? { cameFromReceptionistId: link.inactiveReceptionistId } : {}) };
   } catch (error) {
     logEvent("error", "public_profile.entry_link_failed", { businessId: access.businessId, error: error instanceof Error ? error.message : String(error) });
     return null;
@@ -105,16 +118,33 @@ async function pageSign(via: string | undefined, access: PageAccess): Promise<Pa
 }
 
 /**
- * The token the page's chat, or its Talk button, sends, naming the
- * receptionist that answers the page, and the QR sign that brought the visitor
- * when the page has one; only a published page with a widget signs one. A
- * token that can't be signed leaves the chat or the call to the widget key's
- * receptionist rather than the page without one.
+ * Where receptionists are listings, the paused or archived listing whose old
+ * address, ?from=<handle>, sent the visitor to the business page. A handle
+ * that names a live receptionist, the default one, or none, is left out, and
+ * so is one that can't be looked up: the page and its chat never wait on it.
  */
-function pageToken(access: PageAccess, widget: boolean, sign: PageSign | null): string | null {
+async function pageCameFrom(from: string | undefined, access: PageAccess): Promise<string | undefined> {
+  if (!from || !receptionistsAreListings()) return undefined;
+  try {
+    return await inactiveReceptionistByHandle(createWorkerDomainContext(), { businessId: access.businessId, handle: from }) ?? undefined;
+  } catch (error) {
+    logEvent("error", "public_profile.listing_lookup_failed", { businessId: access.businessId, error: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+}
+
+/**
+ * The token the page's chat, or its Talk button, sends, naming the
+ * receptionist that answers the page, the QR sign that brought the visitor
+ * when the page has one, and a paused or archived listing the visitor came
+ * for; only a published page with a widget signs one. A token that can't be
+ * signed leaves the chat or the call to the widget key's receptionist rather
+ * than the page without one.
+ */
+function pageToken(access: PageAccess, widget: boolean, sign: PageSign | null, cameFromReceptionistId: string | undefined): string | null {
   if (!widget || !access.widgetKeyId || !access.receptionistId) return null;
   try {
-    return createReceptionistPageToken({ businessId: access.businessId, widgetKeyId: access.widgetKeyId, receptionistId: access.receptionistId, entryLinkId: sign?.entryLinkId });
+    return createReceptionistPageToken({ businessId: access.businessId, widgetKeyId: access.widgetKeyId, receptionistId: access.receptionistId, entryLinkId: sign?.entryLinkId, cameFromReceptionistId });
   } catch (error) {
     logEvent("error", "public_profile.receptionist_token_failed", { businessId: access.businessId, error: error instanceof Error ? error.message : String(error) });
     return null;
@@ -124,21 +154,24 @@ function pageToken(access: PageAccess, widget: boolean, sign: PageSign | null): 
 /**
  * The page for the route: the business page with handle null, else the
  * receptionist's. `via` is the address's ?via=, the code of the QR sign that
- * opened the page.
+ * opened the page; `from` the business page's ?from=, the handle of a paused
+ * or archived listing whose address sent the visitor there.
  */
-export async function renderProfileRoute(slug: string, handle: string | null, via?: string): Promise<ReactElement> {
+export async function renderProfileRoute(slug: string, handle: string | null, query: { via?: string | undefined; from?: string | undefined } = {}): Promise<ReactElement> {
   const [loaded, locale, branding] = await Promise.all([loadProfilePage(slug, handle), pageLocale(), loadBranding()]);
   if (!loaded) notFound();
   const { found, now } = loaded;
   // A paused or archived receptionist's page, or the default one's, is the business page.
-  if (found.kind === "businessPage") redirect(publicProfilePath(found.slug));
+  if (found.kind === "businessPage") redirect(businessPageAddress(found));
   const { profile, access } = found;
   const receptionistPage = handle !== null;
   const languageName = serverTranslator(locale, "common", branding.appName);
   const accent = brandAccentColor();
   // Only a page whose chat or Talk button gets a token has a use for the sign.
   const widget = profile.published && Boolean(profile.widgetKey);
-  const sign = widget ? await pageSign(via, access) : null;
+  const sign = widget ? await pageSign(query.via, access) : null;
+  // The listing the sign was made for, else the one whose old address the visitor followed: only the business page answers for one.
+  const cameFromReceptionistId = sign?.cameFromReceptionistId ?? (widget && !receptionistPage ? await pageCameFrom(query.from, access) : undefined);
   return (
     <ProfilePage
       profile={profile}
@@ -152,10 +185,11 @@ export async function renderProfileRoute(slug: string, handle: string | null, vi
       mapsEmbedKey={process.env.GOOGLE_MAPS_EMBED_API_KEY?.trim() || null}
       languageNames={Object.fromEntries(SUPPORTED_LOCALES.map((language) => [language, languageName(LOCALE_LABEL_KEYS[language])])) as Record<SupportedLocale, string>}
       nonce={(await headers()).get(NONCE_HEADER) ?? undefined}
-      receptionistToken={pageToken(access, widget, sign)}
+      receptionistToken={pageToken(access, widget, sign, cameFromReceptionistId)}
       picker={receptionistPicker(profile)}
       receptionistPage={receptionistPage}
       via={sign?.code}
+      from={!sign?.cameFromReceptionistId && cameFromReceptionistId ? query.from : undefined}
     />
   );
 }

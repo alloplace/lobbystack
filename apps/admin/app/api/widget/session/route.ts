@@ -55,7 +55,8 @@ export async function POST(request: Request) {
     // save it doesn't stop the chat.
     // A business or receptionist page names the receptionist its chat is for
     // with a token it signed, and the QR sign that brought the visitor when
-    // it has one; on any other website the key decides.
+    // it has one, and where receptionists are listings a paused or archived
+    // listing the visitor came for; on any other website the key decides.
     const [named] = await Promise.all([
       receptionistToken ? receptionistFromPageToken(receptionistToken, { businessId, widgetKeyId }) : undefined,
       registerWidgetVisitor(createWorkerDomainContext(), { businessId, visitorId, metadata: { userAgent: request.headers.get("user-agent") ?? undefined, pageUrl: origin } }),
@@ -63,7 +64,15 @@ export async function POST(request: Request) {
         runAfterResponse(() => reportServerError(error, { operation: "widget_key_last_used", route: ROUTE }));
       }),
     ]);
-    const token = createWidgetSessionToken({ widgetKeyId, businessId, visitorId, origin, ...(named ? { receptionistId: named.receptionistId } : {}), ...(named?.entryLinkId ? { entryLinkId: named.entryLinkId } : {}) });
+    const token = createWidgetSessionToken({
+      widgetKeyId,
+      businessId,
+      visitorId,
+      origin,
+      ...(named ? { receptionistId: named.receptionistId } : {}),
+      ...(named?.entryLinkId ? { entryLinkId: named.entryLinkId } : {}),
+      ...(named?.cameFromReceptionistId ? { cameFromReceptionistId: named.cameFromReceptionistId } : {}),
+    });
     return NextResponse.json(widgetSessionResponseSchema.parse({ token: token.token, expiresAt: token.expiresAt, ...(token.expiresIn ? { expiresIn: token.expiresIn } : {}), visitorId }), { headers: corsHeaders(request) });
   } catch (error) {
     if (error instanceof Response) {

@@ -254,6 +254,9 @@
       "email": "Correo público",
       "emailPlaceholder": "hola@ejemplo.com",
       "address": "Dirección",
+      "addressFromReceptionist": "La página del negocio muestra {{place}}, la ubicación de {{name}}, su recepcionista predeterminada. Las recepcionistas sin ubicación propia dan esta dirección.",
+      "addressFromListing": "La página del negocio muestra {{place}}, la dirección de {{name}}, su anuncio predeterminado. Los anuncios nunca dan la dirección escrita aquí.",
+      "addressNoListing": "La página del negocio muestra la dirección de su anuncio predeterminado, y ninguna mientras no la tenga. Los anuncios nunca dan la dirección escrita aquí.",
       "line1": "Calle y número",
       "line2": "Oficina, local o piso",
       "city": "Ciudad",
@@ -308,9 +311,10 @@
     "unavailable": "Su código QR no se puede cargar en este momento.",
     "links": {
       "title": "Sus códigos QR",
-      "description": "Póngalos en su puerta, mostrador o mesas. Cada código abre su página con la recepcionista que elija.",
-      "descriptionOne": "Póngalos en su puerta, mostrador o mesas. Cada código abre su página y cuenta sus propios escaneos.",
+      "description": "Póngalos en su puerta, mostrador o mesas. Cada código abre su página con la recepcionista que elija, o una página de otro sitio web.",
+      "descriptionOne": "Póngalos en su puerta, mostrador o mesas. Cada código abre su página, o una página de otro sitio web, y cuenta sus propios escaneos.",
       "new": "Nuevo enlace",
+      "newExternal": "Nuevo enlace externo",
       "searchLabel": "Buscar enlaces",
       "search_one": "Buscar en {{total}} enlace",
       "search_many": "Buscar en {{total}} enlaces",
@@ -328,6 +332,7 @@
       "paused": "En pausa",
       "answersNow": "Por ahora atiende {{name}}",
       "archivedReceptionist": "Recepcionista archivada",
+      "anotherWebsite": "Otro sitio web",
       "loading": "Cargando sus enlaces QR…",
       "unavailable": "Sus enlaces QR no se pueden cargar en este momento.",
       "retry": "Reintentar",
@@ -360,9 +365,12 @@
       "dialog": {
         "newTitle": "Nuevo enlace",
         "editTitle": "Editar enlace",
+        "newExternalTitle": "Nuevo enlace externo",
+        "editExternalTitle": "Editar enlace externo",
         "newDescription": "Cree un código QR que abra su página, donde atiende una recepcionista.",
         "newDescriptionOne": "Cree un código QR que abra su página.",
         "editDescription": "Su código no cambia, así que los carteles que ya imprimió siguen funcionando.",
+        "newExternalDescription": "Cree un código QR que abra una página de otro sitio web, por ejemplo su menú o sus reseñas. Sus escaneos se cuentan como los de sus otros enlaces.",
         "label": "Etiqueta",
         "labelPlaceholder": "Escaparate",
         "labelHint": "Solo su equipo la ve, aquí y en el recuento de escaneos.",
@@ -370,16 +378,30 @@
         "answeredBy": "Atendido por",
         "answeredByHint": "Los escaneos abren la página de la recepcionista que elija. Mientras esté en pausa, atiende {{name}}.",
         "address": "Dirección",
+        "addressPlaceholder": "https://example.com/menu",
         "addressNewHint": "Se crea para usted al crear el enlace.",
         "addressHint": "El código nunca cambia.",
+        "externalAddressNewHint": "El código lleva una dirección corta en {{host}} que cuenta cada escaneo y luego abre esta.",
+        "externalAddressHint": "El código lleva {{address}}, que cuenta cada escaneo y luego abre esta. Los carteles que ya imprimió siguen el cambio.",
         "cancel": "Cancelar",
         "create": "Crear enlace",
         "save": "Guardar"
       },
       "errors": {
-        "limit": "Su negocio tiene {{max}} enlaces QR, el máximo que puede tener. Cambie uno en pausa.",
+        "limit": "Su negocio tiene {{max}} enlaces QR, el máximo que puede tener. Cambie en su lugar un enlace en pausa que abra la página de una recepcionista.",
+        "limitExternal": "Su negocio tiene {{max}} enlaces QR, el máximo que puede tener. Cambie en su lugar un enlace externo en pausa.",
         "codeUnavailable": "No se pudo crear un código nuevo en este momento. Inténtelo de nuevo.",
         "invalidLabel": "Las etiquetas pueden tener hasta {{max}} caracteres."
+      },
+      "externalUrl": {
+        "missing": "Indique la dirección que abre el código, por ejemplo https://example.com/menu.",
+        "invalid": "Esa no es una dirección web. Pruebe una como https://example.com/menu.",
+        "notHttps": "Use una dirección que empiece por https://.",
+        "credentials": "Use una dirección sin nombre de usuario ni contraseña.",
+        "host": "Use la dirección de un sitio web público, no una dirección IP ni un nombre privado como localhost.",
+        "ownSite": "Esa dirección está en este panel. Para abrir una de sus propias páginas, use Nuevo enlace.",
+        "tooLong": "Use una dirección de hasta {{max}} caracteres.",
+        "refused": "Esa dirección no se puede usar. Use una que empiece por https:// en un sitio web público."
       }
     },
     "signCard": {
@@ -387,7 +409,8 @@
       "linkTitle": "Cartel «{{name}}»",
       "description": "Imprímalo o descargue el código para su propio diseño.",
       "link": "Enlace",
-      "linkPaused": "Este enlace está en pausa: su cartel abre la página de su negocio hasta que lo reanude."
+      "linkPaused": "Este enlace está en pausa: su cartel abre la página de su negocio hasta que lo reanude.",
+      "externalNote": "Cada escaneo se cuenta y luego lleva a {{url}}"
     },
     "opens": "Abre",
     "open": "Abrir página",
@@ -443,10 +466,14 @@
     "sign": {
       "defaultMessage": "¿Preguntas?\nPregúntenos cuando quiera.",
       "defaultMessageFor": "¿Preguntas?\nPregunte a {{name}}.",
+      "defaultMessageAt": "¿Preguntas sobre {{street}}?\nPregunte a {{name}}.",
+      "defaultMessageLink": "Descubra más\nen línea.",
       "scanChat": "Escanee para chatear con nosotros",
       "scanChatWith": "Escanee para chatear con {{name}}",
       "scanPage": "Escanee para ver nuestra página",
-      "answeredBy": "Atendido por <brand>{{appName}}</brand>"
+      "scanLink": "Escanee con la cámara de su teléfono",
+      "answeredBy": "Atendido por <brand>{{appName}}</brand>",
+      "codeBy": "Código QR de <brand>{{appName}}</brand>"
     },
     "chart": {
       "title": "Escaneos por día",

@@ -3,11 +3,11 @@ import { APIError } from "openai";
 
 import { websiteCallShowsPackageLinks } from "@lobbystack/agent-core/infoPackages";
 import { buildBrowserSessionConfig } from "@lobbystack/agent-core/live/session";
-import { finishLiveCall, getWebVoiceBillingAllowance, recordAiTrace, recordProspectDemoCallError, recordProspectDemoCallStarted, recordVoiceSnapshotLoaded, snapshotForReceptionist, startLiveWebCall } from "@lobbystack/domain";
-import { withLiveModelFallback, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { finishLiveCall, getWebVoiceBillingAllowance, recordAiTrace, recordProspectDemoCallError, recordProspectDemoCallStarted, recordVoiceSnapshotLoaded, startLiveWebCall } from "@lobbystack/domain";
+import { withLiveModelFallback } from "@lobbystack/shared";
 import { addToCallContext, logEvent, withCallContext } from "@lobbystack/telemetry/node";
 import { asApiResponse, readJson } from "@/lib/api-helpers";
-import { loadValidBusinessSnapshot } from "@/lib/business-snapshot";
+import { loadValidReceptionistSnapshot } from "@/lib/business-snapshot";
 import { createWorkerDomainContext } from "@/lib/domain-context";
 import { recordedGreetingFor } from "@/lib/live-greeting";
 import { attachWorkerToLiveSession, endLiveBrowserSession, getLiveClient, requireLivePrototype } from "@/lib/live-prototype";
@@ -118,17 +118,21 @@ async function startBrowserCall(request: Request) {
     if (!limit.allowed) return denied(limit.status, limit.code, cors, { widgetId: access.widgetId, reason: limit.reason });
     // The rate limit shields the database, so only allowed callers reach it.
     // The caller hears nothing until this request returns, so these two
-    // independent reads run together.
-    const [billing, stored] = await Promise.all([
+    // independent reads run together. The receptionist the call is for
+    // answers with its own view, or the default one for a paused or archived
+    // one. Where receptionists are listings, the default then names that
+    // listing: the one the page signed, else the call's own.
+    const cameFrom = access.cameFromReceptionistId ?? access.receptionistId;
+    const [billing, snapshot] = await Promise.all([
       access.prospectDemoId ? undefined : getWebVoiceBillingAllowance(domain, { businessId: access.businessId, ...(maxDurationMs ? { maxDurationMs } : {}) }),
-      loadValidBusinessSnapshot(access.businessId) as Promise<BusinessContextSnapshot | null>,
+      loadValidReceptionistSnapshot(access.businessId, { receptionistId: access.receptionistId, cameFromReceptionistId: cameFrom }),
     ]);
     timing.mark("checks");
     if (billing && !billing.allowed) return denied(402, billing.errorCode ?? "voice_limit_reached", cors);
-    if (!stored) return denied(409, "snapshot_missing", cors);
-    // The receptionist the call is for answers with its own view, or the default one for a paused or archived one.
-    const snapshot = snapshotForReceptionist(stored, access.receptionistId);
+    if (!snapshot) return denied(409, "snapshot_missing", cors);
     const receptionistId = snapshot.receptionist?.id;
+    // The worker's agent cuts the same view from the answering receptionist and the listing it names.
+    const cameFromReceptionistId = snapshot.inactiveListing ? cameFrom : undefined;
     // A website call needs no phone number, as a test call doesn't: the
     // receptionist answers in the browser.
     // Telemetry only; the call doesn't wait for it.
@@ -197,6 +201,7 @@ async function startBrowserCall(request: Request) {
           ...(chatCall ? { typing: true } : {}),
           ...(recordedGreeting ? { recordedGreeting } : {}),
           ...(receptionistId ? { receptionistId } : {}),
+          ...(cameFromReceptionistId ? { cameFromReceptionistId } : {}),
           model: sessionConfig.model,
         }),
       ]);

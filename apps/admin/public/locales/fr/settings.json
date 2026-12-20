@@ -254,6 +254,9 @@
       "email": "Courriel public",
       "emailPlaceholder": "bonjour@exemple.com",
       "address": "Adresse",
+      "addressFromReceptionist": "La page de l'entreprise affiche {{place}}, l'emplacement de {{name}}, votre réceptionniste par défaut. Les réceptionnistes sans emplacement à elles donnent cette adresse.",
+      "addressFromListing": "La page de l'entreprise affiche {{place}}, l'adresse de {{name}}, votre annonce par défaut. Les annonces ne donnent jamais l'adresse saisie ici.",
+      "addressNoListing": "La page de l'entreprise affiche l'adresse de votre annonce par défaut, et aucune tant qu'elle n'en a pas. Les annonces ne donnent jamais l'adresse saisie ici.",
       "line1": "Adresse municipale",
       "line2": "Bureau, unité ou étage",
       "city": "Ville",
@@ -308,9 +311,10 @@
     "unavailable": "Votre code QR ne peut pas être chargé pour le moment.",
     "links": {
       "title": "Vos codes QR",
-      "description": "Placez-les sur votre porte, votre comptoir ou vos tables. Chaque code ouvre votre page avec la réceptionniste de votre choix.",
-      "descriptionOne": "Placez-les sur votre porte, votre comptoir ou vos tables. Chaque code ouvre votre page et compte ses propres scans.",
+      "description": "Placez-les sur votre porte, votre comptoir ou vos tables. Chaque code ouvre votre page avec la réceptionniste de votre choix, ou une page d'un autre site web.",
+      "descriptionOne": "Placez-les sur votre porte, votre comptoir ou vos tables. Chaque code ouvre votre page, ou une page d'un autre site web, et compte ses propres scans.",
       "new": "Nouveau lien",
+      "newExternal": "Nouveau lien externe",
       "searchLabel": "Rechercher des liens",
       "search_one": "Rechercher parmi {{total}} lien",
       "search_many": "Rechercher parmi {{total}} liens",
@@ -328,6 +332,7 @@
       "paused": "En pause",
       "answersNow": "{{name}} répond pour le moment",
       "archivedReceptionist": "Réceptionniste archivée",
+      "anotherWebsite": "Autre site web",
       "loading": "Chargement de vos liens QR…",
       "unavailable": "Vos liens QR ne peuvent pas être chargés pour le moment.",
       "retry": "Réessayer",
@@ -360,9 +365,12 @@
       "dialog": {
         "newTitle": "Nouveau lien",
         "editTitle": "Modifier le lien",
+        "newExternalTitle": "Nouveau lien externe",
+        "editExternalTitle": "Modifier le lien externe",
         "newDescription": "Créez un code QR qui ouvre votre page, où une réceptionniste répond.",
         "newDescriptionOne": "Créez un code QR qui ouvre votre page.",
         "editDescription": "Son code reste le même, donc les affiches déjà imprimées continuent de fonctionner.",
+        "newExternalDescription": "Créez un code QR qui ouvre une page d'un autre site web, par exemple votre menu ou vos avis. Ses scans sont comptés comme ceux de vos autres liens.",
         "label": "Libellé",
         "labelPlaceholder": "Vitrine",
         "labelHint": "Seule votre équipe le voit, ici et dans le nombre de scans.",
@@ -370,16 +378,30 @@
         "answeredBy": "Réceptionniste qui répond",
         "answeredByHint": "Les scans ouvrent la page de la réceptionniste choisie. Pendant qu'elle est en pause, {{name}} répond.",
         "address": "Adresse",
+        "addressPlaceholder": "https://example.com/menu",
         "addressNewHint": "Créée pour vous à la création du lien.",
         "addressHint": "Le code ne change jamais.",
+        "externalAddressNewHint": "Le code contient une adresse courte sur {{host}} qui compte chaque scan, puis ouvre celle-ci.",
+        "externalAddressHint": "Le code contient {{address}}, qui compte chaque scan, puis ouvre celle-ci. Les affiches déjà imprimées suivent la modification.",
         "cancel": "Annuler",
         "create": "Créer le lien",
         "save": "Enregistrer"
       },
       "errors": {
-        "limit": "Votre entreprise a {{max}} liens QR, le maximum permis. Modifiez plutôt un lien en pause.",
+        "limit": "Votre entreprise a {{max}} liens QR, le maximum permis. Modifiez plutôt un lien en pause qui ouvre la page d'une réceptionniste.",
+        "limitExternal": "Votre entreprise a {{max}} liens QR, le maximum permis. Modifiez plutôt un lien externe en pause.",
         "codeUnavailable": "Un nouveau code n'a pas pu être créé pour le moment. Réessayez.",
         "invalidLabel": "Les libellés peuvent compter jusqu'à {{max}} caractères."
+      },
+      "externalUrl": {
+        "missing": "Indiquez l'adresse que le code ouvre, par exemple https://example.com/menu.",
+        "invalid": "Ce n'est pas une adresse web. Essayez une adresse comme https://example.com/menu.",
+        "notHttps": "Utilisez une adresse qui commence par https://.",
+        "credentials": "Utilisez une adresse sans nom d'utilisateur ni mot de passe.",
+        "host": "Utilisez l'adresse d'un site web public, pas une adresse IP ni un nom privé comme localhost.",
+        "ownSite": "Cette adresse est sur ce tableau de bord. Pour ouvrir une de vos propres pages, utilisez Nouveau lien.",
+        "tooLong": "Utilisez une adresse d'au plus {{max}} caractères.",
+        "refused": "Cette adresse ne peut pas être utilisée. Utilisez une adresse qui commence par https:// sur un site web public."
       }
     },
     "signCard": {
@@ -387,7 +409,8 @@
       "linkTitle": "Affiche « {{name}} »",
       "description": "Imprimez-la, ou téléchargez le code pour votre propre mise en page.",
       "link": "Lien",
-      "linkPaused": "Ce lien est en pause : son affiche ouvre la page de votre entreprise jusqu'à ce que vous le repreniez."
+      "linkPaused": "Ce lien est en pause : son affiche ouvre la page de votre entreprise jusqu'à ce que vous le repreniez.",
+      "externalNote": "Chaque scan est compté, puis mène à {{url}}"
     },
     "opens": "Ouvre",
     "open": "Ouvrir la page",
@@ -443,10 +466,14 @@
     "sign": {
       "defaultMessage": "Des questions?\nNous répondons en tout temps.",
       "defaultMessageFor": "Des questions?\nDemandez à {{name}}.",
+      "defaultMessageAt": "Des questions sur {{street}}?\nDemandez à {{name}}.",
+      "defaultMessageLink": "Découvrez-en plus\nen ligne.",
       "scanChat": "Scannez pour discuter avec nous",
       "scanChatWith": "Scannez pour discuter avec {{name}}",
       "scanPage": "Scannez pour voir notre page",
-      "answeredBy": "Accueil assuré par <brand>{{appName}}</brand>"
+      "scanLink": "Scannez avec l'appareil photo de votre téléphone",
+      "answeredBy": "Accueil assuré par <brand>{{appName}}</brand>",
+      "codeBy": "Code QR par <brand>{{appName}}</brand>"
     },
     "chart": {
       "title": "Scans par jour",

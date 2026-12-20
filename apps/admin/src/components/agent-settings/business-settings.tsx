@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { availableTimeZones, groupTimeZones, isTimeZoneRegion, type TimeZoneOption } from "@/lib/time-zones";
 
+import { SavedText } from "./saved-text";
 import { settingItemClassName, useFlashStatus, useSavedDraft, type SettingProps } from "./settings-kit";
 
 // The AI settings every receptionist of a business shares: the summary, the
@@ -73,6 +74,7 @@ export function SummaryItem({ profile, canManage, loading, save }: SettingProps)
       <ItemContent>
         <ItemTitle>{t("agent:fields.summary.label")}</ItemTitle>
         <ItemDescription>{t("agent:fields.summary.hint")}</ItemDescription>
+        {saved ? <SavedText>{saved}</SavedText> : null}
         {status ? <ItemDescription>{status}</ItemDescription> : null}
       </ItemContent>
       <ItemActions className="w-full justify-end self-center sm:w-auto">
@@ -341,8 +343,11 @@ export function TimezoneItem({ saved, canManage, loading, save }: Omit<SettingPr
   );
 }
 
-/** Whether callers can cancel or reschedule an appointment, and how they prove it's theirs. */
-export function AppointmentChangesSection({ profile, canManage, loading, save }: SettingProps) {
+/**
+ * Whether callers can cancel or reschedule an appointment, and how they prove
+ * it's theirs. headingLevel 3 sits it inside a part of the page.
+ */
+export function AppointmentChangesSection({ profile, canManage, loading, save, headingLevel = 2 }: SettingProps & { headingLevel?: 2 | 3 }) {
   const { t } = useTranslation("agent");
   // Undefined while the settings load; null when the business never saved any.
   const saved = profile?.appointmentChangePolicy;
@@ -357,6 +362,7 @@ export function AppointmentChangesSection({ profile, canManage, loading, save }:
   }, [saved]);
   const [status, setStatus] = useFlashStatus<string>();
   const [saving, setSaving] = useState(false);
+  const Heading = headingLevel === 3 ? "h3" : "h2";
 
   /** Saves the rules with one of them changed; the state holding it may not have caught up yet. */
   async function saveChange(change: { allowCancel?: boolean; allowReschedule?: boolean; verificationMode?: AppointmentChangeVerificationMode }): Promise<void> {
@@ -369,9 +375,9 @@ export function AppointmentChangesSection({ profile, canManage, loading, save }:
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-heading text-sm leading-snug font-medium">
+      <Heading className="font-heading text-sm leading-snug font-medium">
         {t("agent:appointmentChanges.title")}
-      </h2>
+      </Heading>
       <Surface className="flex flex-col">
         <Item className={settingItemClassName} variant="default">
           <ItemContent>
@@ -437,7 +443,7 @@ export function AppointmentChangesSection({ profile, canManage, loading, save }:
             ) : (
               <NativeSelect
                 aria-label={t("agent:appointmentChanges.verification.label")}
-                className="w-full sm:w-56"
+                className="w-full sm:w-fit sm:min-w-56"
                 disabled={saving || !profile || !canManage}
                 id="agent-appointment-change-verification"
                 onChange={(event) => {

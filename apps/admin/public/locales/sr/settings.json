@@ -254,6 +254,9 @@
       "email": "Javna imejl adresa",
       "emailPlaceholder": "zdravo@primer.com",
       "address": "Adresa",
+      "addressFromReceptionist": "Stranica firme prikazuje {{place}}, lokaciju recepcionera {{name}}, vašeg podrazumevanog recepcionera. Recepcioneri bez sopstvene lokacije daju ovu adresu.",
+      "addressFromListing": "Stranica firme prikazuje {{place}}, adresu oglasa {{name}}, vašeg podrazumevanog oglasa. Oglasi nikad ne daju adresu unetu ovde.",
+      "addressNoListing": "Stranica firme prikazuje adresu vašeg podrazumevanog oglasa, a nijednu dok je on nema. Oglasi nikad ne daju adresu unetu ovde.",
       "line1": "Ulica i broj",
       "line2": "Kancelarija, stan ili sprat",
       "city": "Grad",
@@ -308,9 +311,10 @@
     "unavailable": "Vaš QR kod trenutno ne može da se učita.",
     "links": {
       "title": "Vaši QR kodovi",
-      "description": "Stavite ih na vrata, pult ili stolove. Svaki kod otvara Vašu stranicu sa recepcionerom koga izaberete.",
-      "descriptionOne": "Stavite ih na vrata, pult ili stolove. Svaki kod otvara Vašu stranicu i broji sopstvena skeniranja.",
+      "description": "Stavite ih na vrata, pult ili stolove. Svaki kod otvara Vašu stranicu sa recepcionerom koga izaberete ili stranicu na drugom sajtu.",
+      "descriptionOne": "Stavite ih na vrata, pult ili stolove. Svaki kod otvara Vašu stranicu ili stranicu na drugom sajtu i broji sopstvena skeniranja.",
       "new": "Novi link",
+      "newExternal": "Novi spoljni link",
       "searchLabel": "Pretražite linkove",
       "search_one": "Pretražite {{total}} link",
       "search_few": "Pretražite {{total}} linka",
@@ -328,6 +332,7 @@
       "paused": "Pauziran",
       "answersNow": "Za sada odgovara {{name}}",
       "archivedReceptionist": "Arhiviran recepcioner",
+      "anotherWebsite": "Drugi sajt",
       "loading": "Učitavaju se Vaši QR linkovi…",
       "unavailable": "Vaši QR linkovi trenutno ne mogu da se učitaju.",
       "retry": "Pokušajte ponovo",
@@ -360,9 +365,12 @@
       "dialog": {
         "newTitle": "Novi link",
         "editTitle": "Izmena linka",
+        "newExternalTitle": "Novi spoljni link",
+        "editExternalTitle": "Izmena spoljnog linka",
         "newDescription": "Napravite QR kod koji otvara Vašu stranicu na kojoj odgovara jedan recepcioner.",
         "newDescriptionOne": "Napravite QR kod koji otvara Vašu stranicu.",
         "editDescription": "Njegov kod ostaje isti, pa natpisi koje ste već odštampali i dalje rade.",
+        "newExternalDescription": "Napravite QR kod koji otvara stranicu na drugom sajtu, na primer Vaš jelovnik ili recenzije. Njegova skeniranja se broje kao i za ostale linkove.",
         "label": "Naziv",
         "labelPlaceholder": "Izlog",
         "labelHint": "Vidi ga samo Vaš tim, ovde i u broju skeniranja.",
@@ -370,16 +378,30 @@
         "answeredBy": "Odgovara",
         "answeredByHint": "Skeniranja otvaraju stranicu recepcionera koga izaberete. Dok je pauziran, odgovara {{name}}.",
         "address": "Adresa",
+        "addressPlaceholder": "https://example.com/menu",
         "addressNewHint": "Pravi se za Vas kada napravite link.",
         "addressHint": "Kod se nikada ne menja.",
+        "externalAddressNewHint": "Kod sadrži kratku adresu na {{host}} koja broji svako skeniranje, a zatim otvara ovu.",
+        "externalAddressHint": "Kod sadrži {{address}}, koja broji svako skeniranje, a zatim otvara ovu. Natpisi koje ste već odštampali prate izmenu.",
         "cancel": "Otkaži",
         "create": "Napravi link",
         "save": "Sačuvaj"
       },
       "errors": {
-        "limit": "Vaša firma ima {{max}} QR linkova, najviše koliko može da ima. Umesto toga izmenite neki pauziran link.",
+        "limit": "Vaša firma ima {{max}} QR linkova, najviše koliko može da ima. Umesto toga izmenite neki pauziran link koji otvara stranicu recepcionera.",
+        "limitExternal": "Vaša firma ima {{max}} QR linkova, najviše koliko može da ima. Umesto toga izmenite neki pauziran spoljni link.",
         "codeUnavailable": "Novi kod trenutno ne može da se napravi. Pokušajte ponovo.",
         "invalidLabel": "Naziv može imati najviše {{max}} znakova."
+      },
+      "externalUrl": {
+        "missing": "Unesite adresu koju kod otvara, na primer https://example.com/menu.",
+        "invalid": "To nije veb-adresa. Probajte adresu kao što je https://example.com/menu.",
+        "notHttps": "Koristite adresu koja počinje sa https://.",
+        "credentials": "Koristite adresu bez korisničkog imena i lozinke.",
+        "host": "Koristite adresu javnog sajta, a ne IP adresu ili privatno ime kao što je localhost.",
+        "ownSite": "Ta adresa je na ovoj kontrolnoj tabli. Da biste otvorili neku od svojih stranica, koristite Novi link.",
+        "tooLong": "Koristite adresu od najviše {{max}} znakova.",
+        "refused": "Ta adresa ne može da se koristi. Koristite adresu koja počinje sa https:// na javnom sajtu."
       }
     },
     "signCard": {
@@ -387,7 +409,8 @@
       "linkTitle": "Natpis „{{name}}”",
       "description": "Odštampajte ga ili preuzmite kod za sopstveni dizajn.",
       "link": "Link",
-      "linkPaused": "Ovaj link je pauziran, pa njegov natpis otvara stranicu Vaše firme dok ga ne nastavite."
+      "linkPaused": "Ovaj link je pauziran, pa njegov natpis otvara stranicu Vaše firme dok ga ne nastavite.",
+      "externalNote": "Svako skeniranje se broji, a zatim vodi na {{url}}"
     },
     "opens": "Otvara",
     "open": "Otvori stranicu",
@@ -443,10 +466,14 @@
     "sign": {
       "defaultMessage": "Imate pitanja?\nPitajte nas bilo kada.",
       "defaultMessageFor": "Imate pitanja?\nObratite se: {{name}}.",
+      "defaultMessageAt": "Pitanja o adresi {{street}}?\nObratite se: {{name}}.",
+      "defaultMessageLink": "Saznajte više\nna internetu.",
       "scanChat": "Skenirajte i pišite nam",
       "scanChatWith": "Skenirajte i pišite: {{name}}",
       "scanPage": "Skenirajte i posetite našu stranicu",
-      "answeredBy": "Odgovara <brand>{{appName}}</brand>"
+      "scanLink": "Skenirajte kamerom telefona",
+      "answeredBy": "Odgovara <brand>{{appName}}</brand>",
+      "codeBy": "QR kod obezbeđuje <brand>{{appName}}</brand>"
     },
     "chart": {
       "title": "Skeniranja po danu",

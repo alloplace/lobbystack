@@ -104,7 +104,7 @@ describe("business timezone", () => {
       const body = await (await get(url, init)).json();
       return Response.json({ ...body, business: { ...body.business, timezone: saved } });
     });
-    await userEvent.type(await screen.findByRole("textbox", { name: "" }), "4165550100");
+    await userEvent.type(await screen.findByRole("textbox", { name: "agent:fields.transferNumber.label" }), "4165550100");
     await userEvent.selectOptions(await timezoneSelect(), "Europe/Belgrade");
     await waitFor(() => telemetryRef.current!.expectEvent("web.agent.settings_saved", { businessId: "business", setting: "timezone" }));
     await userEvent.click(screen.getByRole("button", { name: "agent:actions.save" }));

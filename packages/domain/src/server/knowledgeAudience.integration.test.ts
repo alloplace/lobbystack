@@ -532,10 +532,10 @@ describe.skipIf(!testUrl)("knowledge audiences against PostgreSQL under RLS", ()
       await asOwner(tx, { userId, businessId });
       await changeKnowledgeAudienceInTransaction(tx, { businessId, actorUserId: userId, change: { documentIds: [], snippetIds: [kitsilanoPatio], audience: "chosen", mode: "replace", receptionistIds: [kitsilano.id] } });
 
-      const rank = async (limit: number, receptionists = [front, gastown, kitsilano]) => {
+      const rank = async (limit: number, receptionists = [front, gastown, kitsilano], listings = false) => {
         await as(tx, "lobbystack_worker");
         await tx.execute(rlsContextStatement({ businessId, actorType: "worker" }));
-        return await rankArticlesForReceptionists(tx, { businessId, kind: "snippets", limit, receptionists: receptionists.map((row) => ({ id: row.id, isDefault: row.isDefault, status: row.status, knowledgeScope: row.knowledgeScope })) });
+        return await rankArticlesForReceptionists(tx, { businessId, kind: "snippets", limit, listings, receptionists: receptionists.map((row) => ({ id: row.id, isDefault: row.isDefault, status: row.status, knowledgeScope: row.knowledgeScope })) });
       };
       const ranked = await rank(3);
       expect(ranked.get(front.id)).toEqual([hours, kitsilanoPatio, gastownParking]);
@@ -552,6 +552,11 @@ describe.skipIf(!testUrl)("knowledge audiences against PostgreSQL under RLS", ()
       await archiveReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: kitsilano.id });
       expect((await rank(4, [{ ...front, knowledgeScope: "audience" }, gastown])).get(front.id)).toEqual([hours, kitsilanoPatio, wifi]);
       expect((await rank(4, [{ ...front, knowledgeScope: "audience" }, gastown])).get(gastown.id)).toEqual([hours, gastownParking, wifi]);
+      // Where receptionists are listings, nobody gets them: a sold listing's entries aren't the default listing's to give.
+      expect((await rank(4, [{ ...front, knowledgeScope: "audience" }, gastown], true)).get(front.id)).toEqual([hours, wifi]);
+      // Even for a default that reads every article.
+      expect((await rank(4, [front, gastown], true)).get(front.id)).toEqual([hours, gastownParking, wifi]);
+      expect((await rank(4, [front, gastown])).get(front.id)).toEqual([hours, kitsilanoPatio, gastownParking, wifi]);
     });
   });
 
@@ -664,13 +669,13 @@ describe.skipIf(!testUrl)("knowledge audiences against PostgreSQL under RLS", ()
       await asOwner(tx, { userId, businessId });
       await archiveReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: closed.id });
 
-      const titles = async (receptionistId?: string | null) => {
+      const titles = async (receptionistId?: string | null, listings = false) => {
         await as(tx, "lobbystack_worker");
-        const result = await searchKnowledgeEvidence(context, { businessId, query: "parking", receptionistId });
+        const result = await searchKnowledgeEvidence(context, { businessId, query: "parking", receptionistId, listings });
         expect(result).toMatchObject({ mode: "keyword", outcome: "found" });
         const found = result.matches.map((match) => match.title).sort();
         // The API's trace counts what the same receptionist may use: here one chunk per article, each about parking.
-        const { trace } = await traceKnowledgeSearch(context, { businessId, query: "parking", receptionistId });
+        const { trace } = await traceKnowledgeSearch(context, { businessId, query: "parking", receptionistId, listings });
         expect(trace.index).toEqual({ sources: found.length, chunks: found.length, embeddedChunks: 0 });
         return found;
       };
@@ -691,10 +696,15 @@ describe.skipIf(!testUrl)("knowledge audiences against PostgreSQL under RLS", ()
       await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: front.id, patch: { knowledgeScope: "audience" } });
       expect(await titles(front.id)).toEqual(["Menu", "Old store"]);
       expect(await titles(kitsilano.id)).toEqual(["Kitsilano store", "Menu"]);
+      // Where receptionists are listings, nobody answers from them.
+      expect(await titles(front.id, true)).toEqual(["Menu"]);
+      expect(await titles(closed.id, true)).toEqual(["Menu"]);
       // A receptionist that sees every article sees them all.
       await asOwner(tx, { userId, businessId });
       await updateReceptionistInTransaction(tx, { businessId, actorUserId: userId, receptionistId: kitsilano.id, patch: { knowledgeScope: "all" } });
       expect(await titles(kitsilano.id)).toEqual(everything);
+      // Except, where receptionists are listings, the ones chosen only for archived listings.
+      expect(await titles(kitsilano.id, true)).toEqual(["Gastown store", "Kitsilano store", "Menu"]);
       void menu;
     });
   });

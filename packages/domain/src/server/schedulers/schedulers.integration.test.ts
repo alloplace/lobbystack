@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { appointments, auditLogs, businessHours, businessMemberships, businesses, calendarConnections, createDatabaseClient, notifications, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, auditLogs, businessHours, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, notifications, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { SchedulerError, type SchedulerBooking, type SchedulerClient, type SchedulerEventType } from "@lobbystack/providers/schedulers/types";
 
 import { createAppointmentChangeVerification } from "../appointmentChanges";
@@ -12,6 +12,7 @@ import { queueUnsyncedAppointmentSyncs } from "../calendar";
 import { assignStaffToService, replaceServiceStaffInTransaction } from "../catalog";
 import type { DomainContext } from "../context";
 import { runIdempotent } from "../publicApi/idempotency";
+import { createAppointmentForApi } from "../publicApi/operations";
 import { bookForCaller, findOpenings } from "../receptionistActions";
 import { clearSchedulerOpenTimesCache } from "./booking";
 import { connectScheduler, disconnectScheduler, listSchedulerConnections, saveSchedulerLinks, schedulerLinkOptions } from "./connections";
@@ -339,6 +340,25 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       await runIdempotent(worker, scope, "hash", async (transactional) => ({ status: 201, body: await bookAppointment(transactional, booking(later)) }));
       expect(fake.calls("cancel")).toHaveLength(1);
       expect(fake.bookings.get("booking-2")?.status).toBe("confirmed");
+    });
+  });
+
+  // docs/features/calendar-integrations.md: an API request that names a contact books with the contact's email.
+  it("books an API request that names a contact with the contact's email, unless the request gives one", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      await link(await connect());
+      const [first, second, third] = [at(1, 9), at(1, 10), at(1, 11)];
+      fake.state.open = [first, second, third];
+      const caller = { businessId, apiKeyId: randomUUID() };
+      const [withEmail] = await tx.insert(contacts).values({ businessId, name: "Ana", phone: "+14165550100", email: "ana@example.invalid" }).returning({ id: contacts.id });
+      await createAppointmentForApi(worker, caller, { service_id: serviceId, starts_at: first, contact_id: withEmail!.id });
+      expect(fake.calls("book").at(-1)).toMatchObject({ startsAt: first, attendee: { name: "Ana", email: "ana@example.invalid" } });
+      await createAppointmentForApi(worker, caller, { service_id: serviceId, starts_at: second, contact_id: withEmail!.id, contact_email: "ana.work@example.invalid" });
+      expect(fake.calls("book").at(-1)).toMatchObject({ startsAt: second, attendee: { email: "ana.work@example.invalid" } });
+      // A contact with no email still needs one in the request.
+      const [withoutEmail] = await tx.insert(contacts).values({ businessId, name: "Bo", phone: "+14165550101" }).returning({ id: contacts.id });
+      await expect(createAppointmentForApi(worker, caller, { service_id: serviceId, starts_at: third, contact_id: withoutEmail!.id })).rejects.toMatchObject({ status: 400, code: "invalid_request" });
     });
   });
 

@@ -47,6 +47,28 @@ describe("v1 contract", () => {
     expect(JSON.stringify(document)).not.toContain("\"pattern\":\"^([0-9a-fA-F]{8}");
   });
 
+  it("resolves every reference from the document's root, as strict OpenAPI tools do", () => {
+    const document = buildOpenApiDocument({ serverUrl: "https://app.lobbystack.com/api/v1" }) as { components: { schemas: Record<string, Record<string, unknown>> } };
+    const references = new Set<string>();
+    const collect = (value: unknown): void => {
+      if (Array.isArray(value)) return value.forEach(collect);
+      if (!value || typeof value !== "object") return;
+      for (const [key, entry] of Object.entries(value)) {
+        if (key === "$ref" && typeof entry === "string") references.add(entry);
+        else collect(entry);
+      }
+    };
+    collect(document);
+    // A local reference is a JSON pointer from the root of the whole document, not of the schema it sits in.
+    const resolve = (reference: string): unknown => reference.slice(2).split("/").map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"))
+      .reduce<unknown>((target, segment) => (target && typeof target === "object" ? (target as Record<string, unknown>)[segment] : undefined), document);
+    expect(references.size).toBeGreaterThan(0);
+    expect([...references].filter((reference) => !reference.startsWith("#/") || resolve(reference) === undefined)).toEqual([]);
+    // The plan wording, which zod defines once per schema that uses it, is a component of its own.
+    expect(document.components.schemas.BillingCatalogApply).not.toHaveProperty("$defs");
+    expect(document.components.schemas.PlanDisplayText).toMatchObject({ type: "object", required: ["en", "fr", "es", "sr"] });
+  });
+
   it("documents the LobbyStack-Business header on every operation that acts on a business", () => {
     const document = buildOpenApiDocument({ serverUrl: "https://app.lobbystack.com/api/v1" }) as { paths: Record<string, Record<string, { parameters?: Array<{ name: string; in: string; required?: boolean; description: string }> }>> };
     for (const operation of Object.values(apiOperations) as ApiOperation[]) {
@@ -112,6 +134,22 @@ describe("v1 contract", () => {
     const committed = JSON.parse(readFileSync(`${repositoryRoot}mintlify/api-reference/openapi.json`, "utf8")) as unknown;
     const generated = buildOpenApiDocument({ serverUrl: "https://app.lobbystack.com/api/v1" });
     expect(committed, "Run pnpm api:openapi to regenerate mintlify/api-reference/openapi.json.").toEqual(JSON.parse(JSON.stringify(generated)));
+  });
+
+  // The scope table of mintlify/api/authentication.mdx and its French and Spanish copies.
+  it("lists every operation under its scope in each language's scope table", () => {
+    const expected = new Map<string, string[]>();
+    for (const operation of Object.values(apiOperations) as ApiOperation[]) {
+      if (operation.scope) expected.set(operation.scope, [...(expected.get(operation.scope) ?? []), `${operation.method} ${operation.path}`]);
+    }
+    for (const page of ["mintlify/api/authentication.mdx", "mintlify/fr/api/authentication.mdx", "mintlify/es/api/authentication.mdx"]) {
+      const rows = new Map(readFileSync(`${repositoryRoot}${page}`, "utf8").split("\n").flatMap((line) => {
+        const row = /^\| `([a-z_]+:[a-z]+)` \| (.+) \|$/.exec(line);
+        return row ? [[row[1]!, [...row[2]!.matchAll(/`(GET|POST|PUT|PATCH|DELETE) (\/[^`]*)`/g)].map((match) => `${match[1]} ${match[2]}`).sort()] as const] : [];
+      }));
+      expect([...rows.keys()].sort(), page).toEqual([...expected.keys()].sort());
+      for (const [scope, operations] of expected) expect(rows.get(scope), `${page}: ${scope}`).toEqual([...operations].sort());
+    }
   });
 
   it("titles the document with the deployment's name and names no product in its descriptions", () => {

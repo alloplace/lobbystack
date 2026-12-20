@@ -2,7 +2,7 @@ import { getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString }
 import { DateTime } from "luxon";
 
 import type { PublicBusinessProfile, PublicProfileReceptionist, PublicProfileService } from "@lobbystack/domain";
-import { formatPublicProfileAddress, intlLocale, openStatus, receptionistPagePath, type HoursWindow, type PublicProfileAddress } from "@lobbystack/shared";
+import { formatPublicProfileAddress, intlLocale, locationUnitLine, openStatus, publicProfilePath, receptionistPagePath, type HoursWindow, type ListingStandardStatus, type PublicProfileAddress, type SnapshotListingDetails } from "@lobbystack/shared";
 
 import { SUPPORTED_LOCALES, type SupportedLocale } from "./locale";
 import type { Translate } from "./server-translation";
@@ -19,6 +19,22 @@ type Clock = { locale: SupportedLocale; timezone: string; now: Date; t: Translat
 /** A receptionist's page on this deployment: the business page for the default receptionist (handle null). */
 export function receptionistPageUrl(slug: string, handle: string | null, environment: Readonly<Record<string, string | undefined>> = process.env): string {
   return new URL(receptionistPagePath(slug, handle), environment.APP_BASE_URL || "http://localhost:3000").toString();
+}
+
+/**
+ * Where the address of a receptionist that no longer has its own page goes:
+ * the business page. Where receptionists are listings, a paused or archived
+ * listing's handle comes along (?from=<handle>), so the business page's chat
+ * and calls can say that listing isn't taking questions.
+ */
+export function businessPageAddress(found: { slug: string; fromHandle?: string | undefined }): string {
+  const path = publicProfilePath(found.slug);
+  return found.fromHandle ? `${path}?from=${encodeURIComponent(found.fromHandle)}` : path;
+}
+
+/** A language link's query: the language, with the QR sign (via) or the old address (from) the page checked when it opened. */
+export function languageLinkQuery(locale: SupportedLocale, keep: { via?: string | undefined; from?: string | undefined }): string {
+  return `?lng=${locale}${keep.via ? `&via=${encodeURIComponent(keep.via)}` : ""}${keep.from ? `&from=${encodeURIComponent(keep.from)}` : ""}`;
 }
 
 /** The page's address on this deployment. */
@@ -54,11 +70,24 @@ function pageReceptionist(profile: Pick<PublicBusinessProfile, "receptionist">):
   return profile.receptionist && !profile.receptionist.isDefault ? profile.receptionist : null;
 }
 
-/** A receptionist page's title, its name before the business page's title; the business page's own title otherwise. */
+/**
+ * A receptionist page's title, its name before the business page's title,
+ * with its street when it has a location of its own; the business page's own
+ * title otherwise.
+ */
 export function receptionistPageTitle(profile: Pick<PublicBusinessProfile, "name" | "category" | "address" | "receptionist">, t: Translate): string {
   const title = profileTitle(profile, t);
   const receptionist = pageReceptionist(profile);
-  return receptionist ? t("meta.receptionistTitle", { receptionist: receptionist.name, title }) : title;
+  if (!receptionist) return title;
+  // The page's address is the receptionist's own when it has a place.
+  const street = receptionist.place ? profile.address?.line1 : null;
+  return street ? t("meta.receptionistTitleAt", { receptionist: receptionist.name, street, title }) : t("meta.receptionistTitle", { receptionist: receptionist.name, title });
+}
+
+/** The address as the page writes it: a receptionist's unit in the page's language ("Unité 1504"), the business page's lines as the owner wrote them. */
+export function pageAddress(profile: Pick<PublicBusinessProfile, "address" | "addressUnit">, t: Translate): PublicProfileAddress | null {
+  if (!profile.address || !profile.addressUnit) return profile.address;
+  return { ...profile.address, line2: locationUnitLine(profile.addressUnit, (unit) => t("location.unit", { unit })) };
 }
 
 const DESCRIPTION_LENGTH = 160;
@@ -79,8 +108,8 @@ export function receptionistPageDescription(profile: Pick<PublicBusinessProfile,
   return profileDescription(helpsWith ? { name: profile.name, description: helpsWith } : profile, t);
 }
 
-/** A receptionist in the visitor's dropdown, with the page it answers. */
-export type PickerReceptionist = { name: string; description: string; href: string };
+/** A receptionist in the visitor's dropdown, with where it is and the page it answers. */
+export type PickerReceptionist = { name: string; description: string; place: string | null; href: string };
 
 /** The visitor's dropdown: who answers this page, and every receptionist the visitor can switch to. */
 export type ReceptionistPickerChoices = { current: PickerReceptionist; choices: PickerReceptionist[] };
@@ -96,6 +125,7 @@ export function receptionistPicker(profile: Pick<PublicBusinessProfile, "slug" |
   const choice = (receptionist: PublicProfileReceptionist): PickerReceptionist => ({
     name: receptionist.name,
     description: receptionist.description.trim(),
+    place: receptionist.place,
     href: receptionistPagePath(profile.slug, receptionist.isDefault ? null : receptionist.handle),
   });
   const current = choice(profile.receptionist);
@@ -311,7 +341,6 @@ function schemaTime(minutes: number): string {
  * end the script.
  */
 export function localBusinessJsonLd(profile: PublicBusinessProfile, pageUrl: string): string {
-  const address = profile.address;
   const data = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
@@ -321,14 +350,7 @@ export function localBusinessJsonLd(profile: PublicBusinessProfile, pageUrl: str
     telephone: profile.phone ?? undefined,
     email: profile.email ?? undefined,
     sameAs: profile.websiteUrl ? [profile.websiteUrl] : undefined,
-    address: address ? {
-      "@type": "PostalAddress",
-      streetAddress: [address.line1, address.line2].filter(Boolean).join(", ") || undefined,
-      addressLocality: address.city ?? undefined,
-      addressRegion: address.region ?? undefined,
-      postalCode: address.postalCode ?? undefined,
-      addressCountry: address.countryCode ?? undefined,
-    } : undefined,
+    address: postalAddress(profile.address),
     openingHoursSpecification: profile.hours?.length ? profile.hours.map((window) => ({
       "@type": "OpeningHoursSpecification",
       dayOfWeek: SCHEMA_DAYS[window.dayOfWeek],
@@ -336,5 +358,103 @@ export function localBusinessJsonLd(profile: PublicBusinessProfile, pageUrl: str
       closes: schemaTime(window.closeMinutes),
     })) : undefined,
   };
+  return jsonLd(data);
+}
+
+/** Search data as a JSON-LD script holds it: every "<" is escaped, so text from the business can't end the script. */
+function jsonLd(data: object): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+/** The page's address as schema.org's PostalAddress, or undefined without one. */
+function postalAddress(address: PublicProfileAddress | null) {
+  return address ? {
+    "@type": "PostalAddress",
+    streetAddress: [address.line1, address.line2].filter(Boolean).join(", ") || undefined,
+    addressLocality: address.city ?? undefined,
+    addressRegion: address.region ?? undefined,
+    postalCode: address.postalCode ?? undefined,
+    addressCountry: address.countryCode ?? undefined,
+  } : undefined;
+}
+
+/** A row of the page's listing card: what the detail is and its value, in the page's language. */
+export type ListingFact = { key: "status" | "price" | "bedrooms" | "bathrooms" | "livingArea" | "yearBuilt" | "listingId"; label: string; value: string };
+
+/** An asking price in the page's language, with cents only when it has them; a currency Intl doesn't know is written by its code. */
+function listingPrice(price: number, currency: string, locale: SupportedLocale): string {
+  const cents = Math.round(price * 100) % 100 !== 0;
+  try {
+    return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency, minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 }).format(price);
+  } catch {
+    return `${currency} ${new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2 }).format(price)}`;
+  }
+}
+
+/**
+ * The page's listing card: each detail the receptionist's listing has, in the
+ * order its chats and calls give them, the status in a buyer's words. A price
+ * comes only with its currency and an area only with its units, as the
+ * snapshot keeps them.
+ */
+export function listingFacts(listing: SnapshotListingDetails, locale: SupportedLocale, t: Translate): ListingFact[] {
+  const number = new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2 });
+  const listingId = listing.listingId?.trim().replace(/\s+/g, " ");
+  const facts: (ListingFact | null)[] = [
+    listing.standardStatus ? { key: "status", label: t("listing.status"), value: t(`listing.statuses.${listing.standardStatus}`) } : null,
+    listing.listPrice !== undefined && listing.listPriceCurrency ? { key: "price", label: t("listing.price"), value: listingPrice(listing.listPrice, listing.listPriceCurrency, locale) } : null,
+    listing.bedroomsTotal !== undefined ? { key: "bedrooms", label: t("listing.bedrooms"), value: number.format(listing.bedroomsTotal) } : null,
+    listing.bathroomsTotalInteger !== undefined ? { key: "bathrooms", label: t("listing.bathrooms"), value: number.format(listing.bathroomsTotalInteger) } : null,
+    listing.livingArea !== undefined && listing.livingAreaUnits
+      ? { key: "livingArea", label: t("listing.livingArea"), value: t(listing.livingAreaUnits === "square_meters" ? "listing.squareMeters" : "listing.squareFeet", { area: number.format(listing.livingArea) }) }
+      : null,
+    listing.yearBuilt !== undefined ? { key: "yearBuilt", label: t("listing.yearBuilt"), value: String(listing.yearBuilt) } : null,
+    listingId ? { key: "listingId", label: t("listing.listingId"), value: listingId } : null,
+  ];
+  return facts.filter((fact): fact is ListingFact => fact !== null);
+}
+
+// What each status means to an Offer's availability, by schema.org's ItemAvailability.
+const LISTING_AVAILABILITY: Record<ListingStandardStatus, string> = {
+  coming_soon: "PreSale",
+  active: "InStock",
+  active_under_contract: "LimitedAvailability",
+  pending: "Reserved",
+  closed: "SoldOut",
+  hold: "OutOfStock",
+  withdrawn: "OutOfStock",
+  expired: "Discontinued",
+  canceled: "Discontinued",
+};
+
+/**
+ * The listing's summary for search engines, as schema.org's RealEstateListing
+ * with its Offer and the home it is about, ready for a second JSON-LD script.
+ * Named after the receptionist that answers the page, which on a listing is
+ * the listing. Null when the receptionist has no listing details.
+ */
+export function realEstateListingJsonLd(profile: PublicBusinessProfile, pageUrl: string): string | null {
+  const listing = profile.listing;
+  if (!listing) return null;
+  const price = listing.listPrice !== undefined && listing.listPriceCurrency ? { price: listing.listPrice, priceCurrency: listing.listPriceCurrency } : {};
+  const availability = listing.standardStatus ? { availability: `https://schema.org/${LISTING_AVAILABILITY[listing.standardStatus]}` } : {};
+  const home = {
+    numberOfBedrooms: listing.bedroomsTotal,
+    numberOfBathroomsTotal: listing.bathroomsTotalInteger,
+    floorSize: listing.livingArea !== undefined && listing.livingAreaUnits
+      ? { "@type": "QuantitativeValue", value: listing.livingArea, unitCode: listing.livingAreaUnits === "square_meters" ? "MTK" : "FTK" }
+      : undefined,
+    yearBuilt: listing.yearBuilt,
+    address: postalAddress(profile.address),
+  };
+  const described = Object.values(home).some((value) => value !== undefined);
+  return jsonLd({
+    "@context": "https://schema.org",
+    "@type": "RealEstateListing",
+    name: profile.receptionist?.name ?? profile.name,
+    url: pageUrl,
+    identifier: listing.listingId?.trim() || undefined,
+    offers: Object.keys(price).length || Object.keys(availability).length ? { "@type": "Offer", ...price, ...availability } : undefined,
+    about: described ? { "@type": "Accommodation", ...home } : undefined,
+  });
 }

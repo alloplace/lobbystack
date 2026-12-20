@@ -2,10 +2,13 @@ import { APIError } from "openai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  // Whether the brand's receptionists are listings: off unless a test turns it on.
+  listings: { on: false },
   access: vi.fn(),
   rateLimit: vi.fn(),
   allowance: vi.fn(),
   snapshot: vi.fn(),
+  viewInput: vi.fn(),
   startLiveWebCall: vi.fn(),
   startSurveyResponse: vi.fn(),
   finishLiveCall: vi.fn(),
@@ -20,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   recordedGreeting: vi.fn(async (..._args: unknown[]): Promise<{ text: string; play: boolean } | undefined> => undefined),
 }));
 
+vi.mock("@lobbystack/shared", async (importOriginal) => ({ ...(await importOriginal<typeof import("@lobbystack/shared")>()), receptionistsAreListings: () => mocks.listings.on }));
+
 vi.mock("@lobbystack/domain", async () => ({
   finishLiveCall: mocks.finishLiveCall,
   recordAiTrace: vi.fn(async () => null),
@@ -27,14 +32,22 @@ vi.mock("@lobbystack/domain", async () => ({
   recordProspectDemoCallError: mocks.recordProspectDemoCallError,
   recordProspectDemoCallStarted: mocks.recordProspectDemoCallStarted,
   recordVoiceSnapshotLoaded: mocks.recordVoiceSnapshotLoaded,
-  // The cut of the business's snapshot for one receptionist is the domain's own.
-  snapshotForReceptionist: (await import("../../../../../../../packages/domain/src/snapshot")).snapshotForReceptionist,
   startLiveWebCall: mocks.startLiveWebCall,
   startSurveyResponse: mocks.startSurveyResponse,
 }));
 vi.mock("@/lib/live-web-call", async (original) => ({ ...(await original<typeof import("@/lib/live-web-call")>()), resolveLiveWebCallAccess: mocks.access, liveSessionEndToken: (sessionId: string) => `token-for-${sessionId}` }));
 vi.mock("@/lib/web-voice-policy", () => ({ enforceWebVoiceRateLimits: mocks.rateLimit }));
-vi.mock("@/lib/business-snapshot", () => ({ loadValidBusinessSnapshot: mocks.snapshot }));
+// The receptionist's view, cut from the snapshot a test gives, as for a business without stored views.
+vi.mock("@/lib/business-snapshot", async () => {
+  const { snapshotForReceptionist } = await import("../../../../../../../packages/domain/src/snapshot");
+  return {
+    loadValidReceptionistSnapshot: async (businessId: string, input: { receptionistId?: string | null; cameFromReceptionistId?: string | null } = {}) => {
+      mocks.viewInput(businessId, input);
+      const stored = await mocks.snapshot(businessId);
+      return stored ? snapshotForReceptionist(stored as never, input.receptionistId, { cameFromReceptionistId: input.cameFromReceptionistId }) : null;
+    },
+  };
+});
 vi.mock("@/lib/domain-context", () => ({ createWorkerDomainContext: () => ({ db: {} }) }));
 vi.mock("@/lib/live-prototype", () => ({
   requireLivePrototype: vi.fn(),
@@ -57,6 +70,7 @@ function start(widgetId: string, extra: Record<string, string> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.listings.on = false;
   mocks.rateLimit.mockResolvedValue({ allowed: true });
   mocks.allowance.mockResolvedValue({ allowed: true });
   mocks.snapshot.mockResolvedValue(snapshot);
@@ -299,6 +313,8 @@ describe("POST /api/voice/live/session", () => {
       const view = mocks.sessionConfig.mock.calls[0]![0] as Record<string, unknown>;
       expect(view).toMatchObject({ greeting: "Hi, Kitsilano store.", receptionist: { id: kitsilanoId, name: "Kitsilano", isDefault: false } });
       expect(view).not.toHaveProperty("receptionists");
+      // Only that receptionist's view is read, with the call's own receptionist as where it came from.
+      expect(mocks.viewInput).toHaveBeenCalledExactlyOnceWith("biz_1", { receptionistId: kitsilanoId, cameFromReceptionistId: kitsilanoId });
       expect(mocks.recordedGreeting).toHaveBeenCalledWith(view);
       expect(mocks.startLiveWebCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ receptionistId: kitsilanoId }));
       expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ callId: "call_1", receptionistId: kitsilanoId }));
@@ -311,6 +327,26 @@ describe("POST /api/voice/live/session", () => {
       expect(mocks.sessionConfig.mock.calls[0]![0]).toMatchObject({ greeting: "Hi, the shop.", receptionist: { id: frontDeskId, isDefault: true } });
       expect(mocks.startLiveWebCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ receptionistId: frontDeskId }));
       expect(mocks.attach).toHaveBeenCalledWith(expect.objectContaining({ receptionistId: frontDeskId }));
+    });
+
+    it("names the paused listing the call came for where receptionists are listings, in its view and the worker's", async () => {
+      mocks.listings.on = true;
+      mocks.snapshot.mockResolvedValue(stored({ status: "paused" }));
+      // The widget's own listing is paused.
+      mocks.access.mockResolvedValue({ ...widget, receptionistId: kitsilanoId });
+      expect((await start("lobbystack-widget")).status).toBe(201);
+      expect(mocks.sessionConfig.mock.calls[0]![0]).toMatchObject({ listing: true, receptionist: { id: frontDeskId }, inactiveListing: { name: "Kitsilano" } });
+      expect(mocks.attach).toHaveBeenLastCalledWith(expect.objectContaining({ receptionistId: frontDeskId, cameFromReceptionistId: kitsilanoId }));
+      // The business page a paused listing's sign or old address opened signed that listing.
+      mocks.access.mockResolvedValue({ ...widget, receptionistId: frontDeskId, cameFromReceptionistId: kitsilanoId });
+      expect((await start("lobbystack-widget")).status).toBe(201);
+      expect(mocks.sessionConfig.mock.calls[1]![0]).toMatchObject({ receptionist: { id: frontDeskId }, inactiveListing: { name: "Kitsilano" } });
+      expect(mocks.attach).toHaveBeenLastCalledWith(expect.objectContaining({ receptionistId: frontDeskId, cameFromReceptionistId: kitsilanoId }));
+      // A call its own receptionist answers names none.
+      mocks.access.mockResolvedValue({ ...widget, receptionistId: frontDeskId });
+      await start("lobbystack-widget");
+      expect(mocks.sessionConfig.mock.calls[2]![0]).not.toHaveProperty("inactiveListing");
+      expect(mocks.attach.mock.calls[2]![0]).not.toHaveProperty("cameFromReceptionistId");
     });
 
     it("answers as the default receptionist when the call names none", async () => {

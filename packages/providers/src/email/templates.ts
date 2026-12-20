@@ -849,6 +849,8 @@ export type CallTranscriptEmail = {
   settingsUrl: string;
   /** Every turn, when the business sends the whole conversation; null for the summary and a link. */
   turns: CallTranscriptTurn[] | null;
+  /** The receptionist that answered, with the street and city of its own location, when the business has several or this one has a location. */
+  receptionist?: { name: string; place: string | null };
 };
 
 /** A file sent with an email. */
@@ -977,6 +979,7 @@ function callTranscript(app: string, email: CallTranscriptEmail): { content: Ema
     // The person who made a test call knows who called.
     ...(email.channel === "test" ? [] : [{ label: copy.labels.caller, value: caller }]),
     { label: copy.labels.call, value: copy.channels[email.channel] },
+    ...(email.receptionist ? [{ label: copy.labels.receptionist, value: [email.receptionist.name, email.receptionist.place].map((part) => part?.replace(/\s+/g, " ").trim()).filter(Boolean).join(", ") }] : []),
     { label: copy.labels.summary, value: outcomeSentence(email) },
   ];
   const lines = (email.turns ?? []).map((turn): TranscriptLine => {

@@ -1,11 +1,12 @@
-import { CONTACT_PASSCODE_DEFAULT_LENGTH, CONTACT_PASSCODE_MAX_LENGTH, CONTACT_PASSCODE_MIN_LENGTH, CONTACT_PASSCODES_MAX_PER_REQUEST, apiKnowledgeSearchSchema, apiOperations, billingProviderNames, formatPublicProfileAddress, isUuid, weekdays, type ApiHoursWindow, type ApiPublicProfileUpdate, type BillingProvider } from "@lobbystack/shared";
+import { CONTACT_PASSCODE_DEFAULT_LENGTH, CONTACT_PASSCODE_MAX_LENGTH, CONTACT_PASSCODE_MIN_LENGTH, CONTACT_PASSCODES_MAX_PER_REQUEST, apiKnowledgeSearchSchema, apiOperations, billingProviderNames, formatPublicProfileAddress, isUuid, locationAddress, type ApiPublicProfileUpdate, type BillingProvider } from "@lobbystack/shared";
 
 import { createClient } from "./client";
 import { stringValue, type Command, type Group } from "./command";
 import { readConfig, resolveConnection, writeConfig } from "./config";
 import { CliError, errorJson, exitCodes } from "./errors";
 import { defaultSleep, operationCommand, showRecord, waitUntilDone, type Column, type OperationSpec, type Row } from "./operations";
-import { formatTable, print } from "./output";
+import { formatFields, formatTable, print } from "./output";
+import { hoursGet, hoursSet, receptionistHoursGet, receptionistHoursRemove, receptionistHoursSet } from "./hoursCommands";
 import { LOG_DIR_VARIABLE, logFolder, saveLog } from "./searchLog";
 import { starterRemoved, starterStatus, starterUpgrade, starterWait } from "./starter";
 import { readUploadFile, uploadKnowledgeFile } from "./upload";
@@ -61,53 +62,6 @@ const businessUse = (path: string): Command => ({
     print(output, business, () => `The ${profile} profile now acts on ${business.name} (${id}).`);
   },
 });
-
-const windowPattern = /^((?:[01]\d|2[0-3]):[0-5]\d|24:00)-((?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
-
-function hoursTable(hours: readonly ApiHoursWindow[]): string {
-  return formatTable(weekdays.map((day) => ({ day, hours: hours.filter((window) => window.day === day).map((window) => `${window.open}-${window.close}`).join(", ") || "closed" })), columns("day", "hours"));
-}
-
-const hoursGet = (path: string): Command => ({
-  summary: "Show the opening hours, day by day.",
-  usage: `lobbystack ${path}`,
-  operations: ["getBusiness"],
-  async run({ output, connect }) {
-    const { client } = await connect();
-    const { hours } = (await client.call("getBusiness")).data;
-    print(output, hours, () => hoursTable(hours));
-  },
-});
-
-const hoursSet = (path: string): Command => {
-  const usage = `lobbystack ${path} [--monday 09:00-17:00] [--saturday 10:00-14:00] [--sunday closed] ...`;
-  return {
-    summary: "Change the opening hours of the days named. The other days keep theirs.",
-    usage,
-    options: Object.fromEntries(weekdays.map((day) => [day, { type: "string", placeholder: "<hours>", description: day === "sunday" ? "HH:MM-HH:MM, two windows separated by a comma for a break, or closed." : "" }])),
-    operations: ["getBusiness", "updateBusiness"],
-    async run({ output, values, positionals, connect }) {
-      if (positionals.length) throw new CliError(`Usage: ${usage}`);
-      const changed = new Map<string, ApiHoursWindow[]>();
-      for (const day of weekdays) {
-        const raw = stringValue(values, day);
-        if (raw === undefined) continue;
-        changed.set(day, raw.trim() === "closed" ? [] : raw.split(",").map((part) => {
-          const match = windowPattern.exec(part.trim());
-          if (!match) throw new CliError(`--${day} takes HH:MM-HH:MM, such as 09:00-17:00, two of them separated by a comma, or closed.`);
-          return { day, open: match[1]!, close: match[2]! };
-        }));
-      }
-      if (!changed.size) throw new CliError(`Name at least one day.\nUsage: ${usage}`);
-      const { client } = await connect();
-      // The API replaces the whole week, so the days left out are sent as they are.
-      const current = (await client.call("getBusiness")).data.hours;
-      const hours = weekdays.flatMap((day) => changed.get(day) ?? current.filter((window) => window.day === day));
-      const business = (await client.call("updateBusiness", { body: { hours } })).data;
-      print(output, business.hours, () => hoursTable(business.hours));
-    },
-  };
-};
 
 const knowledgeUpload = (path: string): Command => {
   const usage = `lobbystack ${path} <file> [--title <title>] [--tags <tag,tag>] [--audience chosen --receptionist-ids <id,id>] [--wait]`;
@@ -429,6 +383,26 @@ function publicProfileText(data: Row): string {
   return data.published ? record : `${record}\n\nThe page isn't published, so its address answers 404. Publish it with lobbystack public-profile publish.`;
 }
 
+/** A receptionist's location: its address on one line, as its page shows it, then About this location and the listing details that are set. */
+function receptionistLocationText(data: Row): string {
+  const text = (key: string) => (typeof data[key] === "string" && data[key] ? data[key] as string : null);
+  const number = (key: string) => (typeof data[key] === "number" ? data[key] as number : null);
+  const address = locationAddress({ unitNumber: text("unit_number"), streetNumber: text("street_number"), streetName: text("street_name"), city: text("city"), stateOrProvince: text("state_or_province"), postalCode: text("postal_code"), countryCode: String(data.country_code) });
+  const grouped = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const price = number("list_price");
+  const area = number("living_area");
+  const details: Array<readonly [string, unknown]> = [
+    ["Status", text("standard_status")],
+    ["Asking price", price === null ? null : `${text("list_price_currency") ?? ""} ${grouped(price)}`.trim()],
+    ["Bedrooms", number("bedrooms_total")],
+    ["Bathrooms", number("bathrooms_total_integer")],
+    ["Living area", area === null ? null : `${grouped(area)} ${data.living_area_units === "square_meters" ? "square metres" : "square feet"}`],
+    ["Year built", number("year_built")],
+    ["Listing number", text("listing_id")],
+  ];
+  return formatFields([["Address", formatPublicProfileAddress(address)], ["About this location", text("summary")], ...details.filter(([, value]) => value !== null), ["Updated at", data.updated_at]]);
+}
+
 const addressFlags = { line1: "line1", line2: "line2", city: "city", region: "region", "postal-code": "postal_code", "country-code": "country_code" } as const;
 
 const publicProfileAddress = (path: string): Command => {
@@ -487,9 +461,15 @@ export const groups: Record<string, Group> = Object.fromEntries([
     restore: { operation: "restoreReceptionist" },
     "make-default": { operation: "makeDefaultReceptionist" },
     reorder: { operation: "reorderReceptionists", args: ["...receptionist_ids"], columns: columns("id", "name", "status", "is_default") },
+    location: { operation: "getReceptionistLocation", show: receptionistLocationText },
+    "set-location": { operation: "updateReceptionistLocation", files: ["summary"], show: receptionistLocationText },
+    "remove-location": { operation: "deleteReceptionistLocation", show: (data) => `Removed the location of ${String(data.id)}, if it had one. Without one it gives the business page's address while the page is published, and where receptionists are listings, none.` },
+    hours: receptionistHoursGet,
+    "set-hours": receptionistHoursSet,
+    "remove-hours": receptionistHoursRemove,
   }),
-  group("qr-links", "QR short links to a receptionist's page, for printed signs.", {
-    list: { operation: "listQrLinks", columns: columns("id", "label", "status", "receptionist_id", "url", "scans_last_30_days") },
+  group("qr-links", "QR short links for printed signs, to a receptionist's page or a web address on another website.", {
+    list: { operation: "listQrLinks", columns: columns("id", "label", "status", "receptionist_id", "external_url", "url", "scans_last_30_days") },
     get: { operation: "getQrLink" },
     create: { operation: "createQrLink", show: (data) => `Made ${String(data.url)}. Print its QR code from Settings > QR code.` },
     update: { operation: "updateQrLink" },

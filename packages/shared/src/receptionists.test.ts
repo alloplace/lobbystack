@@ -268,6 +268,18 @@ describe("who may use an article", () => {
     expect(receptionistMayUse(gastown, orphan)).toBe(false);
     expect(receptionistMayUse(gastown, { audience: "chosen" })).toBe(false);
   });
+
+  it("gives an article chosen only for archived listings to nobody where receptionists are listings, even a listing that reads every article", () => {
+    const orphan = { audience: "chosen" as const, receptionistIds: [] };
+    expect(receptionistMayUse(limitedDefault, orphan, { listings: true })).toBe(false);
+    expect(receptionistMayUse(gastown, orphan, { listings: true })).toBe(false);
+    // A sold home's floor plan isn't another listing's to give, whatever that listing reads.
+    expect(receptionistMayUse(frontDesk, orphan, { listings: true })).toBe(false);
+    expect(receptionistMayUse(frontDesk, orphan)).toBe(true);
+    expect(receptionistMayUse(frontDesk, { audience: "chosen", receptionistIds: ["gastown"] }, { listings: true })).toBe(true);
+    expect(receptionistMayUse(limitedDefault, { audience: "chosen", receptionistIds: ["front"] }, { listings: true })).toBe(true);
+    expect(receptionistMayUse(limitedDefault, { audience: "everyone" }, { listings: true })).toBe(true);
+  });
 });
 
 describe("website rule paths", () => {

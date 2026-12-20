@@ -2,10 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { auditLogs, businessHours, businessMemberships, businessPublicProfiles, businesses, closures, createDatabaseClient, outboxMessages, phoneNumbers, receptionistProfiles, services, staff, users, widgetKeys, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, businessHours, businessMemberships, businessPublicProfiles, businesses, closures, createDatabaseClient, outboxMessages, phoneNumbers, receptionistHours, receptionistLocations, receptionistProfiles, services, staff, users, widgetKeys, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import type { PublicProfileSettings } from "@lobbystack/shared";
 
-import { getBusinessPublicProfileSettings, getPublicBusinessProfile, resolvePublicProfileBusiness, savePublicProfileInTransaction, updateBusinessPublicProfile } from "./publicProfiles";
+import { getBusinessPublicProfileSettings, getPublicBusinessProfile, getPublicProfilePage, resolvePublicProfileBusiness, saveOnboardingAddressInTransaction, savePublicProfileInTransaction, updateBusinessPublicProfile } from "./publicProfiles";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
 const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
@@ -219,6 +219,30 @@ describe.skipIf(!client)("public profile pages", () => {
     });
   });
 
+  it("refreshes the snapshot when a published page's address changes, since receptionists without a location of their own give it", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      const refreshes = async () => (await tx.select({ reason: sql<string>`${outboxMessages.payload}->>'reason'` }).from(outboxMessages)
+        .where(and(eq(outboxMessages.businessId, fixture.businessId), eq(outboxMessages.topic, "snapshot.refresh"), sql`${outboxMessages.payload}->>'reason' like 'public_profile_%'`))).map((row) => row.reason).sort();
+      const moved = { line1: "22 Other Road", line2: null, city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+
+      // While the page is private its address reaches no receptionist, so moving it changes nothing.
+      await fixture.save(fixture.ownerId, fixture.settings({ published: false }));
+      await fixture.save(fixture.ownerId, fixture.settings({ published: false, address: moved }));
+      expect(await refreshes()).toEqual([]);
+      await fixture.save(fixture.ownerId, fixture.settings({ address: moved }));
+      expect(await refreshes()).toEqual(["public_profile_published"]);
+      // Saving the same address again changes nothing either.
+      await fixture.save(fixture.ownerId, fixture.settings({ address: moved, category: "Dentist" }));
+      expect(await refreshes()).toEqual(["public_profile_published"]);
+      // Each part of a published address counts, the unit and the country too.
+      await fixture.save(fixture.ownerId, fixture.settings({ address: { ...moved, line2: "Unit 5" } }));
+      expect(await refreshes()).toEqual(["public_profile_address_changed", "public_profile_published"]);
+      await fixture.save(fixture.ownerId, fixture.settings({ address: { ...moved, line2: "Unit 5", region: "WA", postalCode: "98101", countryCode: "US" } }));
+      expect(await refreshes()).toEqual(["public_profile_address_changed", "public_profile_address_changed", "public_profile_published"]);
+    });
+  });
+
   it("only shows one of the business's own active widgets", async () => {
     await rollbackTest(async (tx) => {
       const fixture = await seed(tx);
@@ -309,6 +333,38 @@ describe.skipIf(!client)("public profile pages", () => {
     });
   });
 
+  it("keeps the first onboarding step's address without saving the page, which keeps its defaults until someone does", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      /** Keeps the address as the first step does, as the app role, for the business's owner. */
+      const keepAddress = async (address: { line1: string | null; postalCode: string | null; countryCode: string | null }) => {
+        await fixture.as("lobbystack_app");
+        await withBusinessTransaction(fixture.db, { businessId: fixture.businessId, userId: fixture.ownerId, actorType: "operator" }, async (inner) => await saveOnboardingAddressInTransaction(inner, { businessId: fixture.businessId, address }));
+        await fixture.as(null);
+      };
+      const row = async () => (await tx.select().from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, fixture.businessId)))[0];
+
+      await keepAddress({ line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" });
+      expect(await row()).toMatchObject({ published: false, publishedAt: null, settingsSaved: false, addressLine1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA", city: null, description: null, widgetKeyId: null });
+      // The settings offer the defaults of a page never saved, with the address in them.
+      const view = await getBusinessPublicProfileSettings(tx, { businessId: fixture.businessId });
+      expect(view).toMatchObject({ saved: false, updatedAt: null, publishedAt: null });
+      expect(view.settings).toMatchObject({ published: false, description: "A family dental clinic.", widgetKeyId: fixture.widget.id, showMap: true, address: { line1: "418 Larkspur Street", line2: null, city: null, region: null, postalCode: "V5T 1A1", countryCode: "CA" } });
+      // Nobody outside sees it, and members preview it as they did, with the address.
+      expect(await fixture.resolve()).toBeNull();
+      expect(await fixture.page()).toBeNull();
+      expect(await fixture.page({ previewUserId: fixture.schedulerId })).toMatchObject({ published: false, description: "A family dental clinic.", widgetKey: fixture.widget.keyValue, address: { line1: "418 Larkspur Street", postalCode: "V5T 1A1", countryCode: "CA" } });
+      expect((await tx.select({ id: auditLogs.id }).from(auditLogs).where(and(eq(auditLogs.businessId, fixture.businessId), sql`${auditLogs.eventType} like 'public_profile.%'`)))).toEqual([]);
+
+      // Saving the settings makes them the page's, and the step changes only its three parts after that.
+      await fixture.save(fixture.ownerId, fixture.settings({ description: "Family dental clinic.", address: { line1: "418 Larkspur Street", line2: "Suite 200", city: "Vancouver", region: "BC", postalCode: "V5T 1A1", countryCode: "CA" } }));
+      expect(await row()).toMatchObject({ settingsSaved: true, published: true });
+      await keepAddress({ line1: "500 Main Street", postalCode: null, countryCode: "CA" });
+      expect(await row()).toMatchObject({ settingsSaved: true, published: true, description: "Family dental clinic.", addressLine1: "500 Main Street", addressLine2: "Suite 200", city: "Vancouver", region: "BC", postalCode: null, countryCode: "CA" });
+      expect((await getBusinessPublicProfileSettings(tx, { businessId: fixture.businessId })).saved).toBe(true);
+    });
+  });
+
   it("keeps each business's page settings to itself", async () => {
     await rollbackTest(async (tx) => {
       const fixture = await seed(tx);
@@ -330,6 +386,104 @@ describe.skipIf(!client)("public profile pages", () => {
       await fixture.as(null);
       expect(named).toEqual([]);
       expect(await fixture.resolve()).toBe(fixture.businessId);
+    });
+  });
+
+  it("shows a receptionist's own location on its page and in the picker, and the default's on the business page", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      await fixture.save(fixture.ownerId, fixture.settings());
+      const [frontDesk] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, fixture.businessId), eq(receptionistProfiles.isDefault, true)));
+      const [gastown] = await tx.insert(receptionistProfiles).values({ businessId: fixture.businessId, name: "Gastown office", handle: "gastown", sortOrder: 1, isDefault: false, greeting: "Hi", tone: "warm", bookingPolicy: "Book", transferMode: "on_request" }).returning({ id: receptionistProfiles.id });
+      await tx.insert(receptionistLocations).values({ businessId: fixture.businessId, receptionistId: gastown!.id, unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Corner unit.", listPrice: 1250000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 2, listingId: "R0000001" });
+      const page = async (handle: string | null) => {
+        await fixture.as("lobbystack_worker");
+        try {
+          const found = await getPublicProfilePage({ db: oneTransactionAtATime(tx) }, { slug: fixture.slug, handle });
+          return found?.kind === "page" ? found.profile : null;
+        } finally {
+          await fixture.as(null);
+        }
+      };
+
+      const own = await page("gastown");
+      expect(own?.address).toEqual({ line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" });
+      expect(own?.addressUnit).toBe("1504");
+      // Its listing details come with its own location, only those set.
+      expect(own?.listing).toEqual({ listPrice: 1250000, listPriceCurrency: "CAD", standardStatus: "active", bedroomsTotal: 2, listingId: "R0000001" });
+      expect(JSON.stringify(own)).not.toContain("Corner unit");
+      const business = await page(null);
+      expect(business?.address).toMatchObject({ line1: "418 Larkspur Street", line2: null });
+      expect(business?.listing).toBeNull();
+      expect(business?.receptionists.map((entry) => [entry.name, entry.place])).toEqual([["Front desk", null], ["Gastown office", "100 Sample Street, Vancouver"]]);
+
+      await tx.insert(receptionistLocations).values({ businessId: fixture.businessId, receptionistId: frontDesk!.id, city: "Burnaby", countryCode: "CA" });
+      expect((await page(null))?.address).toEqual({ line1: null, line2: null, city: "Burnaby", region: null, postalCode: null, countryCode: "CA" });
+      // A location without details gives the page none.
+      expect((await page(null))?.listing).toBeNull();
+    });
+  });
+
+  it("shows a receptionist's own opening hours on its page, with its next opening by them, and the business's on the business page", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      await fixture.save(fixture.ownerId, fixture.settings());
+      // Open only two days from now, 10:00 to 14:00 UTC, while the business is open around the clock.
+      const later = new Date(Date.now() + 2 * DAY_MS);
+      const own = [{ dayOfWeek: later.getUTCDay(), openMinutes: 600, closeMinutes: 840 }];
+      const [harbour] = await tx.insert(receptionistProfiles).values({ businessId: fixture.businessId, name: "Harbour desk", handle: "harbour", sortOrder: 1, isDefault: false, greeting: "Hi", tone: "warm", bookingPolicy: "Book", transferMode: "on_request", bookingMode: "instant" }).returning({ id: receptionistProfiles.id });
+      await tx.insert(receptionistHours).values(own.map((window) => ({ businessId: fixture.businessId, receptionistId: harbour!.id, ...window })));
+      const page = async (handle: string | null) => {
+        await fixture.as("lobbystack_worker");
+        try {
+          const found = await getPublicProfilePage({ db: oneTransactionAtATime(tx) }, { slug: fixture.slug, handle });
+          return found?.kind === "page" ? found.profile : null;
+        } finally {
+          await fixture.as(null);
+        }
+      };
+
+      // The business page first, so a next opening it keeps can't stand in for the receptionist's.
+      const business = await page(null);
+      expect(business?.hours).toHaveLength(7);
+      expect(Date.parse(business!.nextOpening!.startsAt)).toBeLessThanOrEqual(Date.now() + 60 * 60_000);
+      const harbourPage = await page("harbour");
+      expect(harbourPage?.hours).toEqual(own);
+      expect(harbourPage?.nextOpening?.startsAt).toBe(new Date(Date.UTC(later.getUTCFullYear(), later.getUTCMonth(), later.getUTCDate(), 10)).toISOString());
+
+      // Without hours of its own, its page shows the business's.
+      await tx.delete(receptionistHours).where(eq(receptionistHours.receptionistId, harbour!.id));
+      expect((await page("harbour"))?.hours).toHaveLength(7);
+    });
+  });
+
+  it("borrows no address where receptionists are listings: each page shows its listing's own address or none", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      await fixture.save(fixture.ownerId, fixture.settings());
+      const [frontDesk] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, fixture.businessId), eq(receptionistProfiles.isDefault, true)));
+      await tx.insert(receptionistProfiles).values({ businessId: fixture.businessId, name: "22 Other Road", handle: "other-road", sortOrder: 1, isDefault: false, greeting: "Hi", tone: "warm", bookingPolicy: "Book", transferMode: "on_request" });
+      const address = async (handle: string | null, listings: boolean) => {
+        await fixture.as("lobbystack_worker");
+        try {
+          const found = await getPublicProfilePage({ db: oneTransactionAtATime(tx) }, { slug: fixture.slug, handle, listings });
+          return found?.kind === "page" ? found.profile.address : "no page";
+        } finally {
+          await fixture.as(null);
+        }
+      };
+
+      // Neither listing has an address yet: the business page's is another place's, so neither page shows it.
+      expect(await address(null, true)).toBeNull();
+      expect(await address("other-road", true)).toBeNull();
+      // Other brands still borrow it.
+      expect(await address(null, false)).toMatchObject({ line1: "418 Larkspur Street" });
+      expect(await address("other-road", false)).toMatchObject({ line1: "418 Larkspur Street" });
+
+      await tx.insert(receptionistLocations).values({ businessId: fixture.businessId, receptionistId: frontDesk!.id, unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA" });
+      // The business page is the default listing's, so it shows that listing's own; the other listing still shows none.
+      expect(await address(null, true)).toMatchObject({ line1: "100 Sample Street", line2: "Unit 1504" });
+      expect(await address("other-road", true)).toBeNull();
     });
   });
 

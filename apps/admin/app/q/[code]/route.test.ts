@@ -8,7 +8,7 @@ vi.mock("@/lib/branding", () => ({ loadBranding: mocks.branding }));
 
 import { GET, HEAD } from "./route";
 
-const destination = { businessId: "b1", entryLinkId: "l1", receptionistId: "r1", path: "/profile/acme-dental/kitsilano" };
+const destination = { kind: "page", businessId: "b1", entryLinkId: "l1", receptionistId: "r1", path: "/profile/acme-dental/kitsilano" };
 
 function scan(code = "a9fp8b", values: { query?: string; headers?: Record<string, string> } = {}) {
   return [new Request(`https://app.example.com/q/${code}${values.query ?? ""}`, { headers: values.headers ?? {} }), { params: Promise.resolve({ code }) }] as const;
@@ -48,6 +48,13 @@ describe("a scan of a QR link", () => {
     }
   });
 
+  it("adds the sign's code when its listing is paused or archived, so the page's chat can say so", async () => {
+    mocks.follow.mockResolvedValue({ ...destination, code: "a9fp8b", path: "/profile/acme-dental", survey: false, inactiveReceptionistId: "00000000-0000-4000-8000-0000000000dd" });
+    expect((await GET(...scan("a9fp8b"))).headers.get("location")).toBe("/profile/acme-dental?via=a9fp8b");
+    mocks.follow.mockResolvedValue({ ...destination, code: "a9fp8b", path: "/profile/acme-dental", survey: false, inactiveReceptionistId: null });
+    expect((await GET(...scan("a9fp8b"))).headers.get("location")).toBe("/profile/acme-dental");
+  });
+
   it("adds the sign's code for a receptionist that runs a survey, so a response can name the sign", async () => {
     mocks.follow.mockResolvedValue({ ...destination, code: "a9fp8b", survey: true });
     // The code as it is stored, whatever the scan sent.
@@ -64,6 +71,30 @@ describe("a scan of a QR link", () => {
     const response = await HEAD(...scan());
     expect(response.status).toBe(307);
     expect(mocks.follow).toHaveBeenCalledExactlyOnceWith({ db: "worker" }, { code: "a9fp8b", count: false });
+  });
+});
+
+describe("a scan of an external link", () => {
+  const external = { kind: "external", businessId: "b1", entryLinkId: "l2", code: "k7mq2x", url: "https://example.com/menu?table=4#drinks" };
+  beforeEach(() => mocks.follow.mockResolvedValue(external));
+
+  it("counts the scan and opens the web address as it was saved, never cached and with no referrer", async () => {
+    const response = await GET(...scan("k7mq2x"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("https://example.com/menu?table=4#drinks");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(mocks.follow).toHaveBeenCalledExactlyOnceWith({ db: "worker" }, { code: "k7mq2x", count: true });
+  });
+
+  it("adds nothing from the scan's own address, a language or a sign's code included", async () => {
+    expect((await GET(...scan("k7mq2x", { query: "?lng=fr&via=zzzzzz&utm_source=window" }))).headers.get("location")).toBe("https://example.com/menu?table=4#drinks");
+  });
+
+  it("goes on without counting when a link preview or checker only looks", async () => {
+    const response = await HEAD(...scan("k7mq2x"));
+    expect(response.headers.get("location")).toBe("https://example.com/menu?table=4#drinks");
+    expect(mocks.follow).toHaveBeenCalledExactlyOnceWith({ db: "worker" }, { code: "k7mq2x", count: false });
   });
 });
 

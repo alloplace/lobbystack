@@ -2,17 +2,22 @@ import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
 import type { PublicBusinessProfile, PublicProfileReceptionist } from "@lobbystack/domain";
+import { LISTING_STANDARD_STATUSES, type ListingStandardStatus } from "@lobbystack/shared";
 
 import type { SupportedLocale } from "./locale";
 import {
   addressLines,
   bookingHint,
+  businessPageAddress,
   closureLines,
   formatClock,
   hoursRows,
+  languageLinkQuery,
+  listingFacts,
   localBusinessJsonLd,
   mapLinks,
   nextOpeningLabel,
+  pageAddress,
   phoneDisplay,
   profileAlternates,
   profileDescription,
@@ -22,6 +27,7 @@ import {
   receptionistPageDescription,
   receptionistPageTitle,
   receptionistPageUrl,
+  realEstateListingJsonLd,
   receptionistPicker,
   serviceName,
   statusLine,
@@ -62,7 +68,9 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     timezone: TIMEZONE,
     defaultLocale: "en",
     address: ADDRESS,
+    addressUnit: null,
     showMap: true,
+    listing: null,
     phone: "+14165550123",
     email: "hello@acmedental.example",
     websiteUrl: "https://acmedental.example",
@@ -80,9 +88,12 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
   };
 }
 
-const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true };
-const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: " Our clinic on West 4th ", handle: "kitsilano", isDefault: false };
-const BILLING: PublicProfileReceptionist = { name: "Billing", description: "", handle: "billing", isDefault: false };
+const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true, place: null };
+const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: " Our clinic on West 4th ", handle: "kitsilano", isDefault: false, place: null };
+const BILLING: PublicProfileReceptionist = { name: "Billing", description: "", handle: "billing", isDefault: false, place: null };
+// A receptionist with a location of its own: its page's address is that location.
+const SAMPLE_STREET = { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" };
+const GASTOWN: PublicProfileReceptionist = { name: "Gastown office", description: "Condos downtown", handle: "gastown", isDefault: false, place: "100 Sample Street, Vancouver" };
 
 describe("times", () => {
   it("writes English times the brand's way and other languages their own", () => {
@@ -271,6 +282,18 @@ describe("search engines", () => {
 describe("receptionist pages", () => {
   const t = serverTranslator("en", "profile");
 
+  it("sends an old address of a paused or archived listing to the business page, saying which listing", () => {
+    expect(businessPageAddress({ slug: "sample-realty" })).toBe("/profile/sample-realty");
+    expect(businessPageAddress({ slug: "sample-realty", fromHandle: "100-sample-street" })).toBe("/profile/sample-realty?from=100-sample-street");
+  });
+
+  it("keeps the sign or the old address in the page's language links", () => {
+    expect(languageLinkQuery("fr", {})).toBe("?lng=fr");
+    expect(languageLinkQuery("fr", { via: "a9fp8b" })).toBe("?lng=fr&via=a9fp8b");
+    expect(languageLinkQuery("es", { from: "100-sample-street" })).toBe("?lng=es&from=100-sample-street");
+    expect(languageLinkQuery("es", { via: "a9fp8b", from: "100-sample-street" })).toBe("?lng=es&via=a9fp8b&from=100-sample-street");
+  });
+
   it("puts a receptionist's page under the business page, and the default one's on it", () => {
     expect(receptionistPageUrl("acme-dental", "kitsilano", { APP_BASE_URL: "https://app.example.com" })).toBe("https://app.example.com/profile/acme-dental/kitsilano");
     expect(receptionistPageUrl("acme-dental", null, { APP_BASE_URL: "https://app.example.com" })).toBe("https://app.example.com/profile/acme-dental");
@@ -282,6 +305,23 @@ describe("receptionist pages", () => {
     // The default receptionist's page is the business page, titled as one.
     expect(receptionistPageTitle(profile(), t)).toBe("Acme Dental · Dentist in Toronto");
     expect(receptionistPageTitle(profile({ receptionist: null }), t)).toBe("Acme Dental · Dentist in Toronto");
+  });
+
+  it("puts the street of a receptionist's own location in its page's title", () => {
+    expect(receptionistPageTitle(profile({ receptionist: GASTOWN, address: SAMPLE_STREET, addressUnit: "1504" }), t)).toBe("Gastown office, 100 Sample Street · Acme Dental · Dentist in Vancouver");
+    // A location with no street gives its city to the business's title alone.
+    expect(receptionistPageTitle(profile({ receptionist: { ...GASTOWN, place: "Burnaby" }, address: { ...SAMPLE_STREET, line1: null, line2: null, city: "Burnaby" } }), t)).toBe("Gastown office · Acme Dental · Dentist in Burnaby");
+  });
+
+  it("names a receptionist's unit in the page's language, and leaves the business page's second line as written", () => {
+    const located = profile({ receptionist: GASTOWN, address: SAMPLE_STREET, addressUnit: "1504" });
+    expect(pageAddress(located, t)?.line2).toBe("Unit 1504");
+    expect(pageAddress(located, serverTranslator("fr", "profile"))?.line2).toBe("Unité 1504");
+    expect(pageAddress(located, serverTranslator("es", "profile"))?.line2).toBe("Unidad 1504");
+    expect(pageAddress(located, serverTranslator("sr", "profile"))?.line2).toBe("Jedinica 1504");
+    expect(pageAddress(profile({ receptionist: GASTOWN, address: { ...SAMPLE_STREET, line2: "Suite 200" }, addressUnit: "Suite 200" }), serverTranslator("fr", "profile"))?.line2).toBe("Suite 200");
+    expect(pageAddress(profile(), serverTranslator("fr", "profile"))).toEqual(ADDRESS);
+    expect(pageAddress(profile({ address: null }), t)).toBeNull();
   });
 
   it("describes a receptionist's page by what it helps with, else as the business page", () => {
@@ -300,12 +340,17 @@ describe("the visitor's receptionist dropdown", () => {
 
   it("links each listed receptionist to its page, the default to the business page", () => {
     expect(receptionistPicker(profile({ receptionists: [FRONT_DESK, KITSILANO] }))).toEqual({
-      current: { name: "Front desk", description: "Bookings and general questions", href: "/profile/acme-dental" },
+      current: { name: "Front desk", description: "Bookings and general questions", place: null, href: "/profile/acme-dental" },
       choices: [
-        { name: "Front desk", description: "Bookings and general questions", href: "/profile/acme-dental" },
-        { name: "Kitsilano clinic", description: "Our clinic on West 4th", href: "/profile/acme-dental/kitsilano" },
+        { name: "Front desk", description: "Bookings and general questions", place: null, href: "/profile/acme-dental" },
+        { name: "Kitsilano clinic", description: "Our clinic on West 4th", place: null, href: "/profile/acme-dental/kitsilano" },
       ],
     });
+  });
+
+  it("says where each receptionist with a location of its own is", () => {
+    const picker = receptionistPicker(profile({ receptionists: [FRONT_DESK, GASTOWN] }));
+    expect(picker?.choices.map((choice) => choice.place)).toEqual([null, "100 Sample Street, Vancouver"]);
   });
 
   it("marks the receptionist whose page it is", () => {
@@ -320,5 +365,95 @@ describe("the visitor's receptionist dropdown", () => {
 
   it("still lets an unlisted receptionist's visitor reach the default one", () => {
     expect(receptionistPicker(profile({ receptionist: BILLING, receptionists: [FRONT_DESK] }))?.choices.map((choice) => choice.href)).toEqual(["/profile/acme-dental", "/profile/acme-dental/billing"]);
+  });
+});
+
+describe("a listing's details", () => {
+  const LISTING_URL = "https://app.example.com/profile/acme-dental/gastown";
+  const DETAILS = { standardStatus: "active", listPrice: 1250000, listPriceCurrency: "CAD", bedroomsTotal: 2, bathroomsTotalInteger: 2, livingArea: 812.5, livingAreaUnits: "square_feet", yearBuilt: 2016, listingId: "R0000001" } as const;
+  // Intl writes French and Spanish numbers with no-break spaces.
+  const spaced = (facts: { value: string }[]) => facts.map((fact) => fact.value.replace(/[\u00a0\u202f]/g, " "));
+
+  it("lists each detail in the page's language, the status in a buyer's words", () => {
+    expect(listingFacts(DETAILS, "en", serverTranslator("en", "profile"))).toEqual([
+      { key: "status", label: "Status", value: "For sale" },
+      { key: "price", label: "Asking price", value: "CA$1,250,000" },
+      { key: "bedrooms", label: "Bedrooms", value: "2" },
+      { key: "bathrooms", label: "Bathrooms", value: "2" },
+      { key: "livingArea", label: "Living area", value: "812.5 sq ft" },
+      { key: "yearBuilt", label: "Year built", value: "2016" },
+      { key: "listingId", label: "MLS® number", value: "R0000001" },
+    ]);
+    const french = listingFacts({ ...DETAILS, standardStatus: "closed", livingArea: 1812.5, livingAreaUnits: "square_meters" }, "fr", serverTranslator("fr", "profile"));
+    expect(french.map((fact) => fact.label)).toEqual(["Statut", "Prix demandé", "Chambres", "Salles de bain", "Surface habitable", "Année de construction", "Numéro MLS®"]);
+    expect(spaced(french)).toEqual(["Vendue", "1 250 000 $CA", "2", "2", "1 812,5 m²", "2016", "R0000001"]);
+  });
+
+  it("shows cents only when the price has them, and a currency without a symbol by its code", () => {
+    const price = (listPrice: number, listPriceCurrency: string) => listingFacts({ listPrice, listPriceCurrency }, "en", serverTranslator("en", "profile"))[0]?.value.replace(/\u00a0/g, " ");
+    expect(price(1250000.5, "CAD")).toBe("CA$1,250,000.50");
+    expect(price(899000, "USD")).toBe("$899,000");
+    expect(price(1000, "XTS")).toBe("XTS 1,000");
+    // A code Intl refuses, which a save never lets through, still shows.
+    expect(price(1000, "C$")).toBe("C$ 1,000");
+  });
+
+  it("leaves out what isn't set, and a price or an area without its unit", () => {
+    const t = serverTranslator("en", "profile");
+    expect(listingFacts({}, "en", t)).toEqual([]);
+    expect(listingFacts({ bedroomsTotal: 0, yearBuilt: 1912 }, "en", t)).toEqual([
+      { key: "bedrooms", label: "Bedrooms", value: "0" },
+      { key: "yearBuilt", label: "Year built", value: "1912" },
+    ]);
+    expect(listingFacts({ listPrice: 500000, livingArea: 60, listingId: "  " }, "en", t)).toEqual([]);
+  });
+
+  it("names every status a listing can have", () => {
+    const t = serverTranslator("en", "profile");
+    expect(LISTING_STANDARD_STATUSES.map((standardStatus) => listingFacts({ standardStatus }, "en", t)[0]?.value)).toEqual([
+      "Coming soon", "For sale", "Under contract", "Sale pending", "Sold", "On hold", "Off the market", "No longer for sale", "No longer for sale",
+    ]);
+  });
+
+  it("describes the listing for search engines as a RealEstateListing, every \"<\" escaped", () => {
+    const listing = profile({ receptionist: GASTOWN, address: SAMPLE_STREET, addressUnit: "1504", listing: { ...DETAILS, listingId: "R0000001</script><script>alert(1)</script>" } });
+    const json = realEstateListingJsonLd(listing, LISTING_URL);
+    expect(json).not.toContain("<");
+    expect(JSON.parse(json!)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "RealEstateListing",
+      name: "Gastown office",
+      url: LISTING_URL,
+      identifier: "R0000001</script><script>alert(1)</script>",
+      offers: { "@type": "Offer", price: 1250000, priceCurrency: "CAD", availability: "https://schema.org/InStock" },
+      about: {
+        "@type": "Accommodation",
+        numberOfBedrooms: 2,
+        numberOfBathroomsTotal: 2,
+        floorSize: { "@type": "QuantitativeValue", value: 812.5, unitCode: "FTK" },
+        yearBuilt: 2016,
+        address: { "@type": "PostalAddress", streetAddress: "100 Sample Street, Unit 1504", addressLocality: "Vancouver", addressRegion: "BC", postalCode: "V6C 0A1", addressCountry: "CA" },
+      },
+    });
+  });
+
+  it("gives each status its availability and leaves out what the listing doesn't give", () => {
+    const availability = (standardStatus: ListingStandardStatus) => JSON.parse(realEstateListingJsonLd(profile({ listing: { standardStatus } }), LISTING_URL)!).offers.availability;
+    expect(LISTING_STANDARD_STATUSES.map(availability)).toEqual([
+      "https://schema.org/PreSale", "https://schema.org/InStock", "https://schema.org/LimitedAvailability", "https://schema.org/Reserved", "https://schema.org/SoldOut",
+      "https://schema.org/OutOfStock", "https://schema.org/OutOfStock", "https://schema.org/Discontinued", "https://schema.org/Discontinued",
+    ]);
+    // The business page's default receptionist names it; square metres are MTK.
+    expect(JSON.parse(realEstateListingJsonLd(profile({ address: null, listing: { livingArea: 75, livingAreaUnits: "square_meters" } }), LISTING_URL)!)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "RealEstateListing",
+      name: "Front desk",
+      url: LISTING_URL,
+      about: { "@type": "Accommodation", floorSize: { "@type": "QuantitativeValue", value: 75, unitCode: "MTK" } },
+    });
+  });
+
+  it("gives no listing search data without details", () => {
+    expect(realEstateListingJsonLd(profile({ listing: null }), LISTING_URL)).toBeNull();
   });
 });

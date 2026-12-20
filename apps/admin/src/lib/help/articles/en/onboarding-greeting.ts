@@ -53,7 +53,7 @@ const article: HelpArticle = {
       title: "Change the greeting after setup",
       steps: [
         "Open **AI settings** under **Agent** in the sidebar.",
-        "With several AI agents, choose the receptionist in the **Receptionist** dropdown under **Each receptionist's own**.",
+        "With several AI agents, choose the AI agent in the **AI agent** dropdown under **Each AI agent's own**, at the top.",
         "Beside **Greeting**, select **Edit**.",
         "Change the text and select **Save**. **Changes saved** shows under the setting.",
       ],

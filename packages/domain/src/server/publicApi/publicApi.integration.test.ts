@@ -18,7 +18,9 @@ import { CANCELLATION_REQUEST, createVoiceFollowUpTask } from "../voice";
 import { generateApiKey, resolveApiKey } from "./apiKeys";
 import { runIdempotent } from "./idempotency";
 import { searchKnowledgeForApi } from "./knowledgeSearch";
-import { cancelAppointmentForApi, answerUnansweredQuestionForApi, dismissUnansweredQuestionForApi, listUnansweredQuestionsForApi, changeKnowledgeAudienceForApi, createWebsiteRuleForApi, deleteWebsiteRuleForApi, listWebsiteRulesForApi, createQrLinkForApi, getQrLinkForApi, listQrLinksForApi, updateQrLinkForApi, listCallsForApi, updatePhoneNumberForApi, changeReceptionistForApi, createReceptionistForApi, getReceptionistProfileForApi, listReceptionistsForApi, reorderReceptionistsForApi, updateReceptionistProfileForApi, changeBillingSubscriptionForApi, cancelKnowledgeSourceForApi, claimPhoneNumberForApi, completeKnowledgeUploadForApi, completeOnboardingForApi, createClaimLinkForApi, getNotificationPreferencesForApi, updateNotificationPreferencesForApi, createTeamInvitationForApi, createWidgetKeyForApi, createAppointmentForApi, createCheckoutForApi, createContactForApi, createKnowledgeEntryForApi, createKnowledgeSourceForApi, createKnowledgeUploadForApi, createRuleForApi, createServiceForApi, deleteKnowledgeEntryForApi, deleteKnowledgeSourceForApi, deleteRuleForApi, deleteServiceForApi, expandKnowledgeSourceForApi, getAvailabilityForApi, getBillingForApi, getBusinessForApi, getCheckoutForApi, getContactForApi, getKnowledgeEntryForApi, getKnowledgeSourceForApi, getMeForApi, getOnboardingForApi, getPhoneNumberClaimForApi, getPublicProfileForApi, getSubscriptionChangeForApi, getTeamForApi, getReceptionistForApi, listAppointmentsForApi, listContactsForApi, listKnowledgeEntriesForApi, listKnowledgeSourcesForApi, listMessagesForApi, listPhoneNumbersForApi, listRulesForApi, listServicesForApi, listStaffForApi, listWidgetKeysForApi, releasePhoneNumberForApi, removeTeamMemberForApi, revokeTeamInvitationForApi, reorderRulesForApi, rescheduleAppointmentForApi, retryKnowledgeSourceForApi, searchPhoneNumbersForApi, updateBillingForApi, updateBusinessForApi, updateKnowledgeEntryForApi, updateKnowledgeSourceForApi, updateOnboardingForApi, updatePublicProfileForApi, updateReceptionistForApi, updateTeamMemberForApi, updateWidgetKeyForApi, updateRuleForApi, updateServiceForApi, type ApiCaller, type ApiKeyCaller, type PlatformKeyCaller } from "./operations";
+import { cancelAppointmentForApi, answerUnansweredQuestionForApi, dismissUnansweredQuestionForApi, listUnansweredQuestionsForApi, changeKnowledgeAudienceForApi, createWebsiteRuleForApi, deleteWebsiteRuleForApi, listWebsiteRulesForApi, listCallsForApi, updatePhoneNumberForApi, changeReceptionistForApi, getReceptionistProfileForApi, listReceptionistsForApi, reorderReceptionistsForApi, updateReceptionistProfileForApi, changeBillingSubscriptionForApi, cancelKnowledgeSourceForApi, claimPhoneNumberForApi, completeKnowledgeUploadForApi, completeOnboardingForApi, createClaimLinkForApi, getNotificationPreferencesForApi, updateNotificationPreferencesForApi, createTeamInvitationForApi, createWidgetKeyForApi, createAppointmentForApi, createCheckoutForApi, createContactForApi, createKnowledgeEntryForApi, createKnowledgeSourceForApi, createKnowledgeUploadForApi, createRuleForApi, createServiceForApi, deleteKnowledgeEntryForApi, deleteKnowledgeSourceForApi, deleteRuleForApi, deleteServiceForApi, expandKnowledgeSourceForApi, getAvailabilityForApi, getBillingForApi, getBusinessForApi, getCheckoutForApi, getContactForApi, getKnowledgeEntryForApi, getKnowledgeSourceForApi, getMeForApi, getOnboardingForApi, getPhoneNumberClaimForApi, getPublicProfileForApi, getSubscriptionChangeForApi, getTeamForApi, getReceptionistForApi, listAppointmentsForApi, listContactsForApi, listKnowledgeEntriesForApi, listKnowledgeSourcesForApi, listMessagesForApi, listPhoneNumbersForApi, listRulesForApi, listServicesForApi, listStaffForApi, listWidgetKeysForApi, releasePhoneNumberForApi, removeTeamMemberForApi, revokeTeamInvitationForApi, reorderRulesForApi, rescheduleAppointmentForApi, retryKnowledgeSourceForApi, searchPhoneNumbersForApi, updateBillingForApi, updateBusinessForApi, updateKnowledgeEntryForApi, updateKnowledgeSourceForApi, updateOnboardingForApi, updatePublicProfileForApi, updateReceptionistForApi, updateTeamMemberForApi, updateWidgetKeyForApi, updateRuleForApi, updateServiceForApi, type ApiCaller, type ApiKeyCaller, type PlatformKeyCaller } from "./operations";
+import { createReceptionistForApi } from "./receptionistCreate";
+import { createQrLinkForApi, getQrLinkForApi, listQrLinksForApi, updateQrLinkForApi } from "./qrLinks";
 import { createCalendarConnectLinkForApi, deleteCalendarConnectionForApi, listAccountCalendarsForApi, listCalendarConnectionsForApi, updateCalendarConnectionForApi } from "./calendarConnections";
 import { endManagedPlanForApi, setManagedPlanForApi } from "./operatorBilling";
 import { PublicApiError } from "./errors";
@@ -813,6 +815,57 @@ describe.skipIf(!testUrl)("public API against PostgreSQL with RLS", () => {
       await expectApiError(getQrLinkForApi(context, b.caller, door.id, options), 404, "not_found");
       await expectApiError(updateQrLinkForApi(context, b.caller, door.id, { label: "Mine" }, options), 404, "not_found");
       expect(await listQrLinksForApi(context, b.caller, {}, options)).toEqual([]);
+    } finally {
+      await admin!.db.delete(outboxMessages).where(eq(outboxMessages.businessId, fixture.businessId));
+      await admin!.db.delete(businesses).where(eq(businesses.id, fixture.businessId));
+    }
+  });
+
+  it("makes external QR links that open a web address, counted at the dashboard's /q/<code>, with the QR code page's rules", async () => {
+    const context = { db: worker!.db };
+    const fixture = await createFixture("qr-external-links");
+    const { caller } = fixture;
+    // A dashboard on a public domain name, so that its own addresses are refused for being its own.
+    const options = { appOrigin: "https://dashboard.example.com" };
+    try {
+      await admin!.db.insert(billingAccounts).values({ businessId: fixture.businessId, billingKey: `business:${fixture.businessId}`, plan: "pro", subscriptionState: "active", source: "polar" });
+      const [front] = await listReceptionistsForApi(context, caller);
+      const door = await createQrLinkForApi(context, caller, { receptionist_id: front!.id, label: "Front door" }, options);
+
+      // The address is tidied as it's stored; the link names no receptionist and, while active, opens none.
+      const menu = await createQrLinkForApi(context, caller, { external_url: "example.com/menu", label: "Menu" }, options);
+      expect(menu).toMatchObject({ label: "Menu", status: "active", receptionist_id: null, external_url: "https://example.com/menu", opens_receptionist_id: null, url: `https://dashboard.example.com/q/${menu.code}` });
+      expect(apiQrLinkSchema.safeParse(menu).success).toBe(true);
+      expect(door.external_url).toBeNull();
+      const created = await admin!.db.select({ eventType: auditLogs.eventType }).from(auditLogs).where(and(eq(auditLogs.businessId, fixture.businessId), eq(auditLogs.entityId, menu.id), eq(auditLogs.eventType, "api.qr_link.created")));
+      expect(created).toHaveLength(1);
+
+      // One of receptionist_id and external_url, and an address an external link may open.
+      await expectApiError(createQrLinkForApi(context, caller, { receptionist_id: front!.id, external_url: "https://example.com/" }, options), 400, "invalid_request");
+      await expectApiError(createQrLinkForApi(context, caller, { label: "Nothing" }, options), 400, "invalid_request");
+      await expectApiError(createQrLinkForApi(context, caller, { external_url: "http://example.com/" }, options), 400, "invalid_request");
+      await expectApiError(createQrLinkForApi(context, caller, { external_url: "https://Dashboard.example.com/profile/x" }, options), 400, "invalid_request");
+      await expectApiError(createQrLinkForApi(context, caller, { external_url: "https://second.example.com/" }, { ...options, ownHosts: ["dashboard.example.com", "second.example.com"] }), 400, "invalid_request");
+      const shop = await createQrLinkForApi(context, caller, { external_url: "https://second.example.com/" }, options);
+      expect(shop).toMatchObject({ external_url: "https://second.example.com/" });
+
+      // A receptionist's links leave it out; a paused one opens the business page's receptionist.
+      expect((await listQrLinksForApi(context, caller, { receptionistId: front!.id }, options)).map((link) => link.id)).toEqual([door.id]);
+      expect((await listQrLinksForApi(context, caller, {}, options)).map((link) => link.id)).toEqual([shop.id, menu.id, door.id]);
+      expect(await updateQrLinkForApi(context, caller, menu.id, { status: "paused" }, options)).toMatchObject({ status: "paused", external_url: "https://example.com/menu", opens_receptionist_id: front!.id });
+
+      // Its address changes, keeping its code; the same address typed another way changes nothing.
+      const moved = await updateQrLinkForApi(context, caller, menu.id, { external_url: "https://example.com/winter", status: "active" }, options);
+      expect(moved).toMatchObject({ code: menu.code, external_url: "https://example.com/winter", opens_receptionist_id: null });
+      expect(await updateQrLinkForApi(context, caller, menu.id, { external_url: "EXAMPLE.com/winter" }, options)).toEqual(moved);
+      const audits = await admin!.db.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, fixture.businessId), eq(auditLogs.entityId, menu.id), eq(auditLogs.eventType, "api.qr_link.updated")));
+      expect(audits.map((row) => (row.payload as { fields: string[] }).fields)).toEqual(expect.arrayContaining([["status"], ["externalUrl", "status"]]));
+      expect(audits).toHaveLength(2);
+
+      // A link stays the kind it was made.
+      await expectApiError(updateQrLinkForApi(context, caller, menu.id, { receptionist_id: front!.id }, options), 400, "invalid_request");
+      await expectApiError(updateQrLinkForApi(context, caller, door.id, { external_url: "https://example.com/" }, options), 400, "invalid_request");
+      await expectApiError(updateQrLinkForApi(context, caller, menu.id, { external_url: "https://localhost/" }, options), 400, "invalid_request");
     } finally {
       await admin!.db.delete(outboxMessages).where(eq(outboxMessages.businessId, fixture.businessId));
       await admin!.db.delete(businesses).where(eq(businesses.id, fixture.businessId));

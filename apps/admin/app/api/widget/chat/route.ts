@@ -7,7 +7,7 @@ import { createReceptionistAgent, receptionistInstructions, toAiTraceSteps, type
 import type { InfoPackageHooks } from "@lobbystack/agent-core/infoPackages";
 import { describeAgentFailure, EmptyReplyError } from "@lobbystack/agent-core/failure";
 import { createAgentModel, describeAgentUsage } from "@lobbystack/agent-core/model";
-import { announceLateWidgetReply, appendMessage, getOrCreateWidgetConversation, loadWidgetChatHistory, recordAiGenerationEvent, recordAiTrace, reserveWidgetChatUsageInTransaction, returnQuietTeamChat, snapshotForReceptionist, type AiTraceInput, type DomainContext } from "@lobbystack/domain";
+import { announceLateWidgetReply, appendMessage, getCachedReceptionistSnapshot, getOrCreateWidgetConversation, loadWidgetChatHistory, recordAiGenerationEvent, recordAiTrace, reserveWidgetChatUsageInTransaction, returnQuietTeamChat, type AiTraceInput, type DomainContext } from "@lobbystack/domain";
 import { withBusinessTransaction } from "@lobbystack/db";
 import { billingErrorCodes, normalizeInterfaceLocale, WIDGET_CHAT_MESSAGE_MAX_LENGTH, widgetChatRequestSchema, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
 import { addToCallContext, logEvent, withCallContext } from "@lobbystack/telemetry/node";
@@ -180,11 +180,11 @@ async function answerChat(request: Request) {
     if (!rate.allowed) return refused(rate.status, rate.code, "Chat rate limit reached.", { reason: rate.reason });
 
     const context = createWorkerDomainContext();
-    // One snapshot per business, cut for whoever answers. The page's
-    // receptionist (the default one for a paused or archived one) picks the
-    // visitor's chat, and the chat's receptionist answers in it, which a chat
-    // the team had keeps when the visitor moved to another receptionist's page.
-    const { snapshot: storedSnapshot, receptionistId: pageReceptionistId } = await loadWidgetReceptionist(context, session);
+    // Each receptionist reads its own view of the business's snapshot. The
+    // page's receptionist (the default one for a paused or archived one) picks
+    // the visitor's chat, and the chat's receptionist answers in it, which a
+    // chat the team had keeps when the visitor moved to another receptionist's page.
+    const { receptionistId: pageReceptionistId } = await loadWidgetReceptionist(context, session);
     const conversation = await getOrCreateWidgetConversation(context, { businessId: session.businessId, widgetVisitorId: body.visitorId, ...(pageReceptionistId ? { receptionistId: pageReceptionistId } : {}) });
     const { conversationId } = conversation;
     // A chat the team has, but went quiet in, goes back to the receptionist.
@@ -235,7 +235,10 @@ async function answerChat(request: Request) {
             return;
           }
 
-          const activeSnapshot = storedSnapshot ? snapshotForReceptionist(storedSnapshot, conversation.receptionistId) : fallbackSnapshot(session);
+          // Where receptionists are listings, the default answering for a paused or
+          // archived listing names it: the one the page signed, else the widget's own.
+          const activeSnapshot = await getCachedReceptionistSnapshot(context, { businessId: session.businessId, receptionistId: conversation.receptionistId, cameFromReceptionistId: session.cameFromReceptionistId ?? session.receptionistId })
+            ?? fallbackSnapshot(session);
           const history = await loadWidgetChatHistory(context, { businessId: session.businessId, conversationId });
           // The widget's language, which the visitor reads the chat in. A widget
           // from before it sent one shows its settings' language, or else the

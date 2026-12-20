@@ -121,8 +121,12 @@ const FORMATTERS: Record<string, Formatter> = {
     const weekly = Array.isArray(output.weekly) ? output.weekly as string[] : [];
     if (!timezone || output.configured !== true) return "The business hasn't set its opening hours.";
     const closures = Array.isArray(output.upcomingClosures) ? (output.upcomingClosures as UpcomingClosure[]).slice(0, 5) : [];
+    const open = output.openNow === true ? "open" : "closed";
+    // A receptionist's own hours (tools.ts), which are its, not the business's.
     return [
-      `Opening hours (${timezone}). It is now ${text(output.now) ?? "unknown"}, and the business is ${output.openNow === true ? "open" : "closed"} right now.`,
+      output.ownHours === true
+        ? `Your own opening hours (${timezone}), not the business's. It is now ${text(output.now) ?? "unknown"}, and you're ${open} right now.`
+        : `Opening hours (${timezone}). It is now ${text(output.now) ?? "unknown"}, and the business is ${open} right now.`,
       ...weekly,
       closures.length ? `Upcoming closures: ${closures.map((closure) => describeClosure(closure, timezone)).join("; ")}.` : "",
     ].filter(Boolean).join("\n");

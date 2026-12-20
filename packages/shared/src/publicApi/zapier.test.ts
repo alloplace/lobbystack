@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 
 import { apiOperations, offeredApiKeyScopes, zapierApiKeyScopes, zapierOperationIds } from "./operations";
-import { apiAppointmentSchema, apiCallSchema, apiContactSchema, apiKnowledgeEntrySchema, apiMessageSchema, apiReceptionistProfileSchema, apiServiceSchema, apiStaffSchema } from "./schemas";
+import { apiAppointmentSchema, apiCallSchema, apiContactSchema, apiKnowledgeEntrySchema, apiMessageSchema, apiServiceSchema, apiStaffSchema } from "./schemas";
+import { apiReceptionistProfileSchema } from "./receptionistSchemas";
 
 // The Zapier integration's samples, which people see while they build a Zap
 // before any real data arrives. It is plain CommonJS outside the workspace.

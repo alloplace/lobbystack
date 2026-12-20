@@ -23,6 +23,8 @@ vi.mock("@/lib/qr-code-files", async (importOriginal) => ({
   saveFile: vi.fn(),
 }));
 
+import { readExternalLinkUrl } from "@lobbystack/shared";
+
 import { intlLocale } from "@/lib/locale";
 import { qrCodePng, saveFile } from "@/lib/qr-code-files";
 
@@ -31,7 +33,7 @@ import receptionistsEn from "../../public/locales/en/receptionists.json";
 import settingsEn from "../../public/locales/en/settings.json";
 import type { PublicProfileSettingsResponse } from "./live-public-profile-settings-surface";
 import { fileNamePart, linkFileStem, LiveQrCodeSettingsSurface } from "./live-qr-code-settings-surface";
-import { entryLinkErrorMessage, entryLinkListUrl, entryLinkName, type EntryLinkView } from "./qr-code/qr-links";
+import { entryLinkErrorField, entryLinkErrorMessage, entryLinkListUrl, entryLinkName, type EntryLinkView } from "./qr-code/qr-links";
 import { receptionistChoicesQueryKey, type ReceptionistOption } from "./receptionists/receptionist-choices";
 
 // Settings → QR code with QR links: the table of the business page's code and
@@ -62,7 +64,7 @@ function recent(...last: number[]) {
 }
 
 let sequence = 0;
-function link(label: string, receptionistId: string, values: Partial<EntryLinkView> = {}): EntryLinkView {
+function link(label: string, receptionistId: string | null, values: Partial<EntryLinkView> = {}): EntryLinkView {
   sequence += 1;
   const counts = values.recentScans?.counts ?? Array.from({ length: 30 }, () => 0);
   return {
@@ -71,6 +73,7 @@ function link(label: string, receptionistId: string, values: Partial<EntryLinkVi
     label,
     status: "active",
     receptionistId,
+    externalUrl: null,
     opensReceptionistId: receptionistId,
     createdAt: "2026-10-01T00:00:00.000Z",
     updatedAt: "2026-10-01T00:00:00.000Z",
@@ -80,6 +83,11 @@ function link(label: string, receptionistId: string, values: Partial<EntryLinkVi
     recentScans: { from: "2026-10-05", counts },
     ...values,
   };
+}
+
+/** An external link: it names no receptionist and, while active, opens its web address. */
+function externalLink(label: string, externalUrl: string, values: Partial<EntryLinkView> = {}): EntryLinkView {
+  return link(label, null, { externalUrl, opensReceptionistId: values.status === "paused" ? FRONT_DESK.id : null, ...values });
 }
 
 function view(settings: Partial<PublicProfileSettingsResponse["settings"]> = {}): PublicProfileSettingsResponse {
@@ -112,7 +120,7 @@ type Refusal = { status: number; body: Record<string, unknown> };
 const clients: QueryClient[] = [];
 const writeText = vi.fn(async (_text: string) => undefined);
 
-async function setup({ receptionists = SHOP, links = [] as EntryLinkView[], role = "business_owner", profile = view(), refuseCreate, refusePatch, failFirstList = false }: { receptionists?: ReceptionistOption[]; links?: EntryLinkView[]; role?: string; profile?: PublicProfileSettingsResponse; refuseCreate?: Refusal; refusePatch?: Refusal; failFirstList?: boolean } = {}) {
+async function setup({ receptionists = SHOP, links = [] as EntryLinkView[], role = "business_owner", profile = view(), refuseCreate, refusePatch, failFirstList = false, listings = false }: { receptionists?: ReceptionistOption[]; links?: EntryLinkView[]; role?: string; profile?: PublicProfileSettingsResponse; refuseCreate?: Refusal; refusePatch?: Refusal; failFirstList?: boolean; listings?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Acme Bikes", active: true, role, slug: "acme-bikes", defaultLocale: "en" }] });
@@ -120,17 +128,19 @@ async function setup({ receptionists = SHOP, links = [] as EntryLinkView[], role
   // The server's links, newest first, which saved changes update.
   let server = links.map((entry) => ({ ...entry }));
   const opens = (entry: EntryLinkView) => {
+    if (entry.externalUrl) return entry.status === "active" ? null : FRONT_DESK.id;
     const named = receptionists.find((candidate) => candidate.id === entry.receptionistId);
     return entry.status === "active" && named?.status === "active" ? entry.receptionistId : FRONT_DESK.id;
   };
+  const tidy = (url: string) => readExternalLinkUrl(url).url ?? url;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const { pathname, searchParams } = new URL(url, "https://app.example.com");
     if (pathname === "/api/business-profile") return Response.json(profile);
     if (pathname === "/api/receptionists/choices") return Response.json({ receptionists });
     if (pathname === "/api/entry-links" && init?.method === "POST") {
       if (refuseCreate) return Response.json(refuseCreate.body, { status: refuseCreate.status });
-      const body = JSON.parse(String(init.body)) as { label: string; receptionistId: string };
-      const created = link(body.label, body.receptionistId, { code: "new4ab" });
+      const body = JSON.parse(String(init.body)) as { label: string; receptionistId?: string; externalUrl?: string };
+      const created = body.externalUrl !== undefined ? externalLink(body.label, tidy(body.externalUrl), { code: "new4ab" }) : link(body.label, body.receptionistId!, { code: "new4ab" });
       server = [{ ...created, opensReceptionistId: opens(created) }, ...server];
       return Response.json({ link: server[0] }, { status: 201 });
     }
@@ -140,7 +150,7 @@ async function setup({ receptionists = SHOP, links = [] as EntryLinkView[], role
       const patch = JSON.parse(String(init.body)) as Partial<EntryLinkView>;
       server = server.map((entry) => {
         if (entry.id !== one[1]) return entry;
-        const changed = { ...entry, ...patch };
+        const changed = { ...entry, ...patch, ...(patch.externalUrl ? { externalUrl: tidy(patch.externalUrl) } : {}) };
         return { ...changed, opensReceptionistId: opens(changed) };
       });
       return Response.json({ link: server.find((entry) => entry.id === one[1]) });
@@ -153,13 +163,13 @@ async function setup({ receptionists = SHOP, links = [] as EntryLinkView[], role
       const search = searchParams.get("search")?.toLowerCase();
       const receptionistId = searchParams.get("receptionist");
       const page = Number(searchParams.get("page") ?? 1);
-      const matching = server.filter((entry) => (!receptionistId || entry.receptionistId === receptionistId) && (!search || entry.label.toLowerCase().includes(search) || entry.code.includes(search)));
+      const matching = server.filter((entry) => (!receptionistId || entry.receptionistId === receptionistId) && (!search || entry.label.toLowerCase().includes(search) || entry.code.includes(search) || Boolean(entry.externalUrl?.includes(search))));
       return Response.json({ links: matching.slice((page - 1) * 10, page * 10), total: matching.length, page, pageSize: 10 });
     }
     throw new Error(`Unexpected request: ${init?.method ?? "GET"} ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveQrCodeSettingsSurface /></QueryClientProvider></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveQrCodeSettingsSurface listings={listings} /></QueryClientProvider></I18nextProvider>);
   // The page shows once the business page's address loads.
   await screen.findByText("Your QR codes");
   const requests = (method: string, path: string) => fetchMock.mock.calls
@@ -239,7 +249,7 @@ describe("the QR codes table", () => {
     await setup({ receptionists: [FRONT_DESK], links: [link("Front window", FRONT_DESK.id)] });
     await within(linksCard()).findByText("Front window");
     expect(within(linksCard()).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Link", "Opens", "Scans, 30 days", "Actions"]);
-    expect(screen.getByText("Put them on your door, counter or tables. Each code opens your page and counts its own scans.")).toBeTruthy();
+    expect(screen.getByText("Put them on your door, counter or tables. Each code opens your page, or a page on another website, and counts its own scans.")).toBeTruthy();
     expect(within(linksCard()).queryByRole("combobox")).toBeNull();
     expect(within(linksCard()).getByText("Each row's menu renames it, pauses it or copies its address. A paused link opens your business page.")).toBeTruthy();
   });
@@ -339,8 +349,16 @@ describe("making and changing links", () => {
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("Label"), "Patio");
     await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
-    expect((await within(dialog).findByRole("alert")).textContent).toBe("Your business has 1,000 QR links, the most it can keep. Change a paused one instead.");
+    // A link stays the kind it was made, so only a paused one of the same kind can take its place.
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Your business has 1,000 QR links, the most it can keep. Instead, change a paused link that opens a receptionist's page.");
     expect(toasts.success).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(within(linksCard()).getByRole("button", { name: "New external link" }));
+    const external = screen.getByRole("dialog");
+    await userEvent.type(within(external).getByLabelText("Label"), "Menu");
+    await userEvent.type(within(external).getByLabelText("Address"), "https://example.com/menu");
+    await userEvent.click(within(external).getByRole("button", { name: "Create link" }));
+    expect((await within(external).findByRole("alert")).textContent).toBe("Your business has 1,000 QR links, the most it can keep. Instead, change a paused external link.");
   });
 
   it("changes who answers a link, sending only what changed", async () => {
@@ -401,6 +419,138 @@ describe("making and changing links", () => {
   });
 });
 
+describe("external links", () => {
+  it("makes one from its own button, mapping a label to a web address, and shows its sign", async () => {
+    const { requests } = await setup();
+    await within(linksCard()).findByText("No links yet. Make one for each sign to see which one gets scanned.");
+    await userEvent.click(within(linksCard()).getByRole("button", { name: "New external link" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "New external link" })).toBeTruthy();
+    expect(within(dialog).getByText("Make a QR code that opens a page on another website, such as your menu or your reviews. Its scans are counted like your other links'.")).toBeTruthy();
+    // No receptionist answers a web address.
+    expect(within(dialog).queryByRole("combobox")).toBeNull();
+    const address = within(dialog).getByLabelText("Address") as HTMLInputElement;
+    expect(address.readOnly).toBe(false);
+    expect(address.placeholder).toBe("https://example.com/menu");
+    expect(within(dialog).getByText("The code holds a short address on app.example.com that counts each scan, then opens this one.")).toBeTruthy();
+
+    // A label and an address are needed, and the address is checked before anything is sent. Each blocked save moves to the first field it marks.
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(within(dialog).getByText("Give the link a label, such as where its sign hangs.")).toBeTruthy();
+    expect(within(dialog).getByText("Give the address the code opens, such as https://example.com/menu.")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByLabelText("Label")));
+    await userEvent.type(within(dialog).getByLabelText("Label"), "Menu");
+    await userEvent.type(address, "http://example.com/menu");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(within(dialog).getByText("Use an address that starts with https://.")).toBeTruthy();
+    expect(address.getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(address));
+    await userEvent.clear(address);
+    await userEvent.type(address, "app.example.com/profile/acme-bikes");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(within(dialog).getByText("That address is on this dashboard. To open one of your own pages, use New link.")).toBeTruthy();
+    expect(requests("POST", "/api/entry-links")).toEqual([]);
+
+    await userEvent.clear(address);
+    await userEvent.type(address, " example.com/menu ");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Menu is ready. Its sign is below."));
+    expect(requests("POST", "/api/entry-links").map((request) => request.body)).toEqual([{ label: "Menu", externalUrl: "example.com/menu" }]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // The sign carries the short address, which counts the scan; Open page goes straight to the web address.
+    expect(within(signCard()).getByText("Menu sign")).toBeTruthy();
+    expect(within(signCard()).getByText("https://app.example.com/q/new4ab")).toBeTruthy();
+    expect(within(signCard()).getByRole("link", { name: "Open page" }).getAttribute("href")).toBe("https://example.com/menu");
+    expect(within(signCard()).getByText("Each scan is counted, then goes on to https://example.com/menu")).toBeTruthy();
+    // It never had a receptionist, so nothing says one was archived.
+    expect(within(signCard()).queryByText(/archived/)).toBeNull();
+    // Its words don't promise a chat no one answers.
+    expect(message().value).toBe("Find out more\nonline.");
+    expect(within(preview()).getByText("Scan with your phone's camera")).toBeTruthy();
+    expect(within(preview()).getAllByText(/^QR code by/).length).toBeGreaterThan(0);
+    expect(within(preview()).queryByText(/^Answered by/)).toBeNull();
+    expect(within(signCard()).getByRole("img", { name: "Scans per day" })).toBeTruthy();
+
+    const row = rowOf("Menu");
+    await waitFor(() => expect(row.getAttribute("data-state")).toBe("selected"));
+    expect(within(row).getByText("example.com/menu").closest("[title]")?.getAttribute("title")).toBe("https://example.com/menu");
+    expect(within(row).getByText("Another website")).toBeTruthy();
+    expect(within(row).getByText("/q/new4ab")).toBeTruthy();
+  });
+
+  it("changes its web address and label, sending only what changed, and keeps its code", async () => {
+    const menu = externalLink("Menu", "https://example.com/menu");
+    const { requests } = await setup({ links: [menu] });
+    await within(linksCard()).findByText("Menu");
+    await userEvent.click(within(await openMenu("Menu")).getByRole("menuitem", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Edit external link" })).toBeTruthy();
+    expect((within(dialog).getByLabelText("Label") as HTMLInputElement).value).toBe("Menu");
+    const address = within(dialog).getByLabelText("Address") as HTMLInputElement;
+    expect(address.value).toBe("https://example.com/menu");
+    expect(within(dialog).getByText(`The code holds app.example.com/q/${menu.code}, which counts each scan, then opens this one. Signs you've printed follow a change.`)).toBeTruthy();
+
+    // The same address typed another way changes nothing.
+    await userEvent.clear(address);
+    await userEvent.type(address, "EXAMPLE.com/menu");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Menu saved."));
+    expect(requests("PATCH", "/api/entry-links/")).toEqual([]);
+
+    await userEvent.click(within(await openMenu("Menu")).getByRole("menuitem", { name: "Edit" }));
+    const again = screen.getByRole("dialog");
+    await userEvent.clear(within(again).getByLabelText("Address"));
+    await userEvent.type(within(again).getByLabelText("Address"), "example.com/winter-menu");
+    await userEvent.click(within(again).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledTimes(2));
+    expect(requests("PATCH", "/api/entry-links/").map(({ path, body }) => ({ path, body }))).toEqual([{ path: `/api/entry-links/${menu.id}`, body: { externalUrl: "example.com/winter-menu" } }]);
+    await waitFor(() => expect(within(rowOf("Menu")).getByText("example.com/winter-menu")).toBeTruthy());
+  });
+
+  it("explains an address the server refuses in the dialog", async () => {
+    await setup({ refuseCreate: { status: 400, body: { error: "The web address is on this dashboard's own domain.", code: "external_url_own_site" } } });
+    await userEvent.click(await within(linksCard()).findByRole("button", { name: "New external link" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Label"), "Menu");
+    await userEvent.type(within(dialog).getByLabelText("Address"), "https://admin.example.com/menu");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+    // On the address it refuses, as the dialog's own check marks it, and focused.
+    const address = within(dialog).getByLabelText("Address");
+    await waitFor(() => expect(address.getAttribute("aria-invalid")).toBe("true"));
+    const error = document.getElementById(address.getAttribute("aria-describedby")!.split(" ")[0]!);
+    expect(error?.textContent).toBe("That address is on this dashboard. To open one of your own pages, use New link.");
+    // The field's own message is the dialog's only alert.
+    expect(within(dialog).getAllByRole("alert")).toEqual([error]);
+    await waitFor(() => expect(document.activeElement).toBe(address));
+  });
+
+  it("opens the business page while it's paused, as any paused link", async () => {
+    const menu = externalLink("Menu", "https://example.com/menu");
+    await setup({ links: [menu] });
+    await within(linksCard()).findByText("Menu");
+    await userEvent.click(within(await openMenu("Menu")).getByRole("menuitem", { name: "Pause" }));
+    await waitFor(() => expect(within(rowOf("Menu")).getByText("Paused")).toBeTruthy());
+    expect(within(rowOf("Menu")).getByText("Front desk answers for now")).toBeTruthy();
+    await userEvent.click(within(linksCard()).getByRole("button", { name: "Menu" }));
+    expect(within(signCard()).getByText("This link is paused, so its sign opens your business page until you resume it.")).toBeTruthy();
+    expect(within(signCard()).getByRole("link", { name: "Open page" }).getAttribute("href")).toBe(PAGE_URL);
+    // Nothing says its receptionist was archived: it never had one.
+    expect(within(signCard()).queryByText(/archived/)).toBeNull();
+  });
+
+  it("shows the web address in a business with one receptionist, and leaves the button to owners and admins", async () => {
+    await setup({ receptionists: [FRONT_DESK], links: [externalLink("Reviews", "https://reviews.example.com/acme-bikes?from=sign")] });
+    await within(linksCard()).findByText("Reviews");
+    expect(within(rowOf("Reviews")).getByText("reviews.example.com/acme-bikes?from=sign")).toBeTruthy();
+    expect(within(linksCard()).getByRole("button", { name: "New external link" })).toBeTruthy();
+    cleanup();
+    await setup({ role: "viewer", links: [externalLink("Reviews", "https://reviews.example.com/")] });
+    await within(linksCard()).findByText("Reviews");
+    expect(within(linksCard()).queryByRole("button", { name: "New external link" })).toBeNull();
+  });
+});
+
 describe("the sign of the chosen code", () => {
   it("starts with the business page's sign, whose scans aren't counted", async () => {
     await setup({ links: [link("Front window", SALES.id)] });
@@ -427,6 +577,29 @@ describe("the sign of the chosen code", () => {
     expect((within(signCard()).getByLabelText("Link") as HTMLSelectElement).value).toBe(frontWindow.id);
     expect(within(signCard()).getByRole("img", { name: "Scans per day" })).toBeTruthy();
     expect(within(signCard()).getByText(/^8 scans, October 5/)).toBeTruthy();
+  });
+
+  it("names the street of a receptionist with a location of its own", async () => {
+    const lawnSign = link("Lawn sign", SALES.id);
+    await setup({ receptionists: [FRONT_DESK, { ...SALES, street: "100 Sample Street" }, REPAIRS], links: [lawnSign] });
+    await userEvent.click(await within(linksCard()).findByRole("button", { name: "Lawn sign" }));
+    expect(message().value).toBe("Questions about 100 Sample Street?\nAsk Sales.");
+    expect(within(preview()).getByText("Scan to chat with Sales")).toBeTruthy();
+  });
+
+  // Where receptionists are listings, the default one is a listing too, and the business page shows its address.
+  it("names the default listing's street on its signs, where receptionists are listings", async () => {
+    const lawnSign = link("Lawn sign", FRONT_DESK.id);
+    await setup({ receptionists: [{ ...FRONT_DESK, name: "Sample Street condo", street: "100 Sample Street" }, SALES], links: [lawnSign], listings: true });
+    await within(linksCard()).findByText("Lawn sign");
+    expect(message().value).toBe("Questions about 100 Sample Street?\nAsk Sample Street condo.");
+    await userEvent.click(within(linksCard()).getByRole("button", { name: "Lawn sign" }));
+    expect(message().value).toBe("Questions about 100 Sample Street?\nAsk Sample Street condo.");
+    // Elsewhere the default receptionist answers for the business, so its signs keep the general words.
+    cleanup();
+    await setup({ receptionists: [{ ...FRONT_DESK, street: "100 Sample Street" }, SALES], links: [lawnSign] });
+    await within(linksCard()).findByText("Lawn sign");
+    expect(message().value).toBe("Questions?\nAsk us any time.");
   });
 
   it("keeps the general words for a link the default receptionist answers, and a page without chat", async () => {
@@ -491,11 +664,16 @@ describe("QR link helpers", () => {
   it("explains each refusal in the dashboard's words", () => {
     expect(entryLinkErrorMessage({ code: "entry_link_code_unavailable" }, t, "en")).toBe("A new code couldn't be made just now. Try again.");
     expect(entryLinkErrorMessage({ code: "invalid_label" }, t, "en")).toBe("Labels can be up to 80 characters.");
-    expect(entryLinkErrorMessage({ code: "entry_link_limit" }, t, "en")).toBe("Your business has 1,000 QR links, the most it can keep. Change a paused one instead.");
+    expect(entryLinkErrorMessage({ code: "entry_link_limit" }, t, "en")).toBe("Your business has 1,000 QR links, the most it can keep. Instead, change a paused link that opens a receptionist's page.");
+    expect(entryLinkErrorMessage({ code: "entry_link_limit" }, t, "en", { external: true })).toBe("Your business has 1,000 QR links, the most it can keep. Instead, change a paused external link.");
     expect(entryLinkErrorMessage({ code: "entry_link_limit" }, t, "fr")).toContain(new Intl.NumberFormat(intlLocale("fr")).format(1000));
     expect(entryLinkErrorMessage({ code: "receptionist_archived" }, t, "en")).toBe("That receptionist was archived. Refresh the page and pick another one.");
     expect(entryLinkErrorMessage({ code: "entry_link_not_found" }, t, "en")).toBe("That isn't there any more. Refresh the page.");
     expect(entryLinkErrorMessage({ code: "boom", errorId: "err_1" }, t, "en")).toContain("err_1");
+    expect(entryLinkErrorMessage({ code: "external_url_own_site" }, t, "en")).toBe("That address is on this dashboard. To open one of your own pages, use New link.");
+    expect(entryLinkErrorMessage({ code: "invalid_external_url" }, t, "en")).toBe("That address can't be used. Use one that starts with https:// on a public website.");
+    // The refusals of one field show on it in the dialog.
+    expect([{ code: "invalid_label" }, { code: "external_url_own_site" }, { code: "invalid_external_url" }, { code: "entry_link_limit" }, null].map(entryLinkErrorField)).toEqual(["label", "externalUrl", "externalUrl", undefined, undefined]);
   });
 
   it("names a link's download after the page, the label in plain letters and the code", () => {

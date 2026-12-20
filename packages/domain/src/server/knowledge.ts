@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, getTableColumns, ilike, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 
 import { agentRules, businessContextSnapshots, businessHours, businesses, businessPublicProfiles, closures, enqueueOutbox, knowledgeChunks, knowledgeDocuments, knowledgeSnippets, phoneNumbers, services, storageObjects, websiteIngestionJobs, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { FULL_CRAWL_PAGE_LIMIT, isUuid, normalizeAppointmentChangePolicy, normalizeBookingMode, normalizeRuntimeLocale, normalizeTransferMode, ONBOARDING_CRAWL_PAGE_LIMIT, publicProfilePath, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { FULL_CRAWL_PAGE_LIMIT, isUuid, normalizeAppointmentChangePolicy, normalizeBookingMode, normalizeRuntimeLocale, normalizeTransferMode, ONBOARDING_CRAWL_PAGE_LIMIT, publicProfilePath, receptionistsAreListings, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { buildBusinessContextSnapshot, knowledgeDigestOf } from "../snapshot";
 import { countKnowledgeTokens, KNOWLEDGE_SEARCH_TOKEN_BUDGET, knowledgeLexicalQueries, knowledgeQueryTerms, rankKnowledgeCandidates, withinKnowledgeBudget, type KnowledgePassage, type RankedKnowledgeCandidate } from "../knowledgeRanking";
 
@@ -18,7 +18,10 @@ import { enqueueKnowledgeDerivedRefresh } from "./businessHours";
 import { loadBusinessPlanLimits } from "./usage";
 import { resolveSmsSender } from "./smsSender";
 import { addWebsiteImportRulesInTransaction, applyWebsiteRulesInTransaction, setKnowledgeArticleAudienceInTransaction, type KnowledgeAudienceChoice, type WebsiteImportRule } from "./knowledgeAudience";
-import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotReceptionistOf } from "./snapshotKnowledge";
+import { loadArchivedListings, loadReceptionistLocationsInTransaction } from "./receptionistLocations";
+import { loadReceptionistHoursInTransaction } from "./receptionistHours";
+import { storeReceptionistViews } from "./receptionistSnapshots";
+import { loadSnapshotKnowledge, loadSnapshotReceptionistRows, rankedReceptionistOf, snapshotBusinessAddress, snapshotReceptionistOf } from "./snapshotKnowledge";
 import { loadSnapshotSurveys } from "./surveys/surveySnapshot";
 import { loadSnapshotInfoPackages } from "./infoPackages/snapshot";
 import { schedulerServiceProvidersInTransaction } from "./schedulers/access";
@@ -486,7 +489,7 @@ export async function searchKnowledge(
   return (await searchKnowledgeEvidence(context, input)).matches;
 }
 
-type KnowledgeSearchInput = { userId?: string; businessId: string; query: string; limit?: number; callId?: string; turnId?: string; receptionistId?: string | null | undefined };
+type KnowledgeSearchInput = { userId?: string; businessId: string; query: string; limit?: number; callId?: string; turnId?: string; receptionistId?: string | null | undefined; listings?: boolean };
 
 /** A knowledge search's answer: the passages the receptionist's searchKnowledge tool gets, best first. */
 export type KnowledgeSearchEvidence = { matches: KnowledgePassage[]; mode: "hybrid" | "keyword"; outcome: "found" | "empty" | "unavailable"; failure?: "embedding_unavailable" | "search_unavailable"; durationMs: number };
@@ -526,10 +529,11 @@ export async function searchKnowledgeEvidence(context: DomainContext, input: Kno
  * answer as the default (receptionistMayUse in @lobbystack/shared, here in
  * SQL). It may read documents for everyone, every document when it sees them
  * all, and those chosen for it; the default also reads documents chosen only
- * for archived receptionists. Every business has its default receptionist
- * (migration 0143), so there is always a reader.
+ * for archived receptionists. Where receptionists are listings, no reader
+ * gets those, even one that sees every document. Every business has its
+ * default receptionist (migration 0143), so there is always a reader.
  */
-function knowledgeSearchReach(businessId: string, receptionistId: string | null | undefined): { reader: SQL; filters: SQL } {
+function knowledgeSearchReach(businessId: string, receptionistId: string | null | undefined, listings = receptionistsAreListings()): { reader: SQL; filters: SQL } {
   const named = receptionistId && isUuid(receptionistId) ? receptionistId : null;
   const reader = sql`reader AS (
     SELECT id, is_default, knowledge_scope FROM receptionist_profiles
@@ -537,15 +541,15 @@ function knowledgeSearchReach(businessId: string, receptionistId: string | null 
     ORDER BY (id = ${named}::uuid) IS TRUE DESC, is_default DESC, id
     LIMIT 1
   )`;
+  const chosenForCurrent = sql`EXISTS (SELECT 1 FROM knowledge_document_receptionists l
+    JOIN receptionist_profiles p ON p.business_id = l.business_id AND p.id = l.receptionist_id AND p.archived_at IS NULL
+    WHERE l.document_id = d.id)`;
   const filters = sql`c.business_id = ${businessId} AND d.business_id = ${businessId}
     AND d.active = true AND d.status = 'indexed'
     AND (d.audience = 'everyone'
-      OR NOT EXISTS (SELECT 1 FROM reader WHERE reader.knowledge_scope = 'audience')
+      OR (NOT EXISTS (SELECT 1 FROM reader WHERE reader.knowledge_scope = 'audience') AND (${!listings} OR ${chosenForCurrent}))
       OR EXISTS (SELECT 1 FROM reader JOIN knowledge_document_receptionists l ON l.document_id = d.id AND l.receptionist_id = reader.id)
-      OR EXISTS (SELECT 1 FROM reader WHERE reader.is_default AND NOT EXISTS (
-        SELECT 1 FROM knowledge_document_receptionists l
-        JOIN receptionist_profiles p ON p.business_id = l.business_id AND p.id = l.receptionist_id AND p.archived_at IS NULL
-        WHERE l.document_id = d.id)))`;
+      OR EXISTS (SELECT 1 FROM reader WHERE ${!listings} AND reader.is_default AND NOT ${chosenForCurrent}))`;
   return { reader, filters };
 }
 
@@ -561,7 +565,7 @@ async function runKnowledgeSearch(context: DomainContext, input: KnowledgeSearch
   const fields = sql`c.id AS "chunkId", c.document_id AS "documentId", d.title, c.content,
     d.source_url AS "sourceUrl", d.revision AS "sourceRevision", c.sequence`;
   const from = sql`FROM knowledge_chunks c JOIN knowledge_documents d ON d.id = c.document_id`;
-  const { reader, filters } = knowledgeSearchReach(input.businessId, input.receptionistId);
+  const { reader, filters } = knowledgeSearchReach(input.businessId, input.receptionistId, input.listings);
   const select = sql`WITH ${reader} SELECT ${fields} ${from}`;
   const execute = (statement: ReturnType<typeof sql>) => withBusinessTransaction(context.db, actor, async tx => {
     await tx.execute(sql`SET LOCAL statement_timeout = '2000ms'`);
@@ -719,9 +723,9 @@ export type KnowledgeSearchTrace = {
  * after the search, so durationMs is the search's own time. Each read is best
  * effort: what it would fill stays null when it fails.
  */
-export async function traceKnowledgeSearch(context: DomainContext, input: { businessId: string; query: string; limit?: number; source?: "api"; receptionistId?: string | null | undefined }): Promise<{ result: KnowledgeSearchEvidence; trace: KnowledgeSearchTrace }> {
+export async function traceKnowledgeSearch(context: DomainContext, input: { businessId: string; query: string; limit?: number; source?: "api"; receptionistId?: string | null | undefined; listings?: boolean }): Promise<{ result: KnowledgeSearchEvidence; trace: KnowledgeSearchTrace }> {
   const { result, stages } = await runKnowledgeSearch(context, input);
-  const reach = knowledgeSearchReach(input.businessId, input.receptionistId);
+  const reach = knowledgeSearchReach(input.businessId, input.receptionistId, input.listings);
   const read = async <T extends Record<string, unknown>>(statement: SQL): Promise<T[]> => await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async tx => {
     await tx.execute(sql`SET LOCAL statement_timeout = '2000ms'`);
     // As in the search: the count shares its audience filter.
@@ -841,16 +845,17 @@ export function businessPageUrl(slug: string, published: boolean, environment: R
 
 export async function refreshBusinessSnapshot(
   context: DomainContext,
-  input: { businessId: string },
+  input: { businessId: string; listings?: boolean },
 ): Promise<string> {
   const startedAt = performance.now();
+  const listings = input.listings ?? receptionistsAreListings();
   let builtSnapshot: BusinessContextSnapshot | undefined;
   const version = await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     // Each receptionist's ranking (rankArticlesForReceptionists) has per-row
     // audience subqueries whose estimates cross jit_above_cost with a few
     // receptionists, and compiling them took longer than the ranking itself.
     await tx.execute(sql`SET LOCAL jit = off`);
-    const [found] = await tx.select({ business: businesses, published: businessPublicProfiles.published }).from(businesses)
+    const [found] = await tx.select({ business: businesses, page: businessPublicProfiles }).from(businesses)
       .leftJoin(businessPublicProfiles, eq(businessPublicProfiles.businessId, businesses.id))
       .where(eq(businesses.id, input.businessId))
       .limit(1);
@@ -870,17 +875,20 @@ export async function refreshBusinessSnapshot(
     const serviceRows = await tx.select().from(services).where(and(eq(services.businessId, input.businessId), eq(services.active, true))).orderBy(asc(services.name));
     const bookedIn = await schedulerServiceProvidersInTransaction(tx, input.businessId);
     const ruleRows = await tx.select().from(agentRules).where(and(eq(agentRules.businessId, input.businessId), eq(agentRules.active, true))).orderBy(asc(agentRules.sortOrder), asc(agentRules.createdAt), asc(agentRules.id));
-    const knowledge = await loadSnapshotKnowledge(tx, { businessId: input.businessId, receptionists: profiles.map(rankedReceptionistOf) });
+    const knowledge = await loadSnapshotKnowledge(tx, { businessId: input.businessId, receptionists: profiles.map(rankedReceptionistOf), listings });
     const numbers = await tx.select().from(phoneNumbers).where(and(eq(phoneNumbers.businessId, input.businessId), eq(phoneNumbers.status, "active"))).orderBy(desc(phoneNumbers.createdAt), asc(phoneNumbers.id));
     const phoneNumber = numbers.find((number) => number.status === "active" && number.voiceEnabled)?.e164;
     // The number customer texts come from, so the agent offers texts only to
     // callers it can reach: the business's own SMS number, or the shared
     // sender for a cloud business without one.
     const smsNumber = await resolveSmsSender(tx, input.businessId);
-    const publicPageUrl = businessPageUrl(business.slug, found.published === true);
+    const publicPageUrl = businessPageUrl(business.slug, found.page?.published === true);
     const running = await loadSnapshotSurveys(tx, { businessId: input.businessId, receptionistIds: profiles.filter((row) => !row.isDefault).map((row) => row.id) });
     const packages = await loadSnapshotInfoPackages(tx, { businessId: input.businessId, receptionistIds: profiles.map((row) => row.id) });
-    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [], surveyId: running.byReceptionist.get(row.id), infoPackageIds: packages.byReceptionist.get(row.id) }));
+    const locations = await loadReceptionistLocationsInTransaction(tx, { businessId: input.businessId, receptionistIds: profiles.map((row) => row.id) });
+    const ownHours = await loadReceptionistHoursInTransaction(tx, { businessId: input.businessId, receptionistIds: profiles.filter((row) => !row.isDefault).map((row) => row.id) });
+    const receptionists = profiles.map((row) => snapshotReceptionistOf(row, { displayName: business.name, timezone: business.timezone, publicPageUrl, snippetIds: knowledge.snippetIds.get(row.id) ?? [], surveyId: running.byReceptionist.get(row.id), infoPackageIds: packages.byReceptionist.get(row.id), location: locations.get(row.id), hours: ownHours.get(row.id) }));
+    const archivedReceptionists = listings ? await loadArchivedListings(tx, input.businessId) : [];
     const version = `${Date.now()}`;
     builtSnapshot = buildBusinessContextSnapshot({
       businessId: input.businessId,
@@ -928,6 +936,8 @@ export async function refreshBusinessSnapshot(
       ...(knowledge.extraSnippets.length ? { extraSnippets: knowledge.extraSnippets } : {}),
       ...(knowledge.documents ? { knowledgeDocuments: knowledge.documents } : {}),
       ...(publicPageUrl ? { publicPageUrl } : {}),
+      ...snapshotBusinessAddress(found.page),
+      archivedReceptionists,
     });
     await tx.insert(businessContextSnapshots).values({ businessId: input.businessId, version, snapshot: builtSnapshot as unknown as Record<string, unknown> });
     // Readers only use the newest row. now() is this transaction's start, the
@@ -943,6 +953,7 @@ export async function refreshBusinessSnapshot(
     });
     return version;
   });
+  if (builtSnapshot) await storeReceptionistViews(context, { businessId: input.businessId, snapshot: builtSnapshot, listings });
   if (context.snapshotCache && builtSnapshot) {
     await context.snapshotCache.set(input.businessId, builtSnapshot).catch(() => undefined);
   }

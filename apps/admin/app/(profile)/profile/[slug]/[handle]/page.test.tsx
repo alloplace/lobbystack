@@ -39,9 +39,11 @@ const BUSINESS_ID = "11111111-1111-4111-8111-111111111111";
 const WIDGET_KEY_ID = "22222222-2222-4222-8222-222222222222";
 const KITSILANO_ID = "44444444-4444-4444-8444-444444444444";
 
-const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true };
-const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", isDefault: false };
-const BILLING: PublicProfileReceptionist = { name: "Billing", description: "Invoices and insurance claims", handle: "billing", isDefault: false };
+const FRONT_DESK: PublicProfileReceptionist = { name: "Front desk", description: "Bookings and general questions", handle: null, isDefault: true, place: null };
+const KITSILANO: PublicProfileReceptionist = { name: "Kitsilano clinic", description: "Our clinic on West 4th", handle: "kitsilano", isDefault: false, place: null };
+const BILLING: PublicProfileReceptionist = { name: "Billing", description: "Invoices and insurance claims", handle: "billing", isDefault: false, place: null };
+// Kitsilano with a location of its own: the page's address is that location.
+const LOCATED = { receptionist: { ...KITSILANO, place: "100 Sample Street, Vancouver" }, address: { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" }, addressUnit: "1504" };
 
 function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusinessProfile {
   return {
@@ -53,7 +55,9 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     timezone: "America/Toronto",
     defaultLocale: "en",
     address: { line1: "123 Main St", line2: null, city: "Toronto", region: "ON", postalCode: "M5V 2T6", countryCode: "CA" },
+    addressUnit: null,
     showMap: true,
+    listing: null,
     phone: "+16045550188",
     email: null,
     websiteUrl: null,
@@ -130,6 +134,45 @@ describe("a receptionist's page", () => {
     expect(html).not.toContain("/embed.js");
   });
 
+  it("shows the receptionist's own address, its unit in the page's language, with search data for it", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page(LOCATED));
+    const html = await render();
+    expect(html).toContain('<span class="block">100 Sample Street</span><span class="block">Unit 1504</span><span class="block">Vancouver, BC V6C 0A1</span>');
+    const data = JSON.parse(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/.exec(html)![1]!);
+    expect(data).toMatchObject({ "@type": "LocalBusiness", name: "Acme Dental", url: "https://app.example.com/profile/acme-dental/kitsilano", address: { streetAddress: "100 Sample Street, Unit 1504", addressLocality: "Vancouver", postalCode: "V6C 0A1" } });
+
+    mocks.requestHeaders = new Headers({ "x-lobbystack-locale": "fr", "x-lobbystack-locale-source": "header" });
+    expect(await render()).toContain('<span class="block">Unité 1504</span>');
+  });
+
+  it("shows a listing's details in a card first, and describes the listing for search engines", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page({ ...LOCATED, listing: { standardStatus: "closed", listPrice: 1250000, listPriceCurrency: "CAD", bedroomsTotal: 2, livingArea: 812.5, livingAreaUnits: "square_feet", listingId: "R0000001" } }));
+    const html = await render();
+    expect(html).toContain('<section aria-label="Listing details, hours, services and location"');
+    expect(html).toContain('<h2 id="profile-listing"');
+    const rows = [...html.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map((match) => `${match[1]}: ${match[2]}`);
+    // The listing's rows, then the hours' closed days, the only other rows with plain text.
+    expect(rows).toEqual(["Status: Sold", "Asking price: CA$1,250,000", "Bedrooms: 2", "Living area: 812.5 sq ft", "MLS® number: R0000001", "Saturday: Closed", "Sunday: Closed"]);
+    // The card comes before the hours.
+    expect(html.indexOf('id="profile-listing"')).toBeLessThan(html.indexOf('id="profile-hours"'));
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g)].map((match) => JSON.parse(match[1]!));
+    expect(scripts.map((data) => data["@type"])).toEqual(["LocalBusiness", "RealEstateListing"]);
+    expect(scripts[1]).toMatchObject({ name: "Kitsilano clinic", url: "https://app.example.com/profile/acme-dental/kitsilano", identifier: "R0000001", offers: { price: 1250000, priceCurrency: "CAD", availability: "https://schema.org/SoldOut" } });
+
+    mocks.requestHeaders = new Headers({ "x-lobbystack-locale": "fr", "x-lobbystack-locale-source": "header" });
+    const french = await render();
+    expect(french).toContain(">Détails de l&#x27;annonce</h2>");
+    expect(french).toContain(">Vendue</dd>");
+  });
+
+  it("shows no listing card, and no listing search data, without details", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page(LOCATED));
+    const html = await render();
+    expect(html).not.toContain("profile-listing");
+    expect(html).not.toContain("RealEstateListing");
+    expect(html).toContain('<section aria-label="Hours, services and location"');
+  });
+
   it("leaves the search engines' business summary to the business page", async () => {
     expect(await render()).not.toContain("application/ld+json");
   });
@@ -146,7 +189,7 @@ describe("a receptionist's page", () => {
 describe("a page opened from a QR sign of a receptionist that runs a survey", () => {
   const SIGN_ID = "55555555-5555-4555-8555-555555555555";
   // What following the sign's code gives, as /q/<code> gets it.
-  const sign = { businessId: BUSINESS_ID, entryLinkId: SIGN_ID, code: "a9fp8b", receptionistId: KITSILANO_ID, path: "/profile/acme-dental/kitsilano", survey: true };
+  const sign = { kind: "page" as const, businessId: BUSINESS_ID, entryLinkId: SIGN_ID, code: "a9fp8b", receptionistId: KITSILANO_ID, path: "/profile/acme-dental/kitsilano", survey: true, inactiveReceptionistId: null };
 
   /** The page as its address with ?via= renders it. */
   async function open(via: string | string[] | undefined): Promise<string> {
@@ -182,8 +225,10 @@ describe("a page opened from a QR sign of a receptionist that runs a survey", ()
     expect(await open("a9fp8b")).toContain('<a href="/profile/acme-dental"');
   });
 
-  it("names no sign for a code that is no link, another business's, or one that opens another receptionist by now", async () => {
-    for (const found of [null, { ...sign, businessId: "99999999-9999-4999-8999-999999999999" }, { ...sign, receptionistId: "66666666-6666-4666-8666-666666666666" }]) {
+  it("names no sign for a code that is no link, another business's, one that opens another receptionist by now, or an external link's", async () => {
+    // An active external link opens its web address, never this page, so an address that names its code is made up.
+    const external = { kind: "external" as const, businessId: BUSINESS_ID, entryLinkId: SIGN_ID, code: "a9fp8b", url: "https://example.com/menu" };
+    for (const found of [null, { ...sign, businessId: "99999999-9999-4999-8999-999999999999" }, { ...sign, receptionistId: "66666666-6666-4666-8666-666666666666" }, external]) {
       mocks.followEntryLink.mockResolvedValue(found);
       const html = await open("a9fp8b");
       expect(signed(html)).toMatchObject({ receptionistId: KITSILANO_ID });
@@ -263,6 +308,11 @@ describe("metadata", () => {
       robots: { index: true, follow: true },
       openGraph: { url: "https://app.example.com/profile/acme-dental/kitsilano" },
     });
+  });
+
+  it("puts the street of the receptionist's own location in the title", async () => {
+    mocks.getPublicProfilePage.mockResolvedValue(page(LOCATED));
+    expect(await generateMetadata(params())).toMatchObject({ title: "Kitsilano clinic, 100 Sample Street · Acme Dental · Dentist in Vancouver" });
   });
 
   it("keeps the receptionist's stored handle in its address", async () => {

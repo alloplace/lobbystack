@@ -10,8 +10,9 @@ import type { PickerReceptionist } from "@/lib/public-profile-page";
 // The visitor's dropdown on a business's public pages: who answers this page,
 // and the business's other listed receptionists, each a link to its own page.
 // It lists the default receptionist first, then the order the Receptionists
-// page sets, with what each one helps with under its name, and from 8 a search
-// box filters by both. The page renders on the server with no translation code
+// page sets, with where each one is, when it has a location of its own, and
+// what it helps with under its name, and from 8 a search box filters by all
+// three. The page renders on the server with no translation code
 // in the browser, so its words come in as props.
 
 export type ReceptionistPickerLabels = {
@@ -33,6 +34,9 @@ function Badge({ name, large = false }: { name: string; large?: boolean }) {
   );
 }
 
+/** The line under a name: where the receptionist is, then what it helps with. */
+const detail = (choice: PickerReceptionist) => [choice.place, choice.description].filter(Boolean).join(" · ");
+
 /** Lower case without accents, so a search for "recepcion" finds "Recepción". */
 const folded = (text: string) => text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase();
 
@@ -47,7 +51,7 @@ export function ReceptionistPicker({ current, choices, labels }: { current: Pick
   const searchable = choices.length >= RECEPTIONIST_PICKER_SEARCH_FROM;
   const shown = useMemo(() => {
     const term = folded(query.trim());
-    return term ? choices.filter((choice) => folded(`${choice.name} ${choice.description}`).includes(term)) : choices;
+    return term ? choices.filter((choice) => folded(`${choice.name} ${choice.place ?? ""} ${choice.description}`).includes(term)) : choices;
   }, [choices, query]);
 
   // A click anywhere else closes the list.
@@ -109,7 +113,7 @@ export function ReceptionistPicker({ current, choices, labels }: { current: Pick
         <Badge name={current.name} large />
         <span className="flex min-w-0 flex-1 flex-col">
           <span id={`${id}-name`} className="truncate text-[17px] leading-6 font-bold">{current.name}</span>
-          {current.description ? <span className="truncate text-[15px] leading-5 text-[#3D3D3D]">{current.description}</span> : null}
+          {detail(current) ? <span className="truncate text-[15px] leading-5 text-[#3D3D3D]">{detail(current)}</span> : null}
         </span>
         <ChevronDown aria-hidden="true" className={`size-5 flex-none transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
@@ -130,7 +134,7 @@ export function ReceptionistPicker({ current, choices, labels }: { current: Pick
                   <Badge name={choice.name} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-base leading-[22px] font-semibold [overflow-wrap:anywhere]">{choice.name}</span>
-                    {choice.description ? <span className="text-sm leading-5 text-[#3D3D3D]">{choice.description}</span> : null}
+                    {detail(choice) ? <span className="text-sm leading-5 text-[#3D3D3D]">{detail(choice)}</span> : null}
                   </span>
                   {isCurrent ? <Check aria-label={labels.current} className="size-5 flex-none" /> : null}
                 </a>

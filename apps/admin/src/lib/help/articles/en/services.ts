@@ -11,7 +11,7 @@ const article: HelpArticle = {
   purpose: [
     "Services are what your business offers and books, such as a consultation, a haircut or a repair. The receptionist uses this list to tell callers and website visitors what you offer and to book the right appointment for each request.",
     "Each service has a name, a length in minutes and a description. The receptionist uses the length to find open times where the whole appointment fits, and the description to explain the service.",
-    "Whether the receptionist books appointments itself, takes requests for your team to confirm or doesn't book at all is set with **Appointments** on the **AI settings** screen, where your opening hours are set too. When the business has several AI agents, they all offer the services on this list, and each receptionist has its own **Appointments** setting, under **Each receptionist's own**.",
+    "Whether the receptionist books appointments itself, takes requests for your team to confirm or doesn't book at all is set with **Appointments** on the **AI settings** screen, where your opening hours are set too. When the business has several AI agents, they all offer the services on this list, and each receptionist has its own **Appointments** setting, under **Each AI agent's own**.",
   ],
   areas: [
     { name: "Search", description: "Filters the list to services whose title, description or length in minutes contains what you type." },

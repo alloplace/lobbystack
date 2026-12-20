@@ -141,7 +141,7 @@ describe("snapshotForReceptionist", () => {
     { title: "Kitsilano store", sourceUrl: "https://kitsilanocoffee.ca/stores/kitsilano", tags: [], revision: 1, audience: "chosen" as const, receptionistIds: [ids.kitsilano] },
     { title: "Old store", sourceUrl: "https://kitsilanocoffee.ca/stores/old", tags: [], revision: 1, audience: "chosen" as const, receptionistIds: [] },
   ];
-  function stored(receptionists = [front, gastown, kitsilano, catering]) {
+  function stored(receptionists = [front, gastown, kitsilano, catering], extra: Partial<Parameters<typeof buildBusinessContextSnapshot>[0]> = {}) {
     return buildBusinessContextSnapshot({
       businessId: "00000000-0000-4000-8000-0000000000b1", version: "v1", generatedAt: "2026-11-03T12:00:00.000Z", ...base, defaultLocale: "en", businessType: "other",
       greeting: front.greeting, bookingPolicy: front.bookingPolicy, summary: "Coffee and pastries in Vancouver.",
@@ -156,6 +156,7 @@ describe("snapshotForReceptionist", () => {
       knowledgeDocuments: documents,
       receptionists,
       publicPageUrl: "https://demo.example/profile/kitsilano-coffee",
+      ...extra,
     });
   }
 
@@ -217,6 +218,163 @@ describe("snapshotForReceptionist", () => {
       snippets: [{ id: "hours", title: "Hours", content: "7 to 7", tags: [], priority: 1 }],
     });
     expect(snapshotForReceptionist(old, ids.gastown)).toEqual(old);
+  });
+
+  describe("with locations", () => {
+    const businessAddress = { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" };
+    const gastownPlace = { address: { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" }, summary: "Pickup at the side door." };
+    const located = (receptionists: SnapshotReceptionist[], withBusinessAddress = true) => stored(receptionists, withBusinessAddress ? { businessAddress } : {});
+
+    it("gives a receptionist its own location, with its summary", () => {
+      const view = snapshotForReceptionist(located([front, { ...gastown, location: gastownPlace }]), ids.gastown);
+      expect(view.location).toEqual(gastownPlace);
+      expect(view).not.toHaveProperty("businessAddress");
+    });
+
+    it("gives one without a location the business page's address, marked as the business's, never a summary", () => {
+      const view = snapshotForReceptionist(located([front, { ...gastown, location: gastownPlace }]), ids.front);
+      expect(view.location).toEqual({ address: businessAddress, fromBusiness: true });
+      // Nor another receptionist's summary.
+      expect(JSON.stringify(view)).not.toContain("side door");
+    });
+
+    it("gives no location without one of its own or a published business page", () => {
+      expect(snapshotForReceptionist(located([front, gastown], false), ids.gastown)).not.toHaveProperty("location");
+    });
+
+    it("gives a paused receptionist's entry points the default's location, not the paused one's", () => {
+      const view = snapshotForReceptionist(located([{ ...front, location: { address: businessAddress, summary: "Head office." } }, { ...kitsilano, location: gastownPlace }]), ids.kitsilano);
+      expect(view.location).toEqual({ address: businessAddress, summary: "Head office." });
+    });
+
+    it("says where the other receptionists are when they have a location of their own", () => {
+      const cityOnly = { address: { line1: null, line2: null, city: "Burnaby", region: "BC", postalCode: null, countryCode: "CA" } };
+      const view = snapshotForReceptionist(located([front, { ...gastown, location: gastownPlace }, { ...catering, listed: true, location: cityOnly }]), ids.front);
+      expect(view.otherReceptionists?.map((entry) => entry.place ?? null)).toEqual(["Unit 1504, 100 Sample Street, Vancouver", "Burnaby"]);
+      // The business page's address isn't a place of their own.
+      expect(snapshotForReceptionist(located([front, gastown]), ids.front).otherReceptionists?.[0]).not.toHaveProperty("place");
+    });
+
+    it("keeps the location of a view that is cut again, and gives a snapshot from before receptionists the business page's address", () => {
+      const view = snapshotForReceptionist(located([front, { ...gastown, location: gastownPlace }]), ids.gastown);
+      expect(snapshotForReceptionist(view, ids.gastown).location).toEqual(gastownPlace);
+      const old = buildBusinessContextSnapshot({
+        businessId: "00000000-0000-4000-8000-0000000000b1", version: "v0", generatedAt: "2026-10-01T12:00:00.000Z", ...base, defaultLocale: "en", businessType: "other",
+        greeting: "Hi", bookingPolicy: "Book.", summary: "", hours: [], closures: [], services: [], transferPolicy: { mode: "never" }, snippets: [], businessAddress,
+      });
+      expect(snapshotForReceptionist(old).location).toEqual({ address: businessAddress, fromBusiness: true });
+    });
+  });
+
+  describe("with opening hours of its own", () => {
+    const businessHours = [{ dayOfWeek: 1, openMinutes: 540, closeMinutes: 1020 }];
+    const storeHours = [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 }];
+    const withHours = (receptionists: SnapshotReceptionist[]) => stored(receptionists, { hours: businessHours });
+
+    it("gives a receptionist with hours of its own those hours, and the others the business's", () => {
+      const snapshot = withHours([front, { ...gastown, hours: storeHours }, catering]);
+      expect(snapshotForReceptionist(snapshot, ids.gastown).hours).toEqual(storeHours);
+      expect(snapshotForReceptionist(snapshot, ids.catering).hours).toEqual(businessHours);
+      const frontView = snapshotForReceptionist(snapshot, ids.front);
+      expect(frontView.hours).toEqual(businessHours);
+      // Nobody else's hours reach a view.
+      expect(JSON.stringify(frontView)).not.toContain("\"dayOfWeek\":6");
+    });
+
+    it("keeps the business's hours for the default receptionist and for a paused one's entry points", () => {
+      // Hours a receptionist kept from before it became the default stay unused.
+      const snapshot = withHours([{ ...front, hours: storeHours }, { ...kitsilano, hours: storeHours }]);
+      expect(snapshotForReceptionist(snapshot, ids.front).hours).toEqual(businessHours);
+      expect(snapshotForReceptionist(snapshot, ids.kitsilano).hours).toEqual(businessHours);
+    });
+
+    it("keeps a view's own hours when it is cut again", () => {
+      const view = snapshotForReceptionist(withHours([front, { ...gastown, hours: storeHours }]), ids.gastown);
+      expect(snapshotForReceptionist(view, ids.gastown).hours).toEqual(storeHours);
+      expect(snapshotForReceptionist(view, ids.gastown).ownHours).toBe(true);
+    });
+
+    // Its prompts say its own hours win over the business's, which an FAQ or the summary may give.
+    it("marks a view whose hours are its own, and no other", () => {
+      const snapshot = withHours([front, { ...gastown, hours: storeHours }, catering]);
+      expect(snapshotForReceptionist(snapshot, ids.gastown).ownHours).toBe(true);
+      for (const id of [ids.front, ids.catering, null]) expect(snapshotForReceptionist(snapshot, id)).not.toHaveProperty("ownHours");
+      // Hours the default kept from before it became the default stay unused, and unmarked.
+      expect(snapshotForReceptionist(withHours([{ ...front, hours: storeHours }, gastown]), ids.front)).not.toHaveProperty("ownHours");
+      // A stored snapshot never answers as its own: a mark on it reaches no view of another receptionist.
+      expect(snapshotForReceptionist({ ...snapshot, ownHours: true }, ids.catering)).not.toHaveProperty("ownHours");
+    });
+  });
+
+  describe("where receptionists are listings", () => {
+    const businessAddress = { line1: "1 Head Office Way", line2: null, city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" };
+    const home = { address: { line1: "100 Sample Street", line2: "Unit 1504", city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" }, summary: "Asking $1,299,000. Two bedrooms." };
+    const otherHome = { address: { line1: "22 Other Road", line2: null, city: "Burnaby", region: "BC", postalCode: "V5H 0A1", countryCode: "CA" } };
+    const archived = { id: "00000000-0000-4000-8000-0000000000a1", name: "Sold listing", place: "5 Past Lane, Vancouver" };
+    const listings = { listings: true };
+    const titles = (view: { knowledgeDigest: string }) => view.knowledgeDigest.split("\n").filter(Boolean).map((line) => JSON.parse(line).title);
+
+    it("marks the view as a listing's, gives it its own location and never the business page's address", () => {
+      const snapshot = stored([front, { ...gastown, location: home }, catering], { businessAddress });
+      const view = snapshotForReceptionist(snapshot, ids.gastown, listings);
+      expect(view.listing).toBe(true);
+      expect(view.location).toEqual(home);
+      for (const id of [ids.front, ids.catering]) expect(snapshotForReceptionist(snapshot, id, listings)).not.toHaveProperty("location");
+      // Other brands keep phase 1's fallback, and no mark.
+      expect(snapshotForReceptionist(snapshot, ids.front, { listings: false }).location).toEqual({ address: businessAddress, fromBusiness: true });
+      expect(snapshotForReceptionist(snapshot, ids.gastown, { listings: false })).not.toHaveProperty("listing");
+    });
+
+    it("tells the default listing which paused listing's entry point brought the person", () => {
+      const view = snapshotForReceptionist(stored([front, { ...kitsilano, location: otherHome }]), ids.kitsilano, listings);
+      expect(view.receptionist?.id).toBe(ids.front);
+      expect(view.inactiveListing).toEqual({ name: "Kitsilano store", place: "22 Other Road, Burnaby" });
+      // Without a location, its name alone.
+      expect(snapshotForReceptionist(stored([front, kitsilano]), ids.kitsilano, listings).inactiveListing).toEqual({ name: "Kitsilano store" });
+      // Other brands answer for it as before, without a word about it.
+      expect(snapshotForReceptionist(stored([front, { ...kitsilano, location: otherHome }]), ids.kitsilano, { listings: false })).not.toHaveProperty("inactiveListing");
+    });
+
+    it("names an archived listing from the stored list, by its own id or the one a sign or number named", () => {
+      const snapshot = stored([front, gastown, kitsilano], { archivedReceptionists: [archived] });
+      expect(snapshotForReceptionist(snapshot, archived.id, listings).inactiveListing).toEqual({ name: "Sold listing", place: "5 Past Lane, Vancouver" });
+      expect(snapshotForReceptionist(snapshot, ids.front, { ...listings, cameFromReceptionistId: archived.id }).inactiveListing).toEqual({ name: "Sold listing", place: "5 Past Lane, Vancouver" });
+      expect(snapshotForReceptionist(snapshot, ids.front, { ...listings, cameFromReceptionistId: ids.kitsilano }).inactiveListing).toEqual({ name: "Kitsilano store" });
+      // A listing that is active, the one answering, or one the snapshot doesn't know isn't named.
+      for (const cameFromReceptionistId of [ids.gastown, ids.front, "00000000-0000-4000-8000-00000000dead", null]) {
+        expect(snapshotForReceptionist(snapshot, ids.front, { ...listings, cameFromReceptionistId })).not.toHaveProperty("inactiveListing");
+      }
+      expect(snapshotForReceptionist(snapshot, "00000000-0000-4000-8000-00000000dead", listings)).not.toHaveProperty("inactiveListing");
+      // The active listing a page names answers for itself.
+      expect(snapshotForReceptionist(snapshot, ids.gastown, { ...listings, cameFromReceptionistId: archived.id })).not.toHaveProperty("inactiveListing");
+      // The stored list stays out of every view.
+      expect(snapshotForReceptionist(snapshot, ids.front, listings)).not.toHaveProperty("archivedReceptionists");
+      expect(snapshotForReceptionist(snapshot, ids.front, { listings: false })).not.toHaveProperty("archivedReceptionists");
+    });
+
+    it("gives documents chosen only for archived listings to nobody, even the default listing", () => {
+      const snapshot = stored([{ ...front, knowledgeScope: "audience" }, gastown]);
+      expect(titles(snapshotForReceptionist(snapshot, ids.front, listings))).toEqual(["Menu"]);
+      expect(titles(snapshotForReceptionist(snapshot, ids.front, { listings: false }))).toEqual(["Menu", "Old store"]);
+    });
+
+    it("keeps a cut view's marks when it is cut again, and gives a snapshot from before receptionists no borrowed address", () => {
+      const view = snapshotForReceptionist(stored([front, { ...kitsilano, location: otherHome }], { businessAddress }), ids.kitsilano, listings);
+      const again = snapshotForReceptionist(view, ids.kitsilano, listings);
+      expect(again.listing).toBe(true);
+      expect(again.inactiveListing).toEqual(view.inactiveListing);
+      expect(again).not.toHaveProperty("location");
+      const old = buildBusinessContextSnapshot({
+        businessId: "00000000-0000-4000-8000-0000000000b1", version: "v0", generatedAt: "2026-10-01T12:00:00.000Z", ...base, defaultLocale: "en", businessType: "other",
+        greeting: "Hi", bookingPolicy: "Book.", summary: "", hours: [], closures: [], services: [], transferPolicy: { mode: "never" }, snippets: [], businessAddress,
+      });
+      expect(snapshotForReceptionist(old, undefined, listings)).not.toHaveProperty("location");
+    });
+
+    it("stores the archived listings it is given, and none when there are none", () => {
+      expect(stored([front], { archivedReceptionists: [archived] }).archivedReceptionists).toEqual([archived]);
+      expect(stored([front], { archivedReceptionists: [] })).not.toHaveProperty("archivedReceptionists");
+    });
   });
 
   describe("with a survey running", () => {

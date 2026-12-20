@@ -254,6 +254,9 @@
       "email": "Public email",
       "emailPlaceholder": "hello@example.com",
       "address": "Address",
+      "addressFromReceptionist": "Your business page shows {{place}}, the location of {{name}}, your default receptionist. Receptionists without a location of their own give this address.",
+      "addressFromListing": "Your business page shows {{place}}, the address of {{name}}, your default listing. Listings never give the address here.",
+      "addressNoListing": "Your business page shows your default listing's address, and none while it has none. Listings never give the address here.",
       "line1": "Street address",
       "line2": "Suite, unit or floor",
       "city": "City",
@@ -308,9 +311,10 @@
     "unavailable": "Your QR code can't be loaded right now.",
     "links": {
       "title": "Your QR codes",
-      "description": "Put them on your door, counter or tables. Each code opens your page with the receptionist you choose.",
-      "descriptionOne": "Put them on your door, counter or tables. Each code opens your page and counts its own scans.",
+      "description": "Put them on your door, counter or tables. Each code opens your page with the receptionist you choose, or a page on another website.",
+      "descriptionOne": "Put them on your door, counter or tables. Each code opens your page, or a page on another website, and counts its own scans.",
       "new": "New link",
+      "newExternal": "New external link",
       "searchLabel": "Search links",
       "search_one": "Search {{total}} link",
       "search_other": "Search {{total}} links",
@@ -327,6 +331,7 @@
       "paused": "Paused",
       "answersNow": "{{name}} answers for now",
       "archivedReceptionist": "Archived receptionist",
+      "anotherWebsite": "Another website",
       "loading": "Loading your QR links…",
       "unavailable": "Your QR links can't be loaded right now.",
       "retry": "Try again",
@@ -359,9 +364,12 @@
       "dialog": {
         "newTitle": "New link",
         "editTitle": "Edit link",
+        "newExternalTitle": "New external link",
+        "editExternalTitle": "Edit external link",
         "newDescription": "Make a QR code that opens your page with one receptionist answering.",
         "newDescriptionOne": "Make a QR code that opens your page.",
         "editDescription": "Its code stays the same, so signs you've printed keep working.",
+        "newExternalDescription": "Make a QR code that opens a page on another website, such as your menu or your reviews. Its scans are counted like your other links'.",
         "label": "Label",
         "labelPlaceholder": "Front window",
         "labelHint": "Only your team sees it, here and in the scan counts.",
@@ -369,16 +377,30 @@
         "answeredBy": "Answered by",
         "answeredByHint": "Scans open the page of the receptionist you pick. While it's paused, {{name}} answers.",
         "address": "Address",
+        "addressPlaceholder": "https://example.com/menu",
         "addressNewHint": "Made for you when you create the link.",
         "addressHint": "The code never changes.",
+        "externalAddressNewHint": "The code holds a short address on {{host}} that counts each scan, then opens this one.",
+        "externalAddressHint": "The code holds {{address}}, which counts each scan, then opens this one. Signs you've printed follow a change.",
         "cancel": "Cancel",
         "create": "Create link",
         "save": "Save"
       },
       "errors": {
-        "limit": "Your business has {{max}} QR links, the most it can keep. Change a paused one instead.",
+        "limit": "Your business has {{max}} QR links, the most it can keep. Instead, change a paused link that opens a receptionist's page.",
+        "limitExternal": "Your business has {{max}} QR links, the most it can keep. Instead, change a paused external link.",
         "codeUnavailable": "A new code couldn't be made just now. Try again.",
         "invalidLabel": "Labels can be up to {{max}} characters."
+      },
+      "externalUrl": {
+        "missing": "Give the address the code opens, such as https://example.com/menu.",
+        "invalid": "That isn't a web address. Try one such as https://example.com/menu.",
+        "notHttps": "Use an address that starts with https://.",
+        "credentials": "Use an address without a user name or password in it.",
+        "host": "Use an address on a public website, not an IP address or a private name such as localhost.",
+        "ownSite": "That address is on this dashboard. To open one of your own pages, use New link.",
+        "tooLong": "Use an address of up to {{max}} characters.",
+        "refused": "That address can't be used. Use one that starts with https:// on a public website."
       }
     },
     "signCard": {
@@ -386,7 +408,8 @@
       "linkTitle": "{{name}} sign",
       "description": "Print it, or download the code for your own design.",
       "link": "Link",
-      "linkPaused": "This link is paused, so its sign opens your business page until you resume it."
+      "linkPaused": "This link is paused, so its sign opens your business page until you resume it.",
+      "externalNote": "Each scan is counted, then goes on to {{url}}"
     },
     "opens": "Opens",
     "open": "Open page",
@@ -442,10 +465,14 @@
     "sign": {
       "defaultMessage": "Questions?\nAsk us any time.",
       "defaultMessageFor": "Questions?\nAsk {{name}}.",
+      "defaultMessageAt": "Questions about {{street}}?\nAsk {{name}}.",
+      "defaultMessageLink": "Find out more\nonline.",
       "scanChat": "Scan to chat with us",
       "scanChatWith": "Scan to chat with {{name}}",
       "scanPage": "Scan to visit our page",
-      "answeredBy": "Answered by <brand>{{appName}}</brand>"
+      "scanLink": "Scan with your phone's camera",
+      "answeredBy": "Answered by <brand>{{appName}}</brand>",
+      "codeBy": "QR code by <brand>{{appName}}</brand>"
     },
     "chart": {
       "title": "Scans per day",

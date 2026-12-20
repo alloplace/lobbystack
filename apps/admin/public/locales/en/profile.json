@@ -4,7 +4,8 @@
     "titleNoCity": "{{name}} · {{category}}",
     "titleNoCategory": "{{name}} · {{city}}",
     "description": "Hours, services and contact details for {{name}}.",
-    "receptionistTitle": "{{receptionist}} · {{title}}"
+    "receptionistTitle": "{{receptionist}} · {{title}}",
+    "receptionistTitleAt": "{{receptionist}}, {{street}} · {{title}}"
   },
   "preview": {
     "banner": "This page isn't published. Only your team can see it.",
@@ -54,6 +55,30 @@
     "talkLoading": "Getting the call ready…"
   },
   "details": "Hours, services and location",
+  "detailsWithListing": "Listing details, hours, services and location",
+  "listing": {
+    "title": "Listing details",
+    "status": "Status",
+    "price": "Asking price",
+    "bedrooms": "Bedrooms",
+    "bathrooms": "Bathrooms",
+    "livingArea": "Living area",
+    "yearBuilt": "Year built",
+    "listingId": "MLS® number",
+    "squareFeet": "{{area}} sq ft",
+    "squareMeters": "{{area}} m²",
+    "statuses": {
+      "coming_soon": "Coming soon",
+      "active": "For sale",
+      "active_under_contract": "Under contract",
+      "pending": "Sale pending",
+      "closed": "Sold",
+      "hold": "On hold",
+      "withdrawn": "Off the market",
+      "expired": "No longer for sale",
+      "canceled": "No longer for sale"
+    }
+  },
   "hours": {
     "title": "Hours",
     "today": "Today",
@@ -75,7 +100,8 @@
     "title": "Location and contact",
     "contactTitle": "Contact",
     "openInMaps": "Open in Maps",
-    "map": "Map of {{address}}"
+    "map": "Map of {{address}}",
+    "unit": "Unit {{unit}}"
   },
   "footer": {
     "disclosure": "{{name}}'s calls and chats are answered by an AI receptionist.",
@@ -87,7 +113,7 @@
   "receptionists": {
     "label": "You're talking to",
     "choose": "Choose who to talk to",
-    "search": "Search by name or what they help with",
+    "search": "Search by name, place or what they help with",
     "noMatches": "Nobody matches that.",
     "current": "Talking now"
   },

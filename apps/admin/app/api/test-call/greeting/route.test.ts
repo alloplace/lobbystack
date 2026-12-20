@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   snapshot: vi.fn(async (_businessId: string): Promise<Record<string, unknown> | null> => null),
   status: vi.fn(async (_snapshot: unknown) => "ready"),
   request: vi.fn(async (_input: unknown) => true),
+  viewInput: vi.fn(),
 }));
 
 vi.mock("@/lib/api-helpers", async (original) => ({
@@ -18,7 +19,17 @@ vi.mock("@/lib/api-helpers", async (original) => ({
     return await callback({ session: { user: { id: "owner" } }, businessId, tx: {} });
   },
 }));
-vi.mock("@/lib/business-snapshot", () => ({ loadValidBusinessSnapshot: mocks.snapshot }));
+// The receptionist's view, cut from the snapshot a test gives, as for a business without stored views.
+vi.mock("@/lib/business-snapshot", async () => {
+  const { snapshotForReceptionist } = await import("../../../../../../packages/domain/src/snapshot");
+  return {
+    loadValidReceptionistSnapshot: async (businessId: string, input: { receptionistId?: string | null } = {}) => {
+      mocks.viewInput(businessId, input);
+      const stored = await mocks.snapshot(businessId);
+      return stored ? snapshotForReceptionist(stored as never, input.receptionistId) : null;
+    },
+  };
+});
 vi.mock("@/lib/live-greeting", () => ({ greetingRecordingStatus: mocks.status }));
 vi.mock("@/lib/live-prototype", () => ({ requestGreetingRecording: mocks.request }));
 
@@ -54,7 +65,7 @@ describe("POST /api/test-call/greeting", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ status: "ready" });
     expect(mocks.options).toHaveBeenCalledWith({ minimumRole: "business_admin" });
-    expect(mocks.snapshot).toHaveBeenCalledWith("business_1");
+    expect(mocks.viewInput).toHaveBeenCalledWith("business_1", { receptionistId: undefined });
     // The default receptionist's opening without a receptionist.
     expect(mocks.status).toHaveBeenCalledWith(expect.objectContaining({ greeting: "Thanks for calling.", receptionist: expect.objectContaining({ id: frontDesk }) }));
     expect(mocks.request).not.toHaveBeenCalled();
@@ -66,6 +77,8 @@ describe("POST /api/test-call/greeting", () => {
     const response = await ask({ receptionistId: secondDesk.toUpperCase() });
     await expect(response.json()).resolves.toEqual({ status: "recording" });
     expect(mocks.status).toHaveBeenCalledWith(expect.objectContaining({ greeting: "Hi, this is the second desk.", receptionist: expect.objectContaining({ id: secondDesk }) }));
+    // Only that receptionist's view is read.
+    expect(mocks.viewInput).toHaveBeenCalledWith("business_1", { receptionistId: secondDesk });
     expect(mocks.request).toHaveBeenCalledWith({ businessId: "business_1", receptionistId: secondDesk });
   });
 

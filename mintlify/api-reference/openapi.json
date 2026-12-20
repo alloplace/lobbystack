@@ -1154,7 +1154,7 @@
       "post": {
         "operationId": "createReceptionist",
         "summary": "Add a receptionist",
-        "description": "Adds an active receptionist with the default receptionist's greeting, instructions and booking, or those of copy_from_id. It goes last in the order, or into name order while the receptionists go by name. A 409 plan_limit_reached when the plan's active receptionists are all in use, which a plan with more fixes, and a 409 conflict when the business already keeps the deployment's most or the page address is taken.",
+        "description": "Adds an active receptionist with the default receptionist's greeting, instructions and booking, or those of copy_from_id. It goes last in the order, or into name order while the receptionists go by name. A 409 plan_limit_reached when the plan's active receptionists are all in use, which a plan with more fixes, and a 409 conflict when the business already keeps the deployment's most or the page address is taken. Send location to give it its own address in the same request; where receptionists are listings, a listing needs one, and a body without it is a 400 naming location.street_name.",
         "tags": [
           "Receptionist"
         ],
@@ -2046,7 +2046,7 @@
       "post": {
         "operationId": "makeDefaultReceptionist",
         "summary": "Make a receptionist the default",
-        "description": "It answers the business page and whatever names no receptionist, in the business's language, from every knowledge entry. The previous default keeps its numbers, widget keys and links. A paused receptionist can't be the default.",
+        "description": "It answers the business page and whatever names no receptionist, in the business's language, from every knowledge entry; where receptionists are listings it keeps the knowledge it had. The previous default keeps its numbers, widget keys and links. A paused receptionist can't be the default.",
         "tags": [
           "Receptionist"
         ],
@@ -2090,6 +2090,748 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/ReceptionistProfile"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/receptionists/{receptionist_id}/location": {
+      "get": {
+        "operationId": "getReceptionistLocation",
+        "summary": "Get a receptionist's location",
+        "description": "Its address and About this location, which its calls and chats read before any knowledge, its page shows and its QR signs name. A 404 not_found when it has none: it then gives the business page's address while the page is published, except where receptionists are listings, where a listing without one gives no address. Archived receptionists too.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:read",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReceptionistLocation"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateReceptionistLocation",
+        "summary": "Set a receptionist's location",
+        "description": "Gives the receptionist a location, or changes the fields sent and keeps the rest; an empty string or null removes a field. A new location without country_code takes the business page's country, and is a 400 when the page has none. A location needs a street, a city or a postal code, and a unit or street number only with its street; in Canada and the United States the province or state is a two-letter code and the postal code is in the country's form. About this location is up to 2,000 characters and about 1,000 tokens. Each refusal is a 400 naming the field in details. Values it already has change nothing. An archived receptionist is a 409: restore it first. Calls and chats pick up the change once the business snapshot refreshes.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceptionistLocationUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReceptionistLocation"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteReceptionistLocation",
+        "summary": "Remove a receptionist's location",
+        "description": "Its calls, chats and page then give the business page's address while the page is published, as before it had one. Removing a location it doesn't have changes nothing. Where receptionists are listings, a listing keeps its address: removing one it has is a 409 conflict whose details name street_name with the code listing_address. An archived receptionist is a 409.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Deleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/receptionists/{receptionist_id}/hours": {
+      "get": {
+        "operationId": "getReceptionistHours",
+        "summary": "Get a receptionist's opening hours",
+        "description": "The week its calls and chats give, its page shows and bookings from its calls and chats must fit: its own when own is true, else the business's. Archived receptionists too.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:read",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReceptionistHours"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "replaceReceptionistHours",
+        "summary": "Set a receptionist's opening hours",
+        "description": "Gives the receptionist a week of its own, replacing any it had, such as a store open on Saturdays when the office isn't. Its calls and chats then give these hours, its page shows them, and bookings from its calls and chats must fit them; dashboard and API bookings keep the business's. Windows that overlap, more than four on a day or a close before the open are a 400 naming hours in details. The default receptionist keeps the business's hours: a 409. An archived receptionist is a 409: restore it first. The same week again changes nothing. Calls and chats pick up the change once the business snapshot refreshes.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceptionistHoursUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReceptionistHours"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteReceptionistHours",
+        "summary": "Remove a receptionist's opening hours",
+        "description": "It then keeps the business's hours, as before it had its own. Removing hours it doesn't have changes nothing. An archived receptionist is a 409.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "receptionist_id",
+            "in": "path",
+            "required": true,
+            "description": "The receptionist id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Deleted"
                     }
                   }
                 }
@@ -2325,7 +3067,7 @@
           {
             "name": "receptionist_id",
             "in": "query",
-            "description": "Only the links that name this receptionist.",
+            "description": "Only the links that name this receptionist, which leaves out external links.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -2450,7 +3192,7 @@
       "post": {
         "operationId": "createQrLink",
         "summary": "Make a QR link",
-        "description": "Makes a short link to a receptionist's page, for a printed sign. A 404 when the receptionist is unknown or archived; a paused one is fine, and its link opens the default receptionist until it resumes. A 409 once the business keeps 1,000 links.",
+        "description": "Makes a short link, for a printed sign, to a receptionist's page or, with external_url, to a web address on another website; either way each scan is counted. A 404 when the receptionist is unknown or archived; a paused one is fine, and its link opens the default receptionist until it resumes. A 400 for a web address that isn't https, is on a private name or an IP address, or is on this dashboard's own domain. A 409 once the business keeps 1,000 links.",
         "tags": [
           "QR links"
         ],
@@ -2718,7 +3460,7 @@
       "patch": {
         "operationId": "updateQrLink",
         "summary": "Update a QR link",
-        "description": "Changes its receptionist, label or status. Its code never changes, so printed signs keep working. Values it already has change nothing.",
+        "description": "Changes its label or status, and its receptionist or, for an external link, its web address; a link stays the kind it was made, so a 400 for the other one's field. Its code never changes, so printed signs keep working. Values it already has change nothing.",
         "tags": [
           "QR links"
         ],
@@ -22809,7 +23551,7 @@
             "maxLength": 200
           },
           "contact_email": {
-            "description": "The customer's email address. Required for a service that books in a connected scheduler that needs one, such as Calendly; that scheduler emails the confirmation.",
+            "description": "The customer's email address. Required for a service that books in a connected scheduler that needs one, such as Calendly; that scheduler emails the confirmation. With contact_id and no contact_email, the contact's saved email is used.",
             "type": "string",
             "maxLength": 254,
             "format": "email"
@@ -27292,21 +28034,21 @@
                           "type": "boolean"
                         },
                         "badge": {
-                          "$ref": "#/$defs/PlanDisplayText"
+                          "$ref": "#/components/schemas/PlanDisplayText"
                         },
                         "description": {
                           "anyOf": [
                             {
-                              "$ref": "#/$defs/PlanDisplayText"
+                              "$ref": "#/components/schemas/PlanDisplayText"
                             },
                             {
                               "type": "object",
                               "properties": {
                                 "monthly": {
-                                  "$ref": "#/$defs/PlanDisplayText"
+                                  "$ref": "#/components/schemas/PlanDisplayText"
                                 },
                                 "annual": {
-                                  "$ref": "#/$defs/PlanDisplayText"
+                                  "$ref": "#/components/schemas/PlanDisplayText"
                                 }
                               },
                               "required": [
@@ -27320,16 +28062,16 @@
                         "button": {
                           "anyOf": [
                             {
-                              "$ref": "#/$defs/PlanDisplayText"
+                              "$ref": "#/components/schemas/PlanDisplayText"
                             },
                             {
                               "type": "object",
                               "properties": {
                                 "monthly": {
-                                  "$ref": "#/$defs/PlanDisplayText"
+                                  "$ref": "#/components/schemas/PlanDisplayText"
                                 },
                                 "annual": {
-                                  "$ref": "#/$defs/PlanDisplayText"
+                                  "$ref": "#/components/schemas/PlanDisplayText"
                                 }
                               },
                               "required": [
@@ -27359,7 +28101,7 @@
                                 ]
                               },
                               {
-                                "$ref": "#/$defs/PlanDisplayText"
+                                "$ref": "#/components/schemas/PlanDisplayText"
                               }
                             ]
                           }
@@ -27369,10 +28111,10 @@
                     }
                   },
                   "comparisonTitle": {
-                    "$ref": "#/$defs/PlanDisplayText"
+                    "$ref": "#/components/schemas/PlanDisplayText"
                   },
                   "comparisonIntro": {
-                    "$ref": "#/$defs/PlanDisplayText"
+                    "$ref": "#/components/schemas/PlanDisplayText"
                   },
                   "comparison": {
                     "maxItems": 12,
@@ -27381,7 +28123,7 @@
                       "type": "object",
                       "properties": {
                         "group": {
-                          "$ref": "#/$defs/PlanDisplayText"
+                          "$ref": "#/components/schemas/PlanDisplayText"
                         },
                         "rows": {
                           "minItems": 1,
@@ -27421,7 +28163,7 @@
                                     ]
                                   },
                                   "label": {
-                                    "$ref": "#/$defs/PlanDisplayText"
+                                    "$ref": "#/components/schemas/PlanDisplayText"
                                   },
                                   "values": {
                                     "type": "object",
@@ -27440,7 +28182,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -27458,7 +28200,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -27476,7 +28218,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -27494,7 +28236,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       }
@@ -27511,7 +28253,7 @@
                                 "type": "object",
                                 "properties": {
                                   "label": {
-                                    "$ref": "#/$defs/PlanDisplayText"
+                                    "$ref": "#/components/schemas/PlanDisplayText"
                                   },
                                   "values": {
                                     "type": "object",
@@ -27530,7 +28272,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -27548,7 +28290,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -27566,7 +28308,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       },
@@ -27584,7 +28326,7 @@
                                             ]
                                           },
                                           {
-                                            "$ref": "#/$defs/PlanDisplayText"
+                                            "$ref": "#/components/schemas/PlanDisplayText"
                                           }
                                         ]
                                       }
@@ -27613,13 +28355,13 @@
                     "type": "object",
                     "properties": {
                       "title": {
-                        "$ref": "#/$defs/PlanDisplayText"
+                        "$ref": "#/components/schemas/PlanDisplayText"
                       },
                       "description": {
-                        "$ref": "#/$defs/PlanDisplayText"
+                        "$ref": "#/components/schemas/PlanDisplayText"
                       },
                       "button": {
-                        "$ref": "#/$defs/PlanDisplayText"
+                        "$ref": "#/components/schemas/PlanDisplayText"
                       }
                     },
                     "additionalProperties": false
@@ -27662,42 +28404,7 @@
           "brand",
           "billing_file"
         ],
-        "additionalProperties": false,
-        "$defs": {
-          "PlanDisplayText": {
-            "type": "object",
-            "properties": {
-              "en": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              },
-              "fr": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              },
-              "es": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              },
-              "sr": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              }
-            },
-            "required": [
-              "en",
-              "fr",
-              "es",
-              "sr"
-            ],
-            "additionalProperties": false,
-            "description": "Words in every interface language: en, fr, es and sr."
-          }
-        }
+        "additionalProperties": false
       },
       "BillingCatalogLink": {
         "type": "object",
@@ -31804,6 +32511,247 @@
             "maximum": 9007199254740991,
             "description": "QR links that open it, paused ones too."
           },
+          "location": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "unit_number": {
+                    "description": "The unit, such as 1504 or Suite 200.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "street_number": {
+                    "description": "The number on the street, such as 100.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "street_name": {
+                    "description": "The street with its direction and suffix, such as West Pender Street.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "city": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "state_or_province": {
+                    "description": "A two-letter code in Canada and the United States, such as BC; elsewhere the region as written.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "postal_code": {
+                    "description": "As the country writes it: V6C 0A1 in Canada, 98101 or 98101-1234 in the United States.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "country_code": {
+                    "type": "string",
+                    "description": "Two-letter country code, such as CA."
+                  },
+                  "summary": {
+                    "description": "About this location: what the receptionist's calls and chats read before any knowledge, as plain text with paragraphs. Write facts, not instructions.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "list_price": {
+                    "description": "A property listing's asking price, such as 1250000, in list_price_currency.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "list_price_currency": {
+                    "description": "The asking price's currency: a three-letter code, such as CAD.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "standard_status": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "coming_soon",
+                          "active",
+                          "active_under_contract",
+                          "pending",
+                          "closed",
+                          "hold",
+                          "withdrawn",
+                          "expired",
+                          "canceled"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The listing's status, as RESO's StandardStatus: coming_soon, active, active_under_contract, pending, closed, hold, withdrawn, expired, canceled. Its calls and chats say a property that isn't active or coming_soon isn't for sale now."
+                  },
+                  "bedrooms_total": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "How many bedrooms."
+                  },
+                  "bathrooms_total_integer": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "How many bathrooms, full and partial."
+                  },
+                  "living_area": {
+                    "description": "The living area, in living_area_units.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "living_area_units": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "square_feet",
+                          "square_meters"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "square_feet or square_meters."
+                  },
+                  "year_built": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The year it was built."
+                  },
+                  "listing_id": {
+                    "description": "The listing's MLS® number, or another number people know it by.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 timestamp in UTC."
+                  }
+                },
+                "required": [
+                  "unit_number",
+                  "street_number",
+                  "street_name",
+                  "city",
+                  "state_or_province",
+                  "postal_code",
+                  "country_code",
+                  "summary",
+                  "list_price",
+                  "list_price_currency",
+                  "standard_status",
+                  "bedrooms_total",
+                  "bathrooms_total_integer",
+                  "living_area",
+                  "living_area_units",
+                  "year_built",
+                  "listing_id",
+                  "updated_at"
+                ],
+                "additionalProperties": false,
+                "description": "Where a receptionist is: the address its calls and chats give and its page shows, in place of the business page's, and About this location; and, for a property listing, its typed details, null when not set. It has at least a street, a city or a postal code."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own address and About this location. null: it gives the business page's address while the page is published, or none where receptionists are listings."
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string",
+                      "enum": [
+                        "sunday",
+                        "monday",
+                        "tuesday",
+                        "wednesday",
+                        "thursday",
+                        "friday",
+                        "saturday"
+                      ]
+                    },
+                    "open": {
+                      "type": "string",
+                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                      "description": "Local time as 24-hour HH:MM."
+                    },
+                    "close": {
+                      "type": "string",
+                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                      "description": "Local time as 24-hour HH:MM."
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "open",
+                    "close"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One opening window on one day. A day with a break, such as lunch, has two windows. Days that are not listed are closed."
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own opening hours, in the business's time zone. null: it keeps the business's (GET /business), as the default receptionist always does."
+          },
           "archived_at": {
             "anyOf": [
               {
@@ -31841,6 +32789,8 @@
           "phone_numbers",
           "widget_keys",
           "entry_links",
+          "location",
+          "hours",
           "archived_at",
           "created_at",
           "updated_at"
@@ -31909,6 +32859,223 @@
             "description": "The receptionist whose greeting, instructions and booking it starts with. Defaults to the default receptionist.",
             "type": "string",
             "format": "uuid"
+          },
+          "location": {
+            "description": "Its own address and About this location, saved with it in the same change: the fields of PATCH /receptionists/{receptionist_id}/location, and a location without country_code takes the business page's country. A location that can't be saved is a 400 naming the field in details, such as location.postal_code, and adds nothing. Left out, it gives the business page's address while the page is published. Where receptionists are listings, a listing needs its street, city or postal code, so a body without one is that 400.",
+            "type": "object",
+            "properties": {
+              "unit_number": {
+                "description": "Up to 20 characters, with a street. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "street_number": {
+                "description": "Up to 20 characters, with a street. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "street_name": {
+                "description": "With its direction and suffix, up to 200 characters. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "city": {
+                "description": "Up to 120 characters. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "state_or_province": {
+                "description": "A two-letter code in Canada and the United States, such as BC; elsewhere the region as written. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "postal_code": {
+                "description": "Saved as the country writes it, so v6c0a1 becomes V6C 0A1. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "country_code": {
+                "description": "Two-letter country code, such as CA. A new location without one takes the business page's country.",
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "summary": {
+                "description": "About this location: what the receptionist's calls and chats read before any knowledge, as plain text with paragraphs. Write facts, not instructions. Up to 2,000 characters, and about 1,000 tokens in any language. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "list_price": {
+                "description": "A property listing's asking price, such as 1250000, in list_price_currency. Above 0, to the cent; it needs list_price_currency. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 999999999999.99
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "list_price_currency": {
+                "description": "The asking price's currency: a three-letter code, such as CAD. Saved in capitals, and only with list_price. An empty string or null removes it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "standard_status": {
+                "description": "The listing's status, as RESO's StandardStatus: coming_soon, active, active_under_contract, pending, closed, hold, withdrawn, expired, canceled. Its calls and chats say a property that isn't active or coming_soon isn't for sale now. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "coming_soon",
+                      "active",
+                      "active_under_contract",
+                      "pending",
+                      "closed",
+                      "hold",
+                      "withdrawn",
+                      "expired",
+                      "canceled"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bedrooms_total": {
+                "description": "How many bedrooms. 0 to 99. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bathrooms_total_integer": {
+                "description": "How many bathrooms, full and partial. 0 to 99. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "living_area": {
+                "description": "The living area, in living_area_units. Above 0, to two decimal places; it needs living_area_units. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 99999999.99
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "living_area_units": {
+                "description": "square_feet or square_meters. Only with living_area. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "square_feet",
+                      "square_meters"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "year_built": {
+                "description": "The year it was built. 1000 to 2100. null removes it.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 2100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "listing_id": {
+                "description": "The listing's MLS® number, or another number people know it by. Up to 40 characters. An empty string or null removes it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": [
@@ -31994,6 +33161,513 @@
         ],
         "additionalProperties": false
       },
+      "ReceptionistLocation": {
+        "type": "object",
+        "properties": {
+          "unit_number": {
+            "description": "The unit, such as 1504 or Suite 200.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street_number": {
+            "description": "The number on the street, such as 100.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street_name": {
+            "description": "The street with its direction and suffix, such as West Pender Street.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state_or_province": {
+            "description": "A two-letter code in Canada and the United States, such as BC; elsewhere the region as written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postal_code": {
+            "description": "As the country writes it: V6C 0A1 in Canada, 98101 or 98101-1234 in the United States.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country_code": {
+            "type": "string",
+            "description": "Two-letter country code, such as CA."
+          },
+          "summary": {
+            "description": "About this location: what the receptionist's calls and chats read before any knowledge, as plain text with paragraphs. Write facts, not instructions.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list_price": {
+            "description": "A property listing's asking price, such as 1250000, in list_price_currency.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "list_price_currency": {
+            "description": "The asking price's currency: a three-letter code, such as CAD.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "standard_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "coming_soon",
+                  "active",
+                  "active_under_contract",
+                  "pending",
+                  "closed",
+                  "hold",
+                  "withdrawn",
+                  "expired",
+                  "canceled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The listing's status, as RESO's StandardStatus: coming_soon, active, active_under_contract, pending, closed, hold, withdrawn, expired, canceled. Its calls and chats say a property that isn't active or coming_soon isn't for sale now."
+          },
+          "bedrooms_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many bedrooms."
+          },
+          "bathrooms_total_integer": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many bathrooms, full and partial."
+          },
+          "living_area": {
+            "description": "The living area, in living_area_units.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "living_area_units": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "square_feet",
+                  "square_meters"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "square_feet or square_meters."
+          },
+          "year_built": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The year it was built."
+          },
+          "listing_id": {
+            "description": "The listing's MLS® number, or another number people know it by.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          }
+        },
+        "required": [
+          "unit_number",
+          "street_number",
+          "street_name",
+          "city",
+          "state_or_province",
+          "postal_code",
+          "country_code",
+          "summary",
+          "list_price",
+          "list_price_currency",
+          "standard_status",
+          "bedrooms_total",
+          "bathrooms_total_integer",
+          "living_area",
+          "living_area_units",
+          "year_built",
+          "listing_id",
+          "updated_at"
+        ],
+        "additionalProperties": false,
+        "description": "Where a receptionist is: the address its calls and chats give and its page shows, in place of the business page's, and About this location; and, for a property listing, its typed details, null when not set. It has at least a street, a city or a postal code."
+      },
+      "ReceptionistLocationUpdate": {
+        "type": "object",
+        "properties": {
+          "unit_number": {
+            "description": "Up to 20 characters, with a street. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "street_number": {
+            "description": "Up to 20 characters, with a street. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "street_name": {
+            "description": "With its direction and suffix, up to 200 characters. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "description": "Up to 120 characters. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state_or_province": {
+            "description": "A two-letter code in Canada and the United States, such as BC; elsewhere the region as written. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postal_code": {
+            "description": "Saved as the country writes it, so v6c0a1 becomes V6C 0A1. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country_code": {
+            "description": "Two-letter country code, such as CA. A new location without one takes the business page's country.",
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "summary": {
+            "description": "About this location: what the receptionist's calls and chats read before any knowledge, as plain text with paragraphs. Write facts, not instructions. Up to 2,000 characters, and about 1,000 tokens in any language. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "list_price": {
+            "description": "A property listing's asking price, such as 1250000, in list_price_currency. Above 0, to the cent; it needs list_price_currency. null removes it.",
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 999999999999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "list_price_currency": {
+            "description": "The asking price's currency: a three-letter code, such as CAD. Saved in capitals, and only with list_price. An empty string or null removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "standard_status": {
+            "description": "The listing's status, as RESO's StandardStatus: coming_soon, active, active_under_contract, pending, closed, hold, withdrawn, expired, canceled. Its calls and chats say a property that isn't active or coming_soon isn't for sale now. null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "coming_soon",
+                  "active",
+                  "active_under_contract",
+                  "pending",
+                  "closed",
+                  "hold",
+                  "withdrawn",
+                  "expired",
+                  "canceled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bedrooms_total": {
+            "description": "How many bedrooms. 0 to 99. null removes it.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bathrooms_total_integer": {
+            "description": "How many bathrooms, full and partial. 0 to 99. null removes it.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "living_area": {
+            "description": "The living area, in living_area_units. Above 0, to two decimal places; it needs living_area_units. null removes it.",
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 99999999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "living_area_units": {
+            "description": "square_feet or square_meters. Only with living_area. null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "square_feet",
+                  "square_meters"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year_built": {
+            "description": "The year it was built. 1000 to 2100. null removes it.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 2100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "listing_id": {
+            "description": "The listing's MLS® number, or another number people know it by. Up to 40 characters. An empty string or null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Changes the fields sent and keeps the rest. A location needs a street, a city or a postal code, and a unit or street number only with its street; a price needs its currency and a living area its units."
+      },
+      "ReceptionistHours": {
+        "type": "object",
+        "properties": {
+          "own": {
+            "type": "boolean",
+            "description": "true: it keeps opening hours of its own. false: it keeps the business's (GET /business), as the default receptionist always does."
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "enum": [
+                    "sunday",
+                    "monday",
+                    "tuesday",
+                    "wednesday",
+                    "thursday",
+                    "friday",
+                    "saturday"
+                  ]
+                },
+                "open": {
+                  "type": "string",
+                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "description": "Local time as 24-hour HH:MM."
+                },
+                "close": {
+                  "type": "string",
+                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "description": "Local time as 24-hour HH:MM."
+                }
+              },
+              "required": [
+                "day",
+                "open",
+                "close"
+              ],
+              "additionalProperties": false,
+              "description": "One opening window on one day. A day with a break, such as lunch, has two windows. Days that are not listed are closed."
+            },
+            "description": "The week it answers by, in the business's time zone: its own, or the business's. Days not listed are closed."
+          }
+        },
+        "required": [
+          "own",
+          "hours"
+        ],
+        "additionalProperties": false,
+        "description": "The opening hours a receptionist's calls and chats give, its page shows and bookings from its calls and chats must fit. Closures are the business's and apply to every receptionist."
+      },
+      "ReceptionistHoursUpdate": {
+        "type": "object",
+        "properties": {
+          "hours": {
+            "minItems": 1,
+            "maxItems": 28,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "enum": [
+                    "sunday",
+                    "monday",
+                    "tuesday",
+                    "wednesday",
+                    "thursday",
+                    "friday",
+                    "saturday"
+                  ]
+                },
+                "open": {
+                  "type": "string",
+                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "description": "Local time as 24-hour HH:MM."
+                },
+                "close": {
+                  "type": "string",
+                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "description": "Local time as 24-hour HH:MM."
+                }
+              },
+              "required": [
+                "day",
+                "open",
+                "close"
+              ],
+              "description": "One opening window on one day. A day with a break, such as lunch, has two windows. Days that are not listed are closed."
+            },
+            "description": "Replaces its whole week. Omit a day to close it. Send two windows for a day with a break. Windows on the same day can't overlap, and a day has at most four. To give it the business's hours again, DELETE them."
+          }
+        },
+        "required": [
+          "hours"
+        ],
+        "additionalProperties": false,
+        "description": "A receptionist's own week, such as a store open on Saturdays when the office isn't. The default receptionist keeps the business's hours, so it can't have its own."
+      },
       "QrLink": {
         "type": "object",
         "properties": {
@@ -32020,17 +33694,40 @@
               "active",
               "paused"
             ],
-            "description": "active opens its receptionist's page. paused opens the business page. Links are paused, never deleted, so a printed sign always reaches someone."
+            "description": "active opens its receptionist's page, or an external link's web address. paused opens the business page. Links are paused, never deleted, so a printed sign always reaches someone."
           },
           "receptionist_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it names."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist it names. Null for an external link."
+          },
+          "external_url": {
+            "description": "The web address an external link opens, as it was saved, https only. Null for a link to a receptionist's page.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "opens_receptionist_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it opens now: the one it names, or the default receptionist while the link or that receptionist is paused or archived."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist it opens now: the one it names, or the default receptionist while the link or that receptionist is paused or archived, or while an external link is paused. Null while an external link is active, since it opens its web address."
           },
           "scans_last_30_days": {
             "type": "integer",
@@ -32069,6 +33766,7 @@
           "label",
           "status",
           "receptionist_id",
+          "external_url",
           "opens_receptionist_id",
           "scans_last_30_days",
           "scans_kept",
@@ -32077,7 +33775,7 @@
           "updated_at"
         ],
         "additionalProperties": false,
-        "description": "A QR short link to one receptionist's page, for a printed sign. Scans are counted per link and UTC day, with nothing about the visitor."
+        "description": "A QR short link, for a printed sign, to one receptionist's page or to a web address on another website. Scans are counted per link and UTC day, with nothing about the visitor."
       },
       "QrLinkDetail": {
         "type": "object",
@@ -32105,17 +33803,40 @@
               "active",
               "paused"
             ],
-            "description": "active opens its receptionist's page. paused opens the business page. Links are paused, never deleted, so a printed sign always reaches someone."
+            "description": "active opens its receptionist's page, or an external link's web address. paused opens the business page. Links are paused, never deleted, so a printed sign always reaches someone."
           },
           "receptionist_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it names."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist it names. Null for an external link."
+          },
+          "external_url": {
+            "description": "The web address an external link opens, as it was saved, https only. Null for a link to a receptionist's page.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "opens_receptionist_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it opens now: the one it names, or the default receptionist while the link or that receptionist is paused or archived."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The receptionist it opens now: the one it names, or the default receptionist while the link or that receptionist is paused or archived, or while an external link is paused. Null while an external link is active, since it opens its web address."
           },
           "scans_last_30_days": {
             "type": "integer",
@@ -32177,6 +33898,7 @@
           "label",
           "status",
           "receptionist_id",
+          "external_url",
           "opens_receptionist_id",
           "scans_last_30_days",
           "scans_kept",
@@ -32192,9 +33914,14 @@
         "type": "object",
         "properties": {
           "receptionist_id": {
+            "description": "The receptionist it opens: any that isn't archived. Send this or external_url.",
             "type": "string",
-            "format": "uuid",
-            "description": "The receptionist it opens: any that isn't archived."
+            "format": "uuid"
+          },
+          "external_url": {
+            "description": "A web address on another website, which makes the link an external link: each scan is counted, then opens it. Send this or receptionist_id. https only, up to 2,000 characters; https:// is added when no scheme is given. Not an IP address, a private name such as localhost, an address with a user name or password, or this dashboard's own domain.",
+            "type": "string",
+            "maxLength": 2000
           },
           "label": {
             "description": "Where its sign hangs, such as Front door. Whitespace runs become one space.",
@@ -32202,18 +33929,20 @@
             "maxLength": 80
           }
         },
-        "required": [
-          "receptionist_id"
-        ],
         "additionalProperties": false
       },
       "QrLinkUpdate": {
         "type": "object",
         "properties": {
           "receptionist_id": {
-            "description": "Any receptionist that isn't archived. The code stays, so printed signs keep working.",
+            "description": "Any receptionist that isn't archived, for a link to a receptionist's page. The code stays, so printed signs keep working.",
             "type": "string",
             "format": "uuid"
+          },
+          "external_url": {
+            "description": "An external link's new web address. The code stays, so printed signs open the new address. https only, up to 2,000 characters; https:// is added when no scheme is given. Not an IP address, a private name such as localhost, an address with a user name or password, or this dashboard's own domain.",
+            "type": "string",
+            "maxLength": 2000
           },
           "label": {
             "description": "Where its sign hangs, such as Front door. Whitespace runs become one space.",
@@ -39326,6 +41055,39 @@
           "data"
         ],
         "additionalProperties": false
+      },
+      "PlanDisplayText": {
+        "type": "object",
+        "properties": {
+          "en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "fr": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "es": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "sr": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "en",
+          "fr",
+          "es",
+          "sr"
+        ],
+        "additionalProperties": false,
+        "description": "Words in every interface language: en, fr, es and sr."
       }
     }
   }

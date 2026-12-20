@@ -13,7 +13,7 @@ LobbyStack runs an AI receptionist that answers a business's phone calls and web
 
 - Call `get_business` first. It gives you the business `timezone`, the opening `hours` and the `booking_mode`.
 - Every tool returns times in UTC (ISO 8601). Convert them to the business time zone before you show them. Send times back unchanged.
-- Confirm with the owner before you book, cancel, reschedule or replace opening hours. Repeat back the service, the local date and time, and the customer.
+- Confirm with the owner before you book, cancel, reschedule, replace opening hours or change a receptionist's address. Repeat back the service, the local date and time, and the customer.
 - Never invent ids. Take every `*_id` from a previous tool result.
 
 ## Tools
@@ -23,8 +23,10 @@ LobbyStack runs an AI receptionist that answers a business's phone calls and web
 | `get_business` | `business:read` | Read name, time zone, hours and booking mode |
 | `list_services` | `business:read` | Get service ids and durations |
 | `list_staff` | `business:read` | Get staff ids and the services each one takes |
-| `list_receptionists` | `business:read` | Get the receptionists' ids, the default first |
+| `list_receptionists` | `business:read` | Get the receptionists' ids, the default first, each with its own location and opening hours if it has them |
 | `update_business_hours` | `business:write` | Replace the whole week of hours |
+| `update_receptionist_hours` | `business:write` | Give a receptionist a week of hours of its own, or the business's again |
+| `update_receptionist_location` | `business:write` | Set or change a receptionist's own address and About this location |
 | `list_calls` | `calls:read` | List calls, newest first, by start time |
 | `get_call` | `calls:read` | Read one call's transcript |
 | `search_contacts` | `contacts:read` | Find people by phone, email or part of the name |
@@ -57,7 +59,7 @@ List tools return `{ data, next_cursor, has_more }`. When `has_more` is true, ca
 1. Call `get_business` and check that `booking_mode` is `instant`. If it isn't, stop and tell the owner (see below).
 2. Call `list_services` and pick the service the owner named.
 3. Call `check_availability` with `service_id` and `start_date` as `YYYY-MM-DD` in the business time zone. Add `end_date` for a range of up to 7 days. If the customer wants a particular person, get their id from `list_staff` and pass it as `staff_id` here and to `book_appointment`.
-4. Offer a few times in local time. When the owner picks one, call `book_appointment` with that slot's `starts_at` unchanged, plus `contact_id` or `contact_phone`.
+4. Offer a few times in local time. When the owner picks one, call `book_appointment` with that slot's `starts_at` unchanged, plus `contact_id` or `contact_phone`. A service that books in Cal.com or Calendly may need the customer's email: with `contact_id` the contact's saved email is used, and if the call still fails because `contact_email` is required, ask the owner for it and call again with `contact_email`.
 5. Set `sms_consent` to true only if the owner says the customer agreed to texts. It only takes effect on self-hosted instances; on LobbyStack Cloud, only the receptionist collects text consent, on a call.
 6. Send an `idempotency_key` (any unique string). If the call times out, retry with the same key; you get the first booking back instead of a duplicate.
 
@@ -78,6 +80,22 @@ To reschedule, run `check_availability` for the appointment's `service_id`, then
 2. Change only the days the owner mentioned. Keep the others as they are.
 3. Call `update_business_hours` with the full week. Any day you leave out becomes closed.
 4. Times are 24-hour `HH:MM` in the business time zone. Use `24:00` for midnight.
+
+These are the business's hours, which the default receptionist always follows. A receptionist whose `hours` in `list_receptionists` aren't `null` keeps its own week whatever the business's say.
+
+### Give a receptionist its own hours
+
+1. Call `list_receptionists` and read the receptionist's `hours`. `null` means it keeps the business's, which `get_business` gives.
+2. Call `update_receptionist_hours` with its id and its full week, written as for `update_business_hours`. Any day you leave out is closed for it.
+3. An empty list doesn't close it: it gives the receptionist the business's hours again. A receptionist that shouldn't answer at all is paused by the owner on the AI agents page.
+4. The default receptionist always keeps the business's hours, so the tool refuses its own week with `conflict`. Change the business's with `update_business_hours`.
+
+### Set a receptionist's address
+
+1. Call `list_receptionists` and read the receptionist's `location`. Without one, its calls and chats give the business page's address while the page is published, and a property listing gives none.
+2. Call `update_receptionist_location` with its id and only the fields to change; `null` removes a field. A location needs a street, a city or a postal code. In Canada and the United States, use two-letter province or state codes.
+3. `summary` is About this location: facts callers ask about, such as parking or the floor. The receptionist reads it before any other knowledge, so write facts, not instructions.
+4. Where receptionists are property listings, each one's address can be changed but not removed, and the tool also takes the listing's details, such as `list_price` with `list_price_currency`, `standard_status` and `bedrooms_total`.
 
 ### Add an FAQ
 

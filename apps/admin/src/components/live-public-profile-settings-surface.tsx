@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PUBLIC_PROFILE_LIMITS, PUBLIC_PROFILE_WIDGET_MODES, publicProfileSettingsSchema, type PublicProfileSettings, type PublicProfileWidgetMode } from "@lobbystack/shared";
+import { PUBLIC_PROFILE_LIMITS, PUBLIC_PROFILE_WIDGET_MODES, publicProfileSettingsSchema, receptionistsAreListings, type PublicProfileSettings, type PublicProfileWidgetMode } from "@lobbystack/shared";
 
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { formatDateTime } from "@/lib/locale";
@@ -33,6 +33,8 @@ export type PublicProfileSettingsResponse = {
   publishedAt: string | null;
   settings: PublicProfileSettings;
   widgetKeys: Array<{ id: string; label: string | null; lastUsedAt: string | null; createdAt: string }>;
+  /** The default receptionist's own location, which the business page shows in place of the address here. */
+  pageLocation?: { receptionistName: string; place: string } | null;
   url: string;
   canEdit: boolean;
 };
@@ -111,7 +113,8 @@ function errorCode(error: unknown): string | undefined {
 }
 
 /** Settings → Public profile: publishing the business's page at /profile/<slug> and what it shows. */
-export function LivePublicProfileSettingsSurface() {
+/** Public profile settings; `listings` is the brand's setting unless a test sets it. */
+export function LivePublicProfileSettingsSurface({ listings = receptionistsAreListings() }: { listings?: boolean } = {}) {
   const { t } = useTranslation("settings");
   const { businesses, business } = useActiveBusiness();
   const businessId = business?.businessId;
@@ -128,7 +131,7 @@ export function LivePublicProfileSettingsSurface() {
       {businesses.isError || profile.isError ? <p className="py-12 text-center text-sm text-destructive">{t("publicPage.unavailable")}</p> : null}
       {businessId && profile.data ? (
         <div className="flex flex-col gap-6 pb-12">
-          <PublicProfileForm businessId={businessId} key={businessId} view={profile.data} />
+          <PublicProfileForm listings={listings} businessId={businessId} key={businessId} view={profile.data} />
           {/* Saves as it changes, so it sits apart from the form's Save. */}
           <BusinessPageReceptionists businessId={businessId} businessLocale={business?.defaultLocale} canEdit={profile.data.canEdit} key={`receptionists-${businessId}`} />
         </div>
@@ -137,7 +140,7 @@ export function LivePublicProfileSettingsSurface() {
   );
 }
 
-function PublicProfileForm({ businessId, view: initialView }: { businessId: string; view: PublicProfileSettingsResponse }) {
+function PublicProfileForm({ businessId, view: initialView, listings }: { businessId: string; view: PublicProfileSettingsResponse; listings: boolean }) {
   const { t, i18n } = useTranslation(["settings", "common"]);
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const queryClient = useQueryClient();
@@ -273,6 +276,10 @@ function PublicProfileForm({ businessId, view: initialView }: { businessId: stri
           </Field>
           <FieldSet className="grid gap-5 sm:col-span-2 sm:grid-cols-2">
             <FieldLegend className="sm:col-span-2" variant="label">{t("publicPage.details.address")}</FieldLegend>
+            {/* Where receptionists are listings, the page shows the default listing's own address or none, never this one. */}
+            {listings
+              ? <FieldDescription className="sm:col-span-2">{view.pageLocation ? t("publicPage.details.addressFromListing", { place: view.pageLocation.place, name: view.pageLocation.receptionistName }) : t("publicPage.details.addressNoListing")}</FieldDescription>
+              : view.pageLocation ? <FieldDescription className="sm:col-span-2">{t("publicPage.details.addressFromReceptionist", { place: view.pageLocation.place, name: view.pageLocation.receptionistName })}</FieldDescription> : null}
             {textField("line1", t("publicPage.details.line1"), PUBLIC_PROFILE_LIMITS.addressLine, { autoComplete: "address-line1", className: "sm:col-span-2" })}
             {textField("line2", t("publicPage.details.line2"), PUBLIC_PROFILE_LIMITS.addressLine, { autoComplete: "address-line2", className: "sm:col-span-2" })}
             {textField("city", t("publicPage.details.city"), PUBLIC_PROFILE_LIMITS.city, { autoComplete: "address-level2" })}

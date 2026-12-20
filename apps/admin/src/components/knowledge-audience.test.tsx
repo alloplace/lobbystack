@@ -144,6 +144,18 @@ describe("the Available to cell", () => {
     // Chosen only for archived receptionists: the default receptionist alone uses it.
     expect(screen.getByTestId("nobody").textContent).toBe("Default receptionist only");
   });
+
+  it("says No receptionist for an article chosen only for archived listings where receptionists are listings, even with one that reads every article", () => {
+    const old: KnowledgeArticle = { kind: "snippet", id: "snippet-old", title: "Old promo", audience: "chosen" };
+    const archivedOnly: KnowledgeAudienceLinks = { documents: {}, snippets: { "snippet-old": [ARCHIVED] } };
+    wrap(<ul>
+      <li data-testid="every-article"><KnowledgeAvailableTo article={old} links={archivedOnly} listings receptionists={TEAM} /></li>
+      <li data-testid="own-articles"><KnowledgeAvailableTo article={old} links={archivedOnly} listings receptionists={[{ ...FRONT_DESK, knowledgeScope: "audience" }, SALES]} /></li>
+    </ul>);
+    // A sold home's article goes to nobody, even a listing that reads every article.
+    expect(screen.getByTestId("every-article").textContent).toBe("No receptionist");
+    expect(screen.getByTestId("own-articles").textContent).toBe("No receptionist");
+  });
 });
 
 describe("Available to for the selected articles", () => {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { brandAccountLimits, brandBillingPlans, brandFileMatched, brandHost, brandImage, brandStarterKnowledge, brandStartupReport, brandSurveyTemplates, claimedDomain, onlyBrand, resolveBrand, type BrandData } from "./resolve";
+import { brandAccountLimits, brandBillingPlans, brandFileMatched, brandHost, brandImage, brandStarterKnowledge, brandStartupReport, brandSurveyTemplates, claimedDomain, onlyBrand, receptionistsAreListings, resolveBrand, type BrandData } from "./resolve";
 import type { BrandDefinition } from "./types";
 
 const links = { siteUrl: null, termsUrl: null, privacyUrl: null, docsUrl: null, contactEmail: null, zapierUrl: null, makeUrl: null };
 
 function brand(id: string, appName: string, environments: BrandDefinition["environments"] = []): BrandDefinition {
-  return { id, appName, logoUrl: `/brand/${id}/logo.svg?v=1`, emailLogo: null, ogImage: null, accentColor: null, links, environments, signInPage: { panel: "accent", headline: null, tagline: null, description: null, points: null } };
+  return { id, appName, logoUrl: `/brand/${id}/logo.svg?v=1`, emailLogo: null, ogImage: null, accentColor: null, links, environments, receptionistsAreListings: false, signInPage: { panel: "accent", headline: null, tagline: null, description: null, points: null } };
 }
 
 const data: BrandData = {
@@ -188,6 +188,14 @@ describe("brandSurveyTemplates", () => {
     expect(brandSurveyTemplates("realinfobot")?.exclude).toEqual([]);
     expect(brandSurveyTemplates("alloplace")).toBeNull();
     expect(brandSurveyTemplates("lobbystack")).toBeNull();
+  });
+});
+
+describe("receptionistsAreListings", () => {
+  it("is on for RealInfoBot's committed brand file and off for the others", () => {
+    expect(receptionistsAreListings(resolveBrand({ appBaseUrl: "https://demo.realinfobot.com", preset: undefined }))).toBe(true);
+    expect(receptionistsAreListings(resolveBrand({ appBaseUrl: "https://app.alloplace.com", preset: undefined }))).toBe(false);
+    expect(receptionistsAreListings(resolveBrand({ appBaseUrl: undefined, preset: "lobbystack" }))).toBe(false);
   });
 });
 

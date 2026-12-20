@@ -52,7 +52,31 @@ describe("changing a receptionist", () => {
     expect(fixture.options).toHaveBeenCalledWith({ minimumRole: "business_admin" });
   });
 
-  it.each([null, {}, { name: "" }, { handle: "two words" }, { knowledgeScope: "some" }, { status: "paused" }])("refuses %j before opening a transaction", async (body) => {
+  // The save merges them into the stored location, then checks and spells the whole.
+  it("passes on only the location fields sent, tidied, or null to remove it", async () => {
+    expect((await send("PATCH", { location: { postalCode: "v5k 1a1", summary: "  Corner unit.  ", unitNumber: null } })).status).toBe(200);
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: { postalCode: "v5k 1a1", summary: "Corner unit.", unitNumber: null } } });
+    expect((await send("PATCH", { location: null })).status).toBe(200);
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { location: null } });
+  });
+
+  it("passes on the save's refusal of the location it merged, coded for the field the dialog marks", async () => {
+    fixture.update.mockRejectedValue(Object.assign(new Error("Use a Canadian postal code, such as V6C 0A1."), { status: 400, code: "location_postal_code", field: "postalCode" }));
+    const response = await send("PATCH", { location: { postalCode: "12345" } });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "Use a Canadian postal code, such as V6C 0A1.", code: "location_postal_code" });
+  });
+
+  it("saves its own opening hours, sorted, or gives it the business's with null", async () => {
+    const sunday = { dayOfWeek: 0, openMinutes: 720, closeMinutes: 960 };
+    const saturday = { dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 };
+    expect((await send("PATCH", { hours: [saturday, sunday] })).status).toBe(200);
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { hours: [sunday, saturday] } });
+    expect((await send("PATCH", { hours: null })).status).toBe(200);
+    expect(fixture.update).toHaveBeenLastCalledWith(tx, { ...actor, patch: { hours: null } });
+  });
+
+  it.each([null, {}, { name: "" }, { handle: "two words" }, { knowledgeScope: "some" }, { status: "paused" }, { location: [] }, { location: { city: 5 } }, { location: { latitude: 49.28 } }, { hours: "weekends" }, { hours: [{ dayOfWeek: 6, openMinutes: 600, closeMinutes: 540 }] }])("refuses %j before opening a transaction", async (body) => {
     expect((await send("PATCH", body)).status).toBe(400);
     expect(fixture.options).not.toHaveBeenCalled();
   });

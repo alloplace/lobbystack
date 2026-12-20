@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const storageProvider = vi.hoisted(() => ({ name: "storage" }));
 const domain = vi.hoisted(() => ({
   resolveApiKey: vi.fn(),
+  createQrLinkForApi: vi.fn(),
+  updateQrLinkForApi: vi.fn(),
   touchApiKeyLastUsed: vi.fn(async () => undefined),
   getAvailabilityForApi: vi.fn(),
   getCallForApi: vi.fn(),
@@ -1706,6 +1708,33 @@ describe("public profile page", () => {
     expect((await v1.getPublicProfile(call("/public-profile"))).status).toBe(403);
     expect(domain.updatePublicProfileForApi).not.toHaveBeenCalled();
     expect(domain.getPublicProfileForApi).not.toHaveBeenCalled();
+  });
+});
+
+// docs/features/public-profile-and-qr.md#point-a-code-at-another-website
+describe("QR links", () => {
+  const linkId = "7c1d2e3f-4a51-4b62-8c73-9d84e5f6a7b8";
+  const link = { id: linkId, kind: "external", label: "Menu", external_url: "https://example.org/menu", receptionist_id: null, status: "active" };
+
+  it("hands the domain the host names this deployment answers on, so an external link can't lead back to it", async () => {
+    vi.stubEnv("APP_BASE_URL", "https://dashboard.example.net");
+    vi.stubEnv("AUTH_TRUSTED_ORIGINS", "https://admin.example.net, https://www.example.net");
+    try {
+      domain.createQrLinkForApi.mockResolvedValue(link);
+      domain.updateQrLinkForApi.mockResolvedValue(link);
+      const body = { external_url: "https://example.org/menu", label: "Menu" };
+      const created = await v1.createQrLink(call("/qr-links", { method: "POST", body: JSON.stringify(body) }));
+      expect(created.status).toBe(201);
+      expect(await created.json()).toEqual({ data: link });
+      const ownHosts = ["dashboard.example.net", "admin.example.net", "www.example.net", "app.example.com"];
+      expect(domain.createQrLinkForApi).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ businessId: "5d0bd9a4-7e1c-4a51-9a50-8e1b2c3d4e5f" }), body, { appOrigin: "https://dashboard.example.net", ownHosts: expect.arrayContaining(ownHosts) });
+
+      const updated = await v1.updateQrLink(call(`/qr-links/${linkId}`, { method: "PATCH", body: JSON.stringify({ external_url: "https://example.org/menu" }) }), { params: Promise.resolve({ qr_link_id: linkId }) });
+      expect(updated.status).toBe(200);
+      expect(domain.updateQrLinkForApi).toHaveBeenCalledWith(expect.anything(), expect.anything(), linkId, { external_url: "https://example.org/menu" }, { appOrigin: "https://dashboard.example.net", ownHosts: expect.arrayContaining(ownHosts) });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

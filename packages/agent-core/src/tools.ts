@@ -22,6 +22,8 @@ import {
   verifyCallerForChange,
   type DomainContext,
   type KnowledgeToolResult,
+  type ReceptionistSearch,
+  type ReceptionistSearchResult,
   type SmsConsentOnFile,
   type UnavailableReason,
 } from "@lobbystack/domain";
@@ -33,6 +35,8 @@ import { z } from "zod";
 
 import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
 import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
+import { hasOwnHours } from "./ownHours";
+import { createReceptionistSearchTools } from "./receptionistSearch";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
 import { createWebAddressTools, type WebAddressHooks } from "./webAddresses";
 
@@ -113,6 +117,12 @@ export type AgentToolContext = {
    */
   infoPackages?: InfoPackageHooks;
   /**
+   * Finds the business's other receptionists instead of the database
+   * (findListedReceptionists), as the voice eval does with a scenario's
+   * listings (receptionistSearch.ts).
+   */
+  receptionistSearch?: (search: ReceptionistSearch) => Promise<ReceptionistSearchResult>;
+  /**
    * A call from the website chat's call button, whose chat window shows a web
    * address the business gave, under the call's captions: showWebAddress
    * hands it here (webAddresses.ts).
@@ -148,6 +158,22 @@ const DAY_UNAVAILABLE: Partial<Record<NoOpeningsReason, string>> = {
   taken: "No times are free that day. Offer another day.",
   outside_hours: "The service doesn't fit inside the opening hours that day. Offer another day.",
 };
+
+// A receptionist with hours of its own books by them (receptionistBookingHoursInTransaction), so a day or a time outside them is its own.
+const OWN_HOURS_UNAVAILABLE: Partial<Record<NoOpeningsReason, string>> = {
+  closed_day: "You're closed that day. Offer a day you're open; getBusinessHours lists your opening hours.",
+  outside_hours: "That time is outside your opening hours. Offer a time inside them; getBusinessHours lists your opening hours.",
+};
+const OWN_HOURS_DAY_UNAVAILABLE: Partial<Record<NoOpeningsReason, string>> = {
+  outside_hours: "The service doesn't fit inside your opening hours that day. Offer another day.",
+};
+
+/** Why a time can't be booked, by the answering receptionist's own hours when it has them (`own`); `day` for a whole day's openings. */
+function unavailableMessage(reason: NoOpeningsReason, own: boolean, day = false): string {
+  return (day ? (own ? OWN_HOURS_DAY_UNAVAILABLE[reason] : undefined) ?? DAY_UNAVAILABLE[reason] : undefined)
+    ?? (own ? OWN_HOURS_UNAVAILABLE[reason] : undefined)
+    ?? UNAVAILABLE_TOOL_MESSAGES[reason];
+}
 
 const isReason = (value: unknown): value is NoOpeningsReason => typeof value === "string" && value in UNAVAILABLE_TOOL_MESSAGES;
 
@@ -212,6 +238,8 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // before receptionists, which the default receptionist answers.
   const receptionistId = snapshot.receptionist?.id;
   const answeredBy = receptionistId ? { receptionistId } : {};
+  // A receptionist with opening hours of its own answers and books by them, and getBusinessHours says so (directAnswer).
+  const ownHours = hasOwnHours(snapshot);
   const bookingMode = context.intakeOnly ? "off" : normalizeBookingMode(snapshot.bookingMode);
   const channel = context.channel;
   // Texts about the caller's appointments are offered only on phone calls the
@@ -263,7 +291,10 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
 
   const tools: ToolSet = {
     getBusinessHours: tool({
-      description: "Get the business's weekly opening hours, upcoming closures, and whether it is open right now.",
+      // A receptionist with hours of its own (ownHours) gets its own here, so the tool says so.
+      description: snapshot.ownHours
+        ? "Get your own weekly opening hours, which are yours rather than the business's, the business's upcoming closures, and whether you're open right now."
+        : "Get the business's weekly opening hours, upcoming closures, and whether it is open right now.",
       inputSchema: z.object({}),
       execute: async () => {
         const now = DateTime.now().setZone(timezone);
@@ -275,6 +306,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           configured: snapshot.hours.length > 0,
           weekly: weeklyHours(snapshot),
           upcomingClosures: upcomingClosures(snapshot, now),
+          ...(ownHours ? { ownHours: true } : {}),
         };
       },
     }),
@@ -340,7 +372,9 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
             serviceName,
             date,
             timezone,
+            // The view's hours pick the times to try; the backend checks each against the answering receptionist's.
             hours: snapshot.hours,
+            ...answeredBy,
             ...(Number.isFinite(hour) ? { preferredHour24: hour, preferredMinute: Number.isFinite(minute) ? minute : 0 } : {}),
             ...(context.callId ? { callId: context.callId } : {}),
           }),
@@ -350,7 +384,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         const answer = withSchedulerNotes(result.ok && smsConsentOnFile ? { ...result, smsConsentOnFile } : result);
         // An empty day says why, so the agent doesn't call it fully booked when it isn't.
         if (!answer.ok || answer.openings.length || !isReason(answer.reason)) return answer;
-        return { ...answer, reason: DAY_UNAVAILABLE[answer.reason] ?? UNAVAILABLE_TOOL_MESSAGES[answer.reason] };
+        return { ...answer, reason: unavailableMessage(answer.reason, ownHours, true) };
       },
     });
     tools.bookAppointment = tool({
@@ -378,9 +412,9 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           ? await findCallerBooking(domain, { businessId, serviceName: input.serviceName, startsAt, contactPhone })
           : context.callId ? await findCallBooking(domain, { businessId, callId: context.callId, serviceName: input.serviceName, startsAt }) : undefined;
         if (existing) return existing;
-        const opening = await checkOpening(domain, { businessId, serviceName: input.serviceName, startsAt, timezone, ...(context.callId ? { callId: context.callId } : {}) });
+        const opening = await checkOpening(domain, { businessId, serviceName: input.serviceName, startsAt, timezone, ...answeredBy, ...(context.callId ? { callId: context.callId } : {}) });
         if (!opening.ok) return { ok: false, reason: `${opening.reason} Check the service name with getBusinessServices.` };
-        if (!opening.available) return { ok: false, reason: UNAVAILABLE_TOOL_MESSAGES[isReason(opening.reason) ? opening.reason : "taken"] };
+        if (!opening.available) return { ok: false, reason: unavailableMessage(isReason(opening.reason) ? opening.reason : "taken", ownHours) };
         const booked = await bookForCaller(domain, {
           businessId,
           serviceName: input.serviceName,
@@ -388,12 +422,13 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
           timezone,
           contactPhone,
           channel,
+          ...answeredBy,
           ...(input.contactName ? { contactName: input.contactName } : {}),
           ...(input.contactEmail?.trim() ? { contactEmail: input.contactEmail.trim() } : {}),
           ...(context.callId ? { callId: context.callId } : {}),
         });
         // Another booking can take the time between the check and the booking.
-        if (!booked.ok) return "unavailableReason" in booked && isReason(booked.unavailableReason) ? { ok: false, reason: UNAVAILABLE_TOOL_MESSAGES[booked.unavailableReason] } : booked;
+        if (!booked.ok) return "unavailableReason" in booked && isReason(booked.unavailableReason) ? { ok: false, reason: unavailableMessage(booked.unavailableReason, ownHours) } : booked;
         // An answer about texts on this call covers only the number calling.
         return callerTextable && contactPhone !== context.callerPhone
           ? { ...booked, textConfirmation: "This booking is under another number than the one calling. The caller's answer about texts doesn't cover it, so don't say texts will come for it." }
@@ -524,8 +559,8 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         execute: async (input) => {
           const start = startTime(input.startsAt);
           if (!start.ok) return start;
-          const result = await rescheduleForCaller(domain, { businessId, callerPhone, ...input, startsAt: start.startsAt });
-          return !result.ok && "unavailableReason" in result && isReason(result.unavailableReason) ? { ok: false, reason: UNAVAILABLE_TOOL_MESSAGES[result.unavailableReason] } : result;
+          const result = await rescheduleForCaller(domain, { businessId, callerPhone, ...input, startsAt: start.startsAt, ...answeredBy });
+          return !result.ok && "unavailableReason" in result && isReason(result.unavailableReason) ? { ok: false, reason: unavailableMessage(result.unavailableReason, ownHours) } : result;
         },
       });
     }
@@ -609,6 +644,8 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // A website chat that runs a survey saves each answer as the visitor gives it.
   if (channel === "web_chat" && context.surveyChat) Object.assign(tools, createSurveyChatTools({ domain, businessId, conversationId, chat: context.surveyChat }));
   Object.assign(tools, createInfoPackageTools(context));
+  // More listed receptionists than the prompt names: the rest are found when someone asks for one.
+  Object.assign(tools, createReceptionistSearchTools(context));
   Object.assign(tools, createWebAddressTools(context, searchKnowledge));
 
   const callControl = context.callControl;

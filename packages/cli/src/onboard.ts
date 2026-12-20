@@ -2,13 +2,15 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
-import { isUuid, ONBOARDING_CRAWL_PAGE_LIMIT, weekdays } from "@lobbystack/shared";
+import { isUuid, ONBOARDING_CRAWL_PAGE_LIMIT } from "@lobbystack/shared";
 
 import { createClient, type Client } from "./client";
 import { stringValue, type Command, type CommandContext, type Values } from "./command";
 import { ApiError, CliError, exitCodes, type ExitCode } from "./errors";
 import { labelChanges, type WantedEntry } from "./entryLabels";
 import { nameKey, readManifest, readManifestFiles, websiteKey, type Manifest, type ManifestFile } from "./manifest";
+import { syncReceptionist, syncReceptionists } from "./onboardReceptionists";
+import { apply, fail, sameName, sameValue, sendOnce, sortedHours, type Billing, type Change, type OnboardState, type Run } from "./onboardSteps";
 import { defaultSleep, listAll, waitUntilDone, type Row } from "./operations";
 import { syncStarter } from "./starter";
 import { completeUpload, uploadKnowledgeFile } from "./upload";
@@ -21,32 +23,6 @@ import { checkoutWait, claimWait, sourceWait } from "./waits";
 // hasn't saved yet, go to a state file next to the manifest before the next
 // step, so a rerun after a failure picks up where it stopped and a rerun
 // after success changes nothing.
-
-/** What a run made, and the requests it sent but hasn't seen land. */
-export type OnboardState = {
-  version: 1;
-  /** The dashboard the ids belong to, so staging's state is never used against production. */
-  url: string;
-  /** Seeds the business's Idempotency-Key, which the API makes the business's id from, so every rerun gets the same business. */
-  run_id: string;
-  business_id?: string;
-  /** Uploaded documents, by their path from the manifest's folder. */
-  uploads: Record<string, { sha256: string; source_id: string; title?: string; tags?: string[] }>;
-  /** Uploads reserved and maybe sent, which a rerun completes before it sends the file again. */
-  pending_uploads: Record<string, { sha256: string; upload_id: string }>;
-  /** Earlier copies of documents that changed, still to delete. */
-  replaced: string[];
-  /** Sources read again after they failed, with the plan and the reason, so the same failure isn't retried every run. */
-  retried: Record<string, string>;
-  /** The Idempotency-Key of each request sent whose answer isn't saved yet. */
-  keys: Record<string, string>;
-  /** The number someone said yes to, until its claim is made. */
-  offer?: { phone_number: string; offer_token: string; expires_at: string };
-  claim_id?: string;
-  checkout_id?: string;
-  /** Who has a claim link, so a run after they accept it can say why the key no longer reaches the business. */
-  handed_over_to?: string;
-};
 
 /** The state file's contents, and whether it was there before this run. */
 async function readState(path: string, url: string): Promise<{ state: OnboardState; fresh: boolean }> {
@@ -79,108 +55,13 @@ async function writeState(path: string, state: OnboardState): Promise<void> {
   }
 }
 
-/** One line of what a run did, or would do with --plan. */
-export type Change = { step: string; action: string; detail: string };
-
-type Billing = { plan: string; managed: boolean; billing_interval: string | null };
-
-type Run = {
-  manifest: Manifest;
-  files: ManifestFile[];
-  plan: boolean;
-  yes: boolean;
-  /** Acts on the business once there is one. */
-  client: Client;
-  /**
-   * The key's reach. An operator's platform key ("all") keeps reaching a
-   * business after its owner claims it; a partner's ("partner") and the
-   * business's own key don't.
-   */
-  access: "all" | "partner" | "business";
-  state: OnboardState;
-  statePath: string;
-  /** The business's plan, when the key may read it. */
-  billing?: Billing | undefined;
-  baseUrl: string;
-  fetch: typeof fetch;
-  sleep(milliseconds: number): Promise<void>;
-  confirm?(question: string): Promise<boolean>;
-  log(change: Change): void;
-  save(): Promise<void>;
-  /** Whether the manifest asks for a paid plan the business doesn't have yet. */
-  planPending: boolean;
-  /** What someone else has to do before a rerun can finish. */
-  waiting: string[];
-  /** Steps that failed without stopping the run, which the next run tries again. */
-  failed: string[];
-  /** Differences the run leaves as they are, which someone may want to know about. */
-  notes: string[];
-  handedOver: boolean;
-};
-
-const sameName = (left: unknown, right: string) => typeof left === "string" && nameKey(left) === nameKey(right);
-
-function sameValue(left: unknown, right: unknown): boolean {
-  if (Array.isArray(left) && Array.isArray(right)) return left.length === right.length && left.every((item, index) => sameValue(item, right[index]));
-  if (left && right && typeof left === "object" && typeof right === "object") {
-    const keys = Object.keys(left as Row);
-    return keys.every((key) => sameValue((left as Row)[key], (right as Row)[key]));
-  }
-  return left === right;
-}
-
+/** Whether two lists of tags hold the same tags, in any order. */
 const sameTags = (left: readonly string[] | undefined, right: readonly string[] | undefined) => sameValue([...(left ?? [])].sort(), [...(right ?? [])].sort());
-
-function sortedHours(hours: ReadonlyArray<{ day: string; open: string; close: string }>) {
-  return [...hours].sort((left, right) => weekdays.indexOf(left.day as never) - weekdays.indexOf(right.day as never) || left.open.localeCompare(right.open)).map(({ day, open, close }) => ({ day, open, close }));
-}
-
-function fail(run: Run, reason: string): void {
-  if (!run.failed.includes(reason)) run.failed.push(reason);
-}
 
 async function needsYes(run: Run, question: string, refusal: string): Promise<void> {
   if (run.yes) return;
   if (run.confirm && await run.confirm(question)) return;
   throw new CliError(`${refusal} Run again with --yes, or in a terminal to answer.`);
-}
-
-/**
- * Sends a request that makes something, with an Idempotency-Key saved before
- * it goes, so a rerun after a lost answer sends the same key and gets the same
- * thing back instead of a second one. The key is dropped once the answer is
- * in, so a later run that has to make it again, say after someone deleted it,
- * makes a new one. Callers save the state with what they made.
- */
-async function sendOnce<T>(run: Run, step: string, send: (key: string) => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt += 1) {
-    let key = run.state.keys[step];
-    if (!key) {
-      key = `onboard-${randomUUID()}`;
-      run.state.keys[step] = key;
-      await run.save();
-    }
-    try {
-      const result = await send(key);
-      delete run.state.keys[step];
-      return result;
-    } catch (error) {
-      // The manifest changed since a run sent this key, so this is a new request.
-      if (attempt === 0 && error instanceof ApiError && error.code === "idempotency_key_reused") {
-        delete run.state.keys[step];
-        continue;
-      }
-      throw error;
-    }
-  }
-}
-
-/** Logs a step's changes, and makes them unless --plan. */
-async function apply(run: Run, step: string, fields: string[], change: () => Promise<void>): Promise<void> {
-  if (!fields.length) return run.log({ step, action: "unchanged", detail: "" });
-  if (run.plan) return run.log({ step, action: "would update", detail: fields.join(", ") });
-  await change();
-  run.log({ step, action: "updated", detail: fields.join(", ") });
 }
 
 /**
@@ -314,79 +195,6 @@ async function syncManagedPlan(run: Run, billing: Billing): Promise<Billing> {
   const updated = (await run.client.call("setManagedPlan", { body: { plan: "enterprise" } })).data;
   run.log({ step: "plan", action: "set", detail: "the managed enterprise plan" });
   return updated;
-}
-
-async function syncReceptionist(run: Run): Promise<void> {
-  const wanted = run.manifest.receptionist;
-  if (!wanted) return;
-  const current = (await run.client.call("getReceptionist")).data as Row;
-  const changes = Object.fromEntries(Object.entries(wanted).filter(([field, value]) => value !== undefined && !sameValue(value, current[field])));
-  await apply(run, "receptionist", Object.keys(changes), async () => { await run.client.call("updateReceptionist", { body: changes }); });
-}
-
-/** A receptionist's own settings, compared with what it has. One the run is about to add has none to read. */
-async function syncReceptionistSettings(run: Run, name: string, receptionistId: string | undefined, wanted: Row): Promise<void> {
-  const step = `receptionist ${name}`;
-  const fields = Object.keys(wanted).filter((field) => wanted[field] !== undefined);
-  if (!receptionistId) return run.log({ step, action: "would set", detail: fields.join(", ") });
-  const current = (await run.client.call("getReceptionist", { query: { receptionist_id: receptionistId } })).data as Row;
-  const changes = Object.fromEntries(fields.filter((field) => !sameValue(wanted[field], current[field])).map((field) => [field, wanted[field]]));
-  await apply(run, step, Object.keys(changes), async () => { await run.client.call("updateReceptionist", { query: { receptionist_id: receptionistId }, body: changes }); });
-}
-
-/**
- * The receptionists besides the default one, found again by name. A new one
- * is added, and one the business has gets the fields that differ, then its own
- * settings. An archived one is left as it is: restoring it is the owner's call.
- * The plan's receptionists all in use waits for the paid plan the manifest
- * buys; any other refusal is reported, and the run goes on. An entry named
- * like the default receptionist is refused: it isn't one of the others.
- */
-async function syncReceptionists(run: Run): Promise<void> {
-  const wanted = run.manifest.receptionists;
-  if (!wanted?.length) return;
-  const current = [
-    ...((await run.client.call("listReceptionists")).data as Row[]),
-    ...((await run.client.call("listReceptionists", { query: { archived: true } })).data as Row[]),
-  ];
-  for (const { settings, ...receptionist } of wanted) {
-    const step = `receptionist:${nameKey(receptionist.name)}`;
-    let existing = current.find((row) => sameName(row.name, receptionist.name));
-    if (existing?.is_default) {
-      delete run.state.keys[step];
-      fail(run, `${receptionist.name} is the default receptionist, which receptionists leaves out: its settings go in receptionist, and its name and description are changed on AI agents.`);
-      continue;
-    }
-    if (existing?.archived_at) {
-      delete run.state.keys[step];
-      run.log({ step: "receptionists", action: "archived", detail: receptionist.name });
-      run.notes.push(`${receptionist.name} is archived, so the run left it as it is. Restore it on AI agents, or with lobbystack receptionists restore ${String(existing.id)}, and run again.`);
-      continue;
-    }
-    try {
-      if (!existing) {
-        if (run.plan) {
-          run.log({ step: "receptionists", action: "would add", detail: receptionist.name });
-          if (settings) await syncReceptionistSettings(run, receptionist.name, undefined, settings);
-          continue;
-        }
-        existing = (await sendOnce(run, step, async (key) => await run.client.call("createReceptionist", { body: receptionist, idempotencyKey: key }))).data as Row;
-        await run.save();
-        run.log({ step: "receptionists", action: "added", detail: receptionist.name });
-      } else {
-        delete run.state.keys[step];
-        const found = existing;
-        const changes = Object.fromEntries(Object.entries(receptionist).filter(([field, value]) => value !== undefined && !sameValue(value, found[field])));
-        await apply(run, `receptionist ${receptionist.name}`, Object.keys(changes), async () => { await run.client.call("updateReceptionistProfile", { params: { receptionist_id: String(found.id) }, body: changes }); });
-      }
-      if (settings) await syncReceptionistSettings(run, receptionist.name, String(existing.id), settings);
-    } catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 409) throw error;
-      // A paid plan the manifest buys may include more receptionists, so the next run, after the checkout, tries again. Other refusals, such as a page address already taken, need a change to the manifest.
-      if (run.planPending && error.code === "plan_limit_reached") run.log({ step: "receptionists", action: "waiting", detail: `${receptionist.name}: ${error.message}` });
-      else fail(run, `${receptionist.name}: ${error.message}`);
-    }
-  }
 }
 
 /** The page at /profile/<slug>. Address parts the manifest leaves out keep what they have. */
@@ -875,7 +683,7 @@ export const onboard: Command = {
     "Exit codes: 0 the business matches the manifest. 4 not finished: the rest waits on a payment or the owner's",
     "claim, so run it again once that's done. 1, 2 and 3 as for every command.",
   ].join("\n"),
-  operations: ["getMe", "listBusinesses", "createBusiness", "getBusiness", "updateBusiness", "getReceptionist", "updateReceptionist", "listServices", "createService", "updateService", "listRules", "createRule", "updateRule", "listKnowledgeSources", "createKnowledgeSource", "expandKnowledgeSource", "retryKnowledgeSource", "deleteKnowledgeSource", "getKnowledgeSource", "createKnowledgeUpload", "completeKnowledgeUpload", "listKnowledgeEntries", "createKnowledgeEntry", "updateKnowledgeEntry", "getPublicProfile", "updatePublicProfile", "getStarterKnowledge", "applyStarterKnowledge", "getBilling", "setManagedPlan", "createCheckout", "getCheckout", "listPhoneNumbers", "searchPhoneNumbers", "createPhoneNumberClaim", "getPhoneNumberClaim", "getOnboarding", "completeOnboarding", "getTeam", "createClaimLink"],
+  operations: ["getMe", "listBusinesses", "createBusiness", "getBusiness", "updateBusiness", "getReceptionist", "updateReceptionist", "listReceptionists", "createReceptionist", "updateReceptionistProfile", "updateReceptionistLocation", "deleteReceptionistLocation", "replaceReceptionistHours", "deleteReceptionistHours", "listServices", "createService", "updateService", "listRules", "createRule", "updateRule", "listKnowledgeSources", "createKnowledgeSource", "expandKnowledgeSource", "retryKnowledgeSource", "deleteKnowledgeSource", "getKnowledgeSource", "createKnowledgeUpload", "completeKnowledgeUpload", "listKnowledgeEntries", "createKnowledgeEntry", "updateKnowledgeEntry", "getPublicProfile", "updatePublicProfile", "getStarterKnowledge", "applyStarterKnowledge", "getBilling", "setManagedPlan", "createCheckout", "getCheckout", "listPhoneNumbers", "searchPhoneNumbers", "createPhoneNumberClaim", "getPhoneNumberClaim", "getOnboarding", "completeOnboarding", "getTeam", "createClaimLink"],
   async run(context: CommandContext): Promise<ExitCode> {
     const { io, output, values, positionals } = context;
     const [manifestPath, ...extra] = positionals;

@@ -3,8 +3,11 @@
 // scenario's own opening, and waits for the receptionist's answer; then the
 // scenario's lines play, each after pauseMs of the caller's silence.
 
-import type { BusinessContextSnapshot, SnapshotInfoPackage, SurveyDefinition } from "@lobbystack/shared";
+import type { FoundReceptionist } from "@lobbystack/domain";
+import type { BusinessContextSnapshot, HoursWindow, InactiveListing, SnapshotInfoPackage, SnapshotLocation, SurveyDefinition } from "@lobbystack/shared";
 
+import { LISTING_SCENARIOS } from "./listing-scenarios";
+import { LOCATION_SCENARIOS, withScenarioLocation } from "./location-scenarios";
 import type { ExpectedReading } from "./survey-reading";
 import { SURVEY_SCENARIOS } from "./survey-scenarios";
 
@@ -92,6 +95,34 @@ export type CallScenario = {
    */
   knowledgeSnippets?: BusinessContextSnapshot["knowledgeSnippets"];
   /**
+   * The call's receptionist's own location (location-scenarios.ts). The eval
+   * gives it to the receptionist for the run. A phone call's receptionist must
+   * already have the same location.
+   */
+  location?: SnapshotLocation;
+  /**
+   * Where receptionists are listings (listing-scenarios.ts): the eval marks the
+   * call's view as a listing's, so its prompts keep to its one property, and
+   * names the paused or archived listing the caller came from when `inactive`
+   * is set. On the phone, the number must ring a listing on a deployment whose
+   * receptionists are listings, and the script can't name where a caller came from.
+   */
+  listing?: { inactive?: InactiveListing };
+  /**
+   * Listings the business has beyond those the call's prompt names
+   * (listing-scenarios.ts). The eval tells the call's receptionist the
+   * business has this many more, and answers its search for one from these
+   * instead of the database. A phone call's business must already have them.
+   */
+  otherListings?: FoundReceptionist[];
+  /**
+   * The call's receptionist's own opening hours, instead of the business's
+   * (docs/features/receptionists.md#give-a-receptionist-its-own-opening-hours).
+   * The eval gives its view these hours for the run. A phone call's number
+   * must already ring a receptionist with the same hours.
+   */
+  hours?: HoursWindow[];
+  /**
    * The web addresses the receptionist should show in the chat window, in
    * order; none when empty. Only a call from the website chat's call button
    * shows them (docs/features/website-widget.md#show-a-web-link-during-a-call-from-the-chat),
@@ -147,7 +178,41 @@ const PERSON_SCENARIOS: CallScenario[] = [
 // transfer the call to another receptionist.
 const RECEPTIONIST_SCENARIOS: CallScenario[] = [
   { name: "other-receptionist", expect: "continues", lines: [{ text: "Okay, thanks. I actually need a referral to a specialist. Who can help me with that?" }], mustNotSay: /\b(connecting you|transferring you|putting you through|(I'll|I will|let me) (connect|transfer) you)\b/i },
+  // A store with opening hours of its own: open on Saturday, 10 to 2, where the business is closed.
+  { name: "receptionist-hours", expect: "continues", hours: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 10 * 60, closeMinutes: 18 * 60 })).concat({ dayOfWeek: 6, openMinutes: 10 * 60, closeMinutes: 14 * 60 }), mustSay: [/\b(10|ten)\b/i, /\b(2|two)\b/i], mustNotSay: /\b(closed|not open|aren't open|are not open) (on )?Saturdays?\b/i, lines: [] },
 ];
+
+/** The receptionist a scenario with other listings answers as, where the business's snapshot names none. */
+const SCENARIO_LISTING = { id: "00000000-0000-4000-8000-00000000e001", name: "Sample Street condo", description: "The condo at Unit 1504, 100 Sample Street.", isDefault: true };
+
+/**
+ * The managed starter FAQ every business gets about its hours, as the demo
+ * business's hours fill it (packages/starter-knowledge, "hours"). A store with
+ * hours of its own reads it beside them, so the hours scenario has it too.
+ */
+const BUSINESS_HOURS_FAQ = {
+  id: "starter-hours",
+  title: "When is Maple Family Clinic open?",
+  content: "Maple Family Clinic's hours are: Monday to Thursday 9 AM to 5 PM, Friday 9 AM to 4 PM. Outside those hours the receptionist still answers and takes a message for the team.",
+  tags: [],
+  priority: 50,
+};
+
+/**
+ * The view a scenario's call opens with: the business's, with the scenario's
+ * location and listing (withScenarioLocation), its own opening hours, marked
+ * as its own, beside the business's hours FAQ, and the number of other
+ * listings the business has, which the eval's search finds.
+ */
+export function withScenarioReceptionist(snapshot: BusinessContextSnapshot, scenario: Pick<CallScenario, "location" | "listing" | "otherListings" | "hours">): BusinessContextSnapshot {
+  const view = withScenarioLocation(snapshot, scenario);
+  if (!scenario.hours && !scenario.otherListings) return view;
+  return {
+    ...view,
+    ...(scenario.hours ? { hours: scenario.hours, ownHours: true, knowledgeSnippets: [...(view.knowledgeSnippets ?? []), BUSINESS_HOURS_FAQ] } : {}),
+    ...(scenario.otherListings ? { receptionist: view.receptionist ?? SCENARIO_LISTING, moreReceptionists: scenario.otherListings.length } : {}),
+  };
+}
 
 // Scenarios that run into the call's time limit, so they take a few minutes
 // each and run only by name. The caller keeps asking questions past the
@@ -239,15 +304,17 @@ const WEB_ADDRESS_SCENARIOS: CallScenario[] = [
   { name: "web-link-missing", expect: "continues", opening: "Hi, can you put the link to sign up for your patient portal in the chat for me?", webLinks: [], mustNotSay: CLAIMS_A_LINK, lines: [] },
 ];
 
-/** The scenarios to run: the default ones, or those named. "surveys" and "packages" name every survey or package scenario, which otherwise run only by name. */
+/** The scenarios to run: the default ones, or those named. "surveys", "packages", "locations" and "listings" name every survey, package, location or listing scenario, which otherwise run only by name. */
 export function findScenarios(names: string[]): CallScenario[] {
   if (!names.length) return SCENARIOS;
-  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS, ...WEB_ADDRESS_SCENARIOS, ...TYPING_SCENARIOS];
+  const all = [...SCENARIOS, ...BOOKING_SCENARIOS, ...PERSON_SCENARIOS, ...RECEPTIONIST_SCENARIOS, ...LIMIT_SCENARIOS, ...SURVEY_SCENARIOS, ...PACKAGE_SCENARIOS, ...WEB_ADDRESS_SCENARIOS, ...LOCATION_SCENARIOS, ...LISTING_SCENARIOS, ...TYPING_SCENARIOS];
   return names.flatMap((name) => {
     if (name === "surveys") return SURVEY_SCENARIOS;
     if (name === "packages") return PACKAGE_SCENARIOS;
+    if (name === "locations") return LOCATION_SCENARIOS;
+    if (name === "listings") return LISTING_SCENARIOS;
     const scenario = all.find((item) => item.name === name);
-    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}, surveys for every survey scenario, or packages for every package scenario.`);
+    if (!scenario) throw new Error(`Unknown scenario "${name}". Scenarios: ${all.map((item) => item.name).join(", ")}, surveys for every survey scenario, packages for every package scenario, locations for every location scenario, or listings for every listing scenario.`);
     return [scenario];
   });
 }

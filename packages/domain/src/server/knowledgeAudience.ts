@@ -20,6 +20,7 @@ import {
   websiteRulePagePrefixes,
   MAX_ARTICLES_PER_AUDIENCE_CHANGE,
   MAX_RECEPTIONISTS_PER_REQUEST,
+  receptionistsAreListings,
   type KnowledgeAudience,
   type ReceptionistKnowledgeScope,
 } from "@lobbystack/shared";
@@ -578,15 +579,18 @@ function rankingViewOf(receptionist: RankedReceptionist): string {
  * order its prompt reads them: text entries by priority, documents newest
  * first. Receptionists that see every article share one ranking. Links to
  * paused receptionists count, links to archived ones don't, as in
- * receptionistMayUse. Keyed by receptionist id; a paused receptionist doesn't
+ * receptionistMayUse, which also leaves an article chosen only for archived
+ * ones to nobody where receptionists are listings (`listings`, from the
+ * brand by default), not even to a view that sees every article. Keyed by receptionist id; a paused receptionist doesn't
  * answer and gets none (the default receptionist always answers). The
  * receptionists given need not be stored: a business from before
  * receptionists ranks as one that sees every article.
  */
 export async function rankArticlesForReceptionists(
   tx: DatabaseTransaction,
-  input: { businessId: string; kind: keyof typeof rankedArticles; limit: number; receptionists: RankedReceptionist[] },
+  input: { businessId: string; kind: keyof typeof rankedArticles; limit: number; receptionists: RankedReceptionist[]; listings?: boolean },
 ): Promise<Map<string, string[]>> {
+  const orphansToDefault = !(input.listings ?? receptionistsAreListings());
   // The default receptionist always answers: it can't be paused.
   const active = input.receptionists.filter((receptionist) => receptionist.status === "active" || receptionist.isDefault);
   if (!active.length || input.limit <= 0) return new Map();
@@ -610,10 +614,14 @@ export async function rankArticlesForReceptionists(
         select ${columns} from ${table} as a
         where a.business_id = ${input.businessId} and ${filter}
           and (
-            views.knowledge_scope = 'all'
-            or a.audience = 'everyone'
+            a.audience = 'everyone'
+            or (views.knowledge_scope = 'all' and (${orphansToDefault} or exists (
+              select 1 from ${links} as l
+              inner join receptionist_profiles as p on p.business_id = l.business_id and p.id = l.receptionist_id and p.archived_at is null
+              where l.${linkColumn} = a.id
+            )))
             or exists (select 1 from ${links} as l where l.${linkColumn} = a.id and l.receptionist_id = views.id)
-            or (views.is_default and not exists (
+            or (${orphansToDefault} and views.is_default and not exists (
               select 1 from ${links} as l
               inner join receptionist_profiles as p on p.business_id = l.business_id and p.id = l.receptionist_id and p.archived_at is null
               where l.${linkColumn} = a.id

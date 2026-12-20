@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({ options: vi.fn(), get: vi.fn(), scans: vi.fn(), update: vi.fn() }));
 const tx = vi.hoisted(() => ({ name: "tx" }));
@@ -26,9 +26,15 @@ const change = (body: unknown) => PATCH(new Request(`http://localhost:3000/api/e
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("APP_BASE_URL", "https://dashboard.example.com");
+  vi.stubEnv("AUTH_TRUSTED_ORIGINS", "");
   fixture.get.mockResolvedValue(link);
   fixture.scans.mockResolvedValue([{ day: "2026-11-01", scans: 4 }, { day: "2026-11-02", scans: 9 }]);
   fixture.update.mockResolvedValue({ ...link, status: "paused" });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("one QR link", () => {
@@ -55,11 +61,23 @@ describe("changing a QR link", () => {
     const response = await change({ status: "paused", receptionistId: KITSILANO, label: "Counter" });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ link: { ...link, status: "paused" } });
-    expect(fixture.update).toHaveBeenCalledWith(tx, { businessId: "business", actorUserId: "owner", linkId: LINK, patch: { receptionistId: KITSILANO, label: "Counter", status: "paused" } });
+    expect(fixture.update).toHaveBeenCalledWith(tx, { businessId: "business", actorUserId: "owner", linkId: LINK, patch: { receptionistId: KITSILANO, label: "Counter", status: "paused" }, ownHosts: ["dashboard.example.com", "localhost"] });
     expect(fixture.options).toHaveBeenCalledWith({ minimumRole: "business_admin" });
   });
 
-  it.each([null, {}, { status: "deleted" }, { receptionistId: "kitsilano" }, { code: "newcode" }])("refuses %j before opening a transaction", async (body) => {
+  it("points an external link at another web address, which may not be on the dashboard's own host names", async () => {
+    expect((await change({ externalUrl: "example.com/winter" })).status).toBe(200);
+    expect(fixture.update).toHaveBeenCalledWith(tx, { businessId: "business", actorUserId: "owner", linkId: LINK, patch: { externalUrl: "example.com/winter" }, ownHosts: ["dashboard.example.com", "localhost"] });
+  });
+
+  it("passes on the domain's 400 for the other kind of link's field", async () => {
+    fixture.update.mockRejectedValue(Object.assign(new Error("This QR link opens a receptionist's page. Change its receptionist, or make a new external link for a web address."), { status: 400, code: "invalid_body" }));
+    const response = await change({ externalUrl: "https://example.com/" });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "invalid_body" });
+  });
+
+  it.each([null, {}, { status: "deleted" }, { receptionistId: "kitsilano" }, { code: "newcode" }, { receptionistId: KITSILANO, externalUrl: "https://example.com/" }, { externalUrl: null }])("refuses %j before opening a transaction", async (body) => {
     expect((await change(body)).status).toBe(400);
     expect(fixture.options).not.toHaveBeenCalled();
   });

@@ -88,6 +88,8 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
 vi.mock("@lobbystack/jobs", async (original) => ({ ...(await original<typeof import("@lobbystack/jobs")>()), renewVoicePresenceGateway: vi.fn(async () => undefined), updateVoicePresence: vi.fn(async () => undefined) }));
 vi.mock("openai", () => ({ default: class { live = { sessions: { hangup: mocks.hangup } }; } }));
 
+import { snapshotForReceptionist } from "@lobbystack/domain";
+
 import { parseAttachRequest } from "./liveAttachRequest";
 import { createLiveCallHandler, liveDrainTimeoutMs, providerSeconds, RELEASE_ATTACH_LOCK, RENEW_ATTACH_LOCK } from "./liveCalls";
 
@@ -198,6 +200,18 @@ describe("createLiveCallHandler", () => {
     // An attach that names none answers as the default receptionist.
     await handler.handle(attachRequest({ sessionId: "live_default", businessId: "biz_1", callId: "call_2", channel: "voice" }), response());
     expect(mocks.snapshot).toHaveBeenLastCalledWith(expect.anything(), { businessId: "biz_1", receptionistId: undefined });
+  });
+
+  it("cuts the view with the paused or archived listing the call came for, as the admin's does", async () => {
+    vi.stubEnv("LIVE_PROTOTYPE_ENABLED", "true");
+    vi.stubEnv("INTERNAL_SERVICE_TOKEN", "token");
+    vi.stubEnv("OPENAI_API_KEY", "sk-test");
+    const frontDeskId = "00000000-0000-4000-8000-0000000000a1";
+    const sold = "00000000-0000-4000-8000-0000000000dd";
+    mocks.snapshot.mockResolvedValue({ businessId: "biz_1", greeting: "Hi", receptionist: { id: frontDeskId, name: "Front desk", description: "", isDefault: true } });
+    const handler = createLiveCallHandler({ domain: { db: {} as never } });
+    await handler.handle(attachRequest({ sessionId: "live_sold", businessId: "biz_1", callId: "call_1", channel: "voice", receptionistId: frontDeskId, cameFromReceptionistId: sold }), response());
+    expect(mocks.snapshot).toHaveBeenLastCalledWith(expect.anything(), { businessId: "biz_1", receptionistId: frontDeskId, cameFromReceptionistId: sold });
   });
 
   // The visitor's package emails count on the counters a website chat counts (infoPackageGate.ts).
@@ -845,8 +859,11 @@ describe("recording a test call's opening", () => {
     vi.stubEnv("OPENAI_API_KEY", "sk-test");
     mocks.recordGreeting.mockClear();
     mocks.businessSnapshot.mockReset().mockResolvedValue(business);
+    // The receptionist's own view the opening is recorded from, or the default's.
+    mocks.snapshot.mockReset().mockImplementation(async (_domain: unknown, input: { receptionistId?: string }) => snapshotForReceptionist(business as never, input.receptionistId));
     return { store, handler: createLiveCallHandler({ domain: { db: {} as never }, ...(store ? { greetingRecordings: store } : {}) }) };
   }
+  afterEach(() => { mocks.snapshot.mockReset(); });
 
   it("starts recording the chosen receptionist's opening and answers at once", async () => {
     const { store, handler } = setUp();
@@ -877,7 +894,7 @@ describe("recording a test call's opening", () => {
     await withoutRedis.handle(greetingRequest({ businessId }), noRedis);
     expect(noRedis.end).toHaveBeenCalledWith(JSON.stringify({ recording: false }));
     const missing = response();
-    mocks.businessSnapshot.mockResolvedValueOnce(null);
+    mocks.snapshot.mockResolvedValueOnce(null);
     await handler.handle(greetingRequest({ businessId }), missing);
     expect(missing.end).toHaveBeenCalledWith(JSON.stringify({ recording: false }));
     expect(mocks.recordGreeting).not.toHaveBeenCalled();
@@ -1559,6 +1576,14 @@ describe("parseAttachRequest", () => {
     expect(parseAttachRequest(JSON.stringify({ ...call, receptionistId: kitsilano }))).toEqual({ ...call, receptionistId: kitsilano });
     expect(parseAttachRequest(JSON.stringify({ ...call, receptionistId: "kitsilano" }))).toEqual(call);
     expect(parseAttachRequest(JSON.stringify({ ...call, receptionistId: 7 }))).toEqual(call);
+  });
+
+  it("keeps the listing a call came for only when it is an id", () => {
+    const call = { sessionId: "live_1", businessId: "biz_1", callId: "call_1", channel: "voice" };
+    const sold = "00000000-0000-4000-8000-0000000000dd";
+    expect(parseAttachRequest(JSON.stringify({ ...call, cameFromReceptionistId: sold }))).toEqual({ ...call, cameFromReceptionistId: sold });
+    expect(parseAttachRequest(JSON.stringify({ ...call, cameFromReceptionistId: "sold-listing" }))).toEqual(call);
+    expect(parseAttachRequest(JSON.stringify({ ...call, cameFromReceptionistId: null }))).toEqual(call);
   });
 
   it("keeps a website call's links only for a call from the website chat that asked for them", () => {

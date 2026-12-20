@@ -4,7 +4,8 @@
     "titleNoCity": "{{name}} · {{category}}",
     "titleNoCategory": "{{name}} · {{city}}",
     "description": "Radno vreme, usluge i kontakt podaci za {{name}}.",
-    "receptionistTitle": "{{receptionist}} · {{title}}"
+    "receptionistTitle": "{{receptionist}} · {{title}}",
+    "receptionistTitleAt": "{{receptionist}}, {{street}} · {{title}}"
   },
   "preview": {
     "banner": "Ova stranica nije objavljena. Vidi je samo Vaš tim.",
@@ -54,6 +55,30 @@
     "talkLoading": "Priprema poziva…"
   },
   "details": "Radno vreme, usluge i lokacija",
+  "detailsWithListing": "Detalji oglasa, radno vreme, usluge i lokacija",
+  "listing": {
+    "title": "Detalji oglasa",
+    "status": "Status",
+    "price": "Tražena cena",
+    "bedrooms": "Spavaće sobe",
+    "bathrooms": "Kupatila",
+    "livingArea": "Stambena površina",
+    "yearBuilt": "Godina izgradnje",
+    "listingId": "MLS® broj",
+    "squareFeet": "{{area}} kv. stopa",
+    "squareMeters": "{{area}} m²",
+    "statuses": {
+      "coming_soon": "Uskoro u prodaji",
+      "active": "Na prodaju",
+      "active_under_contract": "Pod ugovorom",
+      "pending": "Prodaja u toku",
+      "closed": "Prodato",
+      "hold": "Na čekanju",
+      "withdrawn": "Povučeno sa tržišta",
+      "expired": "Više nije na prodaju",
+      "canceled": "Više nije na prodaju"
+    }
+  },
   "hours": {
     "title": "Radno vreme",
     "today": "Danas",
@@ -75,7 +100,8 @@
     "title": "Lokacija i kontakt",
     "contactTitle": "Kontakt",
     "openInMaps": "Otvori u Mapama",
-    "map": "Mapa: {{address}}"
+    "map": "Mapa: {{address}}",
+    "unit": "Jedinica {{unit}}"
   },
   "footer": {
     "disclosure": "Na pozive i poruke za {{name}} odgovara AI recepcioner.",
@@ -87,7 +113,7 @@
   "receptionists": {
     "label": "Razgovarate sa",
     "choose": "Izaberite s kim razgovarate",
-    "search": "Pretražite po imenu ili temi",
+    "search": "Pretražite po imenu, mestu ili temi",
     "noMatches": "Nema rezultata.",
     "current": "Sada"
   },

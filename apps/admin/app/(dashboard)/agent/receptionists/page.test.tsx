@@ -52,6 +52,8 @@ function row(id: string, name: string, values: Partial<ReceptionistRow> = {}): R
     phoneNumbers: 0,
     widgetKeys: 0,
     entryLinks: 0,
+    location: null,
+    hours: null,
     ...values,
   };
 }
@@ -95,6 +97,7 @@ function fakeApi(options: { current?: ReceptionistRow[]; archived?: Receptionist
         pageSize,
         counts: { active: current.filter((item) => item.status === "active").length, paused: current.filter((item) => item.status === "paused").length, archived: archived.length },
         allowance,
+        businessPageAddress: { countryCode: "CA", published: true },
       });
     }
     if (call.method === "POST" && call.path === "/api/receptionists") return Response.json({ receptionist: { ...(call.body as object), id: "00000000-0000-4000-8000-0000000000b1" } }, { status: 201 });

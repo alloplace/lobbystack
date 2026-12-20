@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, operatorNotificationDeliveries, operatorNotificationPreferences, outboxMessages, transcripts, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, operatorNotificationDeliveries, operatorNotificationPreferences, outboxMessages, receptionistLocations, receptionistProfiles, transcripts, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { DASHBOARD_TEST_CALL_WIDGET_ID, PROSPECT_DEMO_WIDGET_ID } from "@lobbystack/shared";
 
 import { loadCallTranscriptEmail, queueCallTranscriptEmailsInTransaction, saveCallTranscriptSettingsInTransaction, type CallTranscriptSettings } from "./callTranscriptEmails";
@@ -193,6 +193,43 @@ describe.skipIf(!testUrl)("emails after a call against PostgreSQL under worker R
       await tx.update(businesses).set({ translationLocale: null }).where(eq(businesses.id, fixture.businessId));
       const off = await fixture.email(fixture.admin.userId);
       expect("email" in off && off.email.turns?.some((turn) => "translation" in turn)).toBe(false);
+    });
+  });
+
+  it("say which receptionist answered, with the street and city of its own location, when the business has several or it has one", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      await fixture.queue();
+      const answered = async () => {
+        const sent = await fixture.email(fixture.owner.userId);
+        return "email" in sent ? sent.email.receptionist : sent.skip;
+      };
+      // One receptionist with no location of its own: no line, as before.
+      expect(await answered()).toBeUndefined();
+
+      await asOwner(tx);
+      const [frontDesk] = await tx.select({ id: receptionistProfiles.id, name: receptionistProfiles.name }).from(receptionistProfiles).where(and(eq(receptionistProfiles.businessId, fixture.businessId), eq(receptionistProfiles.isDefault, true)));
+      await tx.insert(receptionistLocations).values({ receptionistId: frontDesk!.id, businessId: fixture.businessId, unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: "Two bedrooms on the 15th floor." });
+      // The street and city, never the unit, the postal code or the summary.
+      expect(await answered()).toEqual({ name: frontDesk!.name, place: "100 Sample Street, Vancouver" });
+
+      // With a second receptionist the line names who answered, with no place when it has no location.
+      await asOwner(tx);
+      await tx.delete(receptionistLocations).where(eq(receptionistLocations.receptionistId, frontDesk!.id));
+      const [harbour] = await tx.insert(receptionistProfiles).values({ businessId: fixture.businessId, name: "Harbour desk", isDefault: false, handle: "harbour", greeting: "Hello", tone: "warm", bookingPolicy: "", transferMode: "none" }).returning({ id: receptionistProfiles.id });
+      expect(await answered()).toEqual({ name: frontDesk!.name, place: null });
+      await asOwner(tx);
+      await tx.update(calls).set({ receptionistId: harbour!.id }).where(eq(calls.id, fixture.callId));
+      await tx.insert(receptionistLocations).values({ receptionistId: harbour!.id, businessId: fixture.businessId, city: "Vancouver", countryCode: "CA" });
+      expect(await answered()).toEqual({ name: "Harbour desk", place: "Vancouver" });
+
+      // Archived since: the business has one receptionist again, as the call's page counts them, but this one has a location.
+      await asOwner(tx);
+      await tx.update(receptionistProfiles).set({ archivedAt: new Date() }).where(eq(receptionistProfiles.id, harbour!.id));
+      expect(await answered()).toEqual({ name: "Harbour desk", place: "Vancouver" });
+      await asOwner(tx);
+      await tx.delete(receptionistLocations).where(eq(receptionistLocations.receptionistId, harbour!.id));
+      expect(await answered()).toBeUndefined();
     });
   });
 

@@ -11,7 +11,8 @@ export type CallEmailCopy = {
   subject: { transcript: string; summary: string; testTranscript: string; testSummary: string };
   who: { visitor: string; unknown: string };
   heading: { named: (name: string) => string; visitor: string; unknown: string; test: string };
-  labels: { when: string; length: string; caller: string; call: string; summary: string };
+  /** `receptionist` labels the one that answered, shown when the business has several or it has its own location. */
+  labels: { when: string; length: string; caller: string; call: string; summary: string; receptionist: string };
   channels: Record<CallTranscriptEmail["channel"], string>;
   notGiven: string;
   button: string;
@@ -43,7 +44,7 @@ export const CALL_EMAIL_COPY: Record<InterfaceLocale, CallEmailCopy> = {
     subject: { transcript: "Call transcript", summary: "Call summary", testTranscript: "Test call transcript", testSummary: "Test call summary" },
     who: { visitor: "website visitor", unknown: "unknown caller" },
     heading: { named: (name) => `Call with ${name}`, visitor: "Website call with a visitor", unknown: "Call from an unknown caller", test: "Test call from the dashboard" },
-    labels: { when: "When", length: "Length", caller: "Caller", call: "Call", summary: "Summary" },
+    labels: { when: "When", length: "Length", caller: "Caller", call: "Call", summary: "Summary", receptionist: "Receptionist" },
     channels: { phone: "Phone call", website: "Website call", test: "Dashboard test call" },
     notGiven: "Not given",
     button: "Open the call",
@@ -83,7 +84,7 @@ export const CALL_EMAIL_COPY: Record<InterfaceLocale, CallEmailCopy> = {
     subject: { transcript: "Transcription d'appel", summary: "Résumé d'appel", testTranscript: "Transcription de l'appel test", testSummary: "Résumé de l'appel test" },
     who: { visitor: "visiteur du site web", unknown: "appelant inconnu" },
     heading: { named: (name) => `Appel avec ${name}`, visitor: "Appel d'un visiteur du site web", unknown: "Appel d'un appelant inconnu", test: "Appel test depuis le tableau de bord" },
-    labels: { when: "Date", length: "Durée", caller: "Appelant", call: "Appel", summary: "Résumé" },
+    labels: { when: "Date", length: "Durée", caller: "Appelant", call: "Appel", summary: "Résumé", receptionist: "Réceptionniste" },
     channels: { phone: "Appel téléphonique", website: "Appel depuis le site web", test: "Appel test du tableau de bord" },
     notGiven: "Non indiqué",
     button: "Ouvrir l'appel",
@@ -123,7 +124,7 @@ export const CALL_EMAIL_COPY: Record<InterfaceLocale, CallEmailCopy> = {
     subject: { transcript: "Transcripción de llamada", summary: "Resumen de llamada", testTranscript: "Transcripción de la llamada de prueba", testSummary: "Resumen de la llamada de prueba" },
     who: { visitor: "visitante del sitio web", unknown: "cliente sin identificar" },
     heading: { named: (name) => `Llamada con ${name}`, visitor: "Llamada de un visitante del sitio web", unknown: "Llamada de un cliente sin identificar", test: "Llamada de prueba desde el panel" },
-    labels: { when: "Fecha", length: "Duración", caller: "Cliente", call: "Llamada", summary: "Resumen" },
+    labels: { when: "Fecha", length: "Duración", caller: "Cliente", call: "Llamada", summary: "Resumen", receptionist: "Recepcionista" },
     channels: { phone: "Llamada telefónica", website: "Llamada desde el sitio web", test: "Llamada de prueba del panel" },
     notGiven: "No indicado",
     button: "Abrir la llamada",
@@ -163,7 +164,7 @@ export const CALL_EMAIL_COPY: Record<InterfaceLocale, CallEmailCopy> = {
     subject: { transcript: "Transkript poziva", summary: "Rezime poziva", testTranscript: "Transkript probnog poziva", testSummary: "Rezime probnog poziva" },
     who: { visitor: "posetilac sajta", unknown: "nepoznat pozivalac" },
     heading: { named: (name) => `Poziv: ${name}`, visitor: "Poziv posetioca sajta", unknown: "Poziv nepoznatog pozivaoca", test: "Probni poziv iz kontrolne table" },
-    labels: { when: "Vreme", length: "Trajanje", caller: "Pozivalac", call: "Poziv", summary: "Rezime" },
+    labels: { when: "Vreme", length: "Trajanje", caller: "Pozivalac", call: "Poziv", summary: "Rezime", receptionist: "Recepcioner" },
     channels: { phone: "Telefonski poziv", website: "Poziv sa sajta", test: "Probni poziv iz kontrolne table" },
     notGiven: "Nije navedeno",
     button: "Otvori poziv",

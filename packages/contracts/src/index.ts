@@ -128,6 +128,12 @@ const transferPolicySchema = z.object({
   mode: z.enum(["never", "always", "on_request", "on_urgent", "during_business_hours"]),
   transferNumber: z.string().optional(),
 });
+// An opening window in local minutes from midnight: the business's, or a receptionist's own.
+const hoursWindowSchema = z.object({
+  dayOfWeek: z.number().int().min(0).max(6),
+  openMinutes: z.number().int().min(0).max(1440),
+  closeMinutes: z.number().int().min(0).max(1440),
+});
 // Who may use an entry or document: "chosen" ones name the receptionists, not archived, they are for.
 const audienceFields = {
   audience: z.enum(["everyone", "chosen"]).optional(),
@@ -158,6 +164,43 @@ const snapshotInfoPackageSchema = z.object({
   /** False: a website chat only emails it. Missing, from a snapshot before migration 0173: it may show the link. */
   chatLink: z.boolean().optional(),
 });
+
+// An address in the business page's shape (PublicProfileAddress in @lobbystack/shared).
+const snapshotAddressSchema = z.object({
+  line1: z.string().nullable(),
+  line2: z.string().nullable(),
+  city: z.string().nullable(),
+  region: z.string().nullable(),
+  postalCode: z.string().nullable(),
+  countryCode: z.string().nullable(),
+});
+
+// A listing's typed details (SnapshotListingDetails in @lobbystack/shared,
+// whose LISTING_STANDARD_STATUSES and LIVING_AREA_UNITS these repeat): only
+// the ones set, a price with its currency and an area with its units.
+const snapshotListingDetailsSchema = z.object({
+  listPrice: z.number().positive().optional(),
+  listPriceCurrency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  standardStatus: z.enum(["coming_soon", "active", "active_under_contract", "pending", "closed", "hold", "withdrawn", "expired", "canceled"]).optional(),
+  bedroomsTotal: z.number().int().min(0).optional(),
+  bathroomsTotalInteger: z.number().int().min(0).optional(),
+  livingArea: z.number().positive().optional(),
+  livingAreaUnits: z.enum(["square_feet", "square_meters"]).optional(),
+  yearBuilt: z.number().int().optional(),
+  listingId: z.string().optional(),
+});
+
+// Where a receptionist is (SnapshotLocation in @lobbystack/shared): its own location carries a summary and its listing details;
+// a cut view's borrowed business page address is marked fromBusiness.
+const snapshotLocationSchema = z.object({
+  address: snapshotAddressSchema,
+  summary: z.string().max(2_000).optional(),
+  listing: snapshotListingDetailsSchema.optional(),
+  fromBusiness: z.literal(true).optional(),
+});
+
+/** How many archived receptionists a stored snapshot keeps to name, newest first (archivedReceptionists). */
+export const MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT = 100;
 
 export const snapshotSchema = z.object({
   businessId: z.guid(),
@@ -193,11 +236,7 @@ export const snapshotSchema = z.object({
     verificationMode: z.enum(["phone_match_and_facts", "otp_required", "passcode_required", "operator_only"]),
   }).optional(),
   transferPolicy: transferPolicySchema,
-  hours: z.array(z.object({
-    dayOfWeek: z.number().int().min(0).max(6),
-    openMinutes: z.number().int().min(0).max(1440),
-    closeMinutes: z.number().int().min(0).max(1440),
-  })),
+  hours: z.array(hoursWindowSchema),
   closures: z.array(z.object({
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime(),
@@ -240,6 +279,8 @@ export const snapshotSchema = z.object({
     snippetIds: z.array(z.string()),
     surveyId: z.guid().optional(),
     infoPackageIds: z.array(z.guid()).max(10).optional(),
+    location: snapshotLocationSchema.optional(),
+    hours: z.array(hoursWindowSchema).optional(),
   })).optional(),
   extraKnowledgeSnippets: z.array(knowledgeSnippetSchema).optional(),
   knowledgeDocuments: z.array(z.object({
@@ -250,8 +291,17 @@ export const snapshotSchema = z.object({
     ...audienceFields,
   })).optional(),
   publicPageUrl: z.string().optional(),
+  // Locations: a stored snapshot carries the business page's address while it is published, and a cut view where its receptionist is.
+  businessAddress: snapshotAddressSchema.optional(),
+  location: snapshotLocationSchema.optional(),
+  // Listings (receptionistsAreListings): a cut view marks itself and names the inactive listing someone came from; a stored snapshot keeps the archived ones to name.
+  listing: z.boolean().optional(),
+  // Hours per receptionist: a cut view marks hours that are its receptionist's own.
+  ownHours: z.boolean().optional(),
+  inactiveListing: z.object({ name: z.string(), place: z.string().optional() }).optional(),
+  archivedReceptionists: z.array(z.object({ id: z.guid(), name: z.string(), place: z.string().optional() })).max(MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT).optional(),
   receptionist: z.object({ id: z.guid(), name: z.string(), description: z.string(), isDefault: z.boolean() }).optional(),
-  otherReceptionists: z.array(z.object({ name: z.string(), description: z.string(), pageUrl: z.string().optional() })).optional(),
+  otherReceptionists: z.array(z.object({ name: z.string(), description: z.string(), pageUrl: z.string().optional(), place: z.string().optional() })).optional(),
   moreReceptionists: z.number().int().nonnegative().optional(),
   // Surveys: a stored snapshot carries each running survey once, and a cut view the one its receptionist runs.
   surveys: z.array(snapshotSurveySchema).optional(),

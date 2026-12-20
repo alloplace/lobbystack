@@ -15,9 +15,9 @@ export function receptionistChoice(fields: Named<ReceptionistChoice>): Reception
   return { description: "", handle: null, isDefault: false, status: "active", listed: true, sortOrder: 0, locale: null, knowledgeScope: "all", ...fields };
 }
 
-/** A row of the Receptionists page, with no entry points unless the test names some. */
+/** A row of the Receptionists page, with no entry points, location or own hours unless the test names some. */
 export function receptionistListItem(fields: Named<ReceptionistListItem>): ReceptionistListItem {
-  return { ...receptionistChoice(fields), archivedAt: null, createdAt: SAVED_AT, updatedAt: SAVED_AT, phoneNumbers: 0, widgetKeys: 0, entryLinks: 0, ...fields };
+  return { ...receptionistChoice(fields), archivedAt: null, createdAt: SAVED_AT, updatedAt: SAVED_AT, phoneNumbers: 0, widgetKeys: 0, entryLinks: 0, location: null, hours: null, ...fields };
 }
 
 /** The first page of the Receptionists page's list, counted from its rows. */

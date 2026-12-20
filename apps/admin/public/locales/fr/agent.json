@@ -477,11 +477,11 @@
     "title": "Modifications de rendez-vous",
     "allowCancel": {
       "label": "Autoriser les annulations IA",
-      "hint": "Permettre a la receptionniste d'annuler un rendez-vous a venir verifie."
+      "hint": "Permettre à la réceptionniste d'annuler un rendez-vous à venir vérifié."
     },
     "allowReschedule": {
-      "label": "Autoriser les deplacements IA",
-      "hint": "Permettre a la receptionniste de deplacer un rendez-vous verifie apres verification des disponibilites."
+      "label": "Autoriser les déplacements IA",
+      "hint": "Permettre à la réceptionniste de déplacer un rendez-vous vérifié après vérification des disponibilités."
     },
     "verification": {
       "label": "Vérification de l'appelant",
@@ -541,6 +541,7 @@
   "hours": {
     "title": "Heures d'ouverture",
     "description": "L'agent propose des rendez-vous seulement pendant ces heures.",
+    "sharedDescription": "L'agent propose des rendez-vous seulement pendant ces heures. Un agent IA qui a ses propres heures, définies sur la page Agents IA, utilise les siennes.",
     "generated": "Nous avons rempli ces heures à partir de votre site web et de vos documents. Vérifiez-les.",
     "empty": "Ajoutez vos heures pour que l'agent puisse réserver des rendez-vous.",
     "closed": "Fermé",
@@ -562,14 +563,14 @@
   },
   "receptionists": {
     "shared": {
-      "title": "Communs à toutes les réceptionnistes",
+      "title": "Communs à tous les agents IA",
       "description": "Le résumé de l'entreprise, ce que les appelants entendent sur l'IA et l'enregistrement, la langue et le fuseau horaire de l'entreprise, les heures d'ouverture et les règles de rendez-vous."
     },
     "own": {
-      "title": "Propres à chaque réceptionniste",
-      "description": "Son message d'accueil, sa langue, son numéro de transfert et la prise de rendez-vous. Choisissez la réceptionniste à modifier."
+      "title": "Propres à chaque agent IA",
+      "description": "Son message d'accueil, sa langue, son numéro de transfert et la prise de rendez-vous. Choisissez l'agent IA à modifier."
     },
-    "picker": "Réceptionniste",
+    "picker": "Agent IA",
     "businessLanguage": {
       "label": "Langue de l'entreprise",
       "hint": "La réceptionniste par défaut la parle, comme chaque réceptionniste sans langue propre. Les appels passent à la langue de l'appelant s'il en parle une autre, et les résumés d'appel y sont écrits."
@@ -577,7 +578,7 @@
     "language": {
       "label": "Langue",
       "hint": "Ses appels commencent dans cette langue, puis passent à celle de l'appelant s'il en parle une autre.",
-      "defaultHint": "La réceptionniste par défaut parle la langue de l'entreprise, définie dans les paramètres communs ci-dessus.",
+      "defaultHint": "L'agent IA par défaut parle la langue de l'entreprise, définie plus bas, dans Communs à tous les agents IA.",
       "business": "Langue de l'entreprise ({{language}})"
     }
   }

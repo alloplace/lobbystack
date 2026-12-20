@@ -35,6 +35,43 @@ describe("hours", () => {
   });
 });
 
+describe("hours get", () => {
+  it("shows the business's week day by day, a day without hours as closed, and the week itself with --json", async () => {
+    const api = fakeApi({ "GET /api/v1/business": { body: { data: { id: BUSINESS, hours: week } } } });
+    const shown = await runCli(["hours", "get"], { fetch: api.fetch });
+    expect(shown.code).toBe(exitCodes.ok);
+    expect(shown.out).toMatch(/monday\s+09:00-17:00/);
+    expect(shown.out).toMatch(/wednesday\s+closed/);
+    expect(shown.out).toMatch(/saturday\s+10:00-14:00/);
+    expect(JSON.parse((await runCli(["hours", "get", "--json"], { fetch: api.fetch })).out)).toEqual(week);
+  });
+});
+
+// docs/features/public-profile-and-qr.md#point-a-code-at-another-website
+describe("qr-links", () => {
+  const linkId = "7c1d2e3f-4a51-4b62-8c73-9d84e5f6a7b8";
+  const menu = { id: linkId, kind: "external", label: "Menu", status: "active", receptionist_id: null, external_url: "https://example.org/menu", url: "https://app.example.com/q/abc123", scans_last_30_days: 4 };
+
+  it("makes a QR link to a web address on another website, changes its address and lists it", async () => {
+    const api = fakeApi({
+      "POST /api/v1/qr-links": { status: 201, body: { data: menu } },
+      [`PATCH /api/v1/qr-links/${linkId}`]: (request) => ({ body: { data: { ...menu, ...(request.body as object) } } }),
+      "GET /api/v1/qr-links": { body: { data: [menu], next_cursor: null, has_more: false } },
+    });
+    const made = await runCli(["qr-links", "create", "--external-url", "https://example.org/menu", "--label", "Menu"], { fetch: api.fetch });
+    expect(made).toMatchObject({ code: exitCodes.ok, out: expect.stringContaining("Made https://app.example.com/q/abc123. Print its QR code from Settings > QR code.") });
+    expect(api.sent[0]).toMatchObject({ method: "POST", path: "/api/v1/qr-links", body: { external_url: "https://example.org/menu", label: "Menu" } });
+
+    expect((await runCli(["qr-links", "update", linkId, "--external-url", "https://example.org/menu-2"], { fetch: api.fetch })).code).toBe(exitCodes.ok);
+    expect(api.sent[1]).toMatchObject({ method: "PATCH", path: `/api/v1/qr-links/${linkId}`, body: { external_url: "https://example.org/menu-2" } });
+
+    const listed = await runCli(["qr-links", "list"], { fetch: api.fetch });
+    expect(listed.code).toBe(exitCodes.ok);
+    expect(listed.out).toContain("https://example.org/menu");
+    expect(listed.out).toMatch(/Menu\s+active/);
+  });
+});
+
 describe("business use", () => {
   it("checks the key can act on the business, then saves it in the profile", async () => {
     const dir = await tempDir();
@@ -743,6 +780,103 @@ describe("surveys", () => {
     const kept = await runCli(["surveys", "remove", surveyId], { fetch: api.fetch });
     expect(kept.code).not.toBe(exitCodes.ok);
     expect(kept.err).toBe("A published survey is archived, not deleted, so its responses are kept.");
+  });
+});
+
+describe("receptionist locations", () => {
+  const receptionistId = "7c1e0c52-6f0b-4a56-9d0e-2f5b8a1c3d4e";
+  const location = { unit_number: "1504", street_number: "100", street_name: "Sample Street", city: "Vancouver", state_or_province: "BC", postal_code: "V6C 0A1", country_code: "CA", summary: "Two bedrooms on the 15th floor.", updated_at: "2026-12-16T08:00:00.000Z" };
+
+  it("shows a receptionist's location with its address on one line", async () => {
+    const api = fakeApi({ [`GET /api/v1/receptionists/${receptionistId}/location`]: { body: { data: location } } });
+    const result = await runCli(["receptionists", "location", receptionistId], { fetch: api.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(result.out).toMatch(/Address:\s+100 Sample Street, Unit 1504, Vancouver, BC V6C 0A1, CA/);
+    expect(result.out).toMatch(/About this location:\s+Two bedrooms on the 15th floor\./);
+    const missing = fakeApi({ [`GET /api/v1/receptionists/${receptionistId}/location`]: { status: 404, body: { error: { code: "not_found", message: "This receptionist has no location of its own: it gives the business page's address while the page is published." } } } });
+    expect(await runCli(["receptionists", "location", receptionistId], { fetch: missing.fetch })).toMatchObject({ code: exitCodes.invalid, err: expect.stringContaining("no location of its own") });
+  });
+
+  it("changes the fields named, takes About this location from a file, and clears a field with null", async () => {
+    const dir = await tempDir();
+    try {
+      const file = join(dir.path, "about.txt");
+      await writeFile(file, "Two bedrooms.\n\nParking under the building.\n");
+      const api = fakeApi({ [`PATCH /api/v1/receptionists/${receptionistId}/location`]: (request) => ({ body: { data: { ...location, ...(request.body as object) } } }) });
+      const result = await runCli(["receptionists", "set-location", receptionistId, "--street-name", "Sample Street", "--unit-number", "null", "--postal-code", "v6c0a1", "--summary-file", file], { fetch: api.fetch });
+      expect(result.code).toBe(exitCodes.ok);
+      expect(api.sent[0]).toMatchObject({ method: "PATCH", body: { street_name: "Sample Street", unit_number: null, postal_code: "v6c0a1", summary: "Two bedrooms.\n\nParking under the building.\n" } });
+      expect(result.out).toMatch(/Address:\s+100 Sample Street, Vancouver, BC v6c0a1, CA/);
+    } finally {
+      await dir.remove();
+    }
+  });
+
+  it("sets a listing's details by flag, numbers as numbers, and shows those that are set", async () => {
+    const api = fakeApi({ [`PATCH /api/v1/receptionists/${receptionistId}/location`]: (request) => ({ body: { data: { ...location, ...(request.body as object) } } }) });
+    const result = await runCli(["receptionists", "set-location", receptionistId, "--list-price", "1250000", "--list-price-currency", "CAD", "--standard-status", "active", "--bedrooms-total", "2", "--living-area", "812.5", "--living-area-units", "square_feet", "--listing-id", "R0000001"], { fetch: api.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(api.sent[0]).toMatchObject({ method: "PATCH", body: { list_price: 1_250_000, list_price_currency: "CAD", standard_status: "active", bedrooms_total: 2, living_area: 812.5, living_area_units: "square_feet", listing_id: "R0000001" } });
+    expect(result.out).toMatch(/Status:\s+active\n/);
+    expect(result.out).toMatch(/Asking price:\s+CAD 1,250,000\n/);
+    expect(result.out).toMatch(/Bedrooms:\s+2\n/);
+    expect(result.out).toMatch(/Living area:\s+812\.5 square feet\n/);
+    expect(result.out).toMatch(/Listing number:\s+R0000001\n/);
+    expect(result.out).not.toMatch(/Bathrooms|Year built/);
+  });
+
+  it("removes a location and says what the receptionist gives instead", async () => {
+    const api = fakeApi({ [`DELETE /api/v1/receptionists/${receptionistId}/location`]: { body: { data: { id: receptionistId, deleted: true } } } });
+    const result = await runCli(["receptionists", "remove-location", receptionistId], { fetch: api.fetch });
+    expect(result).toMatchObject({ code: exitCodes.ok, out: `Removed the location of ${receptionistId}, if it had one. Without one it gives the business page's address while the page is published, and where receptionists are listings, none.` });
+    expect(api.sent[0]).toMatchObject({ method: "DELETE", path: `/api/v1/receptionists/${receptionistId}/location` });
+  });
+});
+
+describe("receptionist opening hours", () => {
+  const receptionistId = "7c1e0c52-6f0b-4a56-9d0e-2f5b8a1c3d4e";
+  const path = `/api/v1/receptionists/${receptionistId}/hours`;
+
+  it("shows the week a receptionist answers by, and says whether it's its own", async () => {
+    const own = fakeApi({ [`GET ${path}`]: { body: { data: { own: true, hours: [{ day: "saturday", open: "10:00", close: "14:00" }] } } } });
+    const result = await runCli(["receptionists", "hours", receptionistId], { fetch: own.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(result.out).toMatch(/^Its own opening hours\.\n/);
+    expect(result.out).toMatch(/saturday\s+10:00-14:00/);
+    expect(result.out).toMatch(/monday\s+closed/);
+    const business = fakeApi({ [`GET ${path}`]: { body: { data: { own: false, hours: week } } } });
+    expect((await runCli(["receptionists", "hours", receptionistId], { fetch: business.fetch })).out).toMatch(/^The business's opening hours: it has none of its own\.\n/);
+    expect(JSON.parse((await runCli(["receptionists", "hours", receptionistId, "--json"], { fetch: business.fetch })).out)).toEqual({ own: false, hours: week });
+    expect((await runCli(["receptionists", "hours", "front-desk"], { fetch: business.fetch })).code).toBe(exitCodes.invalid);
+  });
+
+  it("changes only the days named, starting from the week it answers by, and sends the whole week", async () => {
+    const api = fakeApi({
+      [`GET ${path}`]: { body: { data: { own: false, hours: week } } },
+      [`PATCH ${path}`]: (request) => ({ body: { data: { own: true, hours: (request.body as { hours: unknown }).hours } } }),
+    });
+    const result = await runCli(["receptionists", "set-hours", receptionistId, "--monday", "closed", "--tuesday", "closed", "--sunday", "12:00-16:00"], { fetch: api.fetch });
+    expect(result.code).toBe(exitCodes.ok);
+    expect(api.sent[1]).toMatchObject({ method: "PATCH", path, body: { hours: [
+      { day: "sunday", open: "12:00", close: "16:00" },
+      { day: "saturday", open: "10:00", close: "14:00" },
+    ] } });
+    expect(result.out).toMatch(/^Its own opening hours\.\n/);
+    expect(result.out).toMatch(/sunday\s+12:00-16:00/);
+    // Every day closed isn't a week of its own: the business's hours come back with remove-hours.
+    const closed = await runCli(["receptionists", "set-hours", receptionistId, "--monday", "closed", "--tuesday", "closed", "--saturday", "closed"], { fetch: api.fetch });
+    expect(closed).toMatchObject({ code: exitCodes.invalid, err: expect.stringContaining(`lobbystack receptionists remove-hours ${receptionistId}`) });
+    expect(api.sent.filter((request) => request.method === "PATCH")).toHaveLength(1);
+    expect((await runCli(["receptionists", "set-hours", receptionistId, "--monday", "9-5"], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+    expect((await runCli(["receptionists", "set-hours", receptionistId], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+    expect((await runCli(["receptionists", "set-hours", "--monday", "09:00-17:00"], { fetch: api.fetch })).code).toBe(exitCodes.invalid);
+  });
+
+  it("gives a receptionist the business's hours again", async () => {
+    const api = fakeApi({ [`DELETE ${path}`]: { body: { data: { id: receptionistId, deleted: true } } } });
+    const result = await runCli(["receptionists", "remove-hours", receptionistId], { fetch: api.fetch });
+    expect(result).toMatchObject({ code: exitCodes.ok, out: `Removed the opening hours of ${receptionistId}. It answers by the business's hours again.` });
+    expect(api.sent[0]).toMatchObject({ method: "DELETE", path });
   });
 });
 

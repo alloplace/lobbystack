@@ -1,18 +1,18 @@
 # The QR code screen in the AlloPlace app
 
-Print signs and download QR codes that open your business page, make a link for each sign to count its scans and, with several receptionists, choose who answers each one.
+Print signs and download QR codes that open your business page or a page on another website, make a link for each sign to count its scans and, with several receptionists, choose who answers each one.
 
-- Where to find it: Sidebar > Manage > Settings > QR code
+- Where to find it: Sidebar > Manage > QR codes
 - Who can use it: Everyone on the team can open **QR code**, copy addresses, print signs and download codes. Only owners and admins can make, edit, pause and resume links.
 - Address: https://ca.alloplace.com/settings/qrcode
 
-Also known as: QR, QR sign, printable sign, poster, door sign, table sign, scan code, scan count, download QR code, QR link, tracking link, flyer.
+Also known as: QR, QR sign, printable sign, poster, door sign, table sign, scan code, scan count, download QR code, QR link, tracking link, flyer, external link, website link, URL, menu link, redirect.
 
 ## What the QR code screen is for
 
 A QR code opens your business page when someone points their phone's camera at it. This screen makes printable signs with the code, in a few designs and sizes, and lets you download the code alone for your own designs, such as flyers or menus.
 
-Your business page has a code of its own, but its scans aren't counted. For each sign you put up, such as one on the front door and one on the counter, make a link instead: each link has its own short address and code, and counts its scans, so you can see which sign people use.
+Your business page has a code of its own, but its scans aren't counted. For each sign you put up, such as one on the front door and one on the counter, make a link instead: each link has its own short address and code, and counts its scans, so you can see which sign people use. A link can also open a page on another website, such as your menu, your reviews or a booking page: make it with **New external link**. Its code holds a short address on this dashboard's domain, which counts each scan, then sends the visitor on to that page.
 
 When the business has several AI agents, each link names the receptionist that answers: its code opens the page of that receptionist, so visitors reach the right one for that place.
 
@@ -21,16 +21,20 @@ Codes open your public profile, so publish it on the **Public profile** screen b
 ## What you see on the QR code screen
 
 - **Your public profile isn't published yet**: A notice shown while your business page isn't published. Anyone who scans a code sees a page-not-found message until it is. Owners and admins get a link to publish it, **Publish it in Public profile**, and everyone else sees a note that an owner or admin can publish it in **Public profile**.
-- **Your QR codes**: The table of codes. The first row, **Business page**, is the code of the page itself, marked **Not counted**. It's left out while you search, go past the first page or filter to a receptionist other than the default one. Below it is a row for each link, newest first, with its label, a **Paused** badge when it's paused, its short address under **Opens**, and its scans in the last 30 days under **Scans, 30 days**, with a small chart. Select a row to show its sign below the table. Before the first link, the table says **No links yet.**, and it says **No links match.** when a search or filter finds none. A line under the table sums up what each row's menu does and what a paused link opens.
-- **Answered by**: A column shown when the business has several AI agents, with the receptionist each code is for. When another receptionist stands in, a line under the name says who answers for now, and a receptionist that was archived shows as **Archived receptionist**.
-- **New link**: Opens the form for a new link. Only owners and admins see it.
+- **Your QR codes**: The table of codes. The first row, **Business page**, is the code of the page itself, marked **Not counted**. It's left out while you search, go past the first page or filter to a receptionist other than the default one. Below it is a row for each link, newest first, with its label, a **Paused** badge when it's paused, the web address an external link opens under its label, its short address under **Opens**, and its scans in the last 30 days under **Scans, 30 days**, with a small chart. Select a row to show its sign below the table. Before the first link, the table says **No links yet.**, and it says **No links match.** when a search or filter finds none. A line under the table sums up what each row's menu does and what a paused link opens.
+- **Answered by**: A column shown when the business has several AI agents, with the receptionist each code is for. When another receptionist stands in, a line under the name says who answers for now, and a receptionist that was archived shows as **Archived receptionist**. An external link shows **Another website**.
 
 ## What you see on the QR code screen (continued)
 
-- **Search and Receptionist filter**: The search box shows once the business has more than 10 links, or while the list is filtered, and finds links by label or by the code at the end of their address. With several AI agents, the **Receptionist** filter shows only the links of one receptionist, or **All receptionists**.
+- **New link**: Opens the form for a new link to your page. Only owners and admins see it.
+- **New external link**: Beside **New link**: opens the form for a link to a page on another website. Only owners and admins see it.
+- **Search and Receptionist filter**: The search box shows once the business has more than 10 links, or while the list is filtered, and finds links by label, by the code at the end of their address or by the web address an external link opens. With several AI agents, the **Receptionist** filter shows only the links of one receptionist, or **All receptionists**.
 - **More options**: The menu at the end of each row. Everyone can select **Copy address**. Owners and admins also see **Edit** and **Pause** or **Resume** on a link's row.
 - **Pages**: Below the table, when there are more than 10 links: how many show out of the total, and buttons for the previous and next page.
-- **Sign**: The card below the table, titled **Business page sign** or after the chosen link. It shows the address the code opens, with **Open page**, or **Preview** while your page isn't published. For a paused link, or one whose receptionist is paused or archived, a note under the address says what opens instead. Then come the sign's settings, a preview of the printed sheet and the buttons to print and download.
+- **Sign**: The card below the table, titled **Business page sign** or after the chosen link. It shows the address the code opens, with **Open page**, or **Preview** while your page isn't published. For a paused link, or one whose receptionist is paused or archived, a note under the address says what opens instead. For an external link, a note says each scan is counted, then goes on to its web address, which **Open page** opens. Then come the sign's settings, a preview of the printed sheet and the buttons to print and download.
+
+## What you see on the QR code screen (continued)
+
 - **Scans per day**: Under a link's sign, a chart of its scans on each of the last 30 days, with the total and the busiest day. The business page's sign shows a note instead, because its scans aren't counted.
 
 ## New link and Edit link, on the QR code screen
@@ -41,13 +45,20 @@ The form that opens from **New link**, or from **Edit** in a link's menu.
 - **Answered by**: Shown when the business has several AI agents. Scans open the page of the receptionist you pick, and while it's paused, the default receptionist answers. It starts with the receptionist the table is filtered to, or the default one.
 - **Address**: The link's short address, which its code holds. It's made for you when you create the link and never changes, so signs you've printed keep working after you edit the link.
 
+## New external link and Edit external link, on the QR code screen
+
+The form that opens from **New external link**, or from **Edit** in an external link's menu. It gives a label to a web address on another website.
+
+- **Label** (Required): A name for the link, as on a link to your page: only your team sees it. Up to 80 characters.
+- **Address** (Required): The web address the code opens, such as `https://example.com/menu`. It must start with `https://`, which is added when you leave it out, be on a public website rather than an IP address or a private name such as `localhost`, hold no user name or password, and be up to 2,000 characters. An address on this dashboard's own domain is refused: use **New link** for your own pages. The code itself holds the link's short address, which never changes, so you can change this address later and the signs you've printed follow it.
+
 ## Sign, on the QR code screen
 
 The sign's settings, in the card below the table. Nothing here is saved: choose them each time you print or download.
 
 - **Link**: Which code the sign holds: **Business page**, one of the links on the table's current page, as searched and filtered, or the link already chosen. It shows when there's a link to choose, and selecting a row in the table chooses it too.
 - **Template**: The sign's design: **Signal**, a yellow sign, **Front desk**, white, which uses less toner, or **Night**, black, for dim rooms. **Signal** is chosen to start with.
-- **Message**: The words printed on the sign, up to 80 characters: the headline on **Signal** and **Night**, and the line under your business name on **Front desk**, where the name is the headline. Press Enter to start a new line. It starts with a short invitation to ask a question, which names the receptionist on a link to another receptionist than the default one. It follows the sign's **Language** until you type, and starts over when you choose another code.
+- **Message**: The words printed on the sign, up to 80 characters: the headline on **Signal** and **Night**, and the line under your business name on **Front desk**, where the name is the headline. Press Enter to start a new line. It starts with a short invitation to ask a question, which names the receptionist on a link to another receptionist than the default one, and its street when that receptionist has a location of its own. On an external link's sign it starts with an invitation to find out more online. It follows the sign's **Language** until you type, and starts over when you choose another code.
 - **Size**: How big each sign is and how many fit on one A4 sheet: **Full page · A4** for 1, **Half page · A5** for 2, **Quarter page · A6** for 4 or **Cards · A7** for 8. Each choice says how big its code is and from about how far it scans. **Full page · A4** is chosen to start with.
 
 ## Sign, on the QR code screen (continued)
@@ -57,7 +68,7 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 
 ## How to print a sign for your business page, on the QR code screen
 
-1. Open **Settings** in the sidebar and select the **QR code** tab.
+1. Open **QR codes** in the sidebar.
 2. In the sign card, choose a **Template**, change the **Message** if you like and choose a **Size**.
 3. Choose what goes **Inside the code** and the sign's **Language**.
 4. Select **Print**. In the print window, print at actual size (100%), not Fit to page, on A4 paper.
@@ -70,6 +81,14 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 3. With several AI agents, choose who answers in **Answered by**.
 4. Select **Create link**. The new link's sign shows below the table.
 5. Print the sign, or download its code.
+
+## How to make a link to another website, on the QR code screen
+
+1. Select **New external link**.
+2. Enter a **Label**, such as `Menu` or where the sign will hang.
+3. Enter the page's **Address**, such as `https://example.com/menu`.
+4. Select **Create link**. The new link's sign shows below the table, and **Open page** opens the web address so you can check it.
+5. Print the sign, or download its code. Each scan is counted before the visitor goes on to the page.
 
 ## How to download a code for your own design, on the QR code screen
 
@@ -88,6 +107,12 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 2. Change the **Label** or, with several AI agents, **Answered by**.
 3. Select **Save**. The code stays the same, so signs you've printed keep working.
 
+## How to change the web address of an external link, on the QR code screen
+
+1. Open **More options** at the end of the external link's row and select **Edit**.
+2. Change the **Address**.
+3. Select **Save**. Signs you've printed open the new address from now on.
+
 ## How to pause or resume a link, on the QR code screen
 
 1. Open **More options** at the end of the link's row and select **Pause**.
@@ -101,16 +126,17 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 
 ## Good to know about the QR code screen
 
-- Links can't be deleted, so a code you've printed keeps opening a page as long as your business page is published. A business can keep up to 1,000 links. When it has that many, change a paused one instead of making a new one.
+- Links can't be deleted, so a code you've printed keeps opening a page as long as your business page is published. A business can keep up to 1,000 links. When it has that many, change a paused one of the same kind instead of making a new one: a link to a receptionist's page stays one, and so does an external link.
 - Scans are counted for each day and kept for 13 months. Days follow UTC time, which can differ from your own. Scans only count while your business page is published.
 - Checking a link with **Open page** isn't counted as a scan, because it opens the page directly. Opening the link's own address any other way, such as from a copied address, counts like a scan.
 - A paused link opens your business page. With several AI agents, a link whose receptionist is paused or archived opens your page answered by the default receptionist.
+- An external link stays one: its **Edit** changes its label and web address, not who answers. To open one of your own pages instead, make a new link with **New link**. While an external link is paused, its sign opens your business page, like any paused link.
 - While your business page isn't published, a link's code says the QR code doesn't open a page, and the business page's code says the page doesn't exist.
-- Each sign prints your business name, your message, the code, a line inviting people to scan, the code's address and, at the bottom, **Answered by** with the app's name. The line reads **Scan to chat with us** when your page has a chat, naming the receptionist on a link to another receptionist than the default one, and **Scan to visit our page** when it doesn't.
-- For the best results, print at actual size (100%), not Fit to page, on A4 paper. Matte paper scans best. For a PDF, choose Save as PDF in the print window.
 
 ## Good to know about the QR code screen (continued)
 
+- Each sign prints your business name, your message, the code, a line inviting people to scan, the code's address and, at the bottom, **Answered by** with the app's name. The line reads **Scan to chat with us** when your page has a chat, naming the receptionist on a link to another receptionist than the default one, and **Scan to visit our page** when it doesn't. An external link's sign reads **Scan with your phone's camera** and ends with **QR code by** and the app's name, since no receptionist answers on the other website.
+- For the best results, print at actual size (100%), not Fit to page, on A4 paper. Matte paper scans best. For a PDF, choose Save as PDF in the print window.
 - When a link opens a receptionist that asks a survey, the survey's results say which link each response came from, under **QR sign**, by the link's label. That covers chats and browser calls started on the page the code opened, not phone calls.
 - Nothing about a sign is saved. Print it or download its code once it looks right.
 
@@ -130,9 +156,17 @@ Links can't be deleted, so a business can keep up to 1,000. Edit a paused link t
 
 Wait a moment and select **Create link** again.
 
-## Why don't I see New link, Edit or Pause? (QR code screen)
+## Why don't I see New link, New external link, Edit or Pause? (QR code screen)
 
 Only owners and admins can make and change links. Everyone on the team can copy addresses, print signs and download codes.
+
+## It says "Use an address that starts with https://." What can I do? (QR code screen)
+
+External links only open secure addresses. Most websites have one: type `https://` instead of `http://` at the start. If the page has no secure address, a QR link can't open it.
+
+## It says "That address is on this dashboard." What do I do? (QR code screen)
+
+External links open other websites. To make a code for your business page or a receptionist's page, use **New link** instead.
 
 ## Why aren't the scans of my business page sign counted? (QR code screen)
 

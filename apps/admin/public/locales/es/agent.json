@@ -541,6 +541,7 @@
   "hours": {
     "title": "Horario de atención",
     "description": "El agente ofrece citas solo dentro de este horario.",
+    "sharedDescription": "El agente ofrece citas solo dentro de este horario. Un agente de IA con horario propio, definido en la página Agentes de IA, usa el suyo.",
     "generated": "Completamos este horario a partir de su sitio web y sus documentos. Revíselo.",
     "empty": "Agregue su horario para que el agente pueda reservar citas.",
     "closed": "Cerrado",
@@ -562,14 +563,14 @@
   },
   "receptionists": {
     "shared": {
-      "title": "Comunes a todas las recepcionistas",
+      "title": "Comunes a todos los agentes de IA",
       "description": "El resumen del negocio, lo que oye quien llama sobre la IA y la grabación, el idioma y la zona horaria del negocio, el horario y las reglas para las citas."
     },
     "own": {
-      "title": "Propios de cada recepcionista",
-      "description": "Su saludo, idioma, número de transferencia y reservas. Elija la recepcionista que quiere cambiar."
+      "title": "Propios de cada agente de IA",
+      "description": "Su saludo, idioma, número de transferencia y reservas. Elija el agente de IA que quiere cambiar."
     },
-    "picker": "Recepcionista",
+    "picker": "Agente de IA",
     "businessLanguage": {
       "label": "Idioma del negocio",
       "hint": "Lo habla la recepcionista predeterminada y cada recepcionista sin un idioma propio. Las llamadas cambian al idioma de la persona que llama si habla otro, y los resúmenes de llamadas se escriben en él."
@@ -577,7 +578,7 @@
     "language": {
       "label": "Idioma",
       "hint": "Sus llamadas empiezan en este idioma y cambian al de la persona que llama si habla otro.",
-      "defaultHint": "La recepcionista predeterminada habla el idioma del negocio, que se define en los ajustes comunes de arriba.",
+      "defaultHint": "El agente de IA predeterminado habla el idioma del negocio, que se define más abajo, en Comunes a todos los agentes de IA.",
       "business": "Idioma del negocio ({{language}})"
     }
   }

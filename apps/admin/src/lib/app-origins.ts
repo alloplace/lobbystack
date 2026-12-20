@@ -1,3 +1,5 @@
+import { hostnamesOf } from "@lobbystack/shared";
+
 /**
  * The app's configured origins: APP_BASE_URL first, then any `extraKeys`, then
  * the comma-separated AUTH_TRUSTED_ORIGINS. The request's own URL and Host are
@@ -23,4 +25,14 @@ export function configuredAppOrigins(environment: Readonly<Record<string, string
     else if (keepPatterns) origins.add(trimmed);
   }
   return [...origins];
+}
+
+/**
+ * The host names this deployment answers on, which an external QR link may
+ * not open (readExternalLinkUrl in @lobbystack/shared), so that no link leads
+ * back here: the configured origins and this request's own. Refusing one name
+ * too many does no harm, so the request's host may join them here.
+ */
+export function ownHostnames(request: Request, environment: Readonly<Record<string, string | undefined>> = process.env): string[] {
+  return hostnamesOf([...configuredAppOrigins(environment), new URL(request.url).origin]);
 }

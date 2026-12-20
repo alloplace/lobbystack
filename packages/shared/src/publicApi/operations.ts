@@ -76,19 +76,11 @@ import {
   apiPhoneNumberUpdateSchema,
   apiPublicProfileSchema,
   apiPublicProfileUpdateSchema,
-  apiQrLinkCreateSchema,
   apiUnansweredQuestionAnswerSchema,
   apiUnansweredQuestionDismissedSchema,
   apiUnansweredQuestionSchema,
   apiWebsiteRuleCreateSchema,
   apiWebsiteRuleSchema,
-  apiQrLinkDetailSchema,
-  apiQrLinkSchema,
-  apiQrLinkUpdateSchema,
-  apiReceptionistCreateSchema,
-  apiReceptionistProfileSchema,
-  apiReceptionistProfileUpdateSchema,
-  apiReceptionistReorderSchema,
   apiReceptionistSchema,
   apiReceptionistUpdateSchema,
   apiRuleCreateSchema,
@@ -117,6 +109,10 @@ import {
   apiWidgetKeyUpdateSchema,
 } from "./schemas";
 import { apiStarterIndustrySchema, apiStarterKnowledgeApplySchema, apiStarterKnowledgeRemovedSchema, apiStarterKnowledgeSchema, apiStarterKnowledgeUpgradeCreateSchema, apiStarterKnowledgeUpgradeSchema } from "./starterKnowledgeSchemas";
+import { apiReceptionistLocationSchema, apiReceptionistLocationUpdateSchema } from "./locationSchemas";
+import { apiReceptionistHoursSchema, apiReceptionistHoursUpdateSchema } from "./receptionistHoursSchemas";
+import { apiReceptionistCreateSchema, apiReceptionistProfileSchema, apiReceptionistProfileUpdateSchema, apiReceptionistReorderSchema } from "./receptionistSchemas";
+import { apiQrLinkCreateSchema, apiQrLinkDetailSchema, apiQrLinkSchema, apiQrLinkUpdateSchema } from "./qrLinkSchemas";
 import { apiInfoPackageDetailSchema, apiInfoPackageEmailSchema, apiInfoPackageSchema, apiInfoPackageSendSchema } from "./packageSchemas";
 import { apiSurveyCreateSchema, apiSurveyDetailSchema, apiSurveyPublishSchema, apiSurveyResponseSchema, apiSurveySchema, apiSurveyUpdateSchema } from "./surveySchemas";
 import { apiBillingTopUpCreateSchema, apiBillingTopUpSchema, apiTopUpCheckoutCreateSchema, apiTopUpCheckoutSchema } from "./topUpSchemas";
@@ -191,18 +187,24 @@ export const apiOperations = {
   updateReceptionist: { method: "PATCH", path: "/receptionist", tag: "Receptionist", summary: "Update the receptionist settings", description: "Changes the fields sent and leaves the rest: the default receptionist's, or another's with receptionist_id. summary, recording_notice and appointment_change_policy are the business's, so they change for every receptionist. Calls and chats pick up the change once the business snapshot refreshes. The business default caller language is locale on PATCH /business; another receptionist's is locale on PATCH /receptionists/{receptionist_id}.", scope: "business:write", params: [{ name: "receptionist_id", in: "query", description: "The receptionist whose settings these are, from GET /receptionists. Left out, the default receptionist's.", schema: { type: "string", format: "uuid" } }], request: "ReceptionistUpdate", response: "Receptionist", status: 200 },
   listReceptionists: { method: "GET", path: "/receptionists", tag: "Receptionist", summary: "List receptionists", description: "The business's receptionists, the default one first, then in the business's order, all in one page: those that aren't archived, or the archived ones with archived=true. Each says how many numbers, widget keys and QR links open it.", scope: "business:read", list: true, params: [{ name: "archived", in: "query", description: "true lists the archived receptionists instead.", schema: { type: "boolean" } }], response: "ReceptionistProfile", status: 200 },
   getReceptionistProfile: { method: "GET", path: "/receptionists/{receptionist_id}", tag: "Receptionist", summary: "Get a receptionist", description: "Archived receptionists too.", scope: "business:read", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
-  createReceptionist: { method: "POST", path: "/receptionists", tag: "Receptionist", summary: "Add a receptionist", description: "Adds an active receptionist with the default receptionist's greeting, instructions and booking, or those of copy_from_id. It goes last in the order, or into name order while the receptionists go by name. A 409 plan_limit_reached when the plan's active receptionists are all in use, which a plan with more fixes, and a 409 conflict when the business already keeps the deployment's most or the page address is taken.", scope: "business:write", idempotent: true, request: "ReceptionistCreate", response: "ReceptionistProfile", status: 201 },
+  createReceptionist: { method: "POST", path: "/receptionists", tag: "Receptionist", summary: "Add a receptionist", description: "Adds an active receptionist with the default receptionist's greeting, instructions and booking, or those of copy_from_id. It goes last in the order, or into name order while the receptionists go by name. A 409 plan_limit_reached when the plan's active receptionists are all in use, which a plan with more fixes, and a 409 conflict when the business already keeps the deployment's most or the page address is taken. Send location to give it its own address in the same request; where receptionists are listings, a listing needs one, and a body without it is a 400 naming location.street_name.", scope: "business:write", idempotent: true, request: "ReceptionistCreate", response: "ReceptionistProfile", status: 201 },
   updateReceptionistProfile: { method: "PATCH", path: "/receptionists/{receptionist_id}", tag: "Receptionist", summary: "Update a receptionist", description: "Changes its name, what it helps with, page address, language, knowledge or listing. Values it already has change nothing. Restore an archived receptionist before changing it.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], request: "ReceptionistProfileUpdate", response: "ReceptionistProfile", status: 200 },
   pauseReceptionist: { method: "POST", path: "/receptionists/{receptionist_id}/pause", tag: "Receptionist", summary: "Pause a receptionist", description: "Its numbers, widget keys and QR links answer as the default receptionist until it's resumed. The default receptionist can't be paused. Pausing a paused one changes nothing.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
   resumeReceptionist: { method: "POST", path: "/receptionists/{receptionist_id}/resume", tag: "Receptionist", summary: "Resume a receptionist", description: "It answers its numbers, widget keys and QR links again. A 409 plan_limit_reached when the plan's active receptionists are all in use.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
   archiveReceptionist: { method: "POST", path: "/receptionists/{receptionist_id}/archive", tag: "Receptionist", summary: "Archive a receptionist", description: "It leaves the list, and its numbers, widget keys and QR links answer as the default receptionist; its calls, chats and questions keep it. The default receptionist can't be archived. Archiving an archived one changes nothing.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
   restoreReceptionist: { method: "POST", path: "/receptionists/{receptionist_id}/restore", tag: "Receptionist", summary: "Restore a receptionist", description: "Brings an archived receptionist back, last in the order. It comes back paused when the plan's active receptionists are all in use, and with a numbered page address when another took its own. Restoring one that isn't archived changes nothing.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
-  makeDefaultReceptionist: { method: "POST", path: "/receptionists/{receptionist_id}/make-default", tag: "Receptionist", summary: "Make a receptionist the default", description: "It answers the business page and whatever names no receptionist, in the business's language, from every knowledge entry. The previous default keeps its numbers, widget keys and links. A paused receptionist can't be the default.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
+  makeDefaultReceptionist: { method: "POST", path: "/receptionists/{receptionist_id}/make-default", tag: "Receptionist", summary: "Make a receptionist the default", description: "It answers the business page and whatever names no receptionist, in the business's language, from every knowledge entry; where receptionists are listings it keeps the knowledge it had. The previous default keeps its numbers, widget keys and links. A paused receptionist can't be the default.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistProfile", status: 200 },
+  getReceptionistLocation: { method: "GET", path: "/receptionists/{receptionist_id}/location", tag: "Receptionist", summary: "Get a receptionist's location", description: "Its address and About this location, which its calls and chats read before any knowledge, its page shows and its QR signs name. A 404 not_found when it has none: it then gives the business page's address while the page is published, except where receptionists are listings, where a listing without one gives no address. Archived receptionists too.", scope: "business:read", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistLocation", status: 200 },
+  updateReceptionistLocation: { method: "PATCH", path: "/receptionists/{receptionist_id}/location", tag: "Receptionist", summary: "Set a receptionist's location", description: "Gives the receptionist a location, or changes the fields sent and keeps the rest; an empty string or null removes a field. A new location without country_code takes the business page's country, and is a 400 when the page has none. A location needs a street, a city or a postal code, and a unit or street number only with its street; in Canada and the United States the province or state is a two-letter code and the postal code is in the country's form. About this location is up to 2,000 characters and about 1,000 tokens. Each refusal is a 400 naming the field in details. Values it already has change nothing. An archived receptionist is a 409: restore it first. Calls and chats pick up the change once the business snapshot refreshes.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], request: "ReceptionistLocationUpdate", response: "ReceptionistLocation", status: 200 },
+  deleteReceptionistLocation: { method: "DELETE", path: "/receptionists/{receptionist_id}/location", tag: "Receptionist", summary: "Remove a receptionist's location", description: "Its calls, chats and page then give the business page's address while the page is published, as before it had one. Removing a location it doesn't have changes nothing. Where receptionists are listings, a listing keeps its address: removing one it has is a 409 conflict whose details name street_name with the code listing_address. An archived receptionist is a 409.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "Deleted", status: 200 },
+  getReceptionistHours: { method: "GET", path: "/receptionists/{receptionist_id}/hours", tag: "Receptionist", summary: "Get a receptionist's opening hours", description: "The week its calls and chats give, its page shows and bookings from its calls and chats must fit: its own when own is true, else the business's. Archived receptionists too.", scope: "business:read", params: [idParam("receptionist_id", "receptionist")], response: "ReceptionistHours", status: 200 },
+  replaceReceptionistHours: { method: "PATCH", path: "/receptionists/{receptionist_id}/hours", tag: "Receptionist", summary: "Set a receptionist's opening hours", description: "Gives the receptionist a week of its own, replacing any it had, such as a store open on Saturdays when the office isn't. Its calls and chats then give these hours, its page shows them, and bookings from its calls and chats must fit them; dashboard and API bookings keep the business's. Windows that overlap, more than four on a day or a close before the open are a 400 naming hours in details. The default receptionist keeps the business's hours: a 409. An archived receptionist is a 409: restore it first. The same week again changes nothing. Calls and chats pick up the change once the business snapshot refreshes.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], request: "ReceptionistHoursUpdate", response: "ReceptionistHours", status: 200 },
+  deleteReceptionistHours: { method: "DELETE", path: "/receptionists/{receptionist_id}/hours", tag: "Receptionist", summary: "Remove a receptionist's opening hours", description: "It then keeps the business's hours, as before it had its own. Removing hours it doesn't have changes nothing. An archived receptionist is a 409.", scope: "business:write", params: [idParam("receptionist_id", "receptionist")], response: "Deleted", status: 200 },
   reorderReceptionists: { method: "POST", path: "/receptionists/reorder", tag: "Receptionist", summary: "Put the receptionists in order", description: "Send every receptionist that isn't archived once, in the new order, which pickers and the business page follow after the default receptionist. Returns them as GET /receptionists lists them.", scope: "business:write", list: true, request: "ReceptionistReorder", response: "ReceptionistProfile", status: 200 },
-  listQrLinks: { method: "GET", path: "/qr-links", tag: "QR links", summary: "List QR links", description: "The business's QR links, newest first, all in one page, each with its scans.", scope: "business:read", list: true, params: [{ name: "receptionist_id", in: "query", description: "Only the links that name this receptionist.", schema: { type: "string", format: "uuid" } }, { name: "status", in: "query", description: "active or paused.", schema: { type: "string", enum: ["active", "paused"] } }], response: "QrLink", status: 200 },
-  createQrLink: { method: "POST", path: "/qr-links", tag: "QR links", summary: "Make a QR link", description: "Makes a short link to a receptionist's page, for a printed sign. A 404 when the receptionist is unknown or archived; a paused one is fine, and its link opens the default receptionist until it resumes. A 409 once the business keeps 1,000 links.", scope: "business:write", idempotent: true, request: "QrLinkCreate", response: "QrLink", status: 201 },
+  listQrLinks: { method: "GET", path: "/qr-links", tag: "QR links", summary: "List QR links", description: "The business's QR links, newest first, all in one page, each with its scans.", scope: "business:read", list: true, params: [{ name: "receptionist_id", in: "query", description: "Only the links that name this receptionist, which leaves out external links.", schema: { type: "string", format: "uuid" } }, { name: "status", in: "query", description: "active or paused.", schema: { type: "string", enum: ["active", "paused"] } }], response: "QrLink", status: 200 },
+  createQrLink: { method: "POST", path: "/qr-links", tag: "QR links", summary: "Make a QR link", description: "Makes a short link, for a printed sign, to a receptionist's page or, with external_url, to a web address on another website; either way each scan is counted. A 404 when the receptionist is unknown or archived; a paused one is fine, and its link opens the default receptionist until it resumes. A 400 for a web address that isn't https, is on a private name or an IP address, or is on this dashboard's own domain. A 409 once the business keeps 1,000 links.", scope: "business:write", idempotent: true, request: "QrLinkCreate", response: "QrLink", status: 201 },
   getQrLink: { method: "GET", path: "/qr-links/{qr_link_id}", tag: "QR links", summary: "Get a QR link", description: "With its scans per day.", scope: "business:read", params: [idParam("qr_link_id", "QR link"), { name: "days", in: "query", description: "How many UTC days of scans, today included: 1 to 400. Scans are kept 13 months.", schema: { type: "integer", minimum: 1, maximum: 400, default: 30 } }], response: "QrLinkDetail", status: 200 },
-  updateQrLink: { method: "PATCH", path: "/qr-links/{qr_link_id}", tag: "QR links", summary: "Update a QR link", description: "Changes its receptionist, label or status. Its code never changes, so printed signs keep working. Values it already has change nothing.", scope: "business:write", params: [idParam("qr_link_id", "QR link")], request: "QrLinkUpdate", response: "QrLink", status: 200 },
+  updateQrLink: { method: "PATCH", path: "/qr-links/{qr_link_id}", tag: "QR links", summary: "Update a QR link", description: "Changes its label or status, and its receptionist or, for an external link, its web address; a link stays the kind it was made, so a 400 for the other one's field. Its code never changes, so printed signs keep working. Values it already has change nothing.", scope: "business:write", params: [idParam("qr_link_id", "QR link")], request: "QrLinkUpdate", response: "QrLink", status: 200 },
   listRules: { method: "GET", path: "/rules", tag: "Receptionist", summary: "List rules", description: "Every rule, active or not, in the order the receptionist reads them, all in one page. Calls follow the first 50 active rules.", scope: "business:read", list: true, response: "Rule", status: 200 },
   createRule: { method: "POST", path: "/rules", tag: "Receptionist", summary: "Add a rule", description: "Adds an instruction the receptionist follows, after the existing rules. A business can have up to 100 rules; one more is a 409.", scope: "business:write", idempotent: true, request: "RuleCreate", response: "Rule", status: 201 },
   updateRule: { method: "PATCH", path: "/rules/{rule_id}", tag: "Receptionist", summary: "Update a rule", description: "Changes the fields sent. Values the rule already has change nothing.", scope: "business:write", params: [idParam("rule_id", "rule")], request: "RuleUpdate", response: "Rule", status: 200 },
@@ -508,6 +510,10 @@ export const apiComponentSchemas = {
   ReceptionistCreate: apiReceptionistCreateSchema,
   ReceptionistProfileUpdate: apiReceptionistProfileUpdateSchema,
   ReceptionistReorder: apiReceptionistReorderSchema,
+  ReceptionistLocation: apiReceptionistLocationSchema,
+  ReceptionistLocationUpdate: apiReceptionistLocationUpdateSchema,
+  ReceptionistHours: apiReceptionistHoursSchema,
+  ReceptionistHoursUpdate: apiReceptionistHoursUpdateSchema,
   QrLink: apiQrLinkSchema,
   QrLinkDetail: apiQrLinkDetailSchema,
   QrLinkCreate: apiQrLinkCreateSchema,
@@ -600,12 +606,41 @@ function stripFormatPatterns(value: unknown): unknown {
   return Object.fromEntries(entries.map(([key, entry]) => [key, stripFormatPatterns(entry)]));
 }
 
+// zod defines a schema registered with a meta id, such as PlanDisplayText, in the $defs of each schema that uses it,
+// and points at it with #/$defs/<id>. Inside the OpenAPI document that pointer starts at the document's root, which
+// has no $defs, so the definitions move to components/schemas and their pointers follow. The MCP tools publish each
+// schema whole, where #/$defs resolves, so apiJsonSchemaFor keeps them.
+function withDefinitionsAsComponents(schemas: Record<string, Record<string, unknown>>): Record<string, Record<string, unknown>> {
+  const components: Record<string, Record<string, unknown>> = {};
+  const definitions: Record<string, Record<string, unknown>> = {};
+  for (const [name, schema] of Object.entries(schemas)) {
+    const { $defs, ...rest } = schema;
+    for (const [id, definition] of Object.entries(($defs ?? {}) as Record<string, unknown>)) {
+      const moved = pointDefinitionsAtComponents(definition) as Record<string, unknown>;
+      const existing = definitions[id] ?? (id in schemas ? pointDefinitionsAtComponents(schemas[id]) : undefined);
+      if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(moved)) throw new Error(`OpenAPI: ${name} defines ${id}, which another schema defines differently.`);
+      definitions[id] = moved;
+    }
+    components[name] = pointDefinitionsAtComponents(rest) as Record<string, unknown>;
+  }
+  return { ...components, ...definitions };
+}
+
+function pointDefinitionsAtComponents(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(pointDefinitionsAtComponents);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+    key,
+    key === "$ref" && typeof entry === "string" && entry.startsWith("#/$defs/") ? `#/components/schemas/${entry.slice("#/$defs/".length)}` : pointDefinitionsAtComponents(entry),
+  ]));
+}
+
 const errorResponse = (description: string) => ({ description, content: { "application/json": { schema: ref("Error") } } });
 
 /** The OpenAPI 3.1 document for /api/v1, generated from the zod schemas above, titled with the deployment's name. */
 export function buildOpenApiDocument(input: { serverUrl: string; appName?: string }): Record<string, unknown> {
   const inputs = new Set<string>((Object.values(apiOperations) as ApiOperation[]).flatMap((operation) => ("request" in operation ? [operation.request] : [])));
-  const schemas = Object.fromEntries(Object.entries(componentSchemas).map(([name, schema]) => [name, apiJsonSchemaFor(schema, inputs.has(name) ? "input" : "output")]));
+  const schemas = withDefinitionsAsComponents(Object.fromEntries(Object.entries(componentSchemas).map(([name, schema]) => [name, apiJsonSchemaFor(schema, inputs.has(name) ? "input" : "output")])));
   const paths: Record<string, Record<string, unknown>> = {};
   for (const [operationId, operation] of Object.entries(apiOperations) as Array<[string, ApiOperation]>) {
     const data = operation.list ? { type: "array", items: ref(operation.response) } : ref(operation.response);

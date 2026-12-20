@@ -4,7 +4,7 @@ import { InvalidWebhookSignatureError } from "openai";
 import type { LiveTransportIncomingWebhookEvent } from "openai/resources/webhooks";
 
 import { buildPhoneSessionConfig } from "@lobbystack/agent-core/live/session";
-import { finishLiveCall, getCachedBusinessSnapshot, recordAiTrace, snapshotForReceptionist, startLivePhoneCall } from "@lobbystack/domain";
+import { finishLiveCall, getCachedReceptionistSnapshot, phoneNumberOwnReceptionist, recordAiTrace, startLivePhoneCall } from "@lobbystack/domain";
 import { addToCallContext, logEvent, withCallContext } from "@lobbystack/telemetry/node";
 import { runAfterResponse } from "@/lib/after-response";
 import { getAppDatabase } from "@/lib/api-helpers";
@@ -13,7 +13,7 @@ import { reportServerError } from "@/lib/error-reporting";
 import { recordedGreetingFor, type RecordedGreeting } from "@/lib/live-greeting";
 import { attachWorkerToLiveSession, getLiveClient } from "@/lib/live-prototype";
 import { startCallSurveyResponse } from "@/lib/survey-response";
-import { envFlag, withLiveModelFallback } from "@lobbystack/shared";
+import { envFlag, receptionistsAreListings, withLiveModelFallback } from "@lobbystack/shared";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -209,8 +209,18 @@ async function acceptCall(client: LiveClient, sessionId: string, session: PhoneS
 // recording, since the caller is still hearing it ring.
 async function answerCall(client: LiveClient, input: { sessionId: string; businessId: string; from: string | undefined; to: string; timing: Timing; twilioCallSid?: string; receptionistId?: string }) {
   const domain = createWorkerDomainContext();
-  // The number's receptionist answers with its own view of the business's snapshot.
-  const loading = getCachedBusinessSnapshot(domain, { businessId: input.businessId }).then((stored) => (stored ? snapshotForReceptionist(stored, input.receptionistId) : null));
+  // Where receptionists are listings, the number's own listing, read beside the
+  // snapshot: the default answering for a paused or archived one names it. A
+  // call goes on without it when it can't be read.
+  const owning = receptionistsAreListings()
+    ? phoneNumberOwnReceptionist(domain, { businessId: input.businessId, e164: input.to }).catch((error: unknown) => {
+      logEvent("warn", "live.number_receptionist_unread", { errorType: error instanceof Error ? error.name : typeof error });
+      return null;
+    })
+    : Promise.resolve(null);
+  // The number's receptionist answers with its own view of the business's
+  // snapshot, read beside the number's own listing.
+  const loading = getCachedReceptionistSnapshot(domain, { businessId: input.businessId, receptionistId: input.receptionistId, cameFromReceptionistId: owning });
   // The call's record names the receptionist the caller hears: the snapshot's
   // view, which answers as the default for one paused a moment ago, before
   // the snapshot knew. Without a view, the number's receptionist.
@@ -258,7 +268,9 @@ async function answerCall(client: LiveClient, input: { sessionId: string; busine
   // top-ups may have grown. Its call may be under way, so it attaches as a resume:
   // the worker numbers turns after the saved ones and skips the greeting.
   const answeredBy = snapshot.receptionist?.id ?? input.receptionistId;
-  const attach = (options: { resume?: boolean; recordedGreeting?: RecordedGreeting; model?: string } = {}) => attachWorkerToLiveSession({ sessionId: input.sessionId, businessId: input.businessId, callId: call.callId, conversationId: call.conversationId, channel: "voice", ...(input.from ? { callerPhone: input.from } : {}), ...(call.maxDurationMs !== undefined ? { maxDurationMs: call.maxDurationMs } : {}), ...(answeredBy ? { receptionistId: answeredBy } : {}), ...options });
+  // The listing the view names, for the worker's agent to cut the same view; owning settled with the snapshot.
+  const cameFrom = snapshot.inactiveListing ? await owning : null;
+  const attach = (options: { resume?: boolean; recordedGreeting?: RecordedGreeting; model?: string } = {}) => attachWorkerToLiveSession({ sessionId: input.sessionId, businessId: input.businessId, callId: call.callId, conversationId: call.conversationId, channel: "voice", ...(input.from ? { callerPhone: input.from } : {}), ...(call.maxDurationMs !== undefined ? { maxDurationMs: call.maxDurationMs } : {}), ...(answeredBy ? { receptionistId: answeredBy } : {}), ...(cameFrom ? { cameFromReceptionistId: cameFrom } : {}), ...options });
   // A retried delivery. The first one may have died before accepting or before
   // the worker attached, so finish the job without touching the call record:
   // accepting an accepted session just fails, and attaching is idempotent.

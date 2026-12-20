@@ -6,7 +6,7 @@ import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ReceptionistUpgrade } from "@lobbystack/shared";
+import { NO_LISTING_DETAILS, type ReceptionistUpgrade } from "@lobbystack/shared";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const navigation = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn(), push: vi.fn() }));
@@ -22,7 +22,7 @@ vi.mock("./upgrade-plan-dialog-context", () => ({ useOpenUpgradePlanDialog: () =
 import agentEn from "../../public/locales/en/agent.json";
 import commonEn from "../../public/locales/en/common.json";
 import receptionistsEn from "../../public/locales/en/receptionists.json";
-import { LiveReceptionistsSurface, type ReceptionistAllowance, type ReceptionistRow } from "./live-receptionists-surface";
+import { LiveReceptionistsSurface, type BusinessPageAddress, type ReceptionistAllowance, type ReceptionistRow } from "./live-receptionists-surface";
 
 // The Receptionists page as owners, admins and viewers see it: the table
 // with its search, status filter and pages, the plan's allowance, adding and
@@ -40,7 +40,7 @@ const ID = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStar
 function row(n: number, name: string, values: Partial<ReceptionistRow> = {}): ReceptionistRow {
   return {
     id: ID(n), name, description: "", handle: name.toLowerCase().replace(/\s+/g, "-"), isDefault: false, status: "active", listed: true, sortOrder: n, locale: null, knowledgeScope: "audience",
-    archivedAt: null, createdAt: "2026-10-01T00:00:00.000Z", updatedAt: "2026-10-01T00:00:00.000Z", phoneNumbers: 0, widgetKeys: 0, entryLinks: 0,
+    archivedAt: null, createdAt: "2026-10-01T00:00:00.000Z", updatedAt: "2026-10-01T00:00:00.000Z", phoneNumbers: 0, widgetKeys: 0, entryLinks: 0, location: null, hours: null,
     ...values,
   };
 }
@@ -49,13 +49,14 @@ const FRONT_DESK = row(1, "Front desk", { isDefault: true, handle: null, knowled
 const SALES = row(2, "Sales", { description: "New bikes and test rides", entryLinks: 2 });
 const REPAIRS = row(3, "Repairs", { status: "paused", listed: false, locale: "fr" });
 const SHOP = [FRONT_DESK, SALES, REPAIRS];
+const SAMPLE_STREET = { unitNumber: "1504", streetNumber: "100", streetName: "Sample Street", city: "Vancouver", stateOrProvince: "BC", postalCode: "V6C 0A1", countryCode: "CA", summary: null, ...NO_LISTING_DETAILS, updatedAt: "2026-12-01T18:30:00.000Z" };
 
 // upgrade is "plan" unless the test says otherwise.
 type Plan = { limit: number; cap?: number; plan?: string; upgrade?: ReceptionistUpgrade };
 type Refusal = { status: number; body: Record<string, unknown> };
 const clients: QueryClient[] = [];
 
-async function setup({ rows = SHOP, role = "business_owner", plan = { limit: 5 } as Plan, refuse, failList = false, wait = "Front desk" }: { rows?: ReceptionistRow[]; role?: string; plan?: Plan; refuse?: Refusal; failList?: boolean; wait?: string | null } = {}) {
+async function setup({ rows = SHOP, role = "business_owner", plan = { limit: 5 } as Plan, refuse, failList = false, wait = "Front desk", pageAddress = { countryCode: "CA", published: true }, listings = false }: { rows?: ReceptionistRow[]; role?: string; plan?: Plan; refuse?: Refusal; failList?: boolean; wait?: string | null; pageAddress?: BusinessPageAddress; listings?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Acme Bikes", active: true, role, slug: "acme-bikes", defaultLocale: "en" }] });
@@ -87,9 +88,12 @@ async function setup({ rows = SHOP, role = "business_owner", plan = { limit: 5 }
         pageSize,
         counts: { active: current().filter((entry) => entry.status === "active").length, paused: current().filter((entry) => entry.status === "paused").length, archived: server.length - current().length },
         allowance: allowance(),
+        businessPageAddress: pageAddress,
       });
     }
     if (pathname === "/api/receptionists/choices") return Response.json({ receptionists: current() });
+    // The business: Monday to Friday, 9:00 to 17:00.
+    if (pathname === "/api/hours" && method === "GET") return Response.json({ timezone: "America/Vancouver", hoursSource: "operator", bookingMode: "instant", hours: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 540, closeMinutes: 1020 })) });
     if (pathname === "/api/receptionists" && method === "POST") {
       const added = row(server.length + 1, String(body.name), { description: String(body.description ?? ""), sortOrder: server.length + 1 });
       server = [...server, added];
@@ -122,7 +126,7 @@ async function setup({ rows = SHOP, role = "business_owner", plan = { limit: 5 }
     throw new Error(`Unexpected request: ${method} ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveReceptionistsSurface /></QueryClientProvider></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveReceptionistsSurface listings={listings} /></QueryClientProvider></I18nextProvider>);
   if (wait) await screen.findByText(wait, { selector: "span" });
   const requests = (method: string, path: string) => fetchMock.mock.calls
     .filter(([url, init]) => (init?.method ?? "GET") === method && new URL(url, "https://app.example.com").pathname === path)
@@ -173,6 +177,33 @@ describe("the receptionists table", () => {
     expect(within(repairs).getByText("Its page only")).toBeTruthy();
     expect(within(repairs).getByText("Français")).toBeTruthy();
     expect(screen.getByText("2 of 5 active receptionists on your plan")).toBeTruthy();
+  });
+
+  it("shows where each receptionist is: its own street and city, else the business page's address", async () => {
+    const postalOnly = { ...SAMPLE_STREET, unitNumber: null, streetNumber: null, streetName: null, city: null, stateOrProvince: null, postalCode: "V5K 1A1", summary: "By appointment." };
+    await setup({ rows: [FRONT_DESK, { ...SALES, location: SAMPLE_STREET }, { ...REPAIRS, location: postalOnly }] });
+    expect(screen.getByRole("columnheader", { name: "Location" })).toBeTruthy();
+    expect(within(rowOf("Sales")).getByText("100 Sample Street, Vancouver")).toBeTruthy();
+    expect(within(rowOf("Repairs")).getByText("V5K 1A1")).toBeTruthy();
+    expect(within(rowOf("Front desk")).getByText("Business page's address")).toBeTruthy();
+  });
+
+  it("says a receptionist without a location gives no address while the business page is private", async () => {
+    await setup({ pageAddress: { countryCode: "CA", published: false } });
+    expect(within(rowOf("Front desk")).getByText("No address")).toBeTruthy();
+  });
+
+  it("says a listing without a location of its own has no address, never the business page's", async () => {
+    await setup({ listings: true, rows: [FRONT_DESK, { ...SALES, location: SAMPLE_STREET }] });
+    expect(within(rowOf("Front desk")).getByText("No address")).toBeTruthy();
+    expect(within(rowOf("Sales")).getByText("100 Sample Street, Vancouver")).toBeTruthy();
+    expect(screen.queryByText("Business page's address")).toBeNull();
+  });
+
+  it("calls a listing's section Listing address in the form", async () => {
+    await setup({ listings: true });
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    expect(await screen.findByRole("group", { name: "Listing address (required)" })).toBeTruthy();
   });
 
   it("asks the server for a search and a status, and says when nothing matches", async () => {
@@ -262,6 +293,74 @@ describe("adding and changing receptionists", () => {
     expect(requests("POST", "/api/receptionists")[0]!.body).toMatchObject({ name: "Rentals", copyFromId: FRONT_DESK.id });
     await waitFor(() => expect(names()).toContain("Rentals"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("adds a receptionist with its location, in the business page's country", async () => {
+    const { requests } = await setup();
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), "Rentals");
+    await userEvent.type(within(dialog).getByLabelText("Street number"), "22");
+    await userEvent.type(within(dialog).getByLabelText("Street name"), "Other Road");
+    await userEvent.type(within(dialog).getByLabelText("City"), "Vancouver");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add receptionist" }));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Rentals added."));
+    expect(requests("POST", "/api/receptionists")[0]!.body).toMatchObject({
+      name: "Rentals",
+      location: { unitNumber: null, streetNumber: "22", streetName: "Other Road", city: "Vancouver", stateOrProvince: null, postalCode: null, countryCode: "CA", summary: null, ...NO_LISTING_DETAILS },
+    });
+  });
+
+  it("removes a receptionist's location when its fields are emptied, and sends nothing when it's untouched", async () => {
+    const { requests } = await setup({ rows: [FRONT_DESK, { ...SALES, location: SAMPLE_STREET }, REPAIRS] });
+    await choose("Sales", "Edit details");
+    let dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByLabelText("Street name") as HTMLInputElement).value).toBe("Sample Street");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(requests("PATCH", `/api/receptionists/${SALES.id}`)).toEqual([]);
+
+    await choose("Sales", "Edit details");
+    dialog = await screen.findByRole("dialog");
+    for (const name of ["Unit", "Street number", "Street name", "City", "Postal code"]) await userEvent.clear(within(dialog).getByLabelText(name));
+    await userEvent.selectOptions(within(dialog).getByLabelText("Province or state"), "");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(toasts.success).toHaveBeenLastCalledWith("Sales saved."));
+    expect(requests("PATCH", `/api/receptionists/${SALES.id}`).map((request) => request.body)).toEqual([{ location: null }]);
+    await waitFor(() => expect(within(rowOf("Sales")).getByText("Business page's address")).toBeTruthy());
+  });
+
+  it("gives a receptionist its own opening hours from the business's week, and the business's again", async () => {
+    const { requests } = await setup();
+    await choose("Sales", "Edit details");
+    let dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByText("Mon–Fri 09:00–17:00")).toBeTruthy());
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Its own hours" }));
+    await userEvent.click(within(dialog).getByRole("switch", { name: "Open on Saturday" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(toasts.success).toHaveBeenLastCalledWith("Sales saved."));
+    const weekdays = [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 540, closeMinutes: 1020 }));
+    expect(requests("PATCH", `/api/receptionists/${SALES.id}`).map((request) => request.body)).toEqual([{ hours: [...weekdays, { dayOfWeek: 6, openMinutes: 540, closeMinutes: 1020 }] }]);
+
+    await choose("Sales", "Edit details");
+    dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByRole("radio", { name: "Its own hours" }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(within(dialog).getByRole("radio", { name: /^Same as the business/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(requests("PATCH", `/api/receptionists/${SALES.id}`)).toHaveLength(2));
+    expect(requests("PATCH", `/api/receptionists/${SALES.id}`)[1]!.body).toEqual({ hours: null });
+  });
+
+  it("adds a receptionist with its own opening hours", async () => {
+    const { requests } = await setup();
+    await userEvent.click(screen.getByRole("button", { name: "Add receptionist" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), "Rentals");
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Its own hours" }));
+    for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday"]) await userEvent.click(within(dialog).getByRole("switch", { name: `Open on ${day}` }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add receptionist" }));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Rentals added."));
+    expect(requests("POST", "/api/receptionists")[0]!.body).toMatchObject({ name: "Rentals", hours: [{ dayOfWeek: 5, openMinutes: 540, closeMinutes: 1020 }] });
   });
 
   it("opens the form when another page sends the owner here with ?add=1", async () => {

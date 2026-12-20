@@ -8,10 +8,13 @@ import { interfaceLocales, type InterfaceLocale, type RuntimeLocale } from "./lo
 import { appointmentChangeVerificationModes, bookingModes, transferModes } from "./receptionist";
 import type { KnowledgeAudience, ReceptionistKnowledgeScope, ReceptionistStatus } from "./receptionists";
 import type { SnapshotInfoPackage } from "./infoPackages";
+import type { PublicProfileAddress } from "./publicProfile";
+import type { SnapshotLocation } from "./receptionistLocations";
 import type { SurveyDefinition } from "./surveys";
 import { WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
 export * from "./receptionists";
+export * from "./externalLinks";
 export * from "./surveys";
 export * from "./infoPackages";
 export { csvCell, csvDocument, type CsvCell } from "./csv";
@@ -152,6 +155,12 @@ export type SnapshotKnowledgeDocument = {
   receptionistIds?: Array<string>;
 };
 
+/** A listing that isn't taking questions now, by its name and where it is: its street and city, its city or its postal code. */
+export type InactiveListing = { name: string; place?: string };
+
+/** An archived receptionist as a stored snapshot keeps it: enough to name it. */
+export type ArchivedReceptionist = { id: string; name: string; place?: string };
+
 /**
  * A receptionist as the stored snapshot keeps it: its own settings, ready for
  * the prompt. The settings every receptionist shares stay on the snapshot.
@@ -184,6 +193,10 @@ export type SnapshotReceptionist = {
   surveyId?: string;
   /** The info packages it offers, 10 at most: ids from the snapshot's infoPackages. */
   infoPackageIds?: Array<string>;
+  /** Its own location, when it has one: where its chats, calls and page say it is. */
+  location?: SnapshotLocation;
+  /** Its own weekly opening hours, when it has them: its view's hours instead of the business's. Never set on the default receptionist. */
+  hours?: Array<HoursWindow>;
 };
 
 /**
@@ -198,8 +211,8 @@ export type SnapshotSurvey = {
   definition: SurveyDefinition;
 };
 
-/** Another listed receptionist the agent can send a visitor to. */
-export type OtherReceptionist = { name: string; description: string; pageUrl?: string };
+/** Another listed receptionist the agent can send a visitor to, with where it is when it has a location of its own. */
+export type OtherReceptionist = { name: string; description: string; pageUrl?: string; place?: string };
 
 export type AgentRuleSummary = {
   id: string;
@@ -270,6 +283,18 @@ export type BusinessContextSnapshot = {
   surveys?: Array<SnapshotSurvey>;
   /** The business page, /profile/<slug>, when it is published. */
   publicPageUrl?: string;
+  /** In a stored snapshot: the business page's address while the page is published, which receptionists without a location of their own give. */
+  businessAddress?: PublicProfileAddress;
+  /** In a cut view: where the receptionist is, its own location or the business page's address without a summary, marked `fromBusiness`. Absent when it has neither. Where receptionists are listings, only its own. */
+  location?: SnapshotLocation;
+  /** In a cut view: true where receptionists are listings (receptionistsAreListings), so its prompts keep to its one property. */
+  listing?: boolean;
+  /** In a cut view: true when `hours` are its receptionist's own, not the business's, so its prompts say they win over the business's hours that an FAQ or the summary gives. */
+  ownHours?: boolean;
+  /** In a cut view where receptionists are listings: the paused or archived listing whose sign, page, widget or number brought this person, which this receptionist answers for. */
+  inactiveListing?: InactiveListing;
+  /** In a stored snapshot where receptionists are listings: the archived ones, newest first, so a view can name the listing an old sign or number brought someone from. */
+  archivedReceptionists?: Array<ArchivedReceptionist>;
   /** In a cut view: the receptionist it is for. */
   receptionist?: { id: string; name: string; description: string; isDefault: boolean };
   /** In a cut view: other listed receptionists, at most 12 in the Receptionists page's order. */
@@ -515,6 +540,8 @@ export { assertProductionSecrets } from "./productionSecrets";
 export { isBusinessOpen, isTransferPermitted, normalizeTransferMode } from "./transferPolicy";
 export { openStatus, type OpenStatus } from "./openStatus";
 export * from "./publicProfile";
+export * from "./receptionistLocations";
+export * from "./businessDetails";
 
 export { OPERATOR_SMS_ACCEPTED_DISCLOSURE_VERSIONS, OPERATOR_SMS_DISCLOSURE_TEMPLATE, OPERATOR_SMS_DISCLOSURE_VERSION, operatorSmsDisclosureText } from "./operatorSmsConsent";
 export { canTextNumber, failedSmsProviderStatus, permanentSmsErrorCode, smsErrorCode, smsFailureReason, type SmsFailure, type SmsFailureReason, type SmsHoldReason } from "./smsReach";

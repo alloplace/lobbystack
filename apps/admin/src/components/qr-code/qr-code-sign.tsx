@@ -113,6 +113,11 @@ export type QrSignContent = {
   logoSrc: string | null;
   /** Whether the logo needs a white tile to show on black. */
   logoNeedsTile: boolean;
+  /**
+   * The sign-off: "Answered by" the brand, or for an external link, which
+   * opens another website that no receptionist answers, "QR code by".
+   */
+  credit?: "answeredBy" | "codeBy";
   /** The sign's words, in the sign's language. */
   t: TFunction<"settings">;
 };
@@ -164,8 +169,8 @@ function Brand({ children, logoSrc, tile, footer, color }: { children?: ReactNod
 }
 
 /** The sign-off; `dark` when it sits on black. */
-function AnsweredBy({ content, footer, dark }: { content: QrSignContent; footer: Footer; dark: boolean }) {
-  return <Trans components={{ brand: <Brand color={dark ? "#FFFFFF" : "#000000"} footer={footer} logoSrc={content.logoSrc} tile={dark && content.logoNeedsTile} /> }} i18nKey="qrCode.sign.answeredBy" t={content.t} values={{ appName: content.appName }} />;
+function SignOff({ content, footer, dark }: { content: QrSignContent; footer: Footer; dark: boolean }) {
+  return <Trans components={{ brand: <Brand color={dark ? "#FFFFFF" : "#000000"} footer={footer} logoSrc={content.logoSrc} tile={dark && content.logoNeedsTile} /> }} i18nKey={content.credit === "codeBy" ? "qrCode.sign.codeBy" : "qrCode.sign.answeredBy"} t={content.t} values={{ appName: content.appName }} />;
 }
 
 function Code({ content, size, radius, brackets, color }: { content: QrSignContent; size: number; radius: number; brackets: Brackets; color: string }) {
@@ -198,7 +203,7 @@ function CardSign({ content, tokens, headline, dark }: { content: QrSignContent;
           <p dir="ltr" style={{ margin: 0, fontSize: tokens.url.size, lineHeight: `${tokens.url.lineHeight}px`, fontWeight: 500, color: fine }}><Address url={content.url} /></p>
         </div>
         <p style={{ margin: 0, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: tokens.footer.gap, fontSize: tokens.footer.size, lineHeight: `${tokens.footer.lineHeight}px`, fontWeight: 500, color: fine }}>
-          <AnsweredBy content={content} dark={dark} footer={tokens.footer} />
+          <SignOff content={content} dark={dark} footer={tokens.footer} />
         </p>
       </div>
     </div>
@@ -218,7 +223,7 @@ function DeskSign({ content, tokens, name, message }: { content: QrSignContent; 
       <p style={{ margin: `${tokens.scan.marginTop}px 0 0`, fontSize: tokens.scan.size, lineHeight: `${tokens.scan.lineHeight}px`, fontWeight: 720, letterSpacing: "-0.02em" }}>{content.scanLine}</p>
       <p dir="ltr" style={{ margin: `${tokens.url.marginTop}px 0 0`, fontSize: tokens.url.size, lineHeight: `${tokens.url.lineHeight}px`, fontWeight: 500, color: GRAPHITE }}><Address url={content.url} /></p>
       <p style={{ margin: "auto 0 0", display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: tokens.footer.gap, padding: `${footerY}px ${footerX}px`, borderRadius: tokens.footer.radius, background: "#000000", color: FINE_ON_BLACK, fontSize: tokens.footer.size, lineHeight: `${tokens.footer.lineHeight}px`, fontWeight: 500 }}>
-        <AnsweredBy content={content} dark footer={tokens.footer} />
+        <SignOff content={content} dark footer={tokens.footer} />
       </p>
     </div>
   );

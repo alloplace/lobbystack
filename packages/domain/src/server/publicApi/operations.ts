@@ -79,12 +79,7 @@ import {
   type ApiPhoneNumberSearch,
   type ApiPublicProfile,
   type ApiPublicProfileUpdate,
-  type ApiQrLink,
-  type ApiQrLinkCreate,
-  type ApiQrLinkDetail,
-  type ApiQrLinkUpdate,
   type ApiReceptionist,
-  type ApiReceptionistCreate,
   type ApiReceptionistProfile,
   type ApiReceptionistProfileUpdate,
   type ApiReceptionistReorder,
@@ -142,13 +137,11 @@ import { bookingFailureReason, candidateStartTimes, unavailableReasonOf } from "
 import { isUniqueViolation } from "../requestHelpers";
 import { isSharedSmsSender, resolveSmsSender } from "../smsSender";
 import { loadBillingContext, loadBusinessPlanLimits } from "../usage";
-import { createEntryLinkInTransaction, getEntryLinkInTransaction, listEntryLinkScansInTransaction, listEntryLinksInTransaction, updateEntryLinkInTransaction, type EntryLink, type EntryLinkPatch } from "../entryLinks";
 import { setPhoneNumberReceptionistInTransaction, setWidgetKeyReceptionistInTransaction } from "../receptionistEntryPoints";
-import type { ReceptionistCreateInput, ReceptionistIdentityPatch } from "../receptionistInput";
+import type { ReceptionistIdentityPatch } from "../receptionistInput";
 import { loadReceptionistView, saveReceptionistProfileInTransaction, type ReceptionistProfilePatch, type ReceptionistView } from "../receptionistProfile";
 import {
   archiveReceptionistInTransaction,
-  createReceptionistInTransaction,
   listReceptionistsInTransaction,
   makeDefaultReceptionistInTransaction,
   reorderReceptionistsInTransaction,
@@ -163,6 +156,7 @@ import { ianaTimeZone, insertBusinessInTransaction, insertInvitationInTransactio
 import { conflict, invalidRequest, notFound, PublicApiError } from "./errors";
 import type { ResolvedPlatformKey } from "./platformKeys";
 import { publicProfileWith, serializePublicProfile } from "./publicProfileFields";
+import { serializeReceptionistLocation } from "./receptionistLocationResources";
 import {
   clockToMinutes,
   decodeCursor,
@@ -193,6 +187,7 @@ import {
   serializeContact,
   knowledgeEntryReceptionists,
   serializeNotificationPreferences,
+  serializeHoursWindows,
   serializeReceptionist,
   serializeRule,
   serializeWidgetKey,
@@ -1207,6 +1202,16 @@ export async function reorderRulesForApi(context: DomainContext, caller: ApiCall
   });
 }
 
+/** A dashboard refusal as the v1 API words it, by its status; any other error as it is. */
+export function apiErrorOf(error: unknown): unknown {
+  const { status, code } = error instanceof Error ? (error as { status?: unknown; code?: unknown }) : { status: undefined, code: undefined };
+  if (status === 409 && code === "receptionist_limit") return new PublicApiError(409, "plan_limit_reached", (error as Error).message);
+  if (status === 409) return conflict((error as Error).message);
+  if (status === 404) return new PublicApiError(404, "not_found", (error as Error).message);
+  if (status === 400) return invalidRequest((error as Error).message);
+  return error;
+}
+
 /**
  * The dashboard's refusals as the v1 API words them, with the dashboard's own
  * message: the plan's receptionists all in use is plan_limit_reached, since a
@@ -1217,12 +1222,7 @@ async function asApiErrors<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    const { status, code } = error instanceof Error ? (error as { status?: unknown; code?: unknown }) : { status: undefined, code: undefined };
-    if (status === 409 && code === "receptionist_limit") throw new PublicApiError(409, "plan_limit_reached", (error as Error).message);
-    if (status === 409) throw conflict((error as Error).message);
-    if (status === 404) throw new PublicApiError(404, "not_found", (error as Error).message);
-    if (status === 400) throw invalidRequest((error as Error).message);
-    throw error;
+    throw apiErrorOf(error);
   }
 }
 
@@ -1322,13 +1322,16 @@ function serializeReceptionistProfile(row: ReceptionistListItem): ApiReceptionis
     phone_numbers: row.phoneNumbers,
     widget_keys: row.widgetKeys,
     entry_links: row.entryLinks,
+    location: row.location ? serializeReceptionistLocation(row.location) : null,
+    hours: row.hours ? serializeHoursWindows(row.hours) : null,
     archived_at: row.archivedAt ? row.archivedAt.toISOString() : null,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
   };
 }
 
-async function loadReceptionistProfile(tx: DatabaseTransaction, businessId: string, receptionistId: string): Promise<ApiReceptionistProfile> {
+/** A receptionist of the business as GET /receptionists/{receptionist_id} gives it, archived ones too; a 404 for any other id. */
+export async function loadReceptionistProfile(tx: DatabaseTransaction, businessId: string, receptionistId: string): Promise<ApiReceptionistProfile> {
   if (!isUuid(receptionistId)) throw notFound("Receptionist");
   const [row] = (await listReceptionistsInTransaction(tx, { businessId, receptionistId: receptionistId.toLowerCase(), pageSize: 1 })).receptionists;
   if (!row) throw notFound("Receptionist");
@@ -1353,24 +1356,6 @@ export async function listReceptionistsForApi(context: DomainContext, caller: Ap
 
 export async function getReceptionistProfileForApi(context: DomainContext, caller: ApiCaller, receptionistId: string): Promise<ApiReceptionistProfile> {
   return await inBusiness(context, caller, async (tx) => await loadReceptionistProfile(tx, caller.businessId, receptionistId));
-}
-
-/** Adds a receptionist within the plan's limit, as AI agents in the dashboard does. */
-export async function createReceptionistForApi(context: DomainContext, caller: ApiCaller, input: ApiReceptionistCreate): Promise<ApiReceptionistProfile> {
-  return await inBusiness(context, caller, async (tx) => {
-    const receptionist: ReceptionistCreateInput = {
-      name: input.name,
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.handle ? { handle: input.handle } : {}),
-      ...(input.locale !== undefined ? { locale: input.locale } : {}),
-      ...(input.knowledge_scope ? { knowledgeScope: input.knowledge_scope } : {}),
-      ...(input.listed !== undefined ? { listed: input.listed } : {}),
-      ...(input.copy_from_id ? { copyFromId: input.copy_from_id.toLowerCase() } : {}),
-    };
-    const created = await asApiErrors(() => createReceptionistInTransaction(tx, { businessId: caller.businessId, actorUserId: callerAudit(caller).actorUserId, receptionist }));
-    await audit(tx, caller, { eventType: "api.receptionist_profile.created", entityType: "receptionist_profile", entityId: created.id });
-    return await loadReceptionistProfile(tx, caller.businessId, created.id);
-  });
 }
 
 /** Changes the fields sent. Values the receptionist already has change nothing. */
@@ -1444,77 +1429,6 @@ export async function reorderReceptionistsForApi(context: DomainContext, caller:
     await reorderReceptionistsInTransaction(tx, { businessId: caller.businessId, receptionistIds });
     await audit(tx, caller, { eventType: "api.receptionists.reordered", entityType: "receptionist_profile", payload: { receptionistIds } });
     return await listReceptionistProfiles(tx, caller.businessId, false);
-  });
-}
-
-// QR links
-
-const QR_LINK_PAGE_SIZE = 50;
-
-function serializeQrLink(link: EntryLink, appOrigin: string): ApiQrLink {
-  return {
-    id: link.id,
-    code: link.code,
-    url: `${appOrigin}/q/${link.code}`,
-    label: link.label,
-    status: link.status,
-    receptionist_id: link.receptionistId,
-    opens_receptionist_id: link.opensReceptionistId,
-    scans_last_30_days: link.scansLast30Days,
-    scans_kept: link.scansKept,
-    last_scanned_on: link.lastScannedOn,
-    created_at: link.createdAt.toISOString(),
-    updated_at: link.updatedAt.toISOString(),
-  };
-}
-
-/** Every QR link, as the QR code page lists them, read a page at a time. */
-export async function listQrLinksForApi(context: DomainContext, caller: ApiCaller, filters: { receptionistId?: string | undefined; status?: "active" | "paused" | undefined }, options: { appOrigin: string }): Promise<ApiQrLink[]> {
-  return await inBusiness(context, caller, async (tx) => {
-    const links: EntryLink[] = [];
-    for (let page = 1; ; page += 1) {
-      const result = await listEntryLinksInTransaction(tx, { businessId: caller.businessId, receptionistId: filters.receptionistId?.toLowerCase(), status: filters.status, page, pageSize: QR_LINK_PAGE_SIZE });
-      links.push(...result.links);
-      if (!result.links.length || links.length >= result.total) break;
-    }
-    return links.map((link) => serializeQrLink(link, options.appOrigin));
-  });
-}
-
-/** A link with its scans per day: the last 30 days unless days says otherwise, up to the 13 months kept. */
-export async function getQrLinkForApi(context: DomainContext, caller: ApiCaller, qrLinkId: string, options: { appOrigin: string; days?: number | undefined }): Promise<ApiQrLinkDetail> {
-  return await inBusiness(context, caller, async (tx) => {
-    const link = await getEntryLinkInTransaction(tx, { businessId: caller.businessId, linkId: qrLinkId.toLowerCase() });
-    if (!link) throw notFound("QR link");
-    const scans = await listEntryLinkScansInTransaction(tx, { businessId: caller.businessId, linkId: link.id, ...(options.days !== undefined ? { days: options.days } : {}) });
-    return { ...serializeQrLink(link, options.appOrigin), scans: scans.map((scan) => ({ day: scan.day, scans: scan.scans })) };
-  });
-}
-
-/** Makes a link with the dashboard's rules: an unknown or archived receptionist is a 404, the business's 1,000th link a 409. */
-export async function createQrLinkForApi(context: DomainContext, caller: ApiCaller, input: ApiQrLinkCreate, options: { appOrigin: string }): Promise<ApiQrLink> {
-  return await inBusiness(context, caller, async (tx) => {
-    const link = await asApiErrors(() => createEntryLinkInTransaction(tx, { businessId: caller.businessId, actorUserId: callerAudit(caller).actorUserId, link: { receptionistId: input.receptionist_id.toLowerCase(), label: input.label ?? "" } }));
-    await audit(tx, caller, { eventType: "api.qr_link.created", entityType: "entry_link", entityId: link.id });
-    return serializeQrLink(link, options.appOrigin);
-  });
-}
-
-/** Changes the fields sent; values the link already has change nothing. */
-export async function updateQrLinkForApi(context: DomainContext, caller: ApiCaller, qrLinkId: string, input: ApiQrLinkUpdate, options: { appOrigin: string }): Promise<ApiQrLink> {
-  if (Object.values(input).every((value) => value === undefined)) throw invalidRequest("Send at least one field to update.");
-  return await inBusiness(context, caller, async (tx) => {
-    const current = await getEntryLinkInTransaction(tx, { businessId: caller.businessId, linkId: qrLinkId.toLowerCase() });
-    if (!current) throw notFound("QR link");
-    const patch: EntryLinkPatch = {
-      ...(input.receptionist_id !== undefined && input.receptionist_id.toLowerCase() !== current.receptionistId ? { receptionistId: input.receptionist_id.toLowerCase() } : {}),
-      ...(input.label !== undefined && input.label !== current.label ? { label: input.label } : {}),
-      ...(input.status !== undefined && input.status !== current.status ? { status: input.status } : {}),
-    };
-    if (!Object.keys(patch).length) return serializeQrLink(current, options.appOrigin);
-    const link = await asApiErrors(() => updateEntryLinkInTransaction(tx, { businessId: caller.businessId, actorUserId: callerAudit(caller).actorUserId, linkId: current.id, patch }));
-    await audit(tx, caller, { eventType: "api.qr_link.updated", entityType: "entry_link", entityId: link.id, payload: { fields: Object.keys(patch).sort() } });
-    return serializeQrLink(link, options.appOrigin);
   });
 }
 
@@ -2105,12 +2019,15 @@ export async function createAppointmentForApi(context: DomainContext, caller: Ap
     const { timezone, bookingMode } = await bookingContext(tx, caller.businessId);
     assertInstantBooking(bookingMode);
     let contactPhone = input.contact_phone;
+    let contactEmail = input.contact_email;
     if (input.contact_id) {
-      const [contact] = await tx.select({ phone: contacts.phone }).from(contacts).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, input.contact_id))).limit(1);
+      const [contact] = await tx.select({ phone: contacts.phone, email: contacts.email }).from(contacts).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, input.contact_id))).limit(1);
       if (!contact) throw invalidRequest("contact_id does not match a contact.", [{ path: "contact_id", message: "Unknown contact." }]);
       if (!contact.phone) throw invalidRequest("That contact has no phone number. Send contact_phone instead.", [{ path: "contact_id", message: "Contact has no phone number." }]);
       if (contactPhone && contactPhone !== contact.phone) throw invalidRequest("contact_phone does not match the contact's phone number.");
       contactPhone = contact.phone;
+      // A scheduler such as Calendly needs an email: the contact's own unless the request gives one.
+      contactEmail ||= contact.email ?? undefined;
     }
     if (input.staff_id) await assertBookableStaff(tx, caller.businessId, input.staff_id, input.service_id);
     // The shared number's toll-free verification covers consent the receptionist
@@ -2118,7 +2035,7 @@ export async function createAppointmentForApi(context: DomainContext, caller: Ap
     // A business that texts from the shared number (cloud, without a number of
     // its own) can't opt customers in here.
     const consentCounts = !isSharedSmsSender(await resolveSmsSender(tx, caller.businessId));
-    return { timezone, contactPhone: contactPhone!, consentCounts };
+    return { timezone, contactPhone: contactPhone!, contactEmail, consentCounts };
   });
   let appointmentId: string;
   try {
@@ -2131,7 +2048,7 @@ export async function createAppointmentForApi(context: DomainContext, caller: Ap
       sourceChannel: "api",
       apiAudit: callerAudit(caller),
       ...(input.contact_name ? { contactName: input.contact_name } : {}),
-      ...(input.contact_email ? { contactEmail: input.contact_email } : {}),
+      ...(prepared.contactEmail ? { contactEmail: prepared.contactEmail } : {}),
       ...(input.staff_id ? { preferredStaffId: input.staff_id } : {}),
       ...(input.sms_consent && prepared.consentCounts ? { smsConsent: "agreed" as const } : {}),
     }));

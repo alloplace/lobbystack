@@ -265,6 +265,23 @@ describe("compileBrands", () => {
     });
   });
 
+  describe("receptionistsAreListings", () => {
+    it("marks a brand's receptionists as listings only when its file says so", () => {
+      const input = sources();
+      input.brands.alloplace!.file = { appName: "AlloPlace", receptionistsAreListings: true };
+      const compiled = compileBrands(input);
+      expect(compiled.brands.alloplace!.receptionistsAreListings).toBe(true);
+      expect(compiled.brands.lobbystack!.receptionistsAreListings).toBe(false);
+      expect(brandsModuleSource(compiled)).toContain('"receptionistsAreListings": true');
+    });
+
+    it("refuses anything but true or false, naming the file", () => {
+      const input = sources();
+      input.brands.alloplace!.file = { appName: "AlloPlace", receptionistsAreListings: "yes" };
+      expect(() => compileBrands(input)).toThrow(/brands\/alloplace\/brand\.json receptionistsAreListings/);
+    });
+  });
+
   it("keeps a name with its environment suffix within the length limit", () => {
     const long = sources();
     long.brands.alloplace!.file = { appName: "x".repeat(38), environments: { "dev*": { appNameSuffix: " (dev)" } } };

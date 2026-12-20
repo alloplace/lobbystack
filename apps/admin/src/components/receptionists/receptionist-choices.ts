@@ -26,6 +26,10 @@ export type ReceptionistOption = {
   /** Its own language; null speaks the business's. */
   locale: string | null;
   knowledgeScope: ReceptionistKnowledgeScope;
+  /** The street of its own location, which QR signs name; null or left out without one. */
+  street?: string | null;
+  /** Its own location's street address as locationAddressKey gives it, which the dialog compares; null or left out without a street. */
+  addressKey?: string | null;
 };
 
 /** Every receptionist query of a business, for invalidating after a change. */

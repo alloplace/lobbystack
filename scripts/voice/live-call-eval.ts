@@ -4,7 +4,8 @@
 // that runs on calls. Agent tools that need the database fail, as they would
 // with the database down, except info packages: the eval records each email
 // a package scenario's receptionist asks for, and each download link it shows
-// on a browser call from the website chat. See docs/voice/testing.md.
+// on a browser call from the website chat; and the search for another
+// listing, which finds a scenario's other listings. See docs/voice/testing.md.
 //
 // OPENAI_API_KEY=... pnpm voice:eval [--scenario <name>]... [--runs <n>] [--concurrency <n>] [--snapshot <file.json> [--receptionist <id>]] [--browser] [--recorded-greeting] [--model gpt-live-1.1|gpt-live-1]
 
@@ -18,7 +19,8 @@ import OpenAI from "openai";
 import type { SidebandWS } from "openai/resources/live/sideband/ws";
 import { LiveWS } from "openai/resources/live/ws";
 
-import { findScenarios, fromWebsiteChat, OPENING, type CallScenario } from "./scenarios";
+import { scenarioListingSearch } from "./listing-scenarios";
+import { findScenarios, fromWebsiteChat, OPENING, withScenarioReceptionist, type CallScenario } from "./scenarios";
 import { describeSurveyReading, readSurveyRun, type SurveyRunReading } from "./survey-reading";
 import { scenarioSnapshot } from "./survey-scenarios";
 
@@ -88,7 +90,7 @@ const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const greetingRecordings = new Map<string, string>();
 if (values["recorded-greeting"]) {
   for (const scenario of scenarios) {
-    const view = scenarioSnapshot(snapshot, scenario);
+    const view = withScenarioReceptionist(scenarioSnapshot(snapshot, scenario), scenario);
     const opening = callOpening(view);
     if (!greetingRecordings.has(opening)) greetingRecordings.set(opening, (await recordGreeting(client, { greeting: opening, voice: LIVE_VOICE, snapshot: view, model: liveModel })).audio);
   }
@@ -159,8 +161,8 @@ function sessionConfig(view: BusinessContextSnapshot, greetingRecorded: boolean,
 type RunResult = { scenario: CallScenario; passed: boolean; sends?: string[]; links?: string[]; webLinks?: string[]; reading?: SurveyRunReading | { failed: string }; greetedAfterMs?: number; greetingCommands: number; recordingPlayed: boolean; afterRecording?: string; ended: boolean; endedAfterMs?: number; handOvers: string[]; checks: boolean[]; goodbyes: number; replies: string[]; forbidden?: string; unheard?: string; unsaid?: string; keys?: { answers: number; notices: number }; limitWarningMs?: number; wrapUp?: LiveCallSummary["wrapUp"]; error?: string };
 
 async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentModel: NonNullable<typeof model>): Promise<RunResult> {
-  // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey, packages or text entries.
-  const base = scenarioSnapshot(snapshot, scenario);
+  // The snapshot the call opens with: the business's, or its receptionist's view with the scenario's survey, packages, text entries, location, hours or other listings.
+  const base = withScenarioReceptionist(scenarioSnapshot(snapshot, scenario), scenario);
   const view = { ...base, ...(scenario.packages ? { packagesOffered: scenario.packages } : {}), ...(scenario.knowledgeSnippets ? { knowledgeSnippets: [...scenario.knowledgeSnippets, ...(base.knowledgeSnippets ?? [])] } : {}) };
   // The addresses the receptionist asked to email a package to, which the eval records instead of sending.
   const sends: string[] = [];
@@ -251,6 +253,8 @@ async function run(scenario: CallScenario, audio: Map<string, Buffer>, agentMode
           },
         } : {}),
       },
+      // The listings a search finds, from the scenario instead of the database.
+      ...(scenario.otherListings ? { receptionistSearch: scenarioListingSearch(scenario.otherListings) } : {}),
       // As the worker's for a call from the website chat: the chat window reads the address from Redis.
       ...(fromWebsiteChat(scenario) ? { webAddresses: { show: async (address: { url: string }) => { webLinks.push(address.url); return true; } } } : {}),
     },

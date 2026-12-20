@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { requestJson } from "@/lib/request-json";
@@ -10,7 +11,7 @@ import { useTranslation } from "react-i18next";
 
 import { Surface } from "@/components/ui/surface";
 import { useTelemetry } from "@/components/product-analytics";
-import { BookingWithoutHoursAlert, BusinessHoursSection, needsHoursForBooking, useBusinessHours } from "@/components/business-hours-section";
+import { BookingWithoutHoursAlert, BusinessHoursSection, HOURS_EDITOR_ANCHOR, needsHoursForBooking, useBusinessHours } from "@/components/business-hours-section";
 import { AppointmentChangesSection, BusinessLanguageItem, RecordingNoticeItem, SummaryItem, TimezoneItem, TranslationLanguageItem } from "@/components/agent-settings/business-settings";
 import { BookingModeItem, GreetingItem, OwnLanguageItem, TransferNumberItem } from "@/components/agent-settings/receptionist-settings";
 import type { AgentSettings, SaveSetting, SavedSetting, SettingsChange } from "@/components/agent-settings/settings-kit";
@@ -18,14 +19,15 @@ import { receptionistQuery, receptionistsQueryKey, useReceptionistChoices, useRe
 import { ReceptionistSelect } from "@/components/receptionists/receptionist-select";
 
 // AI settings. With one receptionist the page looks as it did before
-// receptionists. With several, the settings every receptionist shares come
-// first (the summary, the AI notice, the business's language, the language
-// conversations are translated into, the time zone, opening hours and
-// appointment changes), then a dropdown picks the
-// receptionist whose own settings follow: its greeting, language, transfer
-// number and booking. The dropdown keeps its choice in the address
-// (?receptionist=<id>), so the Receptionists page links to one, and the
-// default receptionist has no id there.
+// receptionists. With several, it has two parts. Each receptionist's own
+// settings come first, since they're the ones changed most and the AI agents
+// page links here with one chosen: a dropdown picks the receptionist, and its
+// greeting, language, transfer number and booking follow. Then, below a
+// line, the settings every receptionist shares: the summary, the AI notice,
+// the business's language, the language conversations are translated into,
+// the time zone, and under them opening hours and appointment changes. The
+// dropdown keeps its choice in the address (?receptionist=<id>), so the AI
+// agents page links to one, and the default receptionist has no id there.
 //
 // The settings themselves live in agent-settings/: business-settings.tsx for
 // the shared ones and receptionist-settings.tsx for each receptionist's own.
@@ -45,6 +47,9 @@ type AgentBasicSettingsPageProps = {
 export function agentSettingsQueryKey(businessId: string, receptionistId: string | null) {
   return receptionistId ? ["agent-settings", businessId, receptionistId] as const : ["agent-settings", businessId] as const;
 }
+
+/** The heading of each of the two parts the page has with several receptionists. */
+const partTitleClassName = "font-heading text-base leading-snug font-semibold";
 
 /** The business's translation language as GET /api/translation-settings gives it: null is Off. */
 type TranslationSettings = { locale: TranslationLocale; canEdit: boolean };
@@ -89,6 +94,8 @@ export function AgentBasicSettingsPage({
   const { t } = useTranslation(["agent", "common", "settings"]);
   const telemetry = useTelemetry();
   const queryClient = useQueryClient();
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
   const choices = useReceptionistChoices(businessId || undefined);
   const receptionists = choices.receptionists;
   const defaultReceptionist = receptionists.find((receptionist) => receptionist.isDefault);
@@ -180,8 +187,13 @@ export function AgentBasicSettingsPage({
   const businessLanguageItem = <BusinessLanguageItem key={`business-language:${businessId}`} {...shared} onChange={setBusinessLocale} split={split} value={businessLocale} />;
   const translationItem = <TranslationLanguageItem key={`translation-language:${businessId}`} canManage={canManageTenant} {...translation} />;
   const timezoneItem = <TimezoneItem key={`timezone:${businessId}`} canManage={canManageTenant} loading={loading} save={saveShared} saved={configuration?.business?.timezone ?? ""} />;
-  const appointmentChangesSection = <AppointmentChangesSection key={`appointment-changes:${businessId}`} {...shared} />;
-  const bookingWithoutHours = !loading && hours.data && needsHoursForBooking({ ...hours.data, bookingMode }) ? <BookingWithoutHoursAlert /> : null;
+  // Instant booking needs opening hours: the business's, or a receptionist's
+  // own, which it books by instead (set in Edit details on the AI agents
+  // page). The warning's button opens the hours editor on this page, at this
+  // address, so the receptionist chosen stays chosen.
+  const bookingWithoutHours = !loading && !configuration?.ownHours && hours.data && needsHoursForBooking({ ...hours.data, bookingMode })
+    ? <BookingWithoutHoursAlert href={`${pathname}${search ? `?${search}` : ""}#${HOURS_EDITOR_ANCHOR}`} />
+    : null;
 
   if (!split) {
     return (
@@ -214,36 +226,19 @@ export function AgentBasicSettingsPage({
 
           <BusinessHoursSection businessId={businessId} canManage={canManageTenant} />
 
-          {appointmentChangesSection}
+          <AppointmentChangesSection key={`appointment-changes:${businessId}`} {...shared} />
         </div>
       </div>
     );
   }
 
+  // Two parts, each under a heading a step above the sections inside them.
   return (
     <div className="w-full overflow-y-auto pb-12">
-      <div className="flex w-full flex-col gap-8">
-        <section className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <h2 className="font-heading text-sm leading-snug font-medium">{t("agent:receptionists.shared.title")}</h2>
-            <p className="text-sm text-muted-foreground">{t("agent:receptionists.shared.description")}</p>
-          </div>
-          <Surface className="flex flex-col">
-            {summaryItem}
-            {recordingNoticeItem}
-            {businessLanguageItem}
-            {translationItem}
-            {timezoneItem}
-          </Surface>
-        </section>
-
-        <BusinessHoursSection businessId={businessId} canManage={canManageTenant} />
-
-        {appointmentChangesSection}
-
+      <div className="flex w-full flex-col gap-10">
         <section aria-labelledby="agent-receptionist-settings" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <h2 className="font-heading text-sm leading-snug font-medium" id="agent-receptionist-settings">{t("agent:receptionists.own.title")}</h2>
+            <h2 className={partTitleClassName} id="agent-receptionist-settings">{t("agent:receptionists.own.title")}</h2>
             <p className="text-sm text-muted-foreground">{t("agent:receptionists.own.description")}</p>
           </div>
           <ReceptionistSelect
@@ -261,6 +256,26 @@ export function AgentBasicSettingsPage({
             {bookingItem}
           </Surface>
           {bookingWithoutHours}
+        </section>
+
+        <section aria-labelledby="agent-shared-settings" className="flex flex-col gap-8 border-t border-border pt-10">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 className={partTitleClassName} id="agent-shared-settings">{t("agent:receptionists.shared.title")}</h2>
+              <p className="text-sm text-muted-foreground">{t("agent:receptionists.shared.description")}</p>
+            </div>
+            <Surface className="flex flex-col">
+              {summaryItem}
+              {recordingNoticeItem}
+              {businessLanguageItem}
+              {translationItem}
+              {timezoneItem}
+            </Surface>
+          </div>
+
+          <BusinessHoursSection businessId={businessId} canManage={canManageTenant} headingLevel={3} shared />
+
+          <AppointmentChangesSection key={`appointment-changes:${businessId}`} {...shared} headingLevel={3} />
         </section>
       </div>
     </div>

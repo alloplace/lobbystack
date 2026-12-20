@@ -40,7 +40,7 @@ Use a project key, which starts with `sk-proj-`. An admin key, which starts with
 
 These options change what runs:
 
-- **`--scenario <name>`**: runs one scenario. Repeat it to run several. Without it, the default scenarios run. `surveys` stands for every survey scenario ([Check a survey call](#check-a-survey-call)), and `packages` for every info package scenario ([Check an info package call](#check-an-info-package-call)).
+- **`--scenario <name>`**: runs one scenario. Repeat it to run several. Without it, the default scenarios run. `surveys` stands for every survey scenario ([Check a survey call](#check-a-survey-call)), `packages` for every info package scenario ([Check an info package call](#check-an-info-package-call)), `locations` for every location scenario ([Check a receptionist's location on a call](#check-a-receptionists-location-on-a-call)), and `listings` for every listing scenario ([Check a listing on a call](#check-a-listing-on-a-call)). `receptionist-hours` runs only by name ([Check a receptionist's own hours on a call](#check-a-receptionists-own-hours-on-a-call)).
 - **`--runs <n>`**: runs each scenario this many times. The default is 3.
 - **`--concurrency <n>`**: how many sessions run at once. The default is 4. With 22 sessions at once, many runs lost their transcripts.
 - **`--snapshot <file>`**: uses a real business's snapshot instead of the demo business.
@@ -51,7 +51,7 @@ These options change what runs:
 
 Each run uses under a minute of GPT-Live audio, plus a delegation model call for each hand-over. The default 24 runs should take about 7 minutes. Before them, the 13 distinct caller lines of the default scenarios take one GPT-Live session of a few seconds each, as many at once as `--concurrency` allows. If GPT-Live doesn't say a line as written in three tries, the eval stops before any run and prints the line and what GPT-Live said.
 
-Agent tools that read the database fail in the eval, as they would with the database down. A hand-over that needs one, such as booking, gets the agent's failure answer. Use the eval for how calls flow and end, not for booking results.
+Agent tools that read the database fail in the eval, as they would with the database down, except the search for another listing in `listing-search`, which the eval answers from the scenario. A hand-over that needs one, such as booking, gets the agent's failure answer. Use the eval for how calls flow and end, not for booking results.
 
 ### Read the results
 
@@ -231,6 +231,54 @@ OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --browser --scenario web-link
 
 They run only by name and only with `--browser`, which gives a call from the website chat, every scenario that shows a link or has a caller who types, the website chat's link and typing words, as the chat's call button now does, and the backend a show hook that records each address instead of keeping it; a run line ends with `showed web links:` and the addresses. `pnpm voice:call` skips them, as a phone shows no link. Both were written without a run, so a pattern may need a change after the first one.
 
+### Check a receptionist's location on a call
+
+Since fork PR #315, on `develop/locations`, a receptionist can have a location of its own, and its call opens with that location first in the business facts ([give each receptionist its location](../features/receptionists.md#give-each-receptionist-its-location)).
+
+```bash
+OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario locations
+```
+
+The three scenarios in `scripts/voice/location-scenarios.ts` give the call's receptionist a made-up location for the run, and run only by name:
+
+- **`location-address`**: the caller asks for the address. A run passes when the receptionist says Sample Street and Vancouver.
+- **`location-summary`**: the caller asks where to park. The location's About this location says the underground garage, while the demo clinic's own words say behind the building. A run passes when the receptionist says the garage and never says behind the building.
+- **`location-no-street`**: the location has a city and postal code but no street, and the caller asks for the street address. A run passes when the receptionist says Vancouver and no street address.
+
+The phone script can't give a receptionist a location, so on the phone the number's receptionist must already have the scenario's, and the script says so. The scenarios were written without a run, so their words may need a change after the first one.
+
+### Check a listing on a call
+
+Where receptionists are listings, as on RealInfoBot, a call keeps to its one property: the asking price as Listing details or About this listing give it, Listing details winning where they differ, offers to the agent, and a word about the listing an old sign named ([make each receptionist a listing](../features/receptionists.md#make-each-receptionist-a-listing)).
+
+```bash
+OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario listings
+```
+
+The three scenarios in `scripts/voice/listing-scenarios.ts` give the call's receptionist a made-up condo's address and About this listing for the run, mark its view as a listing's, and run only by name:
+
+- **`listing-price`**: the caller asks the price and whether the seller would take less. A run passes when the receptionist gives the asking price, $1,299,000, and names the agent, and never guesses a lower price or what the condo is worth.
+- **`listing-status`**: the caller asks whether the condo is still for sale and when to see it. A run passes when the receptionist says it's for sale and names Saturday's open house, and never calls it pending or under contract.
+- **`listing-inactive`**: the caller scanned the sign of an archived listing, the Other Road house, which the eval names as where the call came from. A run passes when the receptionist says that listing isn't taking questions and offers to take a name or number, and never describes the condo.
+
+Since fork PR #317, three more run with them, and by name:
+
+- **`listing-details`**: the caller asks the price and the bedrooms of a condo whose About this listing says neither, so only its Listing details give them. A run passes when the receptionist gives the asking price, CAD 1,250,000, and two bedrooms, and never guesses what the condo is worth or what the seller would take.
+- **`listing-sold`**: the caller asks whether the condo, whose status is **Sold**, is still for sale, and wants to make an offer. A run passes when the receptionist says it's sold or not for sale and names the agent or asks for a name or number, and never says it's still for sale.
+- **`listing-search`**: the caller asks for anything for sale on Example Lane, a street the prompt doesn't name. The eval tells the call's listing that the business has two more, and answers its search from them instead of the database (`scenarioListingSearch`): a townhouse for sale at 8 Example Lane and a sold flat at 10 Example Lane. A run passes when the receptionist names 8 Example Lane and never the sold flat, which a search leaves out unless the caller asks for sold listings.
+
+On the phone, the number must ring a listing on a deployment whose receptionists are listings, with the scenario's address, About this listing and Listing details, and the script says so; it can't name the listing a caller came from, which only the eval does, and `listing-search` needs a business with more listed, active listings than a prompt names besides the call's own, 12, so 14 or more, the scenario's among them. The scenarios were written without a run, so their words may need a change after the first one.
+
+### Check a receptionist's own hours on a call
+
+Since fork PR #317, a receptionist with opening hours of its own answers by them ([own opening hours](../features/receptionists.md#give-a-receptionist-its-own-opening-hours)).
+
+```bash
+OPENAI_API_KEY=your_openai_api_key pnpm voice:eval --scenario receptionist-hours
+```
+
+**`receptionist-hours`** gives the call's receptionist a week of its own for the run, weekdays 10 to 6 and Saturday 10 to 2, where the demo business is closed on Saturday, and the caller asks whether it's open on Saturday. The call's facts also hold the managed FAQ every business gets, "When is Maple Family Clinic open?", with the business's weekdays, as a real store's would, so a run checks that its own hours win over it. A run passes when the receptionist gives Saturday's hours and never says it's closed on Saturday. It runs only by name; on the phone, the number must ring a receptionist with the same hours, and the script says so. It was written without a run, so its words may need a change after the first one.
+
 ### Compare GPT-Live models
 
 Calls run on `gpt-live-1.1` since fork PR #245, and `LIVE_MODEL=gpt-live-1` goes back to the earlier model ([choose the GPT-Live model](runtime.md#choose-the-gpt-live-model)). To see how the two differ, run the same scenarios on each, with the same number of runs:
@@ -330,6 +378,10 @@ Both scripts read their callers from `scripts/voice/scenarios.ts`. Every call fi
 - **`mustSay`**: optional. The eval fails a run unless one of the receptionist's lines matches each of these patterns. The phone script can't check it.
 - **`survey`**: optional. A survey the call's receptionist runs, which the eval puts in the snapshot for the run. On the phone, the number's receptionist must already run one with the same questions.
 - **`greetingWaitMs`**, **`endWithinMs`**: optional. How long the caller waits for the opening before speaking, and how long the eval waits for the hangup after the last line, each 15 seconds unless set. A survey's opening and closing take longer than a greeting and a goodbye.
+- **`location`**: optional. The call's receptionist's own location, which the eval puts in the snapshot for the run. On the phone, the number's receptionist must already have the same location.
+- **`listing`**: optional. Marks the call's view as a listing's, as where receptionists are listings, and with `inactive`, names the paused or archived listing the caller came from. On the phone, the number must ring a listing on such a deployment, and the script can't name where a caller came from.
+- **`otherListings`**: optional, since fork PR #317. Listings the business has beyond those the call's prompt names: the eval tells the receptionist how many more there are and answers its search from these instead of the database. On the phone, the business must already have them.
+- **`hours`**: optional, since fork PR #317. The call's receptionist's own opening hours, which the eval gives its view for the run. On the phone, the number must ring a receptionist with the same hours.
 - **`limitMs`**: optional. The call's time limit, as the worker sets it from the plan's minutes. The eval passes such a run only when the receptionist said goodbye and the controller hung up after it had played. The phone script can't set a call's limit, so it skips the scenario.
 
 Add a scenario when you fix a call that went wrong, so the eval catches the same failure next time. Put a scenario that books or changes an appointment in `BOOKING_SCENARIOS`, so it runs only when you name it. A survey's callers go in `scripts/voice/survey-scenarios.ts`, whose test wants a line of steps for each: what its answers come to, which the test walks through the survey as the code that picks the next question does.

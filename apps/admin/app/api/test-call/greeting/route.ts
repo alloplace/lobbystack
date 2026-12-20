@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { snapshotForReceptionist } from "@lobbystack/domain";
-import { envFlag, isUuid, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { envFlag, isUuid } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 import { asApiResponse, jsonError, readJson, withOperatorTransaction } from "@/lib/api-helpers";
-import { loadValidBusinessSnapshot } from "@/lib/business-snapshot";
+import { loadValidReceptionistSnapshot } from "@/lib/business-snapshot";
 import { greetingRecordingStatus, type GreetingRecordingStatus } from "@/lib/live-greeting";
 import { requestGreetingRecording } from "@/lib/live-prototype";
 
@@ -35,9 +34,9 @@ export async function POST(request: Request) {
     // The dashboard asks on every page, so with GPT-Live off this answers off,
     // not the other GPT-Live routes' 404, an error in the browser's console.
     if (!envFlag(process.env, "LIVE_PROTOTYPE_ENABLED")) return NextResponse.json({ status: "off" satisfies GreetingRecordingStatus });
-    const stored = await loadValidBusinessSnapshot(businessId) as BusinessContextSnapshot | null;
-    if (!stored) return NextResponse.json({ status: "off" satisfies GreetingRecordingStatus });
-    let status = await greetingRecordingStatus(snapshotForReceptionist(stored, receptionistId));
+    const view = await loadValidReceptionistSnapshot(businessId, { receptionistId });
+    if (!view) return NextResponse.json({ status: "off" satisfies GreetingRecordingStatus });
+    let status = await greetingRecordingStatus(view);
     if (status === "missing") {
       // A worker that records none, as with LIVE_RECORDED_GREETING=false there, makes the call open without one.
       status = await requestGreetingRecording({ businessId, ...(receptionistId ? { receptionistId } : {}) }).then(

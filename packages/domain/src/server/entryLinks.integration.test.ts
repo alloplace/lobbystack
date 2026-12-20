@@ -20,7 +20,7 @@ import {
 import { MAX_ENTRY_LINKS_PER_BUSINESS } from "@lobbystack/shared";
 
 import { createEntryLinkInTransaction, deleteExpiredEntryLinkScansInTransaction, followEntryLink, getEntryLinkInTransaction, listEntryLinkScansInTransaction, listEntryLinksInTransaction, updateEntryLinkInTransaction } from "./entryLinks";
-import { getPublicProfilePage } from "./publicProfiles";
+import { getPublicProfilePage, inactiveReceptionistByHandle } from "./publicProfiles";
 import { archiveReceptionistInTransaction, createReceptionistInTransaction, setReceptionistStatusInTransaction, updateReceptionistInTransaction } from "./receptionists";
 import { createBusiness } from "./tenancy";
 
@@ -103,7 +103,7 @@ async function owner<T>(tx: DatabaseTransaction, chain: Chain, run: () => Promis
 }
 
 /** Follows a scan as the public /q/<code> route does: the worker role, with no business context. */
-async function scan(tx: DatabaseTransaction, code: string, input: { count?: boolean; now?: Date } = {}) {
+async function scan(tx: DatabaseTransaction, code: string, input: { count?: boolean; now?: Date; listings?: boolean } = {}) {
   await as(tx, "lobbystack_worker");
   try {
     return await followEntryLink({ db: tx as unknown as Database }, { code, ...input });
@@ -112,8 +112,11 @@ async function scan(tx: DatabaseTransaction, code: string, input: { count?: bool
   }
 }
 
+/** The page a scan opens; undefined when it opens nothing, or a web address. */
+const pathOf = (destination: Awaited<ReturnType<typeof scan>>) => destination?.kind === "page" ? destination.path : undefined;
+
 /** Reads a page as /profile/<slug>[/<handle>] does: the worker role. */
-async function page(tx: DatabaseTransaction, input: { slug: string; handle?: string; previewUserId?: string }) {
+async function page(tx: DatabaseTransaction, input: { slug: string; handle?: string; previewUserId?: string; listings?: boolean }) {
   await as(tx, "lobbystack_worker");
   try {
     return await getPublicProfilePage({ db: tx as unknown as Database }, input);
@@ -165,7 +168,8 @@ describe.skipIf(!testUrl)("QR links, against PostgreSQL under RLS", () => {
       const chain = await seedChain(tx);
       await tx.execute(sql`insert into public.entry_links (business_id, receptionist_id, code) select ${chain.businessId}::uuid, ${chain.mainId}::uuid, 'zz' || lpad(n::text, 8, '0') from generate_series(1, ${MAX_ENTRY_LINKS_PER_BUSINESS}) as n`);
       const error = await owner(tx, chain, () => failure(tx, (inner) => createEntryLinkInTransaction(inner, { businessId: chain.businessId, actorUserId: chain.userId, link: { receptionistId: chain.mainId, label: "" } })));
-      expect(error).toMatchObject({ status: 409, code: "entry_link_limit" });
+      // A link stays the kind it was made, so the refusal says which paused ones can take its place.
+      expect(error).toMatchObject({ status: 409, code: "entry_link_limit", message: `A business can keep up to ${MAX_ENTRY_LINKS_PER_BUSINESS} QR links. Change a paused one of the same kind instead.` });
     });
   });
 
@@ -208,7 +212,7 @@ describe.skipIf(!testUrl)("QR links, against PostgreSQL under RLS", () => {
       const link = await owner(tx, chain, () => createEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, link: { receptionistId: chain.storeId, label: "Front window" } }));
       const monday = new Date("2026-11-02T18:00:00Z");
       const tuesday = new Date("2026-11-03T09:00:00Z");
-      expect(await scan(tx, link.code.toUpperCase(), { now: monday })).toEqual({ businessId: chain.businessId, entryLinkId: link.id, code: link.code, receptionistId: chain.storeId, path: `/profile/${chain.slug}/gastown`, survey: false });
+      expect(await scan(tx, link.code.toUpperCase(), { now: monday })).toEqual({ kind: "page", businessId: chain.businessId, entryLinkId: link.id, code: link.code, receptionistId: chain.storeId, path: `/profile/${chain.slug}/gastown`, survey: false, inactiveReceptionistId: null });
       await scan(tx, ` ${link.code} `, { now: monday });
       await scan(tx, link.code, { now: tuesday });
       // A request that only looks, such as a link preview, isn't a scan.
@@ -240,14 +244,14 @@ describe.skipIf(!testUrl)("QR links, against PostgreSQL under RLS", () => {
       const desk = await owner(tx, chain, () => createEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, link: { receptionistId: chain.mainId, label: "" } }));
       // The default receptionist's page is the business page, whatever its own handle.
       await owner(tx, chain, () => updateReceptionistInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, receptionistId: chain.mainId, patch: { handle: "front-desk" } }));
-      expect((await scan(tx, desk.code))?.path).toBe(businessPage);
+      expect(pathOf(await scan(tx, desk.code))).toBe(businessPage);
       await owner(tx, chain, () => updateEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, linkId: store.id, patch: { status: "paused" } }));
       expect(await scan(tx, store.code)).toMatchObject({ receptionistId: chain.mainId, path: businessPage });
       await owner(tx, chain, () => updateEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, linkId: store.id, patch: { status: "active" } }));
       await owner(tx, chain, () => setReceptionistStatusInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, receptionistId: chain.storeId, status: "paused" }));
-      expect((await scan(tx, store.code))?.path).toBe(businessPage);
+      expect(pathOf(await scan(tx, store.code))).toBe(businessPage);
       await owner(tx, chain, () => archiveReceptionistInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, receptionistId: chain.storeId }));
-      expect((await scan(tx, store.code))?.path).toBe(businessPage);
+      expect(pathOf(await scan(tx, store.code))).toBe(businessPage);
       // Every scan counted, wherever it went.
       const [counted] = await tx.select({ scans: sql<number>`sum(${entryLinkDailyScans.scans})::int` }).from(entryLinkDailyScans).where(eq(entryLinkDailyScans.businessId, chain.businessId));
       expect(counted?.scans).toBe(4);
@@ -284,7 +288,7 @@ describe.skipIf(!testUrl)("QR links, against PostgreSQL under RLS", () => {
       expect(await counted()).toEqual([]);
       // Once the page is published, the same sign opens it and counts.
       await tx.insert(businessPublicProfiles).values({ businessId: chain.businessId, published: true, publishedAt: new Date(), widgetKeyId: chain.widgetKeyId });
-      expect((await scan(tx, link.code))?.path).toBe(`/profile/${chain.slug}/gastown`);
+      expect(pathOf(await scan(tx, link.code))).toBe(`/profile/${chain.slug}/gastown`);
       expect(await counted()).toEqual([1]);
     });
   });
@@ -321,6 +325,114 @@ describe.skipIf(!testUrl)("QR links, against PostgreSQL under RLS", () => {
       await as(tx, null);
       const days = await tx.select({ day: entryLinkDailyScans.day }).from(entryLinkDailyScans).where(eq(entryLinkDailyScans.entryLinkId, link.id)).orderBy(entryLinkDailyScans.day);
       expect(days.map((row) => row.day)).toEqual(["2025-10-03", "2026-11-03"]);
+    });
+  });
+});
+
+describe.skipIf(!testUrl)("external QR links, against PostgreSQL under RLS", () => {
+  const ownHosts = ["dashboard.example.org"];
+  const addExternal = (tx: DatabaseTransaction, chain: Chain, externalUrl: string, label = "Menu") =>
+    owner(tx, chain, () => createEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, link: { externalUrl, label }, ownHosts }));
+
+  it("adds a link that opens a web address, tidied, names no receptionist, and records the address", async () => {
+    await rollbackTest(async (tx) => {
+      const chain = await seedChain(tx);
+      const link = await addExternal(tx, chain, " Example.com/menu ");
+      expect(link).toMatchObject({ label: "Menu", status: "active", receptionistId: null, externalUrl: "https://example.com/menu", opensReceptionistId: null, scansLast30Days: 0, scansKept: 0, lastScannedOn: null });
+      expect(link.code).toMatch(/^[abcdefghjkmnpqrstuvwxyz23456789]{6}$/);
+      const [audit] = await tx.select().from(auditLogs).where(and(eq(auditLogs.businessId, chain.businessId), eq(auditLogs.eventType, "entry_link.created")));
+      expect(audit).toMatchObject({ actorUserId: chain.userId, entityType: "entry_link", entityId: link.id, payload: { code: link.code, externalUrl: "https://example.com/menu", label: "Menu" } });
+      expect(audit!.payload).not.toHaveProperty("receptionistId");
+    });
+  });
+
+  it("refuses a web address that isn't https on a public domain, or is on the dashboard's own domain, and adds nothing", async () => {
+    await rollbackTest(async (tx) => {
+      const chain = await seedChain(tx);
+      const add = (externalUrl: string) => owner(tx, chain, () => failure(tx, (inner) => createEntryLinkInTransaction(inner, { businessId: chain.businessId, actorUserId: chain.userId, link: { externalUrl, label: "" }, ownHosts })));
+      expect(await add("http://example.com/")).toMatchObject({ status: 400, code: "invalid_external_url", message: "The web address must start with https://." });
+      expect(await add("https://192.168.0.10/")).toMatchObject({ status: 400, code: "invalid_external_url" });
+      expect(await add("javascript:alert(1)")).toMatchObject({ status: 400, code: "invalid_external_url" });
+      expect(await add("https://Dashboard.example.org/q/abcdef")).toMatchObject({ status: 400, code: "external_url_own_site" });
+      expect(await owner(tx, chain, () => listEntryLinksInTransaction(tx, { businessId: chain.businessId }))).toMatchObject({ total: 0 });
+    });
+  });
+
+  it("holds every row to a receptionist or an https address, never both or neither", async () => {
+    await rollbackTest(async (tx) => {
+      const chain = await seedChain(tx);
+      const insert = (receptionistId: string | null, externalUrl: string | null) => failure(tx, (inner) => inner.execute(sql`insert into public.entry_links (business_id, receptionist_id, external_url, code) values (${chain.businessId}::uuid, ${receptionistId}::uuid, ${externalUrl}, 'zz' || substr(md5(random()::text), 1, 8))`));
+      expect(await insert(chain.mainId, "https://example.com/")).toMatchObject({ cause: { constraint: "entry_links_opens_one" } });
+      expect(await insert(null, null)).toMatchObject({ cause: { constraint: "entry_links_opens_one" } });
+      expect(await insert(null, "http://example.com/")).toMatchObject({ cause: { constraint: "entry_links_external_url_check" } });
+      expect(await insert(null, `https://example.com/${"a".repeat(2_000)}`)).toMatchObject({ cause: { constraint: "entry_links_external_url_check" } });
+      expect(await insert(null, "https://example.com/")).toBeNull();
+      expect(await insert(chain.mainId, null)).toBeNull();
+    });
+  });
+
+  it("follows a scan to the web address and counts it per day like any link's, with nothing about the visitor", async () => {
+    await rollbackTest(async (tx) => {
+      const chain = await seedChain(tx);
+      const link = await addExternal(tx, chain, "https://example.com/menu?table=4");
+      const monday = new Date("2026-11-02T18:00:00Z");
+      expect(await scan(tx, link.code.toUpperCase(), { now: monday })).toEqual({ kind: "external", businessId: chain.businessId, entryLinkId: link.id, code: link.code, url: "https://example.com/menu?table=4" });
+      await scan(tx, link.code, { now: monday });
+      // A request that only looks, such as a link preview, goes to the same address and isn't a scan.
+      expect(await scan(tx, link.code, { now: monday, count: false })).toMatchObject({ kind: "external", url: "https://example.com/menu?table=4" });
+      const days = await tx.select({ day: entryLinkDailyScans.day, scans: entryLinkDailyScans.scans }).from(entryLinkDailyScans).where(eq(entryLinkDailyScans.entryLinkId, link.id));
+      expect(days).toEqual([{ day: "2026-11-02", scans: 2 }]);
+      const listed = await owner(tx, chain, () => listEntryLinksInTransaction(tx, { businessId: chain.businessId, now: monday }));
+      expect(listed.links[0]).toMatchObject({ id: link.id, scansLast30Days: 2, scansKept: 2, lastScannedOn: "2026-11-02" });
+    });
+  });
+
+  it("opens the business page while it's paused, and nothing, counting nothing, while the page isn't published", async () => {
+    await rollbackTest(async (tx) => {
+      const chain = await seedChain(tx);
+      const link = await addExternal(tx, chain, "https://example.com/menu");
+      const paused = await owner(tx, chain, () => updateEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, linkId: link.id, patch: { status: "paused" } }));
+      expect(paused).toMatchObject({ status: "paused", receptionistId: null, externalUrl: "https://example.com/menu", opensReceptionistId: chain.mainId });
+      expect(await scan(tx, link.code)).toMatchObject({ kind: "page", receptionistId: chain.mainId, path: `/profile/${chain.slug}`, inactiveReceptionistId: null, survey: false });
+      // Where receptionists are listings, a paused web address names no listing either.
+      expect(await scan(tx, link.code, { listings: true })).toMatchObject({ kind: "page", path: `/profile/${chain.slug}`, inactiveReceptionistId: null });
+      await owner(tx, chain, () => updateEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, linkId: link.id, patch: { status: "active" } }));
+      await tx.update(businessPublicProfiles).set({ published: false }).where(eq(businessPublicProfiles.businessId, chain.businessId));
+      expect(await scan(tx, link.code)).toBeNull();
+      const counted = await tx.select({ scans: entryLinkDailyScans.scans }).from(entryLinkDailyScans).where(eq(entryLinkDailyScans.entryLinkId, link.id));
+      expect(counted.map((row) => row.scans)).toEqual([2]);
+    });
+  });
+
+  it("changes the web address and the label with an audit entry, and keeps each link the kind it was made", async () => {
+    await rollbackTest(async (tx) => {
+      const chain = await seedChain(tx);
+      const link = await addExternal(tx, chain, "https://example.com/menu");
+      const desk = await owner(tx, chain, () => createEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, link: { receptionistId: chain.mainId, label: "Counter" } }));
+      const update = (linkId: string, patch: Parameters<typeof updateEntryLinkInTransaction>[1]["patch"]) => owner(tx, chain, () => updateEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, linkId, patch, ownHosts }));
+      const refused = (linkId: string, patch: Parameters<typeof updateEntryLinkInTransaction>[1]["patch"]) => owner(tx, chain, () => failure(tx, (inner) => updateEntryLinkInTransaction(inner, { businessId: chain.businessId, actorUserId: chain.userId, linkId, patch, ownHosts })));
+      const moved = await update(link.id, { externalUrl: "example.com/winter-menu", label: "Winter menu" });
+      expect(moved).toMatchObject({ code: link.code, externalUrl: "https://example.com/winter-menu", label: "Winter menu", receptionistId: null });
+      // The same address typed another way changes nothing and records nothing.
+      await update(link.id, { externalUrl: "HTTPS://EXAMPLE.COM/winter-menu" });
+      expect(await refused(link.id, { receptionistId: chain.mainId })).toMatchObject({ status: 400, code: "invalid_body", message: "This QR link opens a web address. Change its web address, or make a new link for a receptionist's page." });
+      expect(await refused(desk.id, { externalUrl: "https://example.com/" })).toMatchObject({ status: 400, code: "invalid_body", message: "This QR link opens a receptionist's page. Change its receptionist, or make a new external link for a web address." });
+      expect(await refused(link.id, { externalUrl: "http://example.com/" })).toMatchObject({ status: 400, code: "invalid_external_url" });
+      expect(await refused(link.id, { externalUrl: "https://dashboard.example.org/profile/x" })).toMatchObject({ status: 400, code: "external_url_own_site" });
+      const audits = await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, chain.businessId), eq(auditLogs.eventType, "entry_link.updated")));
+      expect(audits.map((row) => row.payload)).toEqual([{ externalUrl: { from: "https://example.com/menu", to: "https://example.com/winter-menu" }, label: { from: "Menu", to: "Winter menu" } }]);
+    });
+  });
+
+  it("finds an external link by its web address, and leaves it out of a receptionist's links", async () => {
+    await rollbackTest(async (tx) => {
+      const chain = await seedChain(tx);
+      const link = await addExternal(tx, chain, "https://shop.example.com/gift-cards", "Gift cards");
+      await owner(tx, chain, () => createEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, link: { receptionistId: chain.mainId, label: "Counter" } }));
+      const list = (input: Partial<Parameters<typeof listEntryLinksInTransaction>[1]>) => owner(tx, chain, () => listEntryLinksInTransaction(tx, { businessId: chain.businessId, ...input }));
+      expect((await list({ search: "SHOP.example" })).links.map((found) => found.id)).toEqual([link.id]);
+      expect((await list({ receptionistId: chain.mainId })).links.map((found) => found.label)).toEqual(["Counter"]);
+      expect((await list({})).total).toBe(2);
     });
   });
 });
@@ -364,6 +476,54 @@ describe.skipIf(!testUrl)("receptionist pages, against PostgreSQL under RLS", ()
       await owner(tx, chain, () => createReceptionistInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, receptionist: { name: "Billing", handle: "billing", listed: false } }));
       const found = await page(tx, { slug: chain.slug, handle: "billing" });
       expect(found).toMatchObject({ kind: "page", access: { listed: false }, profile: { receptionist: { name: "Billing" } } });
+    });
+  });
+
+  it("names the paused or archived listing a sign or an old page address belongs to, only where receptionists are listings", async () => {
+    await rollbackTest(async (tx) => {
+      const chain = await seedChain(tx);
+      const businessPage = `/profile/${chain.slug}`;
+      const inactive = async (handle: string) => {
+        await as(tx, "lobbystack_worker");
+        try {
+          return await inactiveReceptionistByHandle(chain.context, { businessId: chain.businessId, handle });
+        } finally {
+          await as(tx, null);
+        }
+      };
+      const store = await owner(tx, chain, () => createEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, link: { receptionistId: chain.storeId, label: "" } }));
+      // An active listing answers its own sign and page: nothing to name.
+      expect(await scan(tx, store.code, { listings: true })).toMatchObject({ receptionistId: chain.storeId, inactiveReceptionistId: null });
+      expect(await inactive("gastown")).toBeNull();
+      // A paused sign names nothing: its listing is still taking questions.
+      await owner(tx, chain, () => updateEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, linkId: store.id, patch: { status: "paused" } }));
+      expect(await scan(tx, store.code, { listings: true })).toMatchObject({ receptionistId: chain.mainId, path: businessPage, inactiveReceptionistId: null });
+      await owner(tx, chain, () => updateEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, linkId: store.id, patch: { status: "active" } }));
+
+      await owner(tx, chain, () => setReceptionistStatusInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, receptionistId: chain.storeId, status: "paused" }));
+      expect(await scan(tx, store.code, { listings: true })).toMatchObject({ receptionistId: chain.mainId, path: businessPage, inactiveReceptionistId: chain.storeId });
+      expect(await scan(tx, store.code, { listings: false })).toMatchObject({ receptionistId: chain.mainId, inactiveReceptionistId: null });
+      expect(await page(tx, { slug: chain.slug, handle: "gastown", listings: true })).toEqual({ kind: "businessPage", slug: chain.slug, fromHandle: "gastown" });
+      expect(await page(tx, { slug: chain.slug, handle: "gastown", listings: false })).toEqual({ kind: "businessPage", slug: chain.slug });
+      expect(await inactive("gastown")).toBe(chain.storeId);
+
+      await owner(tx, chain, () => archiveReceptionistInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, receptionistId: chain.storeId }));
+      expect(await scan(tx, store.code, { listings: true })).toMatchObject({ receptionistId: chain.mainId, inactiveReceptionistId: chain.storeId });
+      // A sold listing's sign, paused too, still names it: the person who scanned it asks about that home.
+      await owner(tx, chain, () => updateEntryLinkInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, linkId: store.id, patch: { status: "paused" } }));
+      expect(await scan(tx, store.code, { listings: true })).toMatchObject({ receptionistId: chain.mainId, path: businessPage, inactiveReceptionistId: chain.storeId });
+      expect(await scan(tx, store.code, { listings: false })).toMatchObject({ receptionistId: chain.mainId, inactiveReceptionistId: null });
+      expect(await page(tx, { slug: chain.slug, handle: "gastown", listings: true })).toEqual({ kind: "businessPage", slug: chain.slug, fromHandle: "gastown" });
+      expect(await inactive("gastown")).toBe(chain.storeId);
+      // The default's own address is the business page by another name: it names nothing.
+      await owner(tx, chain, () => updateReceptionistInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, receptionistId: chain.mainId, patch: { handle: "front-desk" } }));
+      expect(await page(tx, { slug: chain.slug, handle: "front-desk", listings: true })).toEqual({ kind: "businessPage", slug: chain.slug });
+      expect(await inactive("front-desk")).toBeNull();
+      // A live receptionist that takes the archived one's address answers it, so that address names nothing either.
+      await owner(tx, chain, () => createReceptionistInTransaction(tx, { businessId: chain.businessId, actorUserId: chain.userId, receptionist: { name: "Gastown, reopened", handle: "gastown" } }));
+      expect(await inactive("gastown")).toBeNull();
+      expect(await inactive("nobody")).toBeNull();
+      expect(await inactive("Not a handle!")).toBeNull();
     });
   });
 

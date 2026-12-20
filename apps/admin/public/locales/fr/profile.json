@@ -4,7 +4,8 @@
     "titleNoCity": "{{name}} · {{category}}",
     "titleNoCategory": "{{name}} · {{city}}",
     "description": "Heures d'ouverture, services et coordonnées de {{name}}.",
-    "receptionistTitle": "{{receptionist}} · {{title}}"
+    "receptionistTitle": "{{receptionist}} · {{title}}",
+    "receptionistTitleAt": "{{receptionist}}, {{street}} · {{title}}"
   },
   "preview": {
     "banner": "Cette page n'est pas publiée. Seule votre équipe peut la voir.",
@@ -54,6 +55,30 @@
     "talkLoading": "Préparation de l'appel…"
   },
   "details": "Heures, services et adresse",
+  "detailsWithListing": "Détails de l'annonce, heures, services et adresse",
+  "listing": {
+    "title": "Détails de l'annonce",
+    "status": "Statut",
+    "price": "Prix demandé",
+    "bedrooms": "Chambres",
+    "bathrooms": "Salles de bain",
+    "livingArea": "Surface habitable",
+    "yearBuilt": "Année de construction",
+    "listingId": "Numéro MLS®",
+    "squareFeet": "{{area}} pi²",
+    "squareMeters": "{{area}} m²",
+    "statuses": {
+      "coming_soon": "Bientôt sur le marché",
+      "active": "À vendre",
+      "active_under_contract": "Sous contrat",
+      "pending": "Vente en attente",
+      "closed": "Vendue",
+      "hold": "En suspens",
+      "withdrawn": "Retirée du marché",
+      "expired": "N'est plus à vendre",
+      "canceled": "N'est plus à vendre"
+    }
+  },
   "hours": {
     "title": "Heures d'ouverture",
     "today": "Aujourd'hui",
@@ -75,7 +100,8 @@
     "title": "Adresse et coordonnées",
     "contactTitle": "Coordonnées",
     "openInMaps": "Ouvrir dans Maps",
-    "map": "Carte : {{address}}"
+    "map": "Carte : {{address}}",
+    "unit": "Unité {{unit}}"
   },
   "footer": {
     "disclosure": "Les appels et les discussions de {{name}} sont pris en charge par une réceptionniste IA.",
@@ -87,7 +113,7 @@
   "receptionists": {
     "label": "Vous parlez avec",
     "choose": "Choisir avec qui parler",
-    "search": "Chercher par nom ou par sujet",
+    "search": "Chercher par nom, lieu ou sujet",
     "noMatches": "Aucun résultat.",
     "current": "En cours"
   },
