@@ -1,5 +1,5 @@
-import { estimateSmsSegments } from "@lobbystack/domain";
-import { textPackageLinkLine, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
+import { estimateSmsSegments, type SmsConsentOnFile } from "@lobbystack/domain";
+import { canTextNumber, normalizeBookingMode, textPackageLinkLine, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
 
 import { writtenAddresses, type KnownWebAddresses } from "./webAddresses";
 
@@ -33,8 +33,46 @@ export const TEXT_FRESH_REPLIES = "Each of your replies starts fresh: you see th
 // toSmsText takes out any address the business didn't give.
 export const TEXT_LINKS = "When the customer asks for a link or a web page, such as a form, a policy or a listing's page, or a page would help them more than a few sentences, give its web address as plain text, in full and starting with https:// or http://, never as a Markdown link. Use only an address a knowledge passage, a tool result or the business facts below give, copied exactly. Never make up a web address, change one or guess one from the business's name: when you have none, say so. Send no other links.";
 
-/** A booking's confirmation is the reply itself: reminder texts wait for the consent question, which only calls ask. */
+/** A booking's confirmation is the reply itself: with no question to ask, or a no on file, it promises no other texts. */
 export const TEXT_BOOKING_CONFIRMATION = "Once bookAppointment says the appointment is booked, confirm it in your reply with its day, time and service. Don't offer or promise separate confirmation or reminder texts.";
+
+/**
+ * The question a booking by text ends with while the customer never said
+ * whether they want texts about their appointments (the reminder question,
+ * docs/roadmap/sms-ai-replies.md). It says what they would get, and ends with
+ * the opt-out line every appointment text ends with (SMS_OPT_OUT_FOOTER in
+ * the domain), whose STOP and HELP carriers act on.
+ */
+export const TEXT_REMINDER_QUESTION = "Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help.";
+
+/** Saving the customer's answer, which recordTextPreference hands the reply job to save with the reply. */
+export const TEXT_SAVE_ANSWER = "Whenever the customer says whether they want texts about their appointments, save their answer with recordTextPreference, even several texts after you asked. Their answer replaces the one on file: a no means no texts about their appointments. Only an answer about these texts counts: a yes to a time or to booking isn't a yes to texts. Tell them what they'll get only after recordTextPreference has saved it.";
+
+/**
+ * The customer's answer on file about texts about their appointments, where a
+ * text conversation asks for it and saves it: the reply job read it, the
+ * receptionist books, and the business can text the number. Undefined
+ * anywhere else, where a booking promises no other texts.
+ */
+export function textConsentFor(snapshot: Pick<BusinessContextSnapshot, "bookingMode" | "contactChannels">, options: { callerPhone?: string | undefined; intakeOnly?: boolean | undefined; textConsent?: SmsConsentOnFile | undefined }): SmsConsentOnFile | undefined {
+  if (!options.textConsent || options.intakeOnly || normalizeBookingMode(snapshot.bookingMode) === "off") return undefined;
+  return canTextNumber(snapshot.contactChannels?.smsNumber, options.callerPhone) ? options.textConsent : undefined;
+}
+
+/**
+ * What a booking by text says about other texts, by the answer on file: the
+ * question while there is none, a confirmation text for a customer who
+ * agreed, and nothing otherwise. Only a booking in the business's own
+ * calendar under the number texting is covered: a scheduler confirms and
+ * reminds by email, and another number has an answer of its own.
+ */
+export function textBookingGuidance(consent: SmsConsentOnFile | undefined): string {
+  const confirm = "Once bookAppointment says the appointment is booked, confirm it in your reply with its day, time and service.";
+  const covered = "unless the booking is under another number than the one texting, or the booking answer says how a scheduler confirms it";
+  if (consent === "not_asked") return `${confirm} The customer hasn't said whether they want texts about their appointments, so end that reply with this question, ${covered}. Write it in the language of their latest text, but keep STOP and HELP in English: "${TEXT_REMINDER_QUESTION}"`;
+  if (consent === "subscribed") return `${confirm} The customer agreed to texts about their appointments, so add that they'll also get a confirmation text, ${covered}.`;
+  return TEXT_BOOKING_CONFIRMATION;
+}
 
 /** When the customer asks to stop texts: optOutOfTexts, whose confirmation the reply job sends in place of a reply. */
 export const TEXT_OPT_OUT = "When the customer asks not to get texts from the business any more, in any words and any language, such as \"please stop texting me\", use optOutOfTexts and don't write a reply: a confirmation goes out by itself. When they only ask how to stop the texts, tell them to reply STOP.";

@@ -44,7 +44,7 @@ Comment elle répond :
 - Environ 8 secondes après un texto, si bien que deux textos à la suite reçoivent une seule réponse.
 - En texte brut d'au plus 4 segments SMS, dans la langue du dernier texto du client. Sa première réponse dans une conversation précise qu'il s'agit de l'assistant IA de votre entreprise, et elle le redit chaque fois qu'on le lui demande.
 - En suivant vos règles, vos connaissances et les **Instructions SMS** de la réceptionniste. Elle n'envoie que les adresses Web que votre entreprise lui a données.
-- Elle prend des rendez-vous comme pendant un appel, et sa réponse confirme la réservation. Seul un appel demande au client s'il veut des textos au sujet de ses rendez-vous.
+- Elle prend des rendez-vous comme pendant un appel, et sa réponse confirme la réservation. Après une réservation dans votre propre calendrier, elle demande au client qui ne l'a jamais dit s'il veut des textos au sujet de ses rendez-vous, et enregistre sa réponse ([modèle de consentement](#clients-qui-prennent-rendez-vous)).
 - Elle ne modifie ou n'annule un rendez-vous que si le réglage **Vérification de l'appelant** est sur **Numéro de téléphone et détails du rendez-vous** ([modifications de rendez-vous](/fr/agent/ai-settings/appointment-changes)). Sinon, elle transmet la demande à votre équipe.
 - Là où votre déploiement offre les lots d'information, elle les remet par texto : un lot que le client demande arrive sous forme de lien de téléchargement à la fin de la réponse, ou par courriel s'il le demande, une fois que la réceptionniste lui a répété son adresse. Un lot dont l'option **Partager un lien de téléchargement dans le chat du site et par texto** est désactivée part par courriel seulement. La réceptionniste n'écrit jamais de lien elle-même : LobbyStack l'ajoute.
 
@@ -90,7 +90,13 @@ Quand un appelant annule un rendez-vous et n'a jamais répondu à la question, l
 
 Un appelant qui a déjà répondu ne se fait pas redemander : LobbyStack suit sa réponse précédente.
 
-LobbyStack enregistre le consentement seulement pendant un appel téléphonique, pour le numéro d'où le client appelle. Le clavardage du site Web et les appels depuis le navigateur ne proposent pas de textos, et une réponse donnée là n'est pas enregistrée.
+Là où votre réceptionniste répond aux textos, un client qui réserve par texto dans votre propre calendrier, et qui n'a jamais dit s'il veut des textos au sujet de ses rendez-vous, reçoit cette question à la fin de la réponse qui confirme la réservation, dans la langue de son texto :
+
+> Pouvons-nous vous envoyer des textos au sujet de vos rendez-vous, comme un rappel la veille ? Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide.
+
+LobbyStack enregistre sa réponse avec la réponse de la réceptionniste, même quand elle arrive quelques textos plus tard. Un oui lui apporte le rappel et les textos de rendez-vous suivants, comme pendant un appel ; la réponse a déjà confirmé la réservation. Une réservation dans Calendly ou Cal.com n'est suivie d'aucune question, puisqu'ils confirment et rappellent par courriel, et un client qui a déjà répondu ne se fait pas redemander.
+
+LobbyStack enregistre le consentement pendant un appel téléphonique, pour le numéro d'où le client appelle, et dans les conversations par texto là où votre réceptionniste répond aux textos, pour le numéro qui écrit. Le clavardage du site Web et les appels depuis le navigateur ne proposent pas de textos, et une réponse donnée là n'est pas enregistrée.
 
 ### Clients qui vous envoient un texto
 

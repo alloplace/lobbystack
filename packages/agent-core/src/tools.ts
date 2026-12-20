@@ -30,6 +30,7 @@ import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
 import { hasOwnHours } from "./ownHours";
 import { createReceptionistSearchTools } from "./receptionistSearch";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
+import { textConsentFor } from "./textReplies";
 import { createTextTools, type TextReplyHooks } from "./textTools";
 import { createWebAddressTools, type WebAddressHooks } from "./webAddresses";
 
@@ -167,6 +168,12 @@ type NoOpeningsReason = UnavailableReason | "no_times_left";
 
 const TAKE_REQUEST = "Offer to take a message with the caller's name, number and preferred time so the team can book it.";
 
+/** A booking under another number than the conversation's own, which the answer about texts given in it doesn't cover. */
+const OTHER_NUMBER = {
+  call: "This booking is under another number than the one calling. The caller's answer about texts doesn't cover it, so don't say texts will come for it.",
+  text: "This booking is under another number than the one texting. The customer's answer about texts doesn't cover it, so don't ask about texts or say texts will come for it.",
+};
+
 /**
  * Why a time or a day can't be booked, in plain facts, then the next step.
  * Only "taken" means someone else has the time; the agent must not say a time
@@ -281,6 +288,8 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // business can text back. Their answer on file belongs to the call's own
   // number, never to one someone typed or said.
   const callerTextable = channel === "voice" && canTextNumber(snapshot.contactChannels?.smsNumber, context.callerPhone);
+  // A text conversation asks after a booking instead, by the answer on file the reply job read (textReplies.ts).
+  const texterAsked = channel === "sms" && textConsentFor(snapshot, { callerPhone: context.callerPhone, intakeOnly: context.intakeOnly, textConsent: context.textReply?.textConsent }) !== undefined;
   // Each delegation starts fresh, so the agent often books or moves to a time
   // it only saw in the conversation. Read a time without an offset in the
   // business's timezone; the server's own timezone would shift it.
@@ -460,10 +469,9 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         });
         // Another booking can take the time between the check and the booking.
         if (!booked.ok) return "unavailableReason" in booked && isReason(booked.unavailableReason) ? { ok: false, reason: unavailableMessage(booked.unavailableReason, ownHours) } : booked;
-        // An answer about texts on this call covers only the number calling.
-        return callerTextable && contactPhone !== context.callerPhone
-          ? { ...booked, textConfirmation: "This booking is under another number than the one calling. The caller's answer about texts doesn't cover it, so don't say texts will come for it." }
-          : booked;
+        // An answer about texts on this call, or in this text conversation, covers only its own number.
+        if (contactPhone === context.callerPhone || !(callerTextable || texterAsked)) return booked;
+        return { ...booked, textConfirmation: callerTextable ? OTHER_NUMBER.call : OTHER_NUMBER.text };
       },
     });
   }

@@ -8,7 +8,7 @@ vi.mock("@lobbystack/domain", async () => ({
 }));
 
 import { createTextTools, type TextReplyHooks } from "./textTools";
-import { cancelsDirectly, createReceptionistTools, type AgentToolContext } from "./tools";
+import { cancelsDirectly, createReceptionistTools, type AgentToolContext, type BookingHooks } from "./tools";
 
 // The receptionist on a text conversation (docs/roadmap/sms-ai-replies.md):
 // which tools it has, and what the two text tools tell the reply job.
@@ -95,5 +95,42 @@ describe("passToTeam", () => {
     expect(await run(text(), "passToTeam")).toMatchObject({ status: "The team was told. It's outside opening hours, so tell the customer someone from the team will text them back here once the business is open." });
     // A business without opening hours answers at any time.
     expect(await run(text({ ...demoSnapshot, hours: [] }), "passToTeam")).toMatchObject({ status: "The team was told. Tell the customer someone from the team will text them back here soon." });
+  });
+});
+
+describe("recordTextPreference on a text", () => {
+  /** A conversation whose reply job read the customer's answer on file, and hears the new one. */
+  const asking = (snapshot: BusinessContextSnapshot = demoSnapshot, textConsent: TextReplyHooks["textConsent"] = "not_asked"): AgentToolContext => text(snapshot, { ...hooks(), textConsent, textPreference: vi.fn() });
+
+  it("tells the reply job the customer's answer, which it saves with the reply that confirms it", async () => {
+    const context = asking();
+    expect(await run(context, "recordTextPreference", { answer: "agreed" })).toEqual({ ok: true, status: "Saved with your reply: this number will get texts about its appointments, such as a reminder the day before. Tell the customer, and that they can reply STOP at any time to stop them." });
+    expect(context.textReply!.textPreference).toHaveBeenCalledWith("agreed");
+    expect(await run(context, "recordTextPreference", { answer: "declined" })).toEqual({ ok: true, status: "Saved with your reply: this number won't get texts about its appointments. Tell the customer briefly." });
+    expect(context.textReply!.textPreference).toHaveBeenLastCalledWith("declined");
+    // A customer who said no before can still say yes.
+    expect(Object.keys(createReceptionistTools(asking(demoSnapshot, "declined")))).toContain("recordTextPreference");
+  });
+
+  it("says a booking under another number than the one texting isn't one the customer's answer covers", async () => {
+    const booked = { ok: true as const, appointmentId: "apt_1", serviceName: "General Checkup", startsAt: "2026-10-06T10:00:00.000-04:00" };
+    const booking: BookingHooks = { findOpenings: vi.fn(), findCallerBooking: vi.fn(async () => undefined), findCallBooking: vi.fn(async () => undefined), checkOpening: vi.fn(async () => ({ ok: true as const, serviceName: "General Checkup", available: true as const })), bookForCaller: vi.fn(async () => booked) };
+    const request = { serviceName: "General Checkup", startsAt: "2026-10-06T10:00", contactName: "Ana Lopez" };
+    expect(await run({ ...asking(), booking }, "bookAppointment", request)).toEqual(booked);
+    expect(await run({ ...asking(), booking }, "bookAppointment", { ...request, contactPhone: "+14165550199" })).toEqual({ ...booked, textConfirmation: "This booking is under another number than the one texting. The customer's answer about texts doesn't cover it, so don't ask about texts or say texts will come for it." });
+    // A conversation that doesn't ask has nothing to warn of.
+    expect(await run({ ...text(), booking }, "bookAppointment", { ...request, contactPhone: "+14165550199" })).toEqual(booked);
+  });
+
+  it("is offered only where the business can text the number and books, and never after an opt-out", () => {
+    const tollFree = { ...demoSnapshot, contactChannels: { smsNumber: "+18445550100" } };
+    for (const context of [
+      // The reply job gave no answer on file.
+      text(),
+      asking({ ...demoSnapshot, bookingMode: "off" }),
+      { ...asking(tollFree), callerPhone: "+381695021111" },
+      { ...asking(), intakeOnly: true },
+      asking(demoSnapshot, "opted_out"),
+    ]) expect(Object.keys(createReceptionistTools(context))).not.toContain("recordTextPreference");
   });
 });

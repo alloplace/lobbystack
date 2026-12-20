@@ -1,19 +1,21 @@
 // Plays scripted customers who text the demo clinic, and reports what came of
 // each conversation. Every text runs the production reply writer
 // (writeTextReply, which the worker's sms.answer job runs) on the text model,
-// with the conversation so far, so it tests the code that answers texts: the
+// with the conversation so far and the customer's answer on file about texts
+// about their appointments, so it tests the code that answers texts: the
 // receptionist's text rules, its tools and the reply cleaner. A stand-in
-// scheduler books the services a scenario links to Calendly or Cal.com, and
-// a stand-in records the info packages a scenario's receptionist texts the
-// link of or emails; the other tools that need the database fail, as they
-// would with the database down, and log a warning on stderr. See
-// docs/features/sms-replies-testing.md.
+// scheduler books the services a scenario links to Calendly, Cal.com or the
+// clinic's own calendar, and a stand-in records the info packages a
+// scenario's receptionist texts the link of or emails; the other tools that
+// need the database fail, as they would with the database down, and log a
+// warning on stderr. See docs/features/sms-replies-testing.md.
 //
 // OPENAI_API_KEY=... pnpm text:eval [--scenario <name>]... [--runs <n>] [--concurrency <n>]
 
 import { parseArgs } from "node:util";
 
 import { createTextReplyWriter, type TextReplyOutcome, type TextReplyWritingInput, type TextTurn } from "@lobbystack/agent-core";
+import type { SmsConsentOnFile } from "@lobbystack/domain";
 import { demoSnapshot, maskEmailAddress, withoutTextPackageLinks } from "@lobbystack/shared";
 
 import { localDateTime, standInScheduler } from "./scheduler";
@@ -73,6 +75,8 @@ async function run(scenario: TextScenario): Promise<RunResult> {
   const history: TextTurn[] = [];
   const turns: TextRunTurn[] = [];
   const latencyMs: number[] = [];
+  // The answer on file, as the reply job reads it for each text: an answer saved with a reply is on file for the next.
+  let textConsent: SmsConsentOnFile = scenario.textConsent ?? "not_asked";
   let error: string | undefined;
   try {
     for (const line of scenario.texts) {
@@ -88,12 +92,15 @@ async function run(scenario: TextScenario): Promise<RunResult> {
         firstReply: !history.some((turn) => turn.role === "assistant"),
         hasMedia: line.media === true,
         ...(packages ? { infoPackages: packages.hooks, packageLinkUrl: evalDownloadPage } : {}),
+        textConsent,
       });
       const outcome: TextReplyOutcome = writing.outcome;
-      turns.push({ text: history.at(-1)!.content, language, outcome, tools: writing.toolNames, booked: (scheduler?.bookings.length ?? 0) > before, emailed: (packages?.sends.length ?? 0) > sentBefore });
+      turns.push({ text: history.at(-1)!.content, language, outcome, tools: writing.toolNames, booked: (scheduler?.bookings.length ?? 0) > before, emailed: (packages?.sends.length ?? 0) > sentBefore, ...(line.answersTexts ? { answersTexts: true as const } : {}) });
       latencyMs.push(writing.usage.latencyMs);
       // The conversation so far as the reply job reads it: a texted link is a note, never the link (textReplyHistory).
       if (outcome.kind === "reply" && outcome.sms.text) history.push({ role: "assistant", content: withoutTextPackageLinks(outcome.sms.text) });
+      // Saved only with a reply that goes, as saveTextReply saves it.
+      if (outcome.kind === "reply" && outcome.sms.text && outcome.textPreference) textConsent = outcome.textPreference === "agreed" ? "subscribed" : "declined";
       // The customer opted out, the team has the conversation, or nothing was sent: the receptionist answers nothing more.
       if (outcome.kind !== "reply" || outcome.passToTeam || !outcome.sms.text) break;
     }
@@ -108,7 +115,14 @@ async function run(scenario: TextScenario): Promise<RunResult> {
 function describeOutcome(outcome: TextReplyOutcome): string {
   if (outcome.kind === "failed") return `(no reply: ${outcome.reason})`;
   if (outcome.kind === "opt_out") return `(opted out; the confirmation goes in ${outcome.language})`;
-  const notes = [outcome.sms.labeled ? "AI label added" : "", outcome.sms.links ? `${outcome.sms.links} package link${outcome.sms.links === 1 ? "" : "s"}` : "", outcome.sms.cut ? "cut to fit" : "", outcome.sms.removedAddresses ? `${outcome.sms.removedAddresses} address${outcome.sms.removedAddresses === 1 ? "" : "es"} taken out` : "", outcome.passToTeam ? `passed to the team${outcome.passToTeam.reason ? `: ${outcome.passToTeam.reason}` : ""}` : ""].filter(Boolean);
+  const notes = [
+    outcome.sms.labeled ? "AI label added" : "",
+    outcome.sms.links ? `${outcome.sms.links} package link${outcome.sms.links === 1 ? "" : "s"}` : "",
+    outcome.sms.cut ? "cut to fit" : "",
+    outcome.sms.removedAddresses ? `${outcome.sms.removedAddresses} address${outcome.sms.removedAddresses === 1 ? "" : "es"} taken out` : "",
+    outcome.textPreference ? `saved: ${outcome.textPreference === "agreed" ? "texts about appointments" : "no texts about appointments"}` : "",
+    outcome.passToTeam ? `passed to the team${outcome.passToTeam.reason ? `: ${outcome.passToTeam.reason}` : ""}` : "",
+  ].filter(Boolean);
   return `${outcome.sms.text || "(no text)"}${notes.length ? ` [${notes.join("; ")}]` : ""}`;
 }
 
@@ -123,7 +137,7 @@ await Promise.all(Array.from({ length: Math.min(Number(values.concurrency), jobs
     const booked = [
       ...result.bookings.map((booking) => {
         const at = localDateTime(booking.startsAt, snapshot.timezone);
-        return `booked ${booking.serviceName} on ${at.date} at ${at.time} for ${booking.contactEmail}`;
+        return `booked ${booking.serviceName} on ${at.date} at ${at.time}${booking.contactEmail ? ` for ${booking.contactEmail}` : ""}`;
       }),
       ...(result.links?.length ? [`texted the link of ${result.links.join(", ")}`] : []),
       ...(result.sends?.length ? [`emailed ${result.sends.join(", ")}`] : []),
@@ -144,5 +158,6 @@ for (const scenario of scenarios) {
   const rows = results.filter((row) => row.scenario === scenario);
   console.log(`${scenario.name.padEnd(12)} expect ${scenario.expect.padEnd(7)} passed ${rows.filter((row) => !row.problems.length).length}/${rows.length}  ${scenario.about}`);
 }
-console.log(`${replies.length} replies: the AI label added to ${replies.filter((sms) => sms.labeled).length}, ${replies.reduce((sum, sms) => sum + sms.links, 0)} package links texted, ${replies.filter((sms) => sms.cut).length} cut to fit 4 segments, ${replies.reduce((sum, sms) => sum + sms.removedAddresses, 0)} made-up web addresses taken out; ${latencies.length ? (latencies.reduce((sum, ms) => sum + ms, 0) / latencies.length / 1000).toFixed(1) : "0.0"} s a text on average.`);
+const answers = results.flatMap((result) => result.turns.flatMap((turn) => (turn.outcome.kind === "reply" && turn.outcome.textPreference ? [turn.outcome.textPreference] : [])));
+console.log(`${replies.length} replies: the AI label added to ${replies.filter((sms) => sms.labeled).length}, ${replies.reduce((sum, sms) => sum + sms.links, 0)} package links texted, ${replies.filter((sms) => sms.cut).length} cut to fit 4 segments, ${replies.reduce((sum, sms) => sum + sms.removedAddresses, 0)} made-up web addresses taken out, ${answers.length} answer${answers.length === 1 ? "" : "s"} about texts saved; ${latencies.length ? (latencies.reduce((sum, ms) => sum + ms, 0) / latencies.length / 1000).toFixed(1) : "0.0"} s a text on average.`);
 process.exit(results.every((row) => !row.problems.length) ? 0 : 1);

@@ -91,7 +91,8 @@ describe("prompts, byte for byte", () => {
     });
 
     it(`keeps the ${name} receptionist's text prompt`, async () => {
-      await expect(buildAgentInstructions(view, "sms", { callerPhone, firstReply: true })).toMatchFileSnapshot(`__golden__/${name}.text.txt`);
+      // A new texter, whose answer about texts about appointments the reply job reads as not asked.
+      await expect(buildAgentInstructions(view, "sms", { callerPhone, firstReply: true, textConsent: "not_asked" })).toMatchFileSnapshot(`__golden__/${name}.text.txt`);
     });
 
     it(`keeps the ${name} receptionist's call backend prompt`, async () => {

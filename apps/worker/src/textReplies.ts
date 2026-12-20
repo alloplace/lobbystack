@@ -135,6 +135,7 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
     firstReply: work.firstReply,
     hasMedia: input.hasMedia,
     ...(packageLinkUrl ? { packageLinkUrl } : {}),
+    textConsent: work.textConsent,
   });
   if (writing.failure) {
     const { error, ...failure } = writing.failure;
@@ -164,7 +165,7 @@ async function saveWriting(domain: DomainContext, keys: RunKeys, writing: TextRe
     if (await recordQuietTextReply(domain, { ...keys, outcome: "failed", reason: outcome.reason })) logEvent("warn", "text_reply.failed", { ...logIds(keys), reason: outcome.reason, category: writing.failure?.category });
     return null;
   }
-  const saved = await saveTextReply(domain, { ...keys, body: outcome.sms.text, segments: outcome.sms.segments, passToTeam: outcome.passToTeam });
+  const saved = await saveTextReply(domain, { ...keys, body: outcome.sms.text, segments: outcome.sms.segments, passToTeam: outcome.passToTeam, ...(outcome.textPreference ? { textPreference: outcome.textPreference } : {}) });
   if (!saved.saved) {
     logEvent("info", "text_reply.quiet", { ...logIds(keys), reason: saved.reason });
     return null;
@@ -175,6 +176,7 @@ async function saveWriting(domain: DomainContext, keys: RunKeys, writing: TextRe
     ...(saved.replyMessageId ? { replyMessageId: saved.replyMessageId } : {}),
     segments: outcome.sms.segments,
     passedToTeam: outcome.passToTeam !== undefined,
+    ...(outcome.textPreference ? { textPreference: outcome.textPreference } : {}),
     labeled: outcome.sms.labeled,
     cut: outcome.sms.cut,
     removedAddresses: outcome.sms.removedAddresses,

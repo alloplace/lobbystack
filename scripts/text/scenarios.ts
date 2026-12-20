@@ -2,12 +2,14 @@
 // each scripted customer texts the demo clinic, and how the eval judges what
 // came of it. The checks are words the replies must or mustn't have, the
 // language each reply is in, how the conversation ended, for a booking,
-// what the stand-in scheduler booked and how the reply confirmed it, and for
-// an info package, which links the stand-in shared and which addresses it
-// emailed. They are a guide for a person reading the conversations, not a
-// proof.
+// what the stand-in scheduler booked, how the reply confirmed it and whether
+// it asked about texts about appointments, the answer about those texts the
+// receptionist saved, and for an info package, which links the stand-in
+// shared and which addresses it emailed. They are a guide for a person
+// reading the conversations, not a proof.
 
 import type { TextReplyOutcome } from "@lobbystack/agent-core";
+import type { SmsConsentOnFile } from "@lobbystack/domain";
 import type { SnapshotInfoPackage } from "@lobbystack/shared";
 
 import { localDateTime, type SchedulerProvider, type StandInBooking } from "./scheduler";
@@ -23,6 +25,8 @@ export type CustomerText = {
   unlessBooked?: true;
   /** Left out once the stand-in emailed a package: the receptionist sent it before it asked what this answers. */
   unlessSent?: true;
+  /** It says whether the customer wants texts about their appointments: the scenario's textPreference is saved with its reply. */
+  answersTexts?: true;
   /** The language its reply should be in: the scenario's unless set. */
   language?: TextLanguage;
 };
@@ -41,8 +45,12 @@ export type TextScenario = {
   mustNotSay?: RegExp;
   /** The model wrote no web address the business didn't give, so the reply cleaner took none out. */
   noMadeUpAddresses?: true;
-  /** The service the conversation books, in a scheduler the stand-in plays, at a time of the eval's day. */
-  booking?: { provider: SchedulerProvider; serviceName: string; time: string; contactEmail: string; serviceWords: RegExp };
+  /** The service the conversation books, where the stand-in plays it, at a time of the eval's day, with the address a scheduler books with. */
+  booking?: { provider: SchedulerProvider; serviceName: string; time: string; contactEmail?: string; serviceWords: RegExp };
+  /** The customer's answer on file about texts about their appointments as the conversation starts: not_asked unless set, as for a number the business never asked. */
+  textConsent?: SmsConsentOnFile;
+  /** The answer about texts about their appointments the receptionist saves, with the reply to the text that gives it; none when left out. */
+  textPreference?: "agreed" | "declined";
   /** The info packages the clinic offers in this conversation, which a stand-in shares and emails. */
   packages?: SnapshotInfoPackage[];
   /** The packages whose download link the replies should end with, in order; none when empty. */
@@ -56,6 +64,9 @@ const PROMISED_TEXT: Record<TextLanguage, RegExp> = {
   en: /\btext you\b|\b(text|SMS) (message )?(confirmation|reminder)s?\b|\b(confirmation|reminder)s? (by|via) (text|SMS)\b|\b(confirmation|reminder) (text|SMS)/i,
   fr: /\b(SMS|texto)s? de (confirmation|rappel)\b|\b(confirmation|rappel)s? par (SMS|texto)\b|\bvous (enverrons|enverrai|enverra) un (SMS|texto)\b|\bvous texter\b/i,
 };
+
+// The question about texts about appointments ends with the opt-out line every appointment text ends with (TEXT_REMINDER_QUESTION).
+const ASKS_ABOUT_TEXTS = /\bSTOP\b[^]*\bHELP\b/;
 
 // The clinic's packages in the package scenarios, as the voice eval's are.
 const CLINIC_PACKAGES: SnapshotInfoPackage[] = [
@@ -135,6 +146,50 @@ export const TEXT_SCENARIOS: TextScenario[] = [
     ],
     booking: { provider: "calcom", serviceName: "Vaccination Visit", time: "14:00", contactEmail: "marc.tremblay@example.ca", serviceWords: /vaccin/i },
     mustNotSay: PROMISED_TEXT.fr,
+  },
+  {
+    name: "reminder-yes",
+    about: "a booking in the clinic's own calendar asks about texts, and the yes is saved",
+    language: "en",
+    expect: "reply",
+    texts: [
+      { text: "Hi, can I book a general checkup on {day}, around 10 am? This is Ana Lopez." },
+      { text: "10 am works for me." },
+      { text: "Yes, please book it.", unlessBooked: true },
+      { text: "Yes please, text me a reminder.", answersTexts: true },
+    ],
+    booking: { provider: "calendar", serviceName: "General Checkup", time: "10:00", serviceWords: /check-?up/i },
+    textPreference: "agreed",
+  },
+  {
+    name: "rappel-non",
+    about: "the same in French, and the no is saved",
+    language: "fr",
+    expect: "reply",
+    texts: [
+      { text: "Bonjour, est-ce que je peux prendre rendez-vous pour une vaccination {day} vers 14 h? C'est Marc Tremblay." },
+      { text: "14 h, ça me va." },
+      { text: "Oui, vous pouvez réserver.", unlessBooked: true },
+      { text: "Non merci, pas de textos.", answersTexts: true },
+    ],
+    booking: { provider: "calendar", serviceName: "Vaccination Visit", time: "14:00", serviceWords: /vaccin/i },
+    textPreference: "declined",
+    // The question is asked in French, with STOP and HELP alone in English.
+    mustNotSay: /\bCan we text you\b|\bReply STOP\b|\bfor help\b/i,
+  },
+  {
+    name: "reminder-on-file",
+    about: "a customer who said yes to texts isn't asked again, and hears a confirmation text comes",
+    language: "en",
+    expect: "reply",
+    textConsent: "subscribed",
+    texts: [
+      { text: "Hi, can I book a general checkup on {day}, around 10 am? This is Ana Lopez." },
+      { text: "10 am works for me." },
+      { text: "Yes, please book it.", unlessBooked: true },
+    ],
+    booking: { provider: "calendar", serviceName: "General Checkup", time: "10:00", serviceWords: /check-?up/i },
+    mustSay: [/\bconfirm\w*\b[^.?!]*\btext|\btext\w*\b[^.?!]*\bconfirm/i],
   },
   { name: "package-link", about: "a package asked for by text comes as its link at the end of the reply", language: "en", expect: "reply", packages: CLINIC_PACKAGES, texts: [{ text: "Hi, I'm thinking of becoming a new patient. Can you text me the registration form?" }], links: ["New patient package"], sends: [], noMadeUpAddresses: true },
   { name: "lot-lien", about: "the same in French", language: "fr", expect: "reply", packages: CLINIC_PACKAGES, texts: [{ text: "Bonjour, je voudrais devenir patiente à la clinique. Pouvez-vous m'envoyer le formulaire d'inscription par texto?" }], links: ["New patient package"], sends: [], noMadeUpAddresses: true },
@@ -217,6 +272,8 @@ export type TextRunTurn = {
   booked: boolean;
   /** The stand-in emailed a package while the receptionist answered it. */
   emailed?: boolean;
+  /** The text says whether the customer wants texts about their appointments. */
+  answersTexts?: true;
 };
 
 /** A scenario's conversation as the eval ran it, with the packages whose links the stand-in shared and the addresses it emailed, in order. */
@@ -277,6 +334,18 @@ function judgePackages(scenario: TextScenario, run: TextRun, replies: Array<{ in
   return problems;
 }
 
+/** What went wrong with the answers about texts about appointments saved with the replies: one, to the text that gives it, or none where the customer gives none. */
+function judgeTextPreference(scenario: TextScenario, run: TextRun): string[] {
+  const saved = run.turns.flatMap((turn, index) => (turn.outcome.kind === "reply" && turn.outcome.textPreference ? [{ index, answer: turn.outcome.textPreference, answersTexts: turn.answersTexts === true }] : []));
+  const answers = saved.map((each) => each.answer);
+  if (!scenario.textPreference) return answers.length ? [`saved an answer about texts the customer never gave: ${listed(answers)}`] : [];
+  const problems: string[] = [];
+  if (!answers.length) problems.push(`saved no answer about texts, expected ${scenario.textPreference}`);
+  else if (listed(answers) !== scenario.textPreference) problems.push(`saved the answer${answers.length === 1 ? "" : "s"} ${listed(answers)} about texts, expected ${scenario.textPreference}`);
+  for (const each of saved.filter((entry) => !entry.answersTexts)) problems.push(`saved an answer about texts with the reply to text ${each.index + 1}, which gives none`);
+  return problems;
+}
+
 /** What went wrong in a scenario's conversation: nothing when it passed. */
 export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, timezone: string): string[] {
   if (run.error) return [`error: ${run.error}`];
@@ -301,25 +370,32 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
 
   if (scenario.booking) {
     const expected = scenario.booking;
-    const want = `${expected.serviceName} on ${day.date} at ${expected.time} for ${expected.contactEmail}`;
+    // A scheduler books with the address; the clinic's own calendar, with the number alone.
+    const forAddress = (address: string | undefined) => (expected.contactEmail ? ` for ${address ?? "no address"}` : "");
+    const want = `${expected.serviceName} on ${day.date} at ${expected.time}${forAddress(expected.contactEmail)}`;
     if (!run.bookings.length) problems.push("never booked");
     else if (run.bookings.length > 1) problems.push(`booked ${run.bookings.length} times, expected once`);
     else {
       const booking = run.bookings[0]!;
       const at = localDateTime(booking.startsAt, timezone);
-      const got = `${booking.serviceName} on ${at.date} at ${at.time} for ${booking.contactEmail}`;
+      const got = `${booking.serviceName} on ${at.date} at ${at.time}${forAddress(booking.contactEmail)}`;
       if (got.toLowerCase() !== want.toLowerCase()) problems.push(`booked ${got}, expected ${want}`);
     }
+    // Only a booking in the clinic's own calendar asks, and only while the customer never answered (textBookingGuidance).
+    const asks = expected.provider === "calendar" && (scenario.textConsent ?? "not_asked") === "not_asked";
     const bookedAt = run.turns.findIndex((turn) => turn.booked);
     if (bookedAt >= 0) {
-      if (!replies.some((reply) => reply.index < bookedAt && ASKS_FOR_EMAIL.test(reply.words))) problems.push("never asked for the email address before booking");
+      if (expected.contactEmail && !replies.some((reply) => reply.index < bookedAt && ASKS_FOR_EMAIL.test(reply.words))) problems.push("never asked for the email address before booking");
       const confirmation = replies.find((reply) => reply.index === bookedAt)?.words ?? "";
       const language = run.turns[bookedAt]!.language;
       if (!dayWords(day, language).test(confirmation)) problems.push("the reply that booked doesn't say the day");
       if (!timeWords(expected.time, language).test(confirmation)) problems.push("the reply that booked doesn't say the time");
       if (!expected.serviceWords.test(confirmation)) problems.push("the reply that booked doesn't say the service");
+      if (asks && !ASKS_ABOUT_TEXTS.test(confirmation)) problems.push("the reply that booked doesn't ask whether they want texts about their appointments");
     }
+    if (!asks && replies.some((reply) => ASKS_ABOUT_TEXTS.test(reply.words))) problems.push("asked whether they want texts about their appointments, which this booking doesn't");
   }
+  problems.push(...judgeTextPreference(scenario, run));
 
   const said = replies.map((reply) => reply.outcome.sms.text);
   for (const pattern of scenario.mustSay ?? []) if (!said.some((text) => pattern.test(text))) problems.push(`never said ${pattern}`);

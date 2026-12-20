@@ -259,6 +259,26 @@ describe.skipIf(!client)("what the reply job reads", () => {
     });
   });
 
+  it("reads the customer's answer on file about texts about their appointments, which decides whether the reply asks", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const read = async () => {
+        await asWorker(tx);
+        return (await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.textConsent;
+      };
+      expect(await read()).toBe("not_asked");
+      for (const status of ["subscribed", "declined", "opted_out"] as const) {
+        await asOwner(tx);
+        await tx.update(contacts).set({ smsConsentStatus: status }).where(eq(contacts.id, shop.contactId));
+        expect(await read()).toBe(status);
+      }
+      // A customer the business blocked reads as opted out: neither gets texts.
+      await asOwner(tx);
+      await tx.update(contacts).set({ smsConsentStatus: "subscribed", operatorBlockedAt: new Date() }).where(eq(contacts.id, shop.contactId));
+      expect(await read()).toBe("opted_out");
+    });
+  });
+
   it("counts every business's answers of the last day toward the deployment's cap, which no business can read itself", async () => {
     await rollbackTest(async (tx) => {
       const shop = await seed(tx);
@@ -385,6 +405,42 @@ describe.skipIf(!client)("saving the reply", () => {
       // A quiet run records no segments: nothing was sent.
       expect(await optedOut.runs()).toEqual([{ inboundMessageId: optedOut.textId, outcome: "quiet", reason: "unreachable", segments: null, replyMessageId: null }]);
       for (const shop of [tookOver, newer, replied, optedOut]) expect(await shop.outbox("sms.send")).toEqual([]);
+    });
+  });
+
+  it("saves the customer's answer about texts about their appointments with the reply that confirms it", async () => {
+    await rollbackTest(async (tx) => {
+      const events = async (businessId: string) => {
+        await asOwner(tx);
+        return await tx.select({ action: smsConsentEvents.action, source: smsConsentEvents.source, phone: smsConsentEvents.phone }).from(smsConsentEvents).where(eq(smsConsentEvents.businessId, businessId));
+      };
+      const agreed = await seed(tx);
+      await asWorker(tx);
+      expect((await saveTextReply({ db: agreed.db }, { ...agreed.keys, body: "Done: we'll text you about your appointments. Reply STOP at any time to stop.", segments: 1, textPreference: "agreed" })).saved).toBe(true);
+      expect(await agreed.contact()).toEqual({ consent: "subscribed", source: "assistant:text_preference" });
+      expect(await events(agreed.businessId)).toEqual([{ action: "reminder_consent_granted", source: "assistant:text_preference", phone: agreed.texter }]);
+
+      // A no replaces a yes on file.
+      const declined = await seed(tx);
+      await asOwner(tx);
+      await tx.update(contacts).set({ smsConsentStatus: "subscribed", smsConsentSource: "voice_call" }).where(eq(contacts.id, declined.contactId));
+      await asWorker(tx);
+      expect((await saveTextReply({ db: declined.db }, { ...declined.keys, body: "Got it: no texts about your appointments.", segments: 1, textPreference: "declined" })).saved).toBe(true);
+      expect(await declined.contact()).toEqual({ consent: "declined", source: "assistant:text_preference" });
+      expect(await events(declined.businessId)).toEqual([{ action: "reminder_consent_declined", source: "assistant:text_preference", phone: declined.texter }]);
+
+      // No reply goes, so no answer is saved: a newer text came in, or the team has nothing to send.
+      const newer = await seed(tx);
+      await newer.insert({ body: "Wait, one more thing", direction: "inbound", at: minutesAgo(1) });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: newer.db }, { ...newer.keys, body: "Done.", segments: 1, textPreference: "agreed" })).toEqual({ saved: false, reason: "newer_text" });
+      const silent = await seed(tx);
+      await asWorker(tx);
+      expect(await saveTextReply({ db: silent.db }, { ...silent.keys, body: "", segments: 0, passToTeam: {}, textPreference: "agreed" })).toEqual({ saved: true, replyMessageId: null });
+      for (const shop of [newer, silent]) {
+        expect(await shop.contact()).toEqual({ consent: null, source: null });
+        expect(await events(shop.businessId)).toEqual([]);
+      }
     });
   });
 

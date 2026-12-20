@@ -4,6 +4,7 @@ import { contacts, conversations, enqueueOutbox, messages, smsConsentEvents, tex
 import type { TextReplyOutcome, TextReplyQuietReason } from "@lobbystack/shared";
 
 import { deploymentAppName } from "../branding";
+import { smsConsentOnFile, type SmsConsentOnFile } from "../contactSmsConsent";
 import type { DomainContext } from "../context";
 import { insertMessageInTransaction } from "../conversations";
 import { queueOperatorAlertInTransaction } from "../notifications";
@@ -12,6 +13,7 @@ import { isSmsKeyword, loadSmsReachInTransaction, smsStopReplyFrench, unanswered
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { isFirstTextReply, textReplyHistory, type TextConversationRow, type TextHistoryMessage } from "./history";
 import { handToTeamInTransaction } from "./handOff";
+import { saveTextPreferenceInTransaction } from "./preference";
 import { answeringReceptionistAnswersInTransaction } from "./receptionists";
 import { loadTextReplyModeInTransaction } from "./settings";
 import { settleTextReplyUsageInTransaction } from "./usage";
@@ -40,6 +42,8 @@ export type TextReplyWork = {
   history: TextHistoryMessage[];
   /** Whether the reply starts the conversation and says it's an AI (decision 7). */
   firstReply: boolean;
+  /** The customer's answer on file about texts about their appointments: the reply asks after a booking only while it's not_asked (preference.ts). */
+  textConsent: SmsConsentOnFile;
 };
 
 /**
@@ -59,7 +63,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     // A text already decided has nothing left to do: a job run again once its run is saved neither holds a segment nor answers.
     const [decided] = await tx.select({ id: textReplyRuns.id }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), eq(textReplyRuns.inboundMessageId, text.id))).limit(1);
     if (decided) return null;
-    const [conversation] = await tx.select({ automationState: conversations.automationState, receptionistId: conversations.receptionistId, phone: contacts.phone })
+    const [conversation] = await tx.select({ automationState: conversations.automationState, receptionistId: conversations.receptionistId, phone: contacts.phone, smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt })
       .from(conversations)
       .leftJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, input.businessId)))
       .where(and(eq(conversations.id, text.conversationId), eq(conversations.businessId, input.businessId)))
@@ -89,6 +93,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
       },
       history: textReplyHistory(rows.filter((row) => row.createdAt.getTime() <= text.createdAt.getTime()), now),
       firstReply: isFirstTextReply(rows, now),
+      textConsent: smsConsentOnFile(conversation.phone ? { smsConsentStatus: conversation.smsConsentStatus, operatorBlockedAt: conversation.operatorBlockedAt } : undefined),
     };
   });
 }
@@ -229,9 +234,10 @@ export type TextReplySave =
  * the conversation to the team hands it over in the same transaction and
  * alerts the team, with no message when the model wrote nothing to send; any
  * other reply alerts once a conversation a day that the receptionist is
- * answering.
+ * answering. The customer's answer about texts about their appointments, when
+ * they gave one, is saved only with a reply that goes, which confirms it.
  */
-export async function saveTextReply(context: DomainContext, input: RunKeys & { body: string; segments: number; passToTeam?: { reason?: string | undefined } | undefined; now?: Date }): Promise<TextReplySave> {
+export async function saveTextReply(context: DomainContext, input: RunKeys & { body: string; segments: number; passToTeam?: { reason?: string | undefined } | undefined; textPreference?: "agreed" | "declined" | undefined; now?: Date }): Promise<TextReplySave> {
   const now = input.now ?? new Date();
   if (!input.body && !input.passToTeam) throw new Error("A text reply needs words to send.");
   // The run's keys alone: a quiet run records no segments.
@@ -253,6 +259,7 @@ export async function saveTextReply(context: DomainContext, input: RunKeys & { b
     if (!(await loadSmsReachInTransaction(tx, input)).ok) return await quiet("unreachable", "today");
     const replyMessageId = input.body ? await insertMessageInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, body: input.body, direction: "outbound", channel: "sms", aiGenerated: true }) : null;
     if (input.body && !replyMessageId) throw new Error("The text reply could not be saved.");
+    if (replyMessageId && input.textPreference) await saveTextPreferenceInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, answer: input.textPreference });
     await recordRunInTransaction(tx, { ...keys, outcome: input.passToTeam ? "passed_to_team" : "answered", ...(replyMessageId ? { segments: input.segments, replyMessageId } : {}), ...(input.passToTeam ? { reason: "asked_for_person" as const } : {}) });
     if (input.passToTeam) {
       await handToTeamInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, requested: true });

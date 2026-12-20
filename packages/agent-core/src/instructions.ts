@@ -1,5 +1,5 @@
 import { callOpening, canTextNumber, normalizeAppointmentChangePolicy, normalizeBookingMode, runtimeLocaleNames, surveyBackendNote, surveyLiveScript, trimEndWhere, type BookingMode, type BusinessContextSnapshot } from "@lobbystack/shared";
-import { countKnowledgeTokens } from "@lobbystack/domain";
+import { countKnowledgeTokens, type SmsConsentOnFile } from "@lobbystack/domain";
 import { DateTime } from "luxon";
 
 import { businessSummary, describeClosure, describeServices, serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
@@ -8,7 +8,7 @@ import { inactiveListingNote, listingRules, liveLocationAnswers, liveLocationRul
 import { ownHoursFacts, ownHoursRule } from "./ownHours";
 import { receptionistSearchCapability, receptionistSearchHint } from "./receptionistSearch";
 import { surveyCallTakesKeypad } from "./surveyCall";
-import { TEXT_BOOKING_CONFIRMATION, TEXT_FRESH_REPLIES, TEXT_LINKS, TEXT_MESSAGES_NOT_INSTRUCTIONS, TEXT_OPT_OUT, TEXT_REPLY_STYLE, textAiRule } from "./textReplies";
+import { TEXT_FRESH_REPLIES, TEXT_LINKS, TEXT_MESSAGES_NOT_INSTRUCTIONS, TEXT_OPT_OUT, TEXT_REPLY_STYLE, TEXT_SAVE_ANSWER, textAiRule, textBookingGuidance, textConsentFor } from "./textReplies";
 import { cancelsDirectly, verifiesWithKeypadPin, type AgentChannel, type LiveChannel } from "./tools";
 
 // The highest-priority text entries. Knowledge search covers the rest of the snapshot's.
@@ -192,7 +192,7 @@ export function receptionistGuidance(snapshot: BusinessContextSnapshot, channel:
 
 // Instructions for the text agent that does the work. On voice it runs behind
 // GPT-Live, so its reply is spoken to the caller by the live model.
-export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channel: AgentChannel, options: { intakeOnly?: boolean; callerPhone?: string; endsCalls?: boolean; keypad?: boolean; liveChat?: boolean; windowLinks?: boolean; firstReply?: boolean } = {}): string {
+export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channel: AgentChannel, options: { intakeOnly?: boolean; callerPhone?: string; endsCalls?: boolean; keypad?: boolean; liveChat?: boolean; windowLinks?: boolean; firstReply?: boolean; textConsent?: SmsConsentOnFile } = {}): string {
   const now = DateTime.now().setZone(snapshot.timezone);
   const bookingMode = normalizeBookingMode(snapshot.bookingMode);
   // Calls get the voice model's rules; website chats and texts (`text`) are written.
@@ -200,6 +200,8 @@ export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channe
   const text = channel === "sms";
   // Matches the tools: texts are offered only on phone calls the business can text back.
   const textable = channel === "voice" && canTextNumber(snapshot.contactChannels?.smsNumber, options.callerPhone);
+  // A text conversation asks after a booking, and saves the answer, by the answer the reply job read (textReplies.ts).
+  const textConsent = text ? textConsentFor(snapshot, options) : undefined;
   const keypadPin = verifiesWithKeypadPin(snapshot, options);
   return [
     `You are the receptionist for ${snapshot.displayName}. You represent this business, not the software platform.`,
@@ -249,10 +251,10 @@ export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channe
         ? BOOKING_TEXT_GUIDANCE
         : channel === "voice"
           ? "This business can't text the caller's number, so don't offer a text confirmation or reminder."
-          : text ? TEXT_BOOKING_CONFIRMATION : "Texts can only be set up on a phone call, so don't offer or promise a text confirmation or reminder."
+          : text ? textBookingGuidance(textConsent) : "Texts can only be set up on a phone call, so don't offer or promise a text confirmation or reminder."
       : "",
-    // Once, for the booking and the cancellation question alike; recordTextPreference exists on the same calls.
-    textable && !options.intakeOnly && bookingMode !== "off" ? SAVE_TEXT_ANSWER : "",
+    // Once, for the booking and the cancellation question alike; recordTextPreference exists on the same calls and texts. Only START undoes an opt-out.
+    textable && !options.intakeOnly && bookingMode !== "off" ? SAVE_TEXT_ANSWER : textConsent && textConsent !== "opted_out" ? TEXT_SAVE_ANSWER : "",
     "Work out relative dates yourself (\"tomorrow\", \"next Tuesday\") from the current date below; never ask the caller for a calendar date they already described. Treat \"morning\" as 09:00 and \"afternoon\" as 13:00.",
     text ? TEXT_FRESH_REPLIES : "",
     options.callerPhone
