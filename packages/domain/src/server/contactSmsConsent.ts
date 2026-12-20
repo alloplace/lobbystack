@@ -5,7 +5,8 @@ import { contacts, smsConsentEvents, withBusinessTransaction, type DatabaseTrans
 import type { DomainContext } from "./context";
 
 // A contact's sms_consent_status: "subscribed" (said yes to appointment
-// texts), "declined" (asked and said no), "opted_out" (texted STOP), or null
+// texts), "declined" (asked and said no), "opted_out" (texted STOP or another
+// opt-out word, or asked the receptionist by text to stop the texts), or null
 // (never asked). Only "subscribed" gets texts the business starts. A reply in
 // a conversation the contact texted also reaches a contact who was never
 // asked or who declined (see loadSmsReachInTransaction). STOP always wins: no
