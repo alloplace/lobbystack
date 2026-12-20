@@ -240,6 +240,53 @@ describe("billing catalog diff", () => {
     expect(diff(launch, unfilled).refusals).toEqual([]);
   });
 
+  it("changes a plan's AI reply numbers without touching its terms, flagging fewer segments and a higher rate", () => {
+    const current = stored(desiredBillingPlans(profile()), () => "active");
+    const fewer = diff(profile((file) => { file.plans.pro.included.aiSmsSegments = 400; }), current);
+    expect(fewer.refusals).toEqual([]);
+    expect(summary(fewer.writes)).toEqual(["update billing_plans pro"]);
+    // The plan's product never prices them: it stays active and its terms hash stays.
+    expect(fewer.writes[0]!.change).toMatchObject({ lowers_allowance: true, raises_price: false, fields: { ai_sms_seg: { from: 500, to: 400 } } });
+    expect(fewer.writes[0]!.set).toEqual({ ai_sms_seg: 400 });
+    const dearer = diff(profile((file) => { file.plans.starter.overageCents.aiSmsSegment = 6; }), current);
+    expect(dearer.writes[0]!.change).toMatchObject({ key: "starter", lowers_allowance: false, raises_price: true, fields: { ai_sms_rate: { from: 5, to: 6 } } });
+    expect(dearer.writes[0]!.set).toEqual({ ai_sms_rate: 6 });
+    const more = diff(profile((file) => { file.plans.free_cloud.included.aiSmsSegments = 20; }), current);
+    expect(more.writes[0]!.change).toMatchObject({ key: "free_cloud", lowers_allowance: false, raises_price: false, fields: { ai_sms_seg: { from: 0, to: 20 } } });
+  });
+
+  it("keeps a frozen plan's AI reply segments from going down and their rate from going up, directly or through its tier", () => {
+    const current = stored(desiredBillingPlans(profile((file) => { file.plans["pro-launch"] = proLaunch; })), () => "active");
+    current.plans.find((plan) => plan.code === "pro-launch")!.frozen_at = earlier;
+    const fewer = diff(profile((file) => { file.plans["pro-launch"] = proLaunch; file.plans.pro.included.aiSmsSegments = 400; }), current);
+    expect(fewer.refusals).toEqual([{ code: "plan_frozen", path: "billing_file.plans.pro-launch", message: `pro-launch has had subscribers since ${earlier}, so its AI reply segments can't go down, directly or through its tier, from 500 to 400: the businesses on it keep what it gave them. Write 500 into its entry, or put the lower number under a new code.` }]);
+    const dearer = diff(profile((file) => { file.plans["pro-launch"] = proLaunch; file.plans.pro.overageCents.aiSmsSegment = 7; }), current);
+    expect(dearer.refusals).toEqual([{ code: "plan_frozen", path: "billing_file.plans.pro-launch", message: `pro-launch has had subscribers since ${earlier}, so its AI reply rate can't go up, directly or through its tier, from 5 to 7 cents: the businesses on it keep what it gave them. Write 5 into its entry, or put the higher rate under a new code.` }]);
+    // Written into its entry, they keep, and Pro's change alone.
+    const kept = diff(profile((file) => { file.plans["pro-launch"] = { ...proLaunch, included: { ...proLaunch.included, aiSmsSegments: 500 }, overageCents: { aiSmsSegment: 5 } }; file.plans.pro.included.aiSmsSegments = 400; file.plans.pro.overageCents.aiSmsSegment = 7; }), current);
+    expect(kept.refusals).toEqual([]);
+    expect(summary(kept.writes)).toEqual(["update billing_plans pro"]);
+    const better = diff(profile((file) => { file.plans["pro-launch"] = { ...proLaunch, included: { ...proLaunch.included, aiSmsSegments: 900 }, overageCents: { aiSmsSegment: 3 } }; }), current);
+    expect(better.refusals).toEqual([]);
+    expect(better.writes.map((write) => write.change)).toEqual([expect.objectContaining({ key: "pro-launch", lowers_allowance: false, raises_price: false, fields: { ai_sms_seg: { from: 500, to: 900 }, ai_sms_rate: { from: 5, to: 3 } } })]);
+  });
+
+  it("fills AI reply numbers on rows applied before the columns, from the file or the tier", () => {
+    const file = profile();
+    const current = stored(desiredBillingPlans(file), () => "active");
+    for (const plan of current.plans) Object.assign(plan, { ai_sms_seg: null, ai_sms_rate: null });
+    const { writes, refusals } = diff(file, current);
+    expect(refusals).toEqual([]);
+    expect(writes.map((write) => [write.change.key, write.set])).toEqual([["free_cloud", { ai_sms_seg: 0 }], ["pro", { ai_sms_seg: 500, ai_sms_rate: 5 }], ["starter", { ai_sms_seg: 150, ai_sms_rate: 5 }]]);
+    expect(writes.every((write) => !write.change.lowers_allowance && !write.change.raises_price)).toBe(true);
+    // A row without them gives its tier's built-in numbers, so a frozen one can't take less.
+    const launch = profile((value) => { value.plans["pro-launch"] = proLaunch; });
+    const unfilled = stored(desiredBillingPlans(launch), () => "active");
+    Object.assign(unfilled.plans.find((plan) => plan.code === "pro-launch")!, { ai_sms_seg: null, ai_sms_rate: null, frozen_at: earlier });
+    expect(diff(profile((value) => { value.plans["pro-launch"] = { ...proLaunch, included: { ...proLaunch.included, aiSmsSegments: 100 } }; }), unfilled).refusals).toEqual([expect.objectContaining({ code: "plan_frozen", message: expect.stringContaining("from 500 to 100") })]);
+    expect(diff(launch, unfilled).refusals).toEqual([]);
+  });
+
   it("never matches, changes or retires a plan made through the API, and refuses a file plan with its code", () => {
     const current = stored(desiredBillingPlans(profile((file) => { file.plans["pro-launch"] = proLaunch; })));
     current.plans.find((plan) => plan.code === "pro-launch")!.src = "api";
@@ -501,7 +548,7 @@ describe("billing pack diff", () => {
     expect(refusals).toEqual([]);
     expect(summary(writes)).toEqual([...packCodes.map((code) => `insert billing_pack_plans ${code}`), ...packCodes.map((code) => `insert billing_pack_prices ${code}/cad`)]);
     const pack = desiredBillingPacks(packFile())[0]!;
-    expect(writes.find((write) => write.change.key === "pack_250_90")!.set).toEqual({ code: "pack_250_90", kind: "pack", names: pack.names, voice_sec: 15000, days: 90, sms_seg: 150, calls_out: 60, chat_units: 150, kb_bytes: 20 * 1_048_576, numbers: 1, receptionists: 1, terms_hash: pack.terms_hash, sort: 10, status: "draft" });
+    expect(writes.find((write) => write.change.key === "pack_250_90")!.set).toEqual({ code: "pack_250_90", kind: "pack", names: pack.names, voice_sec: 15000, days: 90, sms_seg: 150, calls_out: 60, chat_units: 150, kb_bytes: 20 * 1_048_576, numbers: 1, receptionists: 1, ai_sms_seg: 150, terms_hash: pack.terms_hash, sort: 10, status: "draft" });
     expect(writes.find((write) => write.change.key === "pack_250_90/cad")!.set).toEqual({ pack: "pack_250_90", currency: "cad", cents: 5500 });
     expect(writes.every((write) => Object.keys(write.change.fields).length === 0 && !write.change.lowers_allowance && !write.change.raises_price)).toBe(true);
   });
@@ -559,6 +606,26 @@ describe("billing pack diff", () => {
     }), current);
     expect(allowed.refusals).toEqual([]);
     expect(allowed.writes.map((write) => write.change.key)).toEqual(["pack_250_90", "pack_250_90/cad"]);
+  });
+
+  it("changes a pack's AI reply segments without touching its terms, and never lowers a bought pack's, which its buyers read", () => {
+    const current = storedPacks(desiredBillingPacks(packFile()), "active");
+    const more = packDiff(packFile((file) => { file.packs.pack_250_90.included.aiSmsSegments = 200; }), current);
+    expect(more.refusals).toEqual([]);
+    // The provider never sees them, so the pack stays active.
+    expect(more.writes.map((write) => [write.change.key, write.change.lowers_allowance, write.change.fields, write.set])).toEqual([["pack_250_90", false, { ai_sms_seg: { from: 150, to: 200 } }, { ai_sms_seg: 200 }]]);
+    const fewer = (rows: PackRows) => packDiff(packFile((file) => { file.packs.pack_250_90.included.aiSmsSegments = 100; }), rows);
+    expect(fewer(current).writes[0]!.change).toMatchObject({ lowers_allowance: true, fields: { ai_sms_seg: { from: 150, to: 100 } } });
+    current.packs.find((pack) => pack.code === "pack_250_90")!.frozen_at = earlier;
+    expect(fewer(current).refusals).toEqual([{ code: "plan_frozen", path: "billing_file.packs.pack_250_90", message: `pack_250_90 has been bought since ${earlier}, so its AI reply segments can't go down, from 150 to 100: the packs bought hold what it gives now. Put the lower number under a new code.` }]);
+    expect(packDiff(packFile((file) => { file.packs.pack_250_90.included.aiSmsSegments = 600; }), current).refusals).toEqual([]);
+    // A row from before the column holds none, so the file's number fills it on a bought pack too.
+    const unfilled = storedPacks(desiredBillingPacks(packFile()), "active");
+    for (const pack of unfilled.packs) Object.assign(pack, { ai_sms_seg: 0, frozen_at: earlier });
+    const filled = packDiff(packFile(), unfilled);
+    expect(filled.refusals).toEqual([]);
+    expect(filled.writes).toHaveLength(9);
+    expect(filled.writes.every((write) => Object.keys(write.set).join() === "ai_sms_seg" && !write.change.lowers_allowance)).toBe(true);
   });
 
   it("brings a pack back with its latest price row, and refuses a currency change while a provider sells a live pack price", () => {
@@ -733,7 +800,7 @@ describe("billing top-up diff", () => {
     expect(refusals).toEqual([]);
     const codes = [...packCodes, "topup_100_90"];
     expect(summary(writes)).toEqual([...codes.map((code) => `insert billing_pack_plans ${code}`), ...codes.map((code) => `insert billing_pack_prices ${code}/cad`)]);
-    expect(writes.find((write) => write.change.key === "topup_100_90")!.set).toEqual({ code: "topup_100_90", kind: "top_up", names: topUp().names, voice_sec: 6000, days: 90, sms_seg: 0, calls_out: 0, chat_units: 0, kb_bytes: 0, numbers: 0, receptionists: 0, terms_hash: topUp().terms_hash, sort: 10, status: "draft" });
+    expect(writes.find((write) => write.change.key === "topup_100_90")!.set).toEqual({ code: "topup_100_90", kind: "top_up", names: topUp().names, voice_sec: 6000, days: 90, sms_seg: 0, calls_out: 0, chat_units: 0, kb_bytes: 0, numbers: 0, receptionists: 0, ai_sms_seg: 0, terms_hash: topUp().terms_hash, sort: 10, status: "draft" });
     expect(writes.find((write) => write.change.key === "topup_100_90/cad")!.set).toEqual({ pack: "topup_100_90", currency: "cad", cents: 2500 });
     expect(packDiff(profile(), storedPacks(desiredBillingPacks(profile()), "active"))).toEqual({ writes: [], refusals: [] });
   });

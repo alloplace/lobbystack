@@ -6,6 +6,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { billingPackPlans, billingPackPrices, billingPlans, billingPrices, billingRuns, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import type { BillingEnv, BillingProviderId } from "@lobbystack/providers/billing/types";
 import {
+  DEFAULT_PLAN_AI_SMS,
   DEFAULT_PLAN_RECEPTIONISTS,
   billingProfileForProvider,
   billingProfileHash,
@@ -45,6 +46,7 @@ import {
   type ResolvedBillingPlan,
 } from "@lobbystack/shared";
 
+import { iso, isoOrNull, storedPack, storedPackPrice, storedPlan, storedPrice } from "./billingCatalogRows";
 import { polarProductVariableName } from "./billingPlans";
 import type { DomainContext } from "./context";
 import { PublicApiError, invalidRequest } from "./publicApi/errors";
@@ -65,7 +67,7 @@ import { decodeCursor, pageSize, toPage, type Page, type PageRequest } from "./p
 // One apply or link at a time, across every admin process.
 const CATALOG_LOCK = sql`select pg_advisory_xact_lock(hashtext('lobbystack.billing_catalog'))`;
 
-type PlanStatus = "draft" | "active" | "retired";
+export type PlanStatus = "draft" | "active" | "retired";
 
 /** A billing_plans row as the diff reads it: every column, times as ISO strings. */
 export type StoredBillingPlan = Omit<ResolvedBillingPlan, "prices"> & {
@@ -136,18 +138,18 @@ export type BillingCatalogWrite = {
 export type BillingCatalogDiff = { writes: BillingCatalogWrite[]; refusals: ApiBillingCatalogRefusal[] };
 
 // The plan columns an apply sets from the file. terms_hash covers those in
-// billingPlanTermColumns: all but overage, receptionists and the last five.
-const planValueColumns = ["tier", "sold", "custom", "overage", "voice_sec", "sms_seg", "calls_out", "chat_units", "kb_bytes", "numbers", "receptionists", "voice_rate", "sms_rate", "call_rate", "months", "ends", "discount", "terms_hash", "names", "access", "offer_end", "sort"] as const;
+// billingPlanTermColumns: all but overage, receptionists, the AI reply columns and the last five.
+const planValueColumns = ["tier", "sold", "custom", "overage", "voice_sec", "sms_seg", "calls_out", "chat_units", "kb_bytes", "numbers", "receptionists", "voice_rate", "sms_rate", "call_rate", "ai_sms_seg", "ai_sms_rate", "months", "ends", "discount", "terms_hash", "names", "access", "offer_end", "sort"] as const;
 // The allowances a change flags when they go down. Receptionists are compared
 // apart, through storedReceptionists, which reads a row without a number.
 const allowanceColumns = ["voice_sec", "sms_seg", "calls_out", "chat_units", "kb_bytes", "numbers"] as const;
 const rateColumns = ["voice_rate", "sms_rate", "call_rate"] as const;
 const actionOrder: Record<ApiBillingCatalogChange["action"], number> = { retire: 0, update: 1, restore: 2, insert: 3 };
 // The pack columns an apply sets from the file. terms_hash covers all but names and sort.
-const packValueColumns = ["names", "voice_sec", "days", "sms_seg", "calls_out", "chat_units", "kb_bytes", "numbers", "receptionists", "terms_hash", "sort"] as const;
+const packValueColumns = ["names", "voice_sec", "days", "sms_seg", "calls_out", "chat_units", "kb_bytes", "numbers", "receptionists", "ai_sms_seg", "terms_hash", "sort"] as const;
 // What a pack gives its buyer, which a change flags when it goes down. days is
 // compared apart, since a pack without days is the longest.
-const packAllowanceColumns = ["voice_sec", "sms_seg", "calls_out", "chat_units", "kb_bytes", "numbers", "receptionists"] as const;
+const packAllowanceColumns = ["voice_sec", "sms_seg", "calls_out", "chat_units", "kb_bytes", "numbers", "receptionists", "ai_sms_seg"] as const;
 // A bought pack's minutes and length are fixed from its first sale (migration 0148's frozen_at).
 const frozenPackColumns = ["voice_sec", "days"] as const;
 
@@ -193,6 +195,18 @@ function storedReceptionists(plan: Pick<StoredBillingPlan, "custom" | "tier" | "
   if (plan.custom) return null;
   if (plan.receptionists !== null) return plan.receptionists;
   return Object.hasOwn(DEFAULT_PLAN_RECEPTIONISTS, plan.tier) ? DEFAULT_PLAN_RECEPTIONISTS[plan.tier as keyof typeof DEFAULT_PLAN_RECEPTIONISTS] : null;
+}
+
+/**
+ * The AI reply segments and rate a stored plan gives the businesses on it, as
+ * their limits read them (billingPlans.ts): none on a custom plan, and its
+ * tier's built-in numbers on a row from before migration 0187.
+ */
+function storedAiSms(plan: Pick<StoredBillingPlan, "custom" | "tier" | "ai_sms_seg" | "ai_sms_rate">): { segments: number | null; rateCents: number | null } {
+  if (plan.custom) return { segments: null, rateCents: null };
+  if (plan.ai_sms_seg !== null) return { segments: plan.ai_sms_seg, rateCents: plan.ai_sms_rate };
+  const tier = Object.hasOwn(DEFAULT_PLAN_AI_SMS, plan.tier) ? DEFAULT_PLAN_AI_SMS[plan.tier as keyof typeof DEFAULT_PLAN_AI_SMS] : null;
+  return { segments: tier?.segments ?? null, rateCents: tier?.rateCents ?? null };
 }
 
 /** The rows a file's plans resolve to, each with its terms hash. */
@@ -248,6 +262,17 @@ export function diffBillingCatalog(input: { plans: DesiredBillingPlan[]; currenc
     if (fewerReceptionists && existing.frozen_at !== null) {
       refusals.push({ code: "plan_frozen", message: `${plan.code} has had subscribers since ${existing.frozen_at}, so its receptionists can't go down, directly or through its tier, from ${receptionistsBefore} to ${plan.receptionists}: the businesses on it keep what it gave them. Write ${receptionistsBefore} into its entry, or put the lower number under a new code.`, path: planPath(plan.code) });
     }
+    // So are the AI reply segments and their rate: the businesses on such a
+    // plan keep the segments it gave them, at no higher rate.
+    const aiBefore = storedAiSms(existing);
+    const fewerAiSms = goesDown(aiBefore.segments, plan.ai_sms_seg);
+    const dearerAiSms = goesUp(aiBefore.rateCents, plan.ai_sms_rate);
+    if (fewerAiSms && existing.frozen_at !== null) {
+      refusals.push({ code: "plan_frozen", message: `${plan.code} has had subscribers since ${existing.frozen_at}, so its AI reply segments can't go down, directly or through its tier, from ${aiBefore.segments} to ${plan.ai_sms_seg}: the businesses on it keep what it gave them. Write ${aiBefore.segments} into its entry, or put the lower number under a new code.`, path: planPath(plan.code) });
+    }
+    if (dearerAiSms && existing.frozen_at !== null) {
+      refusals.push({ code: "plan_frozen", message: `${plan.code} has had subscribers since ${existing.frozen_at}, so its AI reply rate can't go up, directly or through its tier, from ${aiBefore.rateCents} to ${plan.ai_sms_rate} cents: the businesses on it keep what it gave them. Write ${aiBefore.rateCents} into its entry, or put the higher rate under a new code.`, path: planPath(plan.code) });
+    }
     const set: Record<string, unknown> = {};
     const fields: ApiBillingCatalogChange["fields"] = {};
     for (const column of planValueColumns) {
@@ -273,8 +298,8 @@ export function diffBillingCatalog(input: { plans: DesiredBillingPlan[]; currenc
       key: plan.code,
       action: retired ? "restore" : "update",
       fields,
-      lowers_allowance: fewerReceptionists || allowanceColumns.some((column) => column in fields && goesDown(fields[column]!.from, fields[column]!.to)),
-      raises_price: rateColumns.some((column) => column in fields && goesUp(fields[column]!.from, fields[column]!.to)),
+      lowers_allowance: fewerReceptionists || fewerAiSms || allowanceColumns.some((column) => column in fields && goesDown(fields[column]!.from, fields[column]!.to)),
+      raises_price: dearerAiSms || rateColumns.some((column) => column in fields && goesUp(fields[column]!.from, fields[column]!.to)),
     }, set);
   }
   for (const existing of input.current.plans) {
@@ -363,6 +388,10 @@ export function diffBillingPackCatalog(input: { packs: readonly DesiredBillingPa
     if (existing.frozen_at !== null && frozenPackColumns.some((column) => !same(existing[column], pack[column]))) {
       refusals.push({ code: "plan_frozen", message: `${pack.code} has been bought since ${existing.frozen_at}, so its minutes and length can't change. Put new minutes or a new length under a new code.`, path: packPath(pack.code, pack.kind) });
     }
+    // A bought pack keeps a copy of everything else it gave, but its AI reply segments are this row's.
+    if (existing.frozen_at !== null && goesDown(existing.ai_sms_seg, pack.ai_sms_seg)) {
+      refusals.push({ code: "plan_frozen", message: `${pack.code} has been bought since ${existing.frozen_at}, so its AI reply segments can't go down, from ${existing.ai_sms_seg} to ${pack.ai_sms_seg}: the packs bought hold what it gives now. Put the lower number under a new code.`, path: packPath(pack.code, pack.kind) });
+    }
     const set: Record<string, unknown> = {};
     const fields: ApiBillingCatalogChange["fields"] = {};
     for (const column of packValueColumns) {
@@ -442,105 +471,9 @@ export function billingCatalogWriteOrder(writes: readonly BillingCatalogWrite[])
   return [...writes].sort((a, b) => byKey(a.change.table, b.change.table) || actionOrder[a.change.action] - actionOrder[b.change.action] || byKey(a.change.key, b.change.key));
 }
 
-// Reading rows back.
+// Reading rows back (billingCatalogRows.ts).
 
 type Row = Record<string, unknown>;
-
-const iso = (value: unknown): string => (value instanceof Date ? value : new Date(String(value))).toISOString();
-const isoOrNull = (value: unknown): string | null => (value === null || value === undefined ? null : iso(value));
-const numberOrNull = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
-
-function storedPlan(row: Row): StoredBillingPlan {
-  return {
-    code: String(row.code),
-    tier: row.tier as StoredBillingPlan["tier"],
-    status: row.status as PlanStatus,
-    access: row.access as StoredBillingPlan["access"],
-    sold: Boolean(row.sold),
-    custom: Boolean(row.custom),
-    overage: Boolean(row.overage),
-    src: row.src as StoredBillingPlan["src"],
-    names: (row.names ?? null) as StoredBillingPlan["names"],
-    voice_sec: numberOrNull(row.voice_sec),
-    sms_seg: numberOrNull(row.sms_seg),
-    calls_out: numberOrNull(row.calls_out),
-    chat_units: numberOrNull(row.chat_units),
-    // bigint arrives as text.
-    kb_bytes: numberOrNull(row.kb_bytes),
-    numbers: numberOrNull(row.numbers),
-    receptionists: numberOrNull(row.receptionists),
-    voice_rate: numberOrNull(row.voice_rate),
-    sms_rate: numberOrNull(row.sms_rate),
-    call_rate: numberOrNull(row.call_rate),
-    months: numberOrNull(row.months),
-    ends: (row.ends ?? null) as StoredBillingPlan["ends"],
-    offer_end: isoOrNull(row.offer_end),
-    discount: (row.discount ?? null) as StoredBillingPlan["discount"],
-    provider_disc: (row.provider_disc ?? null) as string | null,
-    terms_hash: String(row.terms_hash),
-    frozen_at: isoOrNull(row.frozen_at),
-    sort: Number(row.sort),
-    run_id: (row.run_id ?? null) as string | null,
-    retired_at: isoOrNull(row.retired_at),
-    created_at: iso(row.created_at),
-    updated_at: iso(row.updated_at),
-  };
-}
-
-function storedPrice(row: Row): StoredBillingPrice {
-  return {
-    id: String(row.id),
-    plan: String(row.plan),
-    period: row.period as BillingInterval,
-    currency: String(row.currency),
-    cents: Number(row.cents),
-    per_month: Number(row.per_month),
-    provider_ref: (row.provider_ref ?? null) as string | null,
-    run_id: (row.run_id ?? null) as string | null,
-    retired_at: isoOrNull(row.retired_at),
-    created_at: iso(row.created_at),
-    updated_at: iso(row.updated_at),
-  };
-}
-
-function storedPack(row: Row): StoredBillingPack {
-  return {
-    code: String(row.code),
-    kind: row.kind === "top_up" ? "top_up" : "pack",
-    status: row.status as PlanStatus,
-    names: row.names as StoredBillingPack["names"],
-    voice_sec: Number(row.voice_sec),
-    // smallint and bigint may arrive as text.
-    days: numberOrNull(row.days),
-    sms_seg: Number(row.sms_seg),
-    calls_out: Number(row.calls_out),
-    chat_units: Number(row.chat_units),
-    kb_bytes: Number(row.kb_bytes),
-    numbers: Number(row.numbers),
-    receptionists: Number(row.receptionists),
-    terms_hash: String(row.terms_hash),
-    frozen_at: isoOrNull(row.frozen_at),
-    sort: Number(row.sort),
-    run_id: (row.run_id ?? null) as string | null,
-    retired_at: isoOrNull(row.retired_at),
-    created_at: iso(row.created_at),
-    updated_at: iso(row.updated_at),
-  };
-}
-
-function storedPackPrice(row: Row): StoredBillingPackPrice {
-  return {
-    id: String(row.id),
-    pack: String(row.pack),
-    currency: String(row.currency),
-    cents: Number(row.cents),
-    provider_ref: (row.provider_ref ?? null) as string | null,
-    run_id: (row.run_id ?? null) as string | null,
-    retired_at: isoOrNull(row.retired_at),
-    created_at: iso(row.created_at),
-    updated_at: iso(row.updated_at),
-  };
-}
 
 /** Polar's sandbox or production as the provider columns name it. */
 export const providerEnvOfPolar = (env: PolarEnv): BillingEnv => (env === "production" ? "live" : "sandbox");

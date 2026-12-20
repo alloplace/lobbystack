@@ -54,13 +54,101 @@ function normalizedUnit(value: string | null | undefined): string | undefined {
   return normalized ? normalized : undefined;
 }
 
+// A text's SID and its media file's, the only parts of a media address taken from a message.
+const MESSAGE_SID = /^(?:MM|SM)[0-9a-f]{32}$/;
+const MEDIA_SID = /^ME[0-9a-f]{32}$/;
+/** How long fetching one of a text's media files may take, its redirect included. */
+const MEDIA_FETCH_TIMEOUT_MS = 15_000;
+
+function assertTextMedia(input: { messageSid: string; mediaSid: string }): void {
+  if (!MESSAGE_SID.test(input.messageSid) || !MEDIA_SID.test(input.mediaSid)) throw new Error("Not a Twilio media file.");
+}
+
+/** A text's media file is bigger than the caller takes. */
+export class TwilioMediaTooLargeError extends Error {
+  constructor(readonly maxBytes: number) {
+    super(`The media file is larger than ${maxBytes} bytes.`);
+    this.name = "TwilioMediaTooLargeError";
+  }
+}
+
+/** Reads a response's body up to maxBytes, refusing one past it before reading all of it. */
+async function readCapped(response: Response, maxBytes: number): Promise<Uint8Array> {
+  const declared = Number(response.headers.get("content-length") ?? Number.NaN);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel();
+    throw new TwilioMediaTooLargeError(maxBytes);
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > maxBytes) {
+      await reader.cancel();
+      throw new TwilioMediaTooLargeError(maxBytes);
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 export class TwilioProvider {
   private readonly client: ReturnType<typeof twilio>;
+  private readonly accountSid: string;
+  /** The account's credentials as Basic authentication, which Twilio asks for to serve a text's media file. */
+  private readonly mediaAuthorization: string;
 
   constructor(config: TwilioProviderConfig) {
     this.client = config.apiKeySid
       ? twilio(config.apiKeySid, config.apiKeySecret, { accountSid: config.accountSid })
       : twilio(config.accountSid, config.authToken);
+    this.accountSid = config.accountSid;
+    const credentials = config.apiKeySid ? `${config.apiKeySid}:${config.apiKeySecret}` : `${config.accountSid}:${config.authToken}`;
+    this.mediaAuthorization = `Basic ${Buffer.from(credentials).toString("base64")}`;
+  }
+
+  /**
+   * One picture or file a text came with (docs/features/sms.md#see-the-pictures-people-text).
+   * Twilio serves it only with the account's credentials, at its own address
+   * built from the two SIDs, which redirects to where the file is kept; fetch
+   * leaves the credentials off that cross-origin redirect. Null when Twilio
+   * no longer has the file; one past maxBytes is refused.
+   */
+  async fetchMessageMedia(input: { messageSid: string; mediaSid: string; maxBytes: number }): Promise<{ body: Uint8Array; contentType: string | null } | null> {
+    assertTextMedia(input);
+    const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${this.accountSid}/Messages/${input.messageSid}/Media/${input.mediaSid}`, {
+      headers: { authorization: this.mediaAuthorization },
+      redirect: "follow",
+      signal: AbortSignal.timeout(MEDIA_FETCH_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      if (response.status === 404) return null;
+      throw new Error(`Twilio answered ${response.status} for a text's media file.`);
+    }
+    return { body: await readCapped(response, input.maxBytes), contentType: response.headers.get("content-type") };
+  }
+
+  /** Deletes Twilio's copy of a text's picture or file. One Twilio no longer has counts as deleted. */
+  async deleteMessageMedia(input: { messageSid: string; mediaSid: string }): Promise<void> {
+    assertCertificationOperationAllowed();
+    assertTextMedia(input);
+    try {
+      await this.client.messages(input.messageSid).media(input.mediaSid).remove();
+    } catch (error) {
+      if ((error as { status?: unknown } | null)?.status === 404) return;
+      throw error;
+    }
   }
 
   async sendSms(input: { to: string; from: string; body: string; statusCallback?: string }): Promise<{ providerMessageId: string }> {

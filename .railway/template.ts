@@ -131,6 +131,8 @@ export default defineRailway((ctx) => {
       SURVEY_TEMPLATES_ENABLED: "false",
       // Info packages: the sidebar link, its pages and the receptionist's offer; off until set. The worker takes the same value.
       PACKAGES_ENABLED: "false",
+      // Answering texts with the receptionist: each business's Answer texts setting, and the worker's replies; off until set. The worker takes the same value.
+      AI_TEXT_REPLIES_ENABLED: "false",
       // The most package emails the deployment sends in an hour; empty means 500. The worker takes the admin's.
       PACKAGE_EMAILS_PER_HOUR: preserve(),
       // GPT-Live answers browser and phone calls; the worker runs each call.
@@ -193,6 +195,12 @@ export default defineRailway((ctx) => {
       LIVE_PROTOTYPE_ENABLED: "true",
       // Info packages: the worker sends package emails and offers packages on calls only when the admin's switch is on.
       PACKAGES_ENABLED: "${{admin.PACKAGES_ENABLED}}",
+      // Answering texts: the worker answers only when the admin's switch is on.
+      AI_TEXT_REPLIES_ENABLED: "${{admin.AI_TEXT_REPLIES_ENABLED}}",
+      // The most replies to texts the deployment sends in a day, every business together; empty means 2,000.
+      AI_TEXT_REPLIES_PER_DAY: preserve(),
+      // Whether the receptionist looks at the pictures customers text; empty means off.
+      AI_TEXT_REPLIES_PICTURES: preserve(),
       PACKAGE_EMAILS_PER_HOUR: "${{admin.PACKAGE_EMAILS_PER_HOUR}}",
       // Optional user input for phone calls: the Twilio Elastic SIP trunk that
       // sends calls to OpenAI. New numbers can't be provisioned without it.

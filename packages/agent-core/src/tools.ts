@@ -1,30 +1,21 @@
 import {
   bookForCaller,
-  cancelForCaller,
   checkOpening,
   findCallBooking,
   findCallerBooking,
   findOpenings,
   getSmsConsentOnFile,
-  issueAppointmentChangeOtp,
   knowledgeToolResult,
-  lookupCallerAppointments,
   matchKnowledgeSnippets,
-  requestCancellationForCaller,
   recordTextConsentForCaller,
   recordUnansweredQuestion,
   requestTeamForWidgetChat,
-  rescheduleForCaller,
   searchKnowledgeEvidence,
   takeMessageForStaff,
-  verifyCallerChangeCode,
-  verifyCallerChangePasscode,
-  verifyCallerForChange,
   type DomainContext,
   type KnowledgeToolResult,
   type ReceptionistSearch,
   type ReceptionistSearchResult,
-  type SmsConsentOnFile,
   type UnavailableReason,
 } from "@lobbystack/domain";
 import { canTextNumber, isBusinessOpen, isTransferPermitted, normalizeAppointmentChangePolicy, normalizeBookingMode, openStatus, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
@@ -34,14 +25,20 @@ import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { serviceFacts, upcomingClosures, weeklyHours } from "./businessFacts";
+import { createAppointmentChangeTools, textsVerifyChanges } from "./appointmentChangeTools";
 import { createInfoPackageTools, type InfoPackageHooks } from "./infoPackages";
 import { hasOwnHours } from "./ownHours";
 import { createReceptionistSearchTools } from "./receptionistSearch";
 import { createSurveyChatTools, type SurveyChat } from "./surveyChat";
+import { textConsentFor } from "./textReplies";
+import { createTextTools, type TextReplyHooks } from "./textTools";
 import { createWebAddressTools, type WebAddressHooks } from "./webAddresses";
 
-/** Where the conversation happens. Phone calls know the caller's number. */
-export type AgentChannel = "voice" | "web_voice" | "web_chat";
+/**
+ * Where the conversation happens. Phone calls know the caller's number, and
+ * texts (`sms`, answered by the reply job) the number the customer texts from.
+ */
+export type AgentChannel = "voice" | "web_voice" | "web_chat" | "sms";
 
 /**
  * Where a GPT-Live call comes from: a phone line, or a web browser (the
@@ -90,7 +87,7 @@ export type AgentToolContext = {
   domain: DomainContext;
   snapshot: BusinessContextSnapshot;
   channel: AgentChannel;
-  /** Verified caller ID on phone calls. Never set from what a visitor types. */
+  /** Verified caller ID on phone calls, and the number a text came from. Never set from what a visitor types. */
   callerPhone?: string;
   callId?: string;
   conversationId?: string;
@@ -128,13 +125,54 @@ export type AgentToolContext = {
    * hands it here (webAddresses.ts).
    */
   webAddresses?: WebAddressHooks;
+  /**
+   * A text conversation the reply job answers: whether this is its first
+   * reply, and where optOutOfTexts and passToTeam tell the job what the
+   * customer asked for (textTools.ts).
+   */
+  textReply?: TextReplyHooks;
+  /**
+   * Finds openings, checks and books instead of the database, as the text
+   * eval does with a scenario's scheduler (scripts/text/scheduler.ts).
+   */
+  booking?: BookingHooks;
 };
+
+/**
+ * What findAvailability and bookAppointment ask the database for: a day's
+ * openings, a booking the caller already has, whether a time is open, and
+ * the booking. Each takes the domain function's input and gives its answer.
+ */
+export type BookingHooks = {
+  findOpenings(input: Parameters<typeof findOpenings>[1]): ReturnType<typeof findOpenings>;
+  findCallerBooking(input: Parameters<typeof findCallerBooking>[1]): ReturnType<typeof findCallerBooking>;
+  findCallBooking(input: Parameters<typeof findCallBooking>[1]): ReturnType<typeof findCallBooking>;
+  checkOpening(input: Parameters<typeof checkOpening>[1]): ReturnType<typeof checkOpening>;
+  bookForCaller(input: Parameters<typeof bookForCaller>[1]): ReturnType<typeof bookForCaller>;
+};
+
+/** The database's answers, through the business's calendar or the scheduler its service books in. */
+function databaseBooking(domain: DomainContext): BookingHooks {
+  return {
+    findOpenings: async (input) => await findOpenings(domain, input),
+    findCallerBooking: async (input) => await findCallerBooking(domain, input),
+    findCallBooking: async (input) => await findCallBooking(domain, input),
+    checkOpening: async (input) => await checkOpening(domain, input),
+    bookForCaller: async (input) => await bookForCaller(domain, input),
+  };
+}
 
 const phone = z.string().describe("Phone number in E.164 format, for example +14165550134.");
 
 type NoOpeningsReason = UnavailableReason | "no_times_left";
 
 const TAKE_REQUEST = "Offer to take a message with the caller's name, number and preferred time so the team can book it.";
+
+/** A booking under another number than the conversation's own, which the answer about texts given in it doesn't cover. */
+const OTHER_NUMBER = {
+  call: "This booking is under another number than the one calling. The caller's answer about texts doesn't cover it, so don't say texts will come for it.",
+  text: "This booking is under another number than the one texting. The customer's answer about texts doesn't cover it, so don't ask about texts or say texts will come for it.",
+};
 
 /**
  * Why a time or a day can't be booked, in plain facts, then the next step.
@@ -199,14 +237,17 @@ const OFFERINGS_QUERY = "What does the business do and offer: services, products
  * Whether the agent can cancel on this conversation itself. Cancelling
  * identifies the caller by a trusted phone number, which browser calls and
  * website chats don't have, and the business can turn it off. A business that
- * requires a keypad PIN also needs a call that takes one. Otherwise, and when
- * it can't find or verify the appointment, the agent passes the request to the
- * team with requestAppointmentCancellation.
+ * requires a keypad PIN also needs a call that takes one, and a text
+ * conversation (`text`) only verifies where no code is asked for
+ * (textsVerifyChanges). Otherwise, and when it can't find or verify the
+ * appointment, the agent passes the request to the team with
+ * requestAppointmentCancellation.
  */
-export function cancelsDirectly(snapshot: BusinessContextSnapshot, context: { callerPhone?: string; intakeOnly?: boolean; keypad?: boolean }): boolean {
+export function cancelsDirectly(snapshot: BusinessContextSnapshot, context: { callerPhone?: string; intakeOnly?: boolean; keypad?: boolean; text?: boolean }): boolean {
   if (context.intakeOnly || normalizeBookingMode(snapshot.bookingMode) === "off") return false;
   const policy = normalizeAppointmentChangePolicy(snapshot.appointmentChangePolicy);
   if (policy.verificationMode === "passcode_required" && !context.keypad) return false;
+  if (context.text && !textsVerifyChanges(policy)) return false;
   return Boolean(context.callerPhone && policy.enabled && policy.allowCancel && policy.verificationMode !== "operator_only");
 }
 
@@ -241,15 +282,14 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // A receptionist with opening hours of its own answers and books by them, and getBusinessHours says so (directAnswer).
   const ownHours = hasOwnHours(snapshot);
   const bookingMode = context.intakeOnly ? "off" : normalizeBookingMode(snapshot.bookingMode);
+  const booking = context.booking ?? databaseBooking(domain);
   const channel = context.channel;
   // Texts about the caller's appointments are offered only on phone calls the
   // business can text back. Their answer on file belongs to the call's own
   // number, never to one someone typed or said.
   const callerTextable = channel === "voice" && canTextNumber(snapshot.contactChannels?.smsNumber, context.callerPhone);
-  const withConsentOnFile = <T extends object>(result: T & { smsConsentOnFile?: SmsConsentOnFile }) => {
-    const { smsConsentOnFile, ...rest } = result;
-    return callerTextable && smsConsentOnFile ? { ...rest, smsConsentOnFile } : rest;
-  };
+  // A text conversation asks after a booking instead, by the answer on file the reply job read (textReplies.ts).
+  const texterAsked = channel === "sms" && textConsentFor(snapshot, { callerPhone: context.callerPhone, intakeOnly: context.intakeOnly, textConsent: context.textReply?.textConsent }) !== undefined;
   // Each delegation starts fresh, so the agent often books or moves to a time
   // it only saw in the conversation. Read a time without an offset in the
   // business's timezone; the server's own timezone would shift it.
@@ -367,7 +407,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         const [hour, minute] = (preferredTime ?? "").split(":").map(Number);
         const callerPhone = callerTextable ? context.callerPhone : undefined;
         const [result, smsConsentOnFile] = await Promise.all([
-          findOpenings(domain, {
+          booking.findOpenings({
             businessId,
             serviceName,
             date,
@@ -409,13 +449,13 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         // anyone learn whose appointment a time holds. Without it, only this
         // call's own booking counts.
         const existing = context.callerPhone && contactPhone === context.callerPhone
-          ? await findCallerBooking(domain, { businessId, serviceName: input.serviceName, startsAt, contactPhone })
-          : context.callId ? await findCallBooking(domain, { businessId, callId: context.callId, serviceName: input.serviceName, startsAt }) : undefined;
+          ? await booking.findCallerBooking({ businessId, serviceName: input.serviceName, startsAt, contactPhone })
+          : context.callId ? await booking.findCallBooking({ businessId, callId: context.callId, serviceName: input.serviceName, startsAt }) : undefined;
         if (existing) return existing;
-        const opening = await checkOpening(domain, { businessId, serviceName: input.serviceName, startsAt, timezone, ...answeredBy, ...(context.callId ? { callId: context.callId } : {}) });
+        const opening = await booking.checkOpening({ businessId, serviceName: input.serviceName, startsAt, timezone, ...answeredBy, ...(context.callId ? { callId: context.callId } : {}) });
         if (!opening.ok) return { ok: false, reason: `${opening.reason} Check the service name with getBusinessServices.` };
         if (!opening.available) return { ok: false, reason: unavailableMessage(isReason(opening.reason) ? opening.reason : "taken", ownHours) };
-        const booked = await bookForCaller(domain, {
+        const booked = await booking.bookForCaller({
           businessId,
           serviceName: input.serviceName,
           startsAt,
@@ -429,10 +469,9 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
         });
         // Another booking can take the time between the check and the booking.
         if (!booked.ok) return "unavailableReason" in booked && isReason(booked.unavailableReason) ? { ok: false, reason: unavailableMessage(booked.unavailableReason, ownHours) } : booked;
-        // An answer about texts on this call covers only the number calling.
-        return callerTextable && contactPhone !== context.callerPhone
-          ? { ...booked, textConfirmation: "This booking is under another number than the one calling. The caller's answer about texts doesn't cover it, so don't say texts will come for it." }
-          : booked;
+        // An answer about texts on this call, or in this text conversation, covers only its own number.
+        if (contactPhone === context.callerPhone || !(callerTextable || texterAsked)) return booked;
+        return { ...booked, textConfirmation: callerTextable ? OTHER_NUMBER.call : OTHER_NUMBER.text };
       },
     });
   }
@@ -481,123 +520,8 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
     });
   }
 
-  // Changing an appointment identifies the caller by their phone number, so it
-  // is only offered when the call itself carries a trusted number. A business
-  // that requires a keypad PIN also needs a call that can take one.
-  const changePolicy = normalizeAppointmentChangePolicy(snapshot.appointmentChangePolicy);
-  const callerPhone = context.callerPhone;
-  const passcodeRequired = changePolicy.verificationMode === "passcode_required";
-  const collectPasscode = context.callControl?.collectPasscode?.bind(context.callControl);
-  if (callerPhone && changePolicy.enabled && changePolicy.verificationMode !== "operator_only" && (!passcodeRequired || collectPasscode) && bookingMode !== "off") {
-    tools.lookupAppointmentForChange = tool({
-      description: "Check whether this caller's number has upcoming appointments before cancelling or rescheduling. It does not reveal appointment details.",
-      inputSchema: z.object({}),
-      execute: async () => await lookupCallerAppointments(domain, { businessId, callerPhone }),
-    });
-    tools.verifyAppointmentForChange = tool({
-      description: "Verify the appointment before any change, with one fact the caller gives: its date and time, or its service. The call's number already identifies the caller, so their name isn't needed.",
-      inputSchema: z.object({
-        action: z.enum(["cancel", "reschedule"]),
-        appointmentStartsAt: z.string().optional().describe("The appointment time as the caller described it."),
-        serviceName: z.string().optional(),
-      }),
-      execute: async (input) => withConsentOnFile(await verifyCallerForChange(domain, {
-        businessId,
-        callerPhone,
-        action: input.action,
-        ...(input.appointmentStartsAt ? { appointmentStartsAt: input.appointmentStartsAt } : {}),
-        ...(input.serviceName ? { serviceName: input.serviceName } : {}),
-        // A PIN accepted earlier on this call counts; one from another call doesn't.
-        ...(context.callId ? { callId: context.callId } : {}),
-      })),
-    });
-    if (passcodeRequired && collectPasscode) {
-      // The caller types the PIN on the keypad, which only the call controller
-      // hears, so the PIN never reaches the agent, the voice model or the transcript.
-      tools.requestKeypadPasscode = tool({
-        description: "Start the keypad PIN check when verifyAppointmentForChange says a PIN is required. The caller types their PIN on the phone keypad; you never see it, and the result comes in a later request.",
-        inputSchema: z.object({ verificationId: z.string() }),
-        execute: async ({ verificationId }) => {
-          const started = await collectPasscode(async (passcode) => {
-            const result = withConsentOnFile(await verifyCallerChangePasscode(domain, { businessId, verificationId, passcode }));
-            const status = result.ok ? "accepted" : result.status === "passcode_pending" ? "retry" : "failed";
-            return { status, result, ...(result.attemptsLeft !== undefined ? { attemptsLeft: result.attemptsLeft } : {}), ...(result.reason ? { reason: result.reason } : {}) };
-          });
-          return started ? { ok: true, waitingForKeypad: true } : { ok: false, reason: "The call can't take a PIN right now, so the change can't be verified." };
-        },
-      });
-    } else {
-      tools.sendAppointmentChangeOtp = tool({
-        description: "Text the caller a one-time code when verifyAppointmentForChange says a code is required.",
-        inputSchema: z.object({ verificationId: z.string() }),
-        execute: async ({ verificationId }) => await issueAppointmentChangeOtp(domain, { businessId, verificationId }),
-      });
-      tools.verifyAppointmentChangeOtp = tool({
-        description: "Check the one-time code the caller reads back.",
-        inputSchema: z.object({ verificationId: z.string(), code: z.string() }),
-        execute: async ({ verificationId, code }) => withConsentOnFile(await verifyCallerChangeCode(domain, { businessId, verificationId, code })),
-      });
-    }
-    if (changePolicy.allowCancel) {
-      tools.cancelAppointment = tool({
-        description: "Cancel the verified appointment. Only after the caller explicitly confirms they want it cancelled now.",
-        inputSchema: z.object({
-          appointmentId: z.string(),
-          verificationId: z.string(),
-          finalConfirmation: z.boolean(),
-        }),
-        execute: async (input) => {
-          const result = withConsentOnFile(await cancelForCaller(domain, { businessId, callerPhone, ...input, ...(context.callId ? { callId: context.callId } : {}) }));
-          return "smsConsentOnFile" in result && result.smsConsentOnFile === "subscribed" ? { ...result, textConfirmation: "The caller will get a text confirming the cancellation." } : result;
-        },
-      });
-    }
-    if (changePolicy.allowReschedule && bookingMode === "instant") {
-      tools.rescheduleAppointment = tool({
-        description: "Move the verified appointment to a new time that findAvailability returned. Only after the caller explicitly confirms the new time.",
-        inputSchema: z.object({ appointmentId: z.string(), verificationId: z.string(), startsAt: z.string(), finalConfirmation: z.boolean() }),
-        execute: async (input) => {
-          const start = startTime(input.startsAt);
-          if (!start.ok) return start;
-          const result = await rescheduleForCaller(domain, { businessId, callerPhone, ...input, startsAt: start.startsAt, ...answeredBy });
-          return !result.ok && "unavailableReason" in result && isReason(result.unavailableReason) ? { ok: false, reason: unavailableMessage(result.unavailableReason, ownHours) } : result;
-        },
-      });
-    }
-  }
-
-  // Offered next to cancelAppointment too, for an appointment the caller's
-  // number doesn't find or verify.
-  if (bookingMode !== "off") {
-    tools.requestAppointmentCancellation = tool({
-      description: "Pass the caller's request to cancel an appointment to the team, when you can't cancel it yourself. It doesn't cancel anything: the team does. Get the caller's name and what they know of the appointment (date, time, service) first.",
-      inputSchema: z.object({
-        callerName: z.string().describe("The name the appointment was booked under."),
-        appointmentStartsAt: z.string().optional().describe("The appointment's date as YYYY-MM-DD, or date and time as YYYY-MM-DDTHH:mm, in the business's timezone."),
-        serviceName: z.string().optional(),
-        callbackPhone: phone.optional().describe("The number the appointment was booked with, if the caller gives it."),
-        notes: z.string().optional(),
-      }),
-      execute: async (input) => {
-        if (!input.callerName.trim()) return { ok: false, reason: "Ask for the name the appointment was booked under." };
-        const callbackPhone = input.callbackPhone?.trim() || context.callerPhone;
-        const saved = await requestCancellationForCaller(domain, {
-          businessId,
-          channel,
-          timezone,
-          callerName: input.callerName,
-          ...(input.appointmentStartsAt ? { appointmentStartsAt: input.appointmentStartsAt } : {}),
-          ...(input.serviceName ? { serviceName: input.serviceName } : {}),
-          ...(input.notes ? { notes: input.notes } : {}),
-          ...(callbackPhone ? { callbackPhone } : {}),
-          ...(context.callId ? { callId: context.callId } : {}),
-          ...(context.conversationId ? { conversationId: context.conversationId } : {}),
-          ...answeredBy,
-        });
-        return { ...saved, cancelled: false, status: "The request is saved for the team. The appointment is still booked until the team cancels it." };
-      },
-    });
-  }
+  // Cancelling or moving an appointment, or asking the team to cancel one (appointmentChangeTools.ts).
+  Object.assign(tools, createAppointmentChangeTools(context, { bookingMode, callerTextable, startTime, unavailable: (reason) => (isReason(reason) ? unavailableMessage(reason, ownHours) : undefined) }));
 
   // A website chat with live chat on brings a person into the chat instead of transferring.
   const liveChat = context.liveChat;
@@ -607,7 +531,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // theirs from the call summary instead (the worker's finalizeSession job),
   // since GPT-Live can say it doesn't know without asking this agent. Prospect
   // demos aren't the business's visitors, so they're skipped.
-  if (channel === "web_chat" && !context.intakeOnly) {
+  if ((channel === "web_chat" || channel === "sms") && !context.intakeOnly) {
     tools.noteUnansweredQuestion = tool({
       description: "Save a visitor's question about the business that your tools and the business facts can't answer, so the team can add the answer. Call it before you tell them you don't have that information. Give the question as one short, self-contained sentence.",
       inputSchema: z.object({ question: z.string() }),
@@ -647,6 +571,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // More listed receptionists than the prompt names: the rest are found when someone asks for one.
   Object.assign(tools, createReceptionistSearchTools(context));
   Object.assign(tools, createWebAddressTools(context, searchKnowledge));
+  Object.assign(tools, createTextTools(context));
 
   const callControl = context.callControl;
   const transfer = context.intakeOnly ? undefined : callControl?.transfer?.bind(callControl);

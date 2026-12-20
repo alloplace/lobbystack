@@ -1,6 +1,6 @@
 ---
 title: "Configurer la voix et le comportement"
-description: "Configurez la phrase d'ouverture, l'avis sur l'IA et l'enregistrement, la langue client par défaut, les heures d'ouverture, les modifications de rendez-vous et le numéro de transfert par défaut de votre réceptionniste IA."
+description: "Configurez la phrase d'ouverture, l'avis sur l'IA et l'enregistrement, la langue client par défaut, les heures d'ouverture, le numéro de transfert par défaut, les réponses aux SMS et les modifications de rendez-vous de votre réceptionniste IA."
 sidebarTitle: "Paramètres IA"
 contentType: "How-to"
 ---
@@ -11,7 +11,7 @@ Ouvrez **Agent** > **Paramètres IA** pour modifier le comportement de base de l
 
 Le message d'accueil est la phrase d'ouverture que votre réceptionniste prononce en répondant à un appel ou en commençant une conversation. Gardez-le court et précis.
 
-Un bon message d'accueil comprend en général le nom de l'entreprise et une offre d'aide claire. Inutile de dire que l'appelant parle à une IA : l'appel le dit juste après le message d'accueil ([Informer les appelants sur l'IA et l'enregistrement](#informer-les-appelants-sur-lia-et-lenregistrement)).
+Un bon message d'accueil comprend en général le nom de l'entreprise et une offre d'aide claire. Inutile de dire que l'appelant parle à une IA : l'appel le dit juste après le message d'accueil ([Informer les appelants sur l'IA et l'enregistrement](#informer-les-appelants-sur-l’ia-et-l’enregistrement)).
 
 | Type d'entreprise | Exemple de message d'accueil |
 | --- | --- |
@@ -103,6 +103,28 @@ Choisissez un numéro qui répond pendant les heures d'ouverture. Si différente
 <Note>
   Ajoutez un numéro de transfert si vous voulez qu'un humain puisse prendre le relais en direct. Sans numéro, la réceptionniste note les coordonnées pour un rappel ou un suivi, et votre équipe peut répondre depuis le tableau de bord.
 </Note>
+
+## Répondre aux SMS
+
+Là où votre déploiement permet à la réceptionniste de répondre aux textos ([Réponses IA aux textos](/fr/integrations/sms#réponses-ia-aux-textos)), les propriétaires et les administrateurs activent **Répondre aux SMS** pour qu'elle réponde aux clients qui écrivent à votre numéro d'entreprise. Ce réglage reste désactivé tant que vous ne l'activez pas, et il ne peut être activé que si votre entreprise envoie ses textos depuis un numéro local canadien qui lui appartient. Sans un tel numéro, le réglage l'indique, avec un lien **Obtenir un numéro**.
+
+L'activer laisse à votre équipe chaque conversation où elle a écrit au cours des 12 dernières heures. Les autres reviennent à la réceptionniste dès le prochain texto du client.
+
+**Répondre à ses SMS** laisse à votre équipe les textos d'un agent IA pendant que **Répondre aux SMS** est activé : désactivez-le pour cet agent, et chaque texto qui lui arrive alerte votre équipe, comme avec **Répondre aux SMS** désactivé, tandis que les autres agents continuent de répondre aux leurs. Chaque agent répond tant que vous ne le désactivez pas. Le réactiver laisse à votre équipe les conversations où elle a écrit au cours des 12 dernières heures. Avec plusieurs agents IA, il se trouve parmi les réglages propres à chaque agent ; avec un seul, il n'apparaît dans la section **SMS** que pendant que les textos de cet agent sont désactivés.
+
+Les **Instructions SMS** indiquent à la réceptionniste comment rédiger ses textos, en plus de ce qu'elle sait de votre entreprise, par exemple « Signez chaque SMS avec le nom de la clinique ». Chaque agent IA a les siennes, jusqu'à 8 000 caractères. Laissez-les vides pour utiliser les instructions par défaut : des SMS clairs et courts, avec une seule question de suivi à la fois.
+
+<Steps>
+  <Step title="Ouvrez Paramètres IA">
+    Dans la barre latérale du tableau de bord, allez dans **Agent** > **Paramètres IA**.
+  </Step>
+  <Step title="Activez Répondre aux SMS">
+    Avec un seul agent IA, le réglage se trouve dans la section **SMS**. Avec plusieurs, il se trouve parmi les réglages que partagent tous les agents IA. L'interrupteur s'enregistre dès que vous le changez.
+  </Step>
+  <Step title="Écrivez des instructions SMS au besoin">
+    Cliquez sur **Modifier** à côté de **Instructions SMS**, écrivez-les et cliquez sur **Enregistrer**. Avec plusieurs agents IA, choisissez d'abord l'agent dans la liste **Agent IA**.
+  </Step>
+</Steps>
 
 ## Modifications de rendez-vous
 

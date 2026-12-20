@@ -10,7 +10,7 @@ Also known as: instructions, behavior, call handling, transfer rules, policies, 
 
 ## What the Rules screen is for
 
-Rules are instructions in plain words, written the way you would brief a new member of your front desk. The receptionist follows them on calls and in website chats.
+Rules are instructions in plain words, written the way you would brief a new member of your front desk. The receptionist follows them on calls and in website chats, and in its replies to texts where it answers them.
 
 Use rules for how the receptionist should act: when to transfer a caller, what to ask before booking, what to say about topics you don't discuss, or how to handle urgent requests. Facts the receptionist should know, such as prices, policies or directions, belong on the **Knowledge** screen instead.
 
@@ -62,11 +62,11 @@ The form that opens from **Add Rule**, or when you select a rule in the list.
 
 ## Good to know about the Rules screen
 
-- A new or changed rule reaches the receptionist moments after you save it, for calls that start after that and for the next message in a website chat. A call already in progress keeps the rules it started with.
+- A new or changed rule reaches the receptionist moments after you save it, for calls that start after that and for the next message in a website chat or the next text it answers. A call already in progress keeps the rules it started with.
 - Write one situation per rule. Short, specific rules are easier for the receptionist to follow and easier for you to reorder or turn off.
 - The receptionist follows the first 50 rules that are turned on, in list order, and reads up to 4,000 characters of each. Calls, including calls made from a web browser, have less room: they read the rules that fit, from the top, and skip a rule that is too long to fit.
 - **Move up** and **Move down** work while the list holds up to 100 rules. With more, moving a rule fails, so delete the rules you don't need.
-- Texts sent to your business number aren't answered by the receptionist, so rules don't apply to them. Your team answers texts on the **Messages** screen.
+- Where the app lets your receptionist answer texts and **Answer texts** is on in **AI settings**, it follows your rules in its replies to texts too, and a rule that says to transfer someone passes the text conversation to your team, who answer it on the **Messages** screen. Otherwise texts aren't answered by the receptionist, so rules don't apply to them.
 - A rule can't put a website visitor through to a phone line. When a rule says to transfer someone who is chatting on your website, the receptionist offers to take a message so your team can call back, or, where live chat is turned on for the website widget, asks your team to join the chat.
 
 ## The receptionist isn't following my rule. What can I check? (Rules screen)

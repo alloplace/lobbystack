@@ -28,6 +28,18 @@ export function signWords(input: { link: EntryLinkView | null; personal: Recepti
 }
 
 /**
+ * The sign's invitation to text the number the receptionist answers texts at,
+ * in the sign's language: with a link's code, in capitals as people type it,
+ * which takes the text to the link's receptionist (docs/features/sms.md); for
+ * the business page's sign, the number alone. A no-break space keeps the
+ * number on one line.
+ */
+export function signTextLine(input: { code: string | null; number: string; t: Translate }): string {
+  const number = input.number.replace(/ /g, "\u00a0");
+  return input.code ? input.t("qrCode.sign.textCode", { code: input.code.toUpperCase(), number }) : input.t("qrCode.sign.textUs", { number });
+}
+
+/**
  * Why the chosen link opens something other than what it names, in the
  * dashboard's language: it's paused, or its receptionist is paused or was
  * archived. An external link names no receptionist, so only its pause counts.

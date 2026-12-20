@@ -293,8 +293,21 @@
     },
     {
       "id": "billing.ai_sms",
-      "status": "excluded",
-      "reason": "AI-generated SMS and AI-SMS add-on billing or metering are intentionally excluded."
+      "status": "replaced",
+      "implementation": [
+        "apps/admin/app/api/billing/route.ts",
+        "apps/admin/src/components/live-usage-surface.tsx",
+        "apps/admin/src/components/live-plan-surface.tsx",
+        "apps/admin/src/components/onboarding-plan-comparison.tsx",
+        "apps/admin/src/lib/billing-plans.ts",
+        "apps/admin/src/lib/plan-display.ts"
+      ],
+      "acceptanceTests": [
+        "apps/admin/app/api/billing/route.test.ts",
+        "apps/admin/src/components/live-usage-surface.test.tsx",
+        "apps/admin/src/components/live-plan-surface.test.tsx",
+        "apps/admin/src/components/plan-display-screens.test.tsx"
+      ]
     },
     {
       "id": "compliance.twilio_a2p",

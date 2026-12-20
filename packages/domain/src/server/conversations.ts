@@ -18,6 +18,7 @@ import { recordReceptionistJoin } from "./receptionistRecords";
 import { infoPackagesForCallSummaryInTransaction, type InfoPackageForSummary } from "./infoPackages/requests";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { loadSmsReachInTransaction, smsHoldError } from "./sms";
+import { textRepliesOnInTransaction } from "./textReplies/receptionists";
 
 export { buildConversationSessionSummary, type CallSummaryLocale, type ConversationTranscriptTurn, type GeneratedCallSummary } from "./conversationSummary";
 
@@ -166,7 +167,11 @@ export async function getOrCreateConversation(
   });
 }
 
-type MessageInput = { businessId: string; conversationId: string; body: string; direction: "inbound" | "outbound"; channel: "sms" | "dashboard" | "web_chat"; providerMessageId?: string; aiGenerated?: boolean; userId?: string };
+type MessageInput = {
+  businessId: string; conversationId: string; body: string; direction: "inbound" | "outbound"; channel: "sms" | "dashboard" | "web_chat"; providerMessageId?: string; aiGenerated?: boolean; userId?: string;
+  /** compliance_reply: a confirmation an opt-out still lets through, as a STOP's or HELP's reply. */
+  providerStatus?: "compliance_reply";
+};
 
 /**
  * Saves a message in the caller's transaction and queues its realtime update
@@ -188,6 +193,7 @@ export async function insertMessageInTransaction(tx: DatabaseTransaction, input:
     ...(input.userId ? { sentByUserId: input.userId } : {}),
     aiGenerated: input.aiGenerated ?? false,
     status: input.direction === "outbound" ? "queued" : "received",
+    ...(input.providerStatus ? { providerStatus: input.providerStatus } : {}),
   }).onConflictDoNothing({ target: messages.providerMessageId }).returning({ id: messages.id });
   if (!message) return null;
   // A new message brings an archived conversation back to the Messages list.
@@ -261,8 +267,6 @@ export async function appendMessage(
   input: MessageInput & { operatorAlert?: { eventKind: OperatorAlertEventKey; subject: string; body: string } },
 ): Promise<string> {
   const fromTeam = input.userId !== undefined && input.direction === "outbound";
-  // A team member who writes in a website chat takes it over, so the AI stops answering alongside them.
-  const takesOver = fromTeam && input.channel === "web_chat";
   const { messageId, takeOver } = await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
     if (input.userId) {
       await requireBusinessMembership(tx, { userId: input.userId, businessId: input.businessId, minimumRole: "scheduler" });
@@ -277,7 +281,14 @@ export async function appendMessage(
       throw new Error("Message could not be persisted.");
     }
     if (input.operatorAlert) await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKey: `${input.operatorAlert.eventKind}:${id}`, ...input.operatorAlert });
-    const takeOver = takesOver ? await takeOverChatInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, userId: input.userId! }) : null;
+    // A team member who writes in a website chat, or in a text conversation
+    // the receptionist may answer, takes it over, so the AI stops answering
+    // alongside them. In any text conversation, they answer a customer
+    // waiting for a person, replies off too, so the conversation can come
+    // back to the receptionist once they're quiet (teamHandBack.ts).
+    const takesOver = fromTeam && (input.channel === "web_chat" || input.channel === "sms");
+    const pauseAi = input.channel === "web_chat" || (takesOver && await textRepliesOnInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId }));
+    const takeOver = takesOver ? await takeOverChatInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, userId: input.userId!, pauseAi }) : null;
     return { messageId: id, takeOver };
   });
   if (takeOver) await recordTakeOver(context, { businessId: input.businessId, conversationId: input.conversationId, channel: input.channel, ...takeOver });
@@ -289,13 +300,14 @@ type ChatTakeOver = { pausedAi: boolean; waitedMs: number | null };
 
 /**
  * Hands a chat to the team member who writes in it: the AI stops answering,
- * and a visitor waiting for a person has someone. Null when a team member
- * already has it.
+ * and a visitor waiting for a person has someone. Without pauseAi, as in a
+ * text conversation while replies are off, only a customer waiting for a
+ * person is answered. Null when nothing changed.
  */
-async function takeOverChatInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; userId: string }): Promise<ChatTakeOver | null> {
+async function takeOverChatInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; userId: string; pauseAi: boolean }): Promise<ChatTakeOver | null> {
   const [current] = await tx.select({ automationState: conversations.automationState, teamRequestedAt: conversations.teamRequestedAt }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1).for("update");
   if (!current) return null;
-  const pausedAi = current.automationState === "ai_active";
+  const pausedAi = input.pauseAi && current.automationState === "ai_active";
   if (!pausedAi && !current.teamRequestedAt) return null;
   const now = new Date();
   await tx.update(conversations).set({ automationState: "human_handoff", automationPausedAt: now, automationPausedByUserId: input.userId, teamRequestedAt: null, updatedAt: now }).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId)));
@@ -594,9 +606,10 @@ export type ConversationListFilters = { businessId: string; limit: number; offse
  * It reads one more row than the page to say whether another page follows.
  */
 export async function listConversationsInTransaction(tx: DatabaseTransaction, filters: ConversationListFilters) {
-  const latest = tx.select({ id: messages.id, body: messages.body, direction: messages.direction, status: messages.status, createdAt: messages.createdAt })
+  // mediaType: the type of the first picture or file the latest message came with, so the list can name it for a text without words.
+  const latest = tx.select({ id: messages.id, body: messages.body, mediaType: sql<string | null>`${messages.media}->0->>'contentType'`.as("media_type"), direction: messages.direction, status: messages.status, createdAt: messages.createdAt })
     .from(messages).where(eq(messages.conversationId, conversations.id)).orderBy(desc(messages.createdAt)).limit(1).as("latest");
-  const rows = await tx.select({ id: latest.id, ...conversationFields, body: latest.body, direction: latest.direction, status: latest.status, createdAt: latest.createdAt })
+  const rows = await tx.select({ id: latest.id, ...conversationFields, body: latest.body, mediaType: latest.mediaType, direction: latest.direction, status: latest.status, createdAt: latest.createdAt })
     .from(conversations).innerJoinLateral(latest, sql`true`)
     .leftJoin(contacts, eq(conversations.contactId, contacts.id))
     .leftJoin(widgetVisitors, eq(conversations.widgetVisitorId, widgetVisitors.id))
@@ -614,11 +627,13 @@ export async function listConversationsInTransaction(tx: DatabaseTransaction, fi
 
 /**
  * One thread, archived or not, oldest message first, each message with its
- * translation (docs/features/translations.md) and when retention blanks it.
+ * translation (docs/features/translations.md), when retention blanks it,
+ * whether the receptionist wrote it, and the pictures and files a text came
+ * with (messages.media, read with textMediaList).
  * shortcut: returns the newest 500 messages; add "load older" paging if threads grow past that.
  */
 export async function readConversationThreadInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }) {
-  const thread = await tx.select({ id: messages.id, ...conversationFields, messageChannel: messages.channel, body: messages.body, direction: messages.direction, status: messages.status, providerStatus: messages.providerStatus, createdAt: messages.createdAt, contentExpiresAt: messages.contentExpiresAt, translation: messages.translation, translationLocale: messages.translationLocale, sourceLocale: messages.sourceLocale })
+  const thread = await tx.select({ id: messages.id, ...conversationFields, messageChannel: messages.channel, body: messages.body, direction: messages.direction, status: messages.status, providerStatus: messages.providerStatus, aiGenerated: messages.aiGenerated, media: messages.media, createdAt: messages.createdAt, contentExpiresAt: messages.contentExpiresAt, translation: messages.translation, translationLocale: messages.translationLocale, sourceLocale: messages.sourceLocale })
     .from(messages).innerJoin(conversations, eq(messages.conversationId, conversations.id))
     .leftJoin(contacts, eq(conversations.contactId, contacts.id))
     .leftJoin(widgetVisitors, eq(conversations.widgetVisitorId, widgetVisitors.id))

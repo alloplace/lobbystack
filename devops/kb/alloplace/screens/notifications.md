@@ -6,7 +6,7 @@ Choose which events send you an alert by email or text message and, for owners a
 - Who can use it: Everyone on the team can open Notifications and choose their own alerts. Only owners and admins see **Emails after each call**, which decides for the whole business who can get an email after each call and what it holds.
 - Address: https://ca.alloplace.com/settings/notifications
 
-Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, survey alert, cohort alert, QR sign alert, many survey responses, burst of responses, package emails paused, package email limit, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
+Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, survey alert, cohort alert, QR sign alert, many survey responses, burst of responses, package emails paused, package email limit, text reply alert, AI text reply failed, carrier filtered reply, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
 
 ## What the Notifications screen is for
 
@@ -21,7 +21,7 @@ Owners and admins also decide whether the team can get an email after each call,
 - **Channels**: Two switches, **Email** and **SMS**, that turn each way of reaching you on or off. While a channel is off, its column disappears from the tables below and you get nothing that way.
 - **Communication**: Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, **Many survey responses from one QR sign**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds.
 - **Emails after each call**: For owners and admins only. Sets who on the team can get an email after each call and what it holds.
-- **System issues**: Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed** and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**.
+- **System issues**: Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts, and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**.
 
 ## Channels, on the Notifications screen
 
@@ -33,7 +33,7 @@ Owners and admins also decide whether the team can get an email after each call,
 Tick the box in the **Email** or **SMS** column to get an alert that way. Each column shows only while its channel is on.
 
 - **Voice message captured**: When a caller leaves a message during a call.
-- **New text message**: When a customer texts your business number.
+- **New text message**: When a customer texts your business number. Where your receptionist answers texts, it comes once a day for each conversation the receptionist answers, and whenever a text needs a reply from your team, such as when a customer asks for a person or the receptionist stops answering for a while.
 - **Survey response joined a cohort**: When a new response to a survey joins a cohort that alerts the team. An owner or admin turns that on for a cohort with **Alert the team**, on the survey's results. The alert names the survey and the cohort and holds none of the answers, and its email has a button that opens the response. An alert for a repeat, another response from a person the survey already counts, says that it is one.
 - **Many survey responses from one QR sign**: When one QR sign brings 10 responses to a survey within an hour, which is worth a look before you trust the survey's numbers. Test conversations and repeat responses are not counted. The alert names the survey and the sign and holds none of the answers, and its email has a button that opens the survey's results at that sign. It comes at most once a day for each sign.
 
@@ -55,7 +55,11 @@ Tick the box in the **Email** or **SMS** column to get an alert that way.
 - **Customer SMS notification failed**: When an appointment confirmation or reminder text to a customer fails or isn't delivered.
 - **Calendar sync issue**: When an appointment can't sync to the calendar and needs attention.
 - **Live call transfer failed**: When the receptionist tried to transfer a caller to a person, but the transfer didn't complete.
+- **AI text reply failed**: Shown where the app lets your receptionist answer texts. When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too, so the text gets an answer from your team. If the receptionist had already done something for the customer, such as booking an appointment or taking a message, your team gets the conversation too. Also when a mobile carrier filters one of the receptionist's replies, so the customer doesn't get it: your team gets the conversation, and **Customer SMS notification failed** comes too.
 - **Webhook endpoint turned off**: When the app stops sending events to one of your webhook endpoints because every delivery failed for about a day.
+
+## System issues, on the Notifications screen (continued)
+
 - **Info package emails paused or at their limit**: Shown where the app offers info packages. When package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Its email has a button that opens **Autoresponders**.
 
 ## Your mobile number, on the Notifications screen
@@ -113,10 +117,11 @@ The next step of the same dialog, after **Send code**.
 - Alert texts come from the business's own phone number when it has one that can send texts. Otherwise they come from a number the app uses for alerts, when there is one.
 - Your confirmed mobile number belongs to your account. In another business, turning on **SMS** only asks you to agree to alert texts and select **Turn on**, unless you choose **Use a different number**.
 - Turning on text alerts means you agree to get them. As the dialog says, how often they come varies, message and data rates may apply, and you can reply `STOP` to opt out or `HELP` for help. You can also turn off **SMS** here at any time.
-- Alerts about website chats, **New website chat message**, **Website chat reached its daily limit** and **Visitor asking for a person**, are set on the **Website widget** screen. Its **Email** and **SMS** switches are the same ones as here.
 
 ## Good to know about the Notifications screen (continued)
 
+- Replying `STOP`, or another word that opts out such as `ARRÊT` or `OPT OUT`, to the number your alerts come from turns off your text alerts from that number: the business's, when it's the business's own number, or every business's whose alerts come from the app's alert number. Replying `START` doesn't turn them back on. To get them again, turn on **SMS** here, and after `STOP` also text `START` to that number, which lifts the block the texting service put on it.
+- Alerts about website chats, **New website chat message**, **Website chat reached its daily limit** and **Visitor asking for a person**, are set on the **Website widget** screen. Its **Email** and **SMS** switches are the same ones as here.
 - The email after each call is written in each reader's dashboard language, which they choose on the **Preferences** tab, and it needs the **Email** channel on.
 - Replying to the email after each call writes to an owner of the business, not to the caller.
 

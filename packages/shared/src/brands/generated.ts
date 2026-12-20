@@ -193,8 +193,8 @@ export const BRANDS: Record<string, BrandDefinition> = {
 
 /** The SHA-256 of each brand's normalized billing.json, which a catalog apply compares with the file it is sent. */
 export const BILLING_PROFILE_HASHES: Record<string, string> = {
-  "alloplace": "92dacb785ef0db2ea08a6c195c9c3dc492a7dc78b07c5332d63222e8f0019e58",
-  "realinfobot": "f688803fe7cb5bb72453388de014ed1b15fe7e7fa016db98ea85f1a8c44cc2da"
+  "alloplace": "1f1a1522b709942a79cb69dd66e752b27e9009b0e7e07f901ec823bb4a056680",
+  "realinfobot": "f00e649e0b5b7ba838530d7dfbb0ae071eae099b6bfd37c0087658619529260f"
 };
 
 /** The four standard plans of each brand's billing.json, which a deployment shows and enforces until its first catalog apply. */
@@ -215,6 +215,8 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "voice_rate": null,
       "sms_rate": null,
       "call_rate": null,
+      "ai_sms_seg": 0,
+      "ai_sms_rate": null,
       "sort": 10,
       "prices": []
     },
@@ -233,6 +235,8 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "voice_rate": 20,
       "sms_rate": 2,
       "call_rate": 2,
+      "ai_sms_seg": 150,
+      "ai_sms_rate": 5,
       "sort": 20,
       "prices": [
         {
@@ -262,6 +266,8 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "voice_rate": 18,
       "sms_rate": 2,
       "call_rate": 2,
+      "ai_sms_seg": 500,
+      "ai_sms_rate": 5,
       "sort": 30,
       "prices": [
         {
@@ -291,6 +297,8 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "voice_rate": null,
       "sms_rate": null,
       "call_rate": null,
+      "ai_sms_seg": null,
+      "ai_sms_rate": null,
       "sort": 40,
       "prices": []
     }
@@ -311,6 +319,8 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "voice_rate": null,
       "sms_rate": null,
       "call_rate": null,
+      "ai_sms_seg": 0,
+      "ai_sms_rate": null,
       "sort": 10,
       "prices": []
     },
@@ -329,6 +339,8 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "voice_rate": 20,
       "sms_rate": 2,
       "call_rate": 2,
+      "ai_sms_seg": 150,
+      "ai_sms_rate": 5,
       "sort": 20,
       "prices": []
     },
@@ -347,6 +359,8 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "voice_rate": 18,
       "sms_rate": 2,
       "call_rate": 2,
+      "ai_sms_seg": 500,
+      "ai_sms_rate": 5,
       "sort": 30,
       "prices": []
     },
@@ -365,6 +379,8 @@ export const BRAND_BILLING_PLANS: Record<string, BrandBillingPlan[]> = {
       "voice_rate": null,
       "sms_rate": null,
       "call_rate": null,
+      "ai_sms_seg": null,
+      "ai_sms_rate": null,
       "sort": 40,
       "prices": []
     }
@@ -398,6 +414,7 @@ export const BRAND_PLAN_DISPLAYS: Record<string, BrandPlanDisplay> = {
           },
           "voiceMinutes",
           "businessNumbers",
+          "aiSmsSegments",
           {
             "en": "Active {{days}} days, then it expires",
             "fr": "Actif {{days}} jours, puis il expire",

@@ -42,7 +42,7 @@ One script tag puts the receptionist on a business's own website: a chat, a butt
 
 ### 💬 Text messages
 
-Texts sent to the business's number land in the dashboard, and the team gets an alert. The team reads the thread and replies by hand. The AI doesn't answer texts: a STOP text opts the sender out, and HELP and START get fixed replies.
+Texts sent to the business's number land in the dashboard, and the team gets an alert. The team reads the thread and replies by hand. The AI doesn't answer texts: STOP and the other opt-out words opt the sender out, HELP and START get fixed replies, and ARRÊT and AIDE, their French forms, are answered in French.
 
 ### 📅 Appointment scheduling
 

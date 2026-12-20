@@ -14,17 +14,20 @@
     },
     "expires": "Estos enlaces funcionan hasta el {{date}}.",
     "empty": "Por ahora no hay nada para descargar. Responda al correo para volver a pedir los documentos.",
-    "emptyChat": "Por ahora no hay nada para descargar. Vuelva a pedir los documentos en el chat del sitio."
+    "emptyChat": "Por ahora no hay nada para descargar. Vuelva a pedir los documentos en el chat del sitio.",
+    "emptyText": "Por ahora no hay nada para descargar. Responda al mensaje de texto para volver a pedir los documentos."
   },
   "off": {
     "title": "Este enlace está desactivado",
     "body": "El remitente desactivó este enlace. Responda a su correo si aún necesita los documentos.",
-    "bodyChat": "El remitente desactivó este enlace. Pregunte en el chat de su sitio si aún necesita los documentos."
+    "bodyChat": "El remitente desactivó este enlace. Pregunte en el chat de su sitio si aún necesita los documentos.",
+    "bodyText": "El remitente desactivó este enlace. Responda a su mensaje de texto si aún necesita los documentos."
   },
   "expired": {
     "title": "Este enlace venció",
     "body": "Los enlaces a documentos funcionan por un tiempo limitado. Responda al correo para volver a pedirlos.",
-    "bodyChat": "Los enlaces a documentos funcionan por un tiempo limitado. Vuelva a pedirlos en el chat del sitio."
+    "bodyChat": "Los enlaces a documentos funcionan por un tiempo limitado. Vuelva a pedirlos en el chat del sitio.",
+    "bodyText": "Los enlaces a documentos funcionan por un tiempo limitado. Responda al mensaje de texto para volver a pedirlos."
   },
   "missing": {
     "title": "Este enlace no abre nada",

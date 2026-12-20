@@ -219,6 +219,22 @@ describe("original billing overview behavior", () => {
     expect(route.search.get("requestId")).toBe("returned");
     expect(screen.queryByText("billing.toast.checkoutSuccess")).toBeNull();
   });
+  it("lists the plan's replies to texts where the deployment answers them, and none where it doesn't or the plan includes none", () => {
+    setup({ plan: "pro", extra: { textRepliesEnabled: true } });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedAiSms", { count: 500 });
+    // They follow the alert texts.
+    const lines = translate.mock.calls.map(([key]) => key).filter((key) => /^billing\.currentPlan\.included(Sms|AiSms|Storage)$/.test(key));
+    expect(lines.slice(0, 3)).toEqual(["billing.currentPlan.includedSms", "billing.currentPlan.includedAiSms", "billing.currentPlan.includedStorage"]);
+    cleanup(); translate.mockClear();
+    setup({ plan: "pro" });
+    expect(translate).not.toHaveBeenCalledWith("billing.currentPlan.includedAiSms", expect.anything());
+    cleanup(); translate.mockClear();
+    setup({ plan: "free_cloud", extra: { textRepliesEnabled: true } });
+    expect(translate).not.toHaveBeenCalledWith("billing.currentPlan.includedAiSms", expect.anything());
+    cleanup(); translate.mockClear();
+    setup({ plan: "enterprise", extra: { textRepliesEnabled: true } });
+    expect(screen.getByText("billing.currentPlan.includedAiSmsCustom")).toBeTruthy();
+  });
 });
 
 describe("a business on prepaid packs", () => {
@@ -251,6 +267,15 @@ describe("a business on prepaid packs", () => {
     expect(screen.queryByText("billing.packs.heldTitle")).toBeNull();
   });
 
+  it("lists what its packs give of replies to texts for their whole length, where the deployment answers texts", () => {
+    setup({ plan: "prepaid", extra: { textRepliesEnabled: true, usageStatus: usageStatus({ ...packUsage, aiSmsSegments: allowance(1_000, 4) }), packs: [held()] } });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedAiSms", { count: 1_000 });
+    cleanup(); translate.mockClear();
+    // Packs that give none list none.
+    setup({ plan: "prepaid", extra: { textRepliesEnabled: true, usageStatus: usageStatus({ ...packUsage, aiSmsSegments: allowance(0, 0) }), packs: [held()] } });
+    expect(translate).not.toHaveBeenCalledWith("billing.currentPlan.includedAiSms", expect.anything());
+  });
+
   it("shows several packs as Prepaid until the last of them ends, each listed under it", () => {
     setup({ plan: "prepaid", extra: { usageStatus: usageStatus(packUsage), packs: [held({ id: "first", names: { en: "First pack" }, endsAt: "2027-01-30T00:00:00.000Z" }), held({ id: "second", names: { en: "Second pack" } })] } });
     expect(screen.getByText("billing.planLabels.prepaidCard")).toBeTruthy();
@@ -275,7 +300,7 @@ describe("a business on prepaid packs", () => {
 
   it("can enter a promo code, whose plan it is warned ends its packs and the minutes left on them", async () => {
     const fetchMock = setup({ plan: "prepaid", extra: { usageStatus: usageStatus(packUsage), packs: [held({ id: "live" }), held({ id: "disputed", status: "frozen", secondsLeft: 6_000 })] } });
-    const view: BillingCodeView = { code: "SALONS-2026", plan: "salons-half-off", tier: "starter", names: { en: "Salons half off" }, discount: null, currency: "cad", current: false, prices: [{ interval: "monthly", cents: 2900, discountedCents: 2900, checkoutAvailable: true }], included: { voiceSeconds: 18_000, alertSmsSegments: 50, outboundCallAttempts: 20, chatAiUnits: 50, knowledgeStorageBytes: 10 * 1024 ** 2, businessNumbers: 1, receptionists: 1 }, moreThanTier: [] };
+    const view: BillingCodeView = { code: "SALONS-2026", plan: "salons-half-off", tier: "starter", names: { en: "Salons half off" }, discount: null, currency: "cad", current: false, prices: [{ interval: "monthly", cents: 2900, discountedCents: 2900, checkoutAvailable: true }], included: { voiceSeconds: 18_000, alertSmsSegments: 50, outboundCallAttempts: 20, chatAiUnits: 50, aiSmsSegments: 150, knowledgeStorageBytes: 10 * 1024 ** 2, businessNumbers: 1, receptionists: 1 }, moreThanTier: [] };
     fetchMock.mockImplementation(async (url: string) => url.startsWith("/api/billing/promo?") ? Response.json(view) : Response.json({}));
     await userEvent.click(screen.getByRole("button", { name: "billing.promo.link" }));
     await userEvent.type(screen.getByLabelText("billing.promo.label"), "salons-2026");

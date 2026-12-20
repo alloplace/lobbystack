@@ -7,6 +7,11 @@
     "emptyPreview": "Pas encore de messages.",
     "attachmentPreviewPhoto": "Pièce jointe : photo",
     "attachmentPreviewDocument": "Pièce jointe : document",
+    "media": {
+      "picture": "Photo {{number}} envoyée par texto",
+      "file": "Télécharger le fichier {{number}}",
+      "unavailable": "Cette photo ne peut pas s'afficher ici."
+    },
     "loadMore": "Charger plus",
     "selectConversation": "Sélectionnez une conversation pour afficher le fil.",
     "noChannel": "Aucun canal de contact enregistré.",
@@ -31,6 +36,7 @@
     "handoffPausedStatusWithoutTime": "L'IA a été mise en pause pour cet utilisateur.",
     "handoffPausedStatusFallback": "L'IA est en pause pour cette conversation.",
     "automationUpdateFailed": "Impossible de mettre à jour l'état du relais.",
+    "aiWritten": "Réceptionniste IA",
     "send": "Envoyer",
     "sendFailed": "Impossible d'envoyer votre message.",
     "filterAll": "Tous",
@@ -40,7 +46,10 @@
     "takeOver": "Prendre en charge",
     "waitingBadge": "Demande une personne",
     "waitingTitle": "Visiteur en attente",
+    "textWaitingTitle": "Client en attente",
     "waitingDescription": "Ce visiteur a demandé à parler à une personne. Répondez ou appuyez sur Rejoindre le clavardage d'ici 3 minutes, sinon la réceptionniste reprend le clavardage et propose un rappel.",
+    "textWaitingDescription": "Ce client a demandé par SMS à parler à une personne. La réceptionniste ne lui répondra plus avant que quelqu'un de votre équipe lui écrive ou appuie sur Réactiver l'IA.",
+    "textTeamDescription": "Votre équipe a cette conversation en charge. La réceptionniste répond de nouveau quand quelqu'un appuie sur Réactiver l'IA, ou quand le client écrit après 12 heures sans message de votre équipe ici.",
     "joinChat": "Rejoindre le clavardage",
     "closedBadge": "Fermé",
     "closedDescription": "Ce clavardage est fermé : le visiteur ne verra pas de réponse ici.",
@@ -66,7 +75,8 @@
       "noSender": "Votre entreprise n'a aucun numéro qui peut envoyer des textos.",
       "rejected": "Ce numéro ne peut pas recevoir de textos.",
       "regionBlocked": "Le numéro de votre entreprise n'est pas autorisé à envoyer des textos vers ce pays.",
-      "unsent": "Le texto n'a pas pu être envoyé."
+      "unsent": "Le texto n'a pas pu être envoyé.",
+      "filtered": "Un opérateur mobile a filtré ce texto, qui n'a donc pas été remis au contact."
     },
     "archive": {
       "action": "Archiver",

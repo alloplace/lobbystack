@@ -16,7 +16,9 @@ import { estimatedTextMeasure } from "@/lib/qr-code-headline";
 import { displayAddress, QR_SIGN_SHEETS, QR_SIGN_SIZES, QR_SIGN_TEMPLATES, QrSignSheet, qrSheetSize, qrSignCodeWidth, type QrSignContent } from "./qr-code-sign";
 
 const URL_ = "https://demo.alloplace.com/profile/acme-dental";
-const measures = { heavy: estimatedTextMeasure(), regular: estimatedTextMeasure() };
+const measures = { heavy: estimatedTextMeasure(), regular: estimatedTextMeasure(), bold: estimatedTextMeasure() };
+// The invitation to text, its number kept in one piece.
+const TEXT_LINE = "Or text K7M3QX to (604)\u00a0555-0100";
 
 function content(overrides: Partial<QrSignContent> = {}): QrSignContent {
   return {
@@ -58,6 +60,70 @@ describe("QrSignSheet", () => {
       // Laser printers leave the paper's edge blank, so nothing printed comes within 5 mm of it.
       const edges = piece.style.padding.split(" ").map((value) => Number.parseFloat(value));
       expect(Math.min(...edges)).toBeGreaterThanOrEqual((5 * 96) / 25.4);
+    }
+  });
+
+  it.each(QR_SIGN_TEMPLATES.flatMap((template) => QR_SIGN_SIZES.map((size) => [template, size] as const)))("prints the invitation to text between the call to scan and the address on %s signs at %s size", (template, size) => {
+    const { container } = render(<QrSignSheet content={content({ textLine: TEXT_LINE })} measures={measures} size={size} template={template} />);
+    const sheet = container.querySelector<HTMLElement>("[data-qr-sheet]")!;
+    const pieces = [...sheet.children].filter((child) => child.getAttribute("aria-hidden") !== "true") as HTMLElement[];
+    for (const piece of pieces) {
+      const text = piece.textContent ?? "";
+      const at = (words: string) => text.indexOf(words);
+      expect(at(TEXT_LINE)).toBeGreaterThan(at("Scan to chat with us"));
+      expect(at(TEXT_LINE)).toBeLessThan(at("demo.alloplace.com"));
+      expect(at("Scan to chat with us")).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("prints no invitation to text unless the sign has one", () => {
+    const paragraphs = (overrides: Partial<QrSignContent>, template: (typeof QR_SIGN_TEMPLATES)[number]) => {
+      const { container, unmount } = render(<QrSignSheet content={content(overrides)} measures={measures} size="a4" template={template} />);
+      const count = container.querySelectorAll("[data-qr-sheet] p").length;
+      unmount();
+      return count;
+    };
+    for (const template of QR_SIGN_TEMPLATES) expect(paragraphs({ textLine: TEXT_LINE }, template)).toBe(paragraphs({}, template) + 1);
+  });
+
+  it("fits the invitation to text on one line, smaller on the smallest signs, at the address's size at most", () => {
+    const line = (size: (typeof QR_SIGN_SIZES)[number]) => {
+      const { container, unmount } = render(<QrSignSheet content={content({ textLine: TEXT_LINE })} measures={measures} size={size} template="signal" />);
+      const paragraph = [...container.querySelectorAll<HTMLElement>("[data-qr-sheet] > div:first-child p")].find((element) => element.textContent === TEXT_LINE)!;
+      const address = container.querySelector<HTMLElement>("[data-qr-sheet] > div:first-child p[dir='ltr']")!;
+      const result = { lines: paragraph.querySelectorAll("span").length, size: Number.parseFloat(paragraph.style.fontSize), addressSize: Number.parseFloat(address.style.fontSize), weight: paragraph.style.fontWeight };
+      unmount();
+      return result;
+    };
+    // An A4 sign has room for it at the address's size.
+    expect(line("a4")).toEqual({ lines: 1, size: 20, addressSize: 20, weight: "700" });
+    // The smallest card is about 210 pixels wide inside: a little smaller, still one line.
+    const a7 = line("a7");
+    expect(a7.lines).toBe(1);
+    expect(a7.size).toBeLessThan(a7.addressSize);
+    expect(a7.size).toBeGreaterThanOrEqual(9);
+  });
+
+  it.each(QR_SIGN_TEMPLATES)("keeps room for the code's brackets on a crowded %s sign", (template) => {
+    const { container } = render(<QrSignSheet content={content({ textLine: TEXT_LINE })} measures={measures} size="a7" template={template} />);
+    const piece = container.querySelector<HTMLElement>("[data-qr-sheet] > div:first-child")!;
+    const bracket = piece.querySelector<HTMLElement>("div[aria-hidden='true'][style*='border-top']")!;
+    const offset = -Number.parseFloat(bracket.style.left);
+    expect(offset).toBeGreaterThan(0);
+    if (template === "frontDesk") {
+      // The yellow stage may give up its extra room to the words, down to the brackets' own.
+      const stage = piece.querySelector<HTMLElement>("div[style*='background: rgb(255, 209, 0)']")!;
+      const code = Number.parseFloat(bracket.parentElement!.style.width);
+      expect(Number.parseFloat(stage.style.minHeight)).toBe(code + 2 * offset);
+      expect(Number.parseFloat(stage.style.height)).toBeGreaterThan(code + 2 * offset);
+    } else {
+      // The card shares its free room evenly between its parts, as it always has, but never leaves the code
+      // less than its brackets reach: when the words need more, the room above the sign-off goes first.
+      const card = piece.firstElementChild as HTMLElement;
+      const spacers = [...card.children].filter((child) => child.getAttribute("aria-hidden") === "true") as HTMLElement[];
+      expect(spacers.map((spacer) => Number.parseFloat(spacer.style.minHeight))).toEqual([offset, offset, 0]);
+      expect(spacers[0]!.nextElementSibling!.contains(bracket)).toBe(true);
+      expect(card.style.justifyContent).toBe("");
     }
   });
 

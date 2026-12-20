@@ -177,7 +177,7 @@ About calls:
 1. Text the number from your phone. The text appears in **Messages**, your number becomes a contact, and members get the "New text message" alert.
 2. The receptionist doesn't answer texts: you do. Open the conversation, type in the box that says "Reply via SMS...", and click **Send**. The reply shows "Sent", then "Delivered".
    - Texts to US phones are delivered only once the number's texting registration is approved ([3.3](part-3-outside-services.md#33-twilio), step 14). Until then, a reply probably shows "Not delivered".
-   - HELP and START get an automatic reply. STOP stops the business's texts to that phone, and LobbyStack doesn't reply to it.
+   - HELP and START get an automatic reply, and so does AIDE, in French. STOP stops the business's texts to that phone, and LobbyStack doesn't reply to it. ARRÊT, the French STOP, stops them too, with one reply in French, since Twilio doesn't answer it.
 
 **Texts to callers**
 

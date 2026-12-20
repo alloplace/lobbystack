@@ -7,6 +7,11 @@
     "emptyPreview": "Još nema poruka.",
     "attachmentPreviewPhoto": "Prilog: fotografija",
     "attachmentPreviewDocument": "Prilog: dokument",
+    "media": {
+      "picture": "Slika {{number}} poslata SMS-om",
+      "file": "Preuzmite fajl {{number}}",
+      "unavailable": "Ova slika ne može da se prikaže ovde."
+    },
     "loadMore": "Učitaj još",
     "selectConversation": "Izaberite razgovor da biste ga pregledali.",
     "noChannel": "Nije sačuvan nijedan kanal za kontakt.",
@@ -31,6 +36,7 @@
     "handoffPausedStatusWithoutTime": "AI je pauziran za ovog korisnika.",
     "handoffPausedStatusFallback": "AI je pauziran za ovaj razgovor.",
     "automationUpdateFailed": "Nije moguće ažurirati status preuzimanja.",
+    "aiWritten": "AI recepcioner",
     "filterAll": "Sve",
     "filterWeb": "Veb",
     "filterSms": "SMS",
@@ -38,7 +44,10 @@
     "takeOver": "Preuzmi",
     "waitingBadge": "Traži osobu",
     "waitingTitle": "Posetilac čeka",
+    "textWaitingTitle": "Klijent čeka",
     "waitingDescription": "Ovaj posetilac je tražio da razgovara sa osobom. Odgovorite ili pritisnite Pridruži se razgovoru u roku od 3 minuta, inače recepcioner preuzima razgovor i nudi povratni poziv.",
+    "textWaitingDescription": "Ovaj klijent je SMS porukom tražio da razgovara sa osobom. Recepcioner mu neće ponovo odgovarati dok mu neko iz vašeg tima ne pošalje poruku ili ne pritisne Nastavi AI.",
+    "textTeamDescription": "Vaš tim vodi ovaj razgovor. Recepcioner ponovo odgovara kada neko pritisne Nastavi AI, ili kada klijent pošalje poruku posle 12 sati bez poruke vašeg tima ovde.",
     "joinChat": "Pridruži se razgovoru",
     "closedBadge": "Zatvoren",
     "closedDescription": "Ovaj razgovor je zatvoren, pa posetilac neće videti odgovor ovde.",
@@ -66,7 +75,8 @@
       "noSender": "Vaše preduzeće nema broj sa kog može da šalje SMS poruke.",
       "rejected": "Ovaj broj ne može da prima SMS poruke.",
       "regionBlocked": "Broj Vašeg preduzeća nema dozvolu da šalje SMS poruke u ovu zemlju.",
-      "unsent": "SMS poruka nije mogla da se pošalje."
+      "unsent": "SMS poruka nije mogla da se pošalje.",
+      "filtered": "Mobilni operater je filtrirao ovu SMS poruku, pa nije stigla do kontakta."
     },
     "archive": {
       "action": "Arhiviraj",

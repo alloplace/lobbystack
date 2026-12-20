@@ -11,6 +11,7 @@ import {
   cloudBillingPlanSlugs,
   currentBrand,
   hostedCheckoutPlanSlugs,
+  isTextRepliesEnabled,
   perMonthCents,
   type ApiBillingPlans,
   type BillingDisplay,
@@ -54,6 +55,9 @@ export type CatalogStandardPlan = {
   voice_rate: number | null;
   sms_rate: number | null;
   call_rate: number | null;
+  /** AI reply segments a month and cents for each past them; null on a custom plan, and on a row from before migration 0187, which reads its tier's built-in numbers. */
+  ai_sms_seg: number | null;
+  ai_sms_rate: number | null;
   sort: number;
 };
 
@@ -80,7 +84,7 @@ const numberOrNull = (value: unknown): number | null => (value === null || value
 
 /** The standard plans as the role running the transaction may read them. */
 async function readStandardPlans(tx: DatabaseTransaction): Promise<CatalogStandardPlan[]> {
-  const rows = (await tx.execute<Row>(sql`select code, status, sold, custom, overage, voice_sec, sms_seg, calls_out, chat_units, kb_bytes, numbers, receptionists, voice_rate, sms_rate, call_rate, sort from public.billing_plans where code = tier order by sort, code`)).rows;
+  const rows = (await tx.execute<Row>(sql`select code, status, sold, custom, overage, voice_sec, sms_seg, calls_out, chat_units, kb_bytes, numbers, receptionists, voice_rate, sms_rate, call_rate, ai_sms_seg, ai_sms_rate, sort from public.billing_plans where code = tier order by sort, code`)).rows;
   return rows.map(planRow);
 }
 
@@ -102,6 +106,8 @@ function planRow(row: Row): CatalogStandardPlan {
     voice_rate: numberOrNull(row.voice_rate),
     sms_rate: numberOrNull(row.sms_rate),
     call_rate: numberOrNull(row.call_rate),
+    ai_sms_seg: numberOrNull(row.ai_sms_seg),
+    ai_sms_rate: numberOrNull(row.ai_sms_rate),
     sort: Number(row.sort),
   };
 }
@@ -270,8 +276,8 @@ export function billingPlanList(catalog: BillingCatalogSnapshot, options: { chec
       slug,
       custom: row.custom,
       overagesBillable: row.overage,
-      included: { voiceSeconds: row.voice_sec, alertSmsSegments: row.sms_seg, outboundCallAttempts: row.calls_out, chatAiUnits: row.chat_units, knowledgeStorageBytes: row.kb_bytes, businessNumbers: row.numbers, receptionists: planReceptionists(row, slug) },
-      overageRates: { voiceMinuteCents: row.voice_rate, alertSmsSegmentCents: row.sms_rate, outboundCallAttemptCents: row.call_rate },
+      included: { voiceSeconds: row.voice_sec, alertSmsSegments: row.sms_seg, outboundCallAttempts: row.calls_out, chatAiUnits: row.chat_units, aiSmsSegments: planAiSms(row, slug).segments, knowledgeStorageBytes: row.kb_bytes, businessNumbers: row.numbers, receptionists: planReceptionists(row, slug) },
+      overageRates: { voiceMinuteCents: row.voice_rate, alertSmsSegmentCents: row.sms_rate, outboundCallAttemptCents: row.call_rate, aiSmsSegmentCents: planAiSms(row, slug).rateCents },
       sortOrder: row.sort,
       prices: !row.sold ? [] : billingIntervals.flatMap((interval) => {
         const price = live.find((entry) => entry.plan === slug && entry.period === interval);
@@ -293,20 +299,35 @@ function planReceptionists(row: Pick<CatalogStandardPlan, "custom" | "receptioni
   return Object.hasOwn(builtInBillingPlanLimits, tier) ? builtInBillingPlanLimits[tier as BillingPlanSlug].includedReceptionists : null;
 }
 
+/**
+ * The AI reply segments a plan row includes and their rate: none on a custom
+ * plan, which has no limit, and its tier's built-in numbers on a row from
+ * before migration 0187, which has neither until the next apply.
+ */
+function planAiSms(row: Pick<CatalogStandardPlan, "custom" | "ai_sms_seg" | "ai_sms_rate">, tier: string): { segments: number | null; rateCents: number | null } {
+  if (row.custom) return { segments: null, rateCents: null };
+  if (row.ai_sms_seg !== null) return { segments: row.ai_sms_seg, rateCents: row.ai_sms_rate };
+  const builtIn = Object.hasOwn(builtInBillingPlanLimits, tier) ? builtInBillingPlanLimits[tier as BillingPlanSlug] : null;
+  return { segments: builtIn?.aiSmsSegmentsIncluded ?? null, rateCents: builtIn?.aiSmsOverageRatePerSegmentCents ?? null };
+}
+
 /** A plan row's terms, as limits enforce them. */
 function planLimits(row: Omit<CatalogStandardPlan, "code">, tier: string): BillingPlanLimits {
+  const ai = planAiSms(row, tier);
   return {
     knowledgeStorageBytes: row.kb_bytes,
     voiceSecondsIncluded: row.voice_sec,
     alertSmsSegmentsIncluded: row.sms_seg,
     outboundCallAttemptsIncluded: row.calls_out,
     chatAiTokensIncluded: row.chat_units,
+    aiSmsSegmentsIncluded: ai.segments,
     includedBusinessNumbers: row.numbers,
     includedReceptionists: planReceptionists(row, tier),
     overagesBillable: row.overage,
     voiceOverageRatePerMinuteCents: row.voice_rate,
     alertSmsOverageRatePerSegmentCents: row.sms_rate,
     outboundCallAttemptOverageRateCents: row.call_rate,
+    aiSmsOverageRatePerSegmentCents: ai.rateCents,
   };
 }
 
@@ -365,7 +386,7 @@ export function billingPlanLimitBook(standard: CatalogStandardPlan[], others: Ar
  * business is on and any its usage counted under.
  */
 export async function readBillingPlanLimitBook(tx: DatabaseTransaction, brandCatalog: BillingCatalogSnapshot | null = deploymentBrandCatalog()): Promise<BillingPlanLimitBook> {
-  const others = (await tx.execute<Row>(sql`select code, tier, status, sold, custom, overage, voice_sec, sms_seg, calls_out, chat_units, kb_bytes, numbers, receptionists, voice_rate, sms_rate, call_rate, sort from public.billing_plans where code <> tier`)).rows;
+  const others = (await tx.execute<Row>(sql`select code, tier, status, sold, custom, overage, voice_sec, sms_seg, calls_out, chat_units, kb_bytes, numbers, receptionists, voice_rate, sms_rate, call_rate, ai_sms_seg, ai_sms_rate, sort from public.billing_plans where code <> tier`)).rows;
   return billingPlanLimitBook(await readStandardPlans(tx), others.map((row) => ({ ...planRow(row), code: String(row.code), tier: String(row.tier) })), brandCatalog?.plans ?? null);
 }
 
@@ -417,6 +438,7 @@ export async function listBillingPlansForApi(context: DomainContext, env: Record
         knowledge_storage_bytes: plan.included.knowledgeStorageBytes,
         business_numbers: plan.included.businessNumbers,
         receptionists: plan.included.receptionists,
+        ai_sms_segments: plan.included.aiSmsSegments,
       },
       overage_rates: {
         voice_minute_cents: plan.overageRates.voiceMinuteCents,
@@ -426,5 +448,6 @@ export async function listBillingPlansForApi(context: DomainContext, env: Record
       sort: plan.sortOrder,
       prices: plan.prices.map((price) => ({ interval: price.interval, currency: price.currency, amount_cents: price.amountCents, monthly_amount_cents: price.monthlyAmountCents, checkout_available: price.checkoutAvailable })),
     })),
+    text_replies_enabled: isTextRepliesEnabled(env),
   };
 }

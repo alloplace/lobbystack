@@ -178,6 +178,14 @@
   "0182_receptionist_hours.sql": "26dcccb86c5740d1711fb5537a642822d636ed6a131de2561f2952c023fd40c2",
   "0183_receptionist_context_snapshots.sql": "eb1664b838cd83d47f44f61da2a4638d69dadcf338ff39bbeb9d23ad5eb9482b",
   "0184_external_entry_links.sql": "310b19e6c54893ba63adcd69f857e096e6dddf1336bafcf1503d880b10a8b850",
+  "0186_text_replies.sql": "27134fcb888f80b8a1b50318a31439fb95c8d90751ebc24aef59fe7824ac5816",
+  "0187_ai_text_reply_allowances.sql": "af8866b8ad75af27cae235bdf3f1147eb3bf140267aa5ad5f39c2f9f1ca6a565",
+  "0188_text_reply_runs_reply_index.sql": "aa154a9d404ee68931583b3c913e88b0692a1989ce4524eefca9dc6e58f423aa",
+  "0189_text_reply_receptionists.sql": "245b560982aecb8c7e5186c8fa16a8f44b6454af1e8385224584411cbfab6b60",
+  "0190_text_reply_deployment_count.sql": "913266eac52ebdad5e08cafcfe380309f90d230bcc920b4d1feeb9881806cbbc",
+  "0191_info_package_texts.sql": "2634832c7419a2ccf4215aba4ab423ba13dbf1715bf9795b66fabc6f5885657b",
+  "0192_text_reply_runs_writing.sql": "39c3246a0635ff271495e8721d84219224cdced86aa810981ce4c69fba125156",
+  "0193_operator_alert_text_opt_out.sql": "dd6834d3f8bbf01fe16a4e858d2f632f5e19ffcf4cccae87f6f48f8ce82593d0",
   "generated/0000_noisy_weapon_omega.sql": "faf67061a09ff1ea18aa3f660e71d4e00e3ba6fb4ef97c91d5881b44df4a7af9",
   "generated/0001_wet_mauler.sql": "02548b98bde85f9358272d1a996b5523d708c5899468e50ba906e8dc7c1a3886"
 }

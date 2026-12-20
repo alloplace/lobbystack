@@ -1,6 +1,6 @@
 ---
 title: "Configure la voz y el comportamiento"
-description: "Configure la frase de bienvenida, el aviso sobre la IA y la grabación, el idioma predeterminado del cliente, el horario de atención, los cambios de citas y el número de transferencia predeterminado de su recepcionista con IA."
+description: "Configure la frase de bienvenida, el aviso sobre la IA y la grabación, el idioma predeterminado del cliente, el horario de atención, el número de transferencia predeterminado, las respuestas a los SMS y los cambios de citas de su recepcionista con IA."
 sidebarTitle: "Ajustes de IA"
 contentType: "How-to"
 ---
@@ -103,6 +103,28 @@ Use un número que alguien conteste durante el horario de atención. Si distinto
 <Note>
   Añada un número de transferencia si quiere traspasar llamadas en vivo a una persona. Si no lo añade, la recepcionista toma los datos para devolver la llamada o hacer seguimiento, y su equipo puede responder desde el panel.
 </Note>
+
+## Responder a los SMS
+
+Donde su instalación permite que la recepcionista responda a los SMS ([Respuestas de IA a los SMS](/es/integrations/sms#respuestas-de-ia-a-los-sms)), los propietarios y administradores activan **Responder a los SMS** para que responda a los clientes que escriben al número de su negocio. Está desactivado hasta que usted lo active, y solo puede activarse si su negocio envía sus SMS desde un número local canadiense propio. Sin uno, el ajuste lo indica, con el enlace **Obtener un número**.
+
+Al activarlo, cada conversación en la que su equipo escribió en las últimas 12 horas sigue con su equipo. Las demás pasan a la recepcionista con el siguiente SMS del cliente.
+
+**Responder a sus SMS** deja a su equipo los SMS de un agente de IA mientras **Responder a los SMS** está activado: desactívelo para ese agente, y cada SMS que le llega avisa a su equipo, como con **Responder a los SMS** desactivado, mientras los demás agentes siguen respondiendo a los suyos. Cada agente responde hasta que usted lo desactive. Al volver a activarlo, las conversaciones en las que su equipo escribió en las últimas 12 horas siguen con su equipo. Con varios agentes de IA, está entre los ajustes propios de cada agente; con uno solo, aparece en la sección **SMS** solo mientras los SMS de ese agente están desactivados.
+
+Las **Instrucciones de SMS** le indican a la recepcionista cómo escribir sus SMS, además de lo que sabe de su negocio, por ejemplo "Firme cada SMS con el nombre de la clínica". Cada agente de IA tiene las suyas, de hasta 8000 caracteres. Déjelas vacías para usar las instrucciones predeterminadas: SMS claros y breves que hacen una sola pregunta de seguimiento a la vez.
+
+<Steps>
+  <Step title="Abra Ajustes de IA">
+    En la barra lateral del panel, vaya a **Agente** > **Ajustes de IA**.
+  </Step>
+  <Step title="Active Responder a los SMS">
+    Con un solo agente de IA, está en la sección **SMS**. Con varios, está con los ajustes que comparten todos los agentes de IA. El interruptor se guarda en cuanto lo cambia.
+  </Step>
+  <Step title="Escriba instrucciones de SMS si hace falta">
+    Haga clic en **Editar** junto a **Instrucciones de SMS**, escríbalas y haga clic en **Guardar**. Con varios agentes de IA, elija primero el agente en la lista **Agente de IA**.
+  </Step>
+</Steps>
 
 ## Cambios de citas
 

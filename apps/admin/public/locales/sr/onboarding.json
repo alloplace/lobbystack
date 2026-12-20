@@ -342,6 +342,7 @@
         "knowledgeStorage": "Baza znanja",
         "phoneNumbers": "Brojevi telefona",
         "chatAiUnits": "Čet na sajtu",
+        "aiSmsReplies": "SMS segmenti za AI odgovore",
         "callAnswering": "Javljanje na pozive 24/7",
         "callerDetails": "Podaci o pozivaocu i primanje poruka",
         "knowledgeAnswers": "Odgovori iz baze znanja",
@@ -412,6 +413,11 @@
             "dedicated_other": "{{count}} namenskih"
           },
           "chatAiUnits": {
+            "included_one": "{{count}} uključen",
+            "included_few": "{{count}} uključena",
+            "included_other": "{{count}} uključeno"
+          },
+          "aiSmsReplies": {
             "included_one": "{{count}} uključen",
             "included_few": "{{count}} uključena",
             "included_other": "{{count}} uključeno"

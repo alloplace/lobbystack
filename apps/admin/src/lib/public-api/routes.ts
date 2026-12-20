@@ -208,6 +208,8 @@ import { appOrigin, data, handleApiRequest, pageQuery, queryParam, readApiBody, 
 import { calendarRoutes } from "./calendar-routes";
 import { locationRoutes } from "./location-routes";
 import { receptionistHoursRoutes } from "./receptionist-hours-routes";
+import { textReplyRoutes } from "./text-reply-routes";
+import { textRoutes } from "./text-routes";
 import { packageRoutes } from "./package-routes";
 import { surveyRoutes } from "./survey-routes";
 import { webhookRoutes } from "./webhook-routes";
@@ -577,6 +579,8 @@ export const v1 = {
   makeDefaultReceptionist: (request: Request, { params }: Params<"receptionist_id">) => handleApiRequest(request, "makeDefaultReceptionist", async ({ context, caller }) => ({ body: data(await changeReceptionistForApi(context, caller, uuidParam((await params).receptionist_id, "receptionist_id"), "make_default")) })),
   ...locationRoutes,
   ...receptionistHoursRoutes,
+  ...textReplyRoutes,
+  ...textRoutes,
   ...calendarRoutes,
   // Alerts belong to the account the key acts as, which RLS lets change only its own: they run with the dashboard's database role.
   getNotificationPreferences: (request: Request) => handleApiRequest(request, "getNotificationPreferences", async ({ context, caller }) => {
@@ -601,8 +605,9 @@ export const v1 = {
   }),
   listStaff: (request: Request) => handleApiRequest(request, "listStaff", async ({ context, caller }) => ({ body: { data: await listStaffForApi(context, caller), next_cursor: null, has_more: false } })),
 
-  listAiTraces: (request: Request) => handleApiRequest(request, "listAiTraces", async ({ context, caller }) => ({ body: await listAiTracesForApi(context, caller, { ...pageQuery(request), callId: optionalUuidParam(request, "call_id"), conversationId: optionalUuidParam(request, "conversation_id") }) })),
-  getAiTrace: (request: Request, { params }: Params<"trace_id">) => handleApiRequest(request, "getAiTrace", async ({ context, caller }) => ({ body: data(await getAiTraceForApi(context, caller, uuidParam((await params).trace_id, "trace_id"))) })),
+  // A text reply's trace holds the customer's texts, so it also needs texts:read.
+  listAiTraces: (request: Request) => handleApiRequest(request, "listAiTraces", async ({ context, caller, credential }) => ({ body: await listAiTracesForApi(context, caller, { ...pageQuery(request), callId: optionalUuidParam(request, "call_id"), conversationId: optionalUuidParam(request, "conversation_id"), includeTexts: credential.scopes.includes("texts:read") }) })),
+  getAiTrace: (request: Request, { params }: Params<"trace_id">) => handleApiRequest(request, "getAiTrace", async ({ context, caller, credential }) => ({ body: data(await getAiTraceForApi(context, caller, uuidParam((await params).trace_id, "trace_id"), { includeTexts: credential.scopes.includes("texts:read") })) })),
   listCalls: (request: Request) => handleApiRequest(request, "listCalls", async ({ context, caller }) => ({ body: await listCallsForApi(context, caller, { ...pageQuery(request), startedAfter: dateParam(request, "started_after"), startedBefore: dateParam(request, "started_before"), receptionistId: receptionistQuery(request) }) })),
   getCall: (request: Request, { params }: Params<"call_id">) => handleApiRequest(request, "getCall", async ({ context, caller }) => ({ body: data(await getCallForApi(context, caller, uuidParam((await params).call_id, "call_id"))) })),
 

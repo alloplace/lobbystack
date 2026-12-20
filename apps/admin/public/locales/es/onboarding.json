@@ -342,6 +342,7 @@
         "knowledgeStorage": "Base de conocimiento",
         "phoneNumbers": "Números de teléfono",
         "chatAiUnits": "Chat del sitio web",
+        "aiSmsReplies": "Segmentos de SMS de respuesta de IA",
         "callAnswering": "Atención de llamadas 24/7",
         "callerDetails": "Datos de quien llama y toma de mensajes",
         "knowledgeAnswers": "Respuestas de la base de conocimiento",
@@ -412,6 +413,11 @@
             "dedicated_other": "{{count}} dedicados"
           },
           "chatAiUnits": {
+            "included_one": "{{count}} incluido",
+            "included_many": "{{count}} incluidos",
+            "included_other": "{{count}} incluidos"
+          },
+          "aiSmsReplies": {
             "included_one": "{{count}} incluido",
             "included_many": "{{count}} incluidos",
             "included_other": "{{count}} incluidos"

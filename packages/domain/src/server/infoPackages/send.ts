@@ -22,7 +22,7 @@ export type InfoPackageSendWork = {
     packageId: string;
     status: string;
     request: "asked" | "accepted_offer" | "team" | "test";
-    channel: "call" | "chat" | "dashboard";
+    channel: "call" | "chat" | "text" | "dashboard";
     recipientEmail: string;
     recipientHash: string;
     linkVersion: number;

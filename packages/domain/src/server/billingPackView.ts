@@ -32,6 +32,8 @@ export type PackOfferView = {
   smsSegments: number;
   outboundCalls: number;
   chatUnits: number;
+  /** Segments of the receptionist's replies to texts, which the pack's catalog row gives (migration 0187). */
+  aiSmsSegments: number;
   /** Its limits while it lasts. */
   knowledgeStorageBytes: number;
   numbers: number;
@@ -94,7 +96,7 @@ export type PackEligibilityAccount = {
  * a pack also needs the provider's object that sells it, which a link records.
  */
 export async function loadPackOffers(tx: DatabaseTransaction, input: { checkout: boolean }): Promise<PackOfferView[]> {
-  const rows = await tx.select({ code: billingPackOffers.code, names: billingPackOffers.names, voiceSec: billingPackOffers.voiceSec, days: billingPackOffers.days, smsSeg: billingPackOffers.smsSeg, callsOut: billingPackOffers.callsOut, chatUnits: billingPackOffers.chatUnits, kbBytes: billingPackOffers.kbBytes, numbers: billingPackOffers.numbers, receptionists: billingPackOffers.receptionists, currency: billingPackOffers.currency, cents: billingPackOffers.cents, providerRef: billingPackOffers.providerRef })
+  const rows = await tx.select({ code: billingPackOffers.code, names: billingPackOffers.names, voiceSec: billingPackOffers.voiceSec, days: billingPackOffers.days, smsSeg: billingPackOffers.smsSeg, callsOut: billingPackOffers.callsOut, chatUnits: billingPackOffers.chatUnits, aiSmsSeg: billingPackOffers.aiSmsSeg, kbBytes: billingPackOffers.kbBytes, numbers: billingPackOffers.numbers, receptionists: billingPackOffers.receptionists, currency: billingPackOffers.currency, cents: billingPackOffers.cents, providerRef: billingPackOffers.providerRef })
     .from(billingPackOffers)
     // Top-ups on sale share the view (0155); they are sold apart, by loadTopUpOffers.
     .where(eq(billingPackOffers.kind, "pack"))
@@ -110,6 +112,7 @@ export async function loadPackOffers(tx: DatabaseTransaction, input: { checkout:
     smsSegments: row.smsSeg,
     outboundCalls: row.callsOut,
     chatUnits: row.chatUnits,
+    aiSmsSegments: row.aiSmsSeg,
     knowledgeStorageBytes: Number(row.kbBytes),
     numbers: row.numbers,
     receptionists: row.receptionists,

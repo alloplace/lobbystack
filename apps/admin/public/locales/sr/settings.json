@@ -270,6 +270,7 @@
       "description": "Odeljak bez sadržaja ostaje skriven.",
       "phone": "Broj telefona",
       "phoneHint": "Broj na koji pozivaoci dobijaju Vašeg recepcionera.",
+      "phoneTextHint": "Broj na koji pozivaoci dobijaju Vašeg recepcionera. Dok odgovara na SMS poruke, stranica ima i dugme za slanje SMS-a na {{number}}.",
       "hours": "Radno vreme",
       "hoursHint": "Uz podatak da li ste trenutno otvoreni.",
       "editHours": "Izmeni radno vreme",
@@ -450,6 +451,11 @@
       "none": "Ništa",
       "tooLong": "Ova adresa je predugačka za naziv ili logo u sredini koda, pa je kod običan."
     },
+    "text": {
+      "label": "Poziv na SMS",
+      "hint": "Štampa Vaš broj za SMS, {{number}}, ispod poziva na skeniranje.",
+      "hintCode": "Štampa Vaš broj za SMS, {{number}}, sa kodom ovog linka: SMS sa kodom stiže recepcioneru koga ovaj link otvara."
+    },
     "language": {
       "label": "Jezik",
       "hint": "Jezik reči odštampanih na natpisu."
@@ -473,7 +479,9 @@
       "scanPage": "Skenirajte i posetite našu stranicu",
       "scanLink": "Skenirajte kamerom telefona",
       "answeredBy": "Odgovara <brand>{{appName}}</brand>",
-      "codeBy": "QR kod obezbeđuje <brand>{{appName}}</brand>"
+      "codeBy": "QR kod obezbeđuje <brand>{{appName}}</brand>",
+      "textUs": "Ili nam pošaljite SMS na {{number}}",
+      "textCode": "Ili pošaljite {{code}} SMS-om na {{number}}"
     },
     "chart": {
       "title": "Skeniranja po danu",
@@ -607,6 +615,9 @@
       "includedSms_one": "{{count}} SMS upozorenje",
       "includedSms_few": "{{count}} SMS upozorenja",
       "includedSms_other": "{{count}} SMS upozorenja",
+      "includedAiSms_one": "{{count}} SMS segment za AI odgovore",
+      "includedAiSms_few": "{{count}} SMS segmenta za AI odgovore",
+      "includedAiSms_other": "{{count}} SMS segmenata za AI odgovore",
       "includedOutbound_one": "{{count}} pokušaj preusmeravanja",
       "includedOutbound_few": "{{count}} pokušaja preusmeravanja",
       "includedOutbound_other": "{{count}} pokušaja preusmeravanja",
@@ -614,6 +625,7 @@
       "includedVoiceCustom": "Prilagođen broj minuta razgovora",
       "includedReceptionistsCustom": "Prilagođen broj recepcionera",
       "includedSmsCustom": "Prilagođen broj SMS poruka",
+      "includedAiSmsCustom": "Prilagođen broj AI odgovora na SMS poruke",
       "includedOutboundCustom": "Prilagođen broj preusmeravanja",
       "includedStorage": "{{amount}} {{unit}} skladišnog prostora"
     },
@@ -752,6 +764,9 @@
       "packDescription": "Vaše stavke dolaze iz dopuna minuta i traju dok svaka dopuna ne istekne, umesto da se obnavljaju svakog meseca.",
       "packBlockedDescription": "Nema preostalih minuta. Pozivi dobijaju signal zauzeća dok ne kupite novu dopunu minuta.",
       "packAllowanceBlockedDescription": "Ništa nije preostalo. Kupite novu dopunu minuta da biste dobili još.",
+      "aiSmsTitle": "AI odgovori na SMS poruke",
+      "aiSmsBlockedDescription": "Ovog meseca nije preostalo ništa. Vaš tim odgovara na nove SMS poruke do resetovanja.",
+      "packAiSmsBlockedDescription": "Ništa nije preostalo. Vaš tim odgovara na nove SMS poruke dok ne kupite novu dopunu minuta.",
       "topUpLeft": "Bonusi: preostalo {{left}} od {{total}} {{unit}}",
       "buyTopUp": "Kupite bonus",
       "overageCount": "{{count}} preko limita",
@@ -1637,7 +1652,8 @@
       },
       "pausedSms": {
         "title": "Nova SMS poruka",
-        "description": "Kada klijent pošalje SMS na Vaš poslovni broj."
+        "description": "Kada klijent pošalje SMS na Vaš poslovni broj.",
+        "answeredDescription": "Kada klijent pošalje SMS na Vaš poslovni broj: jednom dnevno za svaki razgovor na koji Vaš recepcioner odgovara, i svaki put kada poruka čeka odgovor Vašeg tima."
       },
       "surveyCohort": {
         "title": "Odgovor na anketu je ušao u kohortu",
@@ -1658,6 +1674,10 @@
       "transferFailed": {
         "title": "Preusmeravanje poziva nije uspelo",
         "description": "Kada je AI pokušao da preusmeri pozivaoca na osobu, ali preusmeravanje nije uspelo."
+      },
+      "aiReplyFailed": {
+        "title": "AI odgovor na SMS nije uspeo",
+        "description": "Kada nešto pođe naopako dok Vaš recepcioner piše odgovor na SMS klijenta, pa odgovor nije poslat, a dobijate i upozorenje o novoj poruci. I kada mobilni operater filtrira neki od njegovih odgovora: klijent ga ne dobije, a razgovor preuzima Vaš tim."
       },
       "widgetChat": {
         "title": "Nova poruka u ćaskanju na sajtu",
@@ -1827,6 +1847,7 @@
       "appointments_read": "Čitanje zakazanih i slobodnih termina",
       "appointments_write": "Zakazivanje, otkazivanje i pomeranje termina",
       "messages_read": "Čitanje poruka koje je primio recepcioner",
+      "texts_read": "Čitanje SMS poruka koje klijenti šalju i onih koje im se šalju",
       "knowledge_read": "Čitanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "knowledge_write": "Dodavanje, izmena i brisanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "surveys_read": "Čitanje anketa, njihovih pitanja i dobijenih odgovora",
@@ -1873,7 +1894,9 @@
       "contact_created": "Dodat je novi kontakt",
       "survey_response_completed": "Odgovor na anketu je završen i spreman za čitanje",
       "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu",
-      "info_package_sent": "Informativni paket je poslat imejlom"
+      "info_package_sent": "Informativni paket je poslat imejlom",
+      "text_received": "Klijent je poslao SMS na broj Vaše firme",
+      "text_sent": "SMS je poslat klijentu"
     },
     "create": {
       "action": "Dodaj endpoint",

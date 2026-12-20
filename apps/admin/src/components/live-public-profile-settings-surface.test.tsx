@@ -44,6 +44,7 @@ function view(overrides: Partial<PublicProfileSettingsResponse> = {}, settings: 
     ],
     url: "https://app.example.com/profile/acme-dental",
     canEdit: true,
+    textNumber: null,
     ...overrides,
   };
 }
@@ -88,6 +89,15 @@ describe("public profile settings", () => {
     cleanup();
     setup(view({ pageLocation: null }), undefined, true);
     expect(await screen.findByText("publicPage.details.addressNoListing")).toBeTruthy();
+  });
+
+  it("says the phone number's switch covers the page's Text link too, where the receptionist can answer texts", async () => {
+    setup(view());
+    expect(await screen.findByText("publicPage.sections.phoneHint")).toBeTruthy();
+    cleanup();
+    setup(view({ textNumber: "+16045550100" }, { address: { line1: "418 Larkspur Street", line2: null, city: "Vancouver", region: "BC", postalCode: "V5T 1A1", countryCode: "CA" } }));
+    expect(await screen.findByText('publicPage.sections.phoneTextHint:{"number":"(604) 555-0100"}')).toBeTruthy();
+    expect(screen.queryByText("publicPage.sections.phoneHint")).toBeNull();
   });
 
   it("publishes and unpublishes the page at once with its button, saving what the owner typed with it", async () => {

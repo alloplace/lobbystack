@@ -61,9 +61,9 @@ On the **Details** tab.
 
 On the **Details** tab. Whether the contact agreed to get texts from your business.
 
-- **Status**: **Subscribed** means the contact agreed to texts, such as appointment reminders. **Declined** means they were asked and said no. **Opted out** means they texted STOP or another opt-out word, such as UNSUBSCRIBE or CANCEL on its own. A dash means they were never asked.
+- **Status**: **Subscribed** means the contact agreed to texts, such as appointment reminders. **Declined** means they were asked and said no. **Opted out** means they texted STOP or another opt-out word on its own, such as UNSUBSCRIBE, CANCEL or ARRÊT, the French STOP, or, where the app lets your receptionist answer texts, asked it in their own words to stop the texts. A dash means they were never asked.
 - **Last updated**: When the status was last recorded.
-- **Source**: A short code for what set the status, such as a booking, an answer given on a call, or a keyword like STOP that the contact texted.
+- **Source**: A short code for what set the status, such as a booking, an answer given on a call, an answer given by text where your receptionist answers texts, or a keyword like STOP that the contact texted.
 
 ## Keypad PIN, on the Contact details screen
 

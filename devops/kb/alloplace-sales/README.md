@@ -98,6 +98,7 @@ A keyword-only run of the 153 questions in `questions.yaml`, with the app's own 
 - **Statistics and market prices** date from November 2026: the missed-call and survey figures in `guides/15-cost-of-missed-calls.md` and `guides/09-concerns-and-honest-answers.md`, and the price ranges for answering services and other AI receptionists in `guides/10-comparisons.md`. Check them once a year.
 - **The Strata Property Act changed:** `guides/19-strata-property-act-for-managers.md` follows the Act as current to September 22, 2026. After an amendment, check the sections it names against the Act's current text on BC Laws, and update the date in that guide's opening and in both instructions, in `alloplace-sales-kb.yaml` and `dev3-kb.yaml`.
 - **A document left the manifest:** the import never deletes, so delete the document on the **Knowledge** screen.
+- **The receptionist starts answering texts:** where a deployment turns it on ([let the receptionist answer texts](../../../docs/roadmap/sms-ai-replies.md#switch-it-on-once-its-built)), the guides' line that the AI doesn't reply to texts stops being true. Before AlloPlace turns it on, rewrite it in `guides/01-why-alloplace.md`, `guides/04-features-owners-use.md`, `guides/09-concerns-and-honest-answers.md`, `guides/10-comparisons.md` and `guides/12-trust-privacy-and-compliance.md`, and in both instructions, in `alloplace-sales-kb.yaml` and `dev3-kb.yaml`, with the support guides ([AlloPlace's support knowledge base](../alloplace/README.md#keep-it-current)).
 
 ## Where the website and the app differ
 

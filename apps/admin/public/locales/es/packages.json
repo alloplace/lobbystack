@@ -1,6 +1,7 @@
 {
   "page": {
     "intro": "Paquetes de archivos y enlaces que tu recepcionista entrega a quien llama o visita tu sitio y los pide. La recepcionista ofrece un paquete cuando la conversación coincide con su línea «Cuándo ofrecerlo». En el chat del sitio, y en una llamada desde su botón de llamada, muestra el enlace de descarga del paquete en la ventana del chat; en una llamada telefónica, o cuando la persona pide un correo, confirma la dirección de correo de la persona y el paquete llega en minutos con un enlace para descargar los archivos.",
+    "introWithTexts": "Paquetes de archivos y enlaces que tu recepcionista entrega a quien los pide en una llamada, en el chat del sitio o por mensaje de texto. La recepcionista ofrece un paquete cuando la conversación coincide con su línea «Cuándo ofrecerlo». En el chat del sitio, y en una llamada desde su botón de llamada, muestra el enlace de descarga del paquete en la ventana del chat, y en un mensaje de texto agrega el enlace al final de su respuesta; en una llamada telefónica, o cuando la persona pide un correo, confirma la dirección de correo de la persona y el paquete llega en minutos con un enlace para descargar los archivos.",
     "unavailable": "No se pudieron cargar los paquetes de información. Vuelve a cargar la página para intentarlo de nuevo.",
     "view": "Mostrar",
     "views": {
@@ -134,7 +135,9 @@
     "offerWhenHint": "Una línea, por ejemplo: cuando alguien pregunta por el día de mudanza, el ascensor o las normas del edificio.",
     "notRead": "Las recepcionistas no leen los archivos para responder preguntas. Para que respondan con un archivo, agrégalo también a Conocimiento.",
     "chatLink": "Compartir un enlace de descarga en el chat del sitio",
+    "chatLinkWithTexts": "Compartir un enlace de descarga en el chat del sitio y por SMS",
     "chatLinkHint": "Cuando un visitante pide este paquete en el chat del sitio, o en una llamada desde el botón de llamada del chat, la recepcionista muestra su enlace de descarga en la ventana del chat, y solo lo envía por correo si lo pide. Desactívalo para enviarlo solo por correo.",
+    "chatLinkHintWithTexts": "Cuando alguien pide este paquete en el chat del sitio, en una llamada desde el botón de llamada del chat o por mensaje de texto, la recepcionista muestra su enlace de descarga en la ventana del chat o lo agrega a su mensaje, y solo lo envía por correo si lo pide. Desactívalo para enviarlo solo por correo.",
     "files": "Archivos y enlaces",
     "filesDescription": "Lo que recibe la persona, en este orden. Agrega solo material que le darías a cualquiera que lo pida.",
     "filesHint": "Archivos PDF, Word, PNG o JPEG de hasta 25 MB cada uno, o enlaces https. Hasta {{count}} elementos.",
@@ -199,6 +202,7 @@
   },
   "sent": {
     "intro": "Cada correo de paquete, y cada enlace de descarga que mostró un chat o una llamada del sitio: quién recibió qué paquete, desde qué llamada o chat, y si llegó. Un paquete que alguien pidió en una llamada y no recibió espera aquí al equipo. Los envíos se guardan {{days}} días.",
+    "introWithTexts": "Cada correo de paquete, y cada enlace de descarga que dio un chat o una llamada del sitio o un mensaje de texto: quién recibió qué paquete, desde qué llamada, chat o mensaje, y si llegó. Un paquete que alguien pidió en una llamada y no recibió espera aquí al equipo. Los envíos se guardan {{days}} días.",
     "unavailable": "No se pudo cargar el registro de enviados. Vuelve a cargar la página para intentarlo de nuevo.",
     "empty": "Aún no hay correos ni enlaces de paquetes.",
     "more": "Mostrar más",
@@ -214,7 +218,8 @@
     "channel": {
       "call": "Llamada",
       "chat": "Chat",
-      "dashboard": "Panel"
+      "dashboard": "Panel",
+      "text": "SMS"
     },
     "request": {
       "asked": "Lo pidió",
@@ -258,18 +263,22 @@
       "title": "¿Desactivar el enlace?",
       "description": "Nadie podrá abrir los documentos del correo enviado a {{recipient}}. Un enlace desactivado no se puede volver a activar.",
       "descriptionChat": "Nadie podrá abrir los documentos desde el enlace compartido en el chat del sitio. Un enlace desactivado no se puede volver a activar.",
+      "descriptionText": "Nadie podrá abrir los documentos desde el enlace enviado por SMS. Un enlace desactivado no se puede volver a activar.",
       "confirm": "Desactivar el enlace"
     },
     "filter": {
       "all": "Todos los correos, enlaces y solicitudes",
       "requested": "Esperando al equipo ({{count}})",
-      "shared": "Enlaces compartidos en chats y llamadas"
+      "shared": "Enlaces compartidos en chats y llamadas",
+      "sharedWithTexts": "Enlaces compartidos en chats, llamadas y SMS"
     },
     "emptyRequests": "Ninguna solicitud espera al equipo.",
     "emptyLinks": "Ningún chat ni llamada del sitio ha compartido un enlace todavía.",
+    "emptyLinksWithTexts": "Ningún chat, llamada ni SMS ha compartido un enlace todavía.",
     "noAddress": "Aún sin dirección",
     "heardOnCall": "Oída en la llamada, sin verificar",
     "linkInChat": "Mostrado en el chat",
+    "linkInText": "Enviado por SMS",
     "sendRequest": "Enviar",
     "dismiss": "Descartar",
     "requestOptions": "Opciones de la solicitud de {{packageName}}",

@@ -13,7 +13,7 @@ import type { AgentChannel, AgentToolContext } from "./tools";
 
 type LanguageModelV4CallOptions = Parameters<MockLanguageModelV4["doGenerate"]>[0];
 
-async function firstCall(channel: AgentChannel, extra: Partial<Pick<AgentToolContext, "conversationId" | "liveChat">> = {}): Promise<LanguageModelV4CallOptions> {
+async function firstCall(channel: AgentChannel, extra: Partial<Pick<AgentToolContext, "conversationId" | "liveChat" | "callerPhone" | "textReply">> = {}): Promise<LanguageModelV4CallOptions> {
   const calls: LanguageModelV4CallOptions[] = [];
   const model = new MockLanguageModelV4({
     doGenerate: async (options) => {
@@ -36,6 +36,16 @@ describe("createReceptionistAgent", () => {
     expect((await firstCall("web_chat")).maxOutputTokens).toBe(WEB_CHAT_MAX_OUTPUT_TOKENS);
   });
 
+  it("caps a text's steps the same way, and tells its first reply to say it's the business's AI assistant", async () => {
+    const textReply = { firstReply: true, optOut: () => undefined, passToTeam: () => undefined };
+    const first = await firstCall("sms", { conversationId: "conv_1", callerPhone: "+14165550134", textReply });
+    expect(first.maxOutputTokens).toBe(WEB_CHAT_MAX_OUTPUT_TOKENS);
+    expect(first.tools?.map((tool) => tool.name)).toEqual(expect.arrayContaining(["noteUnansweredQuestion", "optOutOfTexts", "passToTeam"]));
+    expect(JSON.stringify(first.prompt)).toContain("This is your first reply in this conversation");
+    const later = await firstCall("sms", { conversationId: "conv_1", callerPhone: "+14165550134", textReply: { ...textReply, firstReply: false } });
+    expect(JSON.stringify(later.prompt)).not.toContain("This is your first reply in this conversation");
+  });
+
   it("leaves calls uncapped", async () => {
     expect((await firstCall("voice")).maxOutputTokens).toBeUndefined();
     expect((await firstCall("web_voice")).maxOutputTokens).toBeUndefined();
@@ -50,7 +60,7 @@ describe("createReceptionistAgent", () => {
     expect(JSON.stringify(plain.prompt)).not.toContain("requestTeamMember");
   });
 
-  it("gives only a website chat the tool and the rule to save a question it can't answer", async () => {
+  it("gives only a website chat or a text the tool and the rule to save a question it can't answer", async () => {
     const chat = await firstCall("web_chat", { conversationId: "conv_1" });
     expect(chat.tools?.map((tool) => tool.name)).toContain("noteUnansweredQuestion");
     expect(JSON.stringify(chat.prompt)).toContain("save the question with noteUnansweredQuestion");

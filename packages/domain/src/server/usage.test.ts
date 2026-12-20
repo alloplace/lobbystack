@@ -16,6 +16,13 @@ describe("overage spend and overage billing", () => {
     expect(replay.rawSpendCents).toBe(0);
   });
 
+  it("counts the receptionist's replies to texts apart from alert texts, with no spend past their allowance", () => {
+    const replies = [event("text_reply:a", "ai_sms_segments", 150, true, 0, "monthly"), event("text_reply:b", "ai_sms_segments", 3, true, 1, "monthly"), event("alert_sms:a", "alert_sms_segments", 2, true, 2, "monthly")];
+    const replay = replayEvents(replies, starter, builtIn);
+    expect(replay.usage).toMatchObject({ ai_sms_segments: 153, alert_sms_segments: 2 });
+    expect(replay.rawSpendCents).toBe(0);
+  });
+
   it("bills annual voice overage only against usage already final", () => {
     // 8,900 of Starter's 9,000 seconds are used. A browser call holds 300 s
     // while a 120 s phone call ends, then the browser call ends at 30 s.

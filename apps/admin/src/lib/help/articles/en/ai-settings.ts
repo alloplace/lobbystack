@@ -9,15 +9,16 @@ const article: HelpArticle = {
   location: ["Sidebar", "Agent", "AI settings"],
   access: "Everyone on the team can open AI settings and see each setting. Only owners and admins can change them: schedulers and viewers can look at every receptionist's settings, but the fields and buttons that change them are turned off.",
   purpose: [
-    "AI settings decides how your AI receptionist handles calls and chats: the first words callers hear, what it says about your business, the language and time zone it works in, the number it puts callers through to, whether it books appointments, your opening hours, and whether callers can cancel or move an appointment without your team. It also sets the language your team reads conversations in.",
+    "AI settings decides how your AI receptionist handles calls and chats: the first words callers hear, what it says about your business, the language and time zone it works in, the number it puts callers through to, whether it books appointments, your opening hours, and whether callers can cancel or move an appointment without your team. It also sets the language your team reads conversations in. Where the app lets your receptionist answer texts, it also decides whether the receptionist answers the texts customers send your business number, and what it follows when it does.",
     "What the receptionist knows is set on other screens. Facts such as prices and policies go on the **Knowledge** screen, instructions for particular situations on the **Rules** screen, and what you offer on the **Services** screen.",
-    "With one receptionist, the screen shows **Defaults**, **Booking**, **Opening hours** and **Appointment changes**, in that order. When the business has more than one receptionist that isn't archived, paused ones included, the screen is arranged in two parts. **Each AI agent's own** comes first and holds the greeting, language, transfer number and booking of the AI agent you choose in the **AI agent** dropdown. Below a line, **Shared by every AI agent** holds what the business's AI agents share, followed by **Opening hours**, which every AI agent answers by unless it has hours of its own, and **Appointment changes**.",
+    "With one receptionist, the screen shows **Defaults**, **Booking**, **Opening hours** and **Appointment changes**, in that order, with **Texts** after **Defaults** where the app lets your receptionist answer texts. When the business has more than one receptionist that isn't archived, paused ones included, the screen is arranged in two parts. **Each AI agent's own** comes first and holds the greeting, language, transfer number and booking of the AI agent you choose in the **AI agent** dropdown. Below a line, **Shared by every AI agent** holds what the business's AI agents share, followed by **Opening hours**, which every AI agent answers by unless it has hours of its own, and **Appointment changes**.",
   ],
   areas: [
     { name: "Defaults", description: "With one receptionist, the first card: **Greeting**, **Tell callers about AI and recording**, **Business summary**, **Default customer language**, **Translate conversations into**, **Business timezone** and **Default transfer number**." },
+    { name: "Texts", description: "With one receptionist, after **Defaults**, where the app lets your receptionist answer texts: **Answer texts**, which decides whether the receptionist answers texts, and **SMS instructions**, which it follows when it does. **Answer its texts** shows between them only while the receptionist's own texts are switched off." },
     { name: "Booking", description: "With one receptionist, the **Appointments** setting, which decides whether the receptionist books appointments, takes requests or doesn't book. When it books but the business has no opening hours, a notice below it says **Add opening hours to book appointments**. Its **Add opening hours** button opens the hours editor for owners and admins." },
-    { name: "Each AI agent's own", description: "With several AI agents, the first part of the screen: the **AI agent** dropdown and the chosen AI agent's **Greeting**, **Language**, **Default transfer number** and **Appointments**. The notice about opening hours shows below it when that AI agent books appointments and has no hours to book in. Its **Add opening hours** button opens the business's hours editor further down, with the same AI agent still chosen." },
-    { name: "Shared by every AI agent", description: "With several AI agents, the part below a line, after **Each AI agent's own**: a card with **Business summary**, **Tell callers about AI and recording**, **Business language**, **Translate conversations into** and **Business timezone**, then **Opening hours** and **Appointment changes**. These belong to the business, so a change here applies to every AI agent." },
+    { name: "Each AI agent's own", description: "With several AI agents, the first part of the screen: the **AI agent** dropdown and the chosen AI agent's **Greeting**, its **Answer its texts** and **SMS instructions** where the app lets your receptionist answer texts, and its **Language**, **Default transfer number** and **Appointments**. The notice about opening hours shows below it when that AI agent books appointments and has no hours to book in. Its **Add opening hours** button opens the business's hours editor further down, with the same AI agent still chosen." },
+    { name: "Shared by every AI agent", description: "With several AI agents, the part below a line, after **Each AI agent's own**: a card with **Business summary**, **Tell callers about AI and recording**, **Business language**, **Translate conversations into**, **Business timezone** and, where the app lets your receptionist answer texts, **Answer texts**, then **Opening hours** and **Appointment changes**. These belong to the business, so a change here applies to every AI agent." },
     { name: "Opening hours", description: "One line with your weekly hours, or **Not set**, and **Edit** to change them. The receptionist offers appointments only inside these hours. A note above the line says when the hours were filled in from your website and documents and need checking, or that no hours are set yet. The hours are the business's, which every receptionist answers by unless it has hours of its own, set in **Edit details** on the **AI agents** screen." },
     { name: "Appointment changes", description: "Whether callers can cancel or reschedule an appointment with the receptionist, and how they prove it's theirs. These rules are shared by every receptionist." },
   ],
@@ -33,6 +34,15 @@ const article: HelpArticle = {
         { name: "Translate conversations into", description: "The language your team reads conversations in. A call, website chat or text in another language shows a translation by the AI under each message, on the call's **Transcript** tab and on the **Messages** screen, and in the email after each call when it holds the whole conversation. Only your team sees translations, never your customers. The list has the languages calls can start in, each shown in its own language, then **Off**. It starts on English, whatever language calls start in, and the change saves as soon as you choose. Shared by every AI agent." },
         { name: "Business timezone", description: "The time zone of your opening hours and of the appointment times the receptionist offers. Zones are grouped by region and listed by city with their current offset from GMT, such as Tokyo (GMT+09:00). Shared by every AI agent." },
         { name: "Default transfer number", requirement: "optional", description: "The phone number the receptionist puts a phone call through to when a caller asks to speak with a person, such as your front desk or a manager's mobile. Type the full number, starting with + and the country code, and select **Save** beside it. Leave it empty and select **Save** to stop transfers: the receptionist then offers to take a message. With several AI agents, each receptionist has its own." },
+      ],
+    },
+    {
+      title: "Texts",
+      description: "Shown only where the app lets your receptionist answer texts. With one receptionist, the settings are in the **Texts** section after **Defaults**. With several AI agents, **Answer its texts** and **SMS instructions** follow **Greeting** under **Each AI agent's own**, and **Answer texts** ends the card under **Shared by every AI agent**.",
+      fields: [
+        { name: "Answer texts", description: "Off to start with. Turn it on and your receptionist answers the texts customers send your business number, the way it answers website chats, a few seconds after each text. A text from your team takes the conversation over, and **Resume AI** on the **Messages** screen gives it back, as does a customer's text once your team has been quiet in the conversation for 12 hours. The switch saves as soon as you change it. When you turn it on, each conversation your team texted in during the last 12 hours stays with your team, and the line under the switch says how many. The receptionist answers only on a Canadian local number of your own: until your business texts from one, a line says so, with **Get a number**, which opens the **Phone Number** screen, and the switch can't be turned on. Where the app lets your receptionist look at pictures, it also looks at the photos customers text, such as a form or a sign; elsewhere it asks them to describe a picture in words. Shared by every AI agent." },
+        { name: "Answer its texts", description: "On for every AI agent to start with. While **Answer texts** is on, the AI agent chosen answers the texts that come to it: those sent to its number, and for the default AI agent, those sent to a number no other AI agent answers. Turn it off to leave them to your team, as if **Answer texts** were off: each text alerts your team, and a text from your team doesn't take the conversation over. Turn it back on and each conversation your team texted in during the last 12 hours stays with your team, as the line under the switch says. It saves as soon as you change it, and you can change it while **Answer texts** is off, when a line says your team answers every text. With one receptionist, it shows only while that receptionist's texts are switched off." },
+        { name: "SMS instructions", requirement: "optional", description: "What your receptionist follows when it answers texts, on top of what it knows about your business, such as \"Sign each text with the clinic's name.\" Select **Edit**, write them in the box and select **Save**. The box takes up to 8,000 characters, and an empty box uses the default: clear, short texts that ask one follow-up question at a time. Its row shows the instructions as saved, or the default. With several AI agents, each receptionist has its own." },
       ],
     },
     {
@@ -133,6 +143,25 @@ const article: HelpArticle = {
       ],
     },
     {
+      title: "Let your receptionist answer texts",
+      steps: [
+        "Open **AI settings** in the sidebar.",
+        "Find **Answer texts**: in the **Texts** section with one receptionist, or at the end of the card under **Shared by every AI agent** with several AI agents. If you don't see it, the app doesn't let your receptionist answer texts.",
+        "If a line under it says your business doesn't text from a Canadian local number yet, select **Get a number** and get one on the **Phone Number** screen first.",
+        "Turn on **Answer texts**. It saves at once. When your team texted in some conversations during the last 12 hours, the line under it says how many stay with your team.",
+        "To shape the replies, select **Edit** beside **SMS instructions**, write what the receptionist should follow and select **Save**. With several AI agents, choose the AI agent in the **AI agent** dropdown first.",
+      ],
+    },
+    {
+      title: "Leave one AI agent's texts to your team",
+      steps: [
+        "Open **AI settings** in the sidebar.",
+        "Choose the AI agent in the **AI agent** dropdown under **Each AI agent's own**.",
+        "Turn off **Answer its texts**. It saves at once. Texts that come to that AI agent now alert your team, and your team answers them in **Messages**, while the other AI agents keep answering theirs.",
+        "To have it answer again, turn **Answer its texts** back on. Each conversation your team texted in during the last 12 hours stays with your team, and the line under the switch says how many.",
+      ],
+    },
+    {
       title: "Write or rewrite the business summary",
       steps: [
         "Beside **Business summary**, select **Edit**.",
@@ -152,12 +181,15 @@ const article: HelpArticle = {
   notes: [
     "Switches and dropdowns save as soon as you change them. The greeting and the business summary save from their box with **Save**, the transfer number with the **Save** button beside it, and opening hours with **Save hours**.",
     "Most settings show **Saving…** while a change saves, and every setting shows **Changes saved** once it's saved. When a save fails, a message says \"We couldn't save your settings. Please try again.\" instead.",
-    "A change reaches the receptionist shortly after you save it, for calls that start after that and for the next message in a website chat. A call already in progress keeps the settings it started with.",
+    "A change reaches the receptionist shortly after you save it, for calls that start after that and for the next message in a website chat or the next text it answers. A call already in progress keeps the settings it started with.",
     "To hear a change, use **Test Call** at the top right of the dashboard. It isn't shown on a phone's small screen. When more than one receptionist is active, choose who answers in the dropdown beside it. A test call runs in your browser, so it can't be transferred and can't cancel or move an appointment.",
     "Only phone calls can be transferred. In a website chat or a call made from a browser, the receptionist can't put anyone through: it offers to take a message and, when your phone calls can be transferred, gives your business number to call.",
     "In a website chat where **Let visitors chat with your team** is on for the website widget, the receptionist asks your team to join the chat instead of offering a transfer. It does this during opening hours, or at any time when no opening hours are set.",
     "Transfers always go to the **Default transfer number** of the receptionist answering, even when a rule names another number. Each transfer counts toward the transfer attempts your plan includes, and when your plan can't take another one, the receptionist offers to take a message instead.",
-    "Callers can cancel or move an appointment themselves only on a phone call from the number the appointment was booked with. When that isn't the case, or a check fails, the receptionist changes nothing: it passes a cancellation to your team, which shows as **Cancellation** under **Action required** on **Home**, and offers to take a message for anything else, such as moving the appointment. A receptionist set to **Doesn't book** doesn't change appointments at all.",
+    "Callers can cancel or move an appointment themselves only on a phone call from the number the appointment was booked with or, where your receptionist answers texts, by texting from that number while **Caller verification** is **Phone number and booking details**. When that isn't the case, or a check fails, the receptionist changes nothing: it passes a cancellation to your team, which shows as **Cancellation** under **Action required** on **Home**, and offers to take a message for anything else, such as moving the appointment. A receptionist set to **Doesn't book** doesn't change appointments at all.",
+    "Where your receptionist answers texts, it waits a few seconds after a text so that a customer who sends several in a row gets one reply. It replies in the language of the customer's latest text, says it's an AI assistant in its first reply, follows your rules and its **SMS instructions**, and books appointments as it does in a website chat. After a booking in your own calendar, it asks a customer who never said whether they want texts about their appointments, such as a reminder the day before, and saves their answer on their contact.",
+    "Replies to texts go out from your business number and count toward the replies to texts your plan includes. When they're used up, the receptionist stops answering texts and your team answers them until more are included. The **Usage** screen shows what's left.",
+    "In one text conversation, the receptionist answers at most 20 texts an hour and 50 a day, and it answers at most 300 texts a day for the whole business. Past that, texts wait for your team, and an alert says so.",
     "Hours filled in from your website and documents carry a note until you check and save them. Once you save your hours, they're never replaced automatically.",
     "A day's hours can't run past midnight. To stay open late, close the day at midnight and open the next day at midnight.",
     "Changing the time zone keeps your opening hours at the same clock times, and appointments already booked keep their times.",
@@ -223,12 +255,28 @@ const article: HelpArticle = {
       answer: "The default receptionist always speaks the business's language. Change **Business language** under **Shared by every AI agent**, or make another receptionist the default on the **AI agents** screen.",
     },
     {
+      question: "Why can't I turn on **Answer texts**?",
+      answer: "Your receptionist answers texts only on a Canadian local number of your own, and your business doesn't text from one yet, as the line under the switch says. Select **Get a number** to get one on the **Phone Number** screen. Only owners and admins can change the setting.",
+    },
+    {
+      question: "I don't see **Answer texts** or **SMS instructions**. Where are they?",
+      answer: "They show only where the app lets your receptionist answer texts. With one receptionist, look in **Texts** after **Defaults**. With several AI agents, **Answer its texts** and **SMS instructions** are under **Each AI agent's own**, after **Greeting**, and **Answer texts** is at the end of the card under **Shared by every AI agent**.",
+    },
+    {
+      question: "**Answer texts** is on, but one AI agent's texts aren't answered. Why?",
+      answer: "Someone turned off that AI agent's **Answer its texts**, so your team answers the texts that come to it. Choose it in the **AI agent** dropdown and turn **Answer its texts** back on. With one receptionist, **Answer its texts** shows in **Texts** while it's off. Your receptionist also stays quiet in a conversation your team took over, until **Resume AI** on the **Messages** screen.",
+    },
+    {
+      question: "**Answer texts** says the setting couldn't load. What can I do?",
+      answer: "The screen couldn't read whether your receptionist answers texts, so it shows no switch rather than one that may be wrong. Select **Retry**. If it keeps happening, reload the page, and check your connection. Nothing changed: the receptionist answers texts, or not, as it did before.",
+    },
+    {
       question: "Appointment times look a few hours off. What should I check?",
       answer: "Check **Business timezone**: the receptionist offers times in that zone, so choose the city your business is in.",
     },
   ],
-  related: ["ai-agents", "knowledge", "rules", "services", "phone-number", "website-widget", "contact-details", "home", "integrations"],
-  keywords: ["agent settings", "receptionist settings", "greeting", "welcome message", "call transfer", "forward calls", "transfer number", "opening hours", "business hours", "time zone", "language", "booking", "appointments", "cancel appointment", "reschedule appointment", "caller verification", "one-time code", "keypad PIN", "recording notice", "AI disclosure", "business summary", "translation", "translate conversations"],
+  related: ["ai-agents", "knowledge", "rules", "services", "phone-number", "website-widget", "messages", "usage", "contact-details", "home", "integrations"],
+  keywords: ["agent settings", "receptionist settings", "greeting", "welcome message", "call transfer", "forward calls", "transfer number", "opening hours", "business hours", "time zone", "language", "booking", "appointments", "cancel appointment", "reschedule appointment", "caller verification", "one-time code", "keypad PIN", "recording notice", "AI disclosure", "business summary", "translation", "translate conversations", "answer texts", "text replies", "SMS replies", "SMS instructions"],
 };
 
 export default article;

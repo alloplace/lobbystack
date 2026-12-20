@@ -27,7 +27,46 @@ En LobbyStack cloud, un negocio que todavía no eligió un número envía sus SM
 
 Un número gratuito solo puede enviar SMS a números de Estados Unidos y Canadá. Cuando sus SMS salen de uno, la recepcionista con IA no ofrece SMS a quienes llaman desde otros números.
 
-Cuando un cliente envía un mensaje de texto al número de su negocio, LobbyStack guarda el mensaje en **Mensajes** y avisa a su equipo. La IA no responde, pero su equipo puede responder desde **Mensajes**. `STOP` y `HELP` reciben respuestas fijas. El número gratuito compartido no mantiene conversaciones y solo responde a `STOP`, `START` y `HELP`.
+Cuando un cliente envía un mensaje de texto al número de su negocio, LobbyStack guarda el mensaje en **Mensajes** y avisa a su equipo, que puede responder desde **Mensajes**. Donde su recepcionista responde a los SMS, responde ella primero ([Respuestas de IA a los SMS](#respuestas-de-ia-a-los-sms)). `STOP` y las demás palabras de baja detienen los SMS de su negocio, y `HELP` y `START` reciben respuestas fijas. LobbyStack también lee `ARRÊT` y `AIDE`, el `STOP` y el `HELP` en francés, y responde en francés. El número gratuito compartido no mantiene conversaciones y solo responde a estas palabras.
+
+Para guardar sus SMS en sus propias herramientas, como un CRM, suscriba un endpoint de webhook a `text.received` y `text.sent`: cada SMS que envía un cliente y cada SMS que se le envía, sin importar quién lo escribió ([eventos de SMS](/es/api/webhooks#eventos-de-sms)).
+
+## Respuestas de IA a los SMS
+
+Su recepcionista puede responder a los clientes que envían un SMS al número de su negocio, como responde en el chat de su sitio web. Solo responde si dos ajustes están activados: la variable `AI_TEXT_REPLIES_ENABLED` de su instalación ([variables de entorno](/es/self-hosting/environment-variables#respuestas-de-ia-a-los-sms)) y el ajuste **Responder a los SMS** de su negocio, en **Agente** > **Ajustes de IA** ([Responder a los SMS](/es/agent/ai-settings/overview#responder-a-los-sms)). Los dos siguen desactivados hasta que usted los active.
+
+Cada agente de IA responde a los SMS que le llegan, salvo si alguien desactivó su ajuste **Responder a sus SMS**: entonces su equipo los responde, como con **Responder a los SMS** desactivado.
+
+Un SMS que contiene el código al final de la dirección de un enlace de código QR, o el **número MLS®** de un anuncio, va al agente de IA de ese enlace o anuncio, incluso en una conversación que empezó con otro agente. Ese agente sabe entonces que el SMS trata de él: no pregunta a qué anuncio se refiere el cliente. Mientras ese agente está en pausa o archivado, responde el agente predeterminado, como con su número de teléfono. Sus carteles con código QR pueden invitar a estos SMS: marque **Invitar a enviar SMS** en un cartel para imprimir su código y su número ([código QR](/es/settings/qr-code#invite-a-enviar-sms)). Su página pública también: mientras un agente responde los SMS, su página tiene un botón **Enviar un SMS** que empieza el SMS con su código ([perfil público](/es/settings/public-profile#qué-ven-los-visitantes)).
+
+Solo responde desde un número local canadiense propio de su negocio, y solo a los SMS enviados desde teléfonos canadienses. Los SMS enviados al número gratuito compartido, y los que llegan de un número fuera de Canadá, de un número gratuito o de un código corto, van a su equipo como antes.
+
+Cómo responde:
+
+- Unos 8 segundos después de un SMS, así que dos SMS seguidos reciben una sola respuesta.
+- En texto sin formato de 4 segmentos SMS como máximo, en el idioma del último SMS del cliente. Su primera respuesta en una conversación se presenta como el asistente de IA de su negocio, y lo repite cada vez que se lo preguntan.
+- Siguiendo sus reglas, su conocimiento y las **Instrucciones de SMS** de la recepcionista. Solo envía las direcciones web que su negocio le dio.
+- Reserva citas como en una llamada, y su respuesta confirma la reserva. Después de una reserva en su propio calendario, le pregunta al cliente que nunca lo dijo si quiere recibir SMS sobre sus citas, y guarda su respuesta ([modelo de consentimiento](#clientes-con-citas)).
+- Solo modifica o cancela una cita cuando el ajuste **Verificación de quien llama** está en **Número de teléfono y datos de la cita** ([cambios de citas](/es/agent/ai-settings/appointment-changes#elegir-cómo-se-verifica-a-quien-llama)). Si no, pasa la solicitud a su equipo.
+- Donde su implementación ofrece paquetes de información, los entrega por SMS: un paquete que el cliente pide llega como enlace de descarga al final de la respuesta, o por correo si lo pide, después de que la recepcionista le repita su dirección. Un paquete con **Compartir un enlace de descarga en el chat del sitio y por SMS** desactivado se envía solo por correo. La recepcionista nunca escribe un enlace por su cuenta: LobbyStack lo agrega.
+
+Su equipo sigue al mando:
+
+- **Tomar el control** en **Mensajes**, o un SMS de su equipo, detiene las respuestas en esa conversación. La recepcionista la retoma después de **Reanudar IA**, o cuando el cliente escribe después de 12 horas en las que nadie de su equipo escribió en ella ni tomó el control ([Mensajes](/es/dashboard/messages#tomar-el-control-o-reanudar-la-ia)).
+- Un cliente que pide hablar con una persona sigue con su equipo hasta que alguien le escriba o haga clic en **Reanudar IA**, el tiempo que haga falta.
+- Un cliente que pide con sus propias palabras que dejen de escribirle, por ejemplo "por favor, dejen de enviarme mensajes", queda dado de baja como si hubiera respondido `STOP`, y recibe una sola confirmación, en inglés o en francés.
+- Cada conversación recibe como máximo 20 respuestas por hora y 50 por día, y cada negocio 300 por día. Su implementación envía como máximo 2.000 respuestas por día, sumando todos los negocios, salvo que `AI_TEXT_REPLIES_PER_DAY` indique otra cifra ([variables de entorno](/es/self-hosting/environment-variables#respuestas-de-ia-a-los-sms)). Una conversación en la que el cliente responde como otro bot pasa a su equipo.
+- Una imagen enviada sin texto va a su equipo, salvo que su implementación permita a la recepcionista mirar las imágenes con `AI_TEXT_REPLIES_PICTURES` ([variables de entorno](/es/self-hosting/environment-variables#respuestas-de-ia-a-los-sms)). En ese caso, mira hasta 3 fotos que el cliente envió desde su última respuesta, para ayudar con lo que pide, nunca dice quién es una persona en una foto y nunca repite un número de tarjeta, de identidad o de salud que muestre una foto. Un SMS que atiende con más de 10 minutos de retraso también va a su equipo.
+
+Su equipo recibe la alerta **Nuevo mensaje de texto** una vez al día por cada conversación que responde la recepcionista, y por cada SMS que deja a su equipo, por ejemplo cuando un cliente pide una persona. Una respuesta que falla envía la alerta **Falló una respuesta de IA a un SMS** ([notificaciones](/es/settings/notifications)). Si la recepcionista ya había hecho algo por el cliente, por ejemplo reservar una cita o tomar un mensaje, la conversación también pasa a su equipo. También la envía una respuesta que un operador móvil filtró como posible spam y que nunca llega al cliente: **Mensajes** lo indica debajo de ella, y la conversación pasa a su equipo, salvo que alguien del equipo ya la tenga. Si vuelve a ocurrir, revise las **Instrucciones de SMS** en busca de enlaces o palabras que parezcan publicidad.
+
+Las respuestas tienen su propia asignación, aparte de los SMS de alerta: ninguna en Free, 150 segmentos de SMS al mes en Starter y 500 en Pro. Cuando se agota, su equipo responde los nuevos SMS hasta que se reinicie. Ningún plan factura respuestas por encima de ella ([uso y límites](/es/billing/usage)).
+
+Sus propias herramientas también pueden consultar y cambiar **Responder a los SMS**, y **Responder a sus SMS** de cada agente de IA: `GET` y `PATCH /text-reply-settings` en la API, `lobbystack text-replies` en la [línea de comandos](/es/api/cli#otros-comandos), y las [herramientas MCP](/es/ai/mcp#herramientas) `get_text_reply_settings` y `update_text_reply_settings`. Solo funcionan si `AI_TEXT_REPLIES_ENABLED` está activada y, como **Ajustes de IA**, no activan las respuestas sin un número local canadiense propio de su negocio.
+
+<Warning>
+  Antes de activar las respuestas, revise el registro de cada número canadiense en la consola de Twilio, y añada a su política de privacidad una línea que diga que un proveedor de IA responde a los SMS. Antes de permitir que la recepcionista mire las imágenes, haga que esa línea cubra también las imágenes que envían los clientes.
+</Warning>
 
 ## Modelo de consentimiento
 
@@ -53,7 +92,13 @@ Cuando alguien cancela una cita por teléfono y nunca ha respondido a la pregunt
 
 A quien ya respondió no se le vuelve a preguntar: LobbyStack sigue su respuesta anterior.
 
-LobbyStack registra el consentimiento solo en llamadas telefónicas, para el número desde el que llama el cliente. El chat del sitio web y las llamadas desde el navegador no ofrecen SMS, y una respuesta dada ahí no se registra.
+Donde su recepcionista responde los SMS, un cliente que reserva por SMS en su propio calendario, y que nunca dijo si quiere recibir SMS sobre sus citas, recibe esta pregunta al final de la respuesta que confirma la reserva, en el idioma de su mensaje:
+
+> ¿Podemos enviarle mensajes de texto sobre sus citas, como un recordatorio el día anterior? Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para obtener ayuda.
+
+LobbyStack guarda su respuesta con la respuesta de la recepcionista, aunque llegue unos mensajes más tarde. Un sí le trae el recordatorio y los siguientes SMS de sus citas, como en una llamada; la respuesta ya confirmó la reserva. Una reserva en Calendly o Cal.com no lleva la pregunta, porque ellos confirman y recuerdan por correo electrónico, y a quien ya respondió no se le vuelve a preguntar.
+
+LobbyStack registra el consentimiento en llamadas telefónicas, para el número desde el que llama el cliente, y en las conversaciones por SMS donde su recepcionista los responde, para el número que escribe. El chat del sitio web y las llamadas desde el navegador no ofrecen SMS, y una respuesta dada ahí no se registra.
 
 ### Clientes que le envían un SMS
 
@@ -71,15 +116,15 @@ El aviso para operadores es:
 
 > Acepto recibir alertas por SMS de LobbyStack sobre llamadas perdidas, mensajes nuevos, actividad de citas y notificaciones del espacio de trabajo en mi número de teléfono verificado. La frecuencia de los mensajes varía. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para obtener ayuda. Las alertas por SMS son opcionales.
 
-Los operadores pueden desactivar las alertas por SMS más adelante en la configuración de notificaciones.
+Los operadores pueden desactivar las alertas por SMS más adelante en la configuración de notificaciones. Responder `STOP`, u otra palabra de baja como `ARRÊT` u "opt out", al número del que llegan las alertas también las desactiva: las de la empresa en su propio número, o las de todas las empresas que envían sus SMS desde el número gratuito compartido. `START` no las reactiva. Vuelva a activar las alertas por SMS en **Configuración** > **Notificaciones** y, después de `STOP`, responda también `START` a ese número, lo que levanta el bloqueo de Twilio.
 
 ## Mensajes de ejemplo
 
-Cada SMS de una cita termina con el aviso sobre tarifas y las instrucciones de `STOP` y `HELP`, en el idioma del cliente.
+Cada SMS de una cita termina con la dirección postal y el teléfono de su empresa, y luego con el aviso sobre tarifas y las instrucciones de `STOP` y `HELP`, en el idioma del cliente. La ley antispam de Canadá pide que cada mensaje comercial diga quién lo envía y cómo contactarlo. La dirección es la dirección postal de la configuración de envío de **Respuestas automáticas**, si la tiene, o si no la de su pantalla **Perfil público**. El teléfono es el número propio de su empresa, o si no su correo público o su sitio web. Sin ninguno de ellos, el SMS sale sin esa parte.
 
 Confirmación de cita:
 
-> Example Business: Su cita de corte de cabello está confirmada para el 24 de mayo a las 2:00 p. m. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para obtener ayuda.
+> Example Business: Su cita de corte de cabello está confirmada para el 24 de mayo a las 2:00 p. m. 123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para obtener ayuda.
 
 Alerta para operadores:
 
@@ -93,7 +138,9 @@ Un cliente que responde `START` o `SUBSCRIBE` puede volver a recibir SMS. Cada n
 
 Un cliente que responde `STOP` al número de su negocio se da de baja solo de los SMS de su negocio. `START` a ese número lo vuelve a suscribir.
 
-Los destinatarios pueden responder `HELP` para obtener información de asistencia.
+LobbyStack lee una respuesta como palabra clave solo cuando es el SMS completo. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` y `OPTOUT` (o "opt out") funcionan como `STOP`. Twilio no reconoce "opt out" en dos palabras, así que LobbyStack lo confirma una vez. También `ARRÊT`, el `STOP` en francés, que LobbyStack confirma una vez, en francés, porque Twilio no lo responde.
+
+Los destinatarios pueden responder `HELP` para obtener información de asistencia, o `AIDE` para recibirla en francés.
 
 Para obtener ayuda, escriba a [hello@lobbystack.com](mailto:hello@lobbystack.com) o visite [https://lobbystack.com](https://lobbystack.com).
 

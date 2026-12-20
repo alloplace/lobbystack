@@ -1,15 +1,12 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 
 import { billingAccounts, billingUsageEvents, billingUsageMonths, businesses, calls, enqueueOutbox, type DatabaseTransaction } from "@lobbystack/db";
-import { billingErrorCodes, isBillingPlanSlug, isReplacedSubscription, isUuid, liveSubscriptionStates, MAX_PHONE_CALL_MS, PHONE_RESERVATION_SLICE_SECONDS, type BillingPlanLimits, type BillingPlanLimitTable, type BillingPlanSlug } from "@lobbystack/shared";
+import { isBillingPlanSlug, isReplacedSubscription, isUuid, liveSubscriptionStates, MAX_PHONE_CALL_MS, PHONE_RESERVATION_SLICE_SECONDS, type BillingPlanLimits, type BillingPlanLimitTable, type BillingPlanSlug, type BillingUsageKind } from "@lobbystack/shared";
 
 import { drawnSeconds, lockBusinessPacks, packBalance, readLivePacks, setPackDraw, type PackAllowance, type PackBalance } from "./billingPacks";
 import { limitsFor, readBillingPlanLimitBook, type BillingPlanLimitBook } from "./billingPlans";
 import { drawnTopUpUnits, drawTopUpShare, lockedTopUps, readLiveTopUps, topUpBalance, topUpLeft, topUpShare, topUpUsage, type TopUpBalance, type TopUpUsage } from "./billingTopUps";
-
-export type NonAiBillingUsageKind = "voice_seconds" | "alert_sms_segments" | "outbound_call_attempts" | "chat_ai_tokens";
-
-type UsageCounts = Record<NonAiBillingUsageKind, number>;
+import { billsPastAllowance, emptyUsage, includedQuantity, limitReachedCode, overageSpendFor, rateCents, syncsUsage, topUpPays, type UsageCounts } from "./usageTerms";
 
 export type UsageReservationResult = {
   allowed: boolean;
@@ -32,6 +29,9 @@ export type UsageStatus = {
   alertSmsSegmentsIncluded: number | null;
   outboundCallAttemptsIncluded: number | null;
   chatAiTokensIncluded: number | null;
+  /** The segments of the receptionist's replies to texts (0187): what the month counts and what the plan includes, which they stop at. */
+  aiSmsSegmentsUsed: number;
+  aiSmsSegmentsIncluded: number | null;
   /** Usage past the allowance is billed rather than blocked. */
   overagesBillable: boolean;
   voiceOverageRatePerMinuteCents: number | null;
@@ -39,6 +39,7 @@ export type UsageStatus = {
   alertSmsBlocked: boolean;
   outboundCallAttemptsBlocked: boolean;
   chatAiBlocked: boolean;
+  aiSmsBlocked: boolean;
   overageSpendCents: number;
   overageSpendingCapCents: number | null;
   overageSpendingCapReached: boolean;
@@ -64,17 +65,11 @@ export type PackUsage = {
   alertSmsSegments: PackAllowance;
   outboundCallAttempts: PackAllowance;
   chatAiUnits: PackAllowance;
+  aiSmsSegments: PackAllowance;
   /** When the live pack that ends first ends; null when none ends. */
   nextEndsAt: Date | null;
   /** When the last live pack ends; null when one never ends. */
   lastEndsAt: Date | null;
-};
-
-const emptyUsage: UsageCounts = {
-  voice_seconds: 0,
-  alert_sms_segments: 0,
-  outbound_call_attempts: 0,
-  chat_ai_tokens: 0,
 };
 
 const GSM_BASIC = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ`¿abcdefghijklmnopqrstuvwxyzäöñüà"));
@@ -103,34 +98,6 @@ export function effectiveBillingPlan(input: { deploymentMode: string; accountPla
   // Prepaid comes from live packs, never from the account's plan, so a stored "prepaid" counts as Free.
   if (isBillingPlanSlug(input.accountPlan) && input.accountPlan !== "prepaid" && (input.accountPlan === "free_cloud" || paidState)) return input.accountPlan;
   return "free_cloud";
-}
-
-function includedQuantity(config: BillingPlanLimits, kind: NonAiBillingUsageKind): number | null {
-  if (kind === "voice_seconds") return config.voiceSecondsIncluded;
-  if (kind === "alert_sms_segments") return config.alertSmsSegmentsIncluded;
-  if (kind === "chat_ai_tokens") return config.chatAiTokensIncluded;
-  return config.outboundCallAttemptsIncluded;
-}
-
-function limitReachedCode(kind: NonAiBillingUsageKind): string {
-  if (kind === "voice_seconds") return billingErrorCodes.voiceLimitReached;
-  if (kind === "alert_sms_segments") return billingErrorCodes.alertSmsLimitReached;
-  if (kind === "chat_ai_tokens") return billingErrorCodes.chatAiLimitReached;
-  return billingErrorCodes.outboundCallAttemptLimitReached;
-}
-
-function rateCents(config: BillingPlanLimits, kind: NonAiBillingUsageKind): number {
-  if (kind === "voice_seconds") return (config.voiceOverageRatePerMinuteCents ?? 0) / 60;
-  if (kind === "alert_sms_segments") return config.alertSmsOverageRatePerSegmentCents ?? 0;
-  // Polar never bills website chats, so they never use the overage cap.
-  if (kind === "chat_ai_tokens") return 0;
-  return config.outboundCallAttemptOverageRateCents ?? 0;
-}
-
-function overageSpendFor(config: BillingPlanLimits, kind: NonAiBillingUsageKind, quantity: number): number {
-  const included = includedQuantity(config, kind);
-  if (!config.overagesBillable || included === null) return 0;
-  return Math.max(0, quantity - included) * rateCents(config, kind);
 }
 
 type ReplayEvent = {
@@ -164,11 +131,11 @@ function eventLimits(event: ReplayEvent, current: PlanInForce, limits: BillingPl
 // now. What a top-up paid for counts against neither the allowance nor the
 // overage: only the plan's part of each row is counted.
 export function replayEvents(events: ReplayEvent[], current: PlanInForce, limits: BillingPlanLimitBook): { usage: UsageCounts; rawSpendCents: number } {
-  const usage = { ...emptyUsage };
+  const usage: UsageCounts = { ...emptyUsage };
   let rawSpendCents = 0;
   for (const event of [...events].sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())) {
     if (!(event.usageKind in usage)) continue;
-    const kind = event.usageKind as NonAiBillingUsageKind;
+    const kind = event.usageKind as BillingUsageKind;
     const terms = eventLimits(event, current, limits);
     const before = usage[kind];
     const after = before + planQuantity(event);
@@ -230,18 +197,6 @@ function reservableVoiceSeconds(billing: Pick<UsageContext, "plan" | "planCode" 
   const rate = rateCents(config, "voice_seconds");
   const capSeconds = rate > 0 ? Math.floor((remainingCap + 1e-9) / rate) : Number.POSITIVE_INFINITY;
   return config.overagesBillable ? (billing.capCents === null ? 0 : remainingIncluded + topUp + capSeconds) : remainingIncluded + topUp;
-}
-
-/**
- * Whether a use of `kind` past the plan's allowance draws on top-ups under
- * these limits: past an allowance that stops there, as Free's does, or whose
- * overage costs money. Past one whose overage costs nothing, as a paid plan's
- * website chats, a top-up would pay for what is free, and an unlimited
- * allowance never runs out.
- */
-function topUpPays(config: BillingPlanLimits, kind: NonAiBillingUsageKind): boolean {
-  if (includedQuantity(config, kind) === null) return false;
-  return !config.overagesBillable || rateCents(config, kind) > 0;
 }
 
 /** The billing account columns that decide a business's plan in force; undefined for a business without a billing account. */
@@ -373,7 +328,7 @@ async function loadEvents(tx: DatabaseTransaction, businessId: string, periodKey
 // top-up paid for is no one's overage, so only each row's plan part counts.
 export function billableQuantityForEvent(others: ReplayEvent[], event: ReplayEvent, current: PlanInForce, limits: BillingPlanLimitBook, billed?: { quantity: number; billableQuantity: number }): number {
   const plan = isBillingPlanSlug(event.planAtRecordTime) ? event.planAtRecordTime : current.plan;
-  const included = includedQuantity(eventLimits(event, current, limits), event.usageKind as NonAiBillingUsageKind);
+  const included = includedQuantity(eventLimits(event, current, limits), event.usageKind as BillingUsageKind);
   if ((plan !== "starter" && plan !== "pro") || included === null) return Math.max(0, event.quantity);
   const before = others.reduce((sum, row) => (row.isFinal && row.usageKind === event.usageKind ? sum + planQuantity(row) : sum), 0);
   const overage = (quantity: number) => Math.max(0, before + Math.max(0, quantity) - included);
@@ -395,17 +350,18 @@ function usageStatusFrom(input: { periodKey: string; billing: UsageContext; even
   // lasts their whole length rather than a month.
   const pack = billing.plan === "prepaid" && billing.packs ? billing.packs : null;
   // A kind is blocked once its allowance is used up and it can't run past it:
-  // Free never can, and a capped plan can't once one more unit would push
-  // spend past the cap. A paid plan's chats cost nothing past their allowance,
-  // so the cap never blocks them. On a pack, once the packs hold none of it.
-  // A top-up that still holds some of a kind runs past the allowance first.
-  const blocked = (kind: NonAiBillingUsageKind): boolean => {
+  // Free never can, nor replies to texts on any plan, and a capped plan can't
+  // once one more unit would push spend past the cap. A paid plan's chats
+  // cost nothing past their allowance, so the cap never blocks them. On a
+  // pack, once the packs hold none of it. A top-up that still holds some of a
+  // kind runs past the allowance first.
+  const blocked = (kind: BillingUsageKind): boolean => {
     const extra = topUpLeft(billing.topUps, kind);
     if (billing.plan === "prepaid") return (pack?.allowances[kind].left ?? 0) <= 0 && extra <= 0;
     const included = includedQuantity(config, kind);
     if (included === null || replay.usage[kind] < included) return false;
     if (topUpPays(config, kind) && extra > 0) return false;
-    return !config.overagesBillable || pushesPastCap(billing.capCents, replay.rawSpendCents, replay.rawSpendCents + rateCents(config, kind));
+    return !billsPastAllowance(config, kind) || pushesPastCap(billing.capCents, replay.rawSpendCents, replay.rawSpendCents + rateCents(config, kind));
   };
   const voiceSecondsLeft = hasUnlimitedVoice(billing) ? Number.POSITIVE_INFINITY : reservableVoiceSeconds(billing, replay);
   return {
@@ -419,18 +375,21 @@ function usageStatusFrom(input: { periodKey: string; billing: UsageContext; even
     alertSmsSegmentsIncluded: config.alertSmsSegmentsIncluded,
     outboundCallAttemptsIncluded: config.outboundCallAttemptsIncluded,
     chatAiTokensIncluded: config.chatAiTokensIncluded,
+    aiSmsSegmentsUsed: replay.usage.ai_sms_segments,
+    aiSmsSegmentsIncluded: config.aiSmsSegmentsIncluded,
     overagesBillable: config.overagesBillable,
     voiceOverageRatePerMinuteCents: config.voiceOverageRatePerMinuteCents,
     voiceBlocked: blocked("voice_seconds"),
     alertSmsBlocked: blocked("alert_sms_segments"),
     outboundCallAttemptsBlocked: blocked("outbound_call_attempts"),
     chatAiBlocked: blocked("chat_ai_tokens"),
+    aiSmsBlocked: blocked("ai_sms_segments"),
     overageSpendCents,
     overageSpendingCapCents: billing.capCents,
     overageSpendingCapReached: capReached,
     voiceSecondsLeft: Number.isFinite(voiceSecondsLeft) ? voiceSecondsLeft : null,
     usageComplete: events.every((event) => event.isFinal),
-    pack: pack ? { secondsTotal: pack.secondsTotal, secondsUsed: pack.secondsUsed, secondsLeft: pack.secondsLeft, alertSmsSegments: pack.allowances.alert_sms_segments, outboundCallAttempts: pack.allowances.outbound_call_attempts, chatAiUnits: pack.allowances.chat_ai_tokens, nextEndsAt: pack.nextEndsAt, lastEndsAt: pack.lastEndsAt } : null,
+    pack: pack ? { secondsTotal: pack.secondsTotal, secondsUsed: pack.secondsUsed, secondsLeft: pack.secondsLeft, alertSmsSegments: pack.allowances.alert_sms_segments, outboundCallAttempts: pack.allowances.outbound_call_attempts, chatAiUnits: pack.allowances.chat_ai_tokens, aiSmsSegments: pack.allowances.ai_sms_segments, nextEndsAt: pack.nextEndsAt, lastEndsAt: pack.lastEndsAt } : null,
     topUp: topUpUsage(billing.topUps ?? null),
   };
 }
@@ -445,10 +404,12 @@ async function refreshUsageMonth(tx: DatabaseTransaction, input: { businessId: s
     alertSmsSegmentsUsed: status.alertSmsSegmentsUsed,
     outboundCallAttemptsUsed: status.outboundCallAttemptsUsed,
     chatAiTokensUsed: status.chatAiTokensUsed,
+    aiSmsSegmentsUsed: status.aiSmsSegmentsUsed,
     voiceBlocked: status.voiceBlocked,
     alertSmsBlocked: status.alertSmsBlocked,
     outboundCallAttemptsBlocked: status.outboundCallAttemptsBlocked,
     chatAiBlocked: status.chatAiBlocked,
+    aiSmsBlocked: status.aiSmsBlocked,
     overageSpendCents: status.overageSpendCents,
     lastRecordedAt: new Date(),
     updatedAt: new Date(),
@@ -476,7 +437,7 @@ export async function readUsageStatusInTransaction(tx: DatabaseTransaction, inpu
   return usageStatusFrom({ periodKey, billing, events });
 }
 
-export async function reserveUsageInTransaction(tx: DatabaseTransaction, input: { businessId: string; usageKind: NonAiBillingUsageKind; sourceKey: string; quantity?: number | undefined; recordedAt?: Date | undefined }): Promise<UsageReservationResult> {
+export async function reserveUsageInTransaction(tx: DatabaseTransaction, input: { businessId: string; usageKind: BillingUsageKind; sourceKey: string; quantity?: number | undefined; recordedAt?: Date | undefined }): Promise<UsageReservationResult> {
   const recordedAt = input.recordedAt ?? new Date();
   const periodKey = periodKeyFor(recordedAt);
   await lockUsagePeriod(tx, input.businessId, periodKey);
@@ -515,7 +476,7 @@ export async function reserveUsageInTransaction(tx: DatabaseTransaction, input: 
   // What the plan's own allowance can't take, a top-up pays for when it can: on a pack, what the packs don't hold.
   const room = fromPacks ? packLeft : topUpPays(limits, input.usageKind) && included !== null ? included - current.usage[input.usageKind] : null;
   const topUp = topUpShare({ quantity, available: extra, room });
-  if (!limits.overagesBillable && included !== null && current.usage[input.usageKind] + quantity - topUp > included) {
+  if (!billsPastAllowance(limits, input.usageKind) && included !== null && current.usage[input.usageKind] + quantity - topUp > included) {
     return { allowed: false, errorCode: limitReachedCode(input.usageKind), syncNeeded: false, periodKey, plan: billing.plan };
   }
   const eventPayload: ReplayEvent = { sourceKey: input.sourceKey, quantity, usageKind: input.usageKind, planAtRecordTime: billing.plan, planCodeAtRecordTime: billing.planCode, billingIntervalAtRecordTime: billing.billingInterval, createdAt: recordedAt, isFinal: input.usageKind === "outbound_call_attempts" || input.usageKind === "chat_ai_tokens", topUpQuantity: topUp };
@@ -527,11 +488,11 @@ export async function reserveUsageInTransaction(tx: DatabaseTransaction, input: 
   const { topUpQuantity, after } = await drawTopUpShare(tx, { businessId: input.businessId, sourceKey: input.sourceKey, usageKind: input.usageKind, units: topUp, drew: false, balance: billing.topUps ?? null });
   eventPayload.topUpQuantity = topUpQuantity;
   billing = { ...billing, topUps: after };
-  const syncNeeded = billing.plan === "starter" || billing.plan === "pro";
+  const syncNeeded = syncsUsage(billing.plan, input.usageKind);
   const others = events.filter((row) => row.sourceKey !== input.sourceKey);
   const billableQuantity = billableQuantityForEvent(countedEvents(others, billing, periodKey), eventPayload, billing, billing.limits);
   const [event] = existing
-    ? await tx.update(billingUsageEvents).set({ quantity, billableQuantity, topUpQuantity, planAtRecordTime: billing.plan, planCodeAtRecordTime: billing.planCode, billingIntervalAtRecordTime: billing.billingInterval, isFinal: eventPayload.isFinal, ...usageSyncFields(existing, billableQuantity, billing.plan), updatedAt: new Date() }).where(eq(billingUsageEvents.id, existing.id)).returning({ id: billingUsageEvents.id })
+    ? await tx.update(billingUsageEvents).set({ quantity, billableQuantity, topUpQuantity, planAtRecordTime: billing.plan, planCodeAtRecordTime: billing.planCode, billingIntervalAtRecordTime: billing.billingInterval, isFinal: eventPayload.isFinal, ...usageSyncFields(existing, billableQuantity, syncNeeded), updatedAt: new Date() }).where(eq(billingUsageEvents.id, existing.id)).returning({ id: billingUsageEvents.id })
     : await tx.insert(billingUsageEvents).values({ businessId: input.businessId, periodKey, sourceKey: input.sourceKey, usageKind: input.usageKind, quantity, billableQuantity, topUpQuantity, planAtRecordTime: billing.plan, planCodeAtRecordTime: billing.planCode, billingIntervalAtRecordTime: billing.billingInterval, isFinal: eventPayload.isFinal, syncStatus: syncNeeded ? "pending" : "skipped", createdAt: recordedAt, updatedAt: new Date() }).returning({ id: billingUsageEvents.id });
   if (!event) throw new Error("Billing usage event could not be recorded.");
   if (fromPacks) billing = { ...billing, packs: (await setPackDraw(tx, { businessId: input.businessId, sourceKey: input.sourceKey, usageKind: input.usageKind, seconds: quantity - topUpQuantity })).after };
@@ -653,7 +614,7 @@ function rowLimits(billing: UsageContext, row: ReplayEvent): BillingPlanLimits {
   return row.planAtRecordTime === billing.plan && (row.planCodeAtRecordTime ?? null) === billing.planCode ? currentLimits(billing) : eventLimits(row, billing, billing.limits);
 }
 
-export async function correctUsageInTransaction(tx: DatabaseTransaction, input: { businessId: string; sourceKey: string; usageKind: NonAiBillingUsageKind; quantity: number; recordedAt?: Date | undefined }): Promise<string> {
+export async function correctUsageInTransaction(tx: DatabaseTransaction, input: { businessId: string; sourceKey: string; usageKind: BillingUsageKind; quantity: number; recordedAt?: Date | undefined }): Promise<string> {
   const recordedAt = input.recordedAt ?? new Date();
   const quantity = Math.max(0, input.quantity);
   const existingBeforeLock = (await tx.select({ id: billingUsageEvents.id, periodKey: billingUsageEvents.periodKey }).from(billingUsageEvents).where(and(eq(billingUsageEvents.businessId, input.businessId), eq(billingUsageEvents.sourceKey, input.sourceKey))).limit(1))[0];
@@ -704,7 +665,7 @@ export async function correctUsageInTransaction(tx: DatabaseTransaction, input: 
       const included = includedQuantity(config, input.usageKind);
       room = topUpPays(config, input.usageKind) && included !== null ? included - replayEvents(others, billing, billing.limits).usage[input.usageKind] : null;
     }
-    const topUp = topUpShare({ quantity, available: (topUps?.allowances[input.usageKind].left ?? 0) + ownTopUp, room });
+    const topUp = topUpShare({ quantity, available: topUpLeft(topUps, input.usageKind) + ownTopUp, room });
     ({ topUpQuantity } = await drawTopUpShare(tx, { businessId: input.businessId, sourceKey: input.sourceKey, usageKind: input.usageKind, units: topUp, drew: ownTopUp > 0, balance: topUps }));
   }
   replacement.topUpQuantity = topUpQuantity;
@@ -713,12 +674,12 @@ export async function correctUsageInTransaction(tx: DatabaseTransaction, input: 
     // What the row billed counts by its plan part then.
     const billed = existing.isFinal ? { quantity: planQuantity(existing), billableQuantity: existing.billableQuantity ?? existing.quantity } : undefined;
     const billableQuantity = billableQuantityForEvent(others, replacement, billing, billing.limits, billed);
-    await tx.update(billingUsageEvents).set({ quantity, billableQuantity, topUpQuantity, isFinal: true, ...usageSyncFields(existing, billableQuantity, syncPlanFor(existing.planAtRecordTime, billing)), updatedAt: new Date() }).where(eq(billingUsageEvents.id, existing.id));
+    await tx.update(billingUsageEvents).set({ quantity, billableQuantity, topUpQuantity, isFinal: true, ...usageSyncFields(existing, billableQuantity, syncsUsage(syncPlanFor(existing.planAtRecordTime, billing), input.usageKind)), updatedAt: new Date() }).where(eq(billingUsageEvents.id, existing.id));
     eventId = existing.id;
   } else {
     const billableQuantity = billableQuantityForEvent(others, replacement, billing, billing.limits);
     const plan = replacement.planAtRecordTime;
-    const [event] = await tx.insert(billingUsageEvents).values({ businessId: input.businessId, periodKey, sourceKey: input.sourceKey, usageKind: input.usageKind, quantity, billableQuantity, topUpQuantity, planAtRecordTime: plan, planCodeAtRecordTime: replacement.planCodeAtRecordTime ?? null, billingIntervalAtRecordTime: replacement.billingIntervalAtRecordTime, isFinal: true, syncStatus: plan === "starter" || plan === "pro" ? "pending" : "skipped", createdAt: replacement.createdAt, updatedAt: new Date() }).returning({ id: billingUsageEvents.id });
+    const [event] = await tx.insert(billingUsageEvents).values({ businessId: input.businessId, periodKey, sourceKey: input.sourceKey, usageKind: input.usageKind, quantity, billableQuantity, topUpQuantity, planAtRecordTime: plan, planCodeAtRecordTime: replacement.planCodeAtRecordTime ?? null, billingIntervalAtRecordTime: replacement.billingIntervalAtRecordTime, isFinal: true, syncStatus: syncsUsage(plan, input.usageKind) ? "pending" : "skipped", createdAt: replacement.createdAt, updatedAt: new Date() }).returning({ id: billingUsageEvents.id });
     if (!event) throw new Error("Billing usage correction could not be recorded.");
     eventId = event.id;
   }
@@ -761,14 +722,15 @@ export async function enqueueUsageSyncInTransaction(tx: DatabaseTransaction, inp
  * The sync columns a usage row's change writes. A row Polar has, synced or
  * the legacy succeeded, stays so when the change leaves its billable quantity
  * where Polar has it, as when Twilio settles on the estimated segments; any
- * other change is pending on Starter and Pro, and skipped on other plans.
- * Before migration 0116 a synced row's whole billable quantity went to Polar
- * as its first event, which the row then records.
+ * other change is pending where the row goes to the provider (`syncs`,
+ * syncsUsage), and skipped elsewhere. Before migration 0116 a synced row's
+ * whole billable quantity went to Polar as its first event, which the row
+ * then records.
  */
-function usageSyncFields(row: { syncStatus: string; quantity: number; billableQuantity: number | null; syncedQuantity: number | null; syncSeq: number }, billableQuantity: number, plan: BillingPlanSlug): { syncStatus: string; syncedQuantity?: number; syncSeq?: number } {
+function usageSyncFields(row: { syncStatus: string; quantity: number; billableQuantity: number | null; syncedQuantity: number | null; syncSeq: number }, billableQuantity: number, syncs: boolean): { syncStatus: string; syncedQuantity?: number; syncSeq?: number } {
   const sent = row.syncStatus === "synced" || row.syncStatus === "succeeded";
   const legacy = sent && row.syncedQuantity === null ? { syncedQuantity: row.billableQuantity ?? row.quantity, syncSeq: Math.max(row.syncSeq, 1) } : {};
   const syncedQuantity = legacy.syncedQuantity ?? row.syncedQuantity;
-  if (plan !== "starter" && plan !== "pro") return { syncStatus: "skipped", ...legacy };
+  if (!syncs) return { syncStatus: "skipped", ...legacy };
   return { syncStatus: sent && syncedQuantity !== null && Math.abs(billableQuantity - syncedQuantity) < 1e-9 ? row.syncStatus : "pending", ...legacy };
 }

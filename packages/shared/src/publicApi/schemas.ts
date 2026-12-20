@@ -10,6 +10,7 @@ import { appointmentChangeVerificationModes, bookingModes, CONTACT_PASSCODE_DEFA
 import { widgetPositions } from "../widget";
 import { CONTACT_PASSCODES_MAX_PER_REQUEST, KNOWLEDGE_UPLOAD_MAX_BYTES, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, webhookEventTypes, weekdays } from "./constants";
 import { apiInfoPackageEmailSchema } from "./packageSchemas";
+import { apiTextSchema } from "./textSchemas";
 import { id, nullableTimestamp, timestamp } from "./primitives";
 import { apiSurveyResponseCohortAssignedSchema, apiSurveyResponseSchema } from "./surveySchemas";
 import { apiBillingCodeTopUpCreateSchema, apiBillingCodeTopUpSchema, apiBillingTopUpSchema, requireTopUpGives } from "./topUpSchemas";
@@ -542,6 +543,8 @@ export const apiBillingCatalogPlanSchema = z.object({
   voice_rate: nullableCount.describe("Overage cents per voice minute."),
   sms_rate: nullableCount.describe("Overage cents per alert SMS segment."),
   call_rate: nullableCount.describe("Overage cents per outbound call attempt."),
+  ai_sms_seg: nullableCount.describe("Segments of AI replies to texts included a month. Null on a custom plan, which has no limit, and on a row applied before AI replies, which gives its tier's built-in number until the next apply. Outside terms_hash: a plan with subscribers can't lower it."),
+  ai_sms_rate: nullableCount.describe("Overage cents per AI reply segment, where the billing provider bills them. Null on Free and on a custom plan. Outside terms_hash: a plan with subscribers can't raise it."),
   months: nullableCount.describe("How many months the plan lasts; null means no end."),
   ends: z.enum(billingPlanEndings).nullable(),
   offer_end: nullableTimestamp,
@@ -580,6 +583,7 @@ export const apiBillingCatalogPackSchema = z.object({
   kb_bytes: z.number().int().describe("Knowledge storage limit in bytes."),
   numbers: z.number().int().describe("Business phone numbers included."),
   receptionists: z.number().int().describe("Receptionists active at once, the default included."),
+  ai_sms_seg: z.number().int().describe("Segments of AI replies to texts included for the pack's whole length; 0 on a top-up. Outside terms_hash: packs already bought hold this number now, so once bought it can't go down."),
   terms_hash: sha256Hex,
   frozen_at: nullableTimestamp.describe("When it was first bought. From then its minutes and length can't change."),
   sort: z.number().int(),
@@ -641,6 +645,7 @@ export const apiBillingPlanSchema = z.object({
     knowledge_storage_bytes: nullableCount.describe("Knowledge storage limit in bytes."),
     business_numbers: nullableCount.describe("Business phone numbers included."),
     receptionists: nullableCount.describe("Receptionists active at once, the default included. Null means custom: the deployment's cap, MAX_RECEPTIONISTS_PER_BUSINESS."),
+    ai_sms_segments: nullableCount.describe("SMS segments of the receptionist's replies to texts included a month, where text_replies_enabled is true. Past them the receptionist stops answering texts and the team answers until the allowance resets; nothing is billed past them."),
   }).describe("What the plan includes. Null means custom."),
   overage_rates: z.object({
     voice_minute_cents: nullableCount,
@@ -655,6 +660,7 @@ export const apiBillingPlansSchema = z.object({
   currency: z.string().describe("The prices' currency, three lowercase letters."),
   source: z.enum(["catalog", "built_in"]).describe("catalog once the deployment applied a billing.json; built_in before that: the plans the running code carries, its brand's billing.json, or for a brand without one the code's own plans in US dollars."),
   plans: z.array(apiBillingPlanSchema).describe("Free, Starter, Pro and Enterprise, by sort."),
+  text_replies_enabled: z.boolean().describe("true where this deployment lets receptionists answer texts (AI_TEXT_REPLIES_ENABLED), so included.ai_sms_segments applies."),
 }).describe("The standard plans this deployment offers, with their allowances and prices.");
 
 const phoneNumberCountries = ["US", "CA", "GB", "AU"] as const;
@@ -855,6 +861,7 @@ const notificationEventDescriptions = {
   customer_sms_failed: "A confirmation or reminder text to a customer failed or wasn't delivered.",
   calendar_sync: "An appointment couldn't sync to the connected calendar.",
   transfer_failed: "The receptionist tried to transfer a caller to a person, and the transfer didn't complete.",
+  text_reply_failed: "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. text_message comes for the text too. Sent only where the deployment answers texts (GET /text-reply-settings).",
   website_chat: "A visitor wrote through the website chat widget. At most one alert per chat a day.",
   website_live_chat: "A visitor in the website chat asked to talk with a person. Someone on the team has 3 minutes to reply from Messages before the receptionist offers to take a message.",
   survey_cohort: "A new response to a survey joined a cohort whose alert is on. One alert for each such cohort the response joins.",
@@ -1080,11 +1087,11 @@ export const apiCallDetailSchema = apiCallSchema.extend({
 // AI debug traces (ADR 0009): what the receptionist's models were given and did.
 export const apiAiTraceSchema = z.object({
   id,
-  kind: z.enum(["chat_reply", "voice_session", "voice_delegation"]).describe("chat_reply: one website chat reply. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."),
-  channel: z.string().describe("web_chat, web_voice or voice."),
+  kind: z.enum(["chat_reply", "voice_session", "voice_delegation"]).describe("chat_reply: one written reply, to a website chat or, with the channel sms, to a text. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."),
+  channel: z.string().describe("web_chat, web_voice, voice or sms."),
   call_id: id.nullable(),
   conversation_id: id.nullable(),
-  message_id: id.nullable().describe("The reply message, for a website chat reply."),
+  message_id: id.nullable().describe("The reply message, for a website chat's or a text's reply."),
   delegation_id: z.string().nullable(),
   model: z.string().nullable(),
   snapshot_version: z.string().nullable().describe("The business snapshot the turn used."),
@@ -1126,7 +1133,7 @@ export const apiContactSchema = z.object({
     locked: z.boolean().describe(`true after ${CONTACT_PASSCODE_LOCK_ATTEMPTS} wrong PINs in a row, even across calls. A locked PIN works again only once a new one is set.`),
   }).nullable().describe("The contact's keypad PIN, which callers type to change appointments when verification_mode is passcode_required: whether there is one, never the PIN itself. null: the contact has no PIN."),
   sms_consent: z.object({
-    status: z.enum(smsConsentStatuses).describe("subscribed: agreed to appointment texts. declined: was asked and said no. opted_out: texted STOP."),
+    status: z.enum(smsConsentStatuses).describe("subscribed: agreed to appointment texts, or texted START after opting out. declined: was asked and said no. opted_out: texted STOP or another opt-out word, such as UNSUBSCRIBE or ARRÊT, or asked the receptionist by text to stop the texts."),
     updated_at: nullableTimestamp.describe("When the answer was last recorded."),
   }).nullable().describe("The contact's answer about appointment texts. Only a subscribed contact gets the texts the business starts, such as reminders. null: never asked."),
   blocked_at: nullableTimestamp.describe("When the contact was blocked, from the dashboard or by the receptionist after an abusive call. Calls from a blocked contact are hung up at once, and it gets no texts, whatever sms_consent says. null: not blocked."),
@@ -1348,9 +1355,9 @@ export const apiUnansweredQuestionSchema = z.object({
   times_asked: z.number().int().describe("How many times it was asked: case, punctuation and spacing don't make it another question."),
   first_asked_at: timestamp,
   last_asked_at: timestamp,
-  last_channel: z.enum(["voice", "web_voice", "web_chat"]).describe("Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat."),
+  last_channel: z.enum(["voice", "web_voice", "web_chat", "sms"]).describe("Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat. sms: a text to the business's number, once the receptionist answers texts."),
   last_call_id: id.nullable().describe("The call it was last asked on, for GET /calls/{call_id}, while the business keeps it."),
-  last_conversation_id: id.nullable().describe("The chat it was last asked in, while the business keeps it."),
+  last_conversation_id: id.nullable().describe("The chat or text conversation it was last asked in, while the business keeps it."),
   asked_of: z.array(z.object({
     receptionist_id: id,
     name: z.string().describe("The receptionist's name."),
@@ -1549,6 +1556,8 @@ export const apiWebhookEventSchemas = {
   "survey_response.completed": eventEnvelope("survey_response.completed", apiSurveyResponseSchema),
   "survey_response.cohort_assigned": eventEnvelope("survey_response.cohort_assigned", apiSurveyResponseCohortAssignedSchema),
   "info_package.sent": eventEnvelope("info_package.sent", apiInfoPackageEmailSchema),
+  "text.received": eventEnvelope("text.received", apiTextSchema),
+  "text.sent": eventEnvelope("text.sent", apiTextSchema),
 } as const;
 
 export const apiWebhookTestEventSchema = eventEnvelope(WEBHOOK_TEST_EVENT_TYPE, z.object({ endpoint_id: id, message: z.string() }));

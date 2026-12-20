@@ -80,6 +80,7 @@
     "replacement:demo": "tsx --tsconfig tsconfig.base.json scripts/replacement-demo-check.ts",
     "replacement:notifications": "tsx --tsconfig tsconfig.base.json scripts/replacement-notifications-check.ts",
     "replacement:billing": "tsx --tsconfig tsconfig.base.json scripts/replacement-billing-check.ts",
+    "replacement:ai-sms": "tsx --tsconfig tsconfig.base.json scripts/replacement-ai-sms-check.ts",
     "replacement:phone-onboarding": "tsx --tsconfig tsconfig.base.json scripts/replacement-phone-onboarding-check.ts",
     "replacement:backup": "bash scripts/replacement-backup.sh",
     "replacement:restore": "bash scripts/replacement-restore.sh",
@@ -93,6 +94,7 @@
     "replacement:auth": "tsx --tsconfig tsconfig.base.json scripts/replacement-auth-check.ts",
     "replacement:email-send": "tsx --tsconfig tsconfig.base.json scripts/replacement-email-send-check.ts",
     "replacement:sms-consent": "tsx --tsconfig tsconfig.base.json scripts/replacement-sms-consent-check.ts",
+    "replacement:text-replies": "tsx --tsconfig tsconfig.base.json scripts/replacement-text-replies-check.ts",
     "replacement:feedback": "tsx --tsconfig tsconfig.base.json scripts/replacement-feedback-check.ts",
     "replacement:appointment-audits": "tsx --tsconfig tsconfig.base.json scripts/replacement-appointment-audit-check.ts",
     "replacement:unit-economics": "tsx --tsconfig tsconfig.base.json scripts/replacement-unit-economics-check.ts",
@@ -111,6 +113,7 @@
     "replacement:calendar": "tsx --tsconfig scripts/tsconfig.json scripts/replacement-calendar-check.ts",
     "replacement:contacts": "tsx --tsconfig scripts/tsconfig.json scripts/replacement-contact-pagination-check.ts",
     "voice:eval": "tsx --tsconfig scripts/tsconfig.json scripts/voice/live-call-eval.ts",
+    "text:eval": "tsx --tsconfig scripts/tsconfig.json scripts/text/text-eval.ts",
     "ai:replay": "tsx --tsconfig scripts/tsconfig.json scripts/ai/replay-trace.ts",
     "voice:call": "tsx --tsconfig scripts/tsconfig.json scripts/voice/test-call.ts"
   },

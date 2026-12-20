@@ -32,9 +32,11 @@ export type ProductCapability = {
 /**
  * Website chat stays restricted: it is not a public offer and the product does
  * not issue new widget keys by default. Existing keys and their configuration
- * are untouched. AI SMS is restricted too: the product does not reply to
- * inbound texts with AI and does not sell an AI SMS add-on. Telephone voice,
- * browser voice testing, and alert SMS are supported today.
+ * are untouched. AI SMS is restricted too: the receptionist answers the texts
+ * people send a business's number only where an operator opts in
+ * (isTextRepliesEnabled below), within each plan's own allowance of replies,
+ * and nothing is charged past it. Telephone voice, browser voice testing, and
+ * alert SMS are supported today.
  */
 export const productCapabilities = {
   browser_voice_testing: { id: "browser_voice_testing", status: "available" },
@@ -104,4 +106,18 @@ export function isWidgetKeyIssuanceEnabled(
 ): boolean {
   if (!isProductCapabilityRestricted("website_chat")) return true;
   return envFlag(source, "WIDGET_KEY_ISSUANCE_ENABLED");
+}
+
+/**
+ * Whether this deployment lets businesses turn on the receptionist's replies
+ * to texts (docs/roadmap/sms-ai-replies.md). AI SMS is restricted, so they are
+ * off by default. An operator opts in deliberately with
+ * `AI_TEXT_REPLIES_ENABLED=true` on the admin and the worker. Off, every text
+ * takes the path it always took, and each business's setting is kept.
+ */
+export function isTextRepliesEnabled(
+  source: Record<string, string | undefined> = {},
+): boolean {
+  if (!isProductCapabilityRestricted("ai_sms")) return true;
+  return envFlag(source, "AI_TEXT_REPLIES_ENABLED");
 }

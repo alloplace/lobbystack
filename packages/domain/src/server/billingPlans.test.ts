@@ -8,6 +8,8 @@ import { billingPlanLimitBook, billingPlanLimits, billingPlanList, billingProvid
 const plan = (code: CatalogStandardPlan["code"], status: CatalogStandardPlan["status"], extra: Partial<CatalogStandardPlan> = {}): CatalogStandardPlan => ({
   code, status, sold: code === "starter" || code === "pro", custom: code === "enterprise", overage: code !== "free_cloud",
   voice_sec: 9_000, sms_seg: 50, calls_out: 20, chat_units: 50, kb_bytes: 5_242_880, numbers: 1, receptionists: code === "enterprise" ? null : code === "pro" ? 5 : 1, voice_rate: 20, sms_rate: 2, call_rate: 2,
+  // Null, as on a row from before migration 0187: the tier's built-in AI reply numbers.
+  ai_sms_seg: null, ai_sms_rate: null,
   sort: { free_cloud: 0, starter: 10, pro: 20, enterprise: 30 }[code], ...extra,
 });
 const price = (planCode: string, period: CatalogPrice["period"], cents: number, polarId: string | null, extra: Partial<CatalogPrice> = {}): CatalogPrice => ({
@@ -189,7 +191,7 @@ describe("plan limits", () => {
       plan("starter", "draft", { voice_sec: 12_000, voice_rate: 25 }),
       plan("pro", "active"),
     ]);
-    expect(limits.free_cloud).toEqual({ knowledgeStorageBytes: 524_288, voiceSecondsIncluded: 600, alertSmsSegmentsIncluded: 5, outboundCallAttemptsIncluded: 1, chatAiTokensIncluded: 3, includedBusinessNumbers: 1, includedReceptionists: 1, overagesBillable: false, voiceOverageRatePerMinuteCents: null, alertSmsOverageRatePerSegmentCents: null, outboundCallAttemptOverageRateCents: null });
+    expect(limits.free_cloud).toEqual({ knowledgeStorageBytes: 524_288, voiceSecondsIncluded: 600, alertSmsSegmentsIncluded: 5, outboundCallAttemptsIncluded: 1, chatAiTokensIncluded: 3, aiSmsSegmentsIncluded: 0, includedBusinessNumbers: 1, includedReceptionists: 1, overagesBillable: false, voiceOverageRatePerMinuteCents: null, alertSmsOverageRatePerSegmentCents: null, outboundCallAttemptOverageRateCents: null, aiSmsOverageRatePerSegmentCents: null });
     // A draft plan's terms apply, as the plan screens already show them.
     expect(limits.starter).toMatchObject({ voiceSecondsIncluded: 12_000, voiceOverageRatePerMinuteCents: 25, overagesBillable: true });
     // Hidden Enterprise, which the app can't read, and self-hosting keep this build's terms.
@@ -219,6 +221,31 @@ describe("plan limits", () => {
     expect(book.plans["starter-promo"]?.limits.includedReceptionists).toBe(1);
   });
 
+  it("enforces each plan's AI reply segments and rate, its tier's built-in numbers on a row from before the columns, and none on a custom plan", () => {
+    const limits = billingPlanLimits([
+      plan("free_cloud", "active"),
+      plan("starter", "active", { ai_sms_seg: 200, ai_sms_rate: 4 }),
+      plan("pro", "active"),
+      plan("enterprise", "active", { ai_sms_seg: null }),
+    ]);
+    const ai = (entry: { aiSmsSegmentsIncluded: number | null; aiSmsOverageRatePerSegmentCents: number | null }) => [entry.aiSmsSegmentsIncluded, entry.aiSmsOverageRatePerSegmentCents];
+    expect([limits.free_cloud, limits.starter, limits.pro, limits.enterprise].map(ai)).toEqual([[0, null], [200, 4], [500, 5], [null, null]]);
+    // A row the apply wrote keeps its own numbers, a rate of none on Free too.
+    expect(ai(billingPlanLimits([plan("free_cloud", "active", { ai_sms_seg: 25, ai_sms_rate: null }), plan("starter", "active")]).free_cloud)).toEqual([25, null]);
+    // A promo plan keeps its own numbers, and its tier's when its row has none.
+    const book = billingPlanLimitBook(
+      [plan("free_cloud", "active"), plan("starter", "active"), plan("pro", "active")],
+      [{ ...plan("pro", "active", { ai_sms_seg: 900, ai_sms_rate: 3 }), code: "pro-chain", tier: "pro" }, { ...plan("starter", "active"), code: "starter-promo", tier: "starter" }],
+    );
+    expect(ai(book.plans["pro-chain"]!.limits)).toEqual([900, 3]);
+    expect(ai(book.plans["starter-promo"]!.limits)).toEqual([150, 5]);
+  });
+
+  it("shows each plan's AI reply segments and rate on the plan list", () => {
+    const list = billingPlanList({ plans: [plan("free_cloud", "active"), plan("starter", "active", { ai_sms_seg: 200, ai_sms_rate: 4 }), plan("pro", "active"), plan("enterprise", "active")], prices: [] }, { checkout: false, links: polarProductLinks(empty, {}) });
+    expect(Object.fromEntries(list.plans.map((entry) => [entry.slug, [entry.included.aiSmsSegments, entry.overageRates.aiSmsSegmentCents]]))).toEqual({ free_cloud: [0, null], starter: [200, 4], pro: [500, 5], enterprise: [null, null] });
+  });
+
   it("shows each plan's receptionists on the plan list", () => {
     const list = billingPlanList({ plans: [plan("free_cloud", "active"), plan("starter", "active"), plan("pro", "active"), plan("enterprise", "active")], prices: [] }, { checkout: false, links: polarProductLinks(empty, {}) });
     expect(Object.fromEntries(list.plans.map((entry) => [entry.slug, entry.included.receptionists]))).toEqual({ free_cloud: 1, starter: 1, pro: 5, enterprise: null });
@@ -233,6 +260,8 @@ describe("brand catalog", () => {
     expect(catalog.plans.map((entry) => [entry.code, entry.status, entry.voice_sec, entry.numbers, entry.receptionists, entry.voice_rate, entry.sort])).toEqual(standard.map((entry) => [entry.code, entry.sold ? "draft" : "active", entry.voice_sec, entry.numbers, entry.receptionists, entry.voice_rate, entry.sort]));
     // Yuri's plans: Free and Starter include one receptionist, Pro five, and Enterprise the deployment's cap.
     expect(catalog.plans.map((entry) => [entry.code, entry.receptionists])).toEqual([["free_cloud", 1], ["starter", 1], ["pro", 5], ["enterprise", null]]);
+    // Yuri's AI reply numbers (12-19): none on Free, 150 segments on Starter and 500 on Pro, each past them 5 cents.
+    expect(catalog.plans.map((entry) => [entry.code, entry.ai_sms_seg, entry.ai_sms_rate])).toEqual([["free_cloud", 0, null], ["starter", 150, 5], ["pro", 500, 5], ["enterprise", null, null]]);
     expect(catalog.prices).toEqual(standard.flatMap((entry) => entry.prices.map((value) => ({
       plan: entry.code, tier: entry.code, status: entry.sold ? "draft" : "active", period: value.period, currency: profile.currency, cents: value.cents,
       per_month: perMonthCents(value.period, value.cents), provider_ref: null, retired: false,

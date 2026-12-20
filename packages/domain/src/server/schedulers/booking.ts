@@ -32,6 +32,11 @@ export class SchedulerEmailRequiredError extends Error {
 // gets wrong, such as "ana at example dot com" or a missing domain.
 const PLAIN_EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
+/** Whether an email address given for a booking could be one, as a scheduler that needs one takes it. */
+export function isPlainEmailAddress(address: string): boolean {
+  return PLAIN_EMAIL.test(address);
+}
+
 const target = (route: SchedulerRoute, businessId: string) => ({ businessId, connectionId: route.connectionId, provider: route.provider });
 
 function unavailable(route: SchedulerRoute): BookingUnavailableError {
@@ -220,8 +225,8 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
   if (route.connectionStatus !== "connected") throw unavailable(route);
   const given = input.contactEmail?.trim() || undefined;
   // An address the scheduler would refuse: asked for again where it's needed, else left out.
-  if (given && !PLAIN_EMAIL.test(given) && route.needsEmail) throw new SchedulerEmailRequiredError(route.provider, "incomplete");
-  const email = given && PLAIN_EMAIL.test(given) ? given : undefined;
+  if (given && !isPlainEmailAddress(given) && route.needsEmail) throw new SchedulerEmailRequiredError(route.provider, "incomplete");
+  const email = given && isPlainEmailAddress(given) ? given : undefined;
   if (route.needsEmail && !email) throw new SchedulerEmailRequiredError(route.provider);
   const name = input.contactName?.trim() || await contactNameOf(context, input) || "Customer";
   const startsAt = new Date(input.startsAt).toISOString();

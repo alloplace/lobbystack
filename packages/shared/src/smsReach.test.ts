@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canTextNumber, failedSmsProviderStatus, permanentSmsErrorCode, smsFailureReason } from "./smsReach";
+import { canTextNumber, deliveryProviderStatus, failedSmsProviderStatus, permanentSmsErrorCode, smsFailureReason } from "./smsReach";
 
 describe("canTextNumber", () => {
   it("lets toll-free numbers text only US and Canadian numbers", () => {
@@ -45,11 +45,29 @@ describe("smsFailureReason", () => {
     expect(smsFailureReason(failedSmsProviderStatus({ unsent: undefined }))).toBe("unsent");
   });
 
+  it("knows a text a carrier filtered after it went out, from Twilio's 30007", () => {
+    expect(smsFailureReason(deliveryProviderStatus("undelivered", "30007"))).toBe("filtered");
+    expect(smsFailureReason(deliveryProviderStatus("failed", "30007"))).toBe("filtered");
+    expect(smsFailureReason(deliveryProviderStatus("undelivered", "30003"))).toBeNull();
+  });
+
   it("has no reason for a text the carrier failed, or one Twilio still has", () => {
     expect(smsFailureReason("failed")).toBeNull();
     expect(smsFailureReason("undelivered")).toBeNull();
     expect(smsFailureReason("compliance_reply")).toBeNull();
     expect(smsFailureReason("held:something_else")).toBeNull();
     expect(smsFailureReason(null)).toBeNull();
+  });
+});
+
+describe("deliveryProviderStatus", () => {
+  it("keeps Twilio's status, with its error code when the text wasn't delivered", () => {
+    expect(deliveryProviderStatus("undelivered", "30007")).toBe("undelivered:30007");
+    expect(deliveryProviderStatus("Failed", " 30008 ")).toBe("failed:30008");
+    expect(deliveryProviderStatus("undelivered", undefined)).toBe("undelivered");
+    expect(deliveryProviderStatus("undelivered", "not a code")).toBe("undelivered");
+    // A code beside a text that went through says nothing about it.
+    expect(deliveryProviderStatus("delivered", "30007")).toBe("delivered");
+    expect(deliveryProviderStatus(" SENT ", undefined)).toBe("sent");
   });
 });

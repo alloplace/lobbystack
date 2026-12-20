@@ -11,7 +11,7 @@ const article: HelpArticle = {
   purpose: [
     "A QR code opens your business page when someone points their phone's camera at it. This screen makes printable signs with the code, in a few designs and sizes, and lets you download the code alone for your own designs, such as flyers or menus.",
     "Your business page has a code of its own, but its scans aren't counted. For each sign you put up, such as one on the front door and one on the counter, make a link instead: each link has its own short address and code, and counts its scans, so you can see which sign people use. A link can also open a page on another website, such as your menu, your reviews or a booking page: make it with **New external link**. Its code holds a short address on this dashboard's domain, which counts each scan, then sends the visitor on to that page.",
-    "When the business has several AI agents, each link names the receptionist that answers: its code opens the page of that receptionist, so visitors reach the right one for that place.",
+    "When the business has several AI agents, each link names the receptionist that answers: its code opens the page of that receptionist, so visitors reach the right one for that place. A text to your business number that holds a link's code, the letters and digits at the end of its address, goes to that link's receptionist too, unless the link is paused.",
     "Codes open your public profile, so publish it on the **Public profile** screen before you put signs up. You can print them before that.",
   ],
   areas: [
@@ -51,6 +51,7 @@ const article: HelpArticle = {
         { name: "Link", description: "Which code the sign holds: **Business page**, one of the links on the table's current page, as searched and filtered, or the link already chosen. It shows when there's a link to choose, and selecting a row in the table chooses it too." },
         { name: "Template", description: "The sign's design: **Signal**, a yellow sign, **Front desk**, white, which uses less toner, or **Night**, black, for dim rooms. **Signal** is chosen to start with." },
         { name: "Message", description: "The words printed on the sign, up to 80 characters: the headline on **Signal** and **Night**, and the line under your business name on **Front desk**, where the name is the headline. Press Enter to start a new line. It starts with a short invitation to ask a question, which names the receptionist on a link to another receptionist than the default one, and its street when that receptionist has a location of its own. On an external link's sign it starts with an invitation to find out more online. It follows the sign's **Language** until you type, and starts over when you choose another code." },
+        { name: "Invite texts", description: "Shown where the app lets your receptionist answer texts and your business texts from a Canadian local number of its own. Tick it and the sign prints that number in bold under its call to scan. A link's sign adds the link's code, as in “Or text K7M3QX to (604) 555-0100”, so a text with the code goes to that link's receptionist. The business page's sign says “Or text us at” the number. An external link's sign never has it. It starts unticked, so signs look as they did. Your receptionist answers these texts while **Answer texts** is on in **AI settings**; otherwise they wait for your team in **Messages**." },
         { name: "Size", description: "How big each sign is and how many fit on one A4 sheet: **Full page · A4** for 1, **Half page · A5** for 2, **Quarter page · A6** for 4 or **Cards · A7** for 8. Each choice says how big its code is and from about how far it scans. **Full page · A4** is chosen to start with." },
         { name: "Inside the code", description: "What sits in the middle of the code: **Name**, the app's name, **Logo**, the app's logo when it has one, or **Nothing**. **Name** is chosen to start with. When the address is too long to leave room, the screen says so and the code is plain." },
         { name: "Language", description: "The language of the words printed on the sign: **English**, **Français**, **Español** or **Srpski**, each named in its own language. It starts with your dashboard language." },
@@ -86,6 +87,14 @@ const article: HelpArticle = {
         "Enter the page's **Address**, such as `https://example.com/menu`.",
         "Select **Create link**. The new link's sign shows below the table, and **Open page** opens the web address so you can check it.",
         "Print the sign, or download its code. Each scan is counted before the visitor goes on to the page.",
+      ],
+    },
+    {
+      title: "Invite texts on a sign",
+      steps: [
+        "Select the row of the sign's link, or choose it in **Link**.",
+        "Tick **Invite texts**. The sign shows your texting number, with the link's code on a link's sign.",
+        "Print the sign. A text with the code, as the sign shows it, goes to the link's receptionist.",
       ],
     },
     {

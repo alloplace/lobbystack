@@ -2,10 +2,12 @@ import { randomInt, randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, operatorNotificationPreferences, outboxMessages, phoneNumbers, smsConsentEvents, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { OPERATOR_SMS_DISCLOSURE_VERSION } from "@lobbystack/shared";
 
 import { recordSmsConsentAnswerInTransaction, type SmsConsentAnswer } from "./contactSmsConsent";
 import { appendMessage, getOrCreateConversation } from "./conversations";
+import { defaultOperatorNotificationEventPreferences } from "./notifications";
 import { claimSmsDelivery, loadSmsDeliveryTarget, markSmsFailed, receiveInboundSms, setContactSmsManualBlock } from "./sms";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
@@ -107,13 +109,51 @@ async function seedBusiness(tx: DatabaseTransaction) {
     async replies(conversationId: string) {
       return await tx.select({ status: messages.status, providerStatus: messages.providerStatus }).from(messages).where(and(eq(messages.businessId, businessId), eq(messages.conversationId, conversationId), eq(messages.direction, "outbound")));
     },
+    /** The fixed replies queued in a conversation, oldest first, with their text. */
+    async keywordReplies(conversationId: string) {
+      return await tx.select({ id: messages.id, body: messages.body }).from(messages).where(and(eq(messages.businessId, businessId), eq(messages.conversationId, conversationId), eq(messages.direction, "outbound"), eq(messages.providerStatus, "compliance_reply"))).orderBy(messages.createdAt);
+    },
+    /** The "New message needs a reply" alerts queued for the team. */
+    async newTextAlerts() {
+      return await tx.select({ eventKey: operatorNotificationDeliveries.eventKey }).from(operatorNotificationDeliveries).where(and(eq(operatorNotificationDeliveries.businessId, businessId), eq(operatorNotificationDeliveries.eventKind, "pausedSms")));
+    },
     async realtime(messageId: string) {
       return (await tx.select({ payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.topic, "realtime.publish"), eq(outboxMessages.aggregateId, messageId)))).map((row) => row.payload.type);
     },
     async failedTextAlerts() {
       return await tx.select({ eventKey: operatorNotificationDeliveries.eventKey, channel: operatorNotificationDeliveries.channel }).from(operatorNotificationDeliveries).where(and(eq(operatorNotificationDeliveries.businessId, businessId), eq(operatorNotificationDeliveries.eventKind, "smsFailed")));
     },
+    /** A team member who agreed to get this business's alerts by text on this phone. */
+    async alertsByText(memberPhone: string): Promise<void> {
+      await alertsByText(tx, businessId, memberPhone);
+    },
+    /** Whether the alert texts this phone agreed to are revoked, and the consent events about them. */
+    async alertConsent(memberPhone: string) {
+      return await alertConsent(tx, businessId, memberPhone);
+    },
+    /** Another business, with its own number, whose alerts this phone gets by text. */
+    async otherBusinessAlerting(memberPhone: string) {
+      const otherId = randomUUID();
+      await tx.insert(businesses).values({ id: otherId, slug: otherId, name: "Elsewhere", timezone: "UTC", businessType: "test", telemetryEnabled: false, deploymentMode: "self_hosted_standard" });
+      await tx.insert(phoneNumbers).values({ businessId: otherId, e164: `+1437${digits(7)}`, providerPhoneId: `PN-${randomUUID()}` });
+      await alertsByText(tx, otherId, memberPhone);
+      return { alertConsent: async () => await alertConsent(tx, otherId, memberPhone) };
+    },
   };
+}
+
+/** A new team member of the business with its alerts by text on this phone, agreed to as the Notifications screen records it. */
+async function alertsByText(tx: DatabaseTransaction, businessId: string, memberPhone: string): Promise<void> {
+  const memberId = randomUUID();
+  await tx.insert(users).values({ id: memberId, email: `${memberId}@example.invalid`, normalizedEmail: `${memberId}@example.invalid`, phone: memberPhone });
+  await tx.insert(businessMemberships).values({ businessId, userId: memberId, role: "business_admin" });
+  await tx.insert(operatorNotificationPreferences).values({ businessId, userId: memberId, smsEnabled: true, eventPreferences: defaultOperatorNotificationEventPreferences(), smsConsentGrantedAt: new Date(Date.now() - 60_000), smsConsentDisclosureVersion: OPERATOR_SMS_DISCLOSURE_VERSION, smsConsentPhone: memberPhone, smsConsentSource: "operator_settings" });
+}
+
+async function alertConsent(tx: DatabaseTransaction, businessId: string, memberPhone: string) {
+  const [row] = await tx.select({ grantedAt: operatorNotificationPreferences.smsConsentGrantedAt, revokedAt: operatorNotificationPreferences.smsConsentRevokedAt, source: operatorNotificationPreferences.smsConsentSource }).from(operatorNotificationPreferences).where(and(eq(operatorNotificationPreferences.businessId, businessId), eq(operatorNotificationPreferences.smsConsentPhone, memberPhone)));
+  const events = await tx.select({ action: smsConsentEvents.action }).from(smsConsentEvents).where(and(eq(smsConsentEvents.businessId, businessId), eq(smsConsentEvents.phone, memberPhone), eq(smsConsentEvents.recipientType, "operator")));
+  return { revoked: Boolean(row?.revokedAt && row.grantedAt && row.revokedAt >= row.grantedAt), source: row?.source ?? null, events: events.map((event) => event.action) };
 }
 
 describe.skipIf(!testUrl)("replies to customer texts", () => {
@@ -185,6 +225,89 @@ describe.skipIf(!testUrl)("replies to customer texts", () => {
       // A failed text stays failed: another run of the send changes nothing.
       await shop.fail(messageId, { rejected: 21610 });
       expect(await shop.replies(conversationId)).toEqual([{ status: "failed", providerStatus: "held:opted_out" }]);
+    });
+  });
+});
+
+describe.skipIf(!testUrl)("opt-out and help words", () => {
+  it("opts out a customer who texts REVOKE or OPTOUT, with no reply of its own and no alert", async () => {
+    await rollbackTest(async (shop) => {
+      for (const word of ["REVOKE", "optout"]) {
+        const customer = phone();
+        const conversationId = await shop.text(customer, word);
+        expect((await shop.contactOf(customer)).smsConsentStatus, word).toBe("opted_out");
+        // Twilio blocks and confirms its own English words.
+        expect(await shop.keywordReplies(conversationId), word).toEqual([]);
+      }
+      expect(await shop.newTextAlerts()).toEqual([]);
+    });
+  });
+
+  it("opts out a customer who texts OPT OUT in two words, which Twilio doesn't take as a keyword, and confirms it once in English", async () => {
+    await rollbackTest(async (shop) => {
+      const customer = phone();
+      const conversationId = await shop.text(customer, "Opt out");
+      expect((await shop.contactOf(customer)).smsConsentStatus).toBe("opted_out");
+      expect((await shop.keywordReplies(conversationId)).map((reply) => reply.body)).toEqual([expect.stringContaining(": You won't get any more texts from this number. Reply START to get them again.")]);
+      await shop.text(customer, "OPT-OUT");
+      expect(await shop.keywordReplies(conversationId)).toHaveLength(1);
+      expect(await shop.newTextAlerts()).toEqual([]);
+    });
+  });
+
+  it("stops the alerts by text of a team member who texts an opt-out word to the business's number, and records it", async () => {
+    await rollbackTest(async (shop) => {
+      for (const word of ["ARRÊT", "STOP", "opt out"]) {
+        const memberPhone = phone();
+        const other = await shop.otherBusinessAlerting(memberPhone);
+        await shop.alertsByText(memberPhone);
+        await shop.text(memberPhone, word);
+        expect(await shop.alertConsent(memberPhone), word).toMatchObject({ revoked: true, source: `keyword:${word === "ARRÊT" ? "ARRET" : word === "opt out" ? "OPTOUT" : "STOP"}`, events: ["operator_alert_consent_revoked"] });
+        // Another business's alerts come from another number: they go on.
+        expect(await other.alertConsent(), word).toMatchObject({ revoked: false, events: [] });
+      }
+      // A customer's opt-out changes no one's alerts.
+      const memberPhone = phone();
+      await shop.alertsByText(memberPhone);
+      await shop.text(phone(), "ARRÊT");
+      expect(await shop.alertConsent(memberPhone)).toMatchObject({ revoked: false, events: [] });
+    });
+  });
+
+  it("opts out a customer who texts ARRÊT and confirms it once, in French, though they no longer get texts", async () => {
+    await rollbackTest(async (shop) => {
+      const customer = phone();
+      const conversationId = await shop.text(customer, "Arrêt");
+      expect((await shop.contactOf(customer)).smsConsentStatus).toBe("opted_out");
+      const [confirmation] = await shop.keywordReplies(conversationId);
+      expect(confirmation?.body).toContain(" : Vous ne recevrez plus de textos de ce numéro.");
+      expect(await shop.send(confirmation!.id)).toMatchObject({ ok: true, to: customer });
+      // A team reply still can't reach them.
+      await expect(shop.write(conversationId)).rejects.toMatchObject({ code: "sms_opted_out" });
+      // A second ARRÊT changes nothing and gets no second confirmation.
+      await shop.text(customer, "ARRET");
+      expect(await shop.keywordReplies(conversationId)).toHaveLength(1);
+      expect(await shop.newTextAlerts()).toEqual([]);
+
+      // Nor does ARRÊT after STOP, which Twilio already confirmed.
+      const stopped = phone();
+      const stoppedConversation = await shop.text(stopped, "STOP");
+      await shop.text(stopped, "ARRÊT");
+      expect(await shop.keywordReplies(stoppedConversation)).toEqual([]);
+    });
+  });
+
+  it("answers AIDE with the help reply in French, and sends a blocked contact no confirmation", async () => {
+    await rollbackTest(async (shop) => {
+      const customer = phone();
+      const conversationId = await shop.text(customer, "aide");
+      expect((await shop.keywordReplies(conversationId)).map((reply) => reply.body)).toEqual([expect.stringContaining("Pour de l'aide")]);
+
+      const blocked = phone();
+      const blockedConversation = await shop.text(blocked, "Is the condo still available?");
+      await shop.block(blocked);
+      await shop.text(blocked, "ARRET");
+      expect(await shop.keywordReplies(blockedConversation)).toEqual([]);
     });
   });
 });

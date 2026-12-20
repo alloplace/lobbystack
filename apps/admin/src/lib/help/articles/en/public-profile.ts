@@ -47,7 +47,7 @@ const article: HelpArticle = {
       title: "What the page shows",
       description: "Each switch is on to start with.",
       fields: [
-        { name: "Phone number", description: "The number callers reach your receptionist on, with a button to call it. The section stays hidden until the business has a number." },
+        { name: "Phone number", description: "The number callers reach your receptionist on, with a button to call it. Where the app lets your receptionist answer texts and it does, the page also has a **Send a text** button, and the switch's hint names the number it texts. The section stays hidden until the business has a number." },
         { name: "Opening hours", description: "Your weekly hours from the **AI settings** screen, with whether you're open now. Select **Edit hours** to change them." },
         { name: "Services", description: "Your bookable services, in order of name, with how long each one takes. The page lists up to 40. Select **Edit services** to change them." },
         { name: "Map", description: "Your address on a map. The **Directions** button shows whenever the address can be found on a map, even with this switch off." },
@@ -134,7 +134,8 @@ const article: HelpArticle = {
     "When the receptionist books appointments itself and your hours are set, the page can also show **Next opening**: the earliest free time in the next 14 days for the first of your services by name.",
     "A receptionist with opening hours of its own, set in **Edit details** on the **AI agents** screen, shows them on its page, with whether it's open now and its next opening, instead of the business's. Your business page always shows the business's hours.",
     "A receptionist with **Listing details**, set in **Edit details** on the **AI agents** screen, shows them on its page in a **Listing details** card: its status, asking price, bedrooms, bathrooms, living area, year built and MLS® number, whichever are set. Search engines read them too, as a real estate listing.",
-    "The bottom of the page says your calls and chats are answered by an AI receptionist. When the receptionist answering the page has a **Default transfer number** on the **AI settings** screen, the page usually adds that visitors can ask for a person at any time. A tool that uses an API key with `business:write` access can change when that receptionist transfers calls, and the page then says visitors can ask for a person during opening hours, or leaves that out.",
+    "While the receptionist answering a page answers texts, where the app lets it, the page has a **Send a text** button after the call button. It opens a text to the number your receptionist answers texts at. On a receptionist's own page, the text starts with its listing's MLS® number, or else the code of its newest active QR link, so the text reaches that receptionist. On a computer, the button shows the number to text and the code instead. Turning off **Phone number** hides it too.",
+    "The bottom of the page says your calls and chats are answered by an AI receptionist, and your texts too while the page has **Send a text**. When the receptionist answering the page has a **Default transfer number** on the **AI settings** screen, the page usually adds that visitors can ask for a person at any time. A tool that uses an API key with `business:write` access can change when that receptionist transfers calls, and the page then says visitors can ask for a person during opening hours, or leaves that out.",
     "Visitors can switch the page between English, French, Spanish and Serbian with the language links on the page.",
     "Each receptionist's own page opens for visitors once the business page is published. Receptionists that aren't listed can still be reached from their own page address, website widgets, phone numbers and QR links.",
   ],
@@ -193,7 +194,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["qr-code", "website-widget", "ai-settings", "services", "phone-number", "ai-agents", "team"],
-  keywords: ["business page", "public page", "profile page", "landing page", "publish page", "business listing", "page link", "share link", "page address", "preview page", "opening hours", "map", "directions", "unpublish", "receptionist page", "talk button", "call button"],
+  keywords: ["business page", "public page", "profile page", "landing page", "publish page", "business listing", "page link", "share link", "page address", "preview page", "opening hours", "map", "directions", "unpublish", "receptionist page", "talk button", "call button", "text button", "send a text"],
 };
 
 export default article;

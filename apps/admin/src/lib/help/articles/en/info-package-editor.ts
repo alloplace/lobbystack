@@ -4,7 +4,7 @@ const article: HelpArticle = {
   slug: "info-package-editor",
   title: "Info package editor",
   section: "agent",
-  summary: "Change a package's name, when it is offered, its files and links, its email in each language, how long its link works, which receptionists offer it and whether a website chat shows its link, switch it on or pause it, and send a test.",
+  summary: "Change a package's name, when it is offered, its files and links, its email in each language, how long its link works, which receptionists offer it and whether a chat or text gives its link, switch it on or pause it, and send a test.",
   screenPaths: ["/agent/packages/{packageId}"],
   location: ["Sidebar", "Agent", "Autoresponders", "a package's name"],
   access: "Everyone on the team can open a package to read it. Only owners and admins can change it, switch it on or pause it, and send a test.",
@@ -17,7 +17,7 @@ const article: HelpArticle = {
     { name: "Fix these before this package can be sent", description: "A red box under the buttons. It appears when you select **Save**, **Switch on** or **Send a test to me** while the package lacks something it needs to be switched on and sent: an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. It goes once the package has them. Select an item to go to its field, which is marked in red too. The sending settings are on the Autoresponders screen: **Open the sending settings** goes to them." },
     { name: "Red asterisks", description: "A red asterisk after a field's name, or after **Files and links**, marks what the package can't be saved or sent without: its **Name**, at least one file or link, the **Subject**, how long the link works and, when it is for chosen receptionists, at least one receptionist." },
     { name: "Fields marked in red", description: "Nothing is red when a package opens. When you select **Save**, **Switch on** or **Send a test to me**, each field to fix is marked in red, with what to fix under it: something the package needs before it can be sent, or a value that keeps it from being saved, such as an empty name, a language's text without a subject or link days outside 1 to 90. A value that keeps the package from being saved stops the save. What it needs before it can be sent doesn't, so a draft can be saved and finished later, and its marks stay until it has it. A mark goes as soon as its field is fixed. When a save is refused, the field it was refused for is marked with the reason." },
-    { name: "Package", description: "The package's **Name**, its **When to offer** line, and whether a website chat shows its download link." },
+    { name: "Package", description: "The package's **Name**, its **When to offer** line, and whether a website chat, or a text where the app lets your receptionist answer texts, gives its download link." },
     { name: "Files and links", description: "What the person receives, in order. **Upload a file** adds a PDF, Word, PNG or JPEG file of up to 25 MB; **Add link** adds an address that starts with `https://`. Each item's name can be changed, and the arrows move it up or down. A package holds up to 10 items." },
     { name: "Email", description: "The email's **Subject** and **Text**, the same in **other languages**, and a **Preview** with sample values. Once the email has another language, **Preview in** shows what someone in each language gets. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link." },
     { name: "Receptionists", description: "**Every receptionist** offers the package, or only the **Chosen receptionists**. Each receptionist offers up to 10 packages." },
@@ -28,7 +28,7 @@ const article: HelpArticle = {
       fields: [
         { name: "Name", requirement: "required", description: "What callers and visitors hear and read. Up to 80 characters." },
         { name: "When to offer", requirement: "optional", description: "One line the receptionist goes by, such as \"when someone asks about move-in day, the elevator or building rules\". When two packages fit, it asks which one." },
-        { name: "Share a download link in website chats", description: "On unless you turn it off. When a visitor asks for the package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask for an email. On a call from the chat's call button, the link shows in the chat window too. Off, the package goes by email only. Phone calls and calls from a Talk button always email it." },
+        { name: "Share a download link in website chats", description: "On unless you turn it off. When a visitor asks for the package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask for an email. On a call from the chat's call button, the link shows in the chat window too. Where the app lets your receptionist answer texts, it's called **Share a download link in website chats and texts**, and someone who asks for the package by text gets its download link at the end of the receptionist's reply in the same way. Off, the package goes by email only. Phone calls and calls from a Talk button always email it." },
       ],
     },
     {
@@ -36,7 +36,7 @@ const article: HelpArticle = {
       fields: [
         { name: "Subject", requirement: "conditional", description: "Required before the package is switched on. Up to 150 characters." },
         { name: "Text", requirement: "optional", description: "Plain text of up to 4,000 characters. The hint under the box shows three words in double curly brackets you can put in the subject or the text: they become the person's first name when they gave one, the sender name and the package's name when the email goes out." },
-        { name: "In other languages", requirement: "optional", description: "A subject and text in English, French, Spanish or Serbian. Someone whose call or chat was in that language gets them; everyone else gets the main subject and text. A language's subject is required once it has text, and the same three words in double curly brackets work in it." },
+        { name: "In other languages", requirement: "optional", description: "A subject and text in English, French, Spanish or Serbian. Someone whose call, chat or text was in that language gets them; everyone else gets the main subject and text. A language's subject is required once it has text, and the same three words in double curly brackets work in it." },
         { name: "Link works for (days)", requirement: "required", description: "How long the download page works, from 1 to 90 days. It starts at 30." },
         { name: "Attach the files too", description: "Attaches the files as well as linking them, when they add up to 10 MB or less. When the email service won't take the attachments, the email goes with the links alone." },
       ],
@@ -80,7 +80,7 @@ const article: HelpArticle = {
   notes: [
     "Removing a file from a package also removes it from links already emailed.",
     "A package that is on can't be saved without a subject or without files and links: pause it first.",
-    "An email goes out in the language of the person's call or chat, or, when it is sent by hand from a contact's page, in the contact's preferred language. When that language isn't English, French, Spanish or Serbian, the email goes in English, and when the person's language isn't known, in the business's. The words the email adds around your text, such as the button and the unsubscribe line, are in that language too.",
+    "An email goes out in the language of the person's call, chat or text, or, when it is sent by hand from a contact's page, in the contact's preferred language. When that language isn't English, French, Spanish or Serbian, the email goes in English, and when the person's language isn't known, in the business's. The words the email adds around your text, such as the button and the unsubscribe line, are in that language too.",
     "You can send 10 tests a day. Tests don't count toward your plan's package emails, and a draft can be tested once it has a subject and something to send.",
   ],
   troubleshooting: [

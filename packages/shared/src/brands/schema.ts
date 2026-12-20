@@ -157,6 +157,8 @@ function standardBillingPlans(profile: BillingProfile): BrandBillingPlan[] {
     voice_rate: plan.voice_rate,
     sms_rate: plan.sms_rate,
     call_rate: plan.call_rate,
+    ai_sms_seg: plan.ai_sms_seg,
+    ai_sms_rate: plan.ai_sms_rate,
     sort: plan.sort,
     prices: plan.prices,
   }]);

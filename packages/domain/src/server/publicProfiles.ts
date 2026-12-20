@@ -13,6 +13,7 @@ import { loadReceptionistLocationInTransaction, loadReceptionistLocationsInTrans
 import { schedulerRoute } from "./schedulers/access";
 import { schedulerOpenings } from "./schedulers/booking";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
+import { pageTextInviteInTransaction, type PageTextInvite } from "./textReplies/pageInvite";
 
 // A business's public page at /profile/<slug>, and its receptionists' pages
 // at /profile/<slug>/<handle>. The pages read everything through
@@ -77,6 +78,13 @@ export type PublicBusinessProfile = {
   listing: SnapshotListingDetails | null;
   /** The number callers reach the receptionist on, in E.164. */
   phone: string | null;
+  /**
+   * What the page's Text link sends while its receptionist answers texts: the
+   * number replies go out from and the code that brings the text to the
+   * receptionist (textReplies/pageInvite.ts). Null otherwise, and while the
+   * owner hides the phone number.
+   */
+  text: PageTextInvite | null;
   email: string | null;
   websiteUrl: string | null;
   /** The weekly hours, empty when none are set. */
@@ -165,6 +173,8 @@ export type PublicProfileRows = {
   closures: Array<{ startsAt: Date; endsAt: Date; reason: string }>;
   services: Array<{ id: string; name: string; localizedNames: Record<string, string> | null; description: string | null; durationMinutes: number }>;
   phone: string | null;
+  /** What the page invites texts with, before the owner's choice to hide the number. */
+  text: PageTextInvite | null;
   widgetKey: { keyValue: string | null; status: string } | null;
 };
 
@@ -199,6 +209,7 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
     showMap: profile.showMap,
     listing: own ? listingDetailsOf(own) ?? null : null,
     phone: profile.showPhone ? rows.phone : null,
+    text: profile.showPhone ? rows.text : null,
     email: profile.publicEmail,
     websiteUrl: normalizePageUrl(rows.business.websiteUrl),
     hours: profile.showHours ? rows.hours : null,
@@ -271,6 +282,7 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   // The receptionist's own number, newest first as the business snapshot chooses it.
   const numbers = await tx.select({ e164: phoneNumbers.e164, receptionistId: phoneNumbers.receptionistId }).from(phoneNumbers).where(and(eq(phoneNumbers.businessId, businessId), eq(phoneNumbers.status, "active"), eq(phoneNumbers.voiceEnabled, true))).orderBy(desc(phoneNumbers.createdAt), asc(phoneNumbers.id));
   const phone = pageNumber(numbers, receptionists, pageReceptionistId);
+  const text = answering ? await pageTextInviteInTransaction(tx, { businessId, receptionistId: answering.id, businessPage: !pageReceptionistId }) : null;
   // A page that was never saved previews with the defaults its settings tab
   // offers, and with the address the first onboarding step kept, if any.
   const profileRow = profile?.settingsSaved ? profile : { ...(profile ?? defaultProfileRow(businessId)), description: summaryDescription(business), widgetKeyId: (await profileWidgetKeyOptions(tx, businessId))[0]?.id ?? null };
@@ -278,7 +290,7 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
     ? (await tx.select({ keyValue: widgetKeys.keyValue, status: widgetKeys.status }).from(widgetKeys).where(and(eq(widgetKeys.id, profileRow.widgetKeyId), eq(widgetKeys.businessId, businessId))).limit(1))[0] ?? null
     : null;
   const { summary: _summary, summarySource: _summarySource, ...businessRow } = business;
-  return { business: businessRow, profile: profileRow, receptionist, receptionists, pageReceptionistId, hours, closures: closureRows, services: serviceRows, phone, widgetKey };
+  return { business: businessRow, profile: profileRow, receptionist, receptionists, pageReceptionistId, hours, closures: closureRows, services: serviceRows, phone, text, widgetKey };
 }
 
 /** The business behind a published page's slug, or null for every other slug. */

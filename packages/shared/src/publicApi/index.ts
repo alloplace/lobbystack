@@ -8,4 +8,6 @@ export * from "./locationSchemas";
 export * from "./receptionistHoursSchemas";
 export * from "./receptionistSchemas";
 export * from "./qrLinkSchemas";
+export * from "./textReplySchemas";
+export * from "./textSchemas";
 export * from "./operations";

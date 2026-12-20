@@ -53,6 +53,17 @@ export const DEFAULT_PLAN_RECEPTIONISTS = {
   starter: billingPlanCatalog.starter.includedReceptionists,
   pro: billingPlanCatalog.pro.includedReceptionists,
 } as const satisfies Record<Exclude<BillingPlanTier, "enterprise">, number>;
+/**
+ * AI reply segments a standard plan includes each month, and what each past
+ * them costs, when its billing.json leaves included.aiSmsSegments or
+ * overageCents.aiSmsSegment out: the built-in plans' own, so files written
+ * before AI replies still apply. Free has no overage.
+ */
+export const DEFAULT_PLAN_AI_SMS = {
+  free_cloud: { segments: billingPlanCatalog.free_cloud.aiSmsSegmentsIncluded, rateCents: billingPlanCatalog.free_cloud.aiSmsOverageRatePerSegmentCents },
+  starter: { segments: billingPlanCatalog.starter.aiSmsSegmentsIncluded, rateCents: billingPlanCatalog.starter.aiSmsOverageRatePerSegmentCents },
+  pro: { segments: billingPlanCatalog.pro.aiSmsSegmentsIncluded, rateCents: billingPlanCatalog.pro.aiSmsOverageRatePerSegmentCents },
+} as const satisfies Record<Exclude<BillingPlanTier, "enterprise">, { segments: number; rateCents: number | null }>;
 const STANDARD_SORT: Record<BillingPlanTier, number> = { free_cloud: 10, starter: 20, pro: 30, enterprise: 40 };
 const ADDITIONAL_SORT = 100;
 
@@ -62,12 +73,13 @@ const months = z.number().int().min(1).max(36);
 const proration = z.enum(["invoice", "prorate", "next_period", "reset"]);
 
 const prices = z.strictObject({ monthlyCents: cents(10_000_000).optional(), annualCents: cents(120_000_000).optional() });
-const included = z.strictObject({ voiceMinutes: count(100_000), alertSmsSegments: count(100_000), outboundCallAttempts: count(100_000), chatAiUnits: count(1_000_000) });
+// aiSmsSegments: segments of AI replies to texts; a file that leaves them out gets its tier's default (DEFAULT_PLAN_AI_SMS).
+const included = z.strictObject({ voiceMinutes: count(100_000), alertSmsSegments: count(100_000), outboundCallAttempts: count(100_000), chatAiUnits: count(1_000_000), aiSmsSegments: count(100_000).optional() });
 // A business holds one number at most, so a plan includes none or one.
 // Receptionists active at once; a file that leaves it out gets its tier's
 // default (DEFAULT_PLAN_RECEPTIONISTS), so files written before receptionists still apply.
 const limits = z.strictObject({ knowledgeStorageMb: count(1_024), businessNumbers: count(1), receptionists: z.number().int().min(1).max(MAX_PLAN_RECEPTIONISTS).optional() });
-const overageCents = z.strictObject({ voiceMinute: count(1_000), alertSmsSegment: count(1_000), outboundCallAttempt: count(1_000) });
+const overageCents = z.strictObject({ voiceMinute: count(1_000), alertSmsSegment: count(1_000), outboundCallAttempt: count(1_000), aiSmsSegment: count(1_000).optional() });
 
 const freePlan = z.strictObject({ sold: z.literal(false), included, limits });
 const tierPlan = z.discriminatedUnion("sold", [
@@ -89,7 +101,10 @@ const discount = z.discriminatedUnion("type", [
 // length, its voice minutes and every other allowance alike. Its limits hold
 // while it lasts, as a plan's do; receptionists left out come from the file's
 // Starter. Each size and length is a pack of its own, with its own price.
-const packIncluded = z.strictObject({ voiceMinutes: z.number().int().min(1).max(100_000), alertSmsSegments: count(100_000), outboundCallAttempts: count(100_000), chatAiUnits: count(1_000_000) });
+// A top-up's included holds the same, but never AI replies: a pack's AI reply
+// segments, none when left out, last its whole length too.
+const topUpIncluded = z.strictObject({ voiceMinutes: z.number().int().min(1).max(100_000), alertSmsSegments: count(100_000), outboundCallAttempts: count(100_000), chatAiUnits: count(1_000_000) });
+const packIncluded = topUpIncluded.extend({ aiSmsSegments: count(100_000).optional() });
 const packPrices = z.strictObject({ onceCents: cents(10_000_000) });
 const pack = z.strictObject({
   names: z.strictObject({ en: name, fr: name, es: name, sr: name } satisfies Record<InterfaceLocale, typeof name>),
@@ -109,7 +124,7 @@ const topUp = z.strictObject({
   names: z.strictObject({ en: name, fr: name, es: name, sr: name } satisfies Record<InterfaceLocale, typeof name>),
   days: z.number().int().min(1).max(MAX_PACK_DAYS).optional(),
   prices: packPrices,
-  included: packIncluded,
+  included: topUpIncluded,
 });
 
 // Rules for each account rather than each business. maxBusinesses: how many
@@ -458,6 +473,10 @@ export type ResolvedBillingPlan = {
   voice_rate: number | null;
   sms_rate: number | null;
   call_rate: number | null;
+  /** Segments of AI replies to texts a month; null on a custom plan, which has no limit. Outside the terms hash. */
+  ai_sms_seg: number | null;
+  /** Cents for each AI reply segment past them; null on Free and a custom plan. Outside the terms hash. */
+  ai_sms_rate: number | null;
   months: number | null;
   ends: BillingPlanEnding | null;
   /** ISO 8601 in UTC, to the millisecond. */
@@ -467,9 +486,9 @@ export type ResolvedBillingPlan = {
   prices: ResolvedBillingPrice[];
 };
 
-type Allowances = Pick<ResolvedBillingPlan, "voice_sec" | "sms_seg" | "calls_out" | "chat_units" | "kb_bytes" | "numbers" | "receptionists" | "voice_rate" | "sms_rate" | "call_rate">;
+type Allowances = Pick<ResolvedBillingPlan, "voice_sec" | "sms_seg" | "calls_out" | "chat_units" | "kb_bytes" | "numbers" | "receptionists" | "voice_rate" | "sms_rate" | "call_rate" | "ai_sms_seg" | "ai_sms_rate">;
 
-const noAllowances: Allowances = { voice_sec: null, sms_seg: null, calls_out: null, chat_units: null, kb_bytes: null, numbers: null, receptionists: null, voice_rate: null, sms_rate: null, call_rate: null };
+const noAllowances: Allowances = { voice_sec: null, sms_seg: null, calls_out: null, chat_units: null, kb_bytes: null, numbers: null, receptionists: null, voice_rate: null, sms_rate: null, call_rate: null, ai_sms_seg: null, ai_sms_rate: null };
 
 function standardAllowances(tier: BillingPlanTier, plan: StandardPlans[BillingPlanTier]): Allowances {
   if ("custom" in plan || tier === "enterprise") return noAllowances;
@@ -485,6 +504,8 @@ function standardAllowances(tier: BillingPlanTier, plan: StandardPlans[BillingPl
     voice_rate: rates?.voiceMinute ?? null,
     sms_rate: rates?.alertSmsSegment ?? null,
     call_rate: rates?.outboundCallAttempt ?? null,
+    ai_sms_seg: plan.included.aiSmsSegments ?? DEFAULT_PLAN_AI_SMS[tier].segments,
+    ai_sms_rate: rates ? rates.aiSmsSegment ?? DEFAULT_PLAN_AI_SMS[tier].rateCents : null,
   };
 }
 
@@ -550,6 +571,8 @@ export function resolveBillingPlans(profile: Pick<BillingProfile, "currency" | "
       voice_rate: plan.overageCents?.voiceMinute ?? base.voice_rate,
       sms_rate: plan.overageCents?.alertSmsSegment ?? base.sms_rate,
       call_rate: plan.overageCents?.outboundCallAttempt ?? base.call_rate,
+      ai_sms_seg: plan.included?.aiSmsSegments ?? base.ai_sms_seg,
+      ai_sms_rate: plan.overageCents?.aiSmsSegment ?? base.ai_sms_rate,
       months: plan.months ?? null,
       ends: plan.endsWith ?? null,
       offer_end: plan.offerEndsAt === undefined ? null : new Date(plan.offerEndsAt).toISOString(),
@@ -579,6 +602,8 @@ export type ResolvedBillingPack = {
   kb_bytes: number;
   numbers: number;
   receptionists: number;
+  /** Segments of AI replies to texts for the pack's whole length; 0 on a top-up. Outside the terms hash: a pack bought before reads its pack's number now. */
+  ai_sms_seg: number;
   sort: number;
   price: { currency: string; cents: number };
 };
@@ -603,6 +628,7 @@ export function resolveBillingPacks(profile: Pick<BillingProfile, "currency" | "
     kb_bytes: pack.limits.knowledgeStorageMb * BYTES_PER_MB,
     numbers: pack.limits.businessNumbers,
     receptionists: pack.limits.receptionists ?? starter.receptionists ?? DEFAULT_PLAN_RECEPTIONISTS.starter,
+    ai_sms_seg: pack.included.aiSmsSegments ?? 0,
     sort: 0,
     price: { currency: profile.currency, cents: pack.prices.onceCents },
   }));
@@ -631,6 +657,7 @@ export function resolveBillingTopUps(profile: Pick<BillingProfile, "currency" | 
     kb_bytes: 0,
     numbers: 0,
     receptionists: 0,
+    ai_sms_seg: 0,
     sort: 0,
     price: { currency: profile.currency, cents: topUp.prices.onceCents },
   }));
@@ -639,7 +666,12 @@ export function resolveBillingTopUps(profile: Pick<BillingProfile, "currency" | 
   return topUps.map((topUp, index) => ({ ...topUp, sort: (index + 1) * 10 }));
 }
 
-/** The pack columns its terms hash covers, besides the price and currency: everything a buyer gets. */
+/**
+ * The pack columns its terms hash covers, besides the price and currency:
+ * everything a buyer gets. ai_sms_seg stays out, as the provider never sees
+ * it and a pack bought before AI replies reads its pack's number: a bought
+ * pack's can only go up (billingCatalog.ts).
+ */
 export const billingPackTermColumns = ["voice_sec", "days", "sms_seg", "calls_out", "chat_units", "kb_bytes", "numbers", "receptionists"] as const satisfies ReadonlyArray<keyof ResolvedBillingPack>;
 
 /** The text a pack's terms hash is the SHA-256 of. It leaves out names and sort, which may change at any time. */
@@ -653,9 +685,10 @@ export function packTermsJson(pack: Pick<ResolvedBillingPack, (typeof billingPac
 
 /**
  * The plan columns its terms hash covers, besides prices and currency.
- * receptionists stays out: Polar never sees it, and adding it would change
- * the hash of every plan applied before receptionists, which a plan with
- * subscribers refuses.
+ * receptionists, ai_sms_seg and ai_sms_rate stay out: the plan's Polar
+ * product never prices them, and adding them would change the hash of every
+ * plan applied before them, which a plan with subscribers refuses. A plan
+ * with subscribers can't lower them, or raise the rate (billingCatalog.ts).
  */
 export const billingPlanTermColumns = ["tier", "sold", "custom", "voice_sec", "sms_seg", "calls_out", "chat_units", "kb_bytes", "numbers", "voice_rate", "sms_rate", "call_rate", "months", "ends", "discount"] as const satisfies ReadonlyArray<keyof ResolvedBillingPlan>;
 

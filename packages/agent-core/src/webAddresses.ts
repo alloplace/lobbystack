@@ -95,6 +95,32 @@ function writtenWithoutScheme(word: string): URL | undefined {
 
 const isHomePage = (url: URL) => url.pathname === "/" && !url.search && !url.hash;
 
+/** A web address written in a text: where it starts and ends, and how it is written, without the punctuation after it. */
+export type WrittenAddress = { start: number; end: number; written: string };
+
+/**
+ * The web addresses a text holds, in order: those written with https:// or
+ * http://, and those written without, such as example.com/book or
+ * www.example.com. A site's name alone counts only when `bareSite` says its
+ * top-level domain is one, so words such as "Mr.Smith" don't.
+ */
+export function writtenAddresses(text: string, bareSite: (topLevelDomain: string) => boolean = () => true): WrittenAddress[] {
+  const found: WrittenAddress[] = [];
+  for (const match of text.matchAll(WRITTEN_ADDRESS)) {
+    const written = withoutTrailingPunctuation(match[0]);
+    if (readAddress(written)) found.push({ start: match.index, end: match.index + written.length, written });
+  }
+  if (!text.includes(".")) return found;
+  for (const match of text.matchAll(WORD)) {
+    const written = withoutTrailingPunctuation(match[0]);
+    const end = match.index + written.length;
+    if (found.some((address) => match.index < address.end && end > address.start)) continue;
+    const url = writtenWithoutScheme(written);
+    if (url && (url.hostname.startsWith("www.") || url.pathname !== "/" || bareSite(url.hostname.split(".").at(-1) ?? ""))) found.push({ start: match.index, end, written });
+  }
+  return found.sort((left, right) => left.start - right.start);
+}
+
 /** Every piece of text in the snapshot, but its packages' items. */
 function snapshotTexts(value: unknown, texts: string[], depth = 0): string[] {
   if (depth > 10) return texts;
@@ -122,6 +148,11 @@ export class KnownWebAddresses {
       this.addText(`${match.title}\n${match.text}`);
     }
     return result;
+  }
+
+  /** What any other tool returned, which the model may give an address from, as a text's rules say. */
+  addToolResult(output: unknown): void {
+    for (const text of snapshotTexts(output, [])) this.addText(text);
   }
 
   /** The address to show for one the model gives, as the business wrote it, or undefined when the business gave none like it. */

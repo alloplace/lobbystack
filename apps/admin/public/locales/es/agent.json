@@ -411,7 +411,25 @@
       "label": "Instrucciones de voz"
     },
     "smsInstructions": {
-      "label": "Instrucciones de SMS"
+      "label": "Instrucciones de SMS",
+      "hint": "Lo que su recepcionista sigue al responder SMS, además de lo que sabe de su empresa.",
+      "default": "Predeterminado: SMS claros y breves que hacen una sola pregunta de seguimiento a la vez.",
+      "placeholder": "Por ejemplo: Firme cada SMS con el nombre de la clínica.",
+      "emptyHint": "Déjelo vacío para usar las instrucciones predeterminadas: SMS claros y breves que hacen una sola pregunta de seguimiento a la vez."
+    },
+    "answerTexts": {
+      "label": "Responder a los SMS",
+      "hint": "Su recepcionista responde a los SMS que los clientes envían al número de su empresa, como responde a los chats del sitio web. Un SMS de su equipo toma el control de la conversación. Reanudar IA en Mensajes se la devuelve, y también un SMS del cliente después de 12 horas sin mensajes de su equipo en esa conversación.",
+      "noCanadianNumber": "Su recepcionista responde a los SMS solo desde un número local canadiense propio, y su empresa aún no envía SMS desde uno.",
+      "phoneNumberLink": "Obtener un número",
+      "keptWithTeam_one": "Guardado. {{count}} conversación en la que su equipo escribió en las últimas 12 horas sigue con su equipo.",
+      "keptWithTeam_many": "Guardado. Las {{count}} conversaciones en las que su equipo escribió en las últimas 12 horas siguen con su equipo.",
+      "keptWithTeam_other": "Guardado. Las {{count}} conversaciones en las que su equipo escribió en las últimas 12 horas siguen con su equipo."
+    },
+    "receptionistTexts": {
+      "label": "Responder a sus SMS",
+      "hint": "Con Responder a los SMS activado, este agente de IA responde a los SMS que le llegan. Desactívelo para dejárselos a su equipo.",
+      "businessOff": "Responder a los SMS está desactivado, en Comunes a todos los agentes de IA, así que por ahora su equipo responde a todos los SMS."
     },
     "greeting": {
       "label": "Saludo",
@@ -527,7 +545,8 @@
     "saveFailed": "No pudimos guardar sus ajustes. Inténtelo de nuevo.",
     "edit": "Editar",
     "cancel": "Cancelar",
-    "editField": "Editar: {{field}}"
+    "editField": "Editar: {{field}}",
+    "loadFailed": "No se pudo cargar este ajuste, así que no se puede mostrar ni cambiar por ahora."
   },
   "loading": {
     "workspace": "Cargando espacio de trabajo…",
@@ -581,5 +600,8 @@
       "defaultHint": "El agente de IA predeterminado habla el idioma del negocio, que se define más abajo, en Comunes a todos los agentes de IA.",
       "business": "Idioma del negocio ({{language}})"
     }
+  },
+  "texts": {
+    "title": "SMS"
   }
 }

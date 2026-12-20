@@ -10,7 +10,7 @@ vi.mock("./access", async (original) => ({
 
 import { BookingUnavailableError } from "../../availability";
 import type { SchedulerRoute } from "./access";
-import { clearSchedulerOpenTimesCache, forgetSchedulerOpenTimes, schedulerOpenTimes } from "./booking";
+import { clearSchedulerOpenTimesCache, forgetSchedulerOpenTimes, isPlainEmailAddress, schedulerOpenTimes } from "./booking";
 
 const route = (connectionId = "connection-1"): SchedulerRoute => ({
   provider: "calcom", connectionId, connectionStatus: "connected", accountId: "account-1", organizationId: null, placeholderStaffId: "stand-in",
@@ -62,5 +62,12 @@ describe("a scheduler's open times", () => {
     await schedulerOpenTimes({ db: {} as never }, route(), { ...day, rescheduleBookingId: "booking-1" });
     expect(mocks.listOpenTimes).toHaveBeenCalledTimes(3);
     expect(mocks.listOpenTimes).toHaveBeenLastCalledWith(expect.objectContaining({ eventTypeId: "event-1", rescheduleBookingId: "booking-1" }));
+  });
+});
+
+describe("an email address a scheduler can book with", () => {
+  it("takes a plain address and refuses what speech or a typo makes of one", () => {
+    expect(isPlainEmailAddress("ana.lopez@example.com")).toBe(true);
+    for (const wrong of ["ana at example dot com", "ana@example", "ana@", "@example.com", "ana lopez@example.com"]) expect(isPlainEmailAddress(wrong)).toBe(false);
   });
 });

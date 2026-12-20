@@ -156,7 +156,7 @@ function priceText(price: Row): string {
   return `${(Number(price.cents) / 100).toFixed(2)} ${String(price.currency).toUpperCase()} ${price.period === "annual" ? "a year" : "a month"}`;
 }
 
-/** The standard plans with their allowances and prices, and whether checkout can sell each price here. */
+/** The standard plans with their allowances and prices, and whether checkout can sell each price here; the receptionist's replies to texts only where the deployment answers texts. */
 function planTable(data: Row): string {
   const currency = String(data.currency).toUpperCase();
   const amount = (cents: unknown) => cents === null || cents === undefined ? "custom" : (Number(cents) / 100).toFixed(2);
@@ -169,6 +169,7 @@ function planTable(data: Row): string {
       slug: plan.slug,
       voice_minutes: included.voice_seconds === null ? "custom" : String(Math.floor(Number(included.voice_seconds) / 60)),
       alert_sms: count(included.alert_sms_segments),
+      ai_replies: count(included.ai_sms_segments),
       transfers: count(included.outbound_call_attempts),
       numbers: count(included.business_numbers),
       receptionists: count(included.receptionists),
@@ -176,7 +177,8 @@ function planTable(data: Row): string {
       prices: plan.custom ? "custom" : prices.length ? prices.map((price) => `${amount(price.amount_cents)} ${price.interval === "annual" ? "a year" : "a month"}${price.checkout_available ? "" : " (not sold here)"}`).join(", ") : "free",
     };
   });
-  return `${formatTable(plans, columns("slug", "voice_minutes", "alert_sms", "transfers", "numbers", "receptionists", "overage_per_minute", "prices"))}\n\nPrices in ${currency}, ${data.source === "catalog" ? "from the billing catalog" : "built into the running code until a billing.json is applied"}.`;
+  const replies = data.text_replies_enabled === true ? ["ai_replies"] : [];
+  return `${formatTable(plans, columns("slug", "voice_minutes", "alert_sms", ...replies, "transfers", "numbers", "receptionists", "overage_per_minute", "prices"))}\n\nPrices in ${currency}, ${data.source === "catalog" ? "from the billing catalog" : "built into the running code until a billing.json is applied"}.`;
 }
 
 /** The plan in force, then each prepaid pack with its minutes left and when it ends, then each top-up; no table for a business without packs or top-ups, or an older server. */
@@ -434,6 +436,27 @@ const publicProfileAddress = (path: string): Command => {
   };
 };
 
+/**
+ * Answer texts in a sentence or two: who answers the business's texts, and
+ * what keeps the receptionist from them. Each receptionist's own switch gets
+ * a line, with its id for --receptionists, where there are several or one is
+ * off.
+ */
+function textRepliesText(data: Row): string {
+  const on = data.mode === "always";
+  const lines = [on ? "The receptionist answers texts from Canadian phones (mode always)." : "The team answers every text (mode off)."];
+  if (on && data.canadian_number === false) lines.push("It stays quiet until the business texts from a Canadian local number of its own.");
+  const receptionists = Array.isArray(data.receptionists) ? data.receptionists as Row[] : [];
+  if (receptionists.length > 1 || receptionists.some((receptionist) => receptionist.answers === false)) {
+    for (const receptionist of receptionists) {
+      lines.push(`${String(receptionist.name)}${receptionist.is_default === true ? " (default)" : ""} ${receptionist.answers === false ? "leaves its texts to the team" : "answers its texts"}. Its id: ${String(receptionist.receptionist_id)}`);
+    }
+  }
+  const kept = typeof data.kept_with_team === "number" ? data.kept_with_team : 0;
+  if (kept > 0) lines.push(`${kept} text ${kept === 1 ? "conversation" : "conversations"} the team answered in the last 12 hours ${kept === 1 ? "stays" : "stay"} with it until someone selects Resume AI in Messages.`);
+  return lines.join("\n");
+}
+
 export const groups: Record<string, Group> = Object.fromEntries([
   group("business", "Create, list and pick businesses, and change their details.", {
     list: { operation: "listBusinesses", columns: columns("id", "name", "timezone", "onboarding_stage", "created_at") },
@@ -467,6 +490,10 @@ export const groups: Record<string, Group> = Object.fromEntries([
     hours: receptionistHoursGet,
     "set-hours": receptionistHoursSet,
     "remove-hours": receptionistHoursRemove,
+  }),
+  group("text-replies", "Whether the receptionist answers the texts people send the business's number, where the deployment answers texts.", {
+    get: { operation: "getTextReplySettings", show: textRepliesText },
+    set: { operation: "updateTextReplySettings", show: textRepliesText },
   }),
   group("qr-links", "QR short links for printed signs, to a receptionist's page or a web address on another website.", {
     list: { operation: "listQrLinks", columns: columns("id", "label", "status", "receptionist_id", "external_url", "url", "scans_last_30_days") },
@@ -628,6 +655,10 @@ export const groups: Record<string, Group> = Object.fromEntries([
   }),
   group("messages", "Messages the receptionist took for the team.", {
     list: { operation: "listMessages", columns: columns("id", "created_at", "status", "urgency", "caller_name", "title") },
+  }),
+  // The text a text.received or text.sent webhook event names (docs/features/api-cli-integrations.md#read-texts).
+  group("texts", "Texts between customers and the business, either way, with who wrote each one.", {
+    get: { operation: "getText" },
   }),
   group("surveys", "The surveys receptionists run on calls and in chats, and the responses to them: add, change, publish, pause and archive them.", {
     list: { operation: "listSurveys", columns: columns("id", "name", "status", "question_count", "repeat_days", "updated_at") },

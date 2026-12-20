@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { classifySmsConsentUpdate, classifySmsKeywordReply, normalizeSmsKeyword } from "./sms";
+import { classifySmsConsentUpdate, classifySmsKeywordReply, isSmsKeyword, normalizeSmsKeyword, sharedSenderHelpReplyFrench, smsHelpReplyFrench, smsStopReply, smsStopReplyFrench } from "./sms";
 
 describe("SMS consent classifiers", () => {
   it("normalizes keywords to alphanumeric uppercase", () => {
@@ -17,6 +17,48 @@ describe("SMS consent classifiers", () => {
     expect(classifySmsConsentUpdate({ body: "stop" })).toEqual({ status: "opted_out", source: "keyword:STOP" });
     expect(classifySmsConsentUpdate({ body: "start" })).toEqual({ status: "subscribed", source: "keyword:START" });
     expect(classifySmsConsentUpdate({ body: "Yes please" })).toBeNull();
+  });
+
+  it("reads the FCC's seven opt-out words, with OPT OUT spelled any way", () => {
+    for (const word of ["stop", "quit", "end", "revoke", "opt out", "Opt-Out", "OPTOUT", "cancel", "unsubscribe", "stopall"]) {
+      expect(classifySmsConsentUpdate({ body: word })?.status, word).toBe("opted_out");
+    }
+    expect(classifySmsConsentUpdate({ body: "opt out" })).toEqual({ status: "opted_out", source: "keyword:OPTOUT" });
+    expect(classifySmsConsentUpdate({ body: "Please revoke my booking" })).toBeNull();
+  });
+
+  it("folds accents, so ARRÊT, arrêt and ARRET all opt out in French", () => {
+    expect(normalizeSmsKeyword(" Arrêt ! ")).toBe("ARRET");
+    for (const word of ["ARRÊT", "arrêt", "ARRET", "Arret."]) expect(classifySmsConsentUpdate({ body: word }), word).toEqual({ status: "opted_out", source: "keyword:ARRET" });
+    expect(classifySmsConsentUpdate({ body: "Arrêt de bus?" })).toBeNull();
+  });
+
+  it("answers AIDE with the help reply in French, and confirms ARRÊT in French, which Twilio doesn't", () => {
+    expect(classifySmsKeywordReply({ body: "aide" }, "AlloPlace")).toMatchObject({ kind: "help", body: expect.stringContaining("Pour de l'aide") });
+    expect(classifySmsKeywordReply({ body: "Arrêt" }, "AlloPlace")).toEqual({ kind: "stop", body: "AlloPlace : Vous ne recevrez plus de textos de ce numéro. Répondez START pour les recevoir de nouveau." });
+    // Twilio confirms its own English words, so LobbyStack doesn't answer them.
+    expect(classifySmsKeywordReply({ body: "revoke" }, "AlloPlace")).toBeNull();
+    expect(classifySmsKeywordReply({ body: "OPTOUT" }, "AlloPlace")).toBeNull();
+    expect(classifySmsKeywordReply({ body: "optout" }, "AlloPlace")).toBeNull();
+  });
+
+  it("confirms OPT OUT in two words, which Twilio doesn't take as its OPTOUT, once in English", () => {
+    for (const body of ["opt out", "OPT OUT", "Opt-Out", "opt_out", " Opt  out. "]) {
+      expect(classifySmsKeywordReply({ body }, "AlloPlace"), body).toEqual({ kind: "stop", body: "AlloPlace: You won't get any more texts from this number. Reply START to get them again." });
+    }
+    // When Twilio took it as its own opt-out, it confirmed it.
+    expect(classifySmsKeywordReply({ body: "opt out", optOutType: "STOP" }, "AlloPlace")).toBeNull();
+    expect(classifySmsKeywordReply({ body: "Opt out of what?" }, "AlloPlace")).toBeNull();
+  });
+
+  it("keeps every French reply in the GSM-7 alphabet, so it costs no more than the English", () => {
+    const gsm7 = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà]*$/;
+    for (const body of [smsHelpReplyFrench("AlloPlace"), smsStopReplyFrench("AlloPlace"), sharedSenderHelpReplyFrench("AlloPlace"), smsStopReply("AlloPlace")]) expect(body).toMatch(gsm7);
+  });
+
+  it("tells a text that is only a keyword from one that says more", () => {
+    for (const word of ["STOP", "arrêt", "Aide", "help", "START", "opt-out"]) expect(isSmsKeyword(word), word).toBe(true);
+    for (const text of ["Stop by at 5?", "Can you help me?", "Is the condo on Main still available?"]) expect(isSmsKeyword(text), text).toBe(false);
   });
 
   it("returns compliance replies only for HELP and START", () => {

@@ -270,6 +270,7 @@
       "description": "A section with nothing to show stays hidden.",
       "phone": "Phone number",
       "phoneHint": "The number callers reach your receptionist on.",
+      "phoneTextHint": "The number callers reach your receptionist on. While it answers texts, the page also has a button to text it at {{number}}.",
       "hours": "Opening hours",
       "hoursHint": "With whether you're open now.",
       "editHours": "Edit hours",
@@ -449,6 +450,11 @@
       "none": "Nothing",
       "tooLong": "This address is too long for a name or logo inside the code, so the code is plain."
     },
+    "text": {
+      "label": "Invite texts",
+      "hint": "Prints your texting number, {{number}}, under the call to scan.",
+      "hintCode": "Prints your texting number, {{number}}, with this link's code: a text with the code goes to the receptionist this link opens."
+    },
     "language": {
       "label": "Language",
       "hint": "The language of the words printed on the sign."
@@ -472,7 +478,9 @@
       "scanPage": "Scan to visit our page",
       "scanLink": "Scan with your phone's camera",
       "answeredBy": "Answered by <brand>{{appName}}</brand>",
-      "codeBy": "QR code by <brand>{{appName}}</brand>"
+      "codeBy": "QR code by <brand>{{appName}}</brand>",
+      "textUs": "Or text us at {{number}}",
+      "textCode": "Or text {{code}} to {{number}}"
     },
     "chart": {
       "title": "Scans per day",
@@ -600,12 +608,15 @@
       "includedReceptionists_other": "{{count}} receptionists",
       "includedSms_one": "{{count}} SMS alert",
       "includedSms_other": "{{count}} SMS alerts",
+      "includedAiSms_one": "{{count}} AI reply SMS segment",
+      "includedAiSms_other": "{{count}} AI reply SMS segments",
       "includedOutbound_one": "{{count}} transfer attempt",
       "includedOutbound_other": "{{count}} transfer attempts",
       "includedStorageCustom": "Custom storage allowance",
       "includedVoiceCustom": "Custom voice allowance",
       "includedReceptionistsCustom": "Custom receptionist allowance",
       "includedSmsCustom": "Custom SMS allowance",
+      "includedAiSmsCustom": "Custom AI SMS reply allowance",
       "includedOutboundCustom": "Custom transfer allowance",
       "includedStorage": "{{amount}} {{unit}} storage"
     },
@@ -732,6 +743,9 @@
       "packDescription": "Your allowances come from your packs and last until each one ends, rather than reset each month.",
       "packBlockedDescription": "No minutes left. Calls get a busy signal until you buy another pack.",
       "packAllowanceBlockedDescription": "None left. Buy another pack to get more.",
+      "aiSmsTitle": "AI SMS replies",
+      "aiSmsBlockedDescription": "None left this month. Your team answers new texts until the allowance resets.",
+      "packAiSmsBlockedDescription": "None left. Your team answers new texts until you buy another pack.",
       "topUpLeft": "Top-ups: {{left}} of {{total}} {{unit}} left",
       "buyTopUp": "Buy a top-up",
       "overageCount": "{{count}} over limit",
@@ -1608,7 +1622,8 @@
       },
       "pausedSms": {
         "title": "New text message",
-        "description": "When a customer texts your business number."
+        "description": "When a customer texts your business number.",
+        "answeredDescription": "When a customer texts your business number: once a day for each conversation your receptionist answers, and whenever a text needs a reply from your team."
       },
       "surveyCohort": {
         "title": "Survey response joined a cohort",
@@ -1629,6 +1644,10 @@
       "transferFailed": {
         "title": "Live call transfer failed",
         "description": "When the AI tried to transfer a caller to a human, but the transfer did not complete."
+      },
+      "aiReplyFailed": {
+        "title": "AI text reply failed",
+        "description": "When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too. Also when a mobile carrier filters one of its replies, so the customer doesn't get it and your team gets the conversation."
       },
       "widgetChat": {
         "title": "New website chat message",
@@ -1798,6 +1817,7 @@
       "appointments_read": "Read appointments and open times",
       "appointments_write": "Book, cancel and reschedule appointments",
       "messages_read": "Read messages the receptionist took",
+      "texts_read": "Read the texts customers send and the texts sent to them",
       "knowledge_read": "Read knowledge entries, FAQs, websites and files",
       "knowledge_write": "Add, edit and delete knowledge entries, FAQs, websites and files",
       "surveys_read": "Read surveys, their questions and the responses to them",
@@ -1844,7 +1864,9 @@
       "contact_created": "A new contact was added",
       "survey_response_completed": "A survey response ended and is ready to read",
       "survey_response_cohort_assigned": "A survey response joined a cohort",
-      "info_package_sent": "An info package was emailed to someone"
+      "info_package_sent": "An info package was emailed to someone",
+      "text_received": "A customer texted your business number",
+      "text_sent": "A text went out to a customer"
     },
     "create": {
       "action": "Add endpoint",

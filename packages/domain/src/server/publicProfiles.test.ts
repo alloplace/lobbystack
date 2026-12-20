@@ -33,6 +33,7 @@ function rows(overrides: Partial<PublicProfileRows> = {}, profile: Partial<Publi
     ],
     services: [{ id: "s1", name: "Check-up and cleaning", localizedNames: { fr: "Examen et nettoyage", es: "ignored" }, description: "Exam and a cleaning. ", durationMinutes: 60 }],
     phone: "+16045550142",
+    text: { number: "+16045550142", code: null },
     widgetKey: { keyValue: "wk_live_abc", status: "active" },
     ...overrides,
   };
@@ -44,7 +45,7 @@ describe("the public profile's shape", () => {
   it("has a fixed set of fields", () => {
     expect(Object.keys(toPublicBusinessProfile(rows(), { now })).sort()).toEqual([
       "address", "addressUnit", "bookingMode", "category", "closures", "defaultLocale", "description", "email", "hours", "listing", "name", "nextOpening",
-      "personRequests", "phone", "published", "receptionist", "receptionists", "services", "showMap", "slug", "timezone", "websiteUrl", "widgetKey", "widgetMode",
+      "personRequests", "phone", "published", "receptionist", "receptionists", "services", "showMap", "slug", "text", "timezone", "websiteUrl", "widgetKey", "widgetMode",
     ]);
   });
 
@@ -75,7 +76,15 @@ describe("the public profile's shape", () => {
 
   it("leaves out the sections the owner switched off", () => {
     const profile = toPublicBusinessProfile(rows({}, { showPhone: false, showHours: false, showServices: false, showMap: false }), { now });
-    expect(profile).toMatchObject({ phone: null, hours: null, closures: null, services: null, showMap: false });
+    expect(profile).toMatchObject({ phone: null, text: null, hours: null, closures: null, services: null, showMap: false });
+  });
+
+  it("invites texts with the number and code the page worked out, only while the phone number shows", () => {
+    const text = { number: "+16045550100", code: "R2891234" };
+    expect(toPublicBusinessProfile(rows({ text }), { now }).text).toEqual(text);
+    expect(toPublicBusinessProfile(rows({ text: null }), { now }).text).toBeNull();
+    // The number is the owner's to hide, for texts as for calls.
+    expect(toPublicBusinessProfile(rows({ text }, { showPhone: false }), { now }).text).toBeNull();
   });
 
   it("shows the widget only for an active key it can build a snippet for", () => {

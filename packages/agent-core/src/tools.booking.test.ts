@@ -14,8 +14,8 @@ vi.mock("@lobbystack/domain", async () => ({
   rescheduleForCaller: vi.fn(),
 }));
 
-import { bookForCaller, checkOpening, findOpenings, rescheduleForCaller } from "@lobbystack/domain";
-import { createReceptionistTools, UNAVAILABLE_TOOL_MESSAGES } from "./tools";
+import { bookForCaller, checkOpening, findCallerBooking, findOpenings, rescheduleForCaller } from "@lobbystack/domain";
+import { createReceptionistTools, UNAVAILABLE_TOOL_MESSAGES, type BookingHooks } from "./tools";
 
 type Execute = (input: object, options: object) => Promise<Record<string, unknown>>;
 
@@ -160,5 +160,54 @@ describe("a receptionist with opening hours of its own", () => {
     await tools().run("bookAppointment", booking);
     expect(vi.mocked(checkOpening).mock.lastCall?.[1]).not.toHaveProperty("receptionistId");
     expect(vi.mocked(bookForCaller).mock.lastCall?.[1]).not.toHaveProperty("receptionistId");
+  });
+});
+
+// A stand-in finds openings and books instead of the database, as the text
+// eval's scheduler does (scripts/text/scheduler.ts).
+describe("booking hooks", () => {
+  const startsAt = "2026-10-06T10:00:00.000-04:00";
+  const found = { ok: true as const, serviceName: "General Checkup", date: "2026-10-06", timezone: "America/Toronto", openings: [{ startsAt: "2026-10-06T14:00:00.000Z", displayTime: "Tuesday Oct 6, 10:00 AM" }], bookedIn: "Calendly", needsEmail: true as const };
+  const booked = { ok: true as const, appointmentId: "apt_1", serviceName: "General Checkup", startsAt, confirmation: "Calendly emails the confirmation and reminders. Don't offer or promise texts for this booking." };
+
+  function hooked() {
+    const hooks = {
+      findOpenings: vi.fn<BookingHooks["findOpenings"]>(async () => found),
+      findCallerBooking: vi.fn<BookingHooks["findCallerBooking"]>(async () => undefined),
+      findCallBooking: vi.fn<BookingHooks["findCallBooking"]>(async () => undefined),
+      checkOpening: vi.fn<BookingHooks["checkOpening"]>(async () => ({ ok: true as const, serviceName: "General Checkup", available: true as const })),
+      bookForCaller: vi.fn<BookingHooks["bookForCaller"]>(async () => booked),
+    };
+    const set = createReceptionistTools({ domain: { db: {} as never }, channel: "sms", callerPhone: "+14165550134", snapshot: demoSnapshot, booking: hooks });
+    const run = (name: string, input: object) => (set[name]!.execute! as Execute)(input, { toolCallId: "1", messages: [] });
+    return { hooks, run };
+  }
+
+  it("finds openings, checks and books with the hooks, never the database", async () => {
+    const { hooks, run } = hooked();
+    await expect(run("findAvailability", { serviceName: "General Checkup", date: "2026-10-06", preferredTime: "10:00" }))
+      .resolves.toMatchObject({ openings: found.openings, email: expect.stringContaining("Calendly needs the caller's email address") });
+    expect(hooks.findOpenings).toHaveBeenCalledWith({ businessId: demoSnapshot.businessId, serviceName: "General Checkup", date: "2026-10-06", timezone: "America/Toronto", hours: demoSnapshot.hours, preferredHour24: 10, preferredMinute: 0 });
+
+    await expect(run("bookAppointment", { ...booking, contactEmail: " ana@example.com " })).resolves.toEqual(booked);
+    expect(hooks.findCallerBooking).toHaveBeenCalledWith({ businessId: demoSnapshot.businessId, serviceName: "General Checkup", startsAt, contactPhone: "+14165550134" });
+    expect(hooks.checkOpening).toHaveBeenCalledWith({ businessId: demoSnapshot.businessId, serviceName: "General Checkup", startsAt, timezone: "America/Toronto" });
+    expect(hooks.bookForCaller).toHaveBeenCalledWith({ businessId: demoSnapshot.businessId, serviceName: "General Checkup", startsAt, timezone: "America/Toronto", contactPhone: "+14165550134", channel: "sms", contactName: "Milan", contactEmail: "ana@example.com" });
+    for (const database of [findOpenings, findCallerBooking, checkOpening, bookForCaller]) expect(database).not.toHaveBeenCalled();
+  });
+
+  it("reports a booking the hooks already hold instead of booking it again", async () => {
+    const { hooks, run } = hooked();
+    hooks.findCallerBooking.mockResolvedValueOnce({ ok: true, appointmentId: "apt_1", serviceName: "General Checkup", startsAt, alreadyBooked: true });
+    await expect(run("bookAppointment", booking)).resolves.toMatchObject({ appointmentId: "apt_1", alreadyBooked: true });
+    expect(hooks.checkOpening).not.toHaveBeenCalled();
+    expect(hooks.bookForCaller).not.toHaveBeenCalled();
+  });
+
+  it("says why the hooks can't book a time, as it says the database's reasons", async () => {
+    const { hooks, run } = hooked();
+    hooks.checkOpening.mockResolvedValueOnce({ ok: true, serviceName: "General Checkup", available: false, reason: "taken" });
+    await expect(run("bookAppointment", booking)).resolves.toEqual({ ok: false, reason: UNAVAILABLE_TOOL_MESSAGES.taken });
+    expect(hooks.bookForCaller).not.toHaveBeenCalled();
   });
 });

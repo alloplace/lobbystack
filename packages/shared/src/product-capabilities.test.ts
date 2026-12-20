@@ -5,6 +5,7 @@ import {
   cloudPlanFactSheets,
   getCloudPlanFactSheet,
   isProductCapabilityRestricted,
+  isTextRepliesEnabled,
   isWidgetKeyIssuanceEnabled,
   productCapabilityIds,
   productCapabilities,
@@ -73,3 +74,21 @@ describe("widget key issuance gate", () => {
     expect(isWidgetKeyIssuanceEnabled({ WIDGET_KEY_ISSUANCE_ENABLED: "true" })).toBe(true);
   });
 });
+
+describe("the switch for answering texts", () => {
+  it("is off by default while AI SMS is restricted", () => {
+    expect(isTextRepliesEnabled()).toBe(false);
+    expect(isTextRepliesEnabled({})).toBe(false);
+    expect(isTextRepliesEnabled({ AI_TEXT_REPLIES_ENABLED: "" })).toBe(false);
+    expect(isTextRepliesEnabled({ AI_TEXT_REPLIES_ENABLED: "false" })).toBe(false);
+  });
+
+  it("opens only with an explicit operator opt-in", () => {
+    expect(isTextRepliesEnabled({ AI_TEXT_REPLIES_ENABLED: "true" })).toBe(true);
+  });
+
+  it("refuses a value that is neither on nor off, naming it", () => {
+    expect(() => isTextRepliesEnabled({ AI_TEXT_REPLIES_ENABLED: "maybe" })).toThrow(/AI_TEXT_REPLIES_ENABLED/);
+  });
+});
+

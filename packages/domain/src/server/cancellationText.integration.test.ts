@@ -211,7 +211,8 @@ describe.skipIf(!client)("the cancellation text", () => {
       await operatorCancel(appointmentId);
       const delivery = await deliver(appointmentId);
       expect(delivery).toMatchObject({ kind: "ready", delivery: { channel: "sms", kind: CANCELLATION_CONFIRMATION, to: "+14165550101", from: sender, subject: "Appointment cancelled" } });
-      expect(delivery?.kind === "ready" && delivery.delivery.body).toMatch(/^Javor: your Cut appointment on .+ is cancelled\. Msg & data rates may apply\. Reply STOP to opt out or HELP for help\.$/);
+      // The business's own number says who it's from, as every appointment text does (senderIdentification).
+      expect(delivery?.kind === "ready" && delivery.delivery.body).toMatch(/^Javor: your Cut appointment on .+ is cancelled\. \(416\) 555-0000\. Msg & data rates may apply\. Reply STOP to opt out or HELP for help\.$/);
       expect(await deliver(appointmentId, "booking_confirmation")).toMatchObject({ kind: "skipped" });
     });
   });

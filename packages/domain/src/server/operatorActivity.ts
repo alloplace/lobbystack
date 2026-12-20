@@ -1,6 +1,9 @@
-import { and, asc, desc, eq, gte, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { appointments, calls, contacts, conversations, services, staff, type DatabaseTransaction } from "@lobbystack/db";
+import { isTextRepliesEnabled } from "@lobbystack/shared";
+
+import { loadTextReplyModeInTransaction } from "./textReplies/settings";
 
 /**
  * Lists for the operator dashboard. Each row carries the contact's name, phone,
@@ -26,16 +29,31 @@ export async function listRecentCalls(tx: DatabaseTransaction, businessId: strin
 /**
  * Conversations the team has taken over, newest first, for Action required on
  * the home page. Closing a conversation ends its take-over; the status check
- * also drops ones closed before that. Archived ones are left out.
+ * also drops ones closed before that. Archived ones are left out. A text
+ * conversation counts only while the receptionist answers its texts (the
+ * deployment's AI_TEXT_REPLIES_ENABLED, the business's Answer texts and the
+ * answering receptionist's own switch), or while the customer waits for a
+ * person: otherwise every text is the team's to answer, and one handed over
+ * before replies went off needs nothing more than the others.
  */
 export async function listHandoffConversations(tx: DatabaseTransaction, businessId: string, limit = 6) {
+  const repliesOn = isTextRepliesEnabled(process.env) && await loadTextReplyModeInTransaction(tx, { businessId }) !== "off";
+  const receptionistAnswersTexts = repliesOn
+    ? sql`coalesce((select switch.answers from public.text_reply_receptionists switch where switch.business_id = ${conversations.businessId} and switch.receptionist_id = app.effective_receptionist(${conversations.businessId}, ${conversations.receptionistId})), true)`
+    : sql`false`;
   return await tx.select({
     id: conversations.id,
     contactName: contacts.name,
     summary: conversations.summary,
     currentIntent: conversations.currentIntent,
     updatedAt: conversations.updatedAt,
-  }).from(conversations).leftJoin(contacts, eq(conversations.contactId, contacts.id)).where(and(eq(conversations.businessId, businessId), eq(conversations.automationState, "human_handoff"), eq(conversations.status, "open"), isNull(conversations.archivedAt))).orderBy(desc(conversations.updatedAt)).limit(limit);
+  }).from(conversations).leftJoin(contacts, eq(conversations.contactId, contacts.id)).where(and(
+    eq(conversations.businessId, businessId),
+    eq(conversations.automationState, "human_handoff"),
+    eq(conversations.status, "open"),
+    isNull(conversations.archivedAt),
+    or(ne(conversations.channel, "sms"), isNotNull(conversations.teamRequestedAt), receptionistAnswersTexts),
+  )).orderBy(desc(conversations.updatedAt)).limit(limit);
 }
 
 /** The next appointments that start at or after `from` and aren't cancelled, for the home page. */

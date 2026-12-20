@@ -270,6 +270,7 @@
       "description": "Une section sans contenu reste masquée.",
       "phone": "Numéro de téléphone",
       "phoneHint": "Le numéro auquel les appelants joignent votre réceptionniste.",
+      "phoneTextHint": "Le numéro auquel les appelants joignent votre réceptionniste. Tant qu'elle répond aux textos, la page a aussi un bouton pour lui envoyer un texto au {{number}}.",
       "hours": "Heures d'ouverture",
       "hoursHint": "Avec l'indication ouvert ou fermé en ce moment.",
       "editHours": "Modifier les heures",
@@ -450,6 +451,11 @@
       "none": "Rien",
       "tooLong": "Cette adresse est trop longue pour mettre un nom ou un logo au centre du code, donc le code est simple."
     },
+    "text": {
+      "label": "Inviter à texter",
+      "hint": "Imprime votre numéro de textos, {{number}}, sous l'invitation à scanner.",
+      "hintCode": "Imprime votre numéro de textos, {{number}}, avec le code de ce lien : un texto qui contient le code va à la réceptionniste que ce lien ouvre."
+    },
     "language": {
       "label": "Langue",
       "hint": "La langue des mots imprimés sur l'affiche."
@@ -473,7 +479,9 @@
       "scanPage": "Scannez pour voir notre page",
       "scanLink": "Scannez avec l'appareil photo de votre téléphone",
       "answeredBy": "Accueil assuré par <brand>{{appName}}</brand>",
-      "codeBy": "Code QR par <brand>{{appName}}</brand>"
+      "codeBy": "Code QR par <brand>{{appName}}</brand>",
+      "textUs": "Ou textez-nous au {{number}}",
+      "textCode": "Ou textez {{code}} au {{number}}"
     },
     "chart": {
       "title": "Scans par jour",
@@ -607,6 +615,9 @@
       "includedSms_one": "{{count}} alerte SMS",
       "includedSms_many": "{{count}} alertes SMS",
       "includedSms_other": "{{count}} alertes SMS",
+      "includedAiSms_one": "{{count}} segment SMS de réponse IA",
+      "includedAiSms_many": "{{count}} segments SMS de réponse IA",
+      "includedAiSms_other": "{{count}} segments SMS de réponse IA",
       "includedOutbound_one": "{{count}} tentative de transfert",
       "includedOutbound_many": "{{count}} tentatives de transfert",
       "includedOutbound_other": "{{count}} tentatives de transfert",
@@ -614,6 +625,7 @@
       "includedVoiceCustom": "Volume vocal sur mesure",
       "includedReceptionistsCustom": "Nombre de réceptionnistes sur mesure",
       "includedSmsCustom": "Volume SMS sur mesure",
+      "includedAiSmsCustom": "Volume de réponses IA aux SMS sur mesure",
       "includedOutboundCustom": "Allocation de transferts personnalisée",
       "includedStorage": "{{amount}} {{unit}} stockage"
     },
@@ -752,6 +764,9 @@
       "packDescription": "Vos allocations viennent de vos packs de minutes et durent jusqu'à la fin de chaque pack, au lieu de repartir à zéro chaque mois.",
       "packBlockedDescription": "Plus aucune minute. Les appels sonnent occupé jusqu'à l'achat d'un autre pack de minutes.",
       "packAllowanceBlockedDescription": "Plus rien de disponible. Achetez un autre pack de minutes pour en avoir plus.",
+      "aiSmsTitle": "Réponses IA aux SMS",
+      "aiSmsBlockedDescription": "Il n'en reste plus ce mois-ci. Votre équipe répond aux nouveaux SMS jusqu'à la remise à zéro.",
+      "packAiSmsBlockedDescription": "Plus rien de disponible. Votre équipe répond aux nouveaux SMS jusqu'à l'achat d'un autre pack de minutes.",
       "topUpLeft": "Recharges : {{left}} {{unit}} restant(s) sur {{total}}",
       "buyTopUp": "Acheter une recharge",
       "overageCount": "{{count}} au-dessus de la limite",
@@ -1637,7 +1652,8 @@
       },
       "pausedSms": {
         "title": "Nouveau SMS",
-        "description": "Quand un client envoie un SMS à votre numéro d’entreprise."
+        "description": "Quand un client envoie un SMS à votre numéro d’entreprise.",
+        "answeredDescription": "Quand un client envoie un SMS à votre numéro d’entreprise : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et chaque fois qu'un SMS attend une réponse de votre équipe."
       },
       "surveyCohort": {
         "title": "Réponse de sondage entrée dans une cohorte",
@@ -1658,6 +1674,10 @@
       "transferFailed": {
         "title": "Transfert d'appel échoué",
         "description": "Quand l'IA a essayé de transférer un appelant à un humain, mais que le transfert n'a pas abouti."
+      },
+      "aiReplyFailed": {
+        "title": "Réponse IA à un SMS échouée",
+        "description": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau SMS. Aussi quand un opérateur mobile filtre l'une de ses réponses : le client ne la reçoit pas, et votre équipe reprend la conversation."
       },
       "widgetChat": {
         "title": "Nouveau message sur le clavardage du site",
@@ -1827,6 +1847,7 @@
       "appointments_read": "Lire les rendez-vous et les plages libres",
       "appointments_write": "Réserver, annuler et déplacer des rendez-vous",
       "messages_read": "Lire les messages pris par la réceptionniste",
+      "texts_read": "Lire les textos des clients et ceux qui leur sont envoyés",
       "knowledge_read": "Lire les entrées de connaissances, les FAQ, les sites web et les fichiers",
       "knowledge_write": "Ajouter, modifier et supprimer des entrées de connaissances, des FAQ, des sites web et des fichiers",
       "surveys_read": "Lire les sondages, leurs questions et les réponses reçues",
@@ -1873,7 +1894,9 @@
       "contact_created": "Un nouveau contact a été ajouté",
       "survey_response_completed": "Une réponse à un sondage est terminée et prête à lire",
       "survey_response_cohort_assigned": "Une réponse à un sondage est entrée dans une cohorte",
-      "info_package_sent": "Un lot d'information a été envoyé par courriel"
+      "info_package_sent": "Un lot d'information a été envoyé par courriel",
+      "text_received": "Un client a envoyé un texto à votre numéro d'entreprise",
+      "text_sent": "Un texto est parti vers un client"
     },
     "create": {
       "action": "Ajouter un point de terminaison",

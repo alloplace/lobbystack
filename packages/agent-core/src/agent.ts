@@ -63,7 +63,7 @@ export function withToolSpans(tools: ToolSet): ToolSet {
 export function receptionistInstructions(input: { context: AgentToolContext; extraInstructions?: string | undefined }): string {
   const { context } = input;
   const survey = context.channel === "web_chat" && context.surveyChat ? surveyChatInstructions(context.snapshot.displayName, context.surveyChat) : "";
-  return [buildAgentInstructions(context.snapshot, context.channel, { intakeOnly: context.intakeOnly ?? false, endsCalls: context.callControl !== undefined, keypad: context.callControl?.collectPasscode !== undefined, liveChat: offersLiveChat(context), windowLinks: context.webAddresses !== undefined, ...(context.callerPhone ? { callerPhone: context.callerPhone } : {}) }), infoPackageGuidance(context), input.extraInstructions, survey].filter(Boolean).join("\n\n");
+  return [buildAgentInstructions(context.snapshot, context.channel, { intakeOnly: context.intakeOnly ?? false, endsCalls: context.callControl !== undefined, keypad: context.callControl?.collectPasscode !== undefined, liveChat: offersLiveChat(context), windowLinks: context.webAddresses !== undefined, ...(context.callerPhone ? { callerPhone: context.callerPhone } : {}), ...(context.textReply ? { firstReply: context.textReply.firstReply, ...(context.textReply.textConsent ? { textConsent: context.textReply.textConsent } : {}), ...(context.textReply.textCode ? { textCode: context.textReply.textCode } : {}) } : {}) }), infoPackageGuidance(context), input.extraInstructions, survey].filter(Boolean).join("\n\n");
 }
 
 type StepWithTools = { text?: string; toolCalls: ReadonlyArray<{ toolName: string; input?: unknown }>; toolResults: ReadonlyArray<{ toolName: string; output?: unknown }> };
@@ -97,14 +97,16 @@ export function createReceptionistAgent(input: {
   directToolAnswers?: boolean;
 }): ReceptionistAgent {
   // One lookup, maybe a second, then the answer. Voice callers are waiting. A
-  // website chat gets one more step to save a question it couldn't answer.
-  const stopWhen: Array<StopCondition<ToolSet>> = [stepCountIs(input.context.channel === "web_chat" ? 5 : 4)];
+  // website chat or a text gets one more step to save a question it couldn't
+  // answer, and the same cap on what it writes.
+  const written = input.context.channel === "web_chat" || input.context.channel === "sms";
+  const stopWhen: Array<StopCondition<ToolSet>> = [stepCountIs(written ? 5 : 4)];
   if (input.directToolAnswers) stopWhen.push(({ steps }) => directToolAnswer(steps.at(-1)) !== undefined);
   return new ToolLoopAgent({
     model: input.model,
     instructions: receptionistInstructions(input),
     tools: withToolSpans(createReceptionistTools(input.context)),
     stopWhen,
-    ...(input.context.channel === "web_chat" ? { maxOutputTokens: WEB_CHAT_MAX_OUTPUT_TOKENS } : {}),
+    ...(written ? { maxOutputTokens: WEB_CHAT_MAX_OUTPUT_TOKENS } : {}),
   });
 }

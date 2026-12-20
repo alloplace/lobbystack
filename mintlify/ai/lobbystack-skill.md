@@ -13,7 +13,7 @@ LobbyStack runs an AI receptionist that answers a business's phone calls and web
 
 - Call `get_business` first. It gives you the business `timezone`, the opening `hours` and the `booking_mode`.
 - Every tool returns times in UTC (ISO 8601). Convert them to the business time zone before you show them. Send times back unchanged.
-- Confirm with the owner before you book, cancel, reschedule, replace opening hours or change a receptionist's address. Repeat back the service, the local date and time, and the customer.
+- Confirm with the owner before you book, cancel, reschedule, replace opening hours, change a receptionist's address or turn answering texts on or off. Repeat back the service, the local date and time, and the customer.
 - Never invent ids. Take every `*_id` from a previous tool result.
 
 ## Tools
@@ -27,6 +27,8 @@ LobbyStack runs an AI receptionist that answers a business's phone calls and web
 | `update_business_hours` | `business:write` | Replace the whole week of hours |
 | `update_receptionist_hours` | `business:write` | Give a receptionist a week of hours of its own, or the business's again |
 | `update_receptionist_location` | `business:write` | Set or change a receptionist's own address and About this location |
+| `get_text_reply_settings` | `business:read` | Read whether the receptionist answers the business's texts, and each receptionist's own switch |
+| `update_text_reply_settings` | `business:write` | Turn answering texts on or off, for the business or one receptionist |
 | `list_calls` | `calls:read` | List calls, newest first, by start time |
 | `get_call` | `calls:read` | Read one call's transcript |
 | `search_contacts` | `contacts:read` | Find people by phone, email or part of the name |
@@ -96,6 +98,13 @@ These are the business's hours, which the default receptionist always follows. A
 2. Call `update_receptionist_location` with its id and only the fields to change; `null` removes a field. A location needs a street, a city or a postal code. In Canada and the United States, use two-letter province or state codes.
 3. `summary` is About this location: facts callers ask about, such as parking or the floor. The receptionist reads it before any other knowledge, so write facts, not instructions.
 4. Where receptionists are property listings, each one's address can be changed but not removed, and the tool also takes the listing's details, such as `list_price` with `list_price_currency`, `standard_status` and `bedrooms_total`.
+
+### Turn answering texts on or off
+
+1. Call `get_text_reply_settings`. `mode` `always` means the receptionist answers the texts people send the business's number; `off` means the team answers every text. Both text tools are there only where the deployment answers texts.
+2. `canadian_number` false means the business doesn't text from a Canadian local number of its own, the only kind replies go out from, so `update_text_reply_settings` refuses `always` with `conflict`. Tell the owner they need one first.
+3. Confirm with the owner, then call `update_text_reply_settings` with `mode`. When it turns on, `kept_with_team` counts the conversations the team texted in during the last 12 hours: they stay with the team until someone selects Resume AI in Messages.
+4. To leave one receptionist's texts to the team while the others answer theirs, call `update_text_reply_settings` with `receptionists`, such as `[{"receptionist_id": "...", "answers": false}]`, using ids from `get_text_reply_settings`. `answers` true has it answer again, and `kept_with_team` counts its conversations that stay with the team.
 
 ### Add an FAQ
 

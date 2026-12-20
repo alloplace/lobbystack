@@ -27,7 +27,46 @@ On LobbyStack cloud, a business that hasn't picked a number yet texts from one t
 
 A toll-free number can text only numbers in the United States and Canada. When your texts come from one, the AI receptionist doesn't offer texts to callers with other numbers.
 
-When a customer texts your business number, LobbyStack saves the message in **Messages** and alerts your team. The AI doesn't reply, but your team can reply from **Messages**. `STOP` and `HELP` get fixed replies. The shared toll-free number takes no conversations and answers only `STOP`, `START`, and `HELP`.
+When a customer texts your business number, LobbyStack saves the message in **Messages** and alerts your team, and your team can reply from **Messages**. Where your receptionist answers texts, it replies first ([AI replies to texts](#ai-replies-to-texts)). `STOP` and the other opt-out words stop your business's texts, and `HELP` and `START` get fixed replies. LobbyStack also reads `ARRÊT` and `AIDE`, the French `STOP` and `HELP`, and answers them in French. The shared toll-free number takes no conversations and answers only these words.
+
+To keep your texts in your own tools, such as a CRM, subscribe a webhook endpoint to `text.received` and `text.sent`: each text a customer sends, and each text to a customer, whoever wrote it ([text events](/api/webhooks#text-events)).
+
+## AI replies to texts
+
+Your receptionist can answer the customers who text your business number, as it answers on your website chat. It answers only where two switches are on: your deployment's `AI_TEXT_REPLIES_ENABLED` ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)) and your business's **Answer texts**, in **Agent** > **AI settings** ([Answer texts](/agent/ai-settings/overview#answer-texts)). Both are off until you turn them on.
+
+Each AI agent answers the texts that come to it, unless someone turned off its **Answer its texts**: then your team answers them, as with **Answer texts** off.
+
+A text that holds the code at the end of a QR code link's address, or a listing's **MLS® number**, goes to that link's or listing's AI agent, even in a conversation another agent started, and that agent is told the text is about it, so it doesn't ask which listing the customer means. While that agent is paused or archived, the default agent answers, as it does for its phone number. Your QR code signs can invite these texts: tick **Invite texts** on a sign to print its code and your number ([QR code](/settings/qr-code#invite-texts)). So can your public page: while an agent answers texts, its page has a **Send a text** button that starts the text with its code ([public profile](/settings/public-profile#what-visitors-see)).
+
+It answers only on a Canadian local number of your business's own, and only texts from Canadian phones. Texts to the shared toll-free number, and texts from a number outside Canada, a toll-free number or a short code, go to your team as before.
+
+How it answers:
+
+- About 8 seconds after a text, so two texts in a row get one reply.
+- In plain text of at most 4 SMS segments, in the language of the customer's latest text. Its first reply in a conversation says it's your business's AI assistant, and it says so again whenever asked.
+- With your rules, your knowledge and the receptionist's **SMS instructions**. It sends only the web addresses your business gave it.
+- It books appointments as on a call, and its reply confirms the booking. After a booking in your own calendar, it asks a customer who never said whether they want texts about their appointments, and saves their answer ([consent model](#appointment-customers)).
+- It changes or cancels an appointment only when **Caller verification** is **Phone number and booking details** ([appointment changes](/agent/ai-settings/appointment-changes#choose-how-callers-are-verified)). Otherwise it passes the request to your team.
+- Where your deployment offers info packages, it gives them by text: a package the customer asks for comes as its download link at the end of the reply, or by email when they ask for one, once the receptionist has repeated their address back. A package whose **Share a download link in website chats and texts** is off goes by email only. The receptionist never writes a link itself: LobbyStack adds it.
+
+Your team stays in charge:
+
+- **Take over** in **Messages**, or a text from your team, stops the replies in that conversation. The receptionist has it again after **Resume AI**, or when the customer texts after 12 hours in which nobody on your team wrote in it or took it over ([Messages](/dashboard/messages#take-over-or-resume-ai)).
+- A customer who asks for a person stays with your team until someone texts them or clicks **Resume AI**, however long that takes.
+- A customer who asks in their own words to stop the texts, such as "please stop texting me", is opted out as if they replied `STOP`, and gets one confirmation, in English or French.
+- Each conversation gets at most 20 replies an hour and 50 a day, and each business 300 a day. Your whole deployment sends at most 2,000 a day, every business together, unless `AI_TEXT_REPLIES_PER_DAY` says otherwise ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)). A conversation in which the texter answers like another bot goes to your team.
+- A picture sent with no words goes to your team, unless your deployment lets the receptionist look at pictures with `AI_TEXT_REPLIES_PICTURES` ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)). There, it looks at up to 3 photos a customer texted since its last reply, to help with what they ask, never says who a person in a photo is, and never repeats a card, ID or health number one shows. A text it reaches more than 10 minutes late goes to your team too.
+
+Your team gets the **New text message** alert once a day for each conversation the receptionist answers, and for each text it leaves to your team, such as a customer asking for a person. A reply that fails sends the **AI text reply failed** alert ([notifications](/settings/notifications)). If the receptionist had already done something for the customer, such as booking an appointment or taking a message, the conversation goes to your team too. So does a reply a mobile carrier filtered as possible spam, which never reaches the customer: **Messages** says so under it, and the conversation goes to your team unless someone on it already has it. If it happens again, look over the **SMS instructions** for links or words that read like advertising.
+
+Replies have an allowance of their own, apart from alert texts: none on Free, 150 SMS segments a month on Starter and 500 on Pro. Once it's used up, your team answers new texts until it resets. No plan bills replies past it ([usage and limits](/billing/usage)).
+
+Your own tools can read and change **Answer texts**, and each AI agent's **Answer its texts**, too: `GET` and `PATCH /text-reply-settings` in the API, `lobbystack text-replies` on the [command line](/api/cli#other-commands), and the [MCP tools](/ai/mcp#tools) `get_text_reply_settings` and `update_text_reply_settings`. They work only where `AI_TEXT_REPLIES_ENABLED` is on and, like **AI settings**, won't turn replies on without a Canadian local number of your business's own.
+
+<Warning>
+  Before you switch replies on, check each Canadian number's registration in Twilio's console, and add a line to your privacy policy saying that an AI provider answers texts. Before you let the receptionist look at pictures, make that line cover the pictures customers text too.
+</Warning>
 
 ## Consent model
 
@@ -53,7 +92,13 @@ When a caller cancels an appointment and hasn't answered the question before, th
 
 A caller who already answered isn't asked again: LobbyStack follows their earlier answer.
 
-LobbyStack records consent only on phone calls, for the number the customer calls from. Website chat and browser calls don't offer texts, and an answer given there isn't recorded.
+Where your receptionist answers texts, a customer who books by text in your own calendar, and never said whether they want texts about their appointments, gets this question at the end of the reply that confirms the booking, in the language of their text:
+
+> Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help.
+
+LobbyStack saves their answer with the receptionist's reply to it, even when it comes a few texts later. A yes brings the reminder and later appointment texts, as on a call; the reply already confirmed the booking. A booking in Calendly or Cal.com gets no question, since they confirm and remind by email, and a customer who already answered isn't asked again.
+
+LobbyStack records consent on phone calls, for the number the customer calls from, and in text conversations where your receptionist answers texts, for the number texting. Website chat and browser calls don't offer texts, and an answer given there isn't recorded.
 
 ### Customers who text you
 
@@ -71,15 +116,15 @@ The operator disclosure is:
 
 > I agree to receive SMS alerts from LobbyStack about missed calls, new messages, appointment activity, and workspace notifications at my verified phone number. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help. SMS alerts are optional.
 
-Operators can disable SMS alerts later in notification settings.
+Operators can disable SMS alerts later in notification settings. Replying `STOP`, or another opt-out word such as `ARRÊT` or "opt out", to the number the alerts come from also turns them off: that business's alerts at its own number, or the alerts of every business that texts from the shared toll-free number. `START` doesn't turn them back on. Turn on SMS alerts again in **Settings** > **Notifications**, and after `STOP` also reply `START` to that number, which lifts Twilio's block.
 
 ## Example messages
 
-Every appointment text ends with the rates notice and the `STOP` and `HELP` instructions, in the customer's language.
+Every appointment text ends with your business's mailing address and phone number, then the rates notice and the `STOP` and `HELP` instructions, in the customer's language. Canada's anti-spam law asks every commercial text to say who sent it and how to reach them. The address is the mailing address in your **Autoresponders** sending settings, where you have them, or else the one on your **Public profile** screen. The phone is your business's own number, or else your public email or website. Without any of them, the text goes out without that part.
 
 Appointment confirmation:
 
-> Example Business: Your haircut appointment is confirmed for May 24 at 2:00 PM. Msg & data rates may apply. Reply STOP to opt out or HELP for help.
+> Example Business: Your haircut appointment is confirmed for May 24 at 2:00 PM. 123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100. Msg & data rates may apply. Reply STOP to opt out or HELP for help.
 
 Operator alert:
 
@@ -93,7 +138,9 @@ A customer who replies `START` or `SUBSCRIBE` can get texts again. Each business
 
 A customer who replies `STOP` to your business number opts out of your business's texts only. `START` to that number subscribes them again.
 
-Recipients can reply `HELP` for support information.
+LobbyStack reads a reply as a keyword only when it is the whole text. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` and `OPTOUT` (or "opt out") work like `STOP`. Twilio doesn't take "opt out" in two words, so LobbyStack confirms it once. So does `ARRÊT`, the French `STOP`, which LobbyStack confirms once, in French, since Twilio doesn't answer it.
+
+Recipients can reply `HELP` for support information, or `AIDE` for the same in French.
 
 For help, contact [hello@lobbystack.com](mailto:hello@lobbystack.com) or visit [https://lobbystack.com](https://lobbystack.com).
 

@@ -19,7 +19,9 @@ Les webhooks envoient une requête HTTPS `POST` à votre URL quand quelque chose
 | `contact.created` | Un nouveau contact apparaît, à partir d'un appel, d'un texto, d'une réservation, du widget du site Web ou de l'API. | Contact | `contacts:read` |
 | `survey_response.completed` | La conversation d'un sondage se termine, que la personne ait répondu à toutes les questions, se soit arrêtée en cours de route ou ait refusé. | Réponse à un sondage | `surveys:read` |
 | `survey_response.cohort_assigned` | Une réponse à un sondage entre dans une cohorte lorsqu'elle se termine. Vous recevez un événement par cohorte. | Réponse à un sondage, avec `cohort` | `surveys:read` |
-| `info_package.sent` | Le courriel d'un lot d'information part, que la réceptionniste IA l'ait envoyé pendant un appel ou un clavardage, ou que votre équipe ou l'API l'ait envoyé. | Courriel de lot | `packages:read` |
+| `info_package.sent` | Le courriel d'un lot d'information part, que la réceptionniste IA l'ait envoyé pendant un appel, un clavardage ou une conversation par texto, ou que votre équipe ou l'API l'ait envoyé. | Courriel de lot | `packages:read` |
+| `text.received` | Un client envoie un texto au numéro de l'entreprise, `STOP` et `HELP` compris. | Texto | `texts:read` |
+| `text.sent` | Un texto part vers un client, écrit par la réceptionniste ou par votre équipe, ou une réponse fixe. | Texto | `texts:read` |
 
 `data` a la même forme que la ressource API correspondante. Par exemple, `GET /appointments` renvoie les objets que transporte un événement `appointment.booked`. Un point de terminaison de liste sert donc aussi de données d'exemple.
 
@@ -36,6 +38,14 @@ La réponse d'un appel téléphonique se termine une seule fois. Celle d'un clav
 ### Événements de courriel de lot
 
 `info_package.sent` transporte le courriel tel que `GET /package-emails/{email_id}` le renvoie, avec `data.status` à `sent`. LobbyStack l'envoie une seule fois par courriel, quand le service de courriel le prend en charge, et jamais pour un courriel de test que votre équipe s'envoie. Que le courriel soit ensuite arrivé, ait rebondi ou ait été signalé comme indésirable fait passer `data.status` à `delivered`, `bounced` ou `complained` sans autre événement. Lisez donc de nouveau le courriel avec `GET /package-emails/{email_id}` quand vous avez besoin de le savoir. `data.request` indique qui l'a voulu : `asked` et `accepted_offer` pour un appelant ou un visiteur, `team` pour votre équipe et l'API.
+
+### Événements de texto
+
+`text.received` et `text.sent` transportent le texto tel que `GET /texts/{text_id}` le renvoie. `data.direction` vaut `inbound` pour le texto d'un client et `outbound` pour un texto qui lui est envoyé, et `data.sent_by` indique qui l'a écrit : `customer`, `receptionist` pour une réponse écrite par la réceptionniste IA, `team` pour une personne de votre équipe, ou `automatic` pour une réponse fixe, comme celle à `STOP` ou à `HELP`.
+
+LobbyStack envoie `text.received` une seule fois par texto, même quand Twilio le signale deux fois. Il envoie `text.sent` une seule fois par texto, quand Twilio le prend en charge, donc `data.status` vaut en général `sent`. Que le texto soit ensuite arrivé ou non au téléphone fait passer `data.status` à `delivered` ou `undelivered` sans autre événement. Lisez donc de nouveau le texto avec `GET /texts/{text_id}` quand vous avez besoin de le savoir. Un texto qui n'est jamais parti, comme un texto à un contact qui a répondu `STOP`, n'envoie aucun événement. Les confirmations et les rappels de rendez-vous ne font pas partie d'une conversation, donc ils n'envoient pas `text.sent`.
+
+`texts:read` est une portée à part : une clé créée avant que LobbyStack ait des événements de texto ne l'a pas, même créée avec toutes les portées. Créez donc une nouvelle clé pour vous y abonner.
 
 ## Ajouter un point de terminaison
 

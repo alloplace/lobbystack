@@ -15,7 +15,7 @@ afterEach(async () => {
   clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals();
 });
 type CallTranscriptState = { available: boolean; unavailableReason: "turned_off" | "owners_and_admins_only" | null; recipients: "nobody" | "owners_and_admins" | "team"; content: "summary" | "transcript"; canEdit: boolean };
-function setup(reason: "phone_unverified" | "sender_missing" | null = null, widgetOnly = false, smsConsent = false, callTranscript?: CallTranscriptState, packages = false) {
+function setup(reason: "phone_unverified" | "sender_missing" | null = null, widgetOnly = false, smsConsent = false, callTranscript?: CallTranscriptState, packages = false, textReplies = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business-1", active: true }] });
   let preferences = { emailEnabled: true, smsEnabled: false, smsConsent, canUseSms: reason === null, smsUnavailableReason: reason, eventPreferences: { ...Object.fromEntries(["voiceMessage", "pausedSms", "surveyCohort", "surveyBurst", "widgetChat", "widgetChatLimit", "liveChatRequest", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"].map(key => [key, { email: true, sms: false }])), callTranscript: { email: false, sms: false } }, dailySummaryEnabled: false, dailySummarySendTime: null, ...(callTranscript ? { callTranscript } : {}) };
@@ -30,7 +30,7 @@ function setup(reason: "phone_unverified" | "sender_missing" | null = null, widg
     return Response.json(preferences);
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<QueryClientProvider client={client}><LiveNotificationSettingsSurface packages={packages} widgetOnly={widgetOnly} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LiveNotificationSettingsSurface packages={packages} textReplies={textReplies} widgetOnly={widgetOnly} /></QueryClientProvider>);
   return fetchMock;
 }
 describe("original notification controls", () => {
@@ -199,5 +199,36 @@ describe("the email after each call", () => {
     expect(await screen.findByText("notifications.events.widgetChat.title")).toBeTruthy();
     expect(screen.queryByText("notifications.events.callTranscript.summary.title")).toBeNull();
     expect(screen.queryByText("notifications.callTranscripts.title")).toBeNull();
+  });
+});
+describe("the alerts where the receptionist answers texts", () => {
+  // Where the deployment's AI_TEXT_REPLIES_ENABLED is on (docs/roadmap/sms-ai-replies.md).
+  const email = "notifications.sources.email.title - notifications.events.aiReplyFailed.title";
+  it("lists a reply the receptionist couldn't send among system issues, on by email, and saves the person's choice", async () => {
+    const fetchMock = setup(null, false, false, undefined, false, true);
+    const row = await screen.findByRole("checkbox", { name: email });
+    expect(screen.getByText("notifications.events.aiReplyFailed.description")).toBeTruthy();
+    expect(row.getAttribute("aria-checked")).toBe("true");
+    const titles = screen.getAllByText(/^notifications\.events\.[A-Za-z]+\.title$/).map((title) => title.textContent);
+    expect(titles.indexOf("notifications.events.aiReplyFailed.title")).toBe(titles.indexOf("notifications.events.transferFailed.title") + 1);
+    await userEvent.click(row);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url.startsWith("/api/notification-preferences") && init?.method === "PUT")).toBe(true));
+    const save = fetchMock.mock.calls.find(([url, init]) => url.startsWith("/api/notification-preferences") && init?.method === "PUT");
+    expect(JSON.parse(String(save?.[1]?.body)).eventPreferences.aiReplyFailed).toEqual({ email: false, sms: false });
+  });
+  it("says when a new text's alert comes once the receptionist answers texts", async () => {
+    setup(null, false, false, undefined, false, true);
+    expect(await screen.findByText("notifications.events.pausedSms.answeredDescription")).toBeTruthy();
+    expect(screen.queryByText("notifications.events.pausedSms.description")).toBeNull();
+  });
+  it("leaves both as they were where the deployment doesn't answer texts", async () => {
+    setup();
+    expect(await screen.findByText("notifications.events.pausedSms.description")).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: email })).toBeNull();
+  });
+  it("stays out of the website widget's notification settings", async () => {
+    setup(null, true, false, undefined, false, true);
+    expect(await screen.findByText("notifications.events.widgetChat.title")).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: email })).toBeNull();
   });
 });

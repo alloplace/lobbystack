@@ -115,6 +115,8 @@ function fakeOperations(): McpOperations {
     deleteReceptionistHoursForApi: vi.fn(async () => ({ id, deleted: true })),
     listUnansweredQuestionsForApi: vi.fn(async () => page([question])),
     answerUnansweredQuestionForApi: vi.fn(async () => ({ ...knowledge, type: "text", title: question.question })),
+    getTextReplySettingsForApi: vi.fn(async () => ({ mode: "off", canadian_number: true, receptionists: [] })),
+    updateTextReplySettingsForApi: vi.fn(async () => ({ mode: "always", canadian_number: true, receptionists: [], kept_with_team: 0 })),
   } as unknown as McpOperations;
 }
 
@@ -127,6 +129,8 @@ let handler: (request: Request) => Promise<Response>;
 const clients: Client[] = [];
 
 beforeEach(() => {
+  // The deployment answers texts, so Answer texts' tools are listed too; one test below switches it off.
+  vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
   idempotency.store.clear();
   operations = fakeOperations();
   rateLimit = vi.fn(allow);
@@ -146,6 +150,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await Promise.all(clients.splice(0).map(async (client) => await client.close().catch(() => undefined)));
+  vi.unstubAllEnvs();
 });
 
 const endpoint = "https://app.example.com/api/mcp";
@@ -285,6 +290,9 @@ describe("MCP tool listing", () => {
     expect(Object.keys(byName.update_receptionist_hours!.inputSchema.properties!)).toEqual(["receptionist_id", "hours"]);
     // update_business_hours closes every day on an empty week; this one gives the business's hours back, so it says so.
     expect(byName.update_receptionist_hours!.description).toContain("An empty list never closes it every day: it takes its own hours away, so it keeps the business's again. A receptionist that shouldn't answer at all is paused on the AI agents page.");
+    expect(byName.get_text_reply_settings!.annotations).toMatchObject({ readOnlyHint: true });
+    expect(byName.update_text_reply_settings!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true });
+    expect(Object.keys(byName.update_text_reply_settings!.inputSchema.properties!)).toEqual(["mode", "receptionists"]);
     expect(JSON.stringify(byName.update_receptionist_location!.inputSchema.properties!.standard_status)).toContain(JSON.stringify(["coming_soon", "active", "active_under_contract", "pending", "closed", "hold", "withdrawn", "expired", "canceled"]));
   });
 
@@ -308,6 +316,17 @@ describe("MCP tool listing", () => {
     expect(tools.map((entry) => entry.name).sort()).toEqual(["get_call", "list_calls", "list_messages"]);
   });
 
+  it("leaves Answer texts' tools out where the deployment doesn't answer texts", async () => {
+    vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "");
+    const client = await connect(keyWith(["business:read", "business:write"]));
+    const names = (await client.listTools()).tools.map((entry) => entry.name);
+    expect(names).toContain("update_business_hours");
+    expect(names).not.toContain("get_text_reply_settings");
+    expect(names).not.toContain("update_text_reply_settings");
+    await expect(client.callTool({ name: "update_text_reply_settings", arguments: { mode: "always" } })).rejects.toThrow(/update_text_reply_settings not found/);
+    expect(operations.updateTextReplySettingsForApi).not.toHaveBeenCalled();
+  });
+
   it("does not let a key call a tool outside its scopes", async () => {
     const client = await connect(keyWith(["appointments:read"]));
     // The tool is not registered for this key, so the call fails as an unknown tool.
@@ -318,7 +337,7 @@ describe("MCP tool listing", () => {
   it("serves the 2026-07-28 protocol as well as 2025-era clients", async () => {
     const client = await connect(keyWith(["business:read"]), "auto");
     const { tools } = await client.listTools();
-    expect(tools.map((entry) => entry.name).sort()).toEqual(["get_business", "list_receptionists", "list_services", "list_staff"]);
+    expect(tools.map((entry) => entry.name).sort()).toEqual(["get_business", "get_text_reply_settings", "list_receptionists", "list_services", "list_staff"]);
     const result = await client.callTool({ name: "get_business", arguments: {} });
     expect(result.structuredContent).toMatchObject({ id: businessA, booking_mode: "instant" });
   });
@@ -351,6 +370,8 @@ const mappings: Array<{ tool: string; args: Record<string, unknown>; operation: 
   { tool: "update_receptionist_hours", args: { receptionist_id: id, hours: [{ day: "saturday", open: "10:00", close: "14:00" }] }, operation: "replaceReceptionistHoursForApi", expected: [id, { hours: [{ day: "saturday", open: "10:00", close: "14:00" }] }] },
   { tool: "list_questions", args: { limit: 10 }, operation: "listUnansweredQuestionsForApi", expected: [{ limit: 10 }] },
   { tool: "answer_question", args: { question_id: id, answer: "Yes, at the front desk.", audience: "asked" }, operation: "answerUnansweredQuestionForApi", expected: [id, { answer: "Yes, at the front desk.", audience: "asked" }] },
+  { tool: "get_text_reply_settings", args: {}, operation: "getTextReplySettingsForApi", expected: [] },
+  { tool: "update_text_reply_settings", args: { mode: "always" }, operation: "updateTextReplySettingsForApi", expected: [{ mode: "always" }] },
 ];
 
 // Optional staff and contact filters reach the domain call when the model sends them.
@@ -366,6 +387,9 @@ const optionalArguments: Array<{ tool: string; args: Record<string, unknown>; op
   { tool: "list_questions", args: { receptionist_id: id }, operation: "listUnansweredQuestionsForApi", expected: [{ receptionistId: id }] },
   { tool: "add_knowledge", args: { type: "text", title: "Valet", content: "At the door.", receptionist_ids: [id] }, operation: "createKnowledgeEntryForApi", expected: [{ type: "text", title: "Valet", content: "At the door.", audience: "chosen", receptionist_ids: [id] }] },
   { tool: "answer_question", args: { question_id: id, answer: "Yes.", audience: "chosen", receptionist_ids: [id] }, operation: "answerUnansweredQuestionForApi", expected: [id, { answer: "Yes.", audience: "chosen", receptionist_ids: [id] }] },
+  // Each receptionist's own texts, alone or with the mode (migration 0189).
+  { tool: "update_text_reply_settings", args: { receptionists: [{ receptionist_id: id, answers: false }] }, operation: "updateTextReplySettingsForApi", expected: [{ receptionists: [{ receptionist_id: id, answers: false }] }] },
+  { tool: "update_text_reply_settings", args: { mode: "off", receptionists: [{ receptionist_id: id, answers: true }] }, operation: "updateTextReplySettingsForApi", expected: [{ mode: "off", receptionists: [{ receptionist_id: id, answers: true }] }] },
 ];
 
 describe("MCP tools call the v1 domain operations", () => {

@@ -228,6 +228,9 @@
       "chatAiUnits_one": "{{amount}} website chat",
       "chatAiUnits_other": "{{amount}} website chats",
       "chatAiUnitsCustom": "Custom website chats",
+      "aiSmsSegments_one": "{{amount}} AI reply SMS segment",
+      "aiSmsSegments_other": "{{amount}} AI reply SMS segments",
+      "aiSmsSegmentsCustom": "Custom AI reply SMS segments",
       "knowledgeStorageMegabytes": "{{amount}} MB knowledge base",
       "knowledgeStorageGigabytes": "{{amount}} GB knowledge base",
       "knowledgeStorageCustom": "Custom knowledge base"

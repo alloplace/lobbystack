@@ -4,9 +4,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { CONTROL_READABLE_COLUMNS, CONTROL_ROLE, CONTROL_ROLE_SETTINGS } from "./control-role";
+import { SCHEMA_MIGRATIONS } from "./migrations/raw-migrations";
 
-const migration = readFileSync(fileURLToPath(new URL("../migrations/0153_control_panel_role.sql", import.meta.url)), "utf8");
-const statements = migration.replace(/--[^\n]*/g, "").split(";").map((statement) => statement.replace(/\s+/g, " ").trim());
+const sqlOf = (name: string) => readFileSync(fileURLToPath(new URL(`../migrations/${name}`, import.meta.url)), "utf8");
+const statementsOf = (source: string) => source.replace(/--[^\n]*/g, "").split(";").map((statement) => statement.replace(/\s+/g, " ").trim());
+const migration = sqlOf("0153_control_panel_role.sql");
+const statements = statementsOf(migration);
+// 0153 made the role; a later migration grants it the columns it adds to a table the role reads, as 0187 does.
+const laterStatements = SCHEMA_MIGRATIONS.filter((name) => name > "0153_control_panel_role.sql").flatMap((name) => statementsOf(sqlOf(name)));
 
 describe("the control panel's database role", () => {
   it("is granted exactly the columns verify-rls expects, table by table", () => {
@@ -16,6 +21,12 @@ describe("the control panel's database role", () => {
       if (!grant) continue;
       expect(grant[3]).toBe(CONTROL_ROLE);
       granted[grant[2]!] = grant[1]!.split(",").map((column) => column.trim());
+    }
+    for (const statement of laterStatements) {
+      const grant = new RegExp(`^GRANT SELECT \\(([^)]+)\\) ON public\\.(\\w+) TO ${CONTROL_ROLE}$`).exec(statement);
+      if (!grant) continue;
+      expect(granted[grant[2]!], `${grant[2]} is a table the role reads`).toBeDefined();
+      granted[grant[2]!]!.push(...grant[1]!.split(",").map((column) => column.trim()));
     }
     expect(granted).toEqual(CONTROL_READABLE_COLUMNS);
   });

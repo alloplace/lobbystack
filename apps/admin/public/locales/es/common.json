@@ -239,6 +239,10 @@
       "chatAiUnits_many": "{{amount}} conversaciones de chat del sitio web",
       "chatAiUnits_other": "{{amount}} conversaciones de chat del sitio web",
       "chatAiUnitsCustom": "Chat del sitio web a medida",
+      "aiSmsSegments_one": "{{amount}} segmento de SMS de respuesta de IA",
+      "aiSmsSegments_many": "{{amount}} segmentos de SMS de respuesta de IA",
+      "aiSmsSegments_other": "{{amount}} segmentos de SMS de respuesta de IA",
+      "aiSmsSegmentsCustom": "Segmentos de SMS de respuesta de IA a medida",
       "knowledgeStorageMegabytes": "{{amount}} MB de base de conocimiento",
       "knowledgeStorageGigabytes": "{{amount}} GB de base de conocimiento",
       "knowledgeStorageCustom": "Base de conocimiento a medida"

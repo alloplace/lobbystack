@@ -411,7 +411,25 @@
       "label": "Instructions vocales"
     },
     "smsInstructions": {
-      "label": "Instructions SMS"
+      "label": "Instructions SMS",
+      "hint": "Ce que votre réceptionniste suit pour répondre aux SMS, en plus de ses connaissances sur votre entreprise.",
+      "default": "Par défaut : des SMS clairs et courts, avec une seule question de suivi à la fois.",
+      "placeholder": "Par exemple : Signez chaque SMS avec le nom de la clinique.",
+      "emptyHint": "Laissez vide pour utiliser les instructions par défaut : des SMS clairs et courts, avec une seule question de suivi à la fois."
+    },
+    "answerTexts": {
+      "label": "Répondre aux SMS",
+      "hint": "Votre réceptionniste répond aux SMS que les clients envoient au numéro de votre entreprise, comme aux chats du site web. Un SMS de votre équipe prend la conversation en charge. Réactiver l'IA dans Messages la lui rend, tout comme un SMS du client après 12 heures sans message de votre équipe dans cette conversation.",
+      "noCanadianNumber": "Votre réceptionniste répond aux SMS seulement depuis un numéro local canadien qui vous appartient, et votre entreprise n'envoie pas encore de SMS depuis un tel numéro.",
+      "phoneNumberLink": "Obtenir un numéro",
+      "keptWithTeam_one": "Enregistré. {{count}} conversation où votre équipe a écrit au cours des 12 dernières heures reste avec votre équipe.",
+      "keptWithTeam_many": "Enregistré. Les {{count}} conversations où votre équipe a écrit au cours des 12 dernières heures restent avec votre équipe.",
+      "keptWithTeam_other": "Enregistré. Les {{count}} conversations où votre équipe a écrit au cours des 12 dernières heures restent avec votre équipe."
+    },
+    "receptionistTexts": {
+      "label": "Répondre à ses SMS",
+      "hint": "Quand Répondre aux SMS est activé, cet agent IA répond aux SMS qui lui arrivent. Désactivez-le pour les laisser à votre équipe.",
+      "businessOff": "Répondre aux SMS est désactivé, dans Communs à tous les agents IA : votre équipe répond donc à tous les SMS pour l'instant."
     },
     "greeting": {
       "label": "Message d'accueil",
@@ -527,7 +545,8 @@
     "saveFailed": "Nous n’avons pas pu enregistrer vos paramètres. Veuillez réessayer.",
     "edit": "Modifier",
     "cancel": "Annuler",
-    "editField": "Modifier : {{field}}"
+    "editField": "Modifier : {{field}}",
+    "loadFailed": "Ce réglage n'a pas pu se charger : il ne peut pas être affiché ni modifié pour l'instant."
   },
   "loading": {
     "workspace": "Chargement de l’espace de travail…",
@@ -581,5 +600,8 @@
       "defaultHint": "L'agent IA par défaut parle la langue de l'entreprise, définie plus bas, dans Communs à tous les agents IA.",
       "business": "Langue de l'entreprise ({{language}})"
     }
+  },
+  "texts": {
+    "title": "SMS"
   }
 }

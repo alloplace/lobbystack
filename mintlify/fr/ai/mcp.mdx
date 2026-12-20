@@ -62,10 +62,12 @@ Les propriétaires et les administrateurs voient tous les assistants connectés 
 | `get_business` | `business:read` | Nom de l'entreprise, fuseau horaire, heures d'ouverture et mode de réservation |
 | `list_services` | `business:read` | Services que les clients peuvent réserver |
 | `list_staff` | `business:read` | Personnes qui prennent des rendez-vous et services qu'elles offrent |
-| `list_receptionists` | `business:read` | Les réceptionnistes IA qui ne sont pas archivés, celui par défaut en premier, chacun avec son propre emplacement s'il en a un et ses propres heures d'ouverture s'il en a |
+| `list_receptionists` | `business:read` | Les réceptionnistes IA qui ne sont pas archivées, celle par défaut en premier, chacune avec son propre emplacement si elle en a un et ses propres heures d'ouverture si elle en a |
 | `update_business_hours` | `business:write` | Remplace les heures d'ouverture de la semaine |
-| `update_receptionist_hours` | `business:write` | Remplace la semaine d'heures d'ouverture propre à un réceptionniste, que suivent ses appels, ses clavardages et ses rendez-vous ; une semaine vide lui redonne les heures de l'entreprise. Le réceptionniste par défaut garde toujours celles de l'entreprise |
-| `update_receptionist_location` | `business:write` | Définit l'adresse propre d'un réceptionniste et son texte « À propos de cet emplacement », ou en change certains champs ; là où les réceptionnistes sont des annonces, l'adresse d'une annonce et « À propos de cette annonce », qu'on peut changer mais pas supprimer. Définit aussi les détails d'une annonce, comme `list_price` avec `list_price_currency`, `standard_status` et `bedrooms_total` |
+| `update_receptionist_hours` | `business:write` | Remplace la semaine d'heures d'ouverture propre à une réceptionniste, que suivent ses appels, ses clavardages et ses rendez-vous ; une semaine vide lui redonne les heures de l'entreprise. La réceptionniste par défaut garde toujours celles de l'entreprise |
+| `update_receptionist_location` | `business:write` | Définit l'adresse propre d'une réceptionniste et son texte « À propos de cet emplacement », ou en change certains champs ; là où les réceptionnistes sont des annonces, l'adresse d'une annonce et « À propos de cette annonce », qu'on peut changer mais pas supprimer. Définit aussi les détails d'une annonce, comme `list_price` avec `list_price_currency`, `standard_status` et `bedrooms_total` |
+| `get_text_reply_settings` | `business:read` | Indique si la réceptionniste répond aux textos envoyés à votre numéro, si votre entreprise envoie ses textos depuis un numéro local canadien qui lui appartient, ce dont elle a besoin, et si chaque réceptionniste répond à ses propres textos |
+| `update_text_reply_settings` | `business:write` | Active (`always`) ou désactive **Répondre aux SMS** pour l'entreprise, ou les textos d'une réceptionniste (`receptionists`), ou les deux. Pour l'activer, il faut un numéro local canadien qui appartient à votre entreprise |
 | `list_calls` | `calls:read` | Appels, du plus récent au plus ancien, filtrés par heure de début ou par réceptionniste |
 | `get_call` | `calls:read` | Un appel avec sa transcription |
 | `search_contacts` | `contacts:read` | Contacts par téléphone, courriel ou partie du nom |
@@ -78,10 +80,12 @@ Les propriétaires et les administrateurs voient tous les assistants connectés 
 | `book_appointment` | `appointments:write` | Réserve un créneau libre |
 | `cancel_appointment` | `appointments:write` | Annule un rendez-vous |
 | `reschedule_appointment` | `appointments:write` | Déplace un rendez-vous vers un autre créneau libre ou un autre membre du personnel |
-| `list_messages` | `messages:read` | Messages que le réceptionniste a pris pour votre équipe |
+| `list_messages` | `messages:read` | Messages que la réceptionniste a pris pour votre équipe |
 | `add_knowledge` | `knowledge:write` | Ajoute une FAQ ou un texte pour tous les réceptionnistes ou ceux que vous choisissez |
-| `list_questions` | `knowledge:read` | Les questions auxquelles le réceptionniste n'a pas su répondre, les plus posées d'abord |
+| `list_questions` | `knowledge:read` | Les questions auxquelles la réceptionniste n'a pas su répondre, les plus posées d'abord |
 | `answer_question` | `knowledge:write` | Enregistre la réponse à l'une de ces questions dans les connaissances |
+
+`get_text_reply_settings` et `update_text_reply_settings` n'apparaissent que si la variable `AI_TEXT_REPLIES_ENABLED` de votre déploiement est activée ([réponses IA aux textos](/fr/integrations/sms#réponses-ia-aux-textos)).
 
 Les portées sont les mêmes pour OAuth et pour les clés API. Les outils renvoient les mêmes objets que l'API REST, avec les heures en UTC. Les outils en lecture seule portent l'annotation `readOnlyHint`, et les outils qui annulent, déplacent ou remplacent des données portent `destructiveHint`, pour que votre assistant puisse vous demander votre accord avant de les exécuter.
 

@@ -62,6 +62,9 @@
       "name": "Messages"
     },
     {
+      "name": "Texts"
+    },
+    {
       "name": "Knowledge"
     },
     {
@@ -2870,6 +2873,234 @@
           },
           "404": {
             "description": "Not found (not_found), including a business a platform key cannot act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/text-reply-settings": {
+      "get": {
+        "operationId": "getTextReplySettings",
+        "summary": "Get the Answer texts setting",
+        "description": "Whether the receptionists answer the texts people send the business's number, whether the business texts from a Canadian local number of its own, the only kind replies go out from, and whether each receptionist answers its own texts. A 404 while the deployment doesn't answer texts, as the dashboard then shows nothing of it.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:read",
+        "parameters": [
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TextReplySettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateTextReplySettings",
+        "summary": "Turn Answer texts on or off",
+        "description": "mode always has the receptionists of the business answer texts from Canadian phones, each unless its own texts are off; off leaves every text to the team. receptionists switches each receptionist named on or off, the others staying as they are. Turning the business's on is a 409 until the business texts from a Canadian local number of its own (canadian_number). Turning it, or a receptionist, on leaves with the team the open text conversations a team member wrote in during the last 12 hours (kept_with_team). An unknown receptionist is a 404 and an archived one a 409, and then nothing in the request changes. Turning off always works, and what already is changes nothing. A 404 while the deployment doesn't answer texts.",
+        "tags": [
+          "Receptionist"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "business:write",
+        "parameters": [
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextReplySettingsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TextReplySettingsUpdated"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the business:write scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A platform key named a business it cannot act on (not_found).",
             "content": {
               "application/json": {
                 "schema": {
@@ -12056,7 +12287,7 @@
       "get": {
         "operationId": "listAiTraces",
         "summary": "List AI debug traces",
-        "description": "What the receptionist's models were given and did on each turn of a call or website chat, newest first, to find out why it said something. Traces are kept only while the business's ai_traces_enabled setting is on, and expire after the ai_traces retention period. Each trace leaves out its input, steps, instructions and snapshot: GET /ai-traces/{trace_id} has them.",
+        "description": "What the receptionist's models were given and did on each turn of a call, a website chat or a reply to a text, newest first, to find out why it said something. Traces are kept only while the business's ai_traces_enabled setting is on, and expire after the ai_traces retention period. Each trace leaves out its input, steps, instructions and snapshot: GET /ai-traces/{trace_id} has them. A reply to a text (channel sms) carries the customer's texts, so its trace is listed only when the key also has texts:read.",
         "tags": [
           "Calls"
         ],
@@ -12212,7 +12443,7 @@
       "get": {
         "operationId": "getAiTrace",
         "summary": "Get an AI debug trace",
-        "description": "One turn with everything it was built from: the input, each model step with its tool calls and results, the instructions and the business snapshot.",
+        "description": "One turn with everything it was built from: the input, each model step with its tool calls and results, the instructions and the business snapshot. A reply to a text's trace (channel sms) needs texts:read as well; without it, asking for one is a 404.",
         "tags": [
           "Calls"
         ],
@@ -14120,6 +14351,121 @@
           },
           "404": {
             "description": "A platform key named a business it cannot act on (not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited). Wait for the Retry-After header's number of seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/texts/{text_id}": {
+      "get": {
+        "operationId": "getText",
+        "summary": "Get a text",
+        "description": "One text between a customer and the business, either way, with who wrote it and what became of it: the text the text.received and text.sent webhook events carry. A website chat's messages aren't texts, so asking for one is a 404, as is an unknown id.",
+        "tags": [
+          "Texts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-scope": "texts:read",
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "description": "The text id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LobbyStack-Business",
+            "in": "header",
+            "description": "The business a platform key acts on. Required with a platform key. A per-business key may leave it out; if it sends one, it must be the key's own business.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Text"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (invalid_request), or a platform key sent no LobbyStack-Business header (business_required).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or revoked (unauthorized).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. insufficient_scope: the key lacks the texts:read scope. forbidden: a per-business key named another business in LobbyStack-Business. key_owner_inactive: the person the key acts for can't any more: a per-business key's creator is no longer an owner or admin, or a platform key's owner_email has no verified account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (not_found), including a business a platform key cannot act on.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19763,7 +20109,7 @@
       "get": {
         "operationId": "listPackageEmails",
         "summary": "List package emails",
-        "description": "Every package email, newest first, as the Sent log shows them: those the receptionist sent, the team's, tests, and the requests that wait for the team. The download links a website chat showed in place of an email aren't emails, so they aren't listed. An email leaves the list once the business's plan stops keeping it.",
+        "description": "Every package email, newest first, as the Sent log shows them: those the receptionist sent, the team's, tests, and the requests that wait for the team. The download links a website chat showed or a text gave in place of an email aren't emails, so they aren't listed. An email leaves the list once the business's plan stops keeping it.",
         "tags": [
           "Info packages"
         ],
@@ -21245,6 +21591,106 @@
         }
       }
     },
+    "text.received": {
+      "post": {
+        "summary": "text.received",
+        "description": "Signed with the Standard Webhooks scheme: verify webhook-signature against webhook-id, webhook-timestamp and the raw body.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "Event id. The same for every retry of this event.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "Unix time in seconds when this attempt was signed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "Space-separated signatures, each v1,<base64 HMAC-SHA256>.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextReceivedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status within 10 seconds to acknowledge the event."
+          }
+        }
+      }
+    },
+    "text.sent": {
+      "post": {
+        "summary": "text.sent",
+        "description": "Signed with the Standard Webhooks scheme: verify webhook-signature against webhook-id, webhook-timestamp and the raw body.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "Event id. The same for every retry of this event.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "Unix time in seconds when this attempt was signed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "Space-separated signatures, each v1,<base64 HMAC-SHA256>.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextSentEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status within 10 seconds to acknowledge the event."
+          }
+        }
+      }
+    },
     "webhook.test": {
       "post": {
         "summary": "webhook.test",
@@ -21301,7 +21747,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, knowledge:read, knowledge:write, surveys:read, surveys:write, packages:read, packages:write, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
+        "description": "An API key from Settings > API keys (lsk_...), which acts on its own business, or a platform key from the PLATFORM_API_KEYS setting (lsp_...), which onboards and manages businesses. Scopes: business:read, business:write, calls:read, contacts:read, contacts:write, appointments:read, appointments:write, messages:read, texts:read, knowledge:read, knowledge:write, surveys:read, surveys:write, packages:read, packages:write, webhooks:manage, billing:manage, phone_numbers:manage, team:manage, businesses:create, users:create. Only platform keys can hold businesses:create and users:create."
       }
     },
     "schemas": {
@@ -21406,6 +21852,7 @@
                     "appointments:read",
                     "appointments:write",
                     "messages:read",
+                    "texts:read",
                     "knowledge:read",
                     "knowledge:write",
                     "surveys:read",
@@ -22538,11 +22985,11 @@
               "voice_session",
               "voice_delegation"
             ],
-            "description": "chat_reply: one website chat reply. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."
+            "description": "chat_reply: one written reply, to a website chat or, with the channel sms, to a text. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."
           },
           "channel": {
             "type": "string",
-            "description": "web_chat, web_voice or voice."
+            "description": "web_chat, web_voice, voice or sms."
           },
           "call_id": {
             "anyOf": [
@@ -22579,7 +23026,7 @@
                 "type": "null"
               }
             ],
-            "description": "The reply message, for a website chat reply."
+            "description": "The reply message, for a website chat's or a text's reply."
           },
           "delegation_id": {
             "type": [
@@ -22705,11 +23152,11 @@
               "voice_session",
               "voice_delegation"
             ],
-            "description": "chat_reply: one website chat reply. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."
+            "description": "chat_reply: one written reply, to a website chat or, with the channel sms, to a text. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."
           },
           "channel": {
             "type": "string",
-            "description": "web_chat, web_voice or voice."
+            "description": "web_chat, web_voice, voice or sms."
           },
           "call_id": {
             "anyOf": [
@@ -22746,7 +23193,7 @@
                 "type": "null"
               }
             ],
-            "description": "The reply message, for a website chat reply."
+            "description": "The reply message, for a website chat's or a text's reply."
           },
           "delegation_id": {
             "type": [
@@ -23015,7 +23462,7 @@
                       "declined",
                       "opted_out"
                     ],
-                    "description": "subscribed: agreed to appointment texts. declined: was asked and said no. opted_out: texted STOP."
+                    "description": "subscribed: agreed to appointment texts, or texted START after opting out. declined: was asked and said no. opted_out: texted STOP or another opt-out word, such as UNSUBSCRIBE or ARRÊT, or asked the receptionist by text to stop the texts."
                   },
                   "updated_at": {
                     "anyOf": [
@@ -23330,7 +23777,7 @@
                             "declined",
                             "opted_out"
                           ],
-                          "description": "subscribed: agreed to appointment texts. declined: was asked and said no. opted_out: texted STOP."
+                          "description": "subscribed: agreed to appointment texts, or texted START after opting out. declined: was asked and said no. opted_out: texted STOP or another opt-out word, such as UNSUBSCRIBE or ARRÊT, or asked the receptionist by text to stop the texts."
                         },
                         "updated_at": {
                           "anyOf": [
@@ -25418,6 +25865,32 @@
                   ],
                   "description": "Overage cents per outbound call attempt."
                 },
+                "ai_sms_seg": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Segments of AI replies to texts included a month. Null on a custom plan, which has no limit, and on a row applied before AI replies, which gives its tier's built-in number until the next apply. Outside terms_hash: a plan with subscribers can't lower it."
+                },
+                "ai_sms_rate": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Overage cents per AI reply segment, where the billing provider bills them. Null on Free and on a custom plan. Outside terms_hash: a plan with subscribers can't raise it."
+                },
                 "months": {
                   "anyOf": [
                     {
@@ -25637,6 +26110,8 @@
                 "voice_rate",
                 "sms_rate",
                 "call_rate",
+                "ai_sms_seg",
+                "ai_sms_rate",
                 "months",
                 "ends",
                 "offer_end",
@@ -25745,6 +26220,12 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "Receptionists active at once, the default included."
+                },
+                "ai_sms_seg": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Segments of AI replies to texts included for the pack's whole length; 0 on a top-up. Outside terms_hash: packs already bought hold this number now, so once bought it can't go down."
                 },
                 "terms_hash": {
                   "type": "string",
@@ -25868,6 +26349,7 @@
                 "kb_bytes",
                 "numbers",
                 "receptionists",
+                "ai_sms_seg",
                 "terms_hash",
                 "frozen_at",
                 "sort",
@@ -27009,6 +27491,11 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 1000000
+                          },
+                          "aiSmsSegments": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100000
                           }
                         },
                         "required": [
@@ -27099,6 +27586,11 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000000
+                              },
+                              "aiSmsSegments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
                               }
                             },
                             "required": [
@@ -27148,6 +27640,11 @@
                                 "maximum": 1000
                               },
                               "outboundCallAttempt": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              "aiSmsSegment": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000
@@ -27199,6 +27696,11 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000000
+                              },
+                              "aiSmsSegments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
                               }
                             },
                             "required": [
@@ -27248,6 +27750,11 @@
                                 "maximum": 1000
                               },
                               "outboundCallAttempt": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              "aiSmsSegment": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000
@@ -27318,6 +27825,11 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000000
+                              },
+                              "aiSmsSegments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
                               }
                             },
                             "required": [
@@ -27367,6 +27879,11 @@
                                 "maximum": 1000
                               },
                               "outboundCallAttempt": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              "aiSmsSegment": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000
@@ -27418,6 +27935,11 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000000
+                              },
+                              "aiSmsSegments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
                               }
                             },
                             "required": [
@@ -27467,6 +27989,11 @@
                                 "maximum": 1000
                               },
                               "outboundCallAttempt": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              "aiSmsSegment": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 1000
@@ -27607,6 +28134,11 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 1000000
+                        },
+                        "aiSmsSegments": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
                         }
                       },
                       "additionalProperties": false
@@ -27646,6 +28178,11 @@
                           "maximum": 1000
                         },
                         "outboundCallAttempt": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        "aiSmsSegment": {
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 1000
@@ -27832,6 +28369,11 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 1000000
+                        },
+                        "aiSmsSegments": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
                         }
                       },
                       "required": [
@@ -28097,7 +28639,8 @@
                                   "alertSmsSegments",
                                   "outboundCallAttempts",
                                   "chatAiUnits",
-                                  "knowledgeStorage"
+                                  "knowledgeStorage",
+                                  "aiSmsSegments"
                                 ]
                               },
                               {
@@ -28141,6 +28684,7 @@
                                   "outboundCallAttempts",
                                   "chatAiUnits",
                                   "knowledgeStorage",
+                                  "aiSmsSegments",
                                   "contentRetention",
                                   "shortCalls"
                                 ]
@@ -28158,6 +28702,7 @@
                                       "outboundCallAttempts",
                                       "chatAiUnits",
                                       "knowledgeStorage",
+                                      "aiSmsSegments",
                                       "contentRetention",
                                       "shortCalls"
                                     ]
@@ -29653,6 +30198,19 @@
                         }
                       ],
                       "description": "Receptionists active at once, the default included. Null means custom: the deployment's cap, MAX_RECEPTIONISTS_PER_BUSINESS."
+                    },
+                    "ai_sms_segments": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "SMS segments of the receptionist's replies to texts included a month, where text_replies_enabled is true. Past them the receptionist stops answering texts and the team answers until the allowance resets; nothing is billed past them."
                     }
                   },
                   "required": [
@@ -29662,7 +30220,8 @@
                     "chat_ai_units",
                     "knowledge_storage_bytes",
                     "business_numbers",
-                    "receptionists"
+                    "receptionists",
+                    "ai_sms_segments"
                   ],
                   "additionalProperties": false,
                   "description": "What the plan includes. Null means custom."
@@ -29778,12 +30337,17 @@
               "additionalProperties": false
             },
             "description": "Free, Starter, Pro and Enterprise, by sort."
+          },
+          "text_replies_enabled": {
+            "type": "boolean",
+            "description": "true where this deployment lets receptionists answer texts (AI_TEXT_REPLIES_ENABLED), so included.ai_sms_segments applies."
           }
         },
         "required": [
           "currency",
           "source",
-          "plans"
+          "plans",
+          "text_replies_enabled"
         ],
         "additionalProperties": false,
         "description": "The standard plans this deployment offers, with their allowances and prices."
@@ -30761,6 +31325,23 @@
                 "additionalProperties": false,
                 "description": "The receptionist tried to transfer a caller to a person, and the transfer didn't complete."
               },
+              "text_reply_failed": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "boolean"
+                  },
+                  "sms": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "email",
+                  "sms"
+                ],
+                "additionalProperties": false,
+                "description": "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. text_message comes for the text too. Sent only where the deployment answers texts (GET /text-reply-settings)."
+              },
               "website_chat": {
                 "type": "object",
                 "properties": {
@@ -30870,6 +31451,7 @@
               "customer_sms_failed",
               "calendar_sync",
               "transfer_failed",
+              "text_reply_failed",
               "website_chat",
               "website_live_chat",
               "survey_cohort",
@@ -31056,6 +31638,19 @@
               },
               "transfer_failed": {
                 "description": "The receptionist tried to transfer a caller to a person, and the transfer didn't complete.",
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "boolean"
+                  },
+                  "sms": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "text_reply_failed": {
+                "description": "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. text_message comes for the text too. Sent only where the deployment answers texts (GET /text-reply-settings).",
                 "type": "object",
                 "properties": {
                   "email": {
@@ -33668,6 +34263,277 @@
         "additionalProperties": false,
         "description": "A receptionist's own week, such as a store open on Saturdays when the office isn't. The default receptionist keeps the business's hours, so it can't have its own."
       },
+      "TextReplySettings": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "always"
+            ],
+            "description": "off: the team answers every text, as before this setting. always: the receptionists answer texts from Canadian phones, at any hour, each unless its own switch is off (receptionists), the team is in the conversation, the texter opted out, a cap is reached or the business's AI replies are used up. Then the team gets its usual alert instead."
+          },
+          "canadian_number": {
+            "type": "boolean",
+            "description": "Whether the business texts from a Canadian local number of its own, the only kind replies go out from. Without one the receptionist stays quiet whatever mode says, and turning the setting on is a 409."
+          },
+          "receptionists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "receptionist_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stable identifier (UUID)."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "answers": {
+                  "type": "boolean",
+                  "description": "Whether it answers the texts that come to it while mode is always: those sent to its number, and, for the default receptionist, to a number without a receptionist of its own or whose receptionist is paused or archived. false leaves them to the team, as mode off does. true for a receptionist nobody switched off."
+                }
+              },
+              "required": [
+                "receptionist_id",
+                "name",
+                "is_default",
+                "answers"
+              ],
+              "additionalProperties": false,
+              "description": "A receptionist that isn't archived, and whether it answers its texts."
+            },
+            "description": "Every receptionist that isn't archived, the default first, then in the order the dashboard lists them."
+          }
+        },
+        "required": [
+          "mode",
+          "canadian_number",
+          "receptionists"
+        ],
+        "additionalProperties": false,
+        "description": "Whether the receptionists answer the texts people send the business's number: Answer texts on the dashboard's AI settings, and each receptionist's Answer its texts."
+      },
+      "Text": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The conversation it belongs to, the one Messages shows it in."
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The contact who texted or was texted, for GET /contacts/{contact_id}. Null once the contact is deleted."
+          },
+          "contact_phone": {
+            "description": "The contact's phone number, in E.164 form. Null once the contact is deleted.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receptionist_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The receptionist the conversation belongs to: the one whose number was texted, or the default receptionist."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "inbound",
+              "outbound"
+            ],
+            "description": "inbound: the customer texted the business. outbound: the business texted the customer."
+          },
+          "sent_by": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "receptionist",
+              "team",
+              "automatic"
+            ],
+            "description": "customer: an inbound text. receptionist: a reply the AI receptionist wrote, where it answers texts. team: a reply someone on the team sent from Messages. automatic: a fixed reply, such as the confirmation of STOP or the answer to HELP."
+          },
+          "body": {
+            "type": "string",
+            "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture."
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "content_type": {
+                  "type": "string",
+                  "description": "The file's type, such as image/jpeg, as Twilio gave it; application/octet-stream when it gave none."
+                }
+              },
+              "required": [
+                "content_type"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The pictures and files the customer's text came with, in order, up to 10: their types only. The team sees them in Messages; the API doesn't serve them. Empty for a text without any, for the business's texts, and once the business's plan no longer keeps the text's content."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "received",
+              "queued",
+              "sending",
+              "sent",
+              "delivered",
+              "undelivered",
+              "failed"
+            ],
+            "description": "received for an inbound text. For an outbound one: queued and sending while it waits to go out, sent once Twilio took it, then delivered, or undelivered when the phone never got it; failed when it never went out, such as for a contact who texted STOP."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "contact_id",
+          "contact_phone",
+          "receptionist_id",
+          "direction",
+          "sent_by",
+          "body",
+          "media",
+          "status",
+          "created_at"
+        ],
+        "additionalProperties": false,
+        "description": "One text between a customer and the business."
+      },
+      "TextReplySettingsUpdate": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "always"
+            ],
+            "description": "off: the team answers every text, as before this setting. always: the receptionists answer texts from Canadian phones, at any hour, each unless its own switch is off (receptionists), the team is in the conversation, the texter opted out, a cap is reached or the business's AI replies are used up. Then the team gets its usual alert instead."
+          },
+          "receptionists": {
+            "description": "Receptionists to switch on or off, each named once; the others stay as they are. An unknown receptionist is a 404 and an archived one a 409, and then nothing in the request changes.",
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "receptionist_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stable identifier (UUID)."
+                },
+                "answers": {
+                  "type": "boolean",
+                  "description": "Whether it answers the texts that come to it while mode is always: those sent to its number, and, for the default receptionist, to a number without a receptionist of its own or whose receptionist is paused or archived. false leaves them to the team, as mode off does. true for a receptionist nobody switched off."
+                }
+              },
+              "required": [
+                "receptionist_id",
+                "answers"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "Turns Answer texts on or off for the business, switches receptionists' own texts, or both: mode first, then the receptionists, all or nothing."
+      },
+      "TextReplySettingsUpdated": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "always"
+            ],
+            "description": "off: the team answers every text, as before this setting. always: the receptionists answer texts from Canadian phones, at any hour, each unless its own switch is off (receptionists), the team is in the conversation, the texter opted out, a cap is reached or the business's AI replies are used up. Then the team gets its usual alert instead."
+          },
+          "canadian_number": {
+            "type": "boolean",
+            "description": "Whether the business texts from a Canadian local number of its own, the only kind replies go out from. Without one the receptionist stays quiet whatever mode says, and turning the setting on is a 409."
+          },
+          "receptionists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "receptionist_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Stable identifier (UUID)."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "answers": {
+                  "type": "boolean",
+                  "description": "Whether it answers the texts that come to it while mode is always: those sent to its number, and, for the default receptionist, to a number without a receptionist of its own or whose receptionist is paused or archived. false leaves them to the team, as mode off does. true for a receptionist nobody switched off."
+                }
+              },
+              "required": [
+                "receptionist_id",
+                "name",
+                "is_default",
+                "answers"
+              ],
+              "additionalProperties": false,
+              "description": "A receptionist that isn't archived, and whether it answers its texts."
+            },
+            "description": "Every receptionist that isn't archived, the default first, then in the order the dashboard lists them."
+          },
+          "kept_with_team": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many open text conversations stayed with the team because this turned the setting, or a receptionist, on: those a team member wrote in during the last 12 hours, as if they took them over then. The receptionist answers them again after Resume AI in Messages, or a text after 12 hours with no message from the team. 0 for any other change."
+          }
+        },
+        "required": [
+          "mode",
+          "canadian_number",
+          "receptionists",
+          "kept_with_team"
+        ],
+        "additionalProperties": false,
+        "description": "Answer texts after the change."
+      },
       "QrLink": {
         "type": "object",
         "properties": {
@@ -35482,9 +36348,10 @@
             "enum": [
               "voice",
               "web_voice",
-              "web_chat"
+              "web_chat",
+              "sms"
             ],
-            "description": "Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat."
+            "description": "Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat. sms: a text to the business's number, once the receptionist answers texts."
           },
           "last_call_id": {
             "anyOf": [
@@ -35510,7 +36377,7 @@
                 "type": "null"
               }
             ],
-            "description": "The chat it was last asked in, while the business keeps it."
+            "description": "The chat or text conversation it was last asked in, while the business keeps it."
           },
           "asked_of": {
             "type": "array",
@@ -38314,7 +39181,7 @@
           },
           "chat_link": {
             "type": "boolean",
-            "description": "true lets a website chat show the package's download link right in the chat when a visitor asks for it, with no email. false: the package only goes by email."
+            "description": "true lets a website chat show the package's download link right in the chat when a visitor asks for it, with no email, and a reply to a text end with it where the receptionist answers texts. false: the package only goes by email."
           },
           "revision": {
             "type": "integer",
@@ -38508,9 +39375,10 @@
             "enum": [
               "call",
               "chat",
+              "text",
               "dashboard"
             ],
-            "description": "Where it was asked for: call, chat, or dashboard for the team's own sends, the API's included."
+            "description": "Where it was asked for: call, chat, text for a text conversation the receptionist answers, or dashboard for the team's own sends, the API's included."
           },
           "request": {
             "type": "string",
@@ -38556,7 +39424,7 @@
                 "type": "null"
               }
             ],
-            "description": "The call's or website chat's conversation, while it is kept."
+            "description": "The call's, website chat's or texts' conversation, while it is kept."
           },
           "contact_id": {
             "anyOf": [
@@ -38713,7 +39581,9 @@
                 "contact.created",
                 "survey_response.completed",
                 "survey_response.cohort_assigned",
-                "info_package.sent"
+                "info_package.sent",
+                "text.received",
+                "text.sent"
               ]
             }
           },
@@ -38791,7 +39661,9 @@
                 "contact.created",
                 "survey_response.completed",
                 "survey_response.cohort_assigned",
-                "info_package.sent"
+                "info_package.sent",
+                "text.received",
+                "text.sent"
               ]
             }
           },
@@ -38867,7 +39739,9 @@
                 "contact.created",
                 "survey_response.completed",
                 "survey_response.cohort_assigned",
-                "info_package.sent"
+                "info_package.sent",
+                "text.received",
+                "text.sent"
               ]
             }
           },
@@ -38905,7 +39779,9 @@
                 "contact.created",
                 "survey_response.completed",
                 "survey_response.cohort_assigned",
-                "info_package.sent"
+                "info_package.sent",
+                "text.received",
+                "text.sent"
               ]
             }
           },
@@ -39906,7 +40782,7 @@
                           "declined",
                           "opted_out"
                         ],
-                        "description": "subscribed: agreed to appointment texts. declined: was asked and said no. opted_out: texted STOP."
+                        "description": "subscribed: agreed to appointment texts, or texted START after opting out. declined: was asked and said no. opted_out: texted STOP or another opt-out word, such as UNSUBSCRIBE or ARRÊT, or asked the receptionist by text to stop the texts."
                       },
                       "updated_at": {
                         "anyOf": [
@@ -40906,9 +41782,10 @@
                 "enum": [
                   "call",
                   "chat",
+                  "text",
                   "dashboard"
                 ],
-                "description": "Where it was asked for: call, chat, or dashboard for the team's own sends, the API's included."
+                "description": "Where it was asked for: call, chat, text for a text conversation the receptionist answers, or dashboard for the team's own sends, the API's included."
               },
               "request": {
                 "type": "string",
@@ -40954,7 +41831,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The call's or website chat's conversation, while it is kept."
+                "description": "The call's, website chat's or texts' conversation, while it is kept."
               },
               "contact_id": {
                 "anyOf": [
@@ -41044,6 +41921,304 @@
             ],
             "additionalProperties": false,
             "description": "One package email to one address, or a request for one that waits for the team."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "api_version",
+          "created_at",
+          "business_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "TextReceivedEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id. Also sent as the webhook-id header; use it to ignore duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "text.received"
+          },
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "conversation_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The conversation it belongs to, the one Messages shows it in."
+              },
+              "contact_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The contact who texted or was texted, for GET /contacts/{contact_id}. Null once the contact is deleted."
+              },
+              "contact_phone": {
+                "description": "The contact's phone number, in E.164 form. Null once the contact is deleted.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "receptionist_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The receptionist the conversation belongs to: the one whose number was texted, or the default receptionist."
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "inbound",
+                  "outbound"
+                ],
+                "description": "inbound: the customer texted the business. outbound: the business texted the customer."
+              },
+              "sent_by": {
+                "type": "string",
+                "enum": [
+                  "customer",
+                  "receptionist",
+                  "team",
+                  "automatic"
+                ],
+                "description": "customer: an inbound text. receptionist: a reply the AI receptionist wrote, where it answers texts. team: a reply someone on the team sent from Messages. automatic: a fixed reply, such as the confirmation of STOP or the answer to HELP."
+              },
+              "body": {
+                "type": "string",
+                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture."
+              },
+              "media": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "content_type": {
+                      "type": "string",
+                      "description": "The file's type, such as image/jpeg, as Twilio gave it; application/octet-stream when it gave none."
+                    }
+                  },
+                  "required": [
+                    "content_type"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The pictures and files the customer's text came with, in order, up to 10: their types only. The team sees them in Messages; the API doesn't serve them. Empty for a text without any, for the business's texts, and once the business's plan no longer keeps the text's content."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "received",
+                  "queued",
+                  "sending",
+                  "sent",
+                  "delivered",
+                  "undelivered",
+                  "failed"
+                ],
+                "description": "received for an inbound text. For an outbound one: queued and sending while it waits to go out, sent once Twilio took it, then delivered, or undelivered when the phone never got it; failed when it never went out, such as for a contact who texted STOP."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              }
+            },
+            "required": [
+              "id",
+              "conversation_id",
+              "contact_id",
+              "contact_phone",
+              "receptionist_id",
+              "direction",
+              "sent_by",
+              "body",
+              "media",
+              "status",
+              "created_at"
+            ],
+            "additionalProperties": false,
+            "description": "One text between a customer and the business."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "api_version",
+          "created_at",
+          "business_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "TextSentEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id. Also sent as the webhook-id header; use it to ignore duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "text.sent"
+          },
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp in UTC."
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier (UUID)."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Stable identifier (UUID)."
+              },
+              "conversation_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The conversation it belongs to, the one Messages shows it in."
+              },
+              "contact_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable identifier (UUID)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The contact who texted or was texted, for GET /contacts/{contact_id}. Null once the contact is deleted."
+              },
+              "contact_phone": {
+                "description": "The contact's phone number, in E.164 form. Null once the contact is deleted.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "receptionist_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The receptionist the conversation belongs to: the one whose number was texted, or the default receptionist."
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "inbound",
+                  "outbound"
+                ],
+                "description": "inbound: the customer texted the business. outbound: the business texted the customer."
+              },
+              "sent_by": {
+                "type": "string",
+                "enum": [
+                  "customer",
+                  "receptionist",
+                  "team",
+                  "automatic"
+                ],
+                "description": "customer: an inbound text. receptionist: a reply the AI receptionist wrote, where it answers texts. team: a reply someone on the team sent from Messages. automatic: a fixed reply, such as the confirmation of STOP or the answer to HELP."
+              },
+              "body": {
+                "type": "string",
+                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture."
+              },
+              "media": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "content_type": {
+                      "type": "string",
+                      "description": "The file's type, such as image/jpeg, as Twilio gave it; application/octet-stream when it gave none."
+                    }
+                  },
+                  "required": [
+                    "content_type"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The pictures and files the customer's text came with, in order, up to 10: their types only. The team sees them in Messages; the API doesn't serve them. Empty for a text without any, for the business's texts, and once the business's plan no longer keeps the text's content."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "received",
+                  "queued",
+                  "sending",
+                  "sent",
+                  "delivered",
+                  "undelivered",
+                  "failed"
+                ],
+                "description": "received for an inbound text. For an outbound one: queued and sending while it waits to go out, sent once Twilio took it, then delivered, or undelivered when the phone never got it; failed when it never went out, such as for a contact who texted STOP."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp in UTC."
+              }
+            },
+            "required": [
+              "id",
+              "conversation_id",
+              "contact_id",
+              "contact_phone",
+              "receptionist_id",
+              "direction",
+              "sent_by",
+              "body",
+              "media",
+              "status",
+              "created_at"
+            ],
+            "additionalProperties": false,
+            "description": "One text between a customer and the business."
           }
         },
         "required": [

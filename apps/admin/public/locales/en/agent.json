@@ -398,7 +398,24 @@
       "label": "Voice instructions"
     },
     "smsInstructions": {
-      "label": "SMS instructions"
+      "label": "SMS instructions",
+      "hint": "What your receptionist follows when it answers texts, on top of what it knows about your business.",
+      "default": "Default: clear, short texts that ask one follow-up question at a time.",
+      "placeholder": "For example: Sign each text with the clinic's name.",
+      "emptyHint": "Leave it empty to use the default: clear, short texts that ask one follow-up question at a time."
+    },
+    "answerTexts": {
+      "label": "Answer texts",
+      "hint": "Your receptionist answers the texts customers send your business number, the way it answers website chats. A text from your team takes the conversation over. Resume AI in Messages gives it back, and so does a customer's text once your team has been quiet in the conversation for 12 hours.",
+      "noCanadianNumber": "Your receptionist answers texts only from a Canadian local number of your own, and your business doesn't text from one yet.",
+      "phoneNumberLink": "Get a number",
+      "keptWithTeam_one": "Saved. {{count}} conversation your team texted in during the last 12 hours stays with your team.",
+      "keptWithTeam_other": "Saved. The {{count}} conversations your team texted in during the last 12 hours stay with your team."
+    },
+    "receptionistTexts": {
+      "label": "Answer its texts",
+      "hint": "While Answer texts is on, this AI agent answers the texts that come to it. Switch it off to leave them to your team.",
+      "businessOff": "Answer texts is off, under Shared by every AI agent, so your team answers every text for now."
     },
     "greeting": {
       "label": "Greeting",
@@ -514,7 +531,8 @@
     "saveFailed": "We couldn't save your settings. Please try again.",
     "edit": "Edit",
     "cancel": "Cancel",
-    "editField": "Edit {{field}}"
+    "editField": "Edit {{field}}",
+    "loadFailed": "This setting couldn't load, so it can't be shown or changed right now."
   },
   "loading": {
     "workspace": "Loading workspace…",
@@ -568,5 +586,8 @@
       "defaultHint": "The default AI agent speaks the business's language, set under Shared by every AI agent below.",
       "business": "Business language ({{language}})"
     }
+  },
+  "texts": {
+    "title": "Texts"
   }
 }

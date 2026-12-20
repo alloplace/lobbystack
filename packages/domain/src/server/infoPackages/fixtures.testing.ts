@@ -139,6 +139,17 @@ export async function chat(tx: DatabaseTransaction, seeded: Seeded, contact: { e
   return { contactId, conversationId };
 }
 
+let texters = 0;
+
+/** A text conversation with a customer who texted the business's number, each from a number of their own. */
+export async function textConversation(tx: DatabaseTransaction, seeded: Seeded, contact: { email?: string; operatorBlockedAt?: Date } = {}): Promise<Conversation> {
+  const contactId = randomUUID(), conversationId = randomUUID();
+  texters = (texters + 1) % 10_000;
+  await tx.insert(contacts).values({ id: contactId, businessId: seeded.businessId, phone: `+1416555${String(texters).padStart(4, "0")}`, name: "Ana Lopez", ...contact });
+  await tx.insert(conversations).values({ id: conversationId, businessId: seeded.businessId, contactId, channel: "sms" });
+  return { contactId, conversationId };
+}
+
 /** A finished phone call with its conversation. */
 export async function phoneCall(tx: DatabaseTransaction, seeded: Seeded): Promise<Conversation> {
   const contactId = randomUUID(), conversationId = randomUUID(), callId = randomUUID();

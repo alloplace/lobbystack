@@ -29,10 +29,11 @@ import { SendPackageDialog } from "./send-package-dialog";
 // package from which call or chat, whether it arrived and how often its
 // documents were downloaded, the requests from calls that wait for the
 // team (docs/features/info-packages.md#requests-that-werent-sent), and the
-// download links website chats showed, with no address
-// (docs/features/info-packages.md#share-a-link-in-a-chat). Everyone on
+// download links website chats showed or texts gave, with no address
+// (docs/features/info-packages.md#share-a-link-in-a-chat,
+// docs/features/info-packages.md#give-a-package-by-text). Everyone on
 // the team reads it; everyone but viewers sends a package again, turns an
-// email's or a chat's link off or dismisses a request, each after a question, and sends a
+// email's, a chat's or a text's link off or dismisses a request, each after a question, and sends a
 // request from its own dialog, since these reach someone outside the business.
 // Export CSV saves the rows under the filter shown, for everyone who reads it.
 
@@ -40,7 +41,8 @@ type Asking = { delivery: PackageDelivery; action: PackageDeliveryAction; open: 
 /** A row's action: one of the questions above, or a request's Send. */
 type RowAction = PackageDeliveryAction | "send";
 
-export function LivePackageSentSurface() {
+/** `textReplies`: the deployment answers texts (AI_TEXT_REPLIES_ENABLED), so the tab names texts beside chats and calls. */
+export function LivePackageSentSurface({ textReplies = false }: { textReplies?: boolean }) {
   const { t } = useTranslation(["packages", "agent"]);
   const queryClient = useQueryClient();
   const { businesses, business } = useActiveBusiness();
@@ -80,20 +82,20 @@ export function LivePackageSentSurface() {
   const retentionDays = log.data?.pages[0]?.retentionDays;
   const waiting = log.data?.pages[0]?.waiting ?? 0;
   const dialogKey = asking?.action === "turnLinkOff" ? "linkOffDialog" : asking?.action === "dismiss" ? "dismissDialog" : "resendDialog";
-  // A chat's link went to no address, so its question names the chat instead.
-  const dialogDescription = asking?.action === "turnLinkOff" && asking.delivery.status === "shared" ? "descriptionChat" : "description";
+  // A chat's or a text's link went to no address, so its question names where it was given instead.
+  const dialogDescription = asking?.action === "turnLinkOff" && asking.delivery.status === "shared" ? (asking.delivery.channel === "text" ? "descriptionText" : "descriptionChat") : "description";
 
   return (
     <PageSurface title={title}>
       <div className="flex w-full flex-col gap-6">
         <PackagesNav current="sent" />
-        {retentionDays === undefined ? null : <p className="max-w-3xl text-sm text-muted-foreground">{t("sent.intro", { days: retentionDays })}</p>}
+        {retentionDays === undefined ? null : <p className="max-w-3xl text-sm text-muted-foreground">{t(textReplies ? "sent.introWithTexts" : "sent.intro", { days: retentionDays })}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-sm text-muted-foreground" htmlFor={filterId}>{t("page.view")}</label>
           <NativeSelect className="w-60" id={filterId} onChange={(event) => setFilter(event.target.value as PackageSentFilter)} value={filter}>
             <NativeSelectOption value="all">{t("sent.filter.all")}</NativeSelectOption>
             <NativeSelectOption value="requested">{t("sent.filter.requested", { count: waiting })}</NativeSelectOption>
-            <NativeSelectOption value="shared">{t("sent.filter.shared")}</NativeSelectOption>
+            <NativeSelectOption value="shared">{t(textReplies ? "sent.filter.sharedWithTexts" : "sent.filter.shared")}</NativeSelectOption>
           </NativeSelect>
           <PackageSentExportButton businessId={business.businessId} className="ml-auto" disabled={log.isPending || rows.length === 0} filter={filter} timeZone={business.timezone} />
         </div>
@@ -101,7 +103,7 @@ export function LivePackageSentSurface() {
           <SentTable
             busyId={act.isPending ? act.variables?.delivery.id ?? null : null}
             canAct={canAct}
-            empty={t(filter === "requested" ? "sent.emptyRequests" : filter === "shared" ? "sent.emptyLinks" : "sent.empty")}
+            empty={t(filter === "requested" ? "sent.emptyRequests" : filter === "shared" ? (textReplies ? "sent.emptyLinksWithTexts" : "sent.emptyLinks") : "sent.empty")}
             onAction={(delivery, action) => {
               if (action === "send") setSending({ request: delivery, open: true });
               else setAsking({ delivery, action, open: true });
@@ -181,7 +183,7 @@ function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TablePro
               </TableCell>
               <TableCell className="max-w-0">
                 <div className="flex min-w-0 flex-col">
-                  {row.recipientEmail ? <span className="ph-mask truncate text-sm" title={row.recipientEmail}>{row.recipientEmail}</span> : <span className="truncate text-sm text-muted-foreground">{t(row.status === "shared" ? "sent.linkInChat" : "sent.noAddress")}</span>}
+                  {row.recipientEmail ? <span className="ph-mask truncate text-sm" title={row.recipientEmail}>{row.recipientEmail}</span> : <span className="truncate text-sm text-muted-foreground">{t(row.status !== "shared" ? "sent.noAddress" : row.channel === "text" ? "sent.linkInText" : "sent.linkInChat")}</span>}
                   {row.firstName ? <span className="ph-mask truncate text-sm text-muted-foreground">{row.firstName}</span> : null}
                   {row.status === "requested" && row.recipientEmail ? <span className="truncate text-xs text-muted-foreground">{t("sent.heardOnCall")}</span> : null}
                 </div>
@@ -216,8 +218,8 @@ function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TablePro
 /**
  * A request: send it, after checking the address, or dismiss it. An email:
  * send the package again, except a test, which goes again from the editor;
- * turn the link off while it still works. A chat's link: turn it off, as it
- * went to no address to send again.
+ * turn the link off while it still works. A chat's or a text's link: turn it
+ * off, as it went to no address to send again.
  */
 function SentRowMenu({ row, busy, onAction }: { row: PackageDelivery; busy: boolean; onAction: (action: RowAction) => void }) {
   const { t } = useTranslation("packages");

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, billingAccounts, billingCheckoutRequests, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, feedbackSubmissions, oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens, onboardingNumberClaimEvents, outboxMessages, phoneNumbers, productEvents, providerEvents, receptionistContextSnapshots, receptionistHours, receptionistLocations, receptionistProfiles, rlsContextStatement, services, storageObjects, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, billingAccounts, billingCheckoutRequests, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, feedbackSubmissions, messages, oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens, onboardingNumberClaimEvents, outboxMessages, phoneNumbers, productEvents, providerEvents, receptionistContextSnapshots, receptionistHours, receptionistLocations, receptionistProfiles, rlsContextStatement, services, storageObjects, textReplyReceptionists, textReplyRuns, textReplySettings, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
 import { deleteBusiness, isBusinessDeleted, recordDeletedBusinessPlanEnded } from "./businessDeletion";
 import { listUserBusinesses } from "./tenancy";
@@ -346,11 +346,22 @@ describe.skipIf(!client)("deleting a business", () => {
       await tx.insert(receptionistLocations).values({ businessId: studioId, receptionistId: store!.id, streetNumber: "100", streetName: "Sample Street", city: "Vancouver", countryCode: "CA" });
       await tx.insert(receptionistHours).values({ businessId: studioId, receptionistId: store!.id, dayOfWeek: 6, openMinutes: 600, closeMinutes: 840 });
       await tx.insert(receptionistContextSnapshots).values([frontDesk!.id, store!.id].map((receptionistId) => ({ businessId: studioId, receptionistId, version: "1", snapshot: {}, generatedAt: new Date() })));
+      // Its Answer texts setting, one receptionist's texts switched off, and a text the receptionist answered (migrations 0186, 0189).
+      await tx.insert(textReplySettings).values({ businessId: studioId, mode: "always", updatedByUserId: ownerId });
+      await tx.insert(textReplyReceptionists).values({ businessId: studioId, receptionistId: frontDesk!.id, answers: false, updatedByUserId: ownerId });
+      const [text] = await tx.insert(messages).values({ businessId: studioId, conversationId, direction: "inbound", channel: "sms", body: "Open Saturday?", status: "received" }).returning({ id: messages.id });
+      // A customer's picture, which Twilio keeps until asked to delete it, and one whose deletion the retention sweep had already queued.
+      const photoSid = `SM${randomUUID().replaceAll("-", "")}`;
+      const mediaSid = () => `ME${randomUUID().replaceAll("-", "")}`;
+      const [first, second] = [mediaSid(), mediaSid()];
+      const [photo] = await tx.insert(messages).values({ businessId: studioId, conversationId, direction: "inbound", channel: "sms", body: "", media: [{ sid: first, contentType: "image/jpeg" }, { sid: second, contentType: "image/png" }], providerMessageId: photoSid, status: "received" }).returning({ id: messages.id });
+      await tx.insert(outboxMessages).values({ topic: "sms.deleteMedia", businessId: studioId, aggregateType: "message", aggregateId: randomUUID(), dedupeKey: `test:${randomUUID()}`, payload: { messageSid: "SMswept", mediaSids: ["ME9"] } });
+      await tx.insert(textReplyRuns).values({ businessId: studioId, conversationId, inboundMessageId: text!.id, receptionistId: store!.id, outcome: "answered", segments: 1 });
 
       expect(await remove(ownerId, studioId, "Studio")).toEqual({ releasedNumbers: 2, storedFiles: 2 });
       expect(await exists(studioId)).toBe(false);
 
-      for (const table of [businessMemberships, services, contacts, conversations, calls, phoneNumbers, storageObjects, providerEvents, productEvents, feedbackSubmissions, receptionistProfiles, receptionistLocations, receptionistHours, receptionistContextSnapshots]) {
+      for (const table of [businessMemberships, services, contacts, conversations, calls, phoneNumbers, storageObjects, providerEvents, productEvents, feedbackSubmissions, receptionistProfiles, receptionistLocations, receptionistHours, receptionistContextSnapshots, textReplySettings, textReplyReceptionists, textReplyRuns, messages]) {
         expect(await tx.select({ businessId: table.businessId }).from(table).where(eq(table.businessId, studioId))).toEqual([]);
       }
       // Its audit log stays under its ID, ending with who deleted it and what it was called.
@@ -375,6 +386,13 @@ describe.skipIf(!client)("deleting a business", () => {
         { topic: "privacy.deleteStoredObjects", businessId: null, payload: { businessId: studioId, objectKeys: expect.arrayContaining([recording, document]) } },
       ]));
       expect(jobs).toHaveLength(3);
+      // Twilio deletes its copy of what customers texted, though the texts are gone: the jobs hold the SIDs.
+      const media = await tx.select({ businessId: outboxMessages.businessId, aggregateId: outboxMessages.aggregateId, payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.topic, "sms.deleteMedia"), sql`${outboxMessages.payload}->>'messageSid' in (${photoSid}, 'SMswept')`));
+      expect(media).toEqual(expect.arrayContaining([
+        { businessId: null, aggregateId: photo!.id, payload: { messageSid: photoSid, mediaSids: [first, second] } },
+        { businessId: null, aggregateId: expect.any(String), payload: { messageSid: "SMswept", mediaSids: ["ME9"] } },
+      ]));
+      expect(media).toHaveLength(2);
 
       // People keep their accounts; whoever had Studio open moves to another business of theirs, or to none.
       const people = await tx.select({ id: users.id, activeBusinessId: users.activeBusinessId }).from(users).where(sql`${users.id} in (${ownerId}, ${adminId})`);

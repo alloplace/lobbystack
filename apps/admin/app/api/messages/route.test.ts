@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   findNewerWidgetChatInTransaction: vi.fn(),
   loadSmsReachInTransaction: vi.fn(),
   requestConversationTranslation: vi.fn(),
+  textRepliesOnInTransaction: vi.fn(),
   /** What the thread query returns, newest first as the database does. */
   rows: [] as Array<Record<string, unknown>>,
   /** The business's translation language, which its one-row query returns: Off unless a test sets one. */
@@ -57,7 +58,7 @@ vi.mock("@/lib/domain-context", () => ({ createDomainContext: () => ({ db: "app"
 vi.mock("@lobbystack/domain", async (importOriginal) => {
   const domain = await importOriginal<typeof import("@lobbystack/domain")>();
   // The list and thread queries live in the domain (AUDIT-014), so the real ones run here and these tests still read the SQL they build.
-  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation };
+  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation, textRepliesOnInTransaction: mocks.textRepliesOnInTransaction };
 });
 
 import { GET, PATCH, POST } from "./route";
@@ -79,6 +80,7 @@ beforeEach(() => {
   mocks.transaction = undefined;
   mocks.conditions = [];
   mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: true, to: "+14165550134", from: "+14375550100" });
+  mocks.textRepliesOnInTransaction.mockResolvedValue(false);
 });
 
 describe("POST /api/messages", () => {
@@ -228,7 +230,7 @@ describe("GET /api/messages?conversationId=", () => {
 
     const response = await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`));
 
-    expect(await response.json()).toEqual({ messages: [expect.objectContaining({ conversationStatus: "closed", translationPending: false })], newerConversationId, smsReplyHold: null, translation: { locale: null, requestable: false } });
+    expect(await response.json()).toEqual({ messages: [expect.objectContaining({ conversationStatus: "closed", translationPending: false })], newerConversationId, smsReplyHold: null, textReplies: false, translation: { locale: null, requestable: false } });
     expect(mocks.findNewerWidgetChatInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId, conversationId });
     expect(mocks.loadSmsReachInTransaction).not.toHaveBeenCalled();
   });
@@ -236,6 +238,8 @@ describe("GET /api/messages?conversationId=", () => {
   it("shows why a text never went out, and why a reply can't be texted now", async () => {
     const voice = { channel: "voice", conversationStatus: "closed", visitorName: null, contactPhone: "+14165550134" };
     mocks.rows = [
+      row({ ...voice, id: "m5", messageChannel: "sms", direction: "outbound", status: "undelivered", providerStatus: "undelivered:30003", body: "See you then." }),
+      row({ ...voice, id: "m4", messageChannel: "sms", direction: "outbound", status: "undelivered", providerStatus: "undelivered:30007", body: "Book at maple.example/book" }),
       row({ ...voice, id: "m3", messageChannel: "sms", direction: "outbound", status: "failed", providerStatus: "failed", body: "Are you free at 4?" }),
       row({ ...voice, id: "m2", messageChannel: "sms", direction: "outbound", status: "failed", providerStatus: "held:opted_out", body: "We can see you Friday at 3." }),
       row({ ...voice, id: "m1", messageChannel: "dashboard", body: "Please call me back about Friday." }),
@@ -250,6 +254,9 @@ describe("GET /api/messages?conversationId=", () => {
       { id: "m2", status: "failed", failureReason: "opted_out" },
       // The carrier failed this one: its status is all there is to say.
       { id: "m3", status: "failed", failureReason: null },
+      // A carrier filtered this one (Twilio's 30007); the other one's phone was off.
+      { id: "m4", status: "undelivered", failureReason: "filtered" },
+      { id: "m5", status: "undelivered", failureReason: null },
     ]);
     expect(body.messages[1]).not.toHaveProperty("providerStatus");
     expect(body.smsReplyHold).toBe("opted_out");
@@ -276,6 +283,50 @@ describe("GET /api/messages?conversationId=", () => {
     const late = await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json() as { messages: Array<Record<string, unknown>>; translation: unknown };
     expect(late.messages.map(({ id, translationPending }) => ({ id, translationPending }))).toEqual([{ id: "m1", translationPending: false }, { id: "m2", translationPending: false }]);
     expect(late.translation).toEqual({ locale: "en", requestable: true });
+  });
+
+  it("says whether the receptionist answers a text conversation now, and which messages it wrote", async () => {
+    const text = { channel: "sms", messageChannel: "sms", visitorName: null, contactPhone: "+14165550134" };
+    mocks.rows = [
+      row({ ...text, id: "m2", direction: "outbound", status: "sent", aiGenerated: true, body: "Maple Dental's AI assistant: Yes, Saturday 9 to 1." }),
+      row({ ...text, id: "m1", aiGenerated: false, body: "Are you open Saturday?" }),
+    ];
+    mocks.textRepliesOnInTransaction.mockResolvedValue(true);
+
+    const body = await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json() as { messages: Array<Record<string, unknown>>; textReplies: boolean };
+
+    expect(body.textReplies).toBe(true);
+    expect(body.messages.map(({ id, aiGenerated }) => ({ id, aiGenerated }))).toEqual([{ id: "m1", aiGenerated: false }, { id: "m2", aiGenerated: true }]);
+    // The conversation's own receptionist can be switched off, so the check names the conversation.
+    expect(mocks.textRepliesOnInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId, conversationId });
+
+    // A website chat, or a call's texts, never reads the setting: the receptionist answers only text conversations.
+    mocks.textRepliesOnInTransaction.mockClear();
+    for (const thread of [row({}), row({ channel: "voice", messageChannel: "sms" })]) {
+      mocks.rows = [thread];
+      expect(await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json()).toMatchObject({ textReplies: false });
+    }
+    expect(mocks.textRepliesOnInTransaction).not.toHaveBeenCalled();
+  });
+
+  it("names the type of each picture or file a text came with, never where Twilio keeps it, and none once the text's content expired", async () => {
+    const text = { channel: "sms", messageChannel: "sms", visitorName: null, contactPhone: "+14165550134" };
+    const photo = `ME${"c3".repeat(16)}`;
+    mocks.rows = [
+      row({ ...text, id: "m3", body: "[content expired]", media: [{ sid: `ME${"e5".repeat(16)}`, contentType: "image/png" }], contentExpiresAt: new Date(Date.now() - 1_000) }),
+      row({ ...text, id: "m2", body: "", media: [{ sid: photo, contentType: "image/jpeg" }, { sid: `ME${"d4".repeat(16)}`, contentType: "video/mp4" }], contentExpiresAt: null }),
+      row({ ...text, id: "m1", body: "Is this the right door?", media: null, contentExpiresAt: null }),
+    ];
+
+    const response = await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`));
+    const body = await response.json() as { messages: Array<Record<string, unknown>> };
+
+    expect(body.messages.map(({ id, media }) => ({ id, media }))).toEqual([
+      { id: "m1", media: [] },
+      { id: "m2", media: [{ contentType: "image/jpeg" }, { contentType: "video/mp4" }] },
+      { id: "m3", media: [] },
+    ]);
+    expect(JSON.stringify(body)).not.toContain(photo);
   });
 
   it("looks for no newer chat while a chat is open, or for a conversation that isn't a website chat", async () => {

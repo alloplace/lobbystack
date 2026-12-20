@@ -19,7 +19,9 @@ Los webhooks envían un `POST` HTTPS a su URL cuando ocurre algo en un negocio, 
 | `contact.created` | Aparece un nuevo contacto, desde una llamada, un SMS, una reserva, el widget del sitio web o la API. | Contacto | `contacts:read` |
 | `survey_response.completed` | Termina la conversación de una encuesta, tanto si la persona respondió a todas las preguntas como si se detuvo a mitad o se negó. | Respuesta a una encuesta | `surveys:read` |
 | `survey_response.cohort_assigned` | Una respuesta a una encuesta entra en una cohorte cuando termina. Recibe un evento por cada cohorte. | Respuesta a una encuesta, con `cohort` | `surveys:read` |
-| `info_package.sent` | Sale el correo de un paquete de información, tanto si la recepcionista de IA lo envió durante una llamada o un chat como si lo envió su equipo o la API. | Correo de paquete | `packages:read` |
+| `info_package.sent` | Sale el correo de un paquete de información, tanto si la recepcionista de IA lo envió durante una llamada, un chat o una conversación por SMS como si lo envió su equipo o la API. | Correo de paquete | `packages:read` |
+| `text.received` | Un cliente envía un SMS al número de su negocio, incluidos `STOP` y `HELP`. | SMS | `texts:read` |
+| `text.sent` | Sale un SMS a un cliente, escrito por la recepcionista o por su equipo, o una respuesta fija. | SMS | `texts:read` |
 
 `data` tiene la misma forma que el recurso de la API correspondiente. Por ejemplo, `GET /appointments` devuelve los objetos que incluye un evento `appointment.booked`, así que un endpoint de lista también sirve como datos de ejemplo.
 
@@ -36,6 +38,14 @@ La respuesta de una llamada telefónica termina una sola vez. La de un chat del 
 ### Eventos de correo de paquete
 
 `info_package.sent` incluye el correo tal como lo devuelve `GET /package-emails/{email_id}`, con `data.status` en `sent`. LobbyStack lo envía una sola vez por correo, cuando el servicio de correo lo acepta, y nunca para un correo de prueba que su equipo se envía a sí mismo. Que el correo luego llegue, rebote o se marque como spam cambia `data.status` a `delivered`, `bounced` o `complained` sin otro evento, así que vuelva a leer el correo con `GET /package-emails/{email_id}` cuando necesite saberlo. `data.request` dice quién lo quiso: `asked` y `accepted_offer` para una persona que llamó o escribió, `team` para su equipo y la API.
+
+### Eventos de SMS
+
+`text.received` y `text.sent` incluyen el SMS tal como lo devuelve `GET /texts/{text_id}`. `data.direction` es `inbound` para el SMS de un cliente y `outbound` para uno que se le envía, y `data.sent_by` dice quién lo escribió: `customer`, `receptionist` para una respuesta que escribió la recepcionista de IA, `team` para alguien de su equipo, o `automatic` para una respuesta fija, como la de `STOP` o `HELP`.
+
+LobbyStack envía `text.received` una sola vez por SMS, aunque Twilio lo notifique dos veces. Envía `text.sent` una sola vez por SMS, cuando Twilio lo acepta, así que `data.status` suele ser `sent`. Que el SMS luego llegue o no al teléfono cambia `data.status` a `delivered` o `undelivered` sin otro evento, así que vuelva a leer el SMS con `GET /texts/{text_id}` cuando necesite saberlo. Un SMS que nunca salió, como uno a un contacto que respondió `STOP`, no envía ningún evento. Las confirmaciones y los recordatorios de citas no forman parte de una conversación, así que no envían `text.sent`.
+
+`texts:read` es un permiso propio: una clave creada antes de que LobbyStack tuviera eventos de SMS no lo tiene, aunque se haya creado con todos los permisos, así que cree una clave nueva para suscribirse a ellos.
 
 ## Agregue un endpoint
 

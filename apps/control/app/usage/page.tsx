@@ -65,6 +65,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Search
                   <th className="num">Bookings</th>
                   <th className="num">Billed voice min</th>
                   <th className="num">Alert texts</th>
+                  <th className="num">AI replies</th>
                   <th className="num">Transfers</th>
                   <th className="num">Chat units</th>
                   <th className="num">Overage</th>
@@ -85,6 +86,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Search
                     <td className="num">{count(row.bookings)}</td>
                     <td className="num">{row.voice_seconds_used === null ? "-" : minutes(row.voice_seconds_used / 60)}</td>
                     <td className="num">{count(row.alert_sms_segments_used)}</td>
+                    <td className="num">{count(row.ai_sms_segments_used)}</td>
                     <td className="num">{count(row.outbound_call_attempts_used)}</td>
                     <td className="num">{count(row.chat_ai_tokens_used)}</td>
                     <td className="num">{row.overage_spend_cents === null ? "-" : money(row.overage_spend_cents, "USD")}</td>
@@ -98,8 +100,9 @@ export default async function UsagePage({ searchParams }: { searchParams: Search
           <Empty>No business did anything in {monthName(month)}.</Empty>
         )}
         <p className="note">
-          Billed voice minutes, alert texts, transfers and chat units are what billing counted against each plan; a dash means billing kept no count that month. Stopped means a plan&apos;s
-          limit ran out and something was turned away.
+          Billed voice minutes, alert texts, transfers and chat units are what billing counted against each plan; a dash means billing kept no count that month. AI replies are the
+          SMS segments of the receptionist&apos;s replies to texts, which stop at the plan&apos;s allowance and are never billed past it. Stopped means a plan&apos;s limit ran out and
+          something was turned away, or the receptionist stopped answering texts.
         </p>
       </Panel>
     </>

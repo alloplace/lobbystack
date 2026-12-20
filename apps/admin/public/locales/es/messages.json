@@ -7,6 +7,11 @@
     "emptyPreview": "Aún no hay mensajes.",
     "attachmentPreviewPhoto": "Adjunto: foto",
     "attachmentPreviewDocument": "Adjunto: documento",
+    "media": {
+      "picture": "Foto {{number}} enviada por SMS",
+      "file": "Descargar el archivo {{number}}",
+      "unavailable": "Esta foto no se puede mostrar aquí."
+    },
     "loadMore": "Cargar más",
     "selectConversation": "Seleccione una conversación para ver los mensajes.",
     "noChannel": "No hay ningún canal de contacto guardado.",
@@ -31,6 +36,7 @@
     "handoffPausedStatusWithoutTime": "La IA se pausó para este usuario.",
     "handoffPausedStatusFallback": "La IA está en pausa en esta conversación.",
     "automationUpdateFailed": "No se pudo actualizar el estado de la atención humana.",
+    "aiWritten": "Recepcionista IA",
     "filterAll": "Todos",
     "filterWeb": "Web",
     "filterSms": "SMS",
@@ -38,7 +44,10 @@
     "takeOver": "Tomar el control",
     "waitingBadge": "Pide una persona",
     "waitingTitle": "Visitante esperando",
+    "textWaitingTitle": "Cliente esperando",
     "waitingDescription": "Este visitante pidió hablar con una persona. Responda o pulse Unirse al chat en 3 minutos; si no, la recepcionista retoma el chat y ofrece devolver la llamada.",
+    "textWaitingDescription": "Este cliente pidió por SMS hablar con una persona. La recepcionista no le volverá a responder hasta que alguien de su equipo le escriba o pulse Reanudar IA.",
+    "textTeamDescription": "Su equipo tiene esta conversación. La recepcionista vuelve a responder cuando alguien pulsa Reanudar IA, o cuando el cliente escribe después de 12 horas sin mensajes de su equipo aquí.",
     "joinChat": "Unirse al chat",
     "closedBadge": "Cerrado",
     "closedDescription": "Este chat está cerrado, así que el visitante no verá una respuesta aquí.",
@@ -66,7 +75,8 @@
       "noSender": "Su negocio no tiene ningún número que pueda enviar SMS.",
       "rejected": "Este número no puede recibir SMS.",
       "regionBlocked": "El número de su negocio no tiene permiso para enviar SMS a este país.",
-      "unsent": "No se pudo enviar el SMS."
+      "unsent": "No se pudo enviar el SMS.",
+      "filtered": "Un operador móvil filtró este SMS, así que no llegó al contacto."
     },
     "archive": {
       "action": "Archivar",

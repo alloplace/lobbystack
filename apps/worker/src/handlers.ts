@@ -73,7 +73,7 @@ export type WorkerDependencies = {
   domain: DomainContext;
   storage?: RuntimeStorageProvider;
   email?: Pick<SmtpEmailProvider, "sendTemplate">;
-  twilio?: Pick<TwilioProvider, "sendSms"> & Partial<Pick<TwilioProvider, "getMessagePricing" | "getCallPricing" | "findTrunkCall" | "releasePhoneNumber" | "verifyPhone" | "findOwnedPhoneNumber" | "purchasePhoneNumber" | "addNumberToSipTrunk">>;
+  twilio?: Pick<TwilioProvider, "sendSms"> & Partial<Pick<TwilioProvider, "getMessagePricing" | "getCallPricing" | "findTrunkCall" | "releasePhoneNumber" | "verifyPhone" | "findOwnedPhoneNumber" | "purchasePhoneNumber" | "addNumberToSipTrunk" | "fetchMessageMedia" | "deleteMessageMedia">>;
   twilioAlerts?: Pick<TwilioProvider, "sendSms"> & { from: string };
   /** The deployment's billing provider (ADR 0010), from createBillingProvider. Without it, billing jobs wait or report the provider unavailable. */
   billing?: BillingProvider;
@@ -881,7 +881,7 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
       if (result.finalized && summarized) await saveCallSummaryFindings(dependencies, { businessId, callId, findings: summarized });
       return { status: result.finalized ? "completed" : "skipped", entityId: result.sessionId ?? callId };
     }
-    case "conversation.translate": case "survey.fill": case "survey.sortCohorts": case "package.send":
+    case "conversation.translate": case "survey.fill": case "survey.sortCohorts": case "package.send": case "sms.answer": case "sms.deleteMedia":
       return await jobModules[job.type](dependencies, job, execution);
     case "conversation.expireTeamRequest": {
       // A website visitor asked for a person: hand the chat back to the receptionist if nobody joined.

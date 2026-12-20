@@ -179,7 +179,8 @@ describe.skipIf(!client)("billing storage that names its provider (migrations 01
       await tx.execute(sql`insert into public.billing_prices (plan, period, currency, cents, provider_ref) values (${code}, 'monthly', 'cad', 5000, ${product})`);
       expect(await rows(tx, sql`select provider_disc, provider_ref from public.billing_offers where code = ${code}`)).toEqual([{ provider_disc: disc, provider_ref: product }]);
       const [result] = await rows(tx, sql`select pg_get_function_result('app.billing_code_offers(text)'::regprocedure) as result`);
-      expect(String(result!.result)).toMatch(/per_month integer, receptionists smallint, provider_disc text, provider_ref text\)$/);
+      // 0187 made it again with the AI reply columns last.
+      expect(String(result!.result)).toMatch(/per_month integer, receptionists smallint, provider_disc text, provider_ref text, ai_sms_seg integer, ai_sms_rate integer\)$/);
       expect(String(result!.result)).not.toMatch(/polar/);
     });
   });

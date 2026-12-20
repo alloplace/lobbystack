@@ -8,6 +8,13 @@
       "certification": ["scripts/replacement-sms-consent-check.ts"]
     },
     {
+      "id": "sms.ai_replies",
+      "status": "required",
+      "implementation": ["packages/db/migrations/0186_text_replies.sql", "packages/db/migrations/0189_text_reply_receptionists.sql", "packages/db/migrations/0190_text_reply_deployment_count.sql", "packages/domain/src/server/sms.ts", "packages/domain/src/server/textReplies/prepare.ts", "packages/domain/src/server/textReplies/decide.ts", "packages/domain/src/server/textReplies/job.ts", "packages/domain/src/server/textReplies/history.ts", "packages/domain/src/server/textReplies/handOff.ts", "packages/agent-core/src/textReplies.ts", "packages/agent-core/src/textReplyWriter.ts", "packages/agent-core/src/textTools.ts", "apps/worker/src/textReplies.ts"],
+      "tests": ["packages/domain/src/server/textReplies/decide.test.ts", "packages/domain/src/server/textReplies/history.test.ts", "packages/domain/src/server/textReplies/job.integration.test.ts", "packages/agent-core/src/textReplies.test.ts", "packages/agent-core/src/textReplyWriter.test.ts", "apps/worker/src/textReplies.test.ts"],
+      "certification": ["scripts/replacement-text-replies-check.ts"]
+    },
+    {
       "id": "billing.non_ai_usage_and_caps",
       "status": "required",
       "implementation": ["packages/domain/src/server/usage.ts", "packages/domain/src/server/billing.ts", "apps/admin/app/api/billing/route.ts"],
@@ -29,10 +36,10 @@
       "certification": ["scripts/replacement-appointment-audit-check.ts"]
     },
     {
-      "id": "unit_economics.non_sms_ai",
+      "id": "unit_economics.ai",
       "status": "required",
-      "implementation": ["packages/domain/src/server/unitEconomics.ts"],
-      "tests": ["scripts/replacement-unit-economics-check.ts"],
+      "implementation": ["packages/domain/src/server/unitEconomics.ts", "packages/domain/src/server/productEvents.ts", "packages/domain/src/server/sms.ts"],
+      "tests": ["scripts/replacement-unit-economics-check.ts", "packages/domain/src/server/textReplies/job.integration.test.ts"],
       "certification": ["scripts/replacement-unit-economics-check.ts"]
     },
     {
@@ -44,9 +51,10 @@
     },
     {
       "id": "billing.ai_sms",
-      "status": "excluded",
-      "reason": "AI-generated SMS and AI-SMS add-on billing or metering are intentionally excluded.",
-      "forbiddenPatterns": ["ai_sms", "sms_ai", "sms.processInbound", "sms.reply"]
+      "status": "required",
+      "implementation": ["packages/db/migrations/0187_ai_text_reply_allowances.sql", "packages/domain/src/server/usageTerms.ts", "packages/domain/src/server/usage.ts", "packages/domain/src/server/billingPacks.ts", "packages/domain/src/server/billingPlans.ts", "packages/domain/src/server/billingCatalog.ts", "packages/domain/src/server/textReplies/usage.ts", "packages/db/migrations/0188_text_reply_runs_reply_index.sql", "packages/domain/src/server/textReplies/job.ts", "packages/domain/src/server/sms.ts", "apps/worker/src/textReplies.ts"],
+      "tests": ["packages/domain/src/server/usageTerms.test.ts", "packages/domain/src/server/textReplies/usage.integration.test.ts", "packages/domain/src/server/textReplies/job.integration.test.ts", "apps/worker/src/textReplies.test.ts", "packages/shared/src/billingProfile.test.ts"],
+      "certification": ["scripts/replacement-ai-sms-check.ts"]
     },
     {
       "id": "compliance.twilio_a2p",

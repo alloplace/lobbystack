@@ -14,17 +14,20 @@
     },
     "expires": "These links work until {{date}}.",
     "empty": "There's nothing to download here right now. Reply to the email to ask for the documents again.",
-    "emptyChat": "There's nothing to download here right now. Ask for the documents again in the website chat."
+    "emptyChat": "There's nothing to download here right now. Ask for the documents again in the website chat.",
+    "emptyText": "There's nothing to download here right now. Reply to the text to ask for the documents again."
   },
   "off": {
     "title": "This link is turned off",
     "body": "The sender turned this link off. Reply to their email if you still need the documents.",
-    "bodyChat": "The sender turned this link off. Ask in their website chat if you still need the documents."
+    "bodyChat": "The sender turned this link off. Ask in their website chat if you still need the documents.",
+    "bodyText": "The sender turned this link off. Reply to their text if you still need the documents."
   },
   "expired": {
     "title": "This link has expired",
     "body": "Links to documents work for a limited time. Reply to the email to ask for them again.",
-    "bodyChat": "Links to documents work for a limited time. Ask for them again in the website chat."
+    "bodyChat": "Links to documents work for a limited time. Ask for them again in the website chat.",
+    "bodyText": "Links to documents work for a limited time. Reply to the text to ask for them again."
   },
   "missing": {
     "title": "This link doesn't open anything",

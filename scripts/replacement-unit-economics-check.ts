@@ -22,13 +22,14 @@ async function main(): Promise<void> {
     await recordUnitEconomicsEvent({ db: worker.db }, { businessId, eventKey: "shared-provider-key", eventKind: "voice_provider", channel: "voice", costUsd: 0.08, occurredAt: new Date("2026-08-31T23:59:00Z"), quantity: 60, quantityUnit: "second", provider: "twilio" });
     await recordUnitEconomicsEvent({ db: worker.db }, { businessId, eventKey: "operator-alert", eventKind: "operator_notification_provider", channel: "sms", costUsd: 0.01, occurredAt: new Date("2026-08-15T00:00:00Z"), quantity: 1, quantityUnit: "segment", provider: "twilio" });
     await recordUnitEconomicsEvent({ db: worker.db }, { businessId, eventKey: "voice-ai", eventKind: "voice_ai", channel: "voice", costUsd: 0.03, occurredAt: new Date("2026-08-15T00:00:00Z") });
-    await recordUnitEconomicsEvent({ db: worker.db }, { businessId, eventKey: "excluded-sms-ai", eventKind: "sms_ai", channel: "sms", costUsd: 99, occurredAt: new Date("2026-08-15T00:00:00Z") });
+    // The receptionist's reply to a text, on develop/sms.
+    await recordUnitEconomicsEvent({ db: worker.db }, { businessId, eventKey: "text-reply-ai", eventKind: "sms_ai", channel: "sms", costUsd: 0.02, occurredAt: new Date("2026-08-15T00:00:00Z"), operation: "text.reply" });
     await recordUnitEconomicsEvent({ db: worker.db }, { businessId, eventKey: "next-month", eventKind: "voice_provider", channel: "voice", costUsd: 10, occurredAt: new Date("2026-09-01T00:00:00Z") });
 
     await refreshUnitEconomicsMonth({ db: worker.db }, { businessId, monthKey: month });
     let rollup = (await migrator.db.select().from(unitEconomicsRollups).where(and(eq(unitEconomicsRollups.businessId, businessId), eq(unitEconomicsRollups.monthKey, month))).limit(1))[0];
     assert(rollup?.providerCostUsd === 0.09, "Final provider pricing or operator alert cost was not rolled up.");
-    assert(rollup.aiCostUsd === 0.03 && rollup.totalCostUsd === 0.12, "AI SMS was included or non-SMS AI cost was omitted.");
+    assert(rollup.aiCostUsd === 0.05 && rollup.totalCostUsd === 0.14, "The AI cost of calls or of replies to texts was left out.");
     assert(rollup.voiceMinutes === 1 && rollup.alertSmsCostUsd === 0.01, "Unit quantities were not rolled up correctly.");
     const providerRows = await migrator.db.select().from(unitEconomicsEvents).where(and(eq(unitEconomicsEvents.businessId, businessId), eq(unitEconomicsEvents.eventKey, "shared-provider-key")));
     assert(providerRows.length === 1 && providerRows[0]?.provider === "twilio" && providerRows[0].costUsd === 0.08, "Final pricing did not replace the estimate idempotently.");
@@ -40,7 +41,7 @@ async function main(): Promise<void> {
 
     const leaked = await withBusinessTransaction(worker.db, { businessId, actorType: "worker" }, async (tx) => await tx.select({ id: unitEconomicsEvents.id }).from(unitEconomicsEvents).where(eq(unitEconomicsEvents.businessId, foreignBusinessId)));
     assert(leaked.length === 0, "Unit economics RLS exposed a foreign tenant.");
-    console.log(JSON.stringify({ estimatesReplaced: true, repeatedCallbacksIdempotent: true, aiSmsExcluded: true, operatorAlertsIncluded: true, lateBackfillsRecomputed: true, monthBoundariesPreserved: true, rlsIsolated: true }));
+    console.log(JSON.stringify({ estimatesReplaced: true, repeatedCallbacksIdempotent: true, aiOnCallsAndTextsIncluded: true, operatorAlertsIncluded: true, lateBackfillsRecomputed: true, monthBoundariesPreserved: true, rlsIsolated: true }));
   } finally {
     await migrator.db.delete(businesses).where(eq(businesses.id, businessId)).catch(() => undefined);
     await migrator.db.delete(businesses).where(eq(businesses.id, foreignBusinessId)).catch(() => undefined);

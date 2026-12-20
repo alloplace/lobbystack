@@ -14,17 +14,20 @@
     },
     "expires": "Ces liens fonctionnent jusqu'au {{date}}.",
     "empty": "Il n'y a rien à télécharger pour l'instant. Répondez au courriel pour redemander les documents.",
-    "emptyChat": "Il n'y a rien à télécharger pour l'instant. Redemandez les documents dans le chat du site."
+    "emptyChat": "Il n'y a rien à télécharger pour l'instant. Redemandez les documents dans le chat du site.",
+    "emptyText": "Il n'y a rien à télécharger pour l'instant. Répondez au texto pour redemander les documents."
   },
   "off": {
     "title": "Ce lien est désactivé",
     "body": "L'expéditeur a désactivé ce lien. Répondez à son courriel si vous avez encore besoin des documents.",
-    "bodyChat": "L'expéditeur a désactivé ce lien. Demandez dans le chat de son site si vous avez encore besoin des documents."
+    "bodyChat": "L'expéditeur a désactivé ce lien. Demandez dans le chat de son site si vous avez encore besoin des documents.",
+    "bodyText": "L'expéditeur a désactivé ce lien. Répondez à son texto si vous avez encore besoin des documents."
   },
   "expired": {
     "title": "Ce lien a expiré",
     "body": "Les liens vers des documents fonctionnent pendant une durée limitée. Répondez au courriel pour les redemander.",
-    "bodyChat": "Les liens vers des documents fonctionnent pendant une durée limitée. Redemandez-les dans le chat du site."
+    "bodyChat": "Les liens vers des documents fonctionnent pendant une durée limitée. Redemandez-les dans le chat du site.",
+    "bodyText": "Les liens vers des documents fonctionnent pendant une durée limitée. Répondez au texto pour les redemander."
   },
   "missing": {
     "title": "Ce lien n'ouvre rien",

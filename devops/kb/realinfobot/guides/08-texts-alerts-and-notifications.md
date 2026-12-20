@@ -22,9 +22,19 @@ The same inbox holds website chats and messages the assistant took on calls, suc
 
 ## What do STOP, START and HELP do?
 
-A person who texts STOP gets no more texts from your business until they text START. A text that is only UNSUBSCRIBE, END, QUIT, CANCEL or STOPALL works like STOP, and one that is only UNSTOP or SUBSCRIBE works like START. So someone who texts just the word Cancel also stops getting texts. A person who texts HELP or START gets a standard automatic reply, which shows in the thread.
+A person who texts STOP gets no more texts from your business until they text START. A text that is only UNSUBSCRIBE, END, QUIT, CANCEL, REVOKE, OPT OUT, STOPALL or ARRÊT, the French STOP, works like STOP, and one that is only UNSTOP or SUBSCRIBE works like START. So someone who texts just the word Cancel also stops getting texts. A person who texts HELP or START gets a standard automatic reply, which shows in the thread. AIDE, the French HELP, gets the help reply in French, and ARRÊT gets one reply in French saying no more texts will come. Opt out written as two words gets one reply in English saying the same.
 
-Also asked as: a buyer replied STOP, unsubscribe from texts, opt out of texts, opt back in.
+Also asked as: a buyer replied STOP, unsubscribe from texts, opt out of texts, opt back in, ARRÊT, AIDE, French STOP.
+
+## Why do appointment texts end with our address and phone number?
+
+Canada's anti-spam law asks every commercial text, appointment confirmations and reminders included, to say who sent it and how to reach them. So each appointment text ends with your business's mailing address and a way to reach you, before the line about STOP and HELP, for example: "123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100."
+
+- The address is the mailing address in the sending settings on the **Autoresponders** screen, where you have it, or else the address on the **Public profile** screen in **Settings**, even while your page isn't published. To show a post office box instead of your street address, save it in the Autoresponders sending settings.
+- The phone is your RealInfoBot number. Without one, the text gives the public email on your public page, or else your website.
+- With none of these, the text goes out without that part. Add your address on the **Public profile** screen so buyers know who texted them.
+
+Also asked as: address in reminder texts, CASL, anti-spam law, why is my address in the text, change the address in texts, PO box.
 
 ## How do I get alerts about new inquiries?
 
@@ -56,5 +66,5 @@ It says "Unavailable. This workspace has no alert SMS sender." when the business
 - Check that **Email** or **SMS** is on under **Channels** on the **Notifications** tab, and that the alert is ticked in that column.
 - Alert emails go to the address you sign in with, shown on the **Account** screen. Look in that inbox and its spam folder.
 - Your choices apply only to the business you have open, so check them in each business.
-- For texts, check that you confirmed your mobile number and haven't replied STOP to an alert.
+- For texts, check that you confirmed your mobile number and haven't replied STOP, or another stop word such as ARRÊT, to an alert. That turns your alert texts off: turn **SMS** back on on the Notifications screen, and after STOP also text START to the number the alerts come from. START alone doesn't turn them back on.
 - Check the **Usage** tab: alert texts stop when their allowance runs out.

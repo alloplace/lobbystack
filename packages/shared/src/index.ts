@@ -17,6 +17,8 @@ export * from "./receptionists";
 export * from "./externalLinks";
 export * from "./surveys";
 export * from "./infoPackages";
+export * from "./textReplies";
+export * from "./textMedia";
 export { csvCell, csvDocument, type CsvCell } from "./csv";
 export * from "./branding";
 export * from "./brandLinks";
@@ -544,7 +546,7 @@ export * from "./receptionistLocations";
 export * from "./businessDetails";
 
 export { OPERATOR_SMS_ACCEPTED_DISCLOSURE_VERSIONS, OPERATOR_SMS_DISCLOSURE_TEMPLATE, OPERATOR_SMS_DISCLOSURE_VERSION, operatorSmsDisclosureText } from "./operatorSmsConsent";
-export { canTextNumber, failedSmsProviderStatus, permanentSmsErrorCode, smsErrorCode, smsFailureReason, type SmsFailure, type SmsFailureReason, type SmsHoldReason } from "./smsReach";
+export { CARRIER_FILTERED_ERROR_CODE, canTextNumber, deliveryProviderStatus, failedSmsProviderStatus, permanentSmsErrorCode, smsErrorCode, smsFailureReason, type SmsFailure, type SmsFailureReason, type SmsHoldReason } from "./smsReach";
 
 export { DASHBOARD_TEST_CALL_WIDGET_ID, PROSPECT_DEMO_WIDGET_ID } from "./testCall";
 export { withoutSoundTags } from "./transcript";

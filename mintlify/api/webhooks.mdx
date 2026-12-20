@@ -19,7 +19,9 @@ Webhooks send an HTTPS `POST` to your URL when something happens in a business, 
 | `contact.created` | A new contact appears, from a call, a text, a booking, the website widget or the API. | Contact | `contacts:read` |
 | `survey_response.completed` | A survey's conversation ends, whether the respondent answered every question, stopped part-way or declined. | Survey response | `surveys:read` |
 | `survey_response.cohort_assigned` | A survey response joins a cohort when it ends. You get one event for each cohort. | Survey response, with `cohort` | `surveys:read` |
-| `info_package.sent` | An info package's email goes out, whether the AI receptionist sent it during a call or chat, or your team or the API sent it. | Package email | `packages:read` |
+| `info_package.sent` | An info package's email goes out, whether the AI receptionist sent it during a call, a chat or a text conversation, or your team or the API sent it. | Package email | `packages:read` |
+| `text.received` | A customer texts your business number, `STOP` and `HELP` included. | Text | `texts:read` |
+| `text.sent` | A text to a customer goes out, written by the receptionist or your team, or a fixed reply. | Text | `texts:read` |
 
 `data` has the same shape as the matching API resource. For example, `GET /appointments` returns the objects an `appointment.booked` event carries, so a list endpoint doubles as sample data.
 
@@ -36,6 +38,14 @@ A phone call's response ends once. A website chat's response can end more than o
 ### Package email events
 
 `info_package.sent` carries the email as `GET /package-emails/{email_id}` returns it, with `data.status` set to `sent`. LobbyStack sends it once for each email, when the email service takes it, and never for a test email your team sends itself. Whether the email then arrived, bounced or was marked as spam changes `data.status` to `delivered`, `bounced` or `complained` without another event, so read the email again with `GET /package-emails/{email_id}` when you need to know. `data.request` says who wanted it: `asked` and `accepted_offer` for a caller or visitor, `team` for your team and the API.
+
+### Text events
+
+`text.received` and `text.sent` carry the text as `GET /texts/{text_id}` returns it. `data.direction` is `inbound` for a customer's text and `outbound` for a text to them, and `data.sent_by` says who wrote it: `customer`, `receptionist` for a reply the AI receptionist wrote, `team` for someone on your team, or `automatic` for a fixed reply, such as the one to `STOP` or `HELP`.
+
+LobbyStack sends `text.received` once for each text, even when Twilio reports it twice. It sends `text.sent` once for each text, when Twilio takes it, so `data.status` is usually `sent`. Whether the text then reached the phone changes `data.status` to `delivered` or `undelivered` without another event, so read the text again with `GET /texts/{text_id}` when you need to know. A text that never went out, such as one to a contact who texted `STOP`, sends no event. Appointment confirmations and reminders aren't part of a conversation, so they don't send `text.sent`.
+
+`texts:read` is a scope of its own: a key made before LobbyStack had text events doesn't have it, even one made with every scope, so make a new key to subscribe to them.
 
 ## Add an endpoint
 

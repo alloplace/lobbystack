@@ -22,6 +22,7 @@ export const apiKeyScopes = [
   "appointments:read",
   "appointments:write",
   "messages:read",
+  "texts:read",
   "knowledge:read",
   "knowledge:write",
   "surveys:read",
@@ -74,6 +75,8 @@ export const webhookEventTypes = [
   "survey_response.completed",
   "survey_response.cohort_assigned",
   "info_package.sent",
+  "text.received",
+  "text.sent",
 ] as const;
 export type WebhookEventType = (typeof webhookEventTypes)[number];
 
@@ -85,7 +88,7 @@ export function isWebhookEventType(value: unknown): value is WebhookEventType {
 }
 
 /** The v1 resource each webhook event carries in `data`. */
-export const webhookEventResource: Record<WebhookEventType, "call" | "appointment" | "message" | "contact" | "survey_response" | "package_email"> = {
+export const webhookEventResource: Record<WebhookEventType, "call" | "appointment" | "message" | "contact" | "survey_response" | "package_email" | "text"> = {
   "call.completed": "call",
   "appointment.booked": "appointment",
   "appointment.rescheduled": "appointment",
@@ -95,6 +98,8 @@ export const webhookEventResource: Record<WebhookEventType, "call" | "appointmen
   "survey_response.completed": "survey_response",
   "survey_response.cohort_assigned": "survey_response",
   "info_package.sent": "package_email",
+  "text.received": "text",
+  "text.sent": "text",
 };
 
 /** The read scope an API key needs to subscribe to each event, because the event carries that resource. */
@@ -108,6 +113,8 @@ export const webhookEventScope: Record<WebhookEventType, ApiKeyScope> = {
   "survey_response.completed": "surveys:read",
   "survey_response.cohort_assigned": "surveys:read",
   "info_package.sent": "packages:read",
+  "text.received": "texts:read",
+  "text.sent": "texts:read",
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

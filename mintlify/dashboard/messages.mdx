@@ -1,13 +1,13 @@
 ---
 title: "Manage customer conversations"
-description: "Review SMS and website chat conversations, send replies, and control AI handoff for website chat."
+description: "Review SMS and website chat conversations, send replies, and control AI handoff for website chat and texts."
 sidebarTitle: "Messages"
 contentType: "How-to"
 ---
 
-The **Messages** page combines SMS and website chat for the active business. Operators can review inbound and outbound messages, search conversations, send replies, and control AI handoff for website chat.
+The **Messages** page combines SMS and website chat for the active business. Operators can review inbound and outbound messages, search conversations, send replies, and control AI handoff for website chat, and for texts where your receptionist answers them.
 
-The AI doesn't reply to SMS. Texts sent to your business number wait here for a manual reply. Website chat is restricted and only appears for workspaces that already have widget keys.
+Unless your receptionist answers texts ([AI replies to texts](/integrations/sms#ai-replies-to-texts)), the AI doesn't reply to SMS, and texts sent to your business number wait here for a manual reply. Website chat is restricted and only appears for workspaces that already have widget keys.
 
 ![LobbyStack Messages page](/images/screenshots/messages.png)
 
@@ -20,7 +20,7 @@ The left panel shows conversations and their latest activity. Filter the list by
 Each item shows:
 
 - The contact, visitor, phone number, or email address.
-- The latest message preview.
+- The latest message preview, or **Attachment: Photo** for a text that is only a picture and **Attachment: Document** for one that is only another kind of file.
 - The latest activity: the time today, **Yesterday**, or the date.
 - A web chat marker when the conversation came from the widget.
 
@@ -28,7 +28,9 @@ Use search to find conversations by contact details or the latest message.
 
 ## Review a conversation
 
-Open a conversation to see its message timeline. The thread shows inbound customer messages, outbound AI or operator messages, and the time for each message, with its date when it's from an earlier day.
+Open a conversation to see its message timeline. The thread shows inbound customer messages, outbound AI or operator messages, and the time for each message, with its date when it's from an earlier day. The receptionist's replies are marked **AI receptionist**.
+
+A picture a customer texted shows above their words. Select it to open it full size in a new tab. Any other file they texted, such as a contact card or a video, shows as **Download file 1**, **Download file 2**, and so on. When a picture can't be loaded, the thread shows **This picture can't be shown here.** instead. Pictures and files are deleted when the text's words are cleared under your plan's retention.
 
 ## Send a reply
 
@@ -56,13 +58,21 @@ Website chat threads show their current automation state in the header. Click **
 
 While your team has a website chat, the AI doesn't answer it and the visitor sees that a team member will reply. If the visitor still has the chat open, your replies show up there right away. A full web address, starting with `https://`, shows there as a link the visitor can open in a new tab. A chat stays with your team, and under **Action required** on the home page, until someone clicks **Resume AI** or the chat closes. If nobody on your team has written in it or taken it over for 10 minutes, the receptionist answers the visitor's next message and has the chat again.
 
-SMS threads do not show the AI handoff control. Replies from this page are manual.
+Where your receptionist answers texts, SMS threads show the same controls. Click **Take over**, or send a text, and the receptionist stops answering that conversation. Click **Resume AI** to hand it back. The receptionist also has it again when the customer texts after 12 hours in which nobody on your team wrote in it or took it over. Turning **Answer texts** on keeps with your team each conversation your team texted in during the last 12 hours.
+
+Without AI replies to texts, SMS threads don't show the AI handoff control, and replies from this page are manual.
 
 ## Join a visitor who asks for a person
 
 When a widget key has [live chat with your team](/settings/widget#live-chat-with-your-team) on, a visitor who asks for a person waits for your team. The conversation shows **Wants a person** in the list and **Visitor waiting** in its header, and your team gets an alert.
 
 Reply, or click **Join chat**, within 3 minutes to take the chat. The visitor sees that you joined, with the first name on your profile. Click **Resume AI** to hand the chat back to the receptionist instead. If nobody joins in time, the receptionist takes the chat back and offers the visitor a callback.
+
+## Answer a customer who asks by text for a person
+
+Where your receptionist answers texts, a customer can ask it for a person. The receptionist tells them that someone from your team will text them back, and your team gets an alert. The conversation shows **Wants a person** in the list and **Customer waiting** in its header, and it's under **Action required** on the home page.
+
+The receptionist doesn't answer the customer again until someone from your team texts them or clicks **Resume AI**, however long that takes. Your text takes the conversation over, as **Take over** does.
 
 ## Closed website chats
 

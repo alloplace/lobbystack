@@ -25,9 +25,48 @@ Enregistrez votre numéro avant d'envoyer des textos à vos clients. Un numéro 
 
 Sur LobbyStack cloud, une entreprise qui n'a pas encore choisi de numéro envoie ses textos depuis un seul numéro sans frais qui appartient à LobbyStack : +1 844 656 2290. Twilio l'a vérifié pour les notifications de compte. LobbyStack recueille le consentement de chaque client et rédige chaque message, ce qui permet à ce numéro d'envoyer des textos pour toutes ces entreprises, et elles n'ont aucun numéro à enregistrer.
 
-Un numéro sans frais peut seulement envoyer des textos aux numéros des États-Unis et du Canada. Quand vos textos viennent d'un tel numéro, le réceptionniste IA ne propose pas de textos aux appelants qui ont un autre numéro.
+Un numéro sans frais peut seulement envoyer des textos aux numéros des États-Unis et du Canada. Quand vos textos viennent d'un tel numéro, la réceptionniste IA ne propose pas de textos aux appelants qui ont un autre numéro.
 
-Quand un client envoie un texto à votre numéro d'entreprise, LobbyStack enregistre le message dans **Messages** et alerte votre équipe. L'IA ne répond pas, mais votre équipe peut répondre depuis **Messages**. `STOP` et `HELP` reçoivent des réponses fixes. Le numéro sans frais partagé ne tient aucune conversation et répond seulement à `STOP`, `START` et `HELP`.
+Quand un client envoie un texto à votre numéro d'entreprise, LobbyStack enregistre le message dans **Messages** et alerte votre équipe, qui peut répondre depuis **Messages**. Là où votre réceptionniste répond aux textos, elle répond la première ([Réponses IA aux textos](#réponses-ia-aux-textos)). `STOP` et les autres mots de désabonnement arrêtent les textos de votre entreprise, et `HELP` et `START` reçoivent des réponses fixes. LobbyStack lit aussi `ARRÊT` et `AIDE`, le `STOP` et le `HELP` en français, et y répond en français. Le numéro sans frais partagé ne tient aucune conversation et répond seulement à ces mots.
+
+Pour garder vos textos dans vos propres outils, comme un CRM, abonnez un point de terminaison de webhook à `text.received` et à `text.sent` : chaque texto qu'un client envoie, et chaque texto envoyé à un client, peu importe qui l'a écrit ([événements de texto](/fr/api/webhooks#événements-de-texto)).
+
+## Réponses IA aux textos
+
+Votre réceptionniste peut répondre aux clients qui envoient un texto à votre numéro d'entreprise, comme elle répond sur le clavardage de votre site Web. Elle ne répond que si deux réglages sont activés : la variable `AI_TEXT_REPLIES_ENABLED` de votre déploiement ([variables d'environnement](/fr/self-hosting/environment-variables#réponses-ia-aux-textos)) et le réglage **Répondre aux SMS** de votre entreprise, dans **Agent** > **Paramètres IA** ([Répondre aux SMS](/fr/agent/ai-settings/overview#répondre-aux-sms)). Les deux restent désactivés tant que vous ne les activez pas.
+
+Chaque agent IA répond aux textos qui lui arrivent, sauf si quelqu'un a désactivé son réglage **Répondre à ses SMS** : votre équipe y répond alors, comme avec **Répondre aux SMS** désactivé.
+
+Un texto qui contient le code à la fin de l'adresse d'un lien de code QR, ou le **numéro MLS®** d'une annonce, va à l'agent IA de ce lien ou de cette annonce, même dans une conversation commencée avec un autre agent. Cet agent sait alors que le texto parle de lui : il ne demande pas de quelle annonce il s'agit. Tant que cet agent est en pause ou archivé, l'agent par défaut répond, comme pour son numéro de téléphone. Vos affiches avec un code QR peuvent inviter à ces textos : cochez **Inviter à texter** sur une affiche pour imprimer son code et votre numéro ([code QR](/fr/settings/qr-code#inviter-à-texter)). Votre page publique aussi : tant qu'un agent répond aux textos, sa page a un bouton **Envoyer un texto** qui commence le texto par son code ([profil public](/fr/settings/public-profile#ce-que-voient-les-visiteurs)).
+
+Elle répond seulement sur un numéro local canadien qui appartient à votre entreprise, et seulement aux textos envoyés depuis des téléphones canadiens. Les textos envoyés au numéro sans frais partagé, et ceux qui viennent d'un numéro hors du Canada, d'un numéro sans frais ou d'un code court, vont à votre équipe comme avant.
+
+Comment elle répond :
+
+- Environ 8 secondes après un texto, si bien que deux textos à la suite reçoivent une seule réponse.
+- En texte brut d'au plus 4 segments SMS, dans la langue du dernier texto du client. Sa première réponse dans une conversation précise qu'il s'agit de l'assistant IA de votre entreprise, et elle le redit chaque fois qu'on le lui demande.
+- En suivant vos règles, vos connaissances et les **Instructions SMS** de la réceptionniste. Elle n'envoie que les adresses Web que votre entreprise lui a données.
+- Elle prend des rendez-vous comme pendant un appel, et sa réponse confirme la réservation. Après une réservation dans votre propre calendrier, elle demande au client qui ne l'a jamais dit s'il veut des textos au sujet de ses rendez-vous, et enregistre sa réponse ([modèle de consentement](#clients-qui-prennent-rendez-vous)).
+- Elle ne modifie ou n'annule un rendez-vous que si le réglage **Vérification de l'appelant** est sur **Numéro de téléphone et détails du rendez-vous** ([modifications de rendez-vous](/fr/agent/ai-settings/appointment-changes)). Sinon, elle transmet la demande à votre équipe.
+- Là où votre déploiement offre les lots d'information, elle les remet par texto : un lot que le client demande arrive sous forme de lien de téléchargement à la fin de la réponse, ou par courriel s'il le demande, une fois que la réceptionniste lui a répété son adresse. Un lot dont l'option **Partager un lien de téléchargement dans le chat du site et par texto** est désactivée part par courriel seulement. La réceptionniste n'écrit jamais de lien elle-même : LobbyStack l'ajoute.
+
+Votre équipe garde la main :
+
+- **Prendre en charge** dans **Messages**, ou un texto de votre équipe, arrête les réponses dans cette conversation. La réceptionniste la reprend après **Réactiver l'IA**, ou quand le client écrit après 12 heures pendant lesquelles personne de votre équipe n'y a écrit ni ne l'a prise en charge ([Messages](/fr/dashboard/messages)).
+- Un client qui demande une personne reste avec votre équipe jusqu'à ce que quelqu'un lui écrive ou clique sur **Réactiver l'IA**, aussi longtemps qu'il le faut.
+- Un client qui demande dans ses propres mots qu'on cesse de lui écrire, par exemple « arrêtez de m'écrire », est désabonné comme s'il avait répondu `STOP`, et reçoit une seule confirmation, en anglais ou en français.
+- Chaque conversation reçoit au plus 20 réponses par heure et 50 par jour, et chaque entreprise 300 par jour. Votre déploiement envoie au plus 2 000 réponses par jour, toutes entreprises confondues, sauf si `AI_TEXT_REPLIES_PER_DAY` en fixe un autre nombre ([variables d'environnement](/fr/self-hosting/environment-variables#réponses-ia-aux-textos)). Une conversation où le client répond comme un autre robot passe à votre équipe.
+- Une image envoyée sans texte va à votre équipe, sauf si votre déploiement permet à la réceptionniste de regarder les images avec `AI_TEXT_REPLIES_PICTURES` ([variables d'environnement](/fr/self-hosting/environment-variables#réponses-ia-aux-textos)). Elle regarde alors jusqu'à 3 photos envoyées par le client depuis sa dernière réponse, pour l'aider dans ce qu'il demande, ne dit jamais qui est une personne sur une photo et ne répète jamais un numéro de carte, d'identité ou de santé qu'une photo montre. Un texto qu'elle ne peut traiter que plus de 10 minutes après son arrivée va aussi à votre équipe.
+
+Votre équipe reçoit l'alerte **Nouveau SMS** une fois par jour pour chaque conversation à laquelle la réceptionniste répond, et pour chaque texto qu'elle laisse à votre équipe, par exemple quand un client demande une personne. Une réponse qui échoue envoie l'alerte **Réponse IA à un SMS échouée** ([notifications](/fr/settings/notifications)). Si la réceptionniste avait déjà fait quelque chose pour le client, par exemple réserver un rendez-vous ou prendre un message, la conversation passe aussi à votre équipe. C'est aussi le cas d'une réponse qu'un opérateur mobile a filtrée comme possible pourriel et qui n'atteint jamais le client : **Messages** l'indique sous la réponse, et la conversation passe à votre équipe, sauf si quelqu'un de l'équipe l'a déjà. Si cela se reproduit, relisez les **Instructions SMS** à la recherche de liens ou de mots qui ressemblent à de la publicité.
+
+Les réponses ont leur propre allocation, distincte des SMS d'alerte : aucune avec Free, 150 segments SMS par mois avec Starter et 500 avec Pro. Une fois l'allocation épuisée, votre équipe répond aux nouveaux textos jusqu'à sa remise à zéro. Aucun forfait ne facture de réponses au-delà ([utilisation et limites](/fr/billing/usage)).
+
+Vos propres outils peuvent aussi consulter et changer **Répondre aux SMS**, et **Répondre à ses SMS** pour chaque agent IA : `GET` et `PATCH /text-reply-settings` dans l'API, `lobbystack text-replies` en [ligne de commande](/fr/api/cli#autres-commandes), et les [outils MCP](/fr/ai/mcp#outils) `get_text_reply_settings` et `update_text_reply_settings`. Ils ne fonctionnent que si `AI_TEXT_REPLIES_ENABLED` est activée et, comme **Paramètres IA**, n'activent pas les réponses sans un numéro local canadien qui appartient à votre entreprise.
+
+<Warning>
+  Avant d'activer les réponses, vérifiez l'enregistrement de chaque numéro canadien dans la console Twilio, et ajoutez à votre politique de confidentialité une ligne indiquant qu'un fournisseur d'IA répond aux textos. Avant de permettre à la réceptionniste de regarder les images, faites en sorte que cette ligne couvre aussi les images que les clients envoient.
+</Warning>
 
 ## Modèle de consentement
 
@@ -37,7 +76,7 @@ Les clients qui prennent rendez-vous et les opérateurs reçoivent leurs textos 
 
 ### Clients qui prennent rendez-vous
 
-Quand un client réserve par téléphone, le réceptionniste IA lui demande un consentement verbal aux SMS avant d'envoyer une confirmation ou un rappel de rendez-vous.
+Quand un client réserve par téléphone, la réceptionniste IA lui demande un consentement verbal aux SMS avant d'envoyer une confirmation ou un rappel de rendez-vous.
 
 Le message d'information est :
 
@@ -53,7 +92,13 @@ Quand un appelant annule un rendez-vous et n'a jamais répondu à la question, l
 
 Un appelant qui a déjà répondu ne se fait pas redemander : LobbyStack suit sa réponse précédente.
 
-LobbyStack enregistre le consentement seulement pendant un appel téléphonique, pour le numéro d'où le client appelle. Le clavardage du site Web et les appels depuis le navigateur ne proposent pas de textos, et une réponse donnée là n'est pas enregistrée.
+Là où votre réceptionniste répond aux textos, un client qui réserve par texto dans votre propre calendrier, et qui n'a jamais dit s'il veut des textos au sujet de ses rendez-vous, reçoit cette question à la fin de la réponse qui confirme la réservation, dans la langue de son texto :
+
+> Pouvons-nous vous envoyer des textos au sujet de vos rendez-vous, comme un rappel la veille ? Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide.
+
+LobbyStack enregistre sa réponse avec la réponse de la réceptionniste, même quand elle arrive quelques textos plus tard. Un oui lui apporte le rappel et les textos de rendez-vous suivants, comme pendant un appel ; la réponse a déjà confirmé la réservation. Une réservation dans Calendly ou Cal.com n'est suivie d'aucune question, puisqu'ils confirment et rappellent par courriel, et un client qui a déjà répondu ne se fait pas redemander.
+
+LobbyStack enregistre le consentement pendant un appel téléphonique, pour le numéro d'où le client appelle, et dans les conversations par texto là où votre réceptionniste répond aux textos, pour le numéro qui écrit. Le clavardage du site Web et les appels depuis le navigateur ne proposent pas de textos, et une réponse donnée là n'est pas enregistrée.
 
 ### Clients qui vous envoient un texto
 
@@ -71,15 +116,15 @@ Le message d'information pour les opérateurs est :
 
 > J'accepte de recevoir de LobbyStack des alertes SMS sur les appels manqués, les nouveaux messages, l'activité des rendez-vous et les notifications de l'espace de travail à mon numéro de téléphone vérifié. La fréquence des messages varie. Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide. Les alertes SMS sont facultatives.
 
-Les opérateurs peuvent désactiver les alertes SMS plus tard dans les réglages de notification.
+Les opérateurs peuvent désactiver les alertes SMS plus tard dans les réglages de notification. Répondre `STOP`, ou un autre mot de désabonnement comme `ARRÊT` ou « opt out », au numéro d'où viennent les alertes les désactive aussi : celles de l'entreprise à son propre numéro, ou celles de toutes les entreprises qui envoient leurs textos depuis le numéro sans frais partagé. `START` ne les réactive pas. Réactivez les alertes SMS dans **Réglages** > **Notifications**, et après `STOP`, répondez aussi `START` à ce numéro, ce qui lève le blocage de Twilio.
 
 ## Exemples de messages
 
-Chaque texto de rendez-vous se termine par l'avis sur les frais et les instructions `STOP` et `HELP`, dans la langue du client.
+Chaque texto de rendez-vous se termine par l'adresse postale et le numéro de téléphone de votre entreprise, puis par l'avis sur les frais et les instructions `STOP` et `HELP`, dans la langue du client. La loi canadienne anti-pourriel demande à chaque texto commercial de dire qui l'envoie et comment le joindre. L'adresse est l'adresse postale de vos réglages d'envoi des **Réponses automatiques**, si vous en avez, sinon celle de votre écran **Profil public**. Le téléphone est le numéro de votre entreprise, sinon votre courriel public ou votre site web. Sans aucun d'eux, le texto part sans cette partie.
 
 Confirmation de rendez-vous :
 
-> Entreprise Exemple : Votre rendez-vous pour une coupe de cheveux est confirmé le 24 mai à 14 h. Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide.
+> Entreprise Exemple : Votre rendez-vous pour une coupe de cheveux est confirmé le 24 mai à 14 h. 123 rue Principale, Montréal, QC H2X 1A1, (514) 555-0100. Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide.
 
 Alerte pour un opérateur :
 
@@ -93,7 +138,9 @@ Un client qui répond `START` ou `SUBSCRIBE` peut de nouveau recevoir des textos
 
 Un client qui répond `STOP` à votre numéro d'entreprise se désabonne seulement des textos de votre entreprise. `START` à ce numéro le réabonne.
 
-Les destinataires peuvent répondre `HELP` pour obtenir les coordonnées du support.
+LobbyStack lit une réponse comme un mot-clé seulement quand elle forme tout le texto. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` et `OPTOUT` (ou « opt out ») agissent comme `STOP`. Twilio ne reconnaît pas « opt out » en deux mots, alors LobbyStack le confirme une fois. `ARRÊT` aussi : LobbyStack le confirme une fois, en français, puisque Twilio n'y répond pas.
+
+Les destinataires peuvent répondre `HELP` pour obtenir les coordonnées du support, ou `AIDE` pour les recevoir en français.
 
 Pour obtenir de l'aide, écrivez à [hello@lobbystack.com](mailto:hello@lobbystack.com) ou consultez [https://lobbystack.com](https://lobbystack.com).
 

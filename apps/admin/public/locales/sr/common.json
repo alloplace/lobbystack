@@ -245,6 +245,10 @@
       "chatAiUnits_few": "{{amount}} razgovora u četu na sajtu",
       "chatAiUnits_other": "{{amount}} razgovora u četu na sajtu",
       "chatAiUnitsCustom": "Čet na sajtu po dogovoru",
+      "aiSmsSegments_one": "{{amount}} SMS segment za AI odgovore",
+      "aiSmsSegments_few": "{{amount}} SMS segmenta za AI odgovore",
+      "aiSmsSegments_other": "{{amount}} SMS segmenata za AI odgovore",
+      "aiSmsSegmentsCustom": "SMS segmenti za AI odgovore po dogovoru",
       "knowledgeStorageMegabytes": "{{amount}} MB baze znanja",
       "knowledgeStorageGigabytes": "{{amount}} GB baze znanja",
       "knowledgeStorageCustom": "Baza znanja po dogovoru"

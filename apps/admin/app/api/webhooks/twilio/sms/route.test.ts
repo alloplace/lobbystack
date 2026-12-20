@@ -41,8 +41,29 @@ it("sends no reply to a STOP, and ignores a number no business owns that isn't t
 it("keeps a business's own number on its conversation path", async () => {
   mocks.execute.mockResolvedValue({ rows: [{ business_id: "business" }] });
   await POST(request({ To: "+14165550123", Body: "Hi" }));
-  expect(mocks.inbound).toHaveBeenCalledWith({}, expect.objectContaining({ businessId: "business", to: "+14165550123", body: "Hi" }));
+  expect(mocks.inbound).toHaveBeenCalledWith({}, expect.objectContaining({ businessId: "business", to: "+14165550123", body: "Hi", textReplies: false }));
   expect(mocks.shared).not.toHaveBeenCalled();
+});
+
+it("lets the receptionist answer a business's texts only with AI_TEXT_REPLIES_ENABLED on", async () => {
+  mocks.execute.mockResolvedValue({ rows: [{ business_id: "business" }] });
+  vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+  try {
+    await POST(request({ To: "+14165550123", Body: "Are you open Sunday?", NumMedia: "1" }));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect(mocks.inbound).toHaveBeenCalledWith({}, expect.objectContaining({ businessId: "business", textReplies: true, payload: expect.objectContaining({ NumMedia: 1 }) }));
+});
+
+it("hands on the pictures and files a text came with, by their SIDs at Twilio, leaving out an address that isn't Twilio's", async () => {
+  mocks.execute.mockResolvedValue({ rows: [{ business_id: "business" }] });
+  const media = (seed: string) => `ME${seed.repeat(16)}`;
+  const address = (sid: string) => `https://api.twilio.com/2010-04-01/Accounts/AC${"ab".repeat(16)}/Messages/${SID}/Media/${sid}`;
+  await POST(request({ To: "+14165550123", Body: "", NumMedia: "3", MediaUrl0: address(media("c3")), MediaContentType0: "image/jpeg", MediaUrl1: "https://evil.example.com/x.png", MediaContentType1: "image/png", MediaUrl2: address(media("d4")), MediaContentType2: "video/mp4" }));
+  expect(mocks.inbound).toHaveBeenCalledWith({}, expect.objectContaining({ body: "", media: [{ sid: media("c3"), contentType: "image/jpeg" }, { sid: media("d4"), contentType: "video/mp4" }], payload: expect.objectContaining({ NumMedia: 3 }) }));
+  // The payload kept with the text names no address.
+  expect(JSON.stringify(mocks.inbound.mock.calls[0]![1].payload)).not.toContain("http");
 });
 
 it("answers 503 with an error ID when the opt-out can't be saved, so the number's fallback tries again, and reports it by message SID", async () => {

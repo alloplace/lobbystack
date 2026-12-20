@@ -11,6 +11,7 @@ import { PUBLIC_PROFILE_LIMITS, PUBLIC_PROFILE_WIDGET_MODES, publicProfileSettin
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { formatDateTime } from "@/lib/locale";
 import { getPhoneCountryOptions } from "@/lib/phone";
+import { phoneDisplay } from "@/lib/public-profile-page";
 import { requestJson } from "@/lib/request-json";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,12 @@ export type PublicProfileSettingsResponse = {
   pageLocation?: { receptionistName: string; place: string } | null;
   url: string;
   canEdit: boolean;
+  /**
+   * The number the receptionist answers texts at, which Settings → QR code can
+   * print on a sign: a Canadian local one while the deployment answers texts;
+   * null otherwise.
+   */
+  textNumber: string | null;
 };
 
 type Form = {
@@ -219,7 +226,7 @@ function PublicProfileForm({ businessId, view: initialView, listings }: { busine
   );
 
   const toggles: Array<{ key: Toggle; label: string; hint: string; edit?: { href: string; label: string } }> = [
-    { key: "showPhone", label: t("publicPage.sections.phone"), hint: t("publicPage.sections.phoneHint") },
+    { key: "showPhone", label: t("publicPage.sections.phone"), hint: view.textNumber ? t("publicPage.sections.phoneTextHint", { number: phoneDisplay(view.textNumber, view.settings.address.countryCode ?? "CA") }) : t("publicPage.sections.phoneHint") },
     { key: "showHours", label: t("publicPage.sections.hours"), hint: t("publicPage.sections.hoursHint"), edit: { href: "/agent", label: t("publicPage.sections.editHours") } },
     { key: "showServices", label: t("publicPage.sections.services"), hint: t("publicPage.sections.servicesHint"), edit: { href: "/agent/services", label: t("publicPage.sections.editServices") } },
     { key: "showMap", label: t("publicPage.sections.map"), hint: t("publicPage.sections.mapHint") },

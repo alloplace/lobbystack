@@ -23,7 +23,7 @@ import { paidPackToastKey, usePackCheckout, usePackCheckoutReturn } from "@/hook
 import { annualBadge, findPlan, formatMoney, monthlyPriceCents, planStringValues, planValues } from "@/lib/billing-plans";
 import { intlLocale } from "@/lib/locale";
 import { onboardingStagePath, onboardingStagePaths } from "@/lib/onboarding-steps";
-import { cardBullets, cardText, displayText, hasPackCards, openingInterval, packCardBullets, packLengthKey, packLengthName, packLengths, packName, packPrice, packPriceSuffix, packSectionText, packTextValues, pageTextValues, planCardColumns, planCards, planTextValues, pricedIntervals, screenCards, shownInterval, type PlanCardView, type PlanDisplayTranslate } from "@/lib/plan-display";
+import { cardBullets, cardText, displayText, hasPackCards, openingInterval, packCardBullets, packLengthKey, packLengthName, packLengths, packName, packPrice, packPriceSuffix, packSectionText, packTextValues, pageTextValues, planCardColumns, planCards, planTextValues, pricedIntervals, screenCards, shownInterval, withTextRepliesBullet, type PlanCardView, type PlanDisplayTranslate } from "@/lib/plan-display";
 import type { BillingPackOfferViewModel, PackCheckoutViewModel } from "@/lib/page-view-models";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +31,7 @@ type BillingInterval = "monthly" | "annual";
 type Plan = "free_cloud" | "starter" | "pro" | "enterprise";
 type Checkout = { id: string; status: string; checkoutUrl: string | null; error: string | null; refusal: PlanChangeRefusal | null };
 type CheckoutInput = { target: "starter" | "pro"; billingEmail?: string };
-type BillingStatus = { checkoutAvailable: boolean; effectivePlan?: string; availableCheckoutPlans?: Array<"starter" | "pro">; availableCheckoutIntervals?: { starter: BillingInterval[]; pro: BillingInterval[] }; plans: BillingPlanList; planDisplay?: BillingDisplay | null; packOffers?: BillingPackOfferViewModel[]; packCheckout?: PackCheckoutViewModel | null };
+type BillingStatus = { checkoutAvailable: boolean; effectivePlan?: string; availableCheckoutPlans?: Array<"starter" | "pro">; availableCheckoutIntervals?: { starter: BillingInterval[]; pro: BillingInterval[] }; plans: BillingPlanList; planDisplay?: BillingDisplay | null; packOffers?: BillingPackOfferViewModel[]; packCheckout?: PackCheckoutViewModel | null; textRepliesEnabled?: boolean };
 
 // The built-in bullets, which a card shows when billing.json's display section gives it none.
 const builtInFeatures: Record<Plan, string[]> = {
@@ -330,7 +330,7 @@ export function OnboardingPlanSurface({ freeOffered = true }: { freeOffered?: bo
       price,
       priceSuffix: t(`plan.tiers.${slug}.period`),
       description: card?.description ? cardText(card.description, interval, locale, textValues) : paid ? t(`plan.tiers.${slug}.description.${interval}`, { minutes: values.minutes }) : t(`plan.tiers.${slug}.description`),
-      bullets: card?.bullets ? cardBullets(card.bullets, offer, plans.currency, locale, translate, textValues) : builtInFeatures[slug].map((feature) => t(`plan.tiers.${slug}.highlights.${feature}`, planStringValues(feature, values))),
+      bullets: card?.bullets ? cardBullets(card.bullets, offer, plans.currency, locale, translate, textValues, billing.data?.textRepliesEnabled === true) : withTextRepliesBullet(builtInFeatures[slug].map((feature) => t(`plan.tiers.${slug}.highlights.${feature}`, planStringValues(feature, values))), offer, plans.currency, locale, translate, billing.data?.textRepliesEnabled === true),
       popular,
       badge: popular ? (card?.badge ? displayText(card.badge, locale, textValues) : t("plan.popular")) : null,
       action: { label: card?.button ? cardText(card.button, interval, locale, textValues) : paid ? t(`plan.tiers.${slug}.cta.${interval}`) : t(`plan.tiers.${slug}.cta`), disabled: !business || Boolean(pendingPlan) || (paid && (!billing.data?.checkoutAvailable || Boolean(configuredIntervals && !configuredIntervals[slug].includes(interval)))), busy, onClick: () => act(slug) },
@@ -350,7 +350,7 @@ export function OnboardingPlanSurface({ freeOffered = true }: { freeOffered?: bo
       price: packPrice(offer, locale),
       priceSuffix: packPriceSuffix(offer.days, locale, translate),
       description: card?.description ? displayText(card.description, locale, textValues) : days === null ? t("plan.packs.cardDescriptionNoEnd", { minutes }) : t("plan.packs.cardDescription", { minutes, days }),
-      bullets: packCardBullets(card, offer, locale, translate, textValues),
+      bullets: packCardBullets(card, offer, locale, translate, textValues, billing.data?.textRepliesEnabled === true),
       popular,
       badge: popular ? (card?.badge ? displayText(card.badge, locale, textValues) : t("plan.popular")) : null,
       action: { label: button, disabled: !business || Boolean(pendingPlan) || !offer.checkoutAvailable, busy: pendingPlan === "pack" && packCheckout.pendingPack === offer.code, onClick: () => buyPack(offer.code) },
@@ -392,7 +392,7 @@ export function OnboardingPlanSurface({ freeOffered = true }: { freeOffered?: bo
       {packEndsSubscription ? <PackEndsPlanDialog ends={packEndsSubscription} onConfirm={() => { if (confirmingPack) startPack(confirmingPack); }} onOpenChange={(open) => { if (!open) setConfirmingPack(null); }} open={confirmingPack !== null} pending={pendingPlan === "pack"} /> : null}
       {emailPrompt ? <div className="flex justify-center"><BillingEmailForm key={emailPrompt.target} onCancel={() => setEmailPrompt(null)} onSubmit={(billingEmail) => startCheckout.mutate({ target: emailPrompt.target, billingEmail })} pending={pendingPlan === "paid"} refusal={emailPrompt.refusal} refusedEmail={emailPrompt.email} /></div> : null}
       {selectFree.isError || startCheckout.isError || checkoutError ? <FieldError>{selectFree.error?.message ?? startCheckout.error?.message ?? checkoutError ?? t("plan.continueFailed")}</FieldError> : null}
-      <OnboardingPlanComparison display={display} locale={locale} plans={plans} t={t} />
+      <OnboardingPlanComparison display={display} locale={locale} plans={plans} t={t} textReplies={billing.data?.textRepliesEnabled === true} />
     </div>
   );
 }

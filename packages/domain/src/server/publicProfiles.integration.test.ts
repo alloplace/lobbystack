@@ -1,8 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
-import { auditLogs, businessHours, businessMemberships, businessPublicProfiles, businesses, closures, createDatabaseClient, outboxMessages, phoneNumbers, receptionistHours, receptionistLocations, receptionistProfiles, services, staff, users, widgetKeys, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { auditLogs, businessHours, businessMemberships, businessPublicProfiles, businesses, closures, createDatabaseClient, outboxMessages, phoneNumbers, receptionistHours, receptionistLocations, receptionistProfiles, services, staff, textReplySettings, users, widgetKeys, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import type { PublicProfileSettings } from "@lobbystack/shared";
 
 import { getBusinessPublicProfileSettings, getPublicBusinessProfile, getPublicProfilePage, resolvePublicProfileBusiness, saveOnboardingAddressInTransaction, savePublicProfileInTransaction, updateBusinessPublicProfile } from "./publicProfiles";
@@ -17,6 +17,7 @@ if (testUrl) {
 }
 const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
 afterAll(async () => { await client?.pool.end(); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
@@ -454,6 +455,38 @@ describe.skipIf(!client)("public profile pages", () => {
       // Without hours of its own, its page shows the business's.
       await tx.delete(receptionistHours).where(eq(receptionistHours.receptionistId, harbour!.id));
       expect((await page("harbour"))?.hours).toHaveLength(7);
+    });
+  });
+
+  it("invites texts where the receptionist answers them, with a listing's MLS® number on its page, unless the owner hides the phone number", async () => {
+    await rollbackTest(async (tx) => {
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+      const fixture = await seed(tx);
+      await fixture.save(fixture.ownerId, fixture.settings());
+      // The business's newest number is the one it texts from, and it names no receptionist, so texts reach the default one.
+      const number = `+1604${randomInt(2_000_000, 10_000_000)}`;
+      await tx.insert(phoneNumbers).values({ businessId: fixture.businessId, e164: number, createdAt: new Date(Date.now() + 60_000) });
+      const [gastown] = await tx.insert(receptionistProfiles).values({ businessId: fixture.businessId, name: "Gastown condo", handle: "gastown", sortOrder: 1, isDefault: false, greeting: "Hi", tone: "warm", bookingPolicy: "Book", transferMode: "on_request" }).returning({ id: receptionistProfiles.id });
+      await tx.insert(receptionistLocations).values({ businessId: fixture.businessId, receptionistId: gastown!.id, streetName: "Sample Street", city: "Vancouver", countryCode: "CA", listingId: "R0000001" });
+      const text = async (handle: string | null) => {
+        await fixture.as("lobbystack_worker");
+        try {
+          const found = await getPublicProfilePage({ db: oneTransactionAtATime(tx) }, { slug: fixture.slug, handle });
+          return found?.kind === "page" ? found.profile.text : "no page";
+        } finally {
+          await fixture.as(null);
+        }
+      };
+
+      // Answer texts is off, as every business starts.
+      expect(await text(null)).toBeNull();
+      await tx.insert(textReplySettings).values({ businessId: fixture.businessId, mode: "always" });
+      expect(await text(null)).toEqual({ number, code: null });
+      expect(await text("gastown")).toEqual({ number, code: "R0000001" });
+      // The owner hides the number: no page shows it, for texts either.
+      await fixture.save(fixture.ownerId, fixture.settings({ showPhone: false }));
+      expect(await text(null)).toBeNull();
+      expect(await text("gastown")).toBeNull();
     });
   });
 

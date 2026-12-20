@@ -7,6 +7,7 @@ import { appointments, businessMemberships, businesses, contacts, enqueueOutbox,
 
 import { hasMinimumRole, requireBusinessMembership } from "../authz";
 import type { DomainContext } from "./context";
+import { loadSenderIdentificationInTransaction } from "./senderIdentification";
 import { resolveSmsSender } from "./smsSender";
 import { correctUsageInTransaction, enqueueUsageSyncInTransaction } from "./usage";
 import { recordUnitEconomicsEventInTransaction } from "./unitEconomics";
@@ -131,11 +132,14 @@ export function buildAppointmentNotification(input: {
   serviceName: string;
   startsAt: Date;
   timezone: string;
+  /** Who the text is from, from loadSenderIdentificationInTransaction: the business's mailing address and phone. */
+  identification?: string | null | undefined;
 }): { subject: string; body: string } {
   const message = appointmentMessage(input);
-  // Every customer text ends with the opt-out line, whether it comes from the
-  // shared sender or the business's own number. Emails don't.
-  return input.channel === "sms" ? { ...message, body: `${message.body} ${SMS_OPT_OUT_FOOTER[input.locale]}` } : message;
+  // Every customer text ends with the business's address and phone, when it
+  // has them, then the opt-out line, whether it comes from the shared sender
+  // or the business's own number. Emails don't.
+  return input.channel === "sms" ? { ...message, body: [message.body, input.identification, SMS_OPT_OUT_FOOTER[input.locale]].filter(Boolean).join(" ") } : message;
 }
 
 function appointmentMessage(input: { kind: string; locale: InterfaceLocale; businessName: string; serviceName: string; startsAt: Date; timezone: string }): { subject: string; body: string } {
@@ -267,6 +271,7 @@ export async function resolveNotificationDelivery(
       serviceName: row.serviceName,
       startsAt: row.startsAt,
       timezone: row.timezone,
+      ...(row.channel === "sms" ? { identification: await loadSenderIdentificationInTransaction(tx, input.businessId) } : {}),
     });
     return {
       kind: "ready",

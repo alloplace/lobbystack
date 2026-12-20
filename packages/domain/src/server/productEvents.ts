@@ -146,35 +146,34 @@ export async function recordAiGenerationEvent(
   });
   // Finance records are durable operational data and do not depend on the
   // business's optional product-analytics consent. Unknown cost stays null.
-  if (!input.operation.startsWith("sms.")) {
-    const channel = input.operation.startsWith("sms.") ? "sms" : input.operation.startsWith("voice.") ? "voice" : "dashboard";
-    await recordUnitEconomicsEvent(context, {
-      businessId: input.businessId,
-      eventKey: input.financialEventKey ?? `ai_generation:${traceId}`,
-      eventKind: `${channel}_ai`,
-      channel,
-      costUsd: input.totalCostUsd,
-      quantity: 1,
-      quantityUnit: "generation",
-      provider: input.provider,
-      model: input.model,
-      operation: input.operation,
-      pricingVersion: input.pricingVersion,
-      pricingSource: input.pricingSource,
-      pricingEffectiveDate: input.pricingEffectiveDate,
-      pricingRates: input.pricingRates ?? input.ratesUsdPerMillionTokens,
-      tokenUsage: input.tokenUsage ?? {
-        ...(input.inputTokens !== undefined ? { inputTokens: input.inputTokens } : {}),
-        ...(input.outputTokens !== undefined ? { outputTokens: input.outputTokens } : {}),
-        ...(input.totalTokens !== undefined ? { totalTokens: input.totalTokens } : {}),
-        ...(input.cachedInputTokens !== undefined ? { cachedInputTokens: input.cachedInputTokens } : {}),
-        ...(input.reasoningTokens !== undefined ? { reasoningTokens: input.reasoningTokens } : {}),
-      },
-      callId: input.callId,
-      conversationId: input.conversationId,
-      messageId: input.messageId,
-    });
-  }
+  // The receptionist's replies to texts (`text.reply`) cost what texts cost.
+  const channel = /^(sms|text)\./.test(input.operation) ? "sms" : input.operation.startsWith("voice.") ? "voice" : "dashboard";
+  await recordUnitEconomicsEvent(context, {
+    businessId: input.businessId,
+    eventKey: input.financialEventKey ?? `ai_generation:${traceId}`,
+    eventKind: `${channel}_ai`,
+    channel,
+    costUsd: input.totalCostUsd,
+    quantity: 1,
+    quantityUnit: "generation",
+    provider: input.provider,
+    model: input.model,
+    operation: input.operation,
+    pricingVersion: input.pricingVersion,
+    pricingSource: input.pricingSource,
+    pricingEffectiveDate: input.pricingEffectiveDate,
+    pricingRates: input.pricingRates ?? input.ratesUsdPerMillionTokens,
+    tokenUsage: input.tokenUsage ?? {
+      ...(input.inputTokens !== undefined ? { inputTokens: input.inputTokens } : {}),
+      ...(input.outputTokens !== undefined ? { outputTokens: input.outputTokens } : {}),
+      ...(input.totalTokens !== undefined ? { totalTokens: input.totalTokens } : {}),
+      ...(input.cachedInputTokens !== undefined ? { cachedInputTokens: input.cachedInputTokens } : {}),
+      ...(input.reasoningTokens !== undefined ? { reasoningTokens: input.reasoningTokens } : {}),
+    },
+    callId: input.callId,
+    conversationId: input.conversationId,
+    messageId: input.messageId,
+  });
   return eventId;
 }
 

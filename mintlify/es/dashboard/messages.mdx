@@ -1,13 +1,13 @@
 ---
 title: "Gestione las conversaciones con sus clientes"
-description: "Revise las conversaciones por SMS y por el chat del sitio web, envíe respuestas y controle el traspaso de la IA en el chat del sitio web."
+description: "Revise las conversaciones por SMS y por el chat del sitio web, envíe respuestas y controle el traspaso de la IA en el chat del sitio web y en los SMS."
 sidebarTitle: "Mensajes"
 contentType: "How-to"
 ---
 
-La página **Mensajes** reúne los SMS y el chat del sitio web del negocio activo. Desde ella puede revisar los mensajes entrantes y salientes, buscar conversaciones, enviar respuestas y controlar el traspaso de la IA en el chat del sitio web.
+La página **Mensajes** reúne los SMS y el chat del sitio web del negocio activo. Desde ella puede revisar los mensajes entrantes y salientes, buscar conversaciones, enviar respuestas y controlar el traspaso de la IA en el chat del sitio web, y en los SMS donde su recepcionista los responde.
 
-La IA no responde a los SMS. Los mensajes de texto enviados al número de su negocio esperan aquí una respuesta manual. El chat del sitio web tiene acceso restringido y solo aparece en los espacios de trabajo que ya tienen claves de widget.
+Salvo que su recepcionista responda a los SMS ([Respuestas de IA a los SMS](/es/integrations/sms#respuestas-de-ia-a-los-sms)), la IA no responde a los SMS, y los mensajes de texto enviados al número de su negocio esperan aquí una respuesta manual. El chat del sitio web tiene acceso restringido y solo aparece en los espacios de trabajo que ya tienen claves de widget.
 
 ![Página Mensajes de LobbyStack](/images/screenshots/messages.png)
 
@@ -20,7 +20,7 @@ El panel izquierdo muestra las conversaciones y su actividad más reciente. Filt
 Cada elemento muestra:
 
 - El contacto, el visitante, el número de teléfono o la dirección de correo electrónico.
-- Una vista previa del último mensaje.
+- Una vista previa del último mensaje, o **Adjunto: foto** para un SMS que es solo una foto y **Adjunto: documento** para uno que es solo otro tipo de archivo.
 - La última actividad: la hora si es de hoy, **Ayer**, o la fecha.
 - Una marca de chat web cuando la conversación llegó desde el widget.
 
@@ -28,7 +28,9 @@ Use la búsqueda para encontrar conversaciones por los datos del contacto o por 
 
 ## Revisar una conversación
 
-Abra una conversación para ver la cronología de sus mensajes. El hilo muestra los mensajes entrantes del cliente, los mensajes salientes de la IA o del personal, y la hora de cada mensaje, con su fecha si es de un día anterior.
+Abra una conversación para ver la cronología de sus mensajes. El hilo muestra los mensajes entrantes del cliente, los mensajes salientes de la IA o del personal, y la hora de cada mensaje, con su fecha si es de un día anterior. Las respuestas de la recepcionista llevan la marca **Recepcionista IA**.
+
+Una foto que un cliente envió por SMS aparece encima de sus palabras. Selecciónela para abrirla en tamaño completo en una pestaña nueva. Cualquier otro archivo que haya enviado, como una tarjeta de contacto o un video, aparece como **Descargar el archivo 1**, **Descargar el archivo 2**, y así sucesivamente. Cuando una foto no se puede cargar, el hilo muestra **Esta foto no se puede mostrar aquí.** en su lugar. Las fotos y los archivos se eliminan cuando se borran las palabras del SMS según el período de conservación de su plan.
 
 ## Enviar una respuesta
 
@@ -56,13 +58,21 @@ Los hilos del chat del sitio web muestran su estado de automatización en el enc
 
 Mientras su equipo tiene un chat del sitio web, la IA no lo responde y el visitante ve que una persona del equipo le responderá. Si el visitante todavía tiene el chat abierto, sus respuestas aparecen allí de inmediato. Una dirección web completa, que empiece por `https://`, aparece allí como un enlace que el visitante puede abrir en una pestaña nueva. Un chat sigue a cargo de su equipo, y en **Acción requerida** en la página de inicio, hasta que alguien haga clic en **Reanudar IA** o el chat se cierre. Si nadie de su equipo ha escrito en él ni ha tomado el control en 10 minutos, la recepcionista responde el siguiente mensaje del visitante y retoma el chat.
 
-Los hilos de SMS no muestran el control de traspaso de la IA. Las respuestas que envíe desde esta página son manuales.
+Donde su recepcionista responde a los SMS, los hilos de SMS muestran los mismos controles. Haga clic en **Tomar el control**, o envíe un SMS, y la recepcionista deja de responder en esa conversación. Haga clic en **Reanudar IA** para devolvérsela. La recepcionista también la retoma cuando el cliente escribe después de 12 horas en las que nadie de su equipo escribió en ella ni tomó el control. Activar **Responder a los SMS** deja con su equipo cada conversación en la que su equipo escribió en las últimas 12 horas.
+
+Sin las respuestas de IA a los SMS, los hilos de SMS no muestran el control de traspaso de la IA, y las respuestas que envíe desde esta página son manuales.
 
 ## Unirse a un visitante que pide una persona
 
 Cuando una clave de widget tiene activado el [chat en vivo con su equipo](/es/settings/widget#chat-en-vivo-con-su-equipo), un visitante que pide hablar con una persona espera a su equipo. La conversación muestra **Pide una persona** en la lista y **Visitante esperando** en su encabezado, y su equipo recibe una alerta.
 
 Responda, o haga clic en **Unirse al chat**, en 3 minutos para quedarse con el chat. El visitante ve que usted se unió, con el nombre de pila de su perfil. Haga clic en **Reanudar IA** para devolverle el chat a la recepcionista. Si nadie se une a tiempo, la recepcionista retoma el chat y le ofrece al visitante devolverle la llamada.
+
+## Responder a un cliente que pide una persona por SMS
+
+Donde su recepcionista responde a los SMS, un cliente puede pedirle hablar con una persona. La recepcionista le dice que alguien de su equipo le responderá por SMS, y su equipo recibe una alerta. La conversación muestra **Pide una persona** en la lista y **Cliente esperando** en su encabezado, y aparece en **Acción requerida** en la página de inicio.
+
+La recepcionista no le vuelve a responder al cliente hasta que alguien de su equipo le escriba o haga clic en **Reanudar IA**, el tiempo que haga falta. Su SMS toma el control de la conversación, como **Tomar el control**.
 
 ## Chats cerrados
 

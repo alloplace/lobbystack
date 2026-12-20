@@ -270,6 +270,7 @@
       "description": "Una sección sin nada que mostrar queda oculta.",
       "phone": "Número de teléfono",
       "phoneHint": "El número con el que las personas llaman a su recepcionista.",
+      "phoneTextHint": "El número con el que las personas llaman a su recepcionista. Mientras responde los SMS, la página también tiene un botón para enviarle un SMS al {{number}}.",
       "hours": "Horario",
       "hoursHint": "Indica si está abierto ahora.",
       "editHours": "Editar horario",
@@ -450,6 +451,11 @@
       "none": "Nada",
       "tooLong": "Esta dirección es demasiado larga para poner un nombre o un logotipo dentro del código, así que el código es simple."
     },
+    "text": {
+      "label": "Invitar a enviar SMS",
+      "hint": "Imprime su número para SMS, {{number}}, debajo de la invitación a escanear.",
+      "hintCode": "Imprime su número para SMS, {{number}}, con el código de este enlace: un SMS con el código llega a la recepcionista que abre este enlace."
+    },
     "language": {
       "label": "Idioma",
       "hint": "El idioma de las palabras impresas en el cartel."
@@ -473,7 +479,9 @@
       "scanPage": "Escanee para ver nuestra página",
       "scanLink": "Escanee con la cámara de su teléfono",
       "answeredBy": "Atendido por <brand>{{appName}}</brand>",
-      "codeBy": "Código QR de <brand>{{appName}}</brand>"
+      "codeBy": "Código QR de <brand>{{appName}}</brand>",
+      "textUs": "O escríbanos por SMS al {{number}}",
+      "textCode": "O envíe {{code}} por SMS al {{number}}"
     },
     "chart": {
       "title": "Escaneos por día",
@@ -607,6 +615,9 @@
       "includedSms_one": "{{count}} alerta por SMS",
       "includedSms_many": "{{count}} alertas por SMS",
       "includedSms_other": "{{count}} alertas por SMS",
+      "includedAiSms_one": "{{count}} segmento de SMS de respuesta de IA",
+      "includedAiSms_many": "{{count}} segmentos de SMS de respuesta de IA",
+      "includedAiSms_other": "{{count}} segmentos de SMS de respuesta de IA",
       "includedOutbound_one": "{{count}} intento de transferencia",
       "includedOutbound_many": "{{count}} intentos de transferencia",
       "includedOutbound_other": "{{count}} intentos de transferencia",
@@ -614,6 +625,7 @@
       "includedVoiceCustom": "Minutos de voz personalizados",
       "includedReceptionistsCustom": "Recepcionistas personalizadas",
       "includedSmsCustom": "SMS personalizados",
+      "includedAiSmsCustom": "Respuestas de IA a SMS personalizadas",
       "includedOutboundCustom": "Transferencias personalizadas",
       "includedStorage": "{{amount}} {{unit}} de almacenamiento"
     },
@@ -752,6 +764,9 @@
       "packDescription": "Sus asignaciones vienen de sus paquetes de minutos y duran hasta que termina cada paquete, en lugar de reiniciarse cada mes.",
       "packBlockedDescription": "No quedan minutos. Las llamadas dan tono de ocupado hasta que compre otro paquete de minutos.",
       "packAllowanceBlockedDescription": "No queda nada. Compre otro paquete de minutos para tener más.",
+      "aiSmsTitle": "Respuestas de IA a los SMS",
+      "aiSmsBlockedDescription": "No quedan este mes. Su equipo responde los nuevos SMS hasta que se reinicie el volumen.",
+      "packAiSmsBlockedDescription": "No queda nada. Su equipo responde los nuevos SMS hasta que compre otro paquete de minutos.",
       "topUpLeft": "Recargas: quedan {{left}} de {{total}} {{unit}}",
       "buyTopUp": "Comprar una recarga",
       "overageCount": "{{count}} por encima del límite",
@@ -1637,7 +1652,8 @@
       },
       "pausedSms": {
         "title": "Nuevo mensaje de texto",
-        "description": "Cuando un cliente envía un mensaje de texto al número de su negocio."
+        "description": "Cuando un cliente envía un mensaje de texto al número de su negocio.",
+        "answeredDescription": "Cuando un cliente envía un mensaje de texto al número de su negocio: una vez al día por cada conversación que responde su recepcionista, y cada vez que un mensaje necesita respuesta de su equipo."
       },
       "surveyCohort": {
         "title": "Respuesta de encuesta que entra en una cohorte",
@@ -1658,6 +1674,10 @@
       "transferFailed": {
         "title": "Falló la transferencia de una llamada en vivo",
         "description": "Cuando la IA intentó transferir una llamada a una persona, pero la transferencia no se completó."
+      },
+      "aiReplyFailed": {
+        "title": "Falló una respuesta de IA a un SMS",
+        "description": "Cuando algo falla mientras su recepcionista escribe la respuesta al mensaje de texto de un cliente, y no se envía ninguna; también recibe la alerta del nuevo mensaje. Y cuando un operador móvil filtra una de sus respuestas: el cliente no la recibe, y su equipo se queda con la conversación."
       },
       "widgetChat": {
         "title": "Nuevo mensaje del chat del sitio web",
@@ -1827,6 +1847,7 @@
       "appointments_read": "Leer citas y horarios disponibles",
       "appointments_write": "Reservar, cancelar y reprogramar citas",
       "messages_read": "Leer los mensajes que tomó la recepcionista",
+      "texts_read": "Leer los SMS que envían los clientes y los que se les envían",
       "knowledge_read": "Leer entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "knowledge_write": "Agregar, editar y eliminar entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "surveys_read": "Leer las encuestas, sus preguntas y las respuestas recibidas",
@@ -1873,7 +1894,9 @@
       "contact_created": "Se agregó un nuevo contacto",
       "survey_response_completed": "Una respuesta a una encuesta terminó y está lista para leerse",
       "survey_response_cohort_assigned": "Una respuesta a una encuesta entró en una cohorte",
-      "info_package_sent": "Se envió por correo un paquete de información"
+      "info_package_sent": "Se envió por correo un paquete de información",
+      "text_received": "Un cliente envió un SMS al número de su negocio",
+      "text_sent": "Salió un SMS hacia un cliente"
     },
     "create": {
       "action": "Agregar endpoint",

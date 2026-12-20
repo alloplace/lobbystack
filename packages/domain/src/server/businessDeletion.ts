@@ -7,6 +7,7 @@ import { PACK_CHECKOUT_CLOSED_FOR_PLAN } from "./billingPacks";
 import type { DomainContext } from "./context";
 import { lockBusinessNumberClaims } from "./phoneNumbers";
 import { isSharedSmsSender } from "./smsSender";
+import { queueTextMediaDeletion, textsWithMediaInTransaction } from "./textMedia";
 import { lockBusinessTeam } from "./tenancy";
 
 /** How many stored files one cleanup job deletes. */
@@ -81,9 +82,11 @@ export type BusinessDeletion = { releasedNumbers: number; storedFiles: number };
  * A paid Polar plan ends first. The admin's Polar token can't end one, so the
  * delete asks the worker to (billing.revokeSubscription) and refuses with
  * plan_ending until the worker has; asked again once the plan has ended, it
- * goes ahead. Each phone number goes back to Twilio and each stored file is
- * deleted by worker jobs queued here, which outlive the business. Jobs and
- * emails that haven't gone out are dropped.
+ * goes ahead. Each phone number goes back to Twilio, each stored file is
+ * deleted, and Twilio deletes its copy of the pictures and files customers
+ * texted, by worker jobs queued here, which outlive the business. Jobs and
+ * emails that haven't gone out are dropped, but those deleting Twilio's
+ * copies of texted files.
  */
 export async function deleteBusiness(context: DomainContext, input: { userId: string; businessId: string; confirmName: string }): Promise<BusinessDeletion> {
   const { userId, businessId } = input;
@@ -127,10 +130,13 @@ export async function deleteBusiness(context: DomainContext, input: { userId: st
       const numbers = (await tx.select({ providerPhoneId: phoneNumbers.providerPhoneId, e164: phoneNumbers.e164 }).from(phoneNumbers).where(and(eq(phoneNumbers.businessId, businessId), ne(phoneNumbers.status, "reclaimed"))))
         .filter((number): number is { providerPhoneId: string; e164: string } => Boolean(number.providerPhoneId) && !isSharedSmsSender(number.e164));
       const stored = await tx.select({ objectKey: storageObjects.objectKey }).from(storageObjects).where(and(eq(storageObjects.businessId, businessId), ne(storageObjects.status, "deleted")));
+      // The pictures and files customers texted it, which Twilio keeps until it's asked to delete them (textMedia.ts).
+      const texted = await textsWithMediaInTransaction(tx, { businessId });
 
       // These rows outlive the business with it unlinked, and the payloads, events and feedback in them are its data.
       // Jobs and emails that haven't gone out would reach its people with nothing left to act on.
-      await tx.delete(outboxMessages).where(eq(outboxMessages.businessId, businessId));
+      // Twilio's copies of texted files still to delete stay asked for: the job holds their SIDs, and the texts go now.
+      await tx.delete(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), ne(outboxMessages.topic, "sms.deleteMedia")));
       await tx.delete(providerEvents).where(eq(providerEvents.businessId, businessId));
       await tx.delete(productEvents).where(eq(productEvents.businessId, businessId));
       // An operator sees only their own feedback, so the system actor deletes the team's, then the operator deletes the business.
@@ -142,6 +148,7 @@ export async function deleteBusiness(context: DomainContext, input: { userId: st
       for (const number of numbers) {
         await enqueueOutbox(tx, { topic: "phoneNumber.releaseDeleted", businessId, aggregateType: "business", aggregateId: businessId, dedupeKey: `business:${businessId}:release-number:${number.providerPhoneId}`, payload: { businessId, providerPhoneId: number.providerPhoneId } });
       }
+      await queueTextMediaDeletion(tx, businessId, texted);
       for (let start = 0; start < stored.length; start += STORED_FILES_PER_JOB) {
         await enqueueOutbox(tx, { topic: "privacy.deleteStoredObjects", businessId, aggregateType: "business", aggregateId: businessId, dedupeKey: `business:${businessId}:delete-stored-objects:${start}`, payload: { businessId, objectKeys: stored.slice(start, start + STORED_FILES_PER_JOB).map((object) => object.objectKey) } });
       }

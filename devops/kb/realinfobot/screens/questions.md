@@ -59,11 +59,11 @@ The box that opens under a question when you select **Answer**. **Save Answer** 
 
 ## Good to know about the Questions screen
 
-- After a call ends, the app adds up to five questions from it that the receptionist couldn't answer. They are written as short questions in your business's language, so they may not be the caller's exact words. Website chats add their questions while the chat goes on.
+- After a call ends, the app adds up to five questions from it that the receptionist couldn't answer. They are written as short questions in your business's language, so they may not be the caller's exact words. Website chats add their questions while the chat goes on, and so does the receptionist when it answers texts.
 - Questions the receptionist answered, requests it handled, such as bookings, messages or transfers, and questions that aren't about the business aren't added.
 - When the same question is asked again, its count goes up instead of adding a new line. Questions count as the same when their words match, whatever the capital letters or punctuation.
 - Each answer becomes a text entry on the **Knowledge** screen, titled with the question. Edit, turn off or delete it there, like any other entry.
-- An answer reaches the receptionist within moments, for calls that start after you save it and for the next message in a website chat.
+- An answer reaches the receptionist within moments, for calls that start after you save it and for the next message in a website chat or the next text it answers.
 - A dismissed question stays off the list, even when someone asks it again. It can't be brought back, but you can always add the information on the **Knowledge** screen.
 - Depending on your plan, a question may be deleted some time after it was last asked, like other content from calls and chats. A dismissed question asked again after that comes back to the list as a new one.
 
