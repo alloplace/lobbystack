@@ -189,7 +189,7 @@ A promo plan can include more, or less, than its tier. Whatever it sets under `i
   "names": { "en": "Salons Plus", "fr": "Salons Plus", "es": "Salons Plus", "sr": "Salons Plus" },
   "prices": { "monthlyCents": 3000 },
   "included": { "voiceMinutes": 300 },
-  "limits": { "knowledgeStorageMb": 10 }
+  "limits": { "knowledgeStorageMb": 50 }
 }
 ```
 

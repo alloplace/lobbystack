@@ -51,7 +51,7 @@ Also asked as: PDF, upload documents, price list, menu, scanned document, OCR, W
 
 ## How much information can AlloPlace hold?
 
-Document and website text is limited by plan: 1 MB on Free, 5 MB on Starter, 20 MB on Pro and prepaid plans, and custom on Enterprise. Only the text counts, not the file size, and 1 MB holds roughly 150,000 words, so a small business's price lists, FAQs and policies usually take a small fraction of Starter's 5 MB. Short text entries don't count toward storage.
+Document and website text is limited by plan: 1 MB on Free, 25 MB on Starter, 50 MB on Pro, 20 MB on prepaid plans, and custom on Enterprise. Only the text counts, not the file size, and 1 MB holds roughly 150,000 words, so a small business's price lists, FAQs and policies usually take a small fraction of Starter's 25 MB. Short text entries don't count toward storage.
 
 Also asked as: storage, knowledge limit, how many documents, MB, how much can I upload, size limit.
 

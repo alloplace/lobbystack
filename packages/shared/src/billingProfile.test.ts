@@ -112,7 +112,7 @@ describe("the AlloPlace billing.json", () => {
     const file = withPlans(examples);
     expect(problems(file)).toEqual([]);
     const launch = plan(file, "pro-launch");
-    expect(launch).toMatchObject({ tier: "pro", access: "code", sold: true, voice_sec: 36_000, sms_seg: 200, calls_out: 100, chat_units: 200, kb_bytes: 20_971_520, numbers: 1, voice_rate: 18, months: 6, ends: "tier", offer_end: "2027-04-01T03:59:59.000Z", sort: 100, prices: [{ period: "monthly", currency: "cad", cents: 6000 }] });
+    expect(launch).toMatchObject({ tier: "pro", access: "code", sold: true, voice_sec: 36_000, sms_seg: 200, calls_out: 100, chat_units: 200, kb_bytes: 52_428_800, numbers: 1, voice_rate: 18, months: 6, ends: "tier", offer_end: "2027-04-01T03:59:59.000Z", sort: 100, prices: [{ period: "monthly", currency: "cad", cents: 6000 }] });
     expect(plan(file, "salons-half-off").discount).toEqual({ type: "percentage", basis_points: 5000, duration: "repeating", duration_in_months: 3 });
     expect(plan(file, "pro-plus")).toMatchObject({ access: "public", voice_sec: 60_000, sms_seg: 400, calls_out: 100 });
     expect(resolveBillingPlans(parse(file)).map((row) => row.code)).toEqual(["free_cloud", "starter", "pro", "enterprise", "pro-launch", "pro-plus", "salons-half-off"]);
@@ -211,7 +211,7 @@ describe("resolveBillingPlans", () => {
       sms_seg: 200,
       calls_out: 100,
       chat_units: 200,
-      kb_bytes: 20 * 1_048_576,
+      kb_bytes: 50 * 1_048_576,
       numbers: 0,
       voice_rate: 15,
       sms_rate: 2,
@@ -224,7 +224,7 @@ describe("resolveBillingPlans", () => {
       discount: null,
     });
     // A starter-based plan takes Starter's values.
-    expect(plan(withPlans({ extra: extra({ tier: "starter", prices: { monthlyCents: 2000 } }) }), "extra")).toMatchObject({ voice_sec: 9_000, sms_seg: 50, kb_bytes: 5 * 1_048_576, voice_rate: 20 });
+    expect(plan(withPlans({ extra: extra({ tier: "starter", prices: { monthlyCents: 2000 } }) }), "extra")).toMatchObject({ voice_sec: 9_000, sms_seg: 50, kb_bytes: 25 * 1_048_576, voice_rate: 20 });
   });
 
   it("trims names and stores a fixed discount in snake case", () => {

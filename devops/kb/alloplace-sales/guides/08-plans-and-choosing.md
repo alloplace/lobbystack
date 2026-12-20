@@ -50,7 +50,7 @@ Also asked as: how many minutes, minutes per month, call volume, how many calls,
 
 Starter's extra minutes cost CA$0.20 each after the 150 included. At about 400 minutes a month, Starter plus extra minutes costs the same as Pro (CA$37 plus 250 × CA$0.20 = CA$87). Above that, Pro is cheaper, with 500 minutes included and extra minutes at CA$0.18.
 
-Pro also brings 100 transfer attempts instead of 20, 200 alert texts instead of 50, 20 MB of knowledge instead of 5, up to 5 receptionists, and priority email support.
+Pro also brings 100 transfer attempts instead of 20, 200 alert texts instead of 50, 50 MB of knowledge instead of 25, up to 5 receptionists, and priority email support.
 
 Also asked as: Starter or Pro, difference between Starter and Pro, upgrade to Pro, compare plans, is Pro worth it.
 
@@ -75,7 +75,7 @@ Each month:
 | Alert text segments | 50, then CA$0.02 each | 200, then CA$0.02 each |
 | Website chats | 50, then no charge | 200, then no charge |
 | Receptionists | 1 | Up to 5 |
-| Knowledge | 5 MB | 20 MB |
+| Knowledge | 25 MB | 50 MB |
 | Support | Email | Priority email |
 
 Both include one local phone number. Recordings and transcripts are kept 90 days, messages 365 days.

@@ -117,7 +117,7 @@ Also asked as: strata company demo, property manager sales call, large property 
 ## Which AlloPlace plan fits a property management company?
 
 - **Starter, CA$37 a month:** a small office or a few self-managed buildings, about 50 calls a month.
-- **Pro, CA$87 a month:** a busy office, about 40 calls a week, with up to 5 receptionists and 20 MB of knowledge, room for many buildings' bylaws.
+- **Pro, CA$87 a month:** a busy office, about 40 calls a week, with up to 5 receptionists and 50 MB of knowledge, room for many buildings' bylaws.
 - **A business per building:** each building on its own plan and number, up to 10 per login.
 - **Enterprise, from CA$297 a month:** many buildings, several numbers or lots of calls.
 

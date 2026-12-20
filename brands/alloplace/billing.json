@@ -31,14 +31,14 @@
       "sold": true,
       "prices": { "monthlyCents": 3700, "annualCents": 37000 },
       "included": { "voiceMinutes": 150, "alertSmsSegments": 50, "outboundCallAttempts": 20, "chatAiUnits": 50, "aiSmsSegments": 150 },
-      "limits": { "knowledgeStorageMb": 5, "businessNumbers": 1, "receptionists": 1 },
+      "limits": { "knowledgeStorageMb": 25, "businessNumbers": 1, "receptionists": 1 },
       "overageCents": { "voiceMinute": 20, "alertSmsSegment": 2, "outboundCallAttempt": 2, "aiSmsSegment": 5 }
     },
     "pro": {
       "sold": true,
       "prices": { "monthlyCents": 8700, "annualCents": 87000 },
       "included": { "voiceMinutes": 500, "alertSmsSegments": 200, "outboundCallAttempts": 100, "chatAiUnits": 200, "aiSmsSegments": 500 },
-      "limits": { "knowledgeStorageMb": 20, "businessNumbers": 1, "receptionists": 5 },
+      "limits": { "knowledgeStorageMb": 50, "businessNumbers": 1, "receptionists": 5 },
       "overageCents": { "voiceMinute": 18, "alertSmsSegment": 2, "outboundCallAttempt": 2, "aiSmsSegment": 5 }
     },
     "enterprise": { "sold": false, "custom": true }

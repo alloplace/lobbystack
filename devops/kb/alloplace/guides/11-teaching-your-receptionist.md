@@ -53,7 +53,7 @@ The receptionist follows the first 50 rules that are turned on, from the top, an
 
 ## How much knowledge can I add?
 
-Document and website text is limited by your plan: 1 MB on Free, 5 MB on Starter, 20 MB on Pro and prepaid plans, and custom on Enterprise. Only the text read from each file counts, not the file's size, so a 10 MB PDF full of photos with a page of text takes very little; 1 MB holds roughly 150,000 words. Documents that are turned off count too. **Knowledge base** on **Settings** > **Usage** shows how much is used.
+Document and website text is limited by your plan: 1 MB on Free, 25 MB on Starter, 50 MB on Pro, 20 MB on prepaid plans, and custom on Enterprise. Only the text read from each file counts, not the file's size, so a 10 MB PDF full of photos with a page of text takes very little; 1 MB holds roughly 150,000 words. Documents that are turned off count too. **Knowledge base** on **Settings** > **Usage** shows how much is used.
 
 Text entries don't count toward storage, but each receptionist uses up to 50 text entries that are turned on, so keep them short and delete ones you no longer need.
 

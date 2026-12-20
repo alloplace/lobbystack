@@ -103,10 +103,10 @@ function promoFile(): Record<string, any> {
   return value;
 }
 
-/** The promo file and a Starter plan with its own allowances: 300 minutes, 10 MB and 25 cents a minute over. */
+/** The promo file and a Starter plan with its own allowances: 300 minutes, 30 MB and 25 cents a minute over. */
 function allowanceFile(): Record<string, any> {
   const value = promoFile();
-  value.plans["salons-plus"] = { tier: "starter", access: "code", names: names("Salons Plus"), sold: true, prices: { monthlyCents: 3000 }, included: { voiceMinutes: 300 }, limits: { knowledgeStorageMb: 10 }, overageCents: { voiceMinute: 25 } };
+  value.plans["salons-plus"] = { tier: "starter", access: "code", names: names("Salons Plus"), sold: true, prices: { monthlyCents: 3000 }, included: { voiceMinutes: 300 }, limits: { knowledgeStorageMb: 30 }, overageCents: { voiceMinute: 25 } };
   return value;
 }
 
@@ -599,7 +599,7 @@ describe.skipIf(!testUrl)("billing promo codes", () => {
       // The dashboard's role finds the plan's own limits, which the storage and number checks read.
       await as(tx, "lobbystack_app");
       const own = await asApp(businessId, userId, (scoped) => loadBusinessPlanLimits(scoped, businessId));
-      expect(own).toMatchObject({ plan: "starter", planCode: "salons-plus", limits: { voiceSecondsIncluded: 18_000, knowledgeStorageBytes: 10 * 1_048_576, includedBusinessNumbers: 1, voiceOverageRatePerMinuteCents: 25, alertSmsSegmentsIncluded: 50 } });
+      expect(own).toMatchObject({ plan: "starter", planCode: "salons-plus", limits: { voiceSecondsIncluded: 18_000, knowledgeStorageBytes: 30 * 1_048_576, includedBusinessNumbers: 1, voiceOverageRatePerMinuteCents: 25, alertSmsSegmentsIncluded: 50 } });
 
       // 250 minutes are within the plan's 300, though over Starter's 150; 360 cost 60 minutes at its own rate.
       await as(tx, "lobbystack_worker");
@@ -639,7 +639,7 @@ describe.skipIf(!testUrl)("billing promo codes", () => {
       await issue(tx, { plan: "salons-plus", code: "PLUS-2026", business_id: other.businessId });
       await as(tx, "lobbystack_app");
       const view = await asApp(other.businessId, other.userId, (scoped) => billingCodeView(scoped, { businessId: other.businessId, code: "plus-2026", checkout: true }));
-      expect(view).toMatchObject({ plan: "salons-plus", tier: "starter", included: { voiceSeconds: 18_000, alertSmsSegments: 50, outboundCallAttempts: 20, chatAiUnits: 50, knowledgeStorageBytes: 10 * 1_048_576, businessNumbers: 1 }, moreThanTier: ["voiceSeconds", "knowledgeStorageBytes"] });
+      expect(view).toMatchObject({ plan: "salons-plus", tier: "starter", included: { voiceSeconds: 18_000, alertSmsSegments: 50, outboundCallAttempts: 20, chatAiUnits: 50, knowledgeStorageBytes: 30 * 1_048_576, businessNumbers: 1 }, moreThanTier: ["voiceSeconds", "knowledgeStorageBytes"] });
       // The worker reads every plan.
       await as(tx, "lobbystack_worker");
       expect(Object.keys((await readBillingPlanLimitBook(tx)).plans).sort()).toEqual(["pro-launch", "salons-half-off", "salons-plus"]);
