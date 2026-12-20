@@ -243,7 +243,7 @@ Without the brand's app, Make's own HTTP module and its custom webhook trigger w
 
 n8n works with what's there, with no LobbyStack changes:
 
-- **Actions:** the MCP Client node at `/api/mcp`, Streamable HTTP with a Bearer `lsk_` key, runs the MCP tools (23 on `develop/r3` and `develop/locations`). The HTTP Request node covers the v1 API.
+- **Actions:** the MCP Client node at `/api/mcp`, Streamable HTTP with a Bearer `lsk_` key, runs the MCP tools (25 on `develop/r3` and `develop/sms`, 23 on `develop/locations`). The HTTP Request node covers the v1 API.
 - **Triggers:** a webhook made in **Integrations > Webhooks** that posts to an n8n Webhook node. LobbyStack delivers only to public `https://` addresses: it refuses `localhost`, `*.local`, `*.internal` (so `*.railway.internal`) and private IPs.
 - **Signatures:** check them in a Code node with `crypto` (on self-hosted n8n, allow it with `NODE_FUNCTION_ALLOW_BUILTIN=crypto`).
 
