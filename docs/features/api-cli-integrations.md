@@ -148,7 +148,7 @@ Turning it on for a business without a Canadian local number of its own is a 409
 
 ## Read texts
 
-Since fork PR #350, on `develop/sms`, the API gives one text of a business's conversations, and two webhook events send each text as it comes in and as it goes out ([SMS](sms.md#send-texts-to-other-systems)). Both work on every deployment, whether or not the receptionist answers texts there, since the team's texts and the fixed replies to STOP and HELP are texts too.
+Since fork PR #351, on `develop/sms`, the API gives one text of a business's conversations, and two webhook events send each text as it comes in and as it goes out ([SMS](sms.md#send-texts-to-other-systems)). Both work on every deployment, whether or not the receptionist answers texts there, since the team's texts and the fixed replies to STOP and HELP are texts too.
 
 | Request | Scope | What it does |
 | --- | --- | --- |
@@ -197,7 +197,7 @@ Both events carry that object, under the same scope (`textResources.ts` reads it
 | Fork PR #312, on `develop/r3` and `develop/locations` | Info packages, off unless `PACKAGES_ENABLED` ([info packages](info-packages.md#the-api)). `GET /packages` lists a business's packages, `GET /packages/{package_id}` gives one with its email in each of its languages, its files and links and what keeps it from being switched on, `GET /package-emails` lists the Sent log, the requests that wait for the team included, with its filters, and `GET /package-emails/{email_id}` gives one email, all under a new scope, `packages:read`. `POST /packages/{package_id}/send` emails a package as the team does by hand, with the same checks and limits, under a second scope, `packages:write`; a refusal's reason is in its details' `code`. The **Create an API key** dialog offers both and preselects neither. A webhook event, `info_package.sent`, goes out once for each email the worker sends and never for a test, and a key needs `packages:read` to subscribe to it; the Zapier integration and the Make app don't offer it. `lobbystack packages list`, `get`, `send`, `emails` and `email` call them. Changing packages, their files and the sending settings stays in the dashboard, and the MCP server has no package tools. |
 | Fork PR #345, on `develop/sms` | Answering texts ([above](#turn-answering-texts-on-or-off)): `GET` and `PATCH /text-reply-settings`, a 404 while `AI_TEXT_REPLIES_ENABLED` is off, `lobbystack text-replies get` and `set`, `get_text_reply_settings` and `update_text_reply_settings` for AI assistants, and `text_reply_failed` among a person's alerts in `GET` and `PATCH /notification-preferences`. |
 | Fork PR #347, on `develop/sms` | Each receptionist's own texts ([above](#turn-answering-texts-on-or-off)): `receptionists` in `GET` and `PATCH /text-reply-settings`, in `update_text_reply_settings` and in `lobbystack text-replies`. |
-| Fork PR #350, on `develop/sms` | Texts ([above](#read-texts)): `GET /texts/{text_id}` under a new scope, `texts:read`, the `text.received` and `text.sent` webhook events, and `lobbystack texts get`. |
+| Fork PR #351, on `develop/sms` | Texts ([above](#read-texts)): `GET /texts/{text_id}` under a new scope, `texts:read`, the `text.received` and `text.sent` webhook events, and `lobbystack texts get`. |
 
 ## Connect Zapier
 
