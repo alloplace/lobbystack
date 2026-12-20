@@ -18,7 +18,8 @@ const answerable = (): TextReplyDecisionInput => ({
   texterIsOwnNumber: false,
   businessNumber: "+16045550199",
   reachable: true,
-  answered: { conversationHour: 0, conversationDay: 0, businessDay: 0 },
+  answered: { conversationHour: 0, conversationDay: 0, businessDay: 0, deploymentDay: 0 },
+  deploymentDayCap: 2_000,
   loop: { repeated: false, fast: false },
   modelConfigured: true,
 });
@@ -46,6 +47,8 @@ describe("decideTextReply", () => {
     ["20 answers in the conversation this hour", (input) => ({ ...input, answered: { ...input.answered, conversationHour: 20 } }), "cap_conversation_hour", "cap"],
     ["50 answers in the conversation today", (input) => ({ ...input, answered: { ...input.answered, conversationDay: 50 } }), "cap_conversation_day", "cap"],
     ["300 answers for the business today", (input) => ({ ...input, answered: { ...input.answered, businessDay: 300 } }), "cap_business_day", "cap"],
+    ["the deployment sent its 2,000 replies of the day", (input) => ({ ...input, answered: { ...input.answered, deploymentDay: 2_000 } }), "cap_deployment_day", "deployment"],
+    ["the deployment sent the replies AI_TEXT_REPLIES_PER_DAY allows", (input) => ({ ...input, deploymentDayCap: 40, answered: { ...input.answered, deploymentDay: 40 } }), "cap_deployment_day", "deployment"],
     ["the same words three times running", (input) => ({ ...input, loop: { repeated: true, fast: false } }), "loop_repeated", "loop"],
     ["answers within seconds, five times", (input) => ({ ...input, loop: { repeated: false, fast: true } }), "loop_fast", "loop"],
     ["the deployment has no text model", (input) => ({ ...input, modelConfigured: false }), "no_model", "today"],
@@ -55,7 +58,7 @@ describe("decideTextReply", () => {
 
   it("still answers a picture with words, and right up to the caps", () => {
     expect(decideTextReply({ ...answerable(), text: { ...answerable().text, hasMedia: true } }, now)).toEqual({ answer: true });
-    expect(decideTextReply({ ...answerable(), answered: { conversationHour: 19, conversationDay: 49, businessDay: 299 } }, now)).toEqual({ answer: true });
+    expect(decideTextReply({ ...answerable(), answered: { conversationHour: 19, conversationDay: 49, businessDay: 299, deploymentDay: 1_999 } }, now)).toEqual({ answer: true });
     expect(decideTextReply({ ...answerable(), text: { ...answerable().text, createdAt: secondsAgo(10 * 60) } }, now)).toEqual({ answer: true });
   });
 
@@ -63,7 +66,9 @@ describe("decideTextReply", () => {
     // Switched off and from a US phone: the switch decides, with today's alert.
     expect(decideTextReply({ ...answerable(), enabled: false, texterPhone: "+12125550123" }, now)).toEqual({ answer: false, reason: "switched_off", alert: "today" });
     // A newer text over a cap: no alert, since the newer text's job decides.
-    expect(decideTextReply({ ...answerable(), newerText: true, answered: { conversationHour: 20, conversationDay: 0, businessDay: 0 } }, now)).toEqual({ answer: false, reason: "newer_text", alert: "none" });
+    expect(decideTextReply({ ...answerable(), newerText: true, answered: { conversationHour: 20, conversationDay: 0, businessDay: 0, deploymentDay: 0 } }, now)).toEqual({ answer: false, reason: "newer_text", alert: "none" });
+    // The business's cap before the deployment's: the team hears about the business's own.
+    expect(decideTextReply({ ...answerable(), answered: { conversationHour: 0, conversationDay: 0, businessDay: 300, deploymentDay: 2_000 } }, now)).toEqual({ answer: false, reason: "cap_business_day", alert: "cap" });
   });
 });
 

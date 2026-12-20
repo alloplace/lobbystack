@@ -238,6 +238,8 @@ describe("GET /api/messages?conversationId=", () => {
   it("shows why a text never went out, and why a reply can't be texted now", async () => {
     const voice = { channel: "voice", conversationStatus: "closed", visitorName: null, contactPhone: "+14165550134" };
     mocks.rows = [
+      row({ ...voice, id: "m5", messageChannel: "sms", direction: "outbound", status: "undelivered", providerStatus: "undelivered:30003", body: "See you then." }),
+      row({ ...voice, id: "m4", messageChannel: "sms", direction: "outbound", status: "undelivered", providerStatus: "undelivered:30007", body: "Book at maple.example/book" }),
       row({ ...voice, id: "m3", messageChannel: "sms", direction: "outbound", status: "failed", providerStatus: "failed", body: "Are you free at 4?" }),
       row({ ...voice, id: "m2", messageChannel: "sms", direction: "outbound", status: "failed", providerStatus: "held:opted_out", body: "We can see you Friday at 3." }),
       row({ ...voice, id: "m1", messageChannel: "dashboard", body: "Please call me back about Friday." }),
@@ -252,6 +254,9 @@ describe("GET /api/messages?conversationId=", () => {
       { id: "m2", status: "failed", failureReason: "opted_out" },
       // The carrier failed this one: its status is all there is to say.
       { id: "m3", status: "failed", failureReason: null },
+      // A carrier filtered this one (Twilio's 30007); the other one's phone was off.
+      { id: "m4", status: "undelivered", failureReason: "filtered" },
+      { id: "m5", status: "undelivered", failureReason: null },
     ]);
     expect(body.messages[1]).not.toHaveProperty("providerStatus");
     expect(body.smsReplyHold).toBe("opted_out");

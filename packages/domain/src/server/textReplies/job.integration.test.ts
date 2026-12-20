@@ -250,12 +250,43 @@ describe.skipIf(!client)("what the reply job reads", () => {
         { role: "assistant", content: "Hi, it's Sam from the front desk." },
         { role: "user", content: "Are you open Saturday?" },
       ]);
-      expect(work?.decision).toMatchObject({ mode: "always", receptionistAnswers: true, newerText: false, automationState: "ai_active", texterIsOwnNumber: false, businessNumber: shop.number, reachable: true, answered: { conversationHour: 1, conversationDay: 1, businessDay: 1 }, loop: { repeated: false, fast: false } });
+      expect(work?.decision).toMatchObject({ mode: "always", receptionistAnswers: true, newerText: false, automationState: "ai_active", texterIsOwnNumber: false, businessNumber: shop.number, reachable: true, answered: { conversationHour: 1, conversationDay: 1, businessDay: 1, deploymentDay: expect.any(Number) }, loop: { repeated: false, fast: false } });
 
       // A newer text that isn't a keyword: its own job answers both.
       await shop.insert({ body: "Or Sunday?", direction: "inbound", at: minutesAgo(1) });
       await asWorker(tx);
       expect((await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.newerText).toBe(true);
+    });
+  });
+
+  it("counts every business's answers of the last day toward the deployment's cap, which no business can read itself", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      const before = (await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))!.decision.answered.deploymentDay;
+
+      // Another business's answer counts; its answer from two days ago and its quiet run don't.
+      const other = await seed(tx);
+      const older = await other.insert({ body: "Hello?", direction: "inbound", at: minutesAgo(3 * 24 * 60) });
+      const quiet = await other.insert({ body: "Anyone?", direction: "inbound", at: minutesAgo(3) });
+      await asWorker(tx);
+      await withBusinessTransaction(other.db, { businessId: other.businessId, actorType: "worker" }, async (workerTx) => {
+        await workerTx.insert(textReplyRuns).values([
+          { businessId: other.businessId, conversationId: other.conversationId, inboundMessageId: other.textId, outcome: "answered", segments: 1 },
+          { businessId: other.businessId, conversationId: other.conversationId, inboundMessageId: older, outcome: "answered", segments: 1, createdAt: minutesAgo(2 * 24 * 60) },
+          { businessId: other.businessId, conversationId: other.conversationId, inboundMessageId: quiet, outcome: "quiet", reason: "cap_business_day" },
+        ]);
+      });
+      const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false });
+      expect(work?.decision.answered).toMatchObject({ conversationHour: 0, conversationDay: 0, businessDay: 0, deploymentDay: before + 1 });
+      // The business's own reads never see the other business's runs.
+      await withBusinessTransaction(shop.db, { businessId: shop.businessId, actorType: "worker" }, async (workerTx) => {
+        expect(await workerTx.select({ id: textReplyRuns.id }).from(textReplyRuns).where(eq(textReplyRuns.businessId, other.businessId))).toEqual([]);
+      });
+      // Only the worker counts the deployment's answers.
+      await asApp(tx);
+      const refused = await tx.transaction(async (inner) => { await inner.execute(sql`select app.text_replies_answered_since(now() - interval '1 day')`); }).then(() => "no error", (error: unknown) => String((error as { cause?: unknown }).cause ?? error));
+      expect(refused).toMatch(/permission denied for function text_replies_answered_since/);
     });
   });
 
@@ -396,6 +427,21 @@ describe.skipIf(!client)("a text the receptionist doesn't answer", () => {
       await recordQuietTextReply({ db: bot.db }, { ...bot.keys, outcome: "quiet", reason: "loop_repeated", alert: "loop" });
       expect(await bot.conversation()).toMatchObject({ state: "human_handoff", pausedBy: null, teamRequestedAt: null });
       expect((await bot.alerts()).map((alert) => alert.subject)).toEqual(["Text replies stopped in a conversation"]);
+    });
+  });
+
+  it("alerts each text and once a day for the business while the deployment's cap pauses replies", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const second = await shop.insert({ body: "Are you there?", direction: "inbound", at: minutesAgo(4) });
+      await asWorker(tx);
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "cap_deployment_day", alert: "deployment" })).toBe(true);
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, messageId: second, outcome: "quiet", reason: "cap_deployment_day", alert: "deployment" })).toBe(true);
+      const alerts = await shop.alerts();
+      expect(alerts).toHaveLength(3);
+      expect(alerts).toEqual(expect.arrayContaining([todaysAlert(shop.textId), todaysAlert(second), { eventKey: `pausedSms:deployment:${today()}`, subject: "Text replies paused for now", body: expect.stringContaining("can't answer texts right now") }]));
+      expect(await shop.runs()).toMatchObject([{ outcome: "quiet", reason: "cap_deployment_day" }, { outcome: "quiet", reason: "cap_deployment_day" }]);
+      expect(await shop.conversation()).toMatchObject({ state: "ai_active" });
     });
   });
 

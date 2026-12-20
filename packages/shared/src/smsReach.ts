@@ -34,9 +34,13 @@ export type SmsHoldReason = "no_phone" | "blocked" | "opted_out" | "no_consent" 
 /**
  * Why a text failed before it went out: it was held, Twilio refused the number
  * ("rejected") or its country ("region_blocked"), or every try to send it
- * failed for another reason ("unsent"), such as a text that's too long.
+ * failed for another reason ("unsent"), such as a text that's too long. Or,
+ * once it went out, a carrier filtered it as possible spam ("filtered").
  */
-export type SmsFailureReason = SmsHoldReason | "rejected" | "region_blocked" | "unsent";
+export type SmsFailureReason = SmsHoldReason | "rejected" | "region_blocked" | "unsent" | "filtered";
+
+/** Twilio's error for a text a carrier, or Twilio, filtered as possible spam or against its rules: it reaches nobody. */
+export const CARRIER_FILTERED_ERROR_CODE = 30007;
 
 /** How a text failed before it went out, as the worker records it. */
 export type SmsFailure = { held: SmsHoldReason } | { rejected: number } | { unsent: number | undefined };
@@ -54,8 +58,20 @@ export function failedSmsProviderStatus(failure: SmsFailure): string {
   return failure.unsent === undefined ? "unsent" : `unsent:${failure.unsent}`;
 }
 
-/** Why a text failed before it went out, read from its provider status. Null for any other text. */
+/**
+ * The provider status a text keeps once Twilio reports on it: Twilio's own
+ * status, and, for a text it couldn't deliver, the error it gave, as
+ * "undelivered:30007" for one a carrier filtered.
+ */
+export function deliveryProviderStatus(status: string, errorCode: string | number | undefined): string {
+  const normalized = status.trim().toLowerCase();
+  const code = String(errorCode ?? "").trim();
+  return (normalized === "undelivered" || normalized === "failed") && /^\d+$/.test(code) ? `${normalized}:${code}` : normalized;
+}
+
+/** Why a text failed before it went out, or that a carrier filtered it, read from its provider status. Null for any other text. */
 export function smsFailureReason(providerStatus: string | null | undefined): SmsFailureReason | null {
+  if (providerStatus === `undelivered:${CARRIER_FILTERED_ERROR_CODE}` || providerStatus === `failed:${CARRIER_FILTERED_ERROR_CODE}`) return "filtered";
   // 21408: the business's Twilio account isn't allowed to text that country.
   if (providerStatus === "rejected:21408") return "region_blocked";
   if (providerStatus?.startsWith("rejected:")) return "rejected";

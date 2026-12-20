@@ -53,7 +53,7 @@ const article: HelpArticle = {
         { name: "Customer SMS notification failed", description: "When an appointment confirmation or reminder text to a customer fails or isn't delivered." },
         { name: "Calendar sync issue", description: "When an appointment can't sync to the calendar and needs attention." },
         { name: "Live call transfer failed", description: "When the receptionist tried to transfer a caller to a person, but the transfer didn't complete." },
-        { name: "AI text reply failed", description: "Shown where the app lets your receptionist answer texts. When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent. You get the new text's alert too, so the text gets an answer from your team." },
+        { name: "AI text reply failed", description: "Shown where the app lets your receptionist answer texts. When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too, so the text gets an answer from your team. Also when a mobile carrier filters one of the receptionist's replies, so the customer doesn't get it: your team gets the conversation, and **Customer SMS notification failed** comes too." },
         { name: "Webhook endpoint turned off", description: "When the app stops sending events to one of your webhook endpoints because every delivery failed for about a day." },
         { name: "Info package emails paused or at their limit", description: "Shown where the app offers info packages. When package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Its email has a button that opens **Autoresponders**." },
       ],
@@ -210,7 +210,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["website-widget", "team", "preferences", "account", "phone-number", "calls", "messages", "webhooks", "survey-results", "info-packages"],
-  keywords: ["alerts", "email alerts", "text alerts", "SMS alerts", "notification settings", "call summary email", "call transcript email", "voice message alert", "new text alert", "survey alert", "cohort alert", "QR sign alert", "many survey responses", "burst of responses", "package emails paused", "package email limit", "text reply alert", "AI text reply failed", "verify phone", "verification code", "resend code", "not getting alerts", "stop notifications", "unsubscribe"],
+  keywords: ["alerts", "email alerts", "text alerts", "SMS alerts", "notification settings", "call summary email", "call transcript email", "voice message alert", "new text alert", "survey alert", "cohort alert", "QR sign alert", "many survey responses", "burst of responses", "package emails paused", "package email limit", "text reply alert", "AI text reply failed", "carrier filtered reply", "verify phone", "verification code", "resend code", "not getting alerts", "stop notifications", "unsubscribe"],
 };
 
 export default article;

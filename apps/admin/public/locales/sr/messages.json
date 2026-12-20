@@ -70,7 +70,8 @@
       "noSender": "Vaše preduzeće nema broj sa kog može da šalje SMS poruke.",
       "rejected": "Ovaj broj ne može da prima SMS poruke.",
       "regionBlocked": "Broj Vašeg preduzeća nema dozvolu da šalje SMS poruke u ovu zemlju.",
-      "unsent": "SMS poruka nije mogla da se pošalje."
+      "unsent": "SMS poruka nije mogla da se pošalje.",
+      "filtered": "Mobilni operater je filtrirao ovu SMS poruku, pa nije stigla do kontakta."
     },
     "archive": {
       "action": "Arhiviraj",

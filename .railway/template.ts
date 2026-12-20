@@ -197,6 +197,8 @@ export default defineRailway((ctx) => {
       PACKAGES_ENABLED: "${{admin.PACKAGES_ENABLED}}",
       // Answering texts: the worker answers only when the admin's switch is on.
       AI_TEXT_REPLIES_ENABLED: "${{admin.AI_TEXT_REPLIES_ENABLED}}",
+      // The most replies to texts the deployment sends in a day, every business together; empty means 2,000.
+      AI_TEXT_REPLIES_PER_DAY: preserve(),
       PACKAGE_EMAILS_PER_HOUR: "${{admin.PACKAGE_EMAILS_PER_HOUR}}",
       // Optional user input for phone calls: the Twilio Elastic SIP trunk that
       // sends calls to OpenAI. New numbers can't be provisioned without it.

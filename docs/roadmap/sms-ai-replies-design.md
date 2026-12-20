@@ -274,7 +274,7 @@ Today (`packages/domain/src/server/sms.ts`), a keyword is the whole text with ev
 
 ## Limit and bill it
 
-**Caps:** at most 8 replies per conversation an hour and 30 a day, and 300 per business a day, plus the loop guard ([in the job](#in-the-job), [decision 14](sms-ai-replies.md#know-what-was-decided)). They are constants in phase 1. A cap for the whole deployment waits for phase 2; until then, Twilio's spending alerts are the backstop (open items' [deployment item 7](../project/open-items.md#do-these-on-the-deployments)).
+**Caps:** at most 20 replies per conversation an hour and 50 a day, and 300 per business a day, plus the loop guard ([in the job](#in-the-job), [decision 14](sms-ai-replies.md#know-what-was-decided), as the maintainer changed it from 8 and 30). They are constants. Since fork PR #349 the whole deployment has a cap too, the worker's `AI_TEXT_REPLIES_PER_DAY`, 2,000 replies in the last 24 hours unless set, counted across every business by a function only the worker runs; Twilio's spending alerts stay a backstop (open items' [deployment item 7](../project/open-items.md#do-these-on-the-deployments)).
 
 **Billing ([decisions 4 and 5](sms-ai-replies.md#know-what-was-decided)):**
 
@@ -514,7 +514,7 @@ The research is in [the rules for AI replies to texts](../research/sms-ai-replie
 - **Logs:** `text_reply.answered`, `text_reply.quiet` with the reason, `text_reply.failed`, and `text_reply.unsaved` for a reply that couldn't be saved, with the business and conversation but never the words or the number ([observability](../features/observability.md#follow-one-call)).
 - **Generation events and AI traces:** operation `text.reply`; traces of kind `chat_reply` with channel `sms` when the business keeps traces.
 - **Alerts:** `aiReplyFailed` gets its first sender (fork PR #334), and a place in **Settings** > **Notifications** where `AI_TEXT_REPLIES_ENABLED` is on (fork PR #335), where it was hidden because nothing sent it.
-- **Twilio errors** on AI-written texts already raise the `smsFailed` alert: 30034 means an unregistered number, 30007 filtering, and 21610 a contact Twilio has opted out.
+- **Twilio errors** on AI-written texts already raise the `smsFailed` alert: 30034 means an unregistered number, 30007 filtering, and 21610 a contact Twilio has opted out. Since fork PR #349 a text keeps the error in its provider status (`undelivered:30007`), and a reply a carrier filtered also hands the conversation to the team, sends **A carrier blocked a reply** (`aiReplyFailed`) and logs `text_reply.filtered` as a warning.
 
 ## Leave these to the builder
 

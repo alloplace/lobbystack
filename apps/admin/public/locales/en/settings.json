@@ -1639,7 +1639,7 @@
       },
       "aiReplyFailed": {
         "title": "AI text reply failed",
-        "description": "When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent. You get the new text's alert too."
+        "description": "When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too. Also when a mobile carrier filters one of its replies, so the customer doesn't get it and your team gets the conversation."
       },
       "widgetChat": {
         "title": "New website chat message",

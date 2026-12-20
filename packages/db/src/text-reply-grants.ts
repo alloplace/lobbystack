@@ -23,9 +23,16 @@ export const TEXT_REPLY_GRANTS = [
   ["text_reply_receptionists", "lobbystack_readonly", ["SELECT"]],
 ] as const;
 
+/** The function that counts every business's answers for the deployment's daily cap (migration 0190): only the worker runs it. */
+export const TEXT_REPLY_COUNT_FUNCTION = "app.text_replies_answered_since(timestamptz)";
+
 const PRIVILEGES = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"] as const;
 
-/** The text reply grants that are missing or too wide, as role:table:privilege, with "+" for one a role must not have. */
+/**
+ * The text reply grants that are missing or too wide, as role:table:privilege,
+ * with "+" for one a role must not have, and the count function's: the
+ * worker's EXECUTE, and nobody else's, PUBLIC's included.
+ */
 export async function verifyTextReplyGrants(client: ReturnType<typeof createDatabaseClient>): Promise<string[]> {
   const expected = TEXT_REPLY_GRANTS.flatMap(([table, role, granted]) => PRIVILEGES.map((privilege) => `('${table}', '${role}', '${privilege}', ${(granted as readonly string[]).includes(privilege)})`));
   const result = await client.db.execute<{ failure: string }>(sql`
@@ -35,5 +42,19 @@ export async function verifyTextReplyGrants(client: ReturnType<typeof createData
       and has_table_privilege(expected.role_name, 'public.' || expected.table_name, expected.privilege_type) <> expected.granted
     order by 1
   `);
-  return result.rows.map((row) => row.failure);
+  const fn = TEXT_REPLY_COUNT_FUNCTION;
+  const count = await client.db.execute<{ failure: string }>(sql`
+    select case when rolname = 'lobbystack_worker' then '' else '+' end || rolname || ':' || ${fn}::text || ':EXECUTE' as failure
+    from pg_roles
+    where rolname in ('lobbystack_app', 'lobbystack_worker', 'lobbystack_dispatcher', 'lobbystack_readonly', 'lobbystack_control', 'lobbystack_auth')
+      and has_function_privilege(rolname, ${fn}::text, 'EXECUTE') <> (rolname = 'lobbystack_worker')
+    union all
+    select '+PUBLIC:' || ${fn}::text || ':EXECUTE'
+    where exists (
+      select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+      where p.oid = to_regprocedure(${fn}::text) and acl.grantee = 0 and acl.privilege_type = 'EXECUTE'
+    )
+    order by 1
+  `);
+  return [...result.rows, ...count.rows].map((row) => row.failure);
 }

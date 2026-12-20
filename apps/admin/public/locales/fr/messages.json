@@ -70,7 +70,8 @@
       "noSender": "Votre entreprise n'a aucun numéro qui peut envoyer des textos.",
       "rejected": "Ce numéro ne peut pas recevoir de textos.",
       "regionBlocked": "Le numéro de votre entreprise n'est pas autorisé à envoyer des textos vers ce pays.",
-      "unsent": "Le texto n'a pas pu être envoyé."
+      "unsent": "Le texto n'a pas pu être envoyé.",
+      "filtered": "Un opérateur mobile a filtré ce texto, qui n'a donc pas été remis au contact."
     },
     "archive": {
       "action": "Archiver",

@@ -16,6 +16,8 @@ export type TextReplyAlert =
   | "loop"
   /** Today's, and one alert a day for the business that the allowance of replies is used up. */
   | "allowance"
+  /** Today's, and one alert a day for the business that replies are paused for now: the deployment sent as many as it may in a day. */
+  | "deployment"
   /** None: a newer text's job answers both. */
   | "none";
 
@@ -41,8 +43,10 @@ export type TextReplyDecisionInput = {
   businessNumber: string | null;
   /** Whether the customer can still be texted: not opted out or blocked since the text (loadSmsReachInTransaction). */
   reachable: boolean;
-  /** The receptionist's answers in the last hour and day in this conversation, and in the last day across the business. */
-  answered: { conversationHour: number; conversationDay: number; businessDay: number };
+  /** The receptionist's answers in the last hour and day in this conversation, in the last day across the business, and in the last day across the deployment, every business together. */
+  answered: { conversationHour: number; conversationDay: number; businessDay: number; deploymentDay: number };
+  /** The most replies the deployment sends in a day: AI_TEXT_REPLIES_PER_DAY, as the job reads it now (textRepliesPerDay). */
+  deploymentDayCap: number;
   /** Signs another bot is answering: the same words three times running, or each of the last five replies answered within seconds. */
   loop: { repeated: boolean; fast: boolean };
   /** Whether the deployment has a text model: AI_CHAT_API_KEY or OPENAI_API_KEY, or another endpoint. */
@@ -72,6 +76,8 @@ export function decideTextReply(input: TextReplyDecisionInput, now: Date): TextR
   if (input.answered.conversationHour >= TEXT_REPLY_CAPS.conversationHour) return quiet("cap_conversation_hour", "cap");
   if (input.answered.conversationDay >= TEXT_REPLY_CAPS.conversationDay) return quiet("cap_conversation_day", "cap");
   if (input.answered.businessDay >= TEXT_REPLY_CAPS.businessDay) return quiet("cap_business_day", "cap");
+  // A backstop on the deployment's texting costs, every business together.
+  if (input.answered.deploymentDay >= input.deploymentDayCap) return quiet("cap_deployment_day", "deployment");
   if (input.loop.repeated) return quiet("loop_repeated", "loop");
   if (input.loop.fast) return quiet("loop_fast", "loop");
   if (!input.modelConfigured) return quiet("no_model", "today");

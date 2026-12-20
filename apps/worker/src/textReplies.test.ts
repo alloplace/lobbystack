@@ -62,7 +62,7 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
       texterIsOwnNumber: false,
       businessNumber: number,
       reachable: true,
-      answered: { conversationHour: 0, conversationDay: 0, businessDay: 0 },
+      answered: { conversationHour: 0, conversationDay: 0, businessDay: 0, deploymentDay: 0 },
       loop: { repeated: false, fast: false },
       ...change,
     },
@@ -153,9 +153,31 @@ describe("sms.answer", () => {
   it("stays quiet without a text model, and over a cap with the cap's alert", async () => {
     await handleJob(job(), { domain });
     expect(recordQuietTextReply).toHaveBeenCalledWith(domain, expect.objectContaining({ reason: "no_model", alert: "today" }));
-    vi.mocked(loadTextReplyWork).mockResolvedValue(work({ answered: { conversationHour: 20, conversationDay: 20, businessDay: 20 } }));
+    vi.mocked(loadTextReplyWork).mockResolvedValue(work({ answered: { conversationHour: 20, conversationDay: 20, businessDay: 20, deploymentDay: 20 } }));
     await handleJob(job(), { domain, textReplyWriter: writer() });
     expect(recordQuietTextReply).toHaveBeenLastCalledWith(domain, expect.objectContaining({ reason: "cap_conversation_hour", alert: "cap" }));
+  });
+
+  it("stops at the deployment's cap, 2,000 a day unless AI_TEXT_REPLIES_PER_DAY says otherwise, and warns the operator", async () => {
+    const textReplyWriter = writer();
+    vi.mocked(loadTextReplyWork).mockResolvedValue(work({ answered: { conversationHour: 0, conversationDay: 0, businessDay: 0, deploymentDay: 1_999 } }));
+    await handleJob(job(), { domain, textReplyWriter });
+    expect(textReplyWriter.write).toHaveBeenCalledOnce();
+
+    vi.mocked(loadTextReplyWork).mockResolvedValue(work({ answered: { conversationHour: 0, conversationDay: 0, businessDay: 0, deploymentDay: 2_000 } }));
+    await handleJob(job(), { domain, textReplyWriter });
+    expect(recordQuietTextReply).toHaveBeenLastCalledWith(domain, { ...keys, outcome: "quiet", reason: "cap_deployment_day", alert: "deployment", now: expect.any(Date) });
+
+    vi.stubEnv("AI_TEXT_REPLIES_PER_DAY", "40");
+    vi.mocked(loadTextReplyWork).mockResolvedValue(work({ answered: { conversationHour: 0, conversationDay: 0, businessDay: 0, deploymentDay: 40 } }));
+    await handleJob(job(), { domain, textReplyWriter });
+    expect(textReplyWriter.write).toHaveBeenCalledOnce();
+    expect(holdTextReplyUsage).toHaveBeenCalledOnce();
+    expect(recordQuietTextReply).toHaveBeenLastCalledWith(domain, expect.objectContaining({ reason: "cap_deployment_day", alert: "deployment" }));
+    expect(lines(warn).filter((line) => line.message === "text_reply.quiet")).toEqual([
+      { level: "warn", message: "text_reply.quiet", ...ids, reason: "cap_deployment_day" },
+      { level: "warn", message: "text_reply.quiet", ...ids, reason: "cap_deployment_day" },
+    ]);
   });
 
   it("skips a text the business doesn't have, or one another run of the job already recorded", async () => {

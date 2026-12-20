@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { TextReplyWriter, TextReplyWriting } from "@lobbystack/agent-core";
 import type { JobEnvelope } from "@lobbystack/contracts";
 import { decideTextReply, getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, type DomainContext, type TextReplyFailure, type TextReplyWork } from "@lobbystack/domain";
-import { isTextRepliesEnabled, isUuid, receptionistsAreListings, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { isTextRepliesEnabled, isUuid, receptionistsAreListings, textRepliesPerDay, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { logEvent, reportError } from "@lobbystack/telemetry/node";
 
 import type { JobExecution, JobResult } from "./handlers";
@@ -66,11 +66,12 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
   const writer = dependencies.textReplyWriter;
   let snapshot: BusinessContextSnapshot | null;
   try {
-    const decision = decideTextReply({ ...work.decision, enabled: isTextRepliesEnabled(process.env), modelConfigured: writer !== undefined }, now);
+    const decision = decideTextReply({ ...work.decision, enabled: isTextRepliesEnabled(process.env), deploymentDayCap: textRepliesPerDay(process.env), modelConfigured: writer !== undefined }, now);
     if (!decision.answer || !writer) {
       const reason = decision.answer ? "no_model" : decision.reason;
       const recorded = await recordQuietTextReply(dependencies.domain, { ...keys, outcome: "quiet", reason, alert: decision.answer ? "today" : decision.alert, now });
-      if (recorded) logEvent("info", "text_reply.quiet", { ...logIds(keys), reason });
+      // The deployment's cap stops every business's replies: the operator watches for it.
+      if (recorded) logEvent(reason === "cap_deployment_day" ? "warn" : "info", "text_reply.quiet", { ...logIds(keys), reason });
       return { status: recorded ? "completed" : "skipped", entityId: work.messageId };
     }
     // The allowance of replies, held before the model runs: with none left the team answers, and the model never runs.

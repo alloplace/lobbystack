@@ -50,10 +50,10 @@ Your team stays in charge:
 - **Take over** in **Messages**, or a text from your team, stops the replies in that conversation. The receptionist has it again after **Resume AI**, or when the customer texts after 12 hours in which nobody on your team wrote in it or took it over ([Messages](/dashboard/messages#take-over-or-resume-ai)).
 - A customer who asks for a person stays with your team until someone texts them or clicks **Resume AI**, however long that takes.
 - A customer who asks in their own words to stop the texts, such as "please stop texting me", is opted out as if they replied `STOP`, and gets one confirmation, in English or French.
-- Each conversation gets at most 20 replies an hour and 50 a day, and each business 300 a day. A conversation in which the texter answers like another bot goes to your team.
+- Each conversation gets at most 20 replies an hour and 50 a day, and each business 300 a day. Your whole deployment sends at most 2,000 a day, every business together, unless `AI_TEXT_REPLIES_PER_DAY` says otherwise ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)). A conversation in which the texter answers like another bot goes to your team.
 - The receptionist doesn't read pictures: a picture sent with no words goes to your team, and so does a text it reaches more than 10 minutes late.
 
-Your team gets the **New text message** alert once a day for each conversation the receptionist answers, and for each text it leaves to your team, such as a customer asking for a person. A reply that fails sends the **AI text reply failed** alert ([notifications](/settings/notifications)).
+Your team gets the **New text message** alert once a day for each conversation the receptionist answers, and for each text it leaves to your team, such as a customer asking for a person. A reply that fails sends the **AI text reply failed** alert ([notifications](/settings/notifications)). So does a reply a mobile carrier filtered as possible spam, which never reaches the customer: **Messages** says so under it, and the conversation goes to your team unless someone on it already has it. If it happens again, look over the **SMS instructions** for links or words that read like advertising.
 
 Replies have an allowance of their own, apart from alert texts: none on Free, 150 SMS segments a month on Starter and 500 on Pro. Once it's used up, your team answers new texts until it resets. No plan bills replies past it ([usage and limits](/billing/usage)).
 

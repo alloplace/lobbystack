@@ -31,6 +31,17 @@ export const TEXT_TEAM_QUIET_MS = 12 * 60 * 60_000;
 /** The most replies the receptionist sends (decision 14): per conversation in an hour and in a day, and per business in a day. */
 export const TEXT_REPLY_CAPS = { conversationHour: 20, conversationDay: 50, businessDay: 300 } as const;
 
+/** Replies to texts the whole deployment sends in a day, every business together, unless AI_TEXT_REPLIES_PER_DAY says otherwise. */
+export const TEXT_REPLIES_PER_DAY_DEFAULT = 2_000;
+
+/** AI_TEXT_REPLIES_PER_DAY, which the worker reads, as a whole number from 1 to 1,000,000; anything else means the default. */
+export function textRepliesPerDay(env: Readonly<Record<string, string | undefined>> = process.env): number {
+  const raw = env.AI_TEXT_REPLIES_PER_DAY?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return TEXT_REPLIES_PER_DAY_DEFAULT;
+  const value = Number(raw);
+  return value >= 1 && value <= 1_000_000 ? value : TEXT_REPLIES_PER_DAY_DEFAULT;
+}
+
 /** What the receptionist reads of a conversation: its latest messages, from this many days. */
 export const TEXT_REPLY_HISTORY = { messages: 20, days: 30 } as const;
 
@@ -49,6 +60,8 @@ export const textReplyQuietReasons = [
   "cap_conversation_hour",
   "cap_conversation_day",
   "cap_business_day",
+  /** The whole deployment sent AI_TEXT_REPLIES_PER_DAY replies in the last day (textRepliesPerDay). */
+  "cap_deployment_day",
   "loop_repeated",
   "loop_fast",
   "no_model",

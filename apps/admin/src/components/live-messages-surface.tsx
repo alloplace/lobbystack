@@ -55,8 +55,8 @@ function errorCode(error: unknown): string | undefined {
 /** How the delivery of a text the team sent went, by its status, as keys in the messages namespace. */
 const textStatusKeys: Record<string, string> = { queued: "page.statusSending", sending: "page.statusSending", sent: "page.statusSent", delivered: "page.statusDelivered", undelivered: "page.statusUndelivered", failed: "page.deliveryFailed" };
 
-/** Why a text can't reach a contact, or why one failed before it went out, as keys in the messages namespace. */
-const smsHoldKeys: Record<SmsFailureReason, string> = { no_phone: "page.smsHold.noPhone", blocked: "page.smsHold.blocked", opted_out: "page.smsHold.optedOut", no_consent: "page.smsHold.noConsent", no_sender: "page.smsHold.noSender", rejected: "page.smsHold.rejected", region_blocked: "page.smsHold.regionBlocked", unsent: "page.smsHold.unsent" };
+/** Why a text can't reach a contact, why one failed before it went out, or that a carrier filtered it, as keys in the messages namespace. */
+const smsHoldKeys: Record<SmsFailureReason, string> = { no_phone: "page.smsHold.noPhone", blocked: "page.smsHold.blocked", opted_out: "page.smsHold.optedOut", no_consent: "page.smsHold.noConsent", no_sender: "page.smsHold.noSender", rejected: "page.smsHold.rejected", region_blocked: "page.smsHold.regionBlocked", unsent: "page.smsHold.unsent", filtered: "page.smsHold.filtered" };
 
 /** Why the server refused a reply, as a key: the chat closed, or the text can't reach the contact ("sms_opted_out"). */
 function refusalKey(error: unknown): string | undefined {
@@ -112,7 +112,7 @@ function messageTime(value: string, locale: string, now = new Date()): string {
 
 /**
  * One message in the thread. What the receptionist wrote is marked, in every channel. A text shows how its delivery
- * went, and why it failed when it never went out. A message in another language than the business's has its translation under it, or "Translating…" while it's
+ * went, and why it failed when it never went out or a carrier filtered it. A message in another language than the business's has its translation under it, or "Translating…" while it's
  * on its way in a conversation that has translations.
  */
 function MessageBubble({ message, locale, t, showTranslation, showPending }: { message: Message; locale: string; t: (key: string) => string; showTranslation: boolean; showPending: boolean }) {
